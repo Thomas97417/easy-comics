@@ -57,12 +57,14 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
   beforeLoad: async ({ context, matches }) => {
     const routeId = matches.at(-1)?.routeId;
     const isComicPage = routeId === "/" || routeId === "/atelier";
+    const isAuthPage = matches.some((match) => match.routeId === "/_auth");
     const token = isComicPage ? undefined : await getAuth();
     if (token) {
       context.convexQueryClient.serverHttpClient?.setAuth(token);
     }
     return {
       isComicPage,
+      isAuthPage,
       isAuthenticated: !!token,
       token,
     };
@@ -72,9 +74,9 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 });
 
 function RootDocument() {
-  const { isComicPage, convexQueryClient, token } = useRouteContext({ from: Route.id });
+  const { isAuthPage, isComicPage, convexQueryClient, token } = useRouteContext({ from: Route.id });
   return (
-    <html lang={isComicPage ? "fr" : "en"} suppressHydrationWarning>
+    <html lang={isComicPage || isAuthPage ? "fr" : "en"} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
@@ -94,16 +96,20 @@ function RootDocument() {
               authClient={authClient}
               initialToken={token}
             >
-              <div className="grid h-svh grid-rows-[auto_1fr]">
-                <Header />
-                <div className="overflow-y-auto">
-                  <Outlet />
+              {isAuthPage ? (
+                <Outlet />
+              ) : (
+                <div className="grid h-svh grid-rows-[auto_1fr]">
+                  <Header />
+                  <div className="overflow-y-auto">
+                    <Outlet />
+                  </div>
                 </div>
-              </div>
+              )}
             </ConvexBetterAuthProvider>
           )}
           <Toaster richColors />
-          {!isComicPage && <TanStackRouterDevtools position="bottom-left" />}
+          {!isComicPage && !isAuthPage && <TanStackRouterDevtools position="bottom-left" />}
           <Scripts />
         </ThemeProvider>
       </body>

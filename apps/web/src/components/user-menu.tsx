@@ -1,6 +1,8 @@
-import { useNavigate } from "@tanstack/react-router";
-import { useCurrentUser } from "@/hooks/use-current-user";
-import { LogOut, Settings, Upload, User } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronDown, LogOut, Send, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { toast } from "sonner";
 
 import {
   DropdownMenu,
@@ -14,64 +16,88 @@ import {
 import { authClient } from "@/lib/auth-client";
 
 import { Button } from "./ui/button";
+import "./user-menu.css";
 
-export default function UserMenu() {
-  const user = useCurrentUser();
+const actionClassName = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 text-sm font-medium";
+
+export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
+  const { data: session } = authClient.useSession();
   const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
+
+  if (!session?.user) return guest;
+
+  const { name, email } = session.user;
+  const displayName = name.trim() || "Mon compte";
+  const initial = Array.from(name.trim() || email)[0]?.toLocaleUpperCase("fr") ?? "?";
+
+  async function signOut() {
+    setSigningOut(true);
+    try {
+      const { error } = await authClient.signOut();
+      if (error) {
+        toast.error("Impossible de vous déconnecter. Réessayez.");
+        return;
+      }
+      await navigate({ to: "/", replace: true, reloadDocument: true });
+    } catch {
+      toast.error("Impossible de vous déconnecter. Réessayez.");
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        aria-label={`Menu du compte de ${displayName}`}
         render={
-          <Button variant="outline" className="flex items-center gap-2 px-2" />
+          <Button
+            type="button"
+            variant="outline"
+            className="account-menu-trigger h-9 max-w-28 cursor-pointer gap-1.5 rounded-full py-1 pr-2.5 pl-1 sm:h-10 sm:max-w-44 sm:gap-2 sm:pr-3"
+          />
         }
       >
-        <span className="hidden text-sm font-medium sm:inline-block">
-          {user?.name}
+        <span aria-hidden="true" className="account-menu-initial grid size-6 shrink-0 place-items-center rounded-full text-sm font-extrabold sm:size-7">
+          {initial}
         </span>
+        <span className="min-w-0 truncate text-sm font-bold">{displayName}</span>
+        <ChevronDown aria-hidden="true" className="account-menu-chevron size-3.5" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56 bg-card">
+      <DropdownMenuContent
+        align="end"
+        sideOffset={10}
+        lang="fr"
+        className="account-menu-panel w-72 max-w-[calc(100vw-2rem)] rounded-2xl p-1.5"
+      >
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="font-normal">
-            <div className="flex flex-col gap-1">
-              <p className="text-sm font-medium leading-none">{user?.name}</p>
-              <p className="text-muted-foreground text-xs leading-none">
-                {user?.email}
-              </p>
-            </div>
+          <DropdownMenuLabel className="account-menu-summary space-y-0.5 rounded-[0.65rem] px-3 py-2.5">
+            <p className="text-base font-extrabold leading-tight break-words text-foreground">{displayName}</p>
+            <p className="text-xs leading-5 break-all text-muted-foreground">{email}</p>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => navigate({ to: "/dashboard" })}>
-            <User className="mr-2 size-4" />
-            Dashboard
+        <DropdownMenuSeparator className="mx-1 my-1.5" />
+        <DropdownMenuGroup aria-label="Actions du compte">
+          <DropdownMenuItem render={<Link to="/upload" />} className={actionClassName}>
+            <Send aria-hidden="true" className="size-[17px]" />
+            Envoyer des fichiers
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate({ to: "/upload" })}>
-            <Upload className="mr-2 size-4" />
-            Upload
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate({ to: "/settings" })}>
-            <Settings className="mr-2 size-4" />
-            Settings
+          <DropdownMenuItem render={<Link to="/settings" />} className={actionClassName}>
+            <SlidersHorizontal aria-hidden="true" className="size-[17px]" />
+            Paramètres
           </DropdownMenuItem>
         </DropdownMenuGroup>
-        <DropdownMenuSeparator />
+        <DropdownMenuSeparator className="mx-1 my-1.5" />
         <DropdownMenuItem
           variant="destructive"
-          onClick={() => {
-            authClient.signOut({
-              fetchOptions: {
-                onSuccess: () => {
-                  navigate({ to: "/" });
-                  location.reload();
-                },
-              },
-            });
-          }}
+          closeOnClick={false}
+          disabled={signingOut}
+          onClick={() => void signOut()}
+          className={actionClassName}
         >
-          <LogOut className="mr-2 size-4" />
-          Sign Out
+          <LogOut aria-hidden="true" className="size-[17px]" />
+          {signingOut ? "Déconnexion…" : "Se déconnecter"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

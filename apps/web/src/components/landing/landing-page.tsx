@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight, ArrowUpRight, CircleCheck, PanelsTopLeft } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import UserMenu from "@/components/user-menu";
 import { cn } from "@/lib/utils";
 import { ComicPreview } from "./comic-preview";
 import { LandingFeatures } from "./landing-features";
@@ -46,7 +47,7 @@ export function LandingPage() {
       <header className="border-b">
         <nav
           aria-label="Navigation principale"
-          className={cn(contentWidth, "grid h-[4.5rem] grid-cols-[1fr_auto] items-center gap-4 md:grid-cols-[1fr_auto_1fr]")}
+          className={cn(contentWidth, "grid h-[4.5rem] grid-cols-[1fr_auto] items-center gap-3 md:grid-cols-[1fr_auto_1fr] md:gap-4")}
         >
           <div><BrandLink /></div>
           <div className="hidden items-center gap-8 text-sm font-medium text-muted-foreground md:flex">
@@ -54,16 +55,18 @@ export function LandingPage() {
             <a href="#premiers-pas" className="landing-anchor">Premiers pas</a>
           </div>
           <div className="flex items-center gap-2 justify-self-end">
-            <Link
-              to="/sign-in"
-              className={cn(
-                buttonVariants({ variant: "ghost" }),
-                "h-10 rounded-lg bg-primary/10 px-3 font-bold text-primary hover:bg-primary/15 hover:text-primary focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-4",
-              )}
-            >
-              Se connecter
-            </Link>
             <AtelierLink inHeader />
+            <UserMenu guest={
+              <Link
+                to="/sign-in"
+                className={cn(
+                  buttonVariants({ variant: "ghost" }),
+                  "h-10 rounded-lg bg-primary/10 px-3 font-bold text-primary hover:bg-primary/15 hover:text-primary focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-4",
+                )}
+              >
+                Se connecter
+              </Link>
+            } />
           </div>
         </nav>
       </header>

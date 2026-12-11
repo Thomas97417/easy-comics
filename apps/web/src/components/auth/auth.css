@@ -1,0 +1,111 @@
+.auth-page {
+  --background: #fbf7f1;
+  --foreground: #271b32;
+  --card: #fffaf3;
+  --primary: #603ac3;
+  --primary-foreground: #fff;
+  --muted: #f0e8fa;
+  --muted-foreground: #62556c;
+  --border: #e5d7ed;
+  --input: #aea0b8;
+  --ring: #6540c9;
+  --destructive: #a52e43;
+  --auth-ink: #271832;
+  --auth-shadow: #271832;
+  --auth-halftone: #8e55c67a;
+  --auth-glow: #ede0fd;
+  --auth-button-hover: #512eac;
+
+  background-image: radial-gradient(ellipse at 0% 100%, var(--auth-glow), transparent 58%);
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+}
+
+.dark .auth-page {
+  --background: #23192e;
+  --foreground: #fbf2ff;
+  --card: #30223d;
+  --primary: #ddc6ff;
+  --primary-foreground: #231332;
+  --muted: #413152;
+  --muted-foreground: #d3c3df;
+  --border: #574565;
+  --input: #897596;
+  --ring: #ddc6ff;
+  --destructive: #ffafb9;
+  --auth-ink: #170d22;
+  --auth-shadow: #7550a4;
+  --auth-halftone: #b895f47a;
+  --auth-glow: #38224e;
+  --auth-button-hover: #ebdcff;
+}
+
+.auth-display {
+  font-family: "Barlow Condensed", "Inter Variable", sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.auth-brand-mark {
+  border: 1px solid var(--auth-ink);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 2px 2px 0 var(--auth-ink);
+}
+
+.auth-card {
+  border: 2px solid var(--auth-ink);
+  box-shadow: 6px 6px 0 var(--auth-shadow);
+}
+
+.auth-card::before,
+.auth-card::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  content: "";
+}
+
+.auth-card::before {
+  background-image: radial-gradient(circle, var(--auth-halftone) 0.8px, transparent 1.05px);
+  background-size: 6px 6px;
+  mask-image: radial-gradient(ellipse 42% 25% at right top, #000 10%, transparent);
+}
+
+.auth-card::after {
+  background-image: radial-gradient(circle, var(--auth-halftone) 1.65px, transparent 1.9px);
+  background-size: 9px 9px;
+  mask-image: radial-gradient(ellipse 24% 15% at right top, #000 5%, transparent);
+}
+
+.auth-stamp {
+  rotate: -6deg;
+  border: 1.5px solid var(--auth-ink);
+  background-color: #ffe2a9;
+  color: #271832;
+  box-shadow: 2px 3px 0 var(--auth-ink);
+}
+
+.auth-button {
+  border-color: var(--auth-ink);
+  box-shadow: 3px 3px 0 var(--auth-ink);
+}
+
+.auth-button:not(:disabled):hover {
+  background-color: var(--auth-button-hover);
+}
+
+.auth-button:not(:disabled):active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--auth-ink);
+}
+
+.auth-brand:focus-visible,
+.auth-button:focus-visible,
+.auth-text-link:focus-visible {
+  border-radius: 0.25rem;
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
