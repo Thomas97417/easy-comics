@@ -9,7 +9,6 @@ import {
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { Layer, LayerGroup } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
-import { LayerLockButton } from "./layer-lock-button";
 import { LayerThumbnail } from "./layer-thumbnail";
 import { SortableRow } from "./sortable-list";
 import { IconButton, MoveMenuItems, StudioMenu } from "./studio-controls";
@@ -32,8 +31,7 @@ export function LayerRow({
   onSelect: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const current = editor.selectedEntryIds.has(item.id);
-  const inherited = ancestors.some((group) => group.locked);
-  const locked = item.locked || inherited;
+  const locked = item.locked || ancestors.some((group) => group.locked);
   const EyeIcon = item.hidden ? EyeOff : Eye;
   return (
     <SortableRow
@@ -70,12 +68,6 @@ export function LayerRow({
       >
         <EyeIcon />
       </IconButton>
-      <LayerLockButton
-        name={item.name}
-        locked={locked}
-        inherited={inherited}
-        onToggle={() => editor.setEntriesLocked(new Set([item.id]), !item.locked)}
-      />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={

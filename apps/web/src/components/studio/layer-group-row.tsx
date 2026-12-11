@@ -10,7 +10,6 @@ import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { canMoveLocation } from "@/lib/comic/layer-stack";
 import type { LayerGroup } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
-import { LayerLockButton } from "./layer-lock-button";
 import { SortableRow } from "./sortable-list";
 import { IconButton, MoveMenuItems, StudioMenu } from "./studio-controls";
 
@@ -41,7 +40,6 @@ export function LayerGroupRow({
 }: Props) {
   const selected = editor.selectedEntryIds.has(group.id);
   const movable = canMoveLocation({ entry: group, ancestors });
-  const inherited = ancestors.some((ancestor) => ancestor.locked);
   const FolderIcon = expanded ? FolderOpen : Folder;
 
   return (
@@ -79,12 +77,6 @@ export function LayerGroupRow({
           {group.name}
         </span>
       </button>
-      <LayerLockButton
-        name={group.name}
-        locked={group.locked || inherited}
-        inherited={inherited}
-        onToggle={() => editor.setEntriesLocked(new Set([group.id]), !group.locked)}
-      />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
