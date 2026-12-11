@@ -1,12 +1,13 @@
 import { getImagePlacement } from "./image-placement";
 import { decodedImage, loadImage } from "./images";
+import { flattenLayers } from "./layer-stack";
 import type { ComicPage, ImageLayer, Layer } from "./model";
 import { paintText, textFont } from "./paint-text";
 
 export function preparePage(page: ComicPage, tolerateMissing = false) {
   const resources: Promise<unknown>[] = [];
   const fonts = new Set<string>();
-  for (const layer of page.layers) {
+  for (const layer of flattenLayers(page.layers)) {
     if (layer.hidden) continue;
     if (layer.kind === "image") resources.push(loadImage(layer.source));
     if (layer.kind === "text" || layer.kind === "bubble") fonts.add(textFont(layer));
@@ -85,7 +86,7 @@ export function paintPage(canvas: HTMLCanvasElement, page: ComicPage) {
   context.fillStyle = page.background;
   context.fillRect(0, 0, page.width, page.height);
   context.imageSmoothingQuality = "high";
-  for (const layer of page.layers) {
+  for (const layer of flattenLayers(page.layers)) {
     if (!layer.hidden) paintLayer(context, layer);
   }
   return true;

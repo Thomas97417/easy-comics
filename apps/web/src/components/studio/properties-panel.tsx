@@ -1,10 +1,12 @@
-import { LockKeyhole, SlidersHorizontal, X } from "lucide-react";
+import { Folder, SlidersHorizontal, X } from "lucide-react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { layerLocation } from "@/lib/comic/layer-stack";
 import { layerLabels } from "@/lib/comic/model";
 import type { LayerUpdate } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import { AppearanceFields } from "./appearance-fields";
 import { TextField } from "./inspector-fields";
+import { LayerLockButton } from "./layer-lock-button";
 import { LayerThumbnail } from "./layer-thumbnail";
 import { PageProperties } from "./page-properties";
 import { IconButton } from "./studio-controls";
@@ -32,7 +34,9 @@ export function PropertiesPanel({
   open,
   onClose,
 }: Props) {
-  const { layer, page } = editor;
+  const { layer, group, page, selectedLayers } = editor;
+  const entry = group ?? layer;
+  const inherited = entry && layerLocation(page.layers, entry.id)?.ancestors.some((ancestor) => ancestor.locked);
   const onChange = (patch: LayerUpdate) => {
     if (layer) editor.updateLayer(layer.id, patch);
   };
@@ -52,8 +56,30 @@ export function PropertiesPanel({
           <X />
         </IconButton>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto" key={layer?.id ?? page.id}>
-        {layer ? (
+      <div className="min-h-0 flex-1 overflow-y-auto" key={group?.id ?? layer?.id ?? page.id}>
+        {group ? (
+          <div className="mx-4 flex items-center gap-2 rounded-[10px] border bg-muted/65 p-2.5">
+            <Folder className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <TextField
+                className="h-6 bg-transparent px-1.5 font-semibold"
+                label="Nom du groupe"
+                value={group.name}
+                editable={!group.locked && !inherited}
+                onCommit={(name) => editor.renameGroup(group.id, name)}
+              />
+              <p className="pl-1.5 text-[11px] text-muted-foreground">
+                {selectedLayers.length} {selectedLayers.length === 1 ? "calque" : "calques"}
+              </p>
+            </div>
+            <LayerLockButton
+              name={group.name}
+              locked={group.locked || !!inherited}
+              inherited={inherited}
+              onToggle={() => editor.setEntriesLocked(new Set([group.id]), !group.locked)}
+            />
+          </div>
+        ) : layer ? (
           <>
             <div className="border-b px-4 pb-4">
               <div className="flex items-center gap-2 rounded-[10px] border bg-muted/65 px-2.5 py-2">
@@ -63,6 +89,7 @@ export function PropertiesPanel({
                     className="h-6 bg-transparent px-1.5 font-semibold"
                     label="Nom du calque"
                     value={layer.name}
+                    editable={!layer.locked}
                     onCommit={(name) => {
                       if (name.trim()) onChange({ name: name.trim() });
                     }}
@@ -71,14 +98,12 @@ export function PropertiesPanel({
                     {layerLabels[layer.kind]}
                   </p>
                 </div>
-                {layer.locked && (
-                  <IconButton
-                    label="Déverrouiller le calque"
-                    onClick={() => onChange({ locked: false })}
-                  >
-                    <LockKeyhole />
-                  </IconButton>
-                )}
+                <LayerLockButton
+                  name={layer.name}
+                  locked={layer.locked}
+                  inherited={inherited}
+                  onToggle={() => editor.setEntriesLocked(new Set([layer.id]), !layer.locked)}
+                />
               </div>
             </div>
             {(layer.kind === "text" || layer.kind === "bubble") && (
@@ -99,6 +124,10 @@ export function PropertiesPanel({
             />
             <AlignmentFields layer={layer} page={page} onChange={onChange} />
           </>
+        ) : selectedLayers.length ? (
+          <p className="px-4 pb-4 text-xs text-muted-foreground">
+            {selectedLayers.length} calques sélectionnés
+          </p>
         ) : (
           <PageProperties editor={editor} />
         )}

@@ -6,6 +6,7 @@ import { StudioDialogs } from "./studio-dialogs";
 import { StudioHeader } from "./studio-header";
 import type { StudioDialog } from "./studio-header";
 import { useImagePlacement } from "./use-image-placement";
+import { useLayerPanel } from "./use-layer-panel";
 import { useStudioShortcuts } from "./use-studio-shortcuts";
 import { Workspace } from "./workspace";
 import type { StudioPanel } from "./workspace";
@@ -13,6 +14,7 @@ import type { CanvasTool } from "./comic-canvas";
 
 export function ComicStudio() {
   const editor = useComicEditor();
+  const layerPanel = useLayerPanel(editor);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
   const [panel, setPanel] = useState<StudioPanel | null>(null);
@@ -53,6 +55,7 @@ export function ComicStudio() {
 
   useStudioShortcuts(editor, setTool, {
     blocked: dialog !== null,
+    layerActions: layerPanel.actions,
     imageAdjustment,
     dismiss: () => {
       closePanel();
@@ -67,12 +70,12 @@ export function ComicStudio() {
       <div className="relative grid min-h-0 min-w-0 grid-cols-1 lg:grid-cols-[230px_minmax(0,1fr)_262px] xl:grid-cols-[248px_minmax(0,1fr)_280px]">
         <LayersPanel
           editor={editor}
+          layerPanel={layerPanel}
           open={panel === "layers"}
           onClose={closePanel}
-          onSelectLayer={(id) => {
-            editor.selectLayer(id);
+          onSelectionChange={(keepOpen) => {
             setTool("select");
-            closePanel();
+            if (!keepOpen) closePanel();
           }}
           onImport={() => chooseImages()}
         />

@@ -1,5 +1,6 @@
 import { rotatedBounds } from "../geometry";
 import type { Point } from "../geometry";
+import { flattenLayers } from "../layer-stack";
 import type { ComicPage, Geometry, LayerKind } from "../model";
 
 export const axes = ["x", "y"] as const;
@@ -25,7 +26,7 @@ export function anchorPosition({ start, end }: Projection, anchor: Anchor) {
 }
 
 export function visibleLayerBounds({ width, height, layers }: ComicPage) {
-  return layers.flatMap((layer) => {
+  return flattenLayers(layers).flatMap((layer) => {
     if (layer.hidden) return [];
     const bounds = rotatedBounds(layer);
     if (

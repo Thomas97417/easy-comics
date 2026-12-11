@@ -1,0 +1,142 @@
+import type { Layer, LayerEntry, LayerGroup } from "./model";
+
+export type LayerLocation = { entry: LayerEntry; ancestors: LayerGroup[] };
+
+export function layerLocations(
+  entries: LayerEntry[],
+  ancestors: LayerGroup[] = [],
+): LayerLocation[] {
+  return entries.flatMap((entry) => [
+    { entry, ancestors },
+    ...(entry.kind === "group" ? layerLocations(entry.layers, [...ancestors, entry]) : []),
+  ]);
+}
+
+export function layerLocation(
+  entries: LayerEntry[],
+  id: string,
+  ancestors: LayerGroup[] = [],
+): LayerLocation | undefined {
+  for (const entry of entries) {
+    if (entry.id === id) return { entry, ancestors };
+    if (entry.kind === "group") {
+      const location = layerLocation(entry.layers, id, [...ancestors, entry]);
+      if (location) return location;
+    }
+  }
+}
+
+export function selectedLayerEntries(
+  entries: LayerEntry[],
+  ids: ReadonlySet<string>,
+): LayerEntry[] {
+  return entries.flatMap((entry) => {
+    if (ids.has(entry.id)) return [entry];
+    return entry.kind === "group" ? selectedLayerEntries(entry.layers, ids) : [];
+  });
+}
+
+export function flattenLayers(entries: LayerEntry[], inheritedLock = false): Layer[] {
+  return entries.flatMap((entry) => {
+    if (entry.kind === "group") return flattenLayers(entry.layers, inheritedLock || entry.locked);
+    return [inheritedLock && !entry.locked ? { ...entry, locked: true } : entry];
+  });
+}
+
+function replaceEntries(entries: LayerEntry[], replace: (entry: LayerEntry) => LayerEntry[]) {
+  const next = entries.flatMap(replace);
+  return next.length === entries.length && next.every((entry, i) => entry === entries[i])
+    ? entries
+    : next;
+}
+
+function withLayers(group: LayerGroup, layers: LayerEntry[]): LayerGroup {
+  return group.layers === layers ? group : { ...group, layers };
+}
+
+export function mapLayers(entries: LayerEntry[], update: (layer: Layer) => Layer): LayerEntry[] {
+  return replaceEntries(entries, (entry) => {
+    if (entry.kind !== "group") return [update(entry)];
+    return [entry.locked ? entry : withLayers(entry, mapLayers(entry.layers, update))];
+  });
+}
+
+export function updateGroup(
+  entries: LayerEntry[],
+  id: string,
+  update: (group: LayerGroup) => LayerGroup,
+): LayerEntry[] {
+  return replaceEntries(entries, (entry) => {
+    if (entry.kind !== "group") return [entry];
+    if (entry.id === id) return [update(entry)];
+    return [entry.locked ? entry : withLayers(entry, updateGroup(entry.layers, id, update))];
+  });
+}
+
+export function updateLayerContainer(
+  entries: LayerEntry[],
+  parentId: string | null,
+  update: (stack: LayerEntry[]) => LayerEntry[],
+) {
+  if (parentId === null) return update(entries);
+  return updateGroup(entries, parentId, (group) =>
+    group.locked ? group : withLayers(group, update(group.layers)),
+  );
+}
+
+export function setEntriesLocked(
+  entries: LayerEntry[],
+  ids: ReadonlySet<string>,
+  locked: boolean,
+): LayerEntry[] {
+  return replaceEntries(entries, (entry) => {
+    if (ids.has(entry.id)) return [entry.locked === locked ? entry : { ...entry, locked }];
+    if (entry.kind !== "group" || entry.locked) return [entry];
+    return [withLayers(entry, setEntriesLocked(entry.layers, ids, locked))];
+  });
+}
+
+export function removeLayerEntries(
+  entries: LayerEntry[],
+  ids: ReadonlySet<string>,
+  pruneEmpty = false,
+): LayerEntry[] {
+  return replaceEntries(entries, (entry) => {
+    if (ids.has(entry.id)) return [];
+    if (entry.kind !== "group") return [entry];
+    const layers = removeLayerEntries(entry.layers, ids, pruneEmpty);
+    if (pruneEmpty && layers !== entry.layers && !layers.length) return [];
+    return [withLayers(entry, layers)];
+  });
+}
+
+export function canMoveEntry(entry: LayerEntry): boolean {
+  return !entry.locked && (entry.kind !== "group" || entry.layers.every(canMoveEntry));
+}
+
+export function canMoveLocation({ entry, ancestors }: LayerLocation) {
+  return canMoveEntry(entry) && !ancestors.some((ancestor) => ancestor.locked);
+}
+
+export function movableLayerLocations(entries: LayerEntry[], ids: ReadonlySet<string>) {
+  const locations = layerLocations(entries).filter(({ entry }) => ids.has(entry.id));
+  return locations.length === ids.size &&
+    locations.every(
+      (location) =>
+        canMoveLocation(location) && !location.ancestors.some((ancestor) => ids.has(ancestor.id)),
+    )
+    ? locations
+    : [];
+}
+
+export function copyLayerEntry(entry: LayerEntry): LayerEntry {
+  const id = crypto.randomUUID();
+  if (entry.kind === "group") {
+    return {
+      ...entry,
+      id,
+      layers: entry.layers.map(copyLayerEntry),
+    };
+  }
+  return { ...entry, id };
+}

@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { loadImage } from "@/lib/comic/images";
+import { copyLayerEntry, mapLayers } from "@/lib/comic/layer-stack";
 import { layoutPanels, newImage, newPage, newPanel, newText } from "@/lib/comic/model";
-import type { ComicPage, Layer, LayerUpdate, Layout } from "@/lib/comic/model";
+import type { ComicPage, Layout } from "@/lib/comic/model";
 import { moveById, renumberPages } from "@/lib/comic/order";
 import type { MoveTarget } from "@/lib/comic/order";
 import { sampleComic, sampleLayerId } from "@/lib/comic/sample";
+import { useComicLayers } from "./use-comic-layers";
 import { useComicProject } from "./use-comic-project";
 
 export type ImageImportTarget = { layerId?: string; point?: { x: number; y: number } };
@@ -14,13 +16,12 @@ export function useComicEditor() {
   const project = useComicProject();
   const { comic, change } = project;
   const [pageId, setPageId] = useState(sampleComic.pages[0].id);
-  const [layerId, setLayerId] = useState<string | null>(sampleLayerId);
   const page = comic.pages.find((item) => item.id === pageId) ?? comic.pages[0];
-  const layer = page.layers.find((item) => item.id === layerId);
+  const layers = useComicLayers(page, changePage);
 
   function selectPage(id: string) {
     setPageId(id);
-    setLayerId(null);
+    layers.selectLayer(null, id);
   }
 
   function changePage(update: (current: ComicPage) => ComicPage, id = page.id) {
@@ -57,7 +58,7 @@ export function useComicEditor() {
       ...source,
       id: crypto.randomUUID(),
       name: `${source.name} (copie)`,
-      layers: source.layers.map((item) => ({ ...item, id: crypto.randomUUID() })),
+      layers: source.layers.map(copyLayerEntry),
     };
     appendPage(next);
   }
@@ -79,54 +80,6 @@ export function useComicEditor() {
     changePageOrder((pages) => moveById(pages, id, target));
   }
 
-  function updateLayer(id: string, patch: LayerUpdate) {
-    changePage((current) => {
-      const previous = current.layers.find((item) => item.id === id);
-      if (
-        !previous ||
-        Object.entries(patch).every(([key, value]) => previous[key as keyof Layer] === value)
-      )
-        return current;
-      return {
-        ...current,
-        layers: current.layers.map((item) => (item === previous ? { ...item, ...patch } : item)),
-      };
-    });
-  }
-
-  function appendLayers(added: Layer[]) {
-    changePage((current) => ({ ...current, layers: [...current.layers, ...added] }));
-    setLayerId(added.at(-1)?.id ?? null);
-  }
-
-  function duplicateLayer(source: Layer) {
-    appendLayers([
-      {
-        ...source,
-        id: crypto.randomUUID(),
-        name: `${source.name} (copie)`,
-        x: source.x + 20,
-        y: source.y + 20,
-        locked: false,
-      },
-    ]);
-  }
-
-  function removeLayer(id: string) {
-    changePage((current) => ({
-      ...current,
-      layers: current.layers.filter((item) => item.id !== id),
-    }));
-    if (layerId === id) setLayerId(null);
-  }
-
-  function moveLayer(id: string, target: MoveTarget) {
-    changePage((current) => {
-      const layers = moveById(current.layers, id, target);
-      return layers === current.layers ? current : { ...current, layers };
-    });
-  }
-
   async function importImages(files: File[], target: ImageImportTarget = {}) {
     if (!files.length) return;
     const results = await Promise.allSettled(
@@ -144,49 +97,49 @@ export function useComicEditor() {
     }
     if (images.length < files.length)
       toast.warning("Certains fichiers n’ont pas pu être importés.");
-    const added = images.map(({ file, image }, index) =>
-      newImage(page, file, image, target.point, index * 24),
-    );
-    changePage((current) => {
-      const frame = current.layers.find((item) => item.id === target.layerId);
-      if (frame && !frame.locked && (frame.kind === "image" || frame.kind === "panel")) {
-        const replaced: Layer = {
-          ...frame,
-          kind: "image",
-          source: images[0].file,
-          fit: frame.kind === "image" ? frame.fit : "cover",
-          imagePlacement: undefined,
-        };
-        return {
-          ...current,
-          layers: current.layers.map((item) => (item === frame ? replaced : item)),
-        };
-      }
-      return { ...current, layers: [...current.layers, ...added] };
-    });
-    setLayerId(target.layerId ?? added.at(-1)?.id ?? null);
+    if (target.layerId) {
+      changePage((current) => {
+        const next = mapLayers(current.layers, (frame) => {
+          if (
+            frame.id !== target.layerId ||
+            frame.locked ||
+            (frame.kind !== "image" && frame.kind !== "panel")
+          ) return frame;
+          return {
+            ...frame,
+            kind: "image",
+            source: images[0].file,
+            fit: frame.kind === "image" ? frame.fit : "cover",
+            imagePlacement: undefined,
+          };
+        });
+        return next === current.layers ? current : { ...current, layers: next };
+      });
+      layers.selectImportedLayer(target.layerId);
+    } else {
+      const added = images.map(({ file, image }, index) =>
+        newImage(page, file, image, target.point, index * 24),
+      );
+      changePage((current) => ({ ...current, layers: [...current.layers, ...added] }));
+      layers.selectImportedLayer(added[added.length - 1].id);
+    }
   }
 
   return {
     ...project,
+    ...layers,
     page,
-    layer,
     selectPage,
-    selectLayer: setLayerId,
     addPage,
     duplicatePage,
     removePage,
     movePage,
     updatePage: (patch: Partial<Pick<ComicPage, "name" | "width" | "height" | "background">>) =>
       changePage((current) => ({ ...current, ...patch })),
-    addText: () => appendLayers([newText(page, "text")]),
-    addBubble: () => appendLayers([newText(page, "bubble")]),
-    addPanel: () => appendLayers([newPanel(page)]),
-    addLayout: (layout: Layout) => appendLayers(layoutPanels(page, layout)),
-    updateLayer,
-    duplicateLayer,
-    removeLayer,
-    moveLayer,
+    addText: () => layers.appendLayers([newText(page, "text")]),
+    addBubble: () => layers.appendLayers([newText(page, "bubble")]),
+    addPanel: () => layers.appendLayers([newPanel(page)]),
+    addLayout: (layout: Layout) => layers.appendLayers(layoutPanels(page, layout)),
     importImages,
     rename: (title: string) =>
       change((current) => (title === current.title ? current : { ...current, title })),
@@ -198,7 +151,7 @@ export function useComicEditor() {
     openSample: () => {
       change(() => sampleComic);
       setPageId(sampleComic.pages[0].id);
-      setLayerId(sampleLayerId);
+      layers.selectLayer(sampleLayerId, sampleComic.pages[0].id);
     },
   };
 }

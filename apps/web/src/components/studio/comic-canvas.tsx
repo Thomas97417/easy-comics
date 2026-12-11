@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { DragEvent, PointerEvent, RefObject } from "react";
 import { ImagePlus } from "lucide-react";
-import type { ComicPage, Layer, LayerUpdate } from "@/lib/comic/model";
+import type { ComicPage, Layer, LayerEdit } from "@/lib/comic/model";
 import type { ImageImportTarget } from "@/hooks/use-comic-editor";
 import { cn } from "@/lib/utils";
 import { CanvasGuides } from "./canvas-guides";
@@ -14,22 +14,26 @@ export type CanvasTool = "select" | "pan";
 
 type Props = {
   page: ComicPage;
-  layer?: Layer;
+  layers: Layer[];
+  selectedLayers: Layer[];
+  primaryId?: string;
   scale: number;
   tool: CanvasTool;
   keepAspect: boolean;
   imageAdjustment?: ImageAdjustment;
   viewport: RefObject<HTMLDivElement | null>;
-  onSelect: (id: string | null) => void;
+  onSelect: (id: string | null, toggle?: boolean) => void;
   onEditImage: (id: string) => void;
-  onCommit: (id: string, patch: LayerUpdate) => void;
+  onCommit: (edits: LayerEdit[]) => void;
   onDropImages: (files: File[], target: ImageImportTarget) => void;
   onImport: (layerId?: string) => void;
 };
 
 export function ComicCanvas({
   page,
-  layer,
+  layers,
+  selectedLayers,
+  primaryId,
   scale,
   tool,
   keepAspect,
@@ -48,21 +52,22 @@ export function ComicCanvas({
   const gesture = useCanvasGesture(artboard, {
     page,
     scale,
-    selection: tool === "select" ? layer : undefined,
+    selection: tool === "select" ? selectedLayers : undefined,
     keepAspect,
     adjustingImage: !!imageAdjustment,
     onCommit,
   });
 
-  const paintedPage = gesture.draft
-    ? {
-        ...page,
-        layers: page.layers.map((item) =>
-          item.id === gesture.draft?.id ? { ...item, ...gesture.draft.patch } : item,
-        ),
-      }
-    : page;
-  const selected = paintedPage.layers.find((item) => item.id === layer?.id && !item.hidden);
+  const patches = new Map(gesture.draft?.edits.map(({ id, patch }) => [id, patch]));
+  const paintedLayers = gesture.draft
+    ? layers.map((item) => {
+        const patch = patches.get(item.id);
+        return patch ? { ...item, ...patch } : item;
+      })
+    : layers;
+  const paintedPage = gesture.draft ? { ...page, layers: paintedLayers } : page;
+  const selectedIds = new Set(selectedLayers.map((item) => item.id));
+  const selected = paintedLayers.filter((item) => selectedIds.has(item.id) && !item.hidden);
 
   function startPan(event: PointerEvent<HTMLDivElement>) {
     if (tool !== "pan" || event.button !== 0 || !event.isPrimary) return;
@@ -148,8 +153,10 @@ export function ComicCanvas({
           />
           {tool === "select" && (
             <CanvasLayerOverlay
-              layers={page.layers}
+              layers={layers}
+              selection={selectedLayers}
               selected={selected}
+              primaryId={primaryId}
               scale={scale}
               imageAdjustment={imageAdjustment}
               startGesture={gesture.start}
@@ -159,7 +166,7 @@ export function ComicCanvas({
             />
           )}
           <CanvasGuides guides={gesture.draft?.guides} page={page} scale={scale} />
-          {!page.layers.length && tool === "select" && (
+          {!layers.length && tool === "select" && (
             <button
               type="button"
               className="absolute inset-0 m-auto flex h-fit w-fit max-w-[90%] flex-col items-center gap-2 rounded-xl border border-dashed bg-background/85 px-4 py-4 text-center text-xs font-medium text-muted-foreground hover:border-primary hover:text-primary"

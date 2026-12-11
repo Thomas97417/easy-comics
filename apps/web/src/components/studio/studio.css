@@ -41,6 +41,12 @@
   scrollbar-width: none;
 }
 
+.studio-scroll-area {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ring) transparent;
+}
+
 .studio-number {
   appearance: textfield;
 }

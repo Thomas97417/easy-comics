@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
   ChevronDown,
@@ -83,14 +84,18 @@ export function StudioHeader({
   return (
     <header className="relative z-10 flex min-w-0 items-center justify-between gap-2 border-b bg-background px-2.5 sm:gap-4 sm:px-5">
       <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-        <div className="flex shrink-0 items-center gap-2.5">
+        <Link
+          to="/"
+          aria-label="Easy Comics, accueil"
+          className="flex shrink-0 items-center gap-2.5 rounded-[9px] focus-visible:outline-2 focus-visible:outline-offset-4"
+        >
           <span className="grid size-8 place-items-center rounded-[9px] bg-primary text-primary-foreground shadow-[0_2px_5px_#5b3cd448] sm:size-[34px]">
             <PanelsTopLeft className="size-[18px]" strokeWidth={2.2} />
           </span>
           <span className="hidden text-[15px] font-bold tracking-[-0.045em] min-[510px]:block">
             Easy Comics
           </span>
-        </div>
+        </Link>
         <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border" />
         <DropdownMenu>
           <DropdownMenuTrigger
