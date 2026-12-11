@@ -98,7 +98,7 @@ function RootDocument({ children }: { children: ReactNode }) {
   ) : children;
 
   return (
-    <html lang={isSettings ? "en" : "fr"} suppressHydrationWarning>
+    <html lang="fr" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>

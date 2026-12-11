@@ -1,20 +1,19 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useCurrentUser } from "@/hooks/use-current-user";
-
-import ChangePasswordCard from "@/components/settings/change-password-card";
-import DeleteAccountCard from "@/components/settings/delete-account-card";
-import ProfileImageCard from "@/components/settings/profile-image-card";
-import SessionsCard from "@/components/settings/sessions-card";
-import EmailCard from "@/components/settings/update-email-card";
-import UpdateNameCard from "@/components/settings/update-name-card";
+import "@fontsource/barlow-condensed/latin-900-italic.css";
+import { SettingsPage } from "@/components/settings/settings-page";
+import type { SettingsSection } from "@/components/settings/settings-page";
 
 export const Route = createFileRoute("/settings")({
+  validateSearch: (search: Record<string, unknown>): { section?: SettingsSection } => {
+    const section = search.section;
+    return section === "security" || section === "appearance" ? { section } : {};
+  },
   head: () => ({
     meta: [
-      { title: "Settings — Toma Stack" },
+      { title: "Paramètres — Easy Comics" },
       {
         name: "description",
-        content: "Manage your account settings, email, password, and sessions.",
+        content: "Gérez votre profil, vos sessions et l’apparence d’Easy Comics.",
       },
     ],
   }),
@@ -27,24 +26,6 @@ export const Route = createFileRoute("/settings")({
 });
 
 function RouteComponent() {
-  const user = useCurrentUser();
-
-  if (!user) return null;
-
-  return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4">
-      <div>
-        <h1 className="text-2xl font-bold">Settings</h1>
-        <p className="text-sm text-muted-foreground">
-          Manage your account settings.
-        </p>
-      </div>
-      <ProfileImageCard image={user.image ?? undefined} />
-      <UpdateNameCard name={user.name} />
-      <EmailCard email={user.email} />
-      <ChangePasswordCard />
-      <SessionsCard />
-      <DeleteAccountCard />
-    </div>
-  );
+  const { section = "profile" } = Route.useSearch();
+  return <SettingsPage section={section} />;
 }

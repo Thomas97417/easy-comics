@@ -1,163 +1,108 @@
 import { useForm } from "@tanstack/react-form";
 import { toast } from "sonner";
 import z from "zod";
-
+import { AuthForm } from "@/components/auth/auth-card-content";
+import { AuthField } from "@/components/auth/auth-field";
 import { authClient } from "@/lib/auth-client";
-
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-
-import {
-  SettingsCard,
-  SettingsCardContent,
-  SettingsCardFooter,
-  SettingsCardHeader,
-} from "./settings-card";
-
-import PasswordInput from "../ui/password-input";
+import { SettingsPanel, SettingsRow, SettingsSave } from "./settings-card";
 
 export default function ChangePasswordCard() {
   const form = useForm({
-    defaultValues: {
-      currentPassword: "",
-      newPassword: "",
-      confirmPassword: "",
-    },
+    defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
     onSubmit: async ({ value }) => {
-      const { error } = await authClient.changePassword({
-        currentPassword: value.currentPassword,
-        newPassword: value.newPassword,
-        revokeOtherSessions: true,
-      });
-      if (error) {
-        toast.error(error.message);
-      } else {
-        toast.success("Password changed successfully.");
+      try {
+        const { error } = await authClient.changePassword({
+          currentPassword: value.currentPassword,
+          newPassword: value.newPassword,
+          revokeOtherSessions: true,
+        });
+        if (error) {
+          toast.error(error.message || "Impossible de modifier le mot de passe.");
+          return;
+        }
+        toast.success("Mot de passe modifié.");
         form.reset();
+      } catch {
+        toast.error("Impossible de modifier le mot de passe. Réessayez.");
       }
     },
     validators: {
       onSubmit: z
         .object({
-          currentPassword: z.string().min(1, "Current password is required."),
-          newPassword: z
-            .string()
-            .min(8, "New password must be at least 8 characters."),
+          currentPassword: z.string().min(1, "Saisissez le mot de passe actuel."),
+          newPassword: z.string().min(8, "Saisissez au moins 8 caractères."),
           confirmPassword: z.string(),
         })
-        .refine((data) => data.newPassword === data.confirmPassword, {
-          message: "Passwords do not match.",
+        .refine((value) => value.newPassword === value.confirmPassword, {
+          message: "Les mots de passe doivent être identiques.",
           path: ["confirmPassword"],
         }),
     },
   });
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        form.handleSubmit();
-      }}
-    >
-      <SettingsCard>
-        <SettingsCardContent>
-          <SettingsCardHeader
-            title="Password"
-            description="Change the password associated with your account."
-          />
-          <div className="flex flex-col gap-3">
-            <form.Field
-              name="currentPassword"
-              children={(field) => (
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor="currentPassword">Current password</Label>
-                  <PasswordInput
-                    id="currentPassword"
-                    placeholder="Current password"
-                    autoComplete="current-password"
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                  />
-                  {field.state.meta.errors.map((error) => (
-                    <p
-                      key={error?.message}
-                      className="text-sm text-destructive"
-                    >
-                      {error?.message}
-                    </p>
-                  ))}
-                </div>
-              )}
-            />
-            <form.Field
-              name="newPassword"
-              children={(field) => (
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor="newPassword">New password</Label>
-                  <PasswordInput
-                    id="newPassword"
-                    placeholder="New password"
-                    autoComplete="new-password"
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                  />
-                  {field.state.meta.errors.map((error) => (
-                    <p
-                      key={error?.message}
-                      className="text-sm text-destructive"
-                    >
-                      {error?.message}
-                    </p>
-                  ))}
-                </div>
-              )}
-            />
-            <form.Field
-              name="confirmPassword"
-              children={(field) => (
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor="confirmPassword">Confirm new password</Label>
-                  <PasswordInput
-                    id="confirmPassword"
-                    placeholder="Confirm new password"
-                    autoComplete="new-password"
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                  />
-                  {field.state.meta.errors.map((error) => (
-                    <p
-                      key={error?.message}
-                      className="text-sm text-destructive"
-                    >
-                      {error?.message}
-                    </p>
-                  ))}
-                </div>
-              )}
-            />
-          </div>
-        </SettingsCardContent>
-        <SettingsCardFooter>
-          <p className="text-sm text-muted-foreground">
-            Password must be at least 8 characters.
-          </p>
-          <form.Subscribe>
-            {(state) => (
-              <Button
-                type="submit"
-                size="sm"
-                disabled={!state.canSubmit || state.isSubmitting}
-              >
-                {state.isSubmitting ? "Saving..." : "Save"}
-              </Button>
+    <SettingsPanel>
+      <SettingsRow
+        title="Mot de passe"
+        description="Le changement de mot de passe déconnecte vos autres appareils."
+      >
+        <AuthForm onSubmit={form.handleSubmit}>
+          <form.Field name="currentPassword">
+            {(field) => (
+              <AuthField
+                id="settings-current-password"
+                name={field.name}
+                label="Mot de passe actuel"
+                type="password"
+                autoComplete="current-password"
+                value={field.state.value}
+                errors={field.state.meta.errors}
+                onBlur={field.handleBlur}
+                onChange={(event) => field.handleChange(event.currentTarget.value)}
+              />
+            )}
+          </form.Field>
+
+          <form.Field name="newPassword">
+            {(field) => (
+              <AuthField
+                id="settings-new-password"
+                name={field.name}
+                label="Nouveau mot de passe"
+                type="password"
+                autoComplete="new-password"
+                hint="8 caractères minimum."
+                value={field.state.value}
+                errors={field.state.meta.errors}
+                onBlur={field.handleBlur}
+                onChange={(event) => field.handleChange(event.currentTarget.value)}
+              />
+            )}
+          </form.Field>
+
+          <form.Field name="confirmPassword">
+            {(field) => (
+              <AuthField
+                id="settings-confirm-password"
+                name={field.name}
+                label="Confirmer le mot de passe"
+                type="password"
+                autoComplete="new-password"
+                value={field.state.value}
+                errors={field.state.meta.errors}
+                onBlur={field.handleBlur}
+                onChange={(event) => field.handleChange(event.currentTarget.value)}
+              />
+            )}
+          </form.Field>
+
+          <form.Subscribe selector={(state) => [state.isSubmitting, !state.canSubmit || state.isPristine] as const}>
+            {([busy, disabled]) => (
+              <SettingsSave busy={busy} disabled={disabled}>Modifier le mot de passe</SettingsSave>
             )}
           </form.Subscribe>
-        </SettingsCardFooter>
-      </SettingsCard>
-    </form>
+        </AuthForm>
+      </SettingsRow>
+    </SettingsPanel>
   );
 }

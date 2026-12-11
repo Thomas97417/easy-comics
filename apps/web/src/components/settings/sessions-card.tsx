@@ -1,245 +1,123 @@
-import { authClient } from "@/lib/auth-client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { Button } from "../ui/button";
-import { Loader2, Monitor, Smartphone, Globe, X, LogOut } from "lucide-react";
 import { useState } from "react";
-import { useRouter } from "@tanstack/react-router";
-import {
-  SettingsCard,
-  SettingsCardContent,
-  SettingsCardFooter,
-  SettingsCardHeader,
-} from "./settings-card";
-import { Skeleton } from "../ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "../ui/alert-dialog";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { LoaderCircle, LogOut } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
+import { SessionListItem } from "./session-list-item";
+import { SettingsPanel, settingsAction } from "./settings-card";
+
+const sessionsQueryKey = ["sessions"];
 
 export default function SessionsCard() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { data: currentSession } = authClient.useSession();
+  const currentSessionId = currentSession?.session.id;
   const [revokingId, setRevokingId] = useState<string | null>(null);
-  const [revokingAll, setRevokingAll] = useState(false);
-  const router = useRouter();
+  const [revokingOthers, setRevokingOthers] = useState(false);
 
-  const { data: sessions, isLoading } = useQuery({
-    queryKey: ["sessions"],
+  const { data: sessions, isPending, isError, refetch } = useQuery({
+    queryKey: sessionsQueryKey,
     queryFn: async () => {
-      const { data } = await authClient.listSessions();
-      return data;
+      const { data, error } = await authClient.listSessions();
+      if (error) throw new Error(error.message);
+      return data ?? [];
     },
   });
+  const busy = revokingId !== null || revokingOthers;
+  const hasOtherSessions = sessions?.some((session) => session.id !== currentSessionId);
 
-  const { data: currentSession } = useQuery({
-    queryKey: ["current-session"],
-    queryFn: async () => {
-      const { data } = await authClient.getSession();
-      return data;
-    },
-  });
-
-  const currentSessionId = currentSession?.session?.id;
-
-  async function revokeSession(sessionId: string, sessionToken: string) {
-    const isCurrent = sessionId === currentSessionId;
-    setRevokingId(sessionToken);
-    await authClient.revokeSession(
-      { token: sessionToken },
-      {
-        onSuccess: () => {
-          if (isCurrent) {
-            router.navigate({ to: "/" });
-            return;
-          }
-          toast.success("Session revoked.");
-          queryClient.invalidateQueries({ queryKey: ["sessions"] });
-        },
-        onError: (error) => {
-          toast.error(error.error.message);
-        },
-      },
-    );
-    setRevokingId(null);
+  async function revokeSession(id: string, token: string) {
+    setRevokingId(id);
+    try {
+      const { error } = await authClient.revokeSession({ token });
+      if (error) {
+        toast.error(error.message || "Impossible de fermer la session.");
+        return;
+      }
+      if (id === currentSessionId) {
+        await navigate({ to: "/", replace: true, reloadDocument: true });
+        return;
+      }
+      await queryClient.invalidateQueries({ queryKey: sessionsQueryKey });
+      toast.success("Session fermée.");
+    } catch {
+      toast.error("Impossible de fermer la session. Réessayez.");
+    } finally {
+      setRevokingId(null);
+    }
   }
 
   async function revokeOtherSessions() {
-    setRevokingAll(true);
-    const { error } = await authClient.revokeOtherSessions();
-    if (error) {
-      toast.error(error.message);
-    } else {
-      toast.success("All other sessions revoked.");
-      queryClient.invalidateQueries({ queryKey: ["sessions"] });
+    setRevokingOthers(true);
+    try {
+      const { error } = await authClient.revokeOtherSessions();
+      if (error) {
+        toast.error(error.message || "Impossible de fermer les autres sessions.");
+        return;
+      }
+      await queryClient.invalidateQueries({ queryKey: sessionsQueryKey });
+      toast.success("Les autres appareils ont été déconnectés.");
+    } catch {
+      toast.error("Impossible de fermer les autres sessions. Réessayez.");
+    } finally {
+      setRevokingOthers(false);
     }
-    setRevokingAll(false);
   }
-
-  function getDeviceIcon(userAgent: string | null | undefined) {
-    if (!userAgent) return <Globe className="size-4" />;
-    const ua = userAgent.toLowerCase();
-    if (ua.includes("mobile") || ua.includes("android") || ua.includes("iphone")) {
-      return <Smartphone className="size-4" />;
-    }
-    return <Monitor className="size-4" />;
-  }
-
-  function getBrowserName(userAgent: string | null | undefined) {
-    if (!userAgent) return "Unknown browser";
-    const ua = userAgent.toLowerCase();
-    if (ua.includes("firefox")) return "Firefox";
-    if (ua.includes("edg")) return "Edge";
-    if (ua.includes("safari") && !ua.includes("chrome")) return "Safari";
-    if (ua.includes("chrome")) return "Chrome";
-    if (ua.includes("opera") || ua.includes("opr")) return "Opera";
-    return "Unknown browser";
-  }
-
-  const otherSessions = sessions?.filter(
-    (s) => s.id !== currentSessionId,
-  );
 
   return (
-    <SettingsCard>
-      <SettingsCardContent>
-        <SettingsCardHeader
-          title="Active Sessions"
-          description="Manage your active sessions across devices."
-        />
-        <div className="flex flex-col gap-2">
-          {isLoading ? (
-            <>
-              <Skeleton className="h-14 w-full" />
-              <Skeleton className="h-14 w-full" />
-            </>
-          ) : sessions?.length ? (
-            sessions.map((session) => {
-              const isCurrent = session.id === currentSessionId;
-              return (
-                <div
-                  key={session.token}
-                  className="flex items-center justify-between rounded-md border p-3"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="text-muted-foreground">
-                      {getDeviceIcon(session.userAgent)}
-                    </div>
-                    <div className="flex flex-col">
-                      <div className="flex items-center gap-2 text-sm">
-                        <span>{getBrowserName(session.userAgent)}</span>
-                        {isCurrent && (
-                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[0.65rem] font-medium text-primary">
-                            Current
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-xs text-muted-foreground">
-                        Last active{" "}
-                        {new Date(session.updatedAt).toLocaleDateString(
-                          undefined,
-                          {
-                            month: "short",
-                            day: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          },
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                  {isCurrent ? (
-                    <AlertDialog>
-                      <AlertDialogTrigger
-                        render={
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            className="hover:cursor-pointer text-muted-foreground hover:text-destructive"
-                            disabled={revokingId === session.token}
-                          />
-                        }
-                      >
-                        {revokingId === session.token ? (
-                          <Loader2 className="size-3 animate-spin" />
-                        ) : (
-                          <X className="size-3" />
-                        )}
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogMedia>
-                            <LogOut className="size-5" />
-                          </AlertDialogMedia>
-                          <AlertDialogTitle>
-                            Revoke current session?
-                          </AlertDialogTitle>
-                          <AlertDialogDescription>
-                            You will be logged out immediately and redirected to
-                            the home page.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction
-                            variant="destructive"
-                            onClick={() =>
-                              revokeSession(session.id, session.token)
-                            }
-                          >
-                            Log out
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      className="hover:cursor-pointer text-muted-foreground hover:text-destructive"
-                      disabled={revokingId === session.token}
-                      onClick={() => revokeSession(session.id, session.token)}
-                    >
-                      {revokingId === session.token ? (
-                        <Loader2 className="size-3 animate-spin" />
-                      ) : (
-                        <X className="size-3" />
-                      )}
-                    </Button>
-                  )}
-                </div>
-              );
-            })
-          ) : (
-            <p className="text-sm text-muted-foreground">No active sessions.</p>
-          )}
+    <SettingsPanel className="space-y-4 p-4 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h2 className="text-base font-extrabold tracking-tight">Sessions actives</h2>
+          <p className="text-sm leading-5 text-muted-foreground">Appareils ayant accès à votre compte.</p>
         </div>
-      </SettingsCardContent>
-      <SettingsCardFooter>
-        <p className="text-sm text-muted-foreground">
-          Revoke access from devices you don't recognize.
-        </p>
         <Button
-          size="sm"
+          type="button"
           variant="destructive"
-          className="hover:cursor-pointer"
-          disabled={!otherSessions?.length || revokingAll}
-          onClick={revokeOtherSessions}
+          disabled={!currentSessionId || !hasOtherSessions || busy}
+          onClick={() => void revokeOtherSessions()}
+          className={cn(settingsAction, "max-w-full whitespace-normal")}
         >
-          {revokingAll ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            "Revoke all others"
-          )}
+          {revokingOthers ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <LogOut aria-hidden="true" className="size-4" />}
+          {revokingOthers ? "Déconnexion…" : "Déconnecter les autres appareils"}
         </Button>
-      </SettingsCardFooter>
-    </SettingsCard>
+      </div>
+
+      {isPending ? (
+        <div className="space-y-2" role="status">
+          <span className="sr-only">Chargement des sessions…</span>
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-14 w-full" />
+        </div>
+      ) : isError ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <p role="status">Impossible de charger les sessions.</p>
+          <Button type="button" variant="outline" className={settingsAction} onClick={() => void refetch()}>
+            Réessayer
+          </Button>
+        </div>
+      ) : sessions?.length ? (
+        <ul className="space-y-2">
+          {sessions.map((session) => (
+            <SessionListItem
+              key={session.id}
+              agent={session.userAgent}
+              updatedAt={session.updatedAt}
+              current={session.id === currentSessionId}
+              revoking={revokingId === session.id}
+              disabled={!currentSessionId || busy}
+              onRevoke={() => void revokeSession(session.id, session.token)}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">Aucune session active.</p>
+      )}
+    </SettingsPanel>
   );
 }
