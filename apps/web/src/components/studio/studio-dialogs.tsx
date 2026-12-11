@@ -134,9 +134,10 @@ function ReplaceComic({ editor, dialog, onClose }: Props) {
 const shortcuts = [
   ["Annuler", "Ctrl / Cmd + Z"],
   ["Rétablir", "Ctrl / Cmd + Maj + Z"],
-  ["Dupliquer le calque", "Ctrl / Cmd + D"],
-  ["Déplacer le calque", "Flèches · Maj pour 10 px"],
-  ["Supprimer le calque", "Suppr"],
+  ["Dupliquer la sélection", "Ctrl / Cmd + D"],
+  ["Ajouter ou retirer un calque de la sélection", "Maj (Shift) + clic"],
+  ["Déplacer la sélection", "Flèches · Maj pour 10 px"],
+  ["Supprimer la sélection", "Suppr"],
   ["Sélection", "V"],
   ["Déplacer la vue", "H"],
 ];

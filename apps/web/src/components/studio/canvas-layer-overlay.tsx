@@ -7,18 +7,22 @@ import type { ImageAdjustment } from "./use-image-placement";
 
 type OverlayProps = {
   layers: Layer[];
-  selected?: Layer;
+  selection: Layer[];
+  selected: Layer[];
+  primaryId?: string;
   scale: number;
   imageAdjustment?: ImageAdjustment;
   startGesture: ReturnType<typeof useCanvasGesture>["start"];
-  onSelect: (id: string) => void;
+  onSelect: (id: string, toggle?: boolean) => void;
   onEditImage: (id: string) => void;
   onImport: (id: string) => void;
 };
 
 export function CanvasLayerOverlay({
   layers,
+  selection,
   selected,
+  primaryId,
   scale,
   imageAdjustment,
   startGesture,
@@ -26,28 +30,43 @@ export function CanvasLayerOverlay({
   onEditImage,
   onImport,
 }: OverlayProps) {
+  const selectedIds = new Set(selection.map((layer) => layer.id));
+  const canMoveSelection = selection.every((layer) => !layer.locked);
+
   return (
     <>
       <div className="absolute inset-0 overflow-hidden">
         {layers.filter((layer) => !layer.hidden).map((layer) => {
           const adjustment = imageAdjustment?.layer.id === layer.id ? imageAdjustment : undefined;
+          const inSelection = selectedIds.has(layer.id);
+          const movable = !layer.locked && (!inSelection || canMoveSelection);
           return (
             <div
               key={layer.id}
+              data-layer-id={layer.id}
               data-frame-id={layer.kind === "panel" && !layer.locked ? layer.id : undefined}
-              className={cn("absolute touch-none", !layer.locked && "cursor-move", adjustment && "z-10")}
+              className={cn(
+                "absolute touch-none",
+                movable && "cursor-move",
+                adjustment && "z-10",
+              )}
               style={layerPosition(layer, scale)}
               onPointerDown={(event) => {
                 if (event.button !== 0 || !event.isPrimary) return;
                 event.stopPropagation();
-                onSelect(layer.id);
-                if (!adjustment) startGesture(event, layer, { kind: "move" });
-                else if (adjustment.placement) {
+                if (event.shiftKey) {
+                  onSelect(layer.id, true);
+                  return;
+                }
+                if (!inSelection) onSelect(layer.id);
+                if (!adjustment) {
+                  startGesture(event, layer, { kind: "move" }, inSelection ? selection : [layer]);
+                } else if (adjustment.placement) {
                   startGesture(event, layer, { kind: "move-image", placement: adjustment.placement });
                 }
               }}
               onDoubleClick={() => {
-                if (layer.locked) return;
+                if (layer.locked || selection.length > 1) return;
                 if (layer.kind === "panel") onImport(layer.id);
                 if (layer.kind === "image") onEditImage(layer.id);
               }}
@@ -55,13 +74,18 @@ export function CanvasLayerOverlay({
           );
         })}
       </div>
-      {selected && (
-        <CanvasSelection
-          layer={selected}
-          scale={scale}
-          imageAdjustment={imageAdjustment}
-          startGesture={startGesture}
-        />
+      {selected.map((layer) =>
+        layer.id === primaryId ? (
+          <CanvasSelection
+            key={layer.id}
+            layer={layer}
+            scale={scale}
+            imageAdjustment={imageAdjustment}
+            startGesture={startGesture}
+          />
+        ) : (
+          <Selection key={layer.id} layer={layer} scale={scale} />
+        ),
       )}
     </>
   );

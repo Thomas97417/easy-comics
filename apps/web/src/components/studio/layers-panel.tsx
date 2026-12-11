@@ -1,24 +1,19 @@
-import { ImagePlus, MessageSquare, Square, Type, X } from "lucide-react";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { ImagePlus, X } from "lucide-react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { cn } from "@/lib/utils";
-import { LayerRow } from "./layer-row";
+import { LayerListSection } from "./layer-list-section";
 import { PagesPanel } from "./pages-panel";
-import { SidebarSection } from "./sidebar-section";
-import { SortableList } from "./sortable-list";
 import { IconButton } from "./studio-controls";
 
 type Props = {
   editor: ComicEditor;
   open: boolean;
   onClose: () => void;
-  onSelectLayer: (id: string) => void;
+  onSelectionChange: (keepOpen: boolean) => void;
   onImport: () => void;
 };
 
-export function LayersPanel({ editor, open, onClose, onSelectLayer, onImport }: Props) {
-  const layers = [...editor.page.layers].reverse();
-
+export function LayersPanel({ editor, open, onClose, onSelectionChange, onImport }: Props) {
   return (
     <aside
       id="studio-layers"
@@ -43,51 +38,7 @@ export function LayersPanel({ editor, open, onClose, onSelectLayer, onImport }: 
             onClose();
           }}
         />
-        <SidebarSection
-          title="Calques"
-          titleId="layers-title"
-          addLabel="Ajouter un calque"
-          addItems={
-            <>
-              <DropdownMenuItem onClick={onImport}>
-                <ImagePlus /> Image
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={editor.addText}>
-                <Type /> Texte
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={editor.addBubble}>
-                <MessageSquare /> Bulle
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={editor.addPanel}>
-                <Square /> Case
-              </DropdownMenuItem>
-            </>
-          }
-        >
-          {layers.length ? (
-            <SortableList
-              key={editor.page.id}
-              labelledBy="layers-title"
-              className="studio-scroll-area min-h-0 space-y-0.5 overflow-y-auto pb-2"
-              items={layers}
-              onMove={editor.moveLayer}
-            >
-              {layers.map((item, index) => (
-                <LayerRow
-                  key={item.id}
-                  editor={editor}
-                  item={item}
-                  index={index}
-                  onSelect={onSelectLayer}
-                />
-              ))}
-            </SortableList>
-          ) : (
-            <p className="px-1 pt-2 text-xs leading-relaxed text-muted-foreground">
-              Ajoutez une image, un texte ou une case à cette page.
-            </p>
-          )}
-        </SidebarSection>
+        <LayerListSection editor={editor} onImport={onImport} onSelectionChange={onSelectionChange} />
       </div>
       <div className="shrink-0 border-t px-3.5 py-[clamp(0.5rem,1.75svh,0.875rem)]">
         <button

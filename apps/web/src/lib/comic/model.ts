@@ -48,8 +48,19 @@ export type TextLayer = LayerBase & TextOptions & { kind: "text" | "bubble" };
 export type Layer = ImageLayer | PanelLayer | TextLayer;
 export type LayerKind = Layer["kind"];
 export type LayerUpdate = Partial<
-  Omit<LayerBase, "id"> & Pick<ImageLayer, "fit" | "radius" | "imagePlacement"> & TextOptions
+  Omit<LayerBase, "id" | "locked"> & Pick<ImageLayer, "fit" | "radius" | "imagePlacement"> & TextOptions
 >;
+export type LayerEdit = { id: string; patch: LayerUpdate };
+
+export type LayerGroup = {
+  kind: "group";
+  id: string;
+  name: string;
+  locked: boolean;
+  layers: Layer[];
+};
+
+export type LayerEntry = Layer | LayerGroup;
 
 export type ComicPage = {
   id: string;
@@ -57,7 +68,7 @@ export type ComicPage = {
   width: number;
   height: number;
   background: string;
-  layers: Layer[];
+  layers: LayerEntry[];
 };
 
 export type Comic = { title: string; pages: ComicPage[] };

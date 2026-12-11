@@ -35,34 +35,42 @@ export function useStudioShortcuts(
       return;
     const key = event.key.toLowerCase();
     const command = event.metaKey || event.ctrlKey;
-    const { layer } = editor;
+    const { layer, selectedLayers, selectedIds } = editor;
     if (command && ["z", "y", "d"].includes(key)) {
       if (key === "z") {
         if (event.shiftKey) editor.redo();
         else editor.undo();
       } else if (key === "y") editor.redo();
-      else if (layer) editor.duplicateLayer(layer);
+      else if (selectedLayers.length) editor.duplicateSelection();
       else return;
       event.preventDefault();
     } else if (!command && !event.altKey) {
       if (key === "v") setTool("select");
       else if (key === "h") setTool("pan");
       else if (key === "escape") dismiss();
-      else if (layer && !layer.locked) {
+      else if (selectedLayers.length) {
         const direction = directions[event.key as keyof typeof directions];
-        if (direction) {
+        if (!direction && key !== "delete" && key !== "backspace") return;
+        event.preventDefault();
+        if (!editor.canEditSelection) return;
+
+        if (!direction) editor.removeLayers(selectedIds);
+        else {
           const step = event.shiftKey ? 10 : 1;
           const delta = { x: direction[0] * step, y: direction[1] * step };
           if (!imageAdjustment) {
-            editor.updateLayer(layer.id, { x: layer.x + delta.x, y: layer.y + delta.y });
-          } else if (imageAdjustment.placement) {
+            editor.updateLayers(
+              selectedLayers.map((item) => ({
+                id: item.id,
+                patch: { x: item.x + delta.x, y: item.y + delta.y },
+              })),
+            );
+          } else if (layer && imageAdjustment.placement) {
             editor.updateLayer(layer.id, {
               imagePlacement: moveImage(imageAdjustment.layer, imageAdjustment.placement, delta),
             });
           }
-        } else if (key === "delete" || key === "backspace") editor.removeLayer(layer.id);
-        else return;
-        event.preventDefault();
+        }
       }
     }
   });

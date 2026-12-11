@@ -6,6 +6,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { flattenLayers } from "@/lib/comic/layer-stack";
 import { layouts } from "@/lib/comic/model";
 import type { ComicPage } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
@@ -74,6 +75,7 @@ function PageRow({
 }) {
   const current = page.id === editor.page.id;
   const pageCount = editor.comic.pages.length;
+  const layerCount = flattenLayers(page.layers).length;
 
   return (
     <SortableRow
@@ -102,7 +104,7 @@ function PageRow({
             {page.name}
           </span>
           <span className="mt-1 block text-[11px] text-muted-foreground">
-            {page.layers.length} {page.layers.length === 1 ? "calque" : "calques"}
+            {layerCount} {layerCount === 1 ? "calque" : "calques"}
           </span>
         </span>
       </button>

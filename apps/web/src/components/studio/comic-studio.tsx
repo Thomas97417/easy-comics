@@ -69,10 +69,9 @@ export function ComicStudio() {
           editor={editor}
           open={panel === "layers"}
           onClose={closePanel}
-          onSelectLayer={(id) => {
-            editor.selectLayer(id);
+          onSelectionChange={(keepOpen) => {
             setTool("select");
-            closePanel();
+            if (!keepOpen) closePanel();
           }}
           onImport={() => chooseImages()}
         />
