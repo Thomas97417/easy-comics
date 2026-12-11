@@ -65,7 +65,7 @@ function paintLayer(context: CanvasRenderingContext2D, layer: Layer) {
     context.save();
     context.clip(path);
     if (layer.kind === "image") paintImage(context, layer);
-    else paintText(context, layer, height - tail);
+    else paintText(context, layer, height - tail, border);
     context.restore();
   }
   if (border > 0) {

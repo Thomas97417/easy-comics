@@ -1,13 +1,11 @@
 import { useState } from "react";
-import { AlignCenter, AlignLeft, AlignRight, ImagePlus } from "lucide-react";
+import { ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
-import type { Layer, LayerUpdate, TextLayer, TextOptions } from "@/lib/comic/model";
-import { comicFonts } from "@/lib/comic/paint-text";
+import type { Layer, LayerUpdate } from "@/lib/comic/model";
 import { ImageAdjustmentButton } from "./image-adjustment-controls";
-import { ChoiceField, ColorField, NumberField, TextField } from "./inspector-fields";
-import { IconButton } from "./studio-controls";
+import { ChoiceField, ColorField, NumberField } from "./inspector-fields";
 
 type Props = {
   layer: Layer;
@@ -16,77 +14,10 @@ type Props = {
   onToggleImageAdjustment: () => void;
   onImport: () => void;
 };
-const fonts = (Object.keys(comicFonts) as TextOptions["font"][]).map((value) => ({
-  value,
-  name: comicFonts[value].name,
-}));
 const placements = [
   { value: "cover", name: "Remplir la case" },
   { value: "contain", name: "Afficher l’image entière" },
 ] as const;
-const alignments = [
-  { value: "left", label: "Texte à gauche", Icon: AlignLeft },
-  { value: "center", label: "Centrer le texte", Icon: AlignCenter },
-  { value: "right", label: "Texte à droite", Icon: AlignRight },
-] as const;
-
-export function TextAppearance({
-  layer,
-  onChange,
-}: {
-  layer: TextLayer;
-  onChange: Props["onChange"];
-}) {
-  return (
-    <section className="space-y-2.5 border-b px-4 py-4">
-      <h3 className="text-[13px] font-semibold">Texte</h3>
-      <TextField
-        label="Contenu du texte"
-        value={layer.text}
-        editable={!layer.locked}
-        multiline
-        onCommit={(text) => onChange({ text })}
-      />
-      <ChoiceField
-        label="Police"
-        value={layer.font}
-        options={fonts}
-        onSelect={(font) => onChange({ font })}
-        disabled={layer.locked}
-      />
-      <div className="grid grid-cols-2 gap-2">
-        <NumberField
-          label="Taille du texte"
-          suffix="px"
-          min={6}
-          max={640}
-          value={layer.fontSize}
-          onCommit={(fontSize) => onChange({ fontSize })}
-          disabled={layer.locked}
-        />
-        <ColorField
-          label="Couleur du texte"
-          value={layer.color}
-          onCommit={(color) => onChange({ color })}
-          disabled={layer.locked}
-        />
-      </div>
-      <div role="group" aria-label="Alignement du texte" className="flex gap-1">
-        {alignments.map(({ Icon, label, value }) => (
-          <IconButton
-            key={value}
-            label={label}
-            aria-pressed={layer.align === value}
-            onClick={() => onChange({ align: value })}
-            disabled={layer.locked}
-          >
-            <Icon />
-          </IconButton>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 export function AppearanceFields({
   layer,

@@ -3,11 +3,12 @@ import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { layerLabels } from "@/lib/comic/model";
 import type { LayerUpdate } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
-import { AppearanceFields, TextAppearance } from "./appearance-fields";
+import { AppearanceFields } from "./appearance-fields";
 import { TextField } from "./inspector-fields";
 import { LayerThumbnail } from "./layer-thumbnail";
 import { PageProperties } from "./page-properties";
 import { IconButton } from "./studio-controls";
+import { TextAppearance } from "./text-appearance";
 import { AlignmentFields, TransformFields } from "./transform-fields";
 
 type Props = {

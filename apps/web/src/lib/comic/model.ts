@@ -41,6 +41,7 @@ export type TextOptions = {
   font: "display" | "body" | "caption";
   color: string;
   align: "left" | "center" | "right";
+  verticalAlign?: "top" | "center" | "bottom";
 };
 
 export type TextLayer = LayerBase & TextOptions & { kind: "text" | "bubble" };
@@ -138,6 +139,7 @@ export function newText(page: ComicPage, kind: TextLayer["kind"]): TextLayer {
     fontSize: bubble ? 30 : 52,
     color: "#191820",
     align: "center",
+    verticalAlign: "center",
     fill: bubble ? "#ffffff" : "transparent",
     border: bubble ? 4 : 0,
   };
