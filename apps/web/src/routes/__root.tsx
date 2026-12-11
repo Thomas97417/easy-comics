@@ -20,6 +20,7 @@ import { authClient } from "@/lib/auth-client";
 import { getToken } from "@/lib/auth-server";
 
 import Header from "../components/header";
+import SiteFooter from "../components/site-footer";
 import ErrorBoundary from "../components/error-boundary";
 import NotFound from "../components/not-found";
 import appCss from "../index.css?url";
@@ -106,9 +107,10 @@ function RootDocument({ children }: { children: ReactNode }) {
         >
           <ConvexBetterAuthProvider client={convexQueryClient.convexClient} authClient={authClient} initialToken={token}>
             {isStudio ? children : (
-              <div className="grid min-h-svh grid-rows-[auto_1fr]">
+              <div className="grid min-h-svh grid-rows-[auto_1fr_auto]">
                 <Header />
                 <div className="flex min-w-0 flex-col">{children}</div>
+                <SiteFooter />
               </div>
             )}
           </ConvexBetterAuthProvider>

@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, CircleCheck } from "lucide-react";
-import { BrandLink } from "@/components/header";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ComicPreview } from "./comic-preview";
@@ -74,12 +73,6 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t">
-        <div className={cn(contentWidth, "flex min-h-[5rem] flex-wrap items-center justify-between gap-4 py-4")}>
-          <BrandLink />
-          <a href="#fonctionnalites" className="landing-anchor text-sm font-medium text-muted-foreground">Fonctionnalités</a>
-        </div>
-      </footer>
     </div>
   );
 }

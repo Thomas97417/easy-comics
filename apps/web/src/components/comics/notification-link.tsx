@@ -13,10 +13,16 @@ export function NotificationLink() {
   return (
     <Link
       to="/notifications" aria-label={label} title={label}
-      className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "relative rounded-lg sm:size-10")}
+      className={cn(
+        buttonVariants({ variant: "ghost" }),
+        "h-10 min-w-10 gap-2 rounded-lg px-2.5 text-muted-foreground transition-colors hover:text-primary aria-[current=page]:bg-muted aria-[current=page]:text-primary sm:h-11 sm:min-w-11",
+      )}
     >
-      <Bell className="size-[18px]" aria-hidden="true" />
-      {hasUnread && <span className="absolute top-1 right-1 size-2.5 rounded-full border-2 border-background bg-primary sm:top-1.5 sm:right-1.5" />}
+      <span className="relative">
+        <Bell className="size-[18px]" aria-hidden="true" />
+        {hasUnread && <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-background bg-primary" />}
+      </span>
+      <span className="hidden text-sm font-semibold min-[1120px]:inline">Notifications</span>
     </Link>
   );
 }

@@ -1,0 +1,40 @@
+.site-footer {
+  --background: #271a3b;
+  --foreground: #fff9f3;
+  --card: #35244b;
+  --primary: #ddccff;
+  --primary-foreground: #271a3b;
+  --muted: #453159;
+  --muted-foreground: #e0cfee;
+  --border: #625076;
+  --ring: #ddccff;
+  --site-ink: #190f27;
+  --site-shadow: var(--site-ink);
+}
+
+.dark .site-footer {
+  --background: #1b1226;
+  --card: #30213f;
+  --muted: #413152;
+  --border: #574565;
+}
+
+.site-footer-brand::before {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background-image: radial-gradient(circle, #a886f8 1px, transparent 1.3px);
+  background-size: 7px 7px;
+  opacity: 0.6;
+  mask-image: radial-gradient(ellipse at 94% 24%, #000, transparent 68%);
+  content: "";
+}
+
+.site-footer-art {
+  z-index: -1;
+  mask-image: linear-gradient(to right, transparent, #000 29%);
+}
+
+.site-footer-wordmark {
+  font-family: "Barlow Condensed", "Inter Variable", sans-serif;
+}
