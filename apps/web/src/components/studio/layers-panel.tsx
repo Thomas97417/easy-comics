@@ -1,33 +1,15 @@
-import {
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Ellipsis,
-  Eye,
-  EyeOff,
-  ImagePlus,
-  Layers3,
-  LockKeyhole,
-  LockKeyholeOpen,
-  MessageSquare,
-  Plus,
-  Square,
-  Trash2,
-  Type,
-  X,
-} from "lucide-react";
+import { ImagePlus, Layers3, MessageSquare, Plus, Square, Type, X } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import type { Layer } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
-import { IconButton, StudioMenu } from "./studio-controls";
-import { LayerThumbnail } from "./layer-thumbnail";
+import { LayerRow } from "./layer-row";
 import { PagesPanel } from "./pages-panel";
+import { SortableList } from "./sortable-list";
+import { IconButton, StudioMenu } from "./studio-controls";
 
 type Props = {
   editor: ComicEditor;
@@ -37,93 +19,9 @@ type Props = {
   onImport: () => void;
 };
 
-function LayerRow({
-  item,
-  editor,
-  order,
-  onSelect,
-}: {
-  item: Layer;
-  editor: ComicEditor;
-  order: number;
-  onSelect: (id: string) => void;
-}) {
-  const current = editor.layer?.id === item.id;
-  const EyeIcon = item.hidden ? EyeOff : Eye;
-  const LockIcon = item.locked ? LockKeyholeOpen : LockKeyhole;
-  return (
-    <li
-      className={cn(
-        "group flex items-center gap-px rounded-lg pr-1.5 hover:bg-muted/80",
-        current && "bg-accent hover:bg-accent",
-      )}
-    >
-      <button
-        type="button"
-        aria-pressed={current}
-        onClick={() => onSelect(item.id)}
-        className={cn(
-          "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg py-[5px] pl-1.5 text-left text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring",
-          current && "text-primary",
-          item.hidden && "opacity-55",
-        )}
-      >
-        <LayerThumbnail layer={item} />
-        <span className="min-w-0 flex-1 truncate">{item.name}</span>
-        {item.locked && (
-          <LockKeyhole
-            className="size-3 shrink-0 text-muted-foreground"
-            aria-label="Calque verrouillé"
-          />
-        )}
-      </button>
-      <IconButton
-        label={item.hidden ? `Afficher ${item.name}` : `Masquer ${item.name}`}
-        className="size-6 [&_svg:not([class*='size-'])]:size-3.5"
-        onClick={() => editor.updateLayer(item.id, { hidden: !item.hidden })}
-      >
-        <EyeIcon />
-      </IconButton>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <IconButton label={`Actions · ${item.name}`} className="size-5">
-              <Ellipsis className="size-3.5" />
-            </IconButton>
-          }
-        />
-        <StudioMenu align="end">
-          <DropdownMenuItem onClick={() => editor.duplicateLayer(item)}>
-            <Copy /> Dupliquer le calque
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => editor.updateLayer(item.id, { locked: !item.locked })}>
-            <LockIcon /> {item.locked ? "Déverrouiller" : "Verrouiller"}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={order === 0} onClick={() => editor.moveLayer(item.id, 1)}>
-            <ChevronUp /> Monter d’un rang
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={order === editor.page.layers.length - 1}
-            onClick={() => editor.moveLayer(item.id, -1)}
-          >
-            <ChevronDown /> Descendre d’un rang
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            disabled={item.locked}
-            onClick={() => editor.removeLayer(item.id)}
-          >
-            <Trash2 /> Supprimer le calque
-          </DropdownMenuItem>
-        </StudioMenu>
-      </DropdownMenu>
-    </li>
-  );
-}
-
 export function LayersPanel({ editor, open, onClose, onSelectLayer, onImport }: Props) {
+  const layers = [...editor.page.layers].reverse();
+
   return (
     <aside
       id="studio-layers"
@@ -179,18 +77,24 @@ export function LayersPanel({ editor, open, onClose, onSelectLayer, onImport }: 
             </StudioMenu>
           </DropdownMenu>
         </div>
-        {editor.page.layers.length ? (
-          <ul className="min-h-0 space-y-0.5 overflow-auto pb-2">
-            {[...editor.page.layers].reverse().map((item, index) => (
+        {layers.length ? (
+          <SortableList
+            key={editor.page.id}
+            labelledBy="layers-title"
+            className="min-h-0 space-y-0.5 overflow-auto pb-2"
+            items={layers}
+            onMove={editor.moveLayer}
+          >
+            {layers.map((item, index) => (
               <LayerRow
                 key={item.id}
                 editor={editor}
                 item={item}
-                order={index}
+                index={index}
                 onSelect={onSelectLayer}
               />
             ))}
-          </ul>
+          </SortableList>
         ) : (
           <p className="px-1 pt-2 text-xs leading-relaxed text-muted-foreground">
             Ajoutez une image, un texte ou une case à cette page.
