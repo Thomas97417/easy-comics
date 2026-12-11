@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, PanelsTopLeft, PenLine } from "lucide-react";
+import { PanelsTopLeft, PenLine } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ModeToggle } from "./mode-toggle";
 import { buttonVariants } from "./ui/button";
 import UserMenu from "./user-menu";
 
@@ -41,17 +40,16 @@ export default function Header() {
         <div className="flex items-center gap-1.5 justify-self-end sm:gap-2">
           <Link
             to="/atelier"
-            title="Ouvrir l’atelier"
+            aria-label="Ouvrir l’atelier"
             className={cn(
-              buttonVariants({ variant: "outline" }),
-              "size-9 rounded-lg border-input px-0 min-[500px]:w-auto min-[500px]:gap-2 min-[500px]:px-3",
+              buttonVariants(),
+              "h-10 gap-2 rounded-lg border-[var(--site-ink)] px-3 font-extrabold shadow-[3px_3px_0_var(--site-shadow)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring active:translate-x-px active:translate-y-px active:shadow-[2px_2px_0_var(--site-shadow)] sm:h-11 sm:px-4 sm:text-sm",
             )}
           >
-            <PenLine className="size-4 min-[500px]:hidden" aria-hidden="true" />
-            <span className="sr-only min-[500px]:not-sr-only">L’atelier</span>
-            <ArrowUpRight className="hidden size-4 min-[500px]:block" aria-hidden="true" />
+            <PenLine className="hidden size-4 min-[500px]:block" aria-hidden="true" />
+            <span className="min-[500px]:hidden">L’atelier</span>
+            <span className="hidden min-[500px]:inline">Ouvrir l’atelier</span>
           </Link>
-          <ModeToggle locale="fr" className="size-9 rounded-lg border-input" />
           <UserMenu guest={
             <Link
               to="/sign-in"
