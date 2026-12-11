@@ -8,6 +8,7 @@ import {
   Scripts,
   createRootRouteWithContext,
   useRouteContext,
+  useRouterState,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { createServerFn } from "@tanstack/react-start";
@@ -42,7 +43,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
         content: "width=device-width, initial-scale=1",
       },
       {
-        title: "Toma Stack",
+        title: "Easy Comics",
       },
     ],
     links: [
@@ -55,7 +56,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 
   component: RootDocument,
   beforeLoad: async (ctx) => {
-    const token = await getAuth();
+    const token = ctx.location.pathname === "/" ? undefined : await getAuth();
     if (token) {
       ctx.context.convexQueryClient.serverHttpClient?.setAuth(token);
     }
@@ -70,35 +71,41 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 
 function RootDocument() {
   const context = useRouteContext({ from: Route.id });
+  const isStudio = useRouterState({ select: (state) => state.matches.at(-1)?.routeId === "/" });
   return (
-    <ConvexBetterAuthProvider
-      client={context.convexQueryClient.convexClient}
-      authClient={authClient}
-      initialToken={context.token}
-    >
-      <html lang="en" suppressHydrationWarning>
-        <head>
-          <HeadContent />
-        </head>
-        <body>
-          <ThemeProvider
-            attribute="class"
-            defaultTheme="system"
-            disableTransitionOnChange
-            storageKey="vite-ui-theme"
-          >
-            <div className="grid h-svh grid-rows-[auto_1fr]">
-              <Header />
-              <div className="overflow-y-auto">
-                <Outlet />
+    <html lang={isStudio ? "fr" : "en"} suppressHydrationWarning>
+      <head>
+        <HeadContent />
+      </head>
+      <body className={isStudio ? "studio-theme" : undefined}>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          forcedTheme={isStudio ? "light" : undefined}
+          disableTransitionOnChange
+          storageKey="vite-ui-theme"
+        >
+          {isStudio ? (
+            <Outlet />
+          ) : (
+            <ConvexBetterAuthProvider
+              client={context.convexQueryClient.convexClient}
+              authClient={authClient}
+              initialToken={context.token}
+            >
+              <div className="grid h-svh grid-rows-[auto_1fr]">
+                <Header />
+                <div className="overflow-y-auto">
+                  <Outlet />
+                </div>
               </div>
-            </div>
-            <Toaster richColors />
-            <TanStackRouterDevtools position="bottom-left" />
-            <Scripts />
-          </ThemeProvider>
-        </body>
-      </html>
-    </ConvexBetterAuthProvider>
+            </ConvexBetterAuthProvider>
+          )}
+          <Toaster richColors />
+          {!isStudio && <TanStackRouterDevtools position="bottom-left" />}
+          <Scripts />
+        </ThemeProvider>
+      </body>
+    </html>
   );
 }

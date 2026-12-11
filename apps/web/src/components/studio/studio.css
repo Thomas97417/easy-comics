@@ -1,0 +1,51 @@
+.studio-theme {
+  --background: #fff;
+  --foreground: #221e2c;
+  --card: #fff;
+  --card-foreground: #221e2c;
+  --popover: #fff;
+  --popover-foreground: #221e2c;
+  --primary: #6845dc;
+  --primary-foreground: #fff;
+  --muted: #f5f4f8;
+  --muted-foreground: #696477;
+  --accent: #eee8ff;
+  --accent-foreground: #5633ba;
+  --border: #eae7ef;
+  --input: #e7e2ee;
+  --ring: #9474ed;
+  --radius: 0.65rem;
+
+  color-scheme: light;
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+}
+
+.studio-workspace {
+  background-color: #f4f3f8;
+  background-image: radial-gradient(circle, #d9d4e4 0.7px, transparent 0.85px);
+  background-position: center;
+  background-size: 17px 17px;
+}
+
+.studio-paper {
+  box-shadow:
+    0 0 0 1px #20182d12,
+    0 5px 12px #26133f13,
+    0 28px 55px -22px #26133f38;
+}
+
+.studio-toolbar {
+  box-shadow:
+    0 2px 6px #2515420b,
+    0 8px 26px #25154213;
+  scrollbar-width: none;
+}
+
+.studio-number {
+  appearance: textfield;
+}
+
+.studio-number::-webkit-inner-spin-button,
+.studio-number::-webkit-outer-spin-button {
+  appearance: none;
+}
