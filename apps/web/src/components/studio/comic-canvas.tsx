@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { DragEvent, PointerEvent, RefObject } from "react";
 import { ImagePlus } from "lucide-react";
 import type { ComicPage, Layer, LayerEdit } from "@/lib/comic/model";
 import type { ImageImportTarget } from "@/hooks/use-comic-editor";
+import { measureSelection, smartGuideTargets } from "@/lib/comic/smart-guides";
 import { cn } from "@/lib/utils";
 import { CanvasGuides } from "./canvas-guides";
 import { CanvasLayerOverlay } from "./canvas-layer-overlay";
@@ -20,6 +21,7 @@ type Props = {
   scale: number;
   tool: CanvasTool;
   keepAspect: boolean;
+  showMeasurements: boolean;
   imageAdjustment?: ImageAdjustment;
   viewport: RefObject<HTMLDivElement | null>;
   onSelect: (id: string | null, toggle?: boolean) => void;
@@ -37,6 +39,7 @@ export function ComicCanvas({
   scale,
   tool,
   keepAspect,
+  showMeasurements,
   imageAdjustment,
   viewport,
   onSelect,
@@ -49,8 +52,9 @@ export function ComicCanvas({
   const pan = useRef<{ id: number; x: number; y: number; left: number; top: number }>(null);
   const [panning, setPanning] = useState(false);
   const [dropping, setDropping] = useState(false);
+  const targets = useMemo(() => smartGuideTargets(page), [page]);
   const gesture = useCanvasGesture(artboard, {
-    page,
+    targets,
     scale,
     selection: tool === "select" ? selectedLayers : undefined,
     keepAspect,
@@ -68,6 +72,12 @@ export function ComicCanvas({
   const paintedPage = gesture.draft ? { ...page, layers: paintedLayers } : page;
   const selectedIds = new Set(selectedLayers.map((item) => item.id));
   const selected = paintedLayers.filter((item) => selectedIds.has(item.id) && !item.hidden);
+  const snapGuides = gesture.draft?.guides ?? [];
+  const measurements = showMeasurements && tool === "select" && !imageAdjustment
+    ? measureSelection(selected, targets).filter(({ axis }) =>
+        !snapGuides.some((guide) => guide.kind === "spacing" && guide.axis === axis),
+      )
+    : [];
 
   function startPan(event: PointerEvent<HTMLDivElement>) {
     if (tool !== "pan" || event.button !== 0 || !event.isPrimary) return;
@@ -165,7 +175,7 @@ export function ComicCanvas({
               onImport={onImport}
             />
           )}
-          <CanvasGuides guides={gesture.draft?.guides} page={page} scale={scale} />
+          <CanvasGuides guides={[...snapGuides, ...measurements]} page={page} scale={scale} />
           {!layers.length && tool === "select" && (
             <button
               type="button"

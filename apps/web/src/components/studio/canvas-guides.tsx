@@ -1,20 +1,26 @@
 import { clamp } from "@/lib/comic/geometry";
 import type { ComicPage } from "@/lib/comic/model";
+import { pageMargin } from "@/lib/comic/page-margins";
 import type { SmartGuide } from "@/lib/comic/smart-guides";
 import { cn } from "@/lib/utils";
+import { CanvasDimensionGuide } from "./canvas-dimension-guide";
 import { CanvasSpacingGuide } from "./canvas-spacing-guide";
 
 type Props = {
-  guides?: SmartGuide[];
-  page: Pick<ComicPage, "width" | "height">;
+  guides: SmartGuide[];
+  page: ComicPage;
   scale: number;
 };
 
 export function CanvasGuides({ guides, page, scale }: Props) {
-  if (!guides?.length) return null;
+  const margin = pageMargin(page);
+  if (!guides.length && !margin) return null;
 
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20">
+      {margin > 0 && (
+        <div className="absolute border border-dashed border-primary/45" style={{ inset: margin * scale }} />
+      )}
       <div className="absolute inset-0 overflow-hidden">
         {guides.map((guide) => {
           if (guide.kind !== "alignment") return null;
@@ -42,6 +48,9 @@ export function CanvasGuides({ guides, page, scale }: Props) {
       </div>
       {guides.map((guide) => guide.kind === "spacing" && (
         <CanvasSpacingGuide key={guide.axis} guide={guide} scale={scale} />
+      ))}
+      {guides.map((guide) => guide.kind === "dimension" && (
+        <CanvasDimensionGuide key={guide.axis} guide={guide} scale={scale} />
       ))}
     </div>
   );

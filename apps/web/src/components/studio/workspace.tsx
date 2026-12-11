@@ -18,6 +18,8 @@ type Props = {
   keepAspect: boolean;
   tool: CanvasTool;
   setTool: (tool: CanvasTool) => void;
+  showMeasurements: boolean;
+  toggleMeasurements: () => void;
   panel: StudioPanel | null;
   togglePanel: (panel: StudioPanel) => void;
   imageAdjustment?: ImageAdjustment;
@@ -30,6 +32,8 @@ export function Workspace({
   keepAspect,
   tool,
   setTool,
+  showMeasurements,
+  toggleMeasurements,
   panel,
   togglePanel,
   imageAdjustment,
@@ -134,6 +138,7 @@ export function Workspace({
         scale={scale}
         tool={tool}
         keepAspect={keepAspect}
+        showMeasurements={showMeasurements}
         imageAdjustment={imageAdjustment}
         viewport={viewport}
         onSelect={(id, toggle) => {
@@ -149,6 +154,8 @@ export function Workspace({
         editor={editor}
         tool={tool}
         setTool={setTool}
+        showMeasurements={showMeasurements}
+        toggleMeasurements={toggleMeasurements}
         scale={scale}
         onZoom={(next) => setZoom(next === null ? null : clamp(next, 0.1, 2.5))}
         onImport={() => onImport()}

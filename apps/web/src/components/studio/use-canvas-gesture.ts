@@ -1,11 +1,11 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent, RefObject } from "react";
 import { normalizeAngle, resizeFromHandle } from "@/lib/comic/geometry";
 import type { Point, ResizeHandle } from "@/lib/comic/geometry";
 import { moveImage, resizeImageFromHandle } from "@/lib/comic/image-placement";
-import type { ComicPage, ImagePlacement, Layer, LayerEdit, LayerUpdate } from "@/lib/comic/model";
-import { smartGuideTargets, snapLayerPosition, snapLayerResize } from "@/lib/comic/smart-guides";
-import type { SmartGuide } from "@/lib/comic/smart-guides";
+import type { ImagePlacement, Layer, LayerEdit, LayerUpdate } from "@/lib/comic/model";
+import { snapLayerPosition, snapLayerResize, snapSelectionMove } from "@/lib/comic/smart-guides";
+import type { GuideTargets, SmartGuide } from "@/lib/comic/smart-guides";
 
 type GestureAction =
   | { kind: "move" | "rotate" }
@@ -26,7 +26,7 @@ type Gesture = {
 };
 
 type Options = {
-  page: ComicPage;
+  targets: GuideTargets;
   scale: number;
   selection?: Layer[];
   keepAspect: boolean;
@@ -42,11 +42,10 @@ function angle(origin: Point, point: Point) {
 
 export function useCanvasGesture(
   artboard: RefObject<HTMLDivElement | null>,
-  { page, scale, selection, keepAspect, adjustingImage, onCommit }: Options,
+  { targets, scale, selection, keepAspect, adjustingImage, onCommit }: Options,
 ) {
   const active = useRef<Gesture>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const targets = useMemo(() => smartGuideTargets(page), [page]);
 
   useLayoutEffect(() => {
     const gesture = active.current;
@@ -107,7 +106,10 @@ export function useCanvasGesture(
     let guides: SmartGuide[] | undefined;
     if (action.kind === "move") {
       if (layers.length > 1) {
-        const offset = { x: Math.round(delta.x), y: Math.round(delta.y) };
+        const { offset, guides: moveGuides } = event.altKey
+          ? { offset: { x: Math.round(delta.x), y: Math.round(delta.y) }, guides: [] }
+          : snapSelectionMove(layers, delta, targets, gesture.scale);
+        guides = moveGuides;
         edits = layers.map((item) => ({
           id: item.id,
           patch: { x: item.x + offset.x, y: item.y + offset.y },

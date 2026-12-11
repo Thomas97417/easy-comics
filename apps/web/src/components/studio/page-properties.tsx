@@ -2,6 +2,7 @@ import { FileText } from "lucide-react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { pageFormats } from "@/lib/comic/model";
 import { ChoiceField, ColorField, NumberField, TextField } from "./inspector-fields";
+import { PageMarginField } from "./page-margin-controls";
 
 const formats = pageFormats.map(({ name }) => ({ value: name, name }));
 
@@ -74,6 +75,10 @@ export function PageProperties({ editor }: { editor: ComicEditor }) {
             }}
           />
         </div>
+      </section>
+      <section className="space-y-2 border-b px-4 py-4">
+        <h3 className="text-[13px] font-semibold">Marge de page</h3>
+        <PageMarginField page={page} onChange={(margin) => updatePage({ margin })} />
       </section>
     </>
   );

@@ -19,6 +19,7 @@ export function ComicStudio() {
   const [tool, setTool] = useState<CanvasTool>("select");
   const [panel, setPanel] = useState<StudioPanel | null>(null);
   const [aspectPreference, setAspectPreference] = useState<boolean>();
+  const [showMeasurements, setShowMeasurements] = useState(false);
   const [imageEditId, setImageEditId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const importLayer = useRef<string | undefined>(undefined);
@@ -45,6 +46,7 @@ export function ComicStudio() {
   }
 
   const closePanel = () => setPanel(null);
+  const toggleMeasurements = () => setShowMeasurements((previous) => !previous);
   function editImage(id: string | null) {
     setImageEditId(id);
     if (id) {
@@ -57,6 +59,7 @@ export function ComicStudio() {
     blocked: dialog !== null,
     layerActions: layerPanel.actions,
     imageAdjustment,
+    toggleMeasurements,
     dismiss: () => {
       closePanel();
       if (editingImage) setImageEditId(null);
@@ -84,6 +87,8 @@ export function ComicStudio() {
           keepAspect={keepAspect}
           tool={tool}
           setTool={setTool}
+          showMeasurements={showMeasurements}
+          toggleMeasurements={toggleMeasurements}
           panel={panel}
           togglePanel={(next) => setPanel(panel === next ? null : next)}
           imageAdjustment={imageAdjustment}
