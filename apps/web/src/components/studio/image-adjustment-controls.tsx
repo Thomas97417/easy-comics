@@ -44,7 +44,12 @@ export function ImageAdjustmentControls({ layer, adjusting, placement, onToggle,
           </IconButton>
         </>
       )}
-      <ImageAdjustmentButton adjusting={adjusting} compact className="grow" onToggle={onToggle} />
+      <ImageAdjustmentButton
+        adjusting={adjusting}
+        compact
+        className={adjusting ? undefined : "w-32"}
+        onToggle={onToggle}
+      />
     </div>
   );
 }

@@ -94,28 +94,26 @@ export function Workspace({
           </Button>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <div className="grid auto-cols-fr grid-flow-col items-center gap-1">
-            {editableImage && (
-              <ImageAdjustmentControls
-                key={editableImage.id}
-                layer={editableImage}
-                adjusting={!!imageAdjustment}
-                placement={imageAdjustment?.placement}
-                onToggle={() => onEditImage(imageAdjustment ? null : editableImage.id)}
-                onChange={(patch) => editor.updateLayer(editableImage.id, patch)}
-              />
-            )}
-            {!imageAdjustment && (
-              <span
-                className={cn(
-                  "inline-flex h-8 items-center justify-center rounded-[7px] border bg-background/80 px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums",
-                  editableImage && "hidden min-[480px]:inline-flex",
-                )}
-              >
-                {page.width} × {page.height} px
-              </span>
-            )}
-          </div>
+          {editableImage && (
+            <ImageAdjustmentControls
+              key={editableImage.id}
+              layer={editableImage}
+              adjusting={!!imageAdjustment}
+              placement={imageAdjustment?.placement}
+              onToggle={() => onEditImage(imageAdjustment ? null : editableImage.id)}
+              onChange={(patch) => editor.updateLayer(editableImage.id, patch)}
+            />
+          )}
+          {!imageAdjustment && (
+            <span
+              className={cn(
+                "inline-flex h-8 w-32 items-center justify-center rounded-[7px] border bg-background/80 px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums",
+                editableImage && "hidden min-[480px]:inline-flex",
+              )}
+            >
+              {page.width} × {page.height} px
+            </span>
+          )}
           <IconButton
             label="Propriétés"
             aria-controls="studio-properties"
