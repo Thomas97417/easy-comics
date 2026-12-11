@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { PanelsTopLeft, PenLine } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { NotificationLink } from "./comics/notification-link";
 import { buttonVariants } from "./ui/button";
 import UserMenu from "./user-menu";
 
@@ -48,14 +49,16 @@ export default function Header() {
         <AtelierLink className="col-start-2 row-start-1 justify-self-end min-[820px]:hidden" />
         <span aria-hidden="true" className="col-span-2 row-start-2 h-px bg-border min-[820px]:hidden" />
         <div className="col-start-1 row-start-3 flex min-h-11 items-center gap-2.5 text-xs font-medium text-muted-foreground min-[400px]:gap-4 sm:text-sm min-[820px]:col-start-2 min-[820px]:row-start-1 min-[820px]:min-h-8 min-[820px]:gap-6 min-[820px]:border-l min-[820px]:pl-5">
+          <Link to="/decouvrir" className={navLink}>Découvrir</Link>
           <Link to="/" hash="fonctionnalites" activeOptions={{ exact: true, includeHash: true }} className={navLink}>
             Fonctionnalités
           </Link>
-          <Link to="/" hash="premiers-pas" activeOptions={{ exact: true, includeHash: true }} className={navLink}>
+          <Link to="/" hash="premiers-pas" activeOptions={{ exact: true, includeHash: true }} className={cn(navLink, "hidden sm:inline-flex")}>
             Premiers pas
           </Link>
         </div>
-        <div className="col-start-2 row-start-3 justify-self-end min-[820px]:col-start-3 min-[820px]:row-start-1">
+        <div className="col-start-2 row-start-3 flex items-center gap-1 justify-self-end min-[820px]:col-start-3 min-[820px]:row-start-1">
+          <NotificationLink />
           <UserMenu guest={
             <Link
               to="/sign-in"

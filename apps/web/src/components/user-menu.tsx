@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, LogOut, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, LibraryBig, LogOut, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -79,6 +79,10 @@ export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
         </DropdownMenuGroup>
         <DropdownMenuSeparator className="mx-1 my-1.5" />
         <DropdownMenuGroup aria-label="Actions du compte">
+          <DropdownMenuItem render={<Link to="/mes-creations" />} className={actionClassName}>
+            <LibraryBig aria-hidden="true" className="size-[17px]" />
+            Mes créations
+          </DropdownMenuItem>
           <DropdownMenuItem render={<Link to="/settings" />} className={actionClassName}>
             <SlidersHorizontal aria-hidden="true" className="size-[17px]" />
             Paramètres

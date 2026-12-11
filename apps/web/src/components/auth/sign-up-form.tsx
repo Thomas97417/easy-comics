@@ -10,12 +10,13 @@ import { AuthProviders } from "./auth-providers";
 
 const passwordRequirements = "8 caractères minimum, dont une majuscule, une minuscule, un chiffre et un caractère spécial.";
 
-export function SignUpForm() {
+export function SignUpForm({ returnTo }: { returnTo?: string }) {
   const navigate = useNavigate();
   const form = useForm({
     defaultValues: { name: "", email: "", password: "" },
     onSubmit: async ({ value }) => {
-      await authClient.signUp.email(value, {
+      const callbackURL = returnTo ? `/sign-in?retour=${encodeURIComponent(returnTo)}` : undefined;
+      await authClient.signUp.email({ ...value, callbackURL }, {
         onSuccess: () => {
           void navigate({ to: "/" });
           toast.success("Compte créé. Consultez votre messagerie pour vérifier votre adresse.");
@@ -93,10 +94,10 @@ export function SignUpForm() {
         </form.Subscribe>
       </AuthForm>
 
-      <AuthProviders />
+      <AuthProviders returnTo={returnTo} />
 
       <p className="border-t pt-4 text-sm text-muted-foreground">
-        Déjà un compte ? <Link to="/sign-in" className={authTextLink}>Se connecter</Link>
+        Déjà un compte ? <Link to="/sign-in" search={{ retour: returnTo }} className={authTextLink}>Se connecter</Link>
       </p>
     </div>
   );

@@ -1,0 +1,82 @@
+import { ConvexError } from "convex/values";
+import type { Doc, Id } from "../_generated/dataModel";
+import type { QueryCtx } from "../_generated/server";
+import { authComponent } from "../auth";
+
+export async function requireComicUser(ctx: QueryCtx) {
+  const user = await authComponent.safeGetAuthUser(ctx);
+  if (!user) throw new ConvexError("Connectez-vous pour continuer.");
+  return user;
+}
+
+export function authorName(name: string) {
+  return name.trim().slice(0, 120) || "Membre Easy Comics";
+}
+
+export function comicText(value: string, maximum: number, label: string, required = false) {
+  const text = value.trim();
+  if (text.length > maximum || (required && !text)) {
+    throw new ConvexError(`${label} doit contenir ${required ? "de 1 à" : "au maximum"} ${maximum} caractères.`);
+  }
+  return text;
+}
+
+export async function publicationCard(ctx: QueryCtx, publication: Doc<"publications">) {
+  const [creator, cover, series] = await Promise.all([
+    ctx.db.get(publication.creatorId),
+    ctx.storage.getUrl(publication.pages[0]),
+    publication.seriesId ? ctx.db.get(publication.seriesId) : null,
+  ]);
+  return {
+    _id: publication._id,
+    title: publication.title,
+    description: publication.description,
+    publishedAt: publication._creationTime,
+    creator: { _id: publication.creatorId, name: creator?.name ?? "Membre Easy Comics" },
+    series: series ? { _id: series._id, title: series.title, chapter: publication.chapter } : null,
+    cover,
+    pageCount: publication.pages.length,
+    likeCount: publication.likeCount,
+    commentCount: publication.commentCount,
+  };
+}
+
+export async function seriesCard(ctx: QueryCtx, series: Doc<"series">) {
+  const [creator, cover] = await Promise.all([
+    series.creatorId ? ctx.db.get(series.creatorId) : null,
+    series.cover ? ctx.storage.getUrl(series.cover) : null,
+  ]);
+  return {
+    _id: series._id,
+    title: series.title,
+    description: series.description,
+    chapterCount: series.chapterCount,
+    likeCount: series.likeCount,
+    creator: creator ? { _id: creator._id, name: creator.name } : null,
+    cover,
+  };
+}
+
+export async function creatorRelationship(ctx: QueryCtx, creatorId: Id<"creators">, userId: string) {
+  return ctx.db.query("creatorFollows")
+    .withIndex("by_creator_and_user", (q) => q.eq("creatorId", creatorId).eq("userId", userId))
+    .unique();
+}
+
+export function publicationLike(ctx: QueryCtx, publicationId: Id<"publications">, userId: string) {
+  return ctx.db.query("publicationLikes")
+    .withIndex("by_publication_and_user", (q) => q.eq("publicationId", publicationId).eq("userId", userId))
+    .unique();
+}
+
+export function seriesLike(ctx: QueryCtx, seriesId: Id<"series">, userId: string) {
+  return ctx.db.query("seriesLikes")
+    .withIndex("by_series_and_user", (q) => q.eq("seriesId", seriesId).eq("userId", userId))
+    .unique();
+}
+
+export async function chapterSeries(ctx: QueryCtx, id: string, ownerId: string) {
+  const seriesId = ctx.db.normalizeId("series", id);
+  const series = seriesId && await ctx.db.get(seriesId);
+  return series && series.ownerId === ownerId ? series : null;
+}

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useComicEditor } from "@/hooks/use-comic-editor";
+import type { ComicProjectOptions } from "@/hooks/use-comic-project";
 import { LayersPanel } from "./layers-panel";
 import { PropertiesPanel } from "./properties-panel";
 import { StudioDialogs } from "./studio-dialogs";
@@ -12,8 +13,10 @@ import { Workspace } from "./workspace";
 import type { StudioPanel } from "./workspace";
 import type { CanvasTool } from "./comic-canvas";
 
-export function ComicStudio() {
-  const editor = useComicEditor();
+type Props = ComicProjectOptions & { openSeparateDraft?: (example: boolean) => void };
+
+export function ComicStudio({ openSeparateDraft, ...options }: Props) {
+  const editor = useComicEditor(options);
   const layerPanel = useLayerPanel(editor);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
@@ -134,6 +137,7 @@ export function ComicStudio() {
           editor={editor}
           dialog={dialog}
           onClose={() => setDialog(null)}
+          openSeparateDraft={openSeparateDraft}
         />
       )}
     </div>

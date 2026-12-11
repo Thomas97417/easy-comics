@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +19,12 @@ import { layerShortcuts, shortcutText } from "./layer-shortcuts";
 import { IconButton } from "./studio-controls";
 import type { StudioDialog } from "./studio-header";
 
-type Props = { editor: ComicEditor; dialog: StudioDialog; onClose: () => void };
+type Props = {
+  editor: ComicEditor;
+  dialog: StudioDialog;
+  onClose: () => void;
+  openSeparateDraft?: (example: boolean) => void;
+};
 
 function Preview({ editor }: Pick<Props, "editor">) {
   const pages = editor.comic.pages;
@@ -85,6 +91,7 @@ function Rename({ editor, onClose }: Omit<Props, "dialog">) {
           <Label htmlFor="studio-project-name">Nom du projet</Label>
           <Input
             id="studio-project-name"
+            maxLength={maxComicTitleLength}
             value={title}
             onChange={(event) => setTitle(event.currentTarget.value)}
           />
@@ -102,15 +109,16 @@ function Rename({ editor, onClose }: Omit<Props, "dialog">) {
   );
 }
 
-function ReplaceComic({ editor, dialog, onClose }: Props) {
+function ReplaceComic({ editor, dialog, onClose, openSeparateDraft }: Props) {
   const blank = dialog === "new";
   return (
     <DialogContent className="rounded-xl p-5">
       <DialogHeader>
         <DialogTitle>{blank ? "Nouveau projet" : "Ouvrir la planche d’exemple"}</DialogTitle>
         <DialogDescription>
-          Cette action remplace le projet ouvert. Vous pouvez l’annuler depuis la barre d’outils
-          tant que l’atelier reste ouvert.
+          {openSeparateDraft
+            ? "Un nouveau brouillon s’ouvrira dans l’atelier."
+            : "Vous pourrez retrouver le brouillon précédent avec Annuler dans la barre d’outils."}
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>
@@ -120,7 +128,8 @@ function ReplaceComic({ editor, dialog, onClose }: Props) {
         <Button
           className="rounded-lg"
           onClick={() => {
-            if (blank) editor.newComic();
+            if (openSeparateDraft) openSeparateDraft(!blank);
+            else if (blank) editor.newComic();
             else editor.openSample();
             onClose();
           }}
@@ -144,7 +153,7 @@ const shortcuts = [
   ["Déplacer la vue", "H"],
 ];
 
-export function StudioDialogs({ editor, dialog, onClose }: Props) {
+export function StudioDialogs({ editor, dialog, onClose, openSeparateDraft }: Props) {
   return (
     <Dialog
       open
@@ -155,7 +164,7 @@ export function StudioDialogs({ editor, dialog, onClose }: Props) {
       {dialog === "preview" ? <Preview editor={editor} /> : null}
       {dialog === "rename" ? <Rename editor={editor} onClose={onClose} /> : null}
       {dialog === "new" || dialog === "sample" ? (
-        <ReplaceComic dialog={dialog} editor={editor} onClose={onClose} />
+        <ReplaceComic dialog={dialog} editor={editor} onClose={onClose} openSeparateDraft={openSeparateDraft} />
       ) : null}
       {dialog === "shortcuts" ? (
         <DialogContent className="max-h-[calc(100svh-2rem)] grid-rows-[auto_minmax(0,1fr)] rounded-xl p-5 sm:max-w-md">

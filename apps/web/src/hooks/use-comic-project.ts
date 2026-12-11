@@ -1,92 +1,137 @@
 import { useEffect, useReducer, useState } from "react";
 import type { Comic } from "@/lib/comic/model";
 import { sampleComic } from "@/lib/comic/sample";
-import { readDraft, writeDraft } from "@/lib/comic/storage";
+import {
+  currentDraftKey,
+  readDraft,
+  writeDraft,
+  type CloudRevision,
+  type LocalComicDraft,
+} from "@/lib/comic/storage";
 
-type History = { comic: Comic; past: Comic[]; future: Comic[] };
+type Draft = Pick<LocalComicDraft, "comic" | "draftKey">;
+type History = { current: Draft; past: Draft[]; future: Draft[] };
+type CloudSaves = Record<string, { reference: CloudRevision; comic?: Comic }>;
+
+export type ComicProjectOptions = { storageKey?: string; initialDraft?: LocalComicDraft };
+
 type Action =
   | { type: "change"; update: (comic: Comic) => Comic }
-  | { type: "restore"; comic: Comic }
+  | { type: "replace" | "restore"; draft: Draft }
   | { type: "undo" }
   | { type: "redo" };
 
+function addToHistory({ current, past }: History, draft: Draft): History {
+  return { current: draft, past: [...past.slice(-49), current], future: [] };
+}
+
 function updateHistory(history: History, action: Action): History {
-  const { comic, past, future } = history;
+  const { current, past, future } = history;
   switch (action.type) {
     case "change": {
-      const next = action.update(comic);
-      if (next === comic) return history;
-      return { comic: next, past: [...past.slice(-49), comic], future: [] };
+      const comic = action.update(current.comic);
+      return comic === current.comic ? history : addToHistory(history, { ...current, comic });
     }
+    case "replace":
+      return addToHistory(history, action.draft);
     case "undo": {
       const previous = past.at(-1);
       if (!previous) return history;
-      return { comic: previous, past: past.slice(0, -1), future: [comic, ...future] };
+      return { current: previous, past: past.slice(0, -1), future: [current, ...future] };
     }
     case "redo": {
       const [next, ...remaining] = future;
       if (!next) return history;
-      return { comic: next, past: [...past, comic], future: remaining };
+      return { current: next, past: [...past, current], future: remaining };
     }
     case "restore":
-      return past.length || future.length ? history : { comic: action.comic, past: [], future: [] };
+      return past.length || future.length ? history : { ...history, current: action.draft };
   }
 }
 
-export function useComicProject() {
-  const [history, dispatch] = useReducer(updateHistory, {
-    comic: sampleComic,
-    past: [],
-    future: [],
-  });
+function draftToRestore(stored: LocalComicDraft | undefined, initial: LocalComicDraft | undefined) {
+  if (!stored?.comic.pages.length) return initial;
+  if (!initial?.cloud) return stored;
+  const { cloud } = stored;
+  return cloud?.projectId === initial.cloud.projectId &&
+    cloud.ownerId === initial.cloud.ownerId &&
+    (cloud.revision === initial.cloud.revision || !cloud.clean)
+    ? stored
+    : initial;
+}
+
+export function useComicProject({ storageKey = currentDraftKey, initialDraft }: ComicProjectOptions = {}) {
+  const [history, dispatch] = useReducer(updateHistory, initialDraft, (draft): History => ({
+    current: draft ?? { comic: sampleComic, draftKey: crypto.randomUUID() },
+    past: [], future: [],
+  }));
+  const [cloudSaves, setCloudSaves] = useState<CloudSaves>({});
   const [storage, setStorage] = useState<"opening" | "ready" | "failed">("opening");
-  const [saved, setSaved] = useState<Comic>();
-  const [failed, setFailed] = useState<Comic>();
-  const { comic } = history;
+  const [saved, setSaved] = useState<Draft>();
+  const [failed, setFailed] = useState<Draft>();
+  const { current } = history;
+  const { comic, draftKey } = current;
+  const cloudSave = cloudSaves[draftKey];
 
   useEffect(() => {
     let active = true;
-    readDraft()
-      .then((draft) => {
-        if (!active) return;
-        if (draft?.pages.length) {
-          dispatch({ type: "restore", comic: draft });
-          setSaved(draft);
+    function restore(stored: LocalComicDraft | undefined, available: boolean) {
+      if (!active) return;
+      const draft = draftToRestore(stored, initialDraft);
+      if (draft) {
+        dispatch({ type: "restore", draft });
+        if (draft === stored) setSaved(draft);
+        const reference = draft.cloud;
+        if (reference) {
+          setCloudSaves((previous) => ({
+            ...previous,
+            [draft.draftKey]: { reference, comic: reference.clean ? draft.comic : undefined },
+          }));
         }
-        setStorage("ready");
-      })
-      .catch(() => {
-        if (active) setStorage("failed");
-      });
+      }
+      setStorage(available ? "ready" : "failed");
+    }
+    readDraft(storageKey)
+      .then((draft) => restore(draft, true))
+      .catch(() => restore(undefined, false));
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialDraft, storageKey]);
 
   useEffect(() => {
     if (storage !== "ready") return;
-    let current = true;
-    writeDraft(comic)
+    let active = true;
+    const cloud = cloudSave && { ...cloudSave.reference, clean: cloudSave.comic === current.comic };
+    writeDraft(storageKey, { ...current, cloud })
       .then(() => {
-        if (current) {
-          setSaved(comic);
+        if (active) {
+          setSaved(current);
           setFailed(undefined);
         }
       })
       .catch(() => {
-        if (current) setFailed(comic);
+        if (active) setFailed(current);
       });
     return () => {
-      current = false;
+      active = false;
     };
-  }, [comic, storage]);
+  }, [cloudSave, current, storage, storageKey]);
 
   const saveStatus =
-    storage === "failed" || failed === comic ? "failed" : saved === comic ? "saved" : "saving";
+    storage === "failed" || failed === current ? "failed" : saved === current ? "saved" : "saving";
   return {
     comic,
+    draftKey,
+    ready: storage !== "opening",
+    cloud: cloudSave?.reference,
+    isCloudCurrent: cloudSave?.comic === comic,
     saveStatus,
+    recordCloudSave: (key: string, snapshot: Comic, reference: CloudRevision) =>
+      setCloudSaves((previous) => ({ ...previous, [key]: { reference, comic: snapshot } })),
     change: (update: (comic: Comic) => Comic) => dispatch({ type: "change", update }),
+    replace: (replacement: Comic) =>
+      dispatch({ type: "replace", draft: { comic: replacement, draftKey: crypto.randomUUID() } }),
     undo: () => dispatch({ type: "undo" }),
     redo: () => dispatch({ type: "redo" }),
     canUndo: history.past.length > 0,
