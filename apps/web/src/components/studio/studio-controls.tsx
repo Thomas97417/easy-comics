@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
-import { Image, MessageSquare, Square, Type } from "lucide-react";
+import { ChevronDown, ChevronUp, Image, MessageSquare, Square, Type } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenuContent } from "@/components/ui/dropdown-menu";
+import { DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import type { LayerKind } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +34,27 @@ export function StudioMenu({ className, ...props }: ComponentProps<typeof Dropdo
       )}
       {...props}
     />
+  );
+}
+
+export function MoveMenuItems({
+  index,
+  count,
+  onMove,
+}: {
+  index: number;
+  count: number;
+  onMove: (step: -1 | 1) => void;
+}) {
+  return (
+    <>
+      <DropdownMenuItem disabled={index === 0} onClick={() => onMove(-1)}>
+        <ChevronUp /> Monter d’un rang
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={index === count - 1} onClick={() => onMove(1)}>
+        <ChevronDown /> Descendre d’un rang
+      </DropdownMenuItem>
+    </>
   );
 }
 

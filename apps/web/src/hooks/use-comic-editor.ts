@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { loadImage } from "@/lib/comic/images";
 import { layoutPanels, newImage, newPage, newPanel, newText } from "@/lib/comic/model";
 import type { ComicPage, Layer, LayerUpdate, Layout } from "@/lib/comic/model";
+import { moveById, renumberPages } from "@/lib/comic/order";
+import type { MoveTarget } from "@/lib/comic/order";
 import { sampleComic, sampleLayerId } from "@/lib/comic/sample";
 import { useComicProject } from "./use-comic-project";
 
@@ -31,15 +33,21 @@ export function useComicEditor() {
     });
   }
 
+  function changePageOrder(update: (pages: ComicPage[]) => ComicPage[]) {
+    change((current) => {
+      const pages = update(current.pages);
+      if (pages === current.pages || !pages.length) return current;
+      return { ...current, pages: renumberPages(pages) };
+    });
+  }
+
   function appendPage(next: ComicPage) {
-    change((current) => ({ ...current, pages: [...current.pages, next] }));
+    changePageOrder((pages) => [...pages, next]);
     selectPage(next.id);
   }
 
   function addPage(layout?: Layout) {
-    let number = comic.pages.length + 1;
-    while (comic.pages.some((item) => item.name === `Page ${number}`)) number += 1;
-    const next = newPage(`Page ${number}`, page);
+    const next = newPage(`Page ${comic.pages.length + 1}`, page);
     if (layout) next.layers = layoutPanels(next, layout);
     appendPage(next);
   }
@@ -57,8 +65,18 @@ export function useComicEditor() {
   function removePage(id: string) {
     if (comic.pages.length === 1) return;
     const index = comic.pages.findIndex((item) => item.id === id);
+    if (index < 0) return;
     if (page.id === id) selectPage((comic.pages[index + 1] ?? comic.pages[index - 1]).id);
-    change((current) => ({ ...current, pages: current.pages.filter((item) => item.id !== id) }));
+    changePageOrder((pages) => {
+      const remaining = pages.filter((item) => item.id !== id);
+      return remaining.length === pages.length ? pages : remaining;
+    });
+  }
+
+  function movePage(id: string, target: MoveTarget) {
+    // A restored draft may still be using the first page as its selection fallback.
+    if (pageId !== page.id) setPageId(page.id);
+    changePageOrder((pages) => moveById(pages, id, target));
   }
 
   function updateLayer(id: string, patch: LayerUpdate) {
@@ -102,14 +120,10 @@ export function useComicEditor() {
     if (layerId === id) setLayerId(null);
   }
 
-  function moveLayer(id: string, step: -1 | 1) {
+  function moveLayer(id: string, target: MoveTarget) {
     changePage((current) => {
-      const index = current.layers.findIndex((item) => item.id === id);
-      const target = index + step;
-      if (index < 0 || target < 0 || target >= current.layers.length) return current;
-      const ordered = [...current.layers];
-      [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
-      return { ...current, layers: ordered };
+      const layers = moveById(current.layers, id, target);
+      return layers === current.layers ? current : { ...current, layers };
     });
   }
 
@@ -161,6 +175,7 @@ export function useComicEditor() {
     addPage,
     duplicatePage,
     removePage,
+    movePage,
     updatePage: (patch: Partial<Pick<ComicPage, "name" | "width" | "height" | "background">>) =>
       changePage((current) => ({ ...current, ...patch })),
     addText: () => appendLayers([newText(page, "text")]),
