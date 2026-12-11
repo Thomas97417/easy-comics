@@ -9,6 +9,7 @@ import {
   MousePointer2,
   Plus,
   Redo2,
+  Ruler,
   Square,
   Type,
   Undo2,
@@ -29,6 +30,8 @@ type Props = {
   editor: ComicEditor;
   tool: CanvasTool;
   setTool: (tool: CanvasTool) => void;
+  showMeasurements: boolean;
+  toggleMeasurements: () => void;
   scale: number;
   onZoom: (scale: number | null) => void;
   onImport: () => void;
@@ -37,7 +40,9 @@ type Props = {
 const divider = <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-border sm:mx-1" />;
 const toolSize = "size-7 sm:size-8";
 
-export function StudioToolbar({ editor, tool, setTool, scale, onZoom, onImport }: Props) {
+export function StudioToolbar({
+  editor, tool, setTool, showMeasurements, toggleMeasurements, scale, onZoom, onImport,
+}: Props) {
   const percent = Math.round(scale * 100);
   function addToPage(add: () => void) {
     add();
@@ -83,6 +88,15 @@ export function StudioToolbar({ editor, tool, setTool, scale, onZoom, onImport }
           onClick={() => setTool("pan")}
         >
           <Hand />
+        </IconButton>
+        <IconButton
+          label="Afficher les cotes (M)"
+          aria-keyshortcuts="M"
+          aria-pressed={showMeasurements}
+          className={toolSize}
+          onClick={toggleMeasurements}
+        >
+          <Ruler />
         </IconButton>
         {divider}
         <IconButton label="Ajouter une image" className={toolSize} onClick={onImport}>

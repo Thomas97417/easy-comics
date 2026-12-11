@@ -6,6 +6,7 @@ import { layoutPanels, newImage, newPage, newPanel, newText } from "@/lib/comic/
 import type { ComicPage, Layout } from "@/lib/comic/model";
 import { moveById, renumberPages } from "@/lib/comic/order";
 import type { MoveTarget } from "@/lib/comic/order";
+import { pageMargin } from "@/lib/comic/page-margins";
 import { sampleComic, sampleLayerId } from "@/lib/comic/sample";
 import { useComicLayers } from "./use-comic-layers";
 import { useComicProject } from "./use-comic-project";
@@ -134,8 +135,12 @@ export function useComicEditor() {
     duplicatePage,
     removePage,
     movePage,
-    updatePage: (patch: Partial<Pick<ComicPage, "name" | "width" | "height" | "background">>) =>
-      changePage((current) => ({ ...current, ...patch })),
+    updatePage: (patch: Partial<Pick<ComicPage, "name" | "width" | "height" | "margin" | "background">>) =>
+      changePage((current) => {
+        const next = { ...current, ...patch };
+        if (next.margin !== undefined) next.margin = pageMargin(next);
+        return next;
+      }),
     addText: () => layers.appendLayers([newText(page, "text")]),
     addBubble: () => layers.appendLayers([newText(page, "bubble")]),
     addPanel: () => layers.appendLayers([newPanel(page)]),

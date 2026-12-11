@@ -33,7 +33,9 @@ export function resizeFromHandle(
   delta: Point,
   handle: ResizeHandle,
   keepAspect: boolean,
+  precision: "whole" | "fractional" = "whole",
 ) {
+  const round = precision === "whole" ? Math.round : (value: number) => value;
   const local = rotate(delta, -bounds.rotation);
   let { width, height } = bounds;
   if (keepAspect) {
@@ -42,12 +44,21 @@ export function resizeFromHandle(
       Math.min(1, 8 / Math.min(bounds.width, bounds.height)),
       8000 / Math.max(bounds.width, bounds.height),
     );
-    width = Math.max(1, Math.round(bounds.width * scale));
-    height = Math.max(1, Math.round(bounds.height * scale));
+    width = Math.max(1, round(bounds.width * scale));
+    height = Math.max(1, round(bounds.height * scale));
   } else {
-    if (handle.x) width = clamp(Math.round(width + local.x * handle.x), Math.min(8, width), 8000);
-    if (handle.y) height = clamp(Math.round(height + local.y * handle.y), Math.min(8, height), 8000);
+    if (handle.x) width = clamp(round(width + local.x * handle.x), Math.min(8, width), 8000);
+    if (handle.y) height = clamp(round(height + local.y * handle.y), Math.min(8, height), 8000);
   }
+  const { x, y } = resizeFromSize(bounds, handle, { width, height });
+  return { x: round(x), y: round(y), width, height };
+}
+
+export function resizeFromSize(
+  bounds: Geometry,
+  handle: ResizeHandle,
+  { width, height }: Pick<Geometry, "width" | "height">,
+) {
   const centerDelta = rotate(
     {
       x: (handle.x * (width - bounds.width)) / 2,
@@ -56,8 +67,20 @@ export function resizeFromHandle(
     bounds.rotation,
   );
   return {
-    x: Math.round(bounds.x + (bounds.width - width) / 2 + centerDelta.x),
-    y: Math.round(bounds.y + (bounds.height - height) / 2 + centerDelta.y),
+    x: bounds.x + (bounds.width - width) / 2 + centerDelta.x,
+    y: bounds.y + (bounds.height - height) / 2 + centerDelta.y,
+    width,
+    height,
+  };
+}
+
+export function rotatedBounds(layer: Geometry) {
+  const { x: cos, y: sin } = rotate({ x: 1, y: 0 }, layer.rotation);
+  const width = Math.abs(cos) * layer.width + Math.abs(sin) * layer.height;
+  const height = Math.abs(sin) * layer.width + Math.abs(cos) * layer.height;
+  return {
+    x: layer.x + (layer.width - width) / 2,
+    y: layer.y + (layer.height - height) / 2,
     width,
     height,
   };
@@ -69,9 +92,7 @@ export function alignToPage(
   axis: "x" | "y",
   fraction: number,
 ) {
-  const { x: cos, y: sin } = rotate({ x: 1, y: 0 }, layer.rotation);
-  const width = Math.abs(cos) * layer.width + Math.abs(sin) * layer.height;
-  const height = Math.abs(sin) * layer.width + Math.abs(cos) * layer.height;
+  const { width, height } = rotatedBounds(layer);
   if (axis === "x")
     return { x: Math.round((page.width - width) * fraction + (width - layer.width) / 2) };
   return { y: Math.round((page.height - height) * fraction + (height - layer.height) / 2) };

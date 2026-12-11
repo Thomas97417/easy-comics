@@ -1,0 +1,31 @@
+import type { ComicPage } from "../model";
+import { pageMargin } from "../page-margins";
+import type { GuideTargets } from "./candidates";
+import { spacingTargets } from "./spacing";
+import { projectBounds, visibleLayerBounds } from "./targets";
+import type { Axis } from "./targets";
+
+export type { GuideTargets, SmartGuide } from "./candidates";
+export type { DimensionGuide } from "./dimensions";
+export type { Measurement, SpacingGuide } from "./spacing";
+export type { Axis } from "./targets";
+export { measureSelection } from "./measure";
+export { snapLayerPosition, snapSelectionMove } from "./move";
+export { snapLayerResize } from "./resize";
+
+export function smartGuideTargets(page: ComicPage): GuideTargets {
+  const pageBounds = { x: 0, y: 0, width: page.width, height: page.height };
+  const inset = pageMargin(page);
+  const visible = visibleLayerBounds(page);
+  const along = (axis: Axis) => {
+    const sheet = projectBounds(pageBounds, axis);
+    const layers = visible.map(({ bounds, layer }) => ({
+      ...projectBounds(bounds, axis),
+      id: layer.id,
+      kind: layer.kind,
+      geometry: layer,
+    }));
+    return { page: sheet, inset, layers, ...spacingTargets(layers, sheet) };
+  };
+  return { x: along("x"), y: along("y") };
+}

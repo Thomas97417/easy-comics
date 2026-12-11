@@ -67,6 +67,7 @@ export type ComicPage = {
   name: string;
   width: number;
   height: number;
+  margin?: number;
   background: string;
   layers: LayerEntry[];
 };

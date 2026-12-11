@@ -8,6 +8,7 @@ import {
   HeadContent,
   Scripts,
   createRootRouteWithContext,
+  useLocation,
   useRouteContext,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
@@ -33,7 +34,6 @@ export interface RouterAppContext {
 }
 
 interface RootLoadContext {
-  isStudio: boolean;
   isSettings: boolean;
   hasAuthProvider: boolean;
   isAuthenticated: boolean;
@@ -66,7 +66,6 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
   beforeLoad: async ({ context, matches }): Promise<RootLoadContext> => {
     const isNotFound = matches.some((match) => match.globalNotFound);
     const routeId = isNotFound ? undefined : matches.at(-1)?.routeId;
-    const isStudio = routeId === "/atelier";
     const isSettings = routeId === "/settings";
     const hasAuthProvider = !isNotFound && (isSettings || matches.some((match) => match.routeId === "/_auth"));
     const token = hasAuthProvider ? await getAuth() : undefined;
@@ -74,7 +73,6 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       context.convexQueryClient.serverHttpClient?.setAuth(token);
     }
     return {
-      isStudio,
       isSettings,
       hasAuthProvider,
       isAuthenticated: !!token,
@@ -86,7 +84,10 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 });
 
 function RootDocument({ children }: { children: ReactNode }) {
-  const { isStudio, isSettings, hasAuthProvider, convexQueryClient, token } = useRouteContext({ from: Route.id });
+  const isStudio = useLocation({
+    select: ({ pathname }) => pathname.replace(/\/+$/, "").toLowerCase() === "/atelier",
+  });
+  const { isSettings, hasAuthProvider, convexQueryClient, token } = useRouteContext({ from: Route.id });
   const content = hasAuthProvider ? (
     <ConvexBetterAuthProvider
       client={convexQueryClient.convexClient}

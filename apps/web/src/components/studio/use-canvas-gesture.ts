@@ -4,6 +4,8 @@ import { normalizeAngle, resizeFromHandle } from "@/lib/comic/geometry";
 import type { Point, ResizeHandle } from "@/lib/comic/geometry";
 import { moveImage, resizeImageFromHandle } from "@/lib/comic/image-placement";
 import type { ImagePlacement, Layer, LayerEdit, LayerUpdate } from "@/lib/comic/model";
+import { snapLayerPosition, snapLayerResize, snapSelectionMove } from "@/lib/comic/smart-guides";
+import type { GuideTargets, SmartGuide } from "@/lib/comic/smart-guides";
 
 type GestureAction =
   | { kind: "move" | "rotate" }
@@ -24,6 +26,7 @@ type Gesture = {
 };
 
 type Options = {
+  targets: GuideTargets;
   scale: number;
   selection?: Layer[];
   keepAspect: boolean;
@@ -31,16 +34,18 @@ type Options = {
   onCommit: (edits: LayerEdit[]) => void;
 };
 
+type Draft = { edits: LayerEdit[]; guides?: SmartGuide[] };
+
 function angle(origin: Point, point: Point) {
   return Math.atan2(point.y - origin.y, point.x - origin.x) * (180 / Math.PI);
 }
 
 export function useCanvasGesture(
   artboard: RefObject<HTMLDivElement | null>,
-  { scale, selection, keepAspect, adjustingImage, onCommit }: Options,
+  { targets, scale, selection, keepAspect, adjustingImage, onCommit }: Options,
 ) {
   const active = useRef<Gesture>(null);
-  const [draft, setDraft] = useState<LayerEdit[] | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
 
   useLayoutEffect(() => {
     const gesture = active.current;
@@ -88,23 +93,44 @@ export function useCanvasGesture(
   function move(event: PointerEvent) {
     const gesture = active.current;
     if (!gesture || event.pointerId !== gesture.pointer) return;
-    const { action, layer, start, center } = gesture;
+    const { action, layer, layers, start, center } = gesture;
     const delta = {
       x: (event.clientX - start.x) / gesture.scale,
       y: (event.clientY - start.y) / gesture.scale,
     };
-    if (action.kind === "move") {
-      const edits = gesture.layers.map((item) => ({
-        id: item.id,
-        patch: { x: Math.round(item.x + delta.x), y: Math.round(item.y + delta.y) },
-      }));
-      gesture.edits = edits;
-      setDraft(edits);
+    if (!delta.x && !delta.y && !gesture.edits && (action.kind === "move" || action.kind === "resize"))
       return;
-    }
+
+    let edits: LayerEdit[] | undefined;
     let patch: LayerUpdate | undefined;
-    if (action.kind === "resize") {
-      patch = resizeFromHandle(layer, delta, action.handle, keepAspect || event.shiftKey);
+    let guides: SmartGuide[] | undefined;
+    if (action.kind === "move") {
+      if (layers.length > 1) {
+        const { offset, guides: moveGuides } = event.altKey
+          ? { offset: { x: Math.round(delta.x), y: Math.round(delta.y) }, guides: [] }
+          : snapSelectionMove(layers, delta, targets, gesture.scale);
+        guides = moveGuides;
+        edits = layers.map((item) => ({
+          id: item.id,
+          patch: { x: item.x + offset.x, y: item.y + offset.y },
+        }));
+      } else {
+        const position = { x: layer.x + delta.x, y: layer.y + delta.y };
+        if (event.altKey) {
+          patch = { x: Math.round(position.x), y: Math.round(position.y) };
+        } else {
+          ({ patch, guides } = snapLayerPosition(layer, position, targets, gesture.scale));
+        }
+      }
+    } else if (action.kind === "resize") {
+      const preserveAspect = keepAspect || event.shiftKey;
+      if (event.altKey) {
+        patch = resizeFromHandle(layer, delta, action.handle, preserveAspect);
+      } else {
+        ({ patch, guides } = snapLayerResize(
+          layer, delta, action.handle, preserveAspect, targets, gesture.scale,
+        ));
+      }
     } else if (action.kind === "rotate") {
       const current = angle(center, { x: event.clientX, y: event.clientY });
       const step = event.shiftKey ? 15 : 1;
@@ -123,8 +149,8 @@ export function useCanvasGesture(
           : resizeImageFromHandle(layer, action.placement, delta, action.handle);
       if (placement !== action.placement) patch = { imagePlacement: placement };
     }
-    gesture.edits = patch ? [{ id: layer.id, patch }] : undefined;
-    setDraft(gesture.edits ?? null);
+    gesture.edits = patch ? [{ id: layer.id, patch }] : edits;
+    setDraft(gesture.edits ? { edits: gesture.edits, guides } : null);
   }
 
   function finish(event: PointerEvent, commit: boolean) {

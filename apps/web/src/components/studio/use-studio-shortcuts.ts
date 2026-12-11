@@ -18,12 +18,13 @@ type Options = {
   blocked: boolean;
   layerActions: LayerActions;
   imageAdjustment?: ImageAdjustment;
+  toggleMeasurements: () => void;
 };
 
 export function useStudioShortcuts(
   editor: ComicEditor,
   setTool: (tool: CanvasTool) => void,
-  { dismiss, blocked, imageAdjustment, layerActions }: Options,
+  { dismiss, blocked, imageAdjustment, layerActions, toggleMeasurements }: Options,
 ) {
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
     if (
@@ -53,6 +54,10 @@ export function useStudioShortcuts(
     } else if (!command && !event.altKey) {
       if (key === "v") setTool("select");
       else if (key === "h") setTool("pan");
+      else if (key === "m") {
+        if (!event.repeat) toggleMeasurements();
+        event.preventDefault();
+      }
       else if (key === "escape") dismiss();
       else if (selectedLayers.length) {
         const direction = directions[event.key as keyof typeof directions];

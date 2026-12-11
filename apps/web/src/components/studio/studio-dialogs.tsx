@@ -138,6 +138,8 @@ const shortcuts = [
   ...Object.values(layerShortcuts).map((shortcut) => [shortcut.label, shortcutText(shortcut)]),
   ["Ajouter ou retirer un calque de la sélection", "Maj (Shift) + clic"],
   ["Déplacer la sélection", "Flèches · Maj pour 10 px"],
+  ["Suspendre l’accrochage", "Maintenir Alt (⌥ sur Mac)"],
+  ["Afficher ou masquer les cotes", "M"],
   ["Sélection", "V"],
   ["Déplacer la vue", "H"],
 ];
