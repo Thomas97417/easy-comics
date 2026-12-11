@@ -63,15 +63,25 @@ export function resizeFromHandle(
   };
 }
 
+export function rotatedBounds(layer: Geometry) {
+  const { x: cos, y: sin } = rotate({ x: 1, y: 0 }, layer.rotation);
+  const width = Math.abs(cos) * layer.width + Math.abs(sin) * layer.height;
+  const height = Math.abs(sin) * layer.width + Math.abs(cos) * layer.height;
+  return {
+    x: layer.x + (layer.width - width) / 2,
+    y: layer.y + (layer.height - height) / 2,
+    width,
+    height,
+  };
+}
+
 export function alignToPage(
   layer: Geometry,
   page: { width: number; height: number },
   axis: "x" | "y",
   fraction: number,
 ) {
-  const { x: cos, y: sin } = rotate({ x: 1, y: 0 }, layer.rotation);
-  const width = Math.abs(cos) * layer.width + Math.abs(sin) * layer.height;
-  const height = Math.abs(sin) * layer.width + Math.abs(cos) * layer.height;
+  const { width, height } = rotatedBounds(layer);
   if (axis === "x")
     return { x: Math.round((page.width - width) * fraction + (width - layer.width) / 2) };
   return { y: Math.round((page.height - height) * fraction + (height - layer.height) / 2) };

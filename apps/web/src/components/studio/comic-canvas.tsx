@@ -4,6 +4,7 @@ import { ImagePlus } from "lucide-react";
 import type { ComicPage, Layer, LayerUpdate } from "@/lib/comic/model";
 import type { ImageImportTarget } from "@/hooks/use-comic-editor";
 import { cn } from "@/lib/utils";
+import { CanvasAlignmentGuides } from "./canvas-alignment-guides";
 import { CanvasLayerOverlay } from "./canvas-layer-overlay";
 import { ComicSurface } from "./comic-surface";
 import { useCanvasGesture } from "./use-canvas-gesture";
@@ -45,6 +46,7 @@ export function ComicCanvas({
   const [panning, setPanning] = useState(false);
   const [dropping, setDropping] = useState(false);
   const gesture = useCanvasGesture(artboard, {
+    page,
     scale,
     selection: tool === "select" ? layer : undefined,
     keepAspect,
@@ -156,6 +158,7 @@ export function ComicCanvas({
               onImport={onImport}
             />
           )}
+          <CanvasAlignmentGuides guides={gesture.draft?.guides} page={page} scale={scale} />
           {!page.layers.length && tool === "select" && (
             <button
               type="button"
