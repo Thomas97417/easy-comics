@@ -55,14 +55,14 @@ export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
           <Button
             type="button"
             variant="outline"
-            className="account-menu-trigger h-9 max-w-28 cursor-pointer gap-1.5 rounded-full py-1 pr-2.5 pl-1 sm:h-10 sm:max-w-44 sm:gap-2 sm:pr-3"
+            className="account-menu-trigger h-8 max-w-28 cursor-pointer gap-1.5 rounded-full py-0.5 pr-2 pl-1 transition-colors sm:h-10 sm:max-w-44 sm:gap-2 sm:py-1 sm:pr-3"
           />
         }
       >
         <span aria-hidden="true" className="account-menu-initial grid size-6 shrink-0 place-items-center rounded-full text-sm font-extrabold sm:size-7">
           {initial}
         </span>
-        <span className="min-w-0 truncate text-sm font-bold">{displayName}</span>
+        <span className="hidden min-w-0 truncate text-xs font-bold min-[360px]:block sm:text-sm">{displayName}</span>
         <ChevronDown aria-hidden="true" className="account-menu-chevron size-3.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent

@@ -4,9 +4,9 @@ import { cn } from "@/lib/utils";
 import { buttonVariants } from "./ui/button";
 import UserMenu from "./user-menu";
 
-const navLink = "inline-flex min-h-9 items-center rounded-md hover:text-primary hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring";
+const navLink = "inline-flex min-h-9 items-center rounded-md whitespace-nowrap hover:text-primary hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-primary";
 
-export function BrandLink({ compact = false }: { compact?: boolean }) {
+export function BrandLink() {
   return (
     <Link
       to="/"
@@ -16,7 +16,23 @@ export function BrandLink({ compact = false }: { compact?: boolean }) {
       <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--site-ink)] bg-primary text-primary-foreground shadow-[2px_2px_0_var(--site-ink)]">
         <PanelsTopLeft className="size-[19px]" strokeWidth={2.2} aria-hidden="true" />
       </span>
-      <span className={compact ? "sr-only min-[390px]:not-sr-only" : undefined}>Easy Comics</span>
+      Easy Comics
+    </Link>
+  );
+}
+
+function AtelierLink({ className }: { className: string }) {
+  return (
+    <Link
+      to="/atelier"
+      className={cn(
+        buttonVariants(),
+        "h-10 gap-2 rounded-lg border-[var(--site-ink)] px-3 font-extrabold shadow-[3px_3px_0_var(--site-shadow)] transition-[background-color,box-shadow,translate] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring active:translate-x-px active:translate-y-px active:shadow-[2px_2px_0_var(--site-shadow)] sm:h-11 sm:px-4 sm:text-sm",
+        className,
+      )}
+    >
+      <PenLine className="hidden size-4 min-[375px]:block" aria-hidden="true" />
+      Ouvrir l’atelier
     </Link>
   );
 }
@@ -26,10 +42,12 @@ export default function Header() {
     <header lang="fr" className="border-b bg-background text-foreground">
       <nav
         aria-label="Navigation principale"
-        className="mx-auto grid min-h-[4.5rem] w-full max-w-[80rem] grid-cols-[1fr_auto] items-center gap-3 px-4 sm:px-8 lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-10"
+        className="mx-auto grid w-full max-w-[80rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-4 sm:px-8 min-[820px]:min-h-[4.5rem] min-[820px]:grid-cols-[auto_minmax(0,1fr)_auto_auto] min-[820px]:gap-x-4 lg:gap-x-5 lg:px-10"
       >
-        <div><BrandLink compact /></div>
-        <div className="hidden items-center gap-6 text-sm font-medium text-muted-foreground lg:flex">
+        <div className="col-start-1 row-start-1 flex min-h-16 items-center"><BrandLink /></div>
+        <AtelierLink className="col-start-2 row-start-1 justify-self-end min-[820px]:hidden" />
+        <span aria-hidden="true" className="col-span-2 row-start-2 h-px bg-border min-[820px]:hidden" />
+        <div className="col-start-1 row-start-3 flex min-h-11 items-center gap-2.5 text-xs font-medium text-muted-foreground min-[400px]:gap-4 sm:text-sm min-[820px]:col-start-2 min-[820px]:row-start-1 min-[820px]:min-h-8 min-[820px]:gap-6 min-[820px]:border-l min-[820px]:pl-5">
           <Link to="/" hash="fonctionnalites" activeOptions={{ exact: true, includeHash: true }} className={navLink}>
             Fonctionnalités
           </Link>
@@ -37,31 +55,20 @@ export default function Header() {
             Premiers pas
           </Link>
         </div>
-        <div className="flex items-center gap-1.5 justify-self-end sm:gap-2">
-          <Link
-            to="/atelier"
-            aria-label="Ouvrir l’atelier"
-            className={cn(
-              buttonVariants(),
-              "h-10 gap-2 rounded-lg border-[var(--site-ink)] px-3 font-extrabold shadow-[3px_3px_0_var(--site-shadow)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring active:translate-x-px active:translate-y-px active:shadow-[2px_2px_0_var(--site-shadow)] sm:h-11 sm:px-4 sm:text-sm",
-            )}
-          >
-            <PenLine className="hidden size-4 min-[500px]:block" aria-hidden="true" />
-            <span className="min-[500px]:hidden">L’atelier</span>
-            <span className="hidden min-[500px]:inline">Ouvrir l’atelier</span>
-          </Link>
+        <div className="col-start-2 row-start-3 justify-self-end min-[820px]:col-start-3 min-[820px]:row-start-1">
           <UserMenu guest={
             <Link
               to="/sign-in"
               className={cn(
                 buttonVariants({ variant: "ghost" }),
-                "h-9 rounded-lg bg-primary/10 px-3 font-bold text-primary hover:bg-primary/15 hover:text-primary focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-10 sm:px-4",
+                "h-8 rounded-lg bg-primary/10 px-2.5 font-bold text-primary transition-colors hover:bg-primary/15 hover:text-primary focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-10 sm:px-3.5 sm:text-sm",
               )}
             >
               Se connecter
             </Link>
           } />
         </div>
+        <AtelierLink className="col-start-4 row-start-1 hidden min-[820px]:inline-flex" />
       </nav>
     </header>
   );
