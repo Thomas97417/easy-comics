@@ -1,47 +1,41 @@
 import { useState } from "react";
+import type { ComponentProps } from "react";
 import { Input } from "./input";
 import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+type PasswordInputProps = Omit<ComponentProps<"input">, "type"> & {
+  inputClassName?: string;
+  visibilityLabels?: { show: string; hide: string };
+};
+
+const defaultVisibilityLabels = { show: "Show password", hide: "Hide password" };
+
 export default function PasswordInput({
-  id,
-  placeholder,
-  autoComplete,
-  value,
-  onBlur,
-  onChange,
   className,
-}: {
-  id: string;
-  placeholder: string;
-  autoComplete: string;
-  value: string;
-  onBlur: () => void;
-  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  className?: string;
-}) {
+  inputClassName,
+  required = true,
+  visibilityLabels = defaultVisibilityLabels,
+  ...props
+}: PasswordInputProps) {
   const [visible, setVisible] = useState(false);
 
   return (
     <div className={cn("relative w-full", className)}>
       <Input
-        id={id}
+        {...props}
         type={visible ? "text" : "password"}
-        placeholder={placeholder}
-        autoComplete={autoComplete}
-        required
-        value={value}
-        onBlur={onBlur}
-        onChange={onChange}
-        className="bg-transparent pr-9"
+        required={required}
+        className={cn("bg-transparent pr-9", inputClassName)}
       />
       <button
         type="button"
-        tabIndex={-1}
-        className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer transition-colors"
+        aria-label={visible ? visibilityLabels.hide : visibilityLabels.show}
+        aria-controls={props.id}
+        className="absolute top-1/2 right-0.5 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         onClick={() => setVisible((v) => !v)}
       >
-        {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+        {visible ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
       </button>
     </div>
   );

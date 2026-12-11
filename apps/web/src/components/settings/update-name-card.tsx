@@ -1,102 +1,54 @@
 import { useForm } from "@tanstack/react-form";
 import { toast } from "sonner";
 import z from "zod";
-
+import { AuthForm } from "@/components/auth/auth-card-content";
+import { AuthField } from "@/components/auth/auth-field";
 import { authClient } from "@/lib/auth-client";
-
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-
-import {
-  SettingsCard,
-  SettingsCardContent,
-  SettingsCardFooter,
-  SettingsCardHeader,
-} from "./settings-card";
-import { Label } from "../ui/label";
-import { Loader2 } from "lucide-react";
+import { SettingsRow, SettingsSave } from "./settings-card";
 
 export default function UpdateNameCard({ name }: { name: string }) {
   const form = useForm({
     defaultValues: { name },
     onSubmit: async ({ value }) => {
-      await authClient.updateUser(
-        { name: value.name },
-        {
-          onSuccess: () => {
-            toast.success("Name updated successfully.");
-          },
-          onError: (error) => {
-            toast.error(error.error.message);
-          },
-        },
-      );
+      try {
+        const { error } = await authClient.updateUser({ name: value.name });
+        if (error) {
+          toast.error(error.message || "Impossible d’enregistrer le nom.");
+          return;
+        }
+        toast.success("Nom enregistré.");
+      } catch {
+        toast.error("Impossible d’enregistrer le nom. Réessayez.");
+      }
     },
     validators: {
-      onSubmit: z.object({
-        name: z.string().min(2, "Name must be at least 2 characters."),
-      }),
+      onSubmit: z.object({ name: z.string().min(2, "Saisissez un nom d’au moins 2 caractères.") }),
     },
   });
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        form.handleSubmit();
-      }}
-    >
-      <SettingsCard>
-        <SettingsCardContent>
-          <SettingsCardHeader
-            title="Your Name"
-            description="This is the name displayed on your profile."
-          />
-          <form.Field
-            name="name"
-            children={(field) => (
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="name">Name</Label>
-                <Input
-                  placeholder="Name"
-                  autoComplete="off"
-                  required
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  className="w-80 bg-transparent"
-                />
-                {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-sm text-destructive">
-                    {error?.message}
-                  </p>
-                ))}
-              </div>
-            )}
-          />
-        </SettingsCardContent>
-        <SettingsCardFooter>
-          <p className="text-sm text-muted-foreground">
-            Please use 32 characters at maximum.
-          </p>
-          <form.Subscribe>
-            {(state) => (
-              <Button
-                type="submit"
-                size="sm"
-                disabled={!state.canSubmit || state.isSubmitting}
-              >
-                {state.isSubmitting ? (
-                  <Loader2 className="animate-spin" />
-                ) : (
-                  "Save"
-                )}
-              </Button>
-            )}
-          </form.Subscribe>
-        </SettingsCardFooter>
-      </SettingsCard>
-    </form>
+    <SettingsRow title="Nom affiché" description="Ce nom apparaît dans votre menu de compte.">
+      <AuthForm onSubmit={form.handleSubmit}>
+        <form.Field name="name">
+          {(field) => (
+            <AuthField
+              id="profile-name"
+              name={field.name}
+              label="Nom affiché"
+              autoComplete="name"
+              value={field.state.value}
+              errors={field.state.meta.errors}
+              onBlur={field.handleBlur}
+              onChange={(event) => field.handleChange(event.currentTarget.value)}
+              hideLabel
+              required
+            />
+          )}
+        </form.Field>
+        <form.Subscribe selector={(state) => [state.isSubmitting, !state.canSubmit || state.values.name === name] as const}>
+          {([busy, disabled]) => <SettingsSave busy={busy} disabled={disabled}>Enregistrer le nom</SettingsSave>}
+        </form.Subscribe>
+      </AuthForm>
+    </SettingsRow>
   );
 }
