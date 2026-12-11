@@ -13,7 +13,9 @@ import { AlignmentFields, TransformFields } from "./transform-fields";
 type Props = {
   editor: ComicEditor;
   keepAspect: boolean;
+  adjustingImage: boolean;
   onToggleAspect: () => void;
+  onEditImage: (id: string | null) => void;
   onImport: (id: string) => void;
   open: boolean;
   onClose: () => void;
@@ -22,7 +24,9 @@ type Props = {
 export function PropertiesPanel({
   editor,
   keepAspect,
+  adjustingImage,
   onToggleAspect,
+  onEditImage,
   onImport,
   open,
   onClose,
@@ -87,7 +91,9 @@ export function PropertiesPanel({
             />
             <AppearanceFields
               layer={layer}
+              adjustingImage={adjustingImage}
               onChange={onChange}
+              onToggleImageAdjustment={() => onEditImage(adjustingImage ? null : layer.id)}
               onImport={() => onImport(layer.id)}
             />
             <AlignmentFields layer={layer} page={page} onChange={onChange} />

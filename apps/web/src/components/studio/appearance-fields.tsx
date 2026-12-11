@@ -4,10 +4,17 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import type { Layer, LayerUpdate, TextLayer, TextOptions } from "@/lib/comic/model";
 import { comicFonts } from "@/lib/comic/paint-text";
+import { ImageAdjustmentButton } from "./image-adjustment-controls";
 import { ChoiceField, ColorField, NumberField, TextField } from "./inspector-fields";
 import { IconButton } from "./studio-controls";
 
-type Props = { layer: Layer; onChange: (patch: LayerUpdate) => void; onImport: () => void };
+type Props = {
+  layer: Layer;
+  adjustingImage: boolean;
+  onChange: (patch: LayerUpdate) => void;
+  onToggleImageAdjustment: () => void;
+  onImport: () => void;
+};
 const fonts = (Object.keys(comicFonts) as TextOptions["font"][]).map((value) => ({
   value,
   name: comicFonts[value].name,
@@ -80,7 +87,13 @@ export function TextAppearance({
   );
 }
 
-export function AppearanceFields({ layer, onChange, onImport }: Props) {
+export function AppearanceFields({
+  layer,
+  adjustingImage,
+  onChange,
+  onToggleImageAdjustment,
+  onImport,
+}: Props) {
   const [opacity, setOpacity] = useState<number>();
   const currentOpacity = opacity ?? layer.opacity;
   return (
@@ -160,6 +173,12 @@ export function AppearanceFields({ layer, onChange, onImport }: Props) {
                 options={placements}
                 onSelect={(fit) => onChange({ fit, imagePlacement: undefined })}
                 disabled={layer.locked}
+              />
+              <ImageAdjustmentButton
+                adjusting={adjustingImage}
+                className="w-full"
+                disabled={layer.locked || layer.hidden}
+                onToggle={onToggleImageAdjustment}
               />
             </div>
           )}

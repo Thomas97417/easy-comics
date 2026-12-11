@@ -2,6 +2,7 @@ import { Check, Crop, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { scaleImage } from "@/lib/comic/image-placement";
 import type { ImageLayer, ImagePlacement, LayerUpdate } from "@/lib/comic/model";
+import { cn } from "@/lib/utils";
 import { NumberField } from "./inspector-fields";
 import { IconButton } from "./studio-controls";
 
@@ -14,7 +15,6 @@ type Props = {
 };
 
 export function ImageAdjustmentControls({ layer, adjusting, placement, onToggle, onChange }: Props) {
-  const label = adjusting ? "Terminer le réglage de l’image" : "Ajuster l’image";
   return (
     <div role="group" aria-label="Cadrage de l’image" className="flex shrink-0 items-center gap-1">
       {adjusting && (
@@ -44,18 +44,40 @@ export function ImageAdjustmentControls({ layer, adjusting, placement, onToggle,
           </IconButton>
         </>
       )}
-      <Button
-        type="button"
-        variant={adjusting ? "default" : "outline"}
-        size="sm"
-        aria-label={label}
-        title={label}
-        className="h-8 cursor-pointer rounded-[7px] px-2.5"
-        onClick={onToggle}
-      >
-        {adjusting ? <Check /> : <Crop />}
-        {adjusting ? <span className="hidden min-[480px]:inline">Terminer</span> : <span>{label}</span>}
-      </Button>
+      <ImageAdjustmentButton adjusting={adjusting} compact className="grow" onToggle={onToggle} />
     </div>
+  );
+}
+
+type ButtonProps = Pick<Props, "adjusting" | "onToggle"> & {
+  className?: string;
+  compact?: boolean;
+  disabled?: boolean;
+};
+
+export function ImageAdjustmentButton({
+  adjusting,
+  onToggle,
+  className,
+  compact,
+  disabled,
+}: ButtonProps) {
+  const label = adjusting ? "Terminer le réglage de l’image" : "Ajuster l’image";
+  return (
+    <Button
+      type="button"
+      variant={adjusting ? "default" : "outline"}
+      size="sm"
+      aria-label={label}
+      title={label}
+      className={cn("h-8 cursor-pointer rounded-[7px] px-2.5", className)}
+      disabled={disabled}
+      onClick={onToggle}
+    >
+      {adjusting ? <Check /> : <Crop />}
+      <span className={adjusting && compact ? "hidden min-[480px]:inline" : undefined}>
+        {adjusting ? "Terminer" : label}
+      </span>
+    </Button>
   );
 }

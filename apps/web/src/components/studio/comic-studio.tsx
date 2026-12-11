@@ -43,6 +43,14 @@ export function ComicStudio() {
   }
 
   const closePanel = () => setPanel(null);
+  function editImage(id: string | null) {
+    setImageEditId(id);
+    if (id) {
+      setTool("select");
+      closePanel();
+    }
+  }
+
   useStudioShortcuts(editor, setTool, {
     blocked: dialog !== null,
     imageAdjustment,
@@ -76,13 +84,15 @@ export function ComicStudio() {
           panel={panel}
           togglePanel={(next) => setPanel(panel === next ? null : next)}
           imageAdjustment={imageAdjustment}
-          onEditImage={setImageEditId}
+          onEditImage={editImage}
           onImport={chooseImages}
         />
         <PropertiesPanel
           editor={editor}
           keepAspect={keepAspect}
+          adjustingImage={!!imageAdjustment}
           onToggleAspect={() => setAspectPreference(!keepAspect)}
+          onEditImage={editImage}
           open={panel === "properties"}
           onClose={closePanel}
           onImport={chooseImages}
