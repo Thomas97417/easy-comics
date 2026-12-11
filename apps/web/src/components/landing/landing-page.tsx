@@ -29,7 +29,9 @@ function AtelierLink({ inHeader = false }: { inHeader?: boolean }) {
       className={cn(
         buttonVariants({ variant: inHeader ? "outline" : "default" }),
         "gap-2.5 rounded-lg font-bold focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        inHeader ? "h-10 border-foreground/20 px-3 sm:px-4" : "h-12 px-4 text-sm sm:h-[3.25rem] sm:px-5",
+        inHeader
+          ? "hidden h-10 border-foreground/20 px-3 min-[420px]:inline-flex sm:px-4"
+          : "h-12 px-4 text-sm sm:h-[3.25rem] sm:px-5",
       )}
     >
       {inHeader ? "L’atelier" : "Ouvrir l’atelier"}
@@ -42,14 +44,28 @@ export function LandingPage() {
   return (
     <div className="landing min-h-svh bg-background text-foreground">
       <header className="border-b">
-        <div className={cn(contentWidth, "grid h-[4.5rem] grid-cols-[1fr_auto] items-center gap-4 md:grid-cols-[1fr_auto_1fr]")}>
+        <nav
+          aria-label="Navigation principale"
+          className={cn(contentWidth, "grid h-[4.5rem] grid-cols-[1fr_auto] items-center gap-4 md:grid-cols-[1fr_auto_1fr]")}
+        >
           <div><BrandLink /></div>
-          <nav aria-label="Navigation principale" className="hidden items-center gap-8 text-sm font-medium text-muted-foreground md:flex">
+          <div className="hidden items-center gap-8 text-sm font-medium text-muted-foreground md:flex">
             <a href="#fonctionnalites" className="landing-anchor">Fonctionnalités</a>
             <a href="#premiers-pas" className="landing-anchor">Premiers pas</a>
-          </nav>
-          <div className="justify-self-end"><AtelierLink inHeader /></div>
-        </div>
+          </div>
+          <div className="flex items-center gap-2 justify-self-end">
+            <Link
+              to="/sign-in"
+              className={cn(
+                buttonVariants({ variant: "ghost" }),
+                "h-10 rounded-lg bg-primary/10 px-3 font-bold text-primary hover:bg-primary/15 hover:text-primary focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-4",
+              )}
+            >
+              Se connecter
+            </Link>
+            <AtelierLink inHeader />
+          </div>
+        </nav>
       </header>
 
       <main>
