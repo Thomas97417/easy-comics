@@ -16,6 +16,7 @@ type NumberProps = {
   min?: number;
   max?: number;
   disabled?: boolean;
+  className?: string;
   onCommit: (value: number) => void;
 };
 
@@ -30,6 +31,7 @@ export function NumberField({
   min,
   max,
   disabled,
+  className,
   onCommit,
 }: NumberProps) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -60,7 +62,7 @@ export function NumberField({
         max={max}
         disabled={disabled}
         value={draft ?? value}
-        className={cn("studio-number", fieldClass, prefix && "pl-7", suffix && "pr-7")}
+        className={cn("studio-number", fieldClass, prefix && "pl-7", suffix && "pr-7", className)}
         onChange={(event) => setDraft(event.currentTarget.value)}
         onBlur={commit}
         onKeyDown={(event) => {

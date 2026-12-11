@@ -2,7 +2,7 @@ import { FileText } from "lucide-react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { pageFormats } from "@/lib/comic/model";
 import { ChoiceField, ColorField, NumberField, TextField } from "./inspector-fields";
-import { PageMarginField } from "./page-margin-controls";
+import { PageMarginField } from "./page-margin-field";
 
 const formats = pageFormats.map(({ name }) => ({ value: name, name }));
 

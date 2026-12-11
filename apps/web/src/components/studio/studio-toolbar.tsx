@@ -24,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { layouts } from "@/lib/comic/model";
 import type { CanvasTool } from "./comic-canvas";
-import { PageMarginButton } from "./page-margin-controls";
 import { IconButton, StudioMenu } from "./studio-controls";
 
 type Props = {
@@ -99,7 +98,6 @@ export function StudioToolbar({
         >
           <Ruler />
         </IconButton>
-        <PageMarginButton page={editor.page} onChange={(margin) => editor.updatePage({ margin })} />
         {divider}
         <IconButton label="Ajouter une image" className={toolSize} onClick={onImport}>
           <ImagePlus />
