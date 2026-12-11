@@ -1,10 +1,11 @@
 import type { ConvexQueryClient } from "@convex-dev/react-query";
 import type { QueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import "@fontsource-variable/inter";
 
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import {
   HeadContent,
-  Outlet,
   Scripts,
   createRootRouteWithContext,
   useRouteContext,
@@ -31,6 +32,14 @@ export interface RouterAppContext {
   convexQueryClient: ConvexQueryClient;
 }
 
+interface RootLoadContext {
+  isStudio: boolean;
+  isSettings: boolean;
+  hasAuthProvider: boolean;
+  isAuthenticated: boolean;
+  token: string | undefined;
+}
+
 export const Route = createRootRouteWithContext<RouterAppContext>()({
   head: () => ({
     meta: [
@@ -53,18 +62,21 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
     ],
   }),
 
-  component: RootDocument,
-  beforeLoad: async ({ context, matches }) => {
-    const routeId = matches.at(-1)?.routeId;
-    const isComicPage = routeId === "/" || routeId === "/atelier";
-    const isAuthPage = matches.some((match) => match.routeId === "/_auth");
-    const token = isComicPage ? undefined : await getAuth();
+  shellComponent: RootDocument,
+  beforeLoad: async ({ context, matches }): Promise<RootLoadContext> => {
+    const isNotFound = matches.some((match) => match.globalNotFound);
+    const routeId = isNotFound ? undefined : matches.at(-1)?.routeId;
+    const isStudio = routeId === "/atelier";
+    const isSettings = routeId === "/settings";
+    const hasAuthProvider = !isNotFound && (isSettings || matches.some((match) => match.routeId === "/_auth"));
+    const token = hasAuthProvider ? await getAuth() : undefined;
     if (token) {
       context.convexQueryClient.serverHttpClient?.setAuth(token);
     }
     return {
-      isComicPage,
-      isAuthPage,
+      isStudio,
+      isSettings,
+      hasAuthProvider,
       isAuthenticated: !!token,
       token,
     };
@@ -73,43 +85,39 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
   notFoundComponent: NotFound,
 });
 
-function RootDocument() {
-  const { isAuthPage, isComicPage, convexQueryClient, token } = useRouteContext({ from: Route.id });
+function RootDocument({ children }: { children: ReactNode }) {
+  const { isStudio, isSettings, hasAuthProvider, convexQueryClient, token } = useRouteContext({ from: Route.id });
+  const content = hasAuthProvider ? (
+    <ConvexBetterAuthProvider
+      client={convexQueryClient.convexClient}
+      authClient={authClient}
+      initialToken={token}
+    >
+      {children}
+    </ConvexBetterAuthProvider>
+  ) : children;
+
   return (
-    <html lang={isComicPage || isAuthPage ? "fr" : "en"} suppressHydrationWarning>
+    <html lang={isSettings ? "en" : "fr"} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
-      <body className={isComicPage ? "studio-theme" : undefined}>
+      <body className={isStudio ? "studio-theme" : "site-theme"}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
-          forcedTheme={isComicPage ? "light" : undefined}
+          forcedTheme={isStudio ? "light" : undefined}
           disableTransitionOnChange
           storageKey="vite-ui-theme"
         >
-          {isComicPage ? (
-            <Outlet />
-          ) : (
-            <ConvexBetterAuthProvider
-              client={convexQueryClient.convexClient}
-              authClient={authClient}
-              initialToken={token}
-            >
-              {isAuthPage ? (
-                <Outlet />
-              ) : (
-                <div className="grid h-svh grid-rows-[auto_1fr]">
-                  <Header />
-                  <div className="overflow-y-auto">
-                    <Outlet />
-                  </div>
-                </div>
-              )}
-            </ConvexBetterAuthProvider>
+          {isStudio ? content : (
+            <div className="grid min-h-svh grid-rows-[auto_1fr]">
+              <Header />
+              <div className="flex min-w-0 flex-col">{content}</div>
+            </div>
           )}
           <Toaster richColors />
-          {!isComicPage && !isAuthPage && <TanStackRouterDevtools position="bottom-left" />}
+          {isSettings && <TanStackRouterDevtools position="bottom-left" />}
           <Scripts />
         </ThemeProvider>
       </body>

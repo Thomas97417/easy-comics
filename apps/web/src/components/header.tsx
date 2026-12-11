@@ -1,40 +1,70 @@
 import { Link } from "@tanstack/react-router";
-import { Authenticated, Unauthenticated } from "convex/react";
-import { LayoutDashboard } from "lucide-react";
-
-import UserMenu from "./user-menu";
+import { ArrowUpRight, PanelsTopLeft, PenLine } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { ModeToggle } from "./mode-toggle";
 import { buttonVariants } from "./ui/button";
+import UserMenu from "./user-menu";
+
+const navLink = "inline-flex min-h-9 items-center rounded-md hover:text-primary hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring";
+
+export function BrandLink({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link
+      to="/"
+      activeOptions={{ exact: true }}
+      className="inline-flex items-center gap-2.5 rounded-lg text-[15px] font-extrabold tracking-[-0.045em] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--site-ink)] bg-primary text-primary-foreground shadow-[2px_2px_0_var(--site-ink)]">
+        <PanelsTopLeft className="size-[19px]" strokeWidth={2.2} aria-hidden="true" />
+      </span>
+      <span className={compact ? "sr-only min-[390px]:not-sr-only" : undefined}>Easy Comics</span>
+    </Link>
+  );
+}
 
 export default function Header() {
   return (
-    <header lang="fr" className="border-b">
-      <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-4">
-        <div className="flex items-center gap-2 sm:gap-6">
-          <Link to="/" className="text-sm font-semibold tracking-tight whitespace-nowrap sm:text-base">
-            Easy Comics
+    <header lang="fr" className="border-b bg-background text-foreground">
+      <nav
+        aria-label="Navigation principale"
+        className="mx-auto grid min-h-[4.5rem] w-full max-w-[80rem] grid-cols-[1fr_auto] items-center gap-3 px-4 sm:px-8 lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-10"
+      >
+        <div><BrandLink compact /></div>
+        <div className="hidden items-center gap-6 text-sm font-medium text-muted-foreground lg:flex">
+          <Link to="/" hash="fonctionnalites" activeOptions={{ exact: true, includeHash: true }} className={navLink}>
+            Fonctionnalités
           </Link>
-          <Authenticated>
-            <Link
-              to="/dashboard"
-              className="inline-flex size-8 items-center justify-center rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 sm:size-auto [&.active]:text-foreground [&.active]:font-medium"
-            >
-              <LayoutDashboard aria-hidden="true" className="size-4 sm:hidden" />
-              <span className="sr-only sm:not-sr-only">Tableau de bord</span>
-            </Link>
-          </Authenticated>
+          <Link to="/" hash="premiers-pas" activeOptions={{ exact: true, includeHash: true }} className={navLink}>
+            Premiers pas
+          </Link>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <ModeToggle locale="fr" />
+        <div className="flex items-center gap-1.5 justify-self-end sm:gap-2">
+          <Link
+            to="/atelier"
+            title="Ouvrir l’atelier"
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              "size-9 rounded-lg border-input px-0 min-[500px]:w-auto min-[500px]:gap-2 min-[500px]:px-3",
+            )}
+          >
+            <PenLine className="size-4 min-[500px]:hidden" aria-hidden="true" />
+            <span className="sr-only min-[500px]:not-sr-only">L’atelier</span>
+            <ArrowUpRight className="hidden size-4 min-[500px]:block" aria-hidden="true" />
+          </Link>
+          <ModeToggle locale="fr" className="size-9 rounded-lg border-input" />
           <UserMenu guest={
-            <Unauthenticated>
-              <Link to="/sign-in" className={buttonVariants({ variant: "outline" })}>
-                Se connecter
-              </Link>
-            </Unauthenticated>
+            <Link
+              to="/sign-in"
+              className={cn(
+                buttonVariants({ variant: "ghost" }),
+                "h-9 rounded-lg bg-primary/10 px-3 font-bold text-primary hover:bg-primary/15 hover:text-primary focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-10 sm:px-4",
+              )}
+            >
+              Se connecter
+            </Link>
           } />
         </div>
-      </div>
+      </nav>
     </header>
   );
 }

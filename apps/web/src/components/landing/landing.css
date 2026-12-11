@@ -1,14 +1,3 @@
-.landing {
-  --background: #faf8f4;
-  --foreground: #241a31;
-  --card: #fffdfa;
-  --primary: #603acf;
-  --primary-foreground: #fff;
-  --muted-foreground: #60566d;
-  --border: #e5ddea;
-  --ring: #603acf;
-}
-
 .landing-display {
   font-family: "Barlow Condensed", "Inter Variable", sans-serif;
   font-style: italic;
@@ -55,6 +44,10 @@
   position: relative;
   background-color: var(--background);
   color: #fff9f3;
+}
+
+.dark .landing-start {
+  --background: #352449;
 }
 
 .landing-start::before,

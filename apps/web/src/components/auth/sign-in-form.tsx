@@ -16,7 +16,7 @@ export function SignInForm() {
     onSubmit: async ({ value }) => {
       await authClient.signIn.email(value, {
         onSuccess: () => {
-          void navigate({ to: "/dashboard" });
+          void navigate({ to: "/" });
           toast.success("Vous êtes connecté.");
         },
         onError: ({ error }) => {

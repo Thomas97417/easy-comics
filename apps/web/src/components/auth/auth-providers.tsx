@@ -33,7 +33,7 @@ export function AuthProviders() {
           type="button"
           variant="outline"
           className={providerButton}
-          onClick={() => authClient.signIn.social({ provider: "github" })}
+          onClick={() => authClient.signIn.social({ provider: "github", callbackURL: "/" })}
         >
           <GitHubIcon className="size-4" /> GitHub
         </Button>
@@ -41,7 +41,7 @@ export function AuthProviders() {
           type="button"
           variant="outline"
           className={providerButton}
-          onClick={() => authClient.signIn.social({ provider: "google" })}
+          onClick={() => authClient.signIn.social({ provider: "google", callbackURL: "/" })}
         >
           <GoogleIcon className="size-4" /> Google
         </Button>

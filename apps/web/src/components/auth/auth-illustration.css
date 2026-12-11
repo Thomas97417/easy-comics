@@ -8,7 +8,7 @@
   overflow: hidden;
   border: 2px solid var(--illustration-ink);
   background: radial-gradient(ellipse at 35% 54%, #f6eaff 9%, transparent 68%), #e4d1ff;
-  box-shadow: 7px 7px 0 var(--auth-shadow);
+  box-shadow: 7px 7px 0 var(--site-shadow);
 }
 
 .auth-illustration::before,

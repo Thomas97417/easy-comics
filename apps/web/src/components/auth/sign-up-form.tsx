@@ -17,7 +17,7 @@ export function SignUpForm() {
     onSubmit: async ({ value }) => {
       await authClient.signUp.email(value, {
         onSuccess: () => {
-          void navigate({ to: "/dashboard" });
+          void navigate({ to: "/" });
           toast.success("Compte créé. Consultez votre messagerie pour vérifier votre adresse.");
         },
         onError: ({ error }) => {
