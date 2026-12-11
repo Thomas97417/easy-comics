@@ -1,15 +1,12 @@
-import { ImagePlus, Layers3, MessageSquare, Plus, Square, Type, X } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { ImagePlus, MessageSquare, Square, Type, X } from "lucide-react";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { cn } from "@/lib/utils";
 import { LayerRow } from "./layer-row";
 import { PagesPanel } from "./pages-panel";
+import { SidebarSection } from "./sidebar-section";
 import { SortableList } from "./sortable-list";
-import { IconButton, StudioMenu } from "./studio-controls";
+import { IconButton } from "./studio-controls";
 
 type Props = {
   editor: ComicEditor;
@@ -37,7 +34,7 @@ export function LayersPanel({ editor, open, onClose, onSelectLayer, onImport }: 
           <X />
         </IconButton>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col divide-y">
         <PagesPanel
           editor={editor}
           onClose={onClose}
@@ -46,38 +43,27 @@ export function LayersPanel({ editor, open, onClose, onSelectLayer, onImport }: 
             onClose();
           }}
         />
-        <section
-          aria-labelledby="layers-title"
-          className="flex min-h-[min(5.5rem,40%)] flex-1 flex-col px-3.5 pt-[clamp(0.5rem,1.75svh,0.875rem)]"
+        <SidebarSection
+          title="Calques"
+          titleId="layers-title"
+          addLabel="Ajouter un calque"
+          addItems={
+            <>
+              <DropdownMenuItem onClick={onImport}>
+                <ImagePlus /> Image
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={editor.addText}>
+                <Type /> Texte
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={editor.addBubble}>
+                <MessageSquare /> Bulle
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={editor.addPanel}>
+                <Square /> Case
+              </DropdownMenuItem>
+            </>
+          }
         >
-          <div className="mb-2 flex shrink-0 items-center justify-between pl-1">
-            <h2 id="layers-title" className="flex items-center gap-2 text-[13px] font-semibold">
-              <Layers3 className="size-3.5 text-muted-foreground" /> Calques
-            </h2>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <IconButton label="Ajouter un calque" className="size-7">
-                    <Plus className="size-3.5" />
-                  </IconButton>
-                }
-              />
-              <StudioMenu align="end">
-                <DropdownMenuItem onClick={onImport}>
-                  <ImagePlus /> Image
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={editor.addText}>
-                  <Type /> Texte
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={editor.addBubble}>
-                  <MessageSquare /> Bulle
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={editor.addPanel}>
-                  <Square /> Case
-                </DropdownMenuItem>
-              </StudioMenu>
-            </DropdownMenu>
-          </div>
           {layers.length ? (
             <SortableList
               key={editor.page.id}
@@ -101,7 +87,7 @@ export function LayersPanel({ editor, open, onClose, onSelectLayer, onImport }: 
               Ajoutez une image, un texte ou une case à cette page.
             </p>
           )}
-        </section>
+        </SidebarSection>
       </div>
       <div className="shrink-0 border-t px-3.5 py-[clamp(0.5rem,1.75svh,0.875rem)]">
         <button

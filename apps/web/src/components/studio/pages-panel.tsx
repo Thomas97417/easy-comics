@@ -1,4 +1,4 @@
-import { Copy, Ellipsis, FilePlus2, LayoutGrid, Plus, Trash2 } from "lucide-react";
+import { Copy, Ellipsis, FilePlus2, LayoutGrid, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -10,6 +10,7 @@ import { layouts } from "@/lib/comic/model";
 import type { ComicPage } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import { ComicSurface } from "./comic-surface";
+import { SidebarSection } from "./sidebar-section";
 import { SortableList, SortableRow } from "./sortable-list";
 import { IconButton, MoveMenuItems, StudioMenu } from "./studio-controls";
 
@@ -17,49 +18,35 @@ type Props = { editor: ComicEditor; onSelect: (id: string) => void; onClose: () 
 
 export function PagesPanel({ editor, onSelect, onClose }: Props) {
   return (
-    <section
-      aria-labelledby="pages-title"
-      className="flex min-h-0 max-h-[70%] flex-col border-b px-3.5 py-[clamp(0.5rem,2svh,1rem)]"
-    >
-      <div className="mb-2.5 flex shrink-0 items-center justify-between pl-1">
-        <h2 id="pages-title" className="text-[13px] font-semibold">
-          Pages
-        </h2>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <IconButton
-                label="Ajouter une page"
-                className="size-7 border border-border text-foreground"
-              >
-                <Plus className="size-3.5" />
-              </IconButton>
-            }
-          />
-          <StudioMenu align="end">
+    <SidebarSection
+      title="Pages"
+      titleId="pages-title"
+      addLabel="Ajouter une page"
+      addItems={
+        <>
+          <DropdownMenuItem
+            onClick={() => {
+              editor.addPage();
+              onClose();
+            }}
+          >
+            <FilePlus2 /> Page vierge
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          {layouts.map(({ id, name }) => (
             <DropdownMenuItem
+              key={id}
               onClick={() => {
-                editor.addPage();
+                editor.addPage(id);
                 onClose();
               }}
             >
-              <FilePlus2 /> Page vierge
+              <LayoutGrid /> {name}
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {layouts.map(({ id, name }) => (
-              <DropdownMenuItem
-                key={id}
-                onClick={() => {
-                  editor.addPage(id);
-                  onClose();
-                }}
-              >
-                <LayoutGrid /> {name}
-              </DropdownMenuItem>
-            ))}
-          </StudioMenu>
-        </DropdownMenu>
-      </div>
+          ))}
+        </>
+      }
+    >
       <SortableList
         labelledBy="pages-title"
         className="studio-scroll-area min-h-0 space-y-1.5 overflow-y-auto"
@@ -70,7 +57,7 @@ export function PagesPanel({ editor, onSelect, onClose }: Props) {
           <PageRow key={page.id} page={page} editor={editor} index={index} onSelect={onSelect} />
         ))}
       </SortableList>
-    </section>
+    </SidebarSection>
   );
 }
 
