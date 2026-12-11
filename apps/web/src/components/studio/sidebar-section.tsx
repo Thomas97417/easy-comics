@@ -1,0 +1,53 @@
+import { ChevronRight, Plus } from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { IconButton, StudioMenu } from "./studio-controls";
+
+type Props = {
+  title: string;
+  titleId: string;
+  addLabel: string;
+  addItems: ReactNode;
+  children: ReactNode;
+};
+
+export function SidebarSection({ title, titleId, addLabel, addItems, children }: Props) {
+  return (
+    <Collapsible
+      defaultOpen
+      render={<section />}
+      aria-labelledby={titleId}
+      className="flex min-h-0 flex-none flex-col px-3.5 data-open:flex-1"
+    >
+      <div className="flex shrink-0 items-center gap-1 py-3 [@media(max-height:480px)]:py-0.5">
+        <h2 id={titleId} className="min-w-0 flex-1">
+          <CollapsibleTrigger className="group flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-[7px] px-1 text-left text-[13px] font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+            <ChevronRight
+              aria-hidden="true"
+              className="size-3.5 text-muted-foreground transition-transform group-aria-expanded:rotate-90 motion-reduce:transition-none"
+            />
+            {title}
+          </CollapsibleTrigger>
+        </h2>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <IconButton label={addLabel} className="size-7 border border-border text-foreground">
+                <Plus aria-hidden="true" className="size-3.5" />
+              </IconButton>
+            }
+          />
+          <StudioMenu align="end">{addItems}</StudioMenu>
+        </DropdownMenu>
+      </div>
+      <CollapsibleContent keepMounted className="flex min-h-0 flex-1 flex-col">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}

@@ -40,18 +40,20 @@ export function StudioMenu({ className, ...props }: ComponentProps<typeof Dropdo
 export function MoveMenuItems({
   index,
   count,
+  disabled,
   onMove,
 }: {
   index: number;
   count: number;
+  disabled?: boolean;
   onMove: (step: -1 | 1) => void;
 }) {
   return (
     <>
-      <DropdownMenuItem disabled={index === 0} onClick={() => onMove(-1)}>
+      <DropdownMenuItem disabled={disabled || index === 0} onClick={() => onMove(-1)}>
         <ChevronUp /> Monter d’un rang
       </DropdownMenuItem>
-      <DropdownMenuItem disabled={index === count - 1} onClick={() => onMove(1)}>
+      <DropdownMenuItem disabled={disabled || index === count - 1} onClick={() => onMove(1)}>
         <ChevronDown /> Descendre d’un rang
       </DropdownMenuItem>
     </>

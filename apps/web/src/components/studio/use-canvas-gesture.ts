@@ -3,7 +3,7 @@ import type { PointerEvent, RefObject } from "react";
 import { normalizeAngle, resizeFromHandle } from "@/lib/comic/geometry";
 import type { Point, ResizeHandle } from "@/lib/comic/geometry";
 import { moveImage, resizeImageFromHandle } from "@/lib/comic/image-placement";
-import type { ImagePlacement, Layer, LayerUpdate } from "@/lib/comic/model";
+import type { ImagePlacement, Layer, LayerEdit, LayerUpdate } from "@/lib/comic/model";
 
 type GestureAction =
   | { kind: "move" | "rotate" }
@@ -15,19 +15,20 @@ type Gesture = {
   pointer: number;
   target: Element;
   layer: Layer;
+  layers: Layer[];
   action: GestureAction;
   scale: number;
   start: Point;
   center: Point;
-  patch?: LayerUpdate;
+  edits?: LayerEdit[];
 };
 
 type Options = {
   scale: number;
-  selection?: Layer;
+  selection?: Layer[];
   keepAspect: boolean;
   adjustingImage: boolean;
-  onCommit: (id: string, patch: LayerUpdate) => void;
+  onCommit: (edits: LayerEdit[]) => void;
 };
 
 function angle(origin: Point, point: Point) {
@@ -39,14 +40,17 @@ export function useCanvasGesture(
   { scale, selection, keepAspect, adjustingImage, onCommit }: Options,
 ) {
   const active = useRef<Gesture>(null);
-  const [draft, setDraft] = useState<{ id: string; patch: LayerUpdate } | null>(null);
+  const [draft, setDraft] = useState<LayerEdit[] | null>(null);
 
   useLayoutEffect(() => {
     const gesture = active.current;
     if (!gesture) return;
     const { action, target, pointer } = gesture;
     const imageGesture = action.kind === "move-image" || action.kind === "resize-image";
-    if (gesture.layer === selection && gesture.scale === scale && imageGesture === adjustingImage)
+    const sameSelection =
+      selection?.length === gesture.layers.length &&
+      gesture.layers.every((layer, index) => selection[index] === layer);
+    if (sameSelection && gesture.scale === scale && imageGesture === adjustingImage)
       return;
 
     active.current = null;
@@ -54,15 +58,22 @@ export function useCanvasGesture(
     setDraft(null);
   }, [selection, scale, adjustingImage]);
 
-  function start(event: PointerEvent, layer: Layer, action: GestureAction) {
+  function start(event: PointerEvent, layer: Layer, action: GestureAction, layers = [layer]) {
     const paper = artboard.current;
-    if (!paper || active.current || layer.locked || event.button !== 0 || !event.isPrimary) return;
+    if (
+      !paper ||
+      active.current ||
+      layers.some((item) => item.locked) ||
+      event.button !== 0 ||
+      !event.isPrimary
+    ) return;
     event.stopPropagation();
     const rect = paper.getBoundingClientRect();
     active.current = {
       pointer: event.pointerId,
       target: event.currentTarget,
       layer,
+      layers,
       action,
       scale,
       start: { x: event.clientX, y: event.clientY },
@@ -82,6 +93,15 @@ export function useCanvasGesture(
       x: (event.clientX - start.x) / gesture.scale,
       y: (event.clientY - start.y) / gesture.scale,
     };
+    if (action.kind === "move") {
+      const edits = gesture.layers.map((item) => ({
+        id: item.id,
+        patch: { x: Math.round(item.x + delta.x), y: Math.round(item.y + delta.y) },
+      }));
+      gesture.edits = edits;
+      setDraft(edits);
+      return;
+    }
     let patch: LayerUpdate | undefined;
     if (action.kind === "resize") {
       patch = resizeFromHandle(layer, delta, action.handle, keepAspect || event.shiftKey);
@@ -93,8 +113,6 @@ export function useCanvasGesture(
           Math.round((layer.rotation + current - angle(center, start)) / step) * step,
         ),
       };
-    } else if (action.kind === "move") {
-      patch = { x: Math.round(layer.x + delta.x), y: Math.round(layer.y + delta.y) };
     } else if (
       layer.kind === "image" &&
       (action.kind === "move-image" || action.kind === "resize-image")
@@ -105,8 +123,8 @@ export function useCanvasGesture(
           : resizeImageFromHandle(layer, action.placement, delta, action.handle);
       if (placement !== action.placement) patch = { imagePlacement: placement };
     }
-    gesture.patch = patch;
-    setDraft(patch ? { id: layer.id, patch } : null);
+    gesture.edits = patch ? [{ id: layer.id, patch }] : undefined;
+    setDraft(gesture.edits ?? null);
   }
 
   function finish(event: PointerEvent, commit: boolean) {
@@ -114,7 +132,7 @@ export function useCanvasGesture(
     if (!gesture || event.pointerId !== gesture.pointer) return;
     active.current = null;
     setDraft(null);
-    if (commit && gesture.patch) onCommit(gesture.layer.id, gesture.patch);
+    if (commit && gesture.edits) onCommit(gesture.edits);
   }
 
   return { draft, start, move, finish };

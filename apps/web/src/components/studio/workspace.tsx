@@ -128,15 +128,20 @@ export function Workspace({
       <ComicCanvas
         key={page.id}
         page={page}
-        layer={editor.layer}
+        layers={editor.layers}
+        selectedLayers={editor.selectedLayers}
+        primaryId={layer?.id}
         scale={scale}
         tool={tool}
         keepAspect={keepAspect}
         imageAdjustment={imageAdjustment}
         viewport={viewport}
-        onSelect={editor.selectLayer}
+        onSelect={(id, toggle) => {
+          if (id && toggle) editor.selectEntry(id, true);
+          else editor.selectLayer(id);
+        }}
         onEditImage={onEditImage}
-        onCommit={editor.updateLayer}
+        onCommit={editor.updateLayers}
         onDropImages={(files, target) => void editor.importImages(files, target)}
         onImport={onImport}
       />
