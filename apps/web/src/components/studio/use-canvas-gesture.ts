@@ -4,8 +4,8 @@ import { normalizeAngle, resizeFromHandle } from "@/lib/comic/geometry";
 import type { Point, ResizeHandle } from "@/lib/comic/geometry";
 import { moveImage, resizeImageFromHandle } from "@/lib/comic/image-placement";
 import type { ComicPage, ImagePlacement, Layer, LayerUpdate } from "@/lib/comic/model";
-import { alignmentTargets, snapLayerPosition } from "@/lib/comic/smart-guides";
-import type { AlignmentGuide } from "@/lib/comic/smart-guides";
+import { smartGuideTargets, snapLayerPosition, snapLayerResize } from "@/lib/comic/smart-guides";
+import type { SmartGuide } from "@/lib/comic/smart-guides";
 
 type GestureAction =
   | { kind: "move" | "rotate" }
@@ -33,7 +33,7 @@ type Options = {
   onCommit: (id: string, patch: LayerUpdate) => void;
 };
 
-type Draft = { id: string; patch: LayerUpdate; guides?: AlignmentGuide[] };
+type Draft = { id: string; patch: LayerUpdate; guides?: SmartGuide[] };
 
 function angle(origin: Point, point: Point) {
   return Math.atan2(point.y - origin.y, point.x - origin.x) * (180 / Math.PI);
@@ -45,7 +45,7 @@ export function useCanvasGesture(
 ) {
   const active = useRef<Gesture>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const targets = useMemo(() => alignmentTargets(page), [page]);
+  const targets = useMemo(() => smartGuideTargets(page), [page]);
 
   useLayoutEffect(() => {
     const gesture = active.current;
@@ -88,10 +88,20 @@ export function useCanvasGesture(
       x: (event.clientX - start.x) / gesture.scale,
       y: (event.clientY - start.y) / gesture.scale,
     };
+    if (!delta.x && !delta.y && !gesture.patch && (action.kind === "move" || action.kind === "resize"))
+      return;
+
     let patch: LayerUpdate | undefined;
-    let guides: AlignmentGuide[] | undefined;
+    let guides: SmartGuide[] | undefined;
     if (action.kind === "resize") {
-      patch = resizeFromHandle(layer, delta, action.handle, keepAspect || event.shiftKey);
+      const preserveAspect = keepAspect || event.shiftKey;
+      if (event.altKey) {
+        patch = resizeFromHandle(layer, delta, action.handle, preserveAspect);
+      } else {
+        ({ patch, guides } = snapLayerResize(
+          layer, delta, action.handle, preserveAspect, targets, gesture.scale,
+        ));
+      }
     } else if (action.kind === "rotate") {
       const current = angle(center, { x: event.clientX, y: event.clientY });
       const step = event.shiftKey ? 15 : 1;
@@ -101,14 +111,11 @@ export function useCanvasGesture(
         ),
       };
     } else if (action.kind === "move") {
-      if (!delta.x && !delta.y && !gesture.patch) return;
       const position = { x: layer.x + delta.x, y: layer.y + delta.y };
       if (event.altKey) {
         patch = { x: Math.round(position.x), y: Math.round(position.y) };
       } else {
-        const aligned = snapLayerPosition(layer, position, targets, gesture.scale);
-        patch = aligned.position;
-        guides = aligned.guides;
+        ({ patch, guides } = snapLayerPosition(layer, position, targets, gesture.scale));
       }
     } else if (
       layer.kind === "image" &&
