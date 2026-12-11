@@ -136,6 +136,7 @@ const shortcuts = [
   ["Rétablir", "Ctrl / Cmd + Maj + Z"],
   ["Dupliquer le calque", "Ctrl / Cmd + D"],
   ["Déplacer le calque", "Flèches · Maj pour 10 px"],
+  ["Suspendre l’accrochage", "Maintenir Alt (⌥ sur Mac)"],
   ["Supprimer le calque", "Suppr"],
   ["Sélection", "V"],
   ["Déplacer la vue", "H"],
