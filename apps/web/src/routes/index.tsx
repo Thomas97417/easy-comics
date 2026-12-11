@@ -1,18 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import "@fontsource-variable/inter";
 import "@fontsource/barlow-condensed/latin-900-italic.css";
-import { ComicStudio } from "@/components/studio/comic-studio";
+import { LandingPage } from "@/components/landing/landing-page";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Easy Comics — Atelier de création" },
+      { title: "Easy Comics — Créez votre bande dessinée" },
       {
         name: "description",
         content:
-          "Composez vos planches de BD à partir de vos images et exportez-les en PNG, JPEG ou PDF.",
+          "Créez vos bandes dessinées à partir de vos images. Composez vos cases, ajoutez des bulles et exportez vos planches, directement dans le navigateur.",
       },
     ],
   }),
-  component: ComicStudio,
+  component: LandingPage,
 });

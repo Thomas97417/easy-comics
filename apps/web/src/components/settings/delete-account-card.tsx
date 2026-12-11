@@ -1,17 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { LoaderCircle, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-
-import { authClient } from "@/lib/auth-client";
-
 import { Button } from "@/components/ui/button";
-import { TriangleAlert } from "lucide-react";
-
-import {
-  SettingsCard,
-  SettingsCardContent,
-  SettingsCardFooter,
-  SettingsCardHeader,
-} from "./settings-card";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,67 +14,63 @@ import {
   AlertDialogMedia,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "../ui/alert-dialog";
+} from "@/components/ui/alert-dialog";
+import { authClient } from "@/lib/auth-client";
+import { SettingsPanel, SettingsRow, settingsAction } from "./settings-card";
 
 export default function DeleteAccountCard() {
   const navigate = useNavigate();
+  const [deleting, setDeleting] = useState(false);
 
-  const handleDelete = async () => {
-    await authClient.deleteUser({
-      fetchOptions: {
-        onSuccess: () => {
-          navigate({ to: "/" });
-          location.reload();
-        },
-        onError: (error) => {
-          toast.error(error.error.message);
-        },
-      },
-    });
-  };
+  async function deleteAccount() {
+    setDeleting(true);
+    try {
+      const { error } = await authClient.deleteUser();
+      if (error) {
+        toast.error(error.message || "Impossible de supprimer le compte.");
+        return;
+      }
+      await navigate({ to: "/", replace: true, reloadDocument: true });
+    } catch {
+      toast.error("Impossible de supprimer le compte. Réessayez.");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
-    <SettingsCard className="border-destructive">
-      <SettingsCardContent>
-        <SettingsCardHeader
-          title="Delete Account"
-          description="Permanently delete your account and all associated data. This action cannot be undone."
-        />
-      </SettingsCardContent>
-      <SettingsCardFooter className="bg-destructive/10 dark:bg-destructive/10">
-        <p className="text-sm text-muted-foreground">Proceed with caution.</p>
+    <SettingsPanel className="settings-danger">
+      <SettingsRow title="Supprimer le compte" description="Fermez définitivement votre compte Easy Comics.">
         <AlertDialog>
-          <AlertDialogTrigger
-            render={
-              <Button
-                size="sm"
-                variant="destructive"
-                className="hover:cursor-pointer"
-              />
-            }
-          >
-            Delete Account
+          <AlertDialogTrigger render={<Button type="button" variant="destructive" className={settingsAction} />}>
+            <Trash2 aria-hidden="true" className="size-4" />
+            Supprimer le compte
           </AlertDialogTrigger>
-          <AlertDialogContent>
+          <AlertDialogContent className="settings-panel settings-danger w-[calc(100%-2rem)] bg-card">
             <AlertDialogHeader>
-              <AlertDialogMedia>
-                <TriangleAlert className="size-5" />
+              <AlertDialogMedia className="bg-destructive/10 text-destructive">
+                <TriangleAlert aria-hidden="true" className="size-5" />
               </AlertDialogMedia>
-              <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+              <AlertDialogTitle>Supprimer votre compte ?</AlertDialogTitle>
               <AlertDialogDescription>
-                This action is permanent and cannot be undone. All your data
-                will be deleted immediately.
+                La suppression de votre compte Easy Comics est définitive.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" onClick={handleDelete}>
-                Delete Account
+              <AlertDialogCancel className={settingsAction} disabled={deleting}>Annuler</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                className={settingsAction}
+                disabled={deleting}
+                onClick={() => void deleteAccount()}
+              >
+                {deleting && <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />}
+                {deleting ? "Suppression…" : "Supprimer le compte"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </SettingsCardFooter>
-    </SettingsCard>
+      </SettingsRow>
+    </SettingsPanel>
   );
 }
