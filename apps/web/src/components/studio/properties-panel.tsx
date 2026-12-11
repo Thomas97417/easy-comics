@@ -5,6 +5,8 @@ import { layerLabels } from "@/lib/comic/model";
 import type { LayerUpdate } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import { AppearanceFields } from "./appearance-fields";
+import { BubbleFields } from "./bubbles/bubble-fields";
+import { BubblePresetGallery } from "./bubbles/bubble-preset-gallery";
 import { TextField } from "./inspector-fields";
 import { LayerLockButton } from "./layer-lock-button";
 import { LayerThumbnail } from "./layer-thumbnail";
@@ -106,9 +108,11 @@ export function PropertiesPanel({
                 />
               </div>
             </div>
+            {layer.kind === "bubble" && <BubblePresetGallery layer={layer} onChange={onChange} />}
             {(layer.kind === "text" || layer.kind === "bubble") && (
               <TextAppearance layer={layer} onChange={onChange} />
             )}
+            {layer.kind === "bubble" && <BubbleFields layer={layer} onChange={onChange} />}
             <TransformFields
               layer={layer}
               keepAspect={keepAspect}

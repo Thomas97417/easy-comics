@@ -1,6 +1,7 @@
 import { imageSelectionBounds } from "@/lib/comic/image-placement";
 import type { Layer } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
+import { BubbleTailHandle } from "./bubbles/bubble-tail-handle";
 import { layerPosition, Selection } from "./selection";
 import type { useCanvasGesture } from "./use-canvas-gesture";
 import type { ImageAdjustment } from "./use-image-placement";
@@ -126,6 +127,14 @@ function CanvasSelection({ layer, scale, imageAdjustment, startGesture }: Select
       showEdges={layer.kind === "panel" || layer.kind === "image"}
       onResize={(event, handle) => startGesture(event, layer, { kind: "resize", handle })}
       onRotate={(event) => startGesture(event, layer, { kind: "rotate" })}
-    />
+    >
+      {layer.kind === "bubble" && (
+        <BubbleTailHandle
+          layer={layer}
+          scale={scale}
+          onPointerDown={(event) => startGesture(event, layer, { kind: "bubble-tail" })}
+        />
+      )}
+    </Selection>
   );
 }

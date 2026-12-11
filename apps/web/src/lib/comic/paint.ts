@@ -1,3 +1,4 @@
+import { paintBubble } from "./bubbles/paint";
 import { getImagePlacement } from "./image-placement";
 import { decodedImage, loadImage } from "./images";
 import { flattenLayers } from "./layer-stack";
@@ -23,23 +24,6 @@ function paintImage(context: CanvasRenderingContext2D, layer: ImageLayer) {
   context.drawImage(image, x, y, width, height);
 }
 
-function bubblePath(width: number, height: number, tail: number, inset: number) {
-  const path = new Path2D();
-  const bottom = height - tail - inset;
-  const right = width - inset;
-  const radius = Math.max(0, Math.min(30, (bottom - inset) / 2, width / 4));
-  path.moveTo(inset + radius, inset);
-  path.arcTo(right, inset, right, bottom, radius);
-  path.arcTo(right, bottom, inset, bottom, radius);
-  path.lineTo(width * 0.35, bottom);
-  path.lineTo(width * 0.22, height - inset);
-  path.lineTo(width * 0.24, bottom);
-  path.arcTo(inset, bottom, inset, inset, radius);
-  path.arcTo(inset, inset, right, inset, radius);
-  path.closePath();
-  return path;
-}
-
 function paintLayer(context: CanvasRenderingContext2D, layer: Layer) {
   const { width, height } = layer;
   context.save();
@@ -49,14 +33,18 @@ function paintLayer(context: CanvasRenderingContext2D, layer: Layer) {
   context.translate(-width / 2, -height / 2);
   context.globalAlpha = layer.opacity / 100;
 
+  if (layer.kind === "bubble") {
+    paintBubble(context, layer);
+    context.restore();
+    return;
+  }
+
   const border = Math.min(layer.border, width / 4, height / 4);
   const inset = border / 2;
-  const tail = layer.kind === "bubble" ? Math.min(height * 0.22, 26) : 0;
   const radius =
     "radius" in layer ? Math.min(layer.radius, width / 2 - inset, height / 2 - inset) : 0;
-  const path = layer.kind === "bubble" ? bubblePath(width, height, tail, inset) : new Path2D();
-  if (layer.kind !== "bubble")
-    path.roundRect(inset, inset, width - border, height - border, radius);
+  const path = new Path2D();
+  path.roundRect(inset, inset, width - border, height - border, radius);
 
   if (layer.fill !== "transparent") {
     context.fillStyle = layer.fill;
@@ -66,7 +54,7 @@ function paintLayer(context: CanvasRenderingContext2D, layer: Layer) {
     context.save();
     context.clip(path);
     if (layer.kind === "image") paintImage(context, layer);
-    else paintText(context, layer, height - tail, border);
+    else paintText(context, layer, border);
     context.restore();
   }
   if (border > 0) {

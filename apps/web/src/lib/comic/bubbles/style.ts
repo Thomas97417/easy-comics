@@ -1,0 +1,45 @@
+export type BubbleShape = "rounded" | "oval" | "rectangle" | "cloud" | "burst";
+export type BubbleOutline = "solid" | "dashed" | "dotted";
+export type BubbleTailShape = "pointed" | "curved" | "lightning" | "dots" | "none";
+export type BubbleTailSide = "bottom" | "left" | "top" | "right";
+
+export type BubbleStyle = {
+  shape: BubbleShape;
+  outline: BubbleOutline;
+  cornerRadius: number;
+  relief: number;
+  tailShape: BubbleTailShape;
+  tailSide: BubbleTailSide;
+  tailPosition: number;
+  tailTip: number;
+  tailWidth: number;
+  tailLength?: number;
+};
+
+// Drafts created before style controls use the original silhouette and tail proportions.
+export const classicBubbleStyle: BubbleStyle = {
+  shape: "rounded",
+  outline: "solid",
+  cornerRadius: 30,
+  relief: 50,
+  tailShape: "pointed",
+  tailSide: "bottom",
+  tailPosition: 29.5,
+  tailTip: 22,
+  tailWidth: 11,
+};
+
+export function bubbleStyleOf(layer: { bubbleStyle?: BubbleStyle }) {
+  return layer.bubbleStyle ?? classicBubbleStyle;
+}
+
+export function tailIsHorizontal(side: BubbleTailSide) {
+  return side === "top" || side === "bottom";
+}
+
+export function bubbleTailLength(style: BubbleStyle, depth: number) {
+  if (style.tailShape === "none") return 0;
+  return style.tailLength === undefined
+    ? Math.min(depth * 0.22, 26)
+    : depth * (style.tailLength / 100);
+}

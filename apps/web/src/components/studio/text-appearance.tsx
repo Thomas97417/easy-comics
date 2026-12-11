@@ -51,7 +51,7 @@ export function TextAppearance({ layer, onChange }: Props) {
       />
       <div className="grid grid-cols-2 gap-2">
         <NumberField
-          label="Taille du texte"
+          label={layer.kind === "bubble" && layer.bubbleStyle ? "Taille maximale du texte" : "Taille du texte"}
           suffix="px"
           min={6}
           max={640}

@@ -1,4 +1,4 @@
-import type { CSSProperties, PointerEvent } from "react";
+import type { CSSProperties, PointerEvent, ReactNode } from "react";
 import type { ResizeHandle } from "@/lib/comic/geometry";
 import type { Geometry } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
@@ -39,6 +39,7 @@ const handleClass =
   "pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 touch-none border-[1.5px] border-primary bg-background after:absolute after:-inset-2 hover:ring-2 hover:ring-primary/25";
 
 type Props = {
+  children?: ReactNode;
   layer: Geometry;
   scale: number;
   showEdges?: boolean;
@@ -48,6 +49,7 @@ type Props = {
 };
 
 export function Selection({
+  children,
   layer,
   scale,
   showEdges,
@@ -84,6 +86,7 @@ export function Selection({
             onPointerDown={(event) => onResize(event, handle)}
           />
         ))}
+      {children}
     </div>
   );
 }

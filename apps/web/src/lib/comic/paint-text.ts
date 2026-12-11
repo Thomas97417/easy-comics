@@ -1,4 +1,4 @@
-import type { TextLayer } from "./model";
+import type { Geometry, TextLayer } from "./model";
 
 export const comicFonts = {
   display: {
@@ -10,9 +10,9 @@ export const comicFonts = {
   caption: { name: "Monospace", weight: "700", family: "monospace" },
 };
 
-export function textFont(layer: TextLayer) {
+export function textFont(layer: TextLayer, size = layer.fontSize) {
   const { weight, family } = comicFonts[layer.font];
-  return `${weight} ${layer.fontSize}px ${family}`;
+  return `${weight} ${size}px ${family}`;
 }
 
 function wrapLine(context: CanvasRenderingContext2D, line: string, width: number) {
@@ -31,37 +31,77 @@ function wrapLine(context: CanvasRenderingContext2D, line: string, width: number
   return [...lines, current];
 }
 
-export function paintText(
+function measureText(
   context: CanvasRenderingContext2D,
   layer: TextLayer,
-  height: number,
-  border: number,
+  paragraphs: string[],
+  width: number,
+  size: number,
 ) {
-  const filled = layer.fill !== "transparent";
-  const padding = filled ? Math.min(layer.width * 0.1, 18) : 0;
-  const width = Math.max(1, layer.width - padding * 2);
-  context.font = textFont(layer);
-  context.fillStyle = layer.color;
-  context.textAlign = layer.align;
-  context.textBaseline = "alphabetic";
-  const x = { left: padding, center: layer.width / 2, right: layer.width - padding }[layer.align];
-  const lines = layer.text.split("\n").flatMap((line) => wrapLine(context, line, width));
-  const lineHeight = layer.fontSize * 1.15;
+  const font = textFont(layer, size);
+  context.font = font;
+  const lines = paragraphs.flatMap((line) => wrapLine(context, line, width));
+  const lineHeight = size * 1.15;
   let top = Infinity;
   let bottom = -Infinity;
+  let widest = 0;
   for (const [index, line] of lines.entries()) {
-    const { actualBoundingBoxAscent: ascent, actualBoundingBoxDescent: descent } =
-      context.measureText(line);
+    const {
+      actualBoundingBoxAscent: ascent,
+      actualBoundingBoxDescent: descent,
+      width: advance,
+    } = context.measureText(line);
+    widest = Math.max(widest, advance);
     if (ascent + descent <= 0) continue;
     const baseline = index * lineHeight;
     top = Math.min(top, baseline - ascent);
     bottom = Math.max(bottom, baseline + descent);
   }
-  if (top === Infinity) return;
+  return { font, lines, lineHeight, top, height: bottom - top, width: widest };
+}
 
-  const inset = Math.min(height / 2, border + (filled ? Math.min(height * 0.1, 18) : 0));
-  const freeSpace = Math.max(0, height - 2 * inset - (bottom - top));
+export function paintText(
+  context: CanvasRenderingContext2D,
+  layer: TextLayer,
+  border: number,
+  bounds: Omit<Geometry, "rotation"> = { x: 0, y: 0, width: layer.width, height: layer.height },
+  fit = false,
+) {
+  const filled = layer.fill !== "transparent";
+  const padding = filled ? Math.min(bounds.width * 0.1, 18) : 0;
+  const width = Math.max(1, bounds.width - padding * 2);
+  const inset = Math.min(bounds.height / 2, border + (filled ? Math.min(bounds.height * 0.1, 18) : 0));
+  const height = bounds.height - 2 * inset;
+  const paragraphs = layer.text.split("\n");
+  context.fillStyle = layer.color;
+  context.textAlign = layer.align;
+  context.textBaseline = "alphabetic";
+  function measure(size: number) {
+    return measureText(context, layer, paragraphs, width, size);
+  }
+  let layout = measure(layer.fontSize);
+  if (layout.top === Infinity) return;
+
+  if (fit && (layout.width > width || layout.height > height)) {
+    let min = Math.min(6, layer.fontSize);
+    let max = Math.floor(layer.fontSize - 1);
+    layout = measure(min);
+    while (min < max) {
+      const size = Math.ceil((min + max) / 2);
+      const candidate = measure(size);
+      if (candidate.height <= height && candidate.width <= width) {
+        layout = candidate;
+        min = size;
+      } else {
+        max = size - 1;
+      }
+    }
+  }
+
+  context.font = layout.font;
+  const x = bounds.x + { left: padding, center: bounds.width / 2, right: bounds.width - padding }[layer.align];
+  const freeSpace = Math.max(0, height - layout.height);
   const fraction = { top: 0, center: 0.5, bottom: 1 }[layer.verticalAlign ?? "center"];
-  const firstBaseline = inset + fraction * freeSpace - top;
-  lines.forEach((line, index) => context.fillText(line, x, firstBaseline + index * lineHeight, width));
+  const firstBaseline = bounds.y + inset + fraction * freeSpace - layout.top;
+  layout.lines.forEach((line, index) => context.fillText(line, x, firstBaseline + index * layout.lineHeight, width));
 }

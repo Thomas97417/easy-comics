@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent, RefObject } from "react";
-import { normalizeAngle, resizeFromHandle } from "@/lib/comic/geometry";
+import { bubbleStyleOf, tailIsHorizontal } from "@/lib/comic/bubbles/style";
+import { clamp, normalizeAngle, resizeFromHandle, rotate } from "@/lib/comic/geometry";
 import type { Point, ResizeHandle } from "@/lib/comic/geometry";
 import { moveImage, resizeImageFromHandle } from "@/lib/comic/image-placement";
 import type { ImagePlacement, Layer, LayerEdit, LayerUpdate } from "@/lib/comic/model";
@@ -8,7 +9,7 @@ import { snapLayerPosition, snapLayerResize, snapSelectionMove } from "@/lib/com
 import type { GuideTargets, SmartGuide } from "@/lib/comic/smart-guides";
 
 type GestureAction =
-  | { kind: "move" | "rotate" }
+  | { kind: "move" | "rotate" | "bubble-tail" }
   | { kind: "resize"; handle: ResizeHandle }
   | { kind: "move-image"; placement: ImagePlacement }
   | { kind: "resize-image"; placement: ImagePlacement; handle: ResizeHandle };
@@ -139,6 +140,16 @@ export function useCanvasGesture(
           Math.round((layer.rotation + current - angle(center, start)) / step) * step,
         ),
       };
+    } else if (action.kind === "bubble-tail" && layer.kind === "bubble") {
+      const style = bubbleStyleOf(layer);
+      const local = rotate(delta, -layer.rotation);
+      const horizontal = tailIsHorizontal(style.tailSide);
+      const flipped = horizontal ? layer.flipX : layer.flipY;
+      const shift = horizontal ? local.x / layer.width : local.y / layer.height;
+      if (Math.abs(shift) >= 0.005) {
+        const tailTip = clamp(Math.round(style.tailTip + (flipped ? -shift : shift) * 100), 0, 100);
+        if (tailTip !== style.tailTip) patch = { bubbleStyle: { ...style, tailTip } };
+      }
     } else if (
       layer.kind === "image" &&
       (action.kind === "move-image" || action.kind === "resize-image")

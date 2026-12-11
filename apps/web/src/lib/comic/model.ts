@@ -1,3 +1,5 @@
+import type { BubbleStyle } from "./bubbles/style";
+
 export type Geometry = {
   x: number;
   y: number;
@@ -44,11 +46,15 @@ export type TextOptions = {
   verticalAlign?: "top" | "center" | "bottom";
 };
 
-export type TextLayer = LayerBase & TextOptions & { kind: "text" | "bubble" };
+export type BubbleLayer = LayerBase & TextOptions & { kind: "bubble"; bubbleStyle?: BubbleStyle };
+export type TextLayer = (LayerBase & TextOptions & { kind: "text" }) | BubbleLayer;
 export type Layer = ImageLayer | PanelLayer | TextLayer;
 export type LayerKind = Layer["kind"];
 export type LayerUpdate = Partial<
-  Omit<LayerBase, "id" | "locked"> & Pick<ImageLayer, "fit" | "radius" | "imagePlacement"> & TextOptions
+  Omit<LayerBase, "id" | "locked"> &
+    Pick<ImageLayer, "fit" | "radius" | "imagePlacement"> &
+    Pick<BubbleLayer, "bubbleStyle"> &
+    TextOptions
 >;
 export type LayerEdit = { id: string; patch: LayerUpdate };
 
