@@ -1,0 +1,141 @@
+import { closestCenter, MeasuringStrategy, pointerWithin } from "@dnd-kit/core";
+import type {
+  CollisionDetection,
+  DndContextProps,
+  DragMoveEvent,
+  KeyboardCoordinateGetter,
+} from "@dnd-kit/core";
+import { useMemo, useRef, useState } from "react";
+import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { canDropLayer } from "@/lib/comic/layer-move";
+import type { LayerDestination } from "@/lib/comic/layer-move";
+import { getLayerDestination, insertionMarker, visibleLayerRows } from "./layer-tree-rows";
+import { screenReaderInstructions, useListSensors } from "./sortable-list";
+import type { LayerPanel } from "./use-layer-panel";
+
+function pointerFraction({ activatorEvent, active, over }: DragMoveEvent) {
+  const { initial, translated } = active.rect.current;
+  const y =
+    activatorEvent instanceof MouseEvent
+      ? activatorEvent.clientY
+      : (activatorEvent as TouchEvent).touches?.[0]?.clientY;
+  if (!over || !initial || !translated || y === undefined) return 0.5;
+  return (y + translated.top - initial.top - over.rect.top) / over.rect.height;
+}
+
+export function useLayerTreeDrag(editor: ComicEditor, layerPanel: LayerPanel) {
+  const list = useRef<HTMLUListElement>(null);
+  const dropAnnouncement = useRef("");
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [destination, setDestination] = useState<LayerDestination>();
+  const { page } = editor;
+  const { collapsed, toggleGroup } = layerPanel;
+  const rows = useMemo(
+    () => visibleLayerRows(page.layers, collapsed, draggingId),
+    [page.layers, collapsed, draggingId],
+  );
+  const byId = new Map(rows.map((row) => [row.entry.id, row]));
+  const dragging = draggingId ? byId.get(draggingId)?.entry : undefined;
+  const marker = insertionMarker(rows, destination);
+
+  const keyboardCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
+    if (event.code !== "ArrowUp" && event.code !== "ArrowDown") return;
+    event.preventDefault();
+    const { active, over, collisionRect, droppableRects } = context;
+    const current = byId.get(String(over?.id ?? active?.id));
+    if (!current || !collisionRect) return;
+    const siblings = rows.filter((row) => row.ancestors.at(-1) === current.ancestors.at(-1));
+    const index = siblings.indexOf(current);
+    const next = siblings[index + (event.code === "ArrowUp" ? -1 : 1)];
+    const bounds = next && droppableRects.get(next.entry.id);
+    if (bounds)
+      return { x: collisionRect.left, y: bounds.top + (bounds.height - collisionRect.height) / 2 };
+  };
+  const sensors = useListSensors(keyboardCoordinates);
+
+  const collisions: CollisionDetection = (args) => {
+    const pointer = args.pointerCoordinates;
+    const bounds = list.current?.getBoundingClientRect();
+    const sidebar = list.current?.closest("aside")?.getBoundingClientRect();
+    if (
+      pointer &&
+      bounds &&
+      (pointer.x < (sidebar?.left ?? bounds.left) ||
+        pointer.x > (sidebar?.right ?? bounds.right) ||
+        pointer.y < bounds.top ||
+        pointer.y > bounds.bottom)
+    )
+      return [];
+
+    const parent = byId.get(String(args.active.id))?.ancestors.at(-1);
+    const droppableContainers = args.droppableContainers.filter(({ id }) => {
+      const row = byId.get(String(id));
+      return row && (pointer || row.ancestors.at(-1) === parent);
+    });
+    const context = { ...args, droppableContainers };
+    const hits = pointer ? pointerWithin(context) : [];
+    return hits.length ? hits : closestCenter(context);
+  };
+
+  function getDestination(event: DragMoveEvent) {
+    const source = byId.get(String(event.active.id));
+    const target = byId.get(String(event.over?.id));
+    if (!source || !target) return;
+    const next = getLayerDestination(
+      source,
+      target,
+      event.delta.x,
+      pointerFraction(event),
+      event.activatorEvent instanceof KeyboardEvent,
+    );
+    return next && canDropLayer(page.layers, source.entry.id, next) ? next : undefined;
+  }
+
+  function describeDestination(next: LayerDestination | undefined) {
+    if (!next) return "Déplacement annulé.";
+    return next.sibling
+      ? `${next.sibling.side === "above" ? "Au-dessus" : "En dessous"} de ${byId.get(next.sibling.id)?.entry.name}.`
+      : `Dans ${byId.get(next.parentId ?? "")?.entry.name}.`;
+  }
+
+  function clearDrag() {
+    setDraggingId(null);
+    setDestination(undefined);
+  }
+
+  const dragProps: DndContextProps = {
+    id: "layers-title-sort",
+    sensors,
+    measuring: { droppable: { strategy: MeasuringStrategy.Always } },
+    collisionDetection: collisions,
+    autoScroll: { canScroll: (element) => element === list.current },
+    accessibility: {
+      screenReaderInstructions,
+      announcements: {
+        onDragStart: ({ active }) => `Déplacement de ${byId.get(String(active.id))?.entry.name}.`,
+        onDragOver: ({ over }) => {
+          const target = byId.get(String(over?.id));
+          return target ? `Sur ${target.entry.name}.` : "Hors de la liste des calques.";
+        },
+        onDragEnd: () => dropAnnouncement.current,
+        onDragCancel: () => "Déplacement annulé.",
+      },
+    },
+    onDragStart: ({ active }) => setDraggingId(String(active.id)),
+    onDragMove: (event) => setDestination(getDestination(event)),
+    onDragOver: (event) => setDestination(getDestination(event)),
+    onDragCancel: clearDrag,
+    onDragEnd: (event) => {
+      const next = getDestination(event);
+      dropAnnouncement.current = describeDestination(next);
+      if (next) {
+        editor.dropLayer(String(event.active.id), next);
+        if (!next.sibling && next.parentId && collapsed.has(next.parentId)) {
+          toggleGroup(next.parentId);
+        }
+      }
+      clearDrag();
+    },
+  };
+  return { list, rows, marker, dragging, destination, dragProps };
+}

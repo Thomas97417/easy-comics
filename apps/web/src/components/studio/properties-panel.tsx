@@ -1,6 +1,6 @@
 import { Folder, SlidersHorizontal, X } from "lucide-react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import { findLayerGroup } from "@/lib/comic/layer-stack";
+import { layerLocation } from "@/lib/comic/layer-stack";
 import { layerLabels } from "@/lib/comic/model";
 import type { LayerUpdate } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
@@ -35,6 +35,8 @@ export function PropertiesPanel({
   onClose,
 }: Props) {
   const { layer, group, page, selectedLayers } = editor;
+  const entry = group ?? layer;
+  const inherited = entry && layerLocation(page.layers, entry.id)?.ancestors.some((ancestor) => ancestor.locked);
   const onChange = (patch: LayerUpdate) => {
     if (layer) editor.updateLayer(layer.id, patch);
   };
@@ -63,17 +65,18 @@ export function PropertiesPanel({
                 className="h-6 bg-transparent px-1.5 font-semibold"
                 label="Nom du groupe"
                 value={group.name}
-                editable={!group.locked}
+                editable={!group.locked && !inherited}
                 onCommit={(name) => editor.renameGroup(group.id, name)}
               />
               <p className="pl-1.5 text-[11px] text-muted-foreground">
-                {group.layers.length} {group.layers.length === 1 ? "calque" : "calques"}
+                {selectedLayers.length} {selectedLayers.length === 1 ? "calque" : "calques"}
               </p>
             </div>
             <LayerLockButton
               name={group.name}
-              locked={group.locked}
-              onToggle={() => editor.setGroupLocked(group.id, !group.locked)}
+              locked={group.locked || !!inherited}
+              inherited={inherited}
+              onToggle={() => editor.setEntriesLocked(new Set([group.id]), !group.locked)}
             />
           </div>
         ) : layer ? (
@@ -98,8 +101,8 @@ export function PropertiesPanel({
                 <LayerLockButton
                   name={layer.name}
                   locked={layer.locked}
-                  inherited={findLayerGroup(page.layers, layer.id)?.locked}
-                  onToggle={() => editor.setLayersLocked(new Set([layer.id]), !layer.locked)}
+                  inherited={inherited}
+                  onToggle={() => editor.setEntriesLocked(new Set([layer.id]), !layer.locked)}
                 />
               </div>
             </div>

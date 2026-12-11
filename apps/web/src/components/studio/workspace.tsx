@@ -137,7 +137,7 @@ export function Workspace({
         imageAdjustment={imageAdjustment}
         viewport={viewport}
         onSelect={(id, toggle) => {
-          if (id && toggle) editor.selectLayers([id], id, true);
+          if (id && toggle) editor.selectEntry(id, true);
           else editor.selectLayer(id);
         }}
         onEditImage={onEditImage}

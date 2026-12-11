@@ -57,7 +57,7 @@ export type LayerGroup = {
   id: string;
   name: string;
   locked: boolean;
-  layers: Layer[];
+  layers: LayerEntry[];
 };
 
 export type LayerEntry = Layer | LayerGroup;

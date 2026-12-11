@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
+import { layerLocation, layerLocations, selectedLayerEntries } from "@/lib/comic/layer-stack";
 import type { ComicPage, Layer } from "@/lib/comic/model";
 import { sampleComic, sampleLayerId } from "@/lib/comic/sample";
 
-type Selection = { pageId: string; ids: string[]; anchorId: string | null };
+type Selection = { pageId: string; ids: string[] };
 
 function selectionFor(pageId: string, id: string | null): Selection {
-  return { pageId, ids: id ? [id] : [], anchorId: id };
+  return { pageId, ids: id ? [id] : [] };
 }
 
 export function useLayerSelection(page: ComicPage, layers: Layer[]) {
@@ -13,30 +14,49 @@ export function useLayerSelection(page: ComicPage, layers: Layer[]) {
     selectionFor(sampleComic.pages[0].id, sampleLayerId),
   );
   const active = selection.pageId === page.id ? selection : null;
-  const selectedLayers = useMemo(() => {
-    const ids = new Set(active?.ids);
-    return layers.filter((layer) => ids.has(layer.id));
-  }, [active, layers]);
-  const selectedIds = new Set(selectedLayers.map((layer) => layer.id));
-  const entry = page.layers.find((item) => item.id === active?.anchorId);
-  const group =
-    entry?.kind === "group" &&
-    entry.layers.length === selectedLayers.length &&
-    entry.layers.every((layer) => selectedIds.has(layer.id))
-      ? entry
-      : undefined;
+  const selectedEntries = useMemo(
+    () => selectedLayerEntries(page.layers, new Set(active?.ids)),
+    [page.layers, active],
+  );
+  const selectedEntryIds = useMemo(
+    () => new Set(layerLocations(selectedEntries).map(({ entry }) => entry.id)),
+    [selectedEntries],
+  );
+  const selectedLayers = useMemo(
+    () => layers.filter((layer) => selectedEntryIds.has(layer.id)),
+    [layers, selectedEntryIds],
+  );
+  const single = selectedEntries.length === 1 ? selectedEntries[0] : undefined;
 
   function selectLayer(id: string | null, pageId = page.id) {
     setSelection(selectionFor(pageId, id));
   }
 
-  function selectLayers(ids: string[], anchorId: string | null, toggle = false) {
+  function selectEntries(ids: string[]) {
+    setSelection({ pageId: page.id, ids });
+  }
+
+  function selectEntry(id: string, toggle: boolean) {
+    if (!toggle) {
+      selectEntries([id]);
+      return;
+    }
+    const location = layerLocation(page.layers, id);
+    if (!location) return;
     setSelection((previous) => {
-      if (!toggle) return { pageId: page.id, ids, anchorId };
-      const next = new Set(previous.pageId === page.id ? previous.ids : []);
-      if (ids.every((id) => next.has(id))) ids.forEach((id) => next.delete(id));
-      else ids.forEach((id) => next.add(id));
-      return { pageId: page.id, ids: [...next], anchorId };
+      const current = previous.pageId === page.id ? previous.ids : [];
+      const roots = selectedLayerEntries(page.layers, new Set(current));
+      const ids = new Set(layerLocations(roots).map(({ entry }) => entry.id));
+      if (ids.has(id)) {
+        layerLocations([location.entry]).forEach(({ entry }) => ids.delete(entry.id));
+        location.ancestors.forEach((ancestor) => ids.delete(ancestor.id));
+      } else {
+        ids.add(id);
+      }
+      return {
+        pageId: page.id,
+        ids: selectedLayerEntries(page.layers, ids).map((entry) => entry.id),
+      };
     });
   }
 
@@ -45,12 +65,14 @@ export function useLayerSelection(page: ComicPage, layers: Layer[]) {
   }
 
   return {
-    layer: selectedLayers.length === 1 && !group ? selectedLayers[0] : undefined,
-    group,
+    layer: single && single.kind !== "group" ? selectedLayers[0] : undefined,
+    group: single?.kind === "group" ? single : undefined,
+    selectedEntries,
+    selectedEntryIds,
     selectedLayers,
-    selectedIds,
     selectLayer,
-    selectLayers,
+    selectEntries,
+    selectEntry,
     selectImportedLayer,
   };
 }

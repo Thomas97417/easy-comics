@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import { findLayerGroup } from "@/lib/comic/layer-stack";
+import { layerLocations } from "@/lib/comic/layer-stack";
 import type { LayerActionName } from "./layer-shortcuts";
 
 type LayerAction = { disabled: boolean; pressed?: boolean; run: () => void };
@@ -8,11 +8,15 @@ export type LayerActions = Record<LayerActionName, LayerAction>;
 
 export function useLayerPanel(editor: ComicEditor) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-  const { layers, selectedLayers, selectedIds, group, page } = editor;
-  const groupIds = page.layers.filter((entry) => entry.kind === "group").map(({ id }) => id);
-  const lockable = selectedLayers.filter((layer) => !findLayerGroup(page.layers, layer.id)?.locked);
-  const locked =
-    group?.locked ?? (selectedLayers.length > 0 && lockable.every((layer) => layer.locked));
+  const { selectedEntries, selectedEntryIds, page } = editor;
+  const locations = layerLocations(page.layers);
+  const groupIds = locations.flatMap(({ entry }) => (entry.kind === "group" ? [entry.id] : []));
+  const selectionIds = new Set(selectedEntries.map(({ id }) => id));
+  const lockable = locations.filter(
+    ({ entry, ancestors }) =>
+      selectionIds.has(entry.id) && !ancestors.some((ancestor) => ancestor.locked),
+  );
+  const locked = selectedEntries.length > 0 && lockable.every(({ entry }) => entry.locked);
 
   function toggleGroup(id: string) {
     setCollapsed((previous) => {
@@ -36,25 +40,18 @@ export function useLayerPanel(editor: ComicEditor) {
 
   const actions: LayerActions = {
     selectAll: {
-      disabled: !layers.length,
-      pressed: layers.length > 0 && selectedLayers.length === layers.length,
-      run: () =>
-        editor.selectLayers(
-          layers.map(({ id }) => id),
-          null,
-        ),
+      disabled: !page.layers.length,
+      pressed: page.layers.length > 0 && page.layers.every(({ id }) => selectedEntryIds.has(id)),
+      run: () => editor.selectEntries(page.layers.map(({ id }) => id)),
     },
     group: { disabled: !editor.canGroup, run: editor.groupSelection },
     ungroup: { disabled: !editor.canUngroup, run: editor.ungroupSelection },
     duplicate: { disabled: !editor.canEditSelection, run: editor.duplicateSelection },
-    remove: { disabled: !editor.canEditSelection, run: () => editor.removeLayers(selectedIds) },
+    remove: { disabled: !editor.canEditSelection, run: editor.removeSelection },
     lock: {
-      disabled: !group && !lockable.length,
+      disabled: !lockable.length,
       pressed: locked,
-      run: () => {
-        if (group) editor.setGroupLocked(group.id, !locked);
-        else editor.setLayersLocked(new Set(lockable.map(({ id }) => id)), !locked);
-      },
+      run: () => editor.setEntriesLocked(new Set(lockable.map(({ entry }) => entry.id)), !locked),
     },
     collapse: {
       disabled: !groupIds.some((id) => !collapsed.has(id)),

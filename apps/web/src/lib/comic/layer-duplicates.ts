@@ -1,40 +1,41 @@
-import { flattenLayers } from "./layer-stack";
-import type { Layer, LayerEntry } from "./model";
+import { layerLocations, movableLayerLocations } from "./layer-stack";
+import type { LayerEntry } from "./model";
 
-export function duplicateLayers(
+export function duplicateEntries(
   entries: LayerEntry[],
-  layerIds: ReadonlyMap<string, string>,
-  groupIds: ReadonlyMap<string, string>,
+  selected: ReadonlySet<string>,
+  ids: ReadonlyMap<string, string>,
 ) {
-  const sources = flattenLayers(entries).filter((layer) => layerIds.has(layer.id));
+  const sources = movableLayerLocations(entries, selected);
+  const copies = layerLocations(sources.map(({ entry }) => entry));
   if (
-    !sources.length ||
-    sources.length !== layerIds.size ||
-    sources.some((layer) => layer.locked)
-  ) {
+    !copies.length ||
+    copies.length !== ids.size ||
+    copies.some(({ entry }) => !ids.has(entry.id))
+  )
     return entries;
+
+  function copy(entry: LayerEntry): LayerEntry {
+    const id = ids.get(entry.id)!;
+    const name = `${entry.name} (copie)`;
+    if (entry.kind === "group") return { ...entry, id, name, layers: entry.layers.map(copy) };
+    return { ...entry, id, name, x: entry.x + 20, y: entry.y + 20 };
   }
 
-  function copyLayer(layer: Layer): Layer[] {
-    const id = layerIds.get(layer.id);
-    return id
-      ? [{ ...layer, id, name: `${layer.name} (copie)`, x: layer.x + 20, y: layer.y + 20 }]
-      : [];
+  function duplicateStack(stack: LayerEntry[]): LayerEntry[] {
+    const added: LayerEntry[] = [];
+    const next = stack.map((entry) => {
+      if (selected.has(entry.id)) {
+        added.push(copy(entry));
+        return entry;
+      }
+      if (entry.kind !== "group") return entry;
+      const layers = duplicateStack(entry.layers);
+      return layers === entry.layers ? entry : { ...entry, layers };
+    });
+    if (added.length) return [...next, ...added];
+    return next.every((entry, i) => entry === stack[i]) ? stack : next;
   }
 
-  const copies: LayerEntry[] = [];
-  const stack = entries.map((entry) => {
-    if (entry.kind !== "group") {
-      copies.push(...copyLayer(entry));
-      return entry;
-    }
-    const layers = entry.layers.flatMap(copyLayer);
-    const id = groupIds.get(entry.id);
-    if (id && layers.length === entry.layers.length) {
-      copies.push({ ...entry, id, name: `${entry.name} (copie)`, layers });
-      return entry;
-    }
-    return layers.length ? { ...entry, layers: [...entry.layers, ...layers] } : entry;
-  });
-  return [...stack, ...copies];
+  return duplicateStack(entries);
 }

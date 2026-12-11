@@ -1,13 +1,9 @@
 import { ImagePlus, MessageSquare, Square, Type } from "lucide-react";
-import type { MouseEvent } from "react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import type { LayerEntry } from "@/lib/comic/model";
-import { LayerGroupRow } from "./layer-group-row";
-import { LayerRow } from "./layer-row";
 import { LayerToolbar } from "./layer-toolbar";
+import { LayerTree } from "./layer-tree";
 import { SidebarSection } from "./sidebar-section";
-import { SortableList } from "./sortable-list";
 import type { LayerPanel } from "./use-layer-panel";
 
 type Props = {
@@ -17,19 +13,7 @@ type Props = {
   onSelectionChange: (keepOpen: boolean) => void;
 };
 
-function layerIds(entry: LayerEntry) {
-  return entry.kind === "group" ? entry.layers.map((layer) => layer.id) : [entry.id];
-}
-
 export function LayerListSection({ editor, layerPanel, onImport, onSelectionChange }: Props) {
-  const { actions, collapsed, toggleGroup } = layerPanel;
-  const entries = [...editor.page.layers].reverse();
-
-  function select(entry: LayerEntry, event: MouseEvent<HTMLButtonElement>) {
-    editor.selectLayers(layerIds(entry), entry.id, event.shiftKey);
-    onSelectionChange(event.shiftKey);
-  }
-
   return (
     <SidebarSection
       title="Calques"
@@ -52,39 +36,14 @@ export function LayerListSection({ editor, layerPanel, onImport, onSelectionChan
         </>
       }
     >
-      <LayerToolbar actions={actions} selectedCount={editor.selectedLayers.length} />
-      {entries.length ? (
-        <SortableList
+      <LayerToolbar actions={layerPanel.actions} selectedCount={editor.selectedLayers.length} />
+      {editor.page.layers.length ? (
+        <LayerTree
           key={editor.page.id}
-          labelledBy="layers-title"
-          className="studio-scroll-area min-h-0 space-y-0.5 overflow-y-auto pb-2"
-          items={entries}
-          onMove={editor.moveLayer}
-        >
-          {entries.map((item, index) =>
-            item.kind === "group" ? (
-              <LayerGroupRow
-                key={item.id}
-                group={item}
-                editor={editor}
-                index={index}
-                count={entries.length}
-                expanded={!collapsed.has(item.id)}
-                onToggle={() => toggleGroup(item.id)}
-                onSelect={select}
-              />
-            ) : (
-              <LayerRow
-                key={item.id}
-                item={item}
-                editor={editor}
-                index={index}
-                count={entries.length}
-                onSelect={(event) => select(item, event)}
-              />
-            ),
-          )}
-        </SortableList>
+          editor={editor}
+          layerPanel={layerPanel}
+          onSelectionChange={onSelectionChange}
+        />
       ) : (
         <p className="px-1 pt-2 text-xs leading-relaxed text-muted-foreground">
           Ajoutez une image, un texte ou une case à cette page.

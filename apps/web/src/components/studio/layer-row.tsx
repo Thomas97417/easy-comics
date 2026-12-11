@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { LayerLockButton } from "./layer-lock-button";
 import { LayerThumbnail } from "./layer-thumbnail";
 import { SortableRow } from "./sortable-list";
+import type { SortableRowPlacement } from "./sortable-list";
 import { IconButton, MoveMenuItems, StudioMenu } from "./studio-controls";
 
 export function LayerRow({
@@ -19,24 +20,28 @@ export function LayerRow({
   editor,
   index,
   count,
-  group,
+  ancestors,
+  placement,
   onSelect,
 }: {
   item: Layer;
   editor: ComicEditor;
   index: number;
   count: number;
-  group?: LayerGroup;
+  ancestors: LayerGroup[];
+  placement: SortableRowPlacement;
   onSelect: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const current = editor.selectedIds.has(item.id);
-  const locked = item.locked || !!group?.locked;
+  const current = editor.selectedEntryIds.has(item.id);
+  const inherited = ancestors.some((group) => group.locked);
+  const locked = item.locked || inherited;
   const EyeIcon = item.hidden ? EyeOff : Eye;
   return (
     <SortableRow
       id={item.id}
       name={item.name}
       disabled={locked}
+      {...placement}
       className={cn(
         "group gap-px rounded-lg pr-0.5 hover:bg-muted/80",
         current && "bg-accent hover:bg-accent",
@@ -53,7 +58,9 @@ export function LayerRow({
         )}
       >
         <LayerThumbnail layer={item} className="size-5" />
-        <span className="min-w-0 flex-1 truncate" title={item.name}>{item.name}</span>
+        <span className="min-w-0 flex-1 truncate" title={item.name}>
+          {item.name}
+        </span>
       </button>
       <IconButton
         label={item.hidden ? `Afficher ${item.name}` : `Masquer ${item.name}`}
@@ -67,8 +74,8 @@ export function LayerRow({
       <LayerLockButton
         name={item.name}
         locked={locked}
-        inherited={group?.locked}
-        onToggle={() => editor.setLayersLocked(new Set([item.id]), !item.locked)}
+        inherited={inherited}
+        onToggle={() => editor.setEntriesLocked(new Set([item.id]), !item.locked)}
       />
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -87,13 +94,13 @@ export function LayerRow({
             index={index}
             count={count}
             disabled={locked}
-            onMove={(step) => editor.moveLayer(item.id, step === -1 ? 1 : -1, group?.id)}
+            onMove={(step) => editor.moveLayer(item.id, step === -1 ? 1 : -1)}
           />
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
             disabled={locked}
-            onClick={() => editor.removeLayers(new Set([item.id]))}
+            onClick={() => editor.removeLayer(item.id)}
           >
             <Trash2 /> Supprimer le calque
           </DropdownMenuItem>

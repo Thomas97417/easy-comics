@@ -13,11 +13,7 @@ import type {
   KeyboardCoordinateGetter,
   UniqueIdentifier,
 } from "@dnd-kit/core";
-import {
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { GripVertical } from "lucide-react";
 import { useRef } from "react";
 import type { ReactNode, SyntheticEvent } from "react";
@@ -29,17 +25,24 @@ type ListProps = {
   items: { id: string; name: string }[];
   onMove: (id: string, targetId: string) => void;
   className: string;
-  id?: string;
-  nested?: boolean;
   children: ReactNode;
 };
 
-const screenReaderInstructions = {
+export const screenReaderInstructions = {
   draggable:
     "Appuyez sur Espace ou Entrée pour saisir cet élément. Déplacez-le avec les flèches haut et bas, puis appuyez sur Espace ou Entrée pour le déposer. Échap annule le déplacement.",
 };
 
-export function SortableList({ labelledBy, items, onMove, className, id, nested, children }: ListProps) {
+export function useListSensors(coordinateGetter: KeyboardCoordinateGetter) {
+  return useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    // Let a swipe scroll the list before a long press starts dragging.
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter }),
+  );
+}
+
+export function SortableList({ labelledBy, items, onMove, className, children }: ListProps) {
   const list = useRef<HTMLUListElement>(null);
   const keyboardCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
     if (event.code !== "ArrowUp" && event.code !== "ArrowDown") return;
@@ -52,12 +55,7 @@ export function SortableList({ labelledBy, items, onMove, className, id, nested,
     // Center the item on its neighbor even when an expanded group is taller than a row.
     return { x: collisionRect.left, y: bounds.top + (bounds.height - collisionRect.height) / 2 };
   };
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    // Let a swipe scroll the list before a long press starts dragging.
-    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
-  );
+  const sensors = useListSensors(keyboardCoordinates);
 
   const collisionDetection: CollisionDetection = (args) => {
     const pointer = args.pointerCoordinates;
@@ -97,13 +95,14 @@ export function SortableList({ labelledBy, items, onMove, className, id, nested,
       id={`${labelledBy}-sort`}
       sensors={sensors}
       collisionDetection={collisionDetection}
-      autoScroll={{
-        canScroll: (element) =>
-          element === (nested ? list.current?.closest(".studio-scroll-area") : list.current),
-      }}
+      autoScroll={{ canScroll: (element) => element === list.current }}
       accessibility={{ announcements, screenReaderInstructions }}
       onDragEnd={({ active, over }) => {
-        if (typeof active.id === "string" && typeof over?.id === "string" && active.id !== over.id) {
+        if (
+          typeof active.id === "string" &&
+          typeof over?.id === "string" &&
+          active.id !== over.id
+        ) {
           onMove(active.id, over.id);
         }
       }}
@@ -113,7 +112,7 @@ export function SortableList({ labelledBy, items, onMove, className, id, nested,
         strategy={verticalListSortingStrategy}
         disabled={items.length < 2}
       >
-        <ul id={id} ref={list} aria-labelledby={labelledBy} className={className}>
+        <ul ref={list} aria-labelledby={labelledBy} className={className}>
           {children}
         </ul>
       </SortableContext>
@@ -121,7 +120,12 @@ export function SortableList({ labelledBy, items, onMove, className, id, nested,
   );
 }
 
-type RowProps = {
+export type SortableRowPlacement = {
+  indent?: number;
+  insertion?: { side: "above" | "below"; offset: number };
+};
+
+type RowProps = SortableRowPlacement & {
   id: string;
   name: string;
   className: string;
@@ -137,9 +141,24 @@ function isDragTarget({ currentTarget, target }: SyntheticEvent<HTMLLIElement>) 
   );
 }
 
-export function SortableRow({ id, name, className, disabled, children }: RowProps) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
-    useSortable({ id, disabled: disabled ? { draggable: true } : undefined });
+export function SortableRow({
+  id,
+  name,
+  className,
+  disabled,
+  indent,
+  insertion,
+  children,
+}: RowProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id, disabled: disabled ? { draggable: true } : undefined });
   const sortable = !attributes["aria-disabled"];
 
   return (
@@ -159,7 +178,11 @@ export function SortableRow({ id, name, className, disabled, children }: RowProp
       onTouchStart={(event) => {
         if (isDragTarget(event)) listeners?.onTouchStart?.(event);
       }}
-      style={{ transform: transform ? `translateY(${transform.y}px)` : undefined, transition }}
+      style={{
+        marginInlineStart: indent,
+        transform: transform ? `translateY(${transform.y}px)` : undefined,
+        transition,
+      }}
       className={cn(
         "relative flex items-center",
         className,
@@ -182,6 +205,16 @@ export function SortableRow({ id, name, className, disabled, children }: RowProp
         disabled && <span aria-hidden="true" className="ml-1 size-6 shrink-0" />
       )}
       {children}
+      {insertion && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute end-0 z-20 h-0.5 rounded-full bg-primary",
+            insertion.side === "above" ? "-top-px" : "-bottom-px",
+          )}
+          style={{ insetInlineStart: insertion.offset }}
+        />
+      )}
     </li>
   );
 }

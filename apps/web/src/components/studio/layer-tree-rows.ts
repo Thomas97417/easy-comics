@@ -1,0 +1,86 @@
+import type { LayerLocation } from "@/lib/comic/layer-stack";
+import type { LayerDestination } from "@/lib/comic/layer-move";
+import type { LayerEntry, LayerGroup } from "@/lib/comic/model";
+import type { SortableRowPlacement } from "./sortable-list";
+
+const indentWidth = 12;
+
+export type LayerTreeRow = LayerLocation & { index: number; count: number };
+
+export function visibleLayerRows(
+  entries: LayerEntry[],
+  collapsed: ReadonlySet<string>,
+  draggingId: string | null,
+  ancestors: LayerGroup[] = [],
+): LayerTreeRow[] {
+  return [...entries].reverse().flatMap((entry, index) => {
+    const row = { entry, ancestors, index, count: entries.length };
+    if (entry.kind !== "group" || collapsed.has(entry.id) || entry.id === draggingId) return [row];
+    return [row, ...visibleLayerRows(entry.layers, collapsed, draggingId, [...ancestors, entry])];
+  });
+}
+
+export function getLayerDestination(
+  source: LayerTreeRow,
+  target: LayerTreeRow,
+  horizontalOffset: number,
+  verticalFraction: number,
+  keyboard: boolean,
+): LayerDestination | undefined {
+  const parentId = target.ancestors.at(-1)?.id ?? null;
+  if (keyboard) {
+    if (source.entry.id === target.entry.id) return;
+    return {
+      parentId,
+      sibling: { id: target.entry.id, side: source.index < target.index ? "below" : "above" },
+    };
+  }
+
+  const levelsOut = Math.max(0, Math.floor(-horizontalOffset / indentWidth));
+  const depth = Math.max(0, source.ancestors.length - levelsOut);
+  const outer = levelsOut > 0 ? target.ancestors[depth] : undefined;
+  if (outer) {
+    return {
+      parentId: target.ancestors[depth - 1]?.id ?? null,
+      sibling: { id: outer.id, side: "below" },
+    };
+  }
+
+  if (source.entry.id === target.entry.id) return;
+  if (
+    !levelsOut &&
+    target.entry.kind === "group" &&
+    verticalFraction >= 0.25 &&
+    verticalFraction <= 0.75
+  ) {
+    return { parentId: target.entry.id };
+  }
+  return {
+    parentId,
+    sibling: { id: target.entry.id, side: verticalFraction < 0.5 ? "above" : "below" },
+  };
+}
+
+export function layerIndent(depth: number) {
+  return Math.min(depth, 5) * indentWidth;
+}
+
+export function insertionMarker(rows: LayerTreeRow[], destination: LayerDestination | undefined) {
+  const sibling = destination?.sibling;
+  if (!sibling) return;
+  const index = rows.findIndex(({ entry }) => entry.id === sibling.id);
+  if (index < 0) return;
+  const anchor = rows[index];
+  let marker = anchor;
+  if (sibling.side === "below") {
+    for (const row of rows.slice(index + 1)) {
+      if (row.ancestors.length <= anchor.ancestors.length) break;
+      marker = row;
+    }
+  }
+  const insertion: SortableRowPlacement["insertion"] = {
+    side: sibling.side,
+    offset: layerIndent(anchor.ancestors.length) - layerIndent(marker.ancestors.length),
+  };
+  return { id: marker.entry.id, insertion };
+}

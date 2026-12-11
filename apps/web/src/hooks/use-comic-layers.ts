@@ -1,16 +1,16 @@
 import { useMemo } from "react";
-import { duplicateLayers } from "@/lib/comic/layer-duplicates";
+import { duplicateEntries } from "@/lib/comic/layer-duplicates";
+import { groupLayers, ungroupLayers } from "@/lib/comic/layer-groups";
+import { dropLayerEntry, moveLayerEntry } from "@/lib/comic/layer-move";
+import type { LayerDestination } from "@/lib/comic/layer-move";
 import {
-  canGroupLayers,
-  groupLayers,
-  selectedLayerGroups,
-  ungroupLayers,
-} from "@/lib/comic/layer-groups";
-import {
-  canMoveEntry,
   flattenLayers,
+  layerLocation,
+  layerLocations,
   mapLayers,
-  moveLayerEntry,
+  movableLayerLocations,
+  removeLayerEntries,
+  setEntriesLocked,
   updateGroup,
 } from "@/lib/comic/layer-stack";
 import type {
@@ -29,11 +29,14 @@ type ChangePage = (update: (page: ComicPage) => ComicPage) => void;
 export function useComicLayers(page: ComicPage, changePage: ChangePage) {
   const layers = useMemo(() => flattenLayers(page.layers), [page.layers]);
   const selection = useLayerSelection(page, layers);
-  const { selectedLayers, selectedIds, selectLayer, selectLayers } = selection;
-  const selectedGroups = selectedLayerGroups(page.layers, selectedIds);
-  const canEditSelection =
-    selectedLayers.length > 0 && selectedLayers.every((layer) => !layer.locked);
-  const canGroup = canGroupLayers(page.layers, selectedLayers);
+  const { selectedEntries, selectLayer, selectEntries } = selection;
+  const selectionIds = new Set(selectedEntries.map(({ id }) => id));
+  const groupIds = new Set(
+    selectedEntries.filter((entry) => entry.kind === "group").map(({ id }) => id),
+  );
+  const canEditSelection = movableLayerLocations(page.layers, selectionIds).length > 0;
+  const canGroup = selectedEntries.length >= 2 && canEditSelection;
+  const canUngroup = movableLayerLocations(page.layers, groupIds).length > 0;
 
   function changeStack(update: (entries: LayerEntry[]) => LayerEntry[]) {
     changePage((current) => {
@@ -42,7 +45,7 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage) {
     });
   }
 
-  function editLayers(ids: ReadonlySet<string>, update: (layer: Layer) => Layer | null) {
+  function editLayers(ids: ReadonlySet<string>, update: (layer: Layer) => Layer) {
     if (!ids.size) return;
     changeStack((entries) => {
       const targets = flattenLayers(entries).filter((layer) => ids.has(layer.id));
@@ -69,50 +72,41 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage) {
     updateLayers([{ id, patch }]);
   }
 
-  function setLayersLocked(ids: ReadonlySet<string>, locked: boolean) {
-    changeStack((entries) =>
-      mapLayers(entries, (layer) =>
-        ids.has(layer.id) && layer.locked !== locked ? { ...layer, locked } : layer,
-      ),
-    );
-  }
-
-  function setGroupLocked(id: string, locked: boolean) {
-    changeStack((entries) =>
-      updateGroup(entries, id, (group) => (group.locked === locked ? group : { ...group, locked })),
-    );
-  }
-
   function appendLayers(added: Layer[]) {
     if (!added.length) return;
     changeStack((entries) => [...entries, ...added]);
     selectLayer(added.at(-1)?.id ?? null);
   }
 
-  function duplicate(sources: Layer[], groups: LayerGroup[] = []) {
-    if (!sources.length || sources.some((source) => source.locked)) return;
-    const layerIds = new Map(sources.map(({ id }) => [id, crypto.randomUUID()]));
-    const groupIds = new Map(groups.map(({ id }) => [id, crypto.randomUUID()]));
-    changeStack((entries) => duplicateLayers(entries, layerIds, groupIds));
-    const groupId = selection.group ? groupIds.get(selection.group.id) : undefined;
-    selectLayers([...layerIds.values()], groupId ?? null);
+  function duplicate(ids: ReadonlySet<string>) {
+    const sources = movableLayerLocations(page.layers, ids);
+    if (!sources.length) return;
+    const copyIds = new Map(
+      layerLocations(sources.map(({ entry }) => entry)).map(({ entry }) => [
+        entry.id,
+        crypto.randomUUID(),
+      ]),
+    );
+    changeStack((entries) => duplicateEntries(entries, ids, copyIds));
+    selectEntries(sources.map(({ entry }) => copyIds.get(entry.id)!));
   }
 
-  function duplicateLayer(id: string) {
-    const source = layers.find((layer) => layer.id === id);
-    if (source) duplicate([source]);
+  function removeEntries(ids: ReadonlySet<string>) {
+    changeStack((entries) =>
+      movableLayerLocations(entries, ids).length ? removeLayerEntries(entries, ids, true) : entries,
+    );
   }
 
-  function duplicateSelection() {
-    duplicate(selectedLayers, selection.layer ? [] : selectedGroups);
-  }
-
-  function removeLayers(ids: ReadonlySet<string>) {
-    editLayers(ids, () => null);
-  }
-
-  function moveLayer(id: string, target: MoveTarget, groupId?: string) {
-    changeStack((entries) => moveLayerEntry(entries, id, target, groupId));
+  function moveLayerOut(id: string) {
+    changeStack((entries) => {
+      const source = layerLocation(entries, id);
+      const parent = source?.ancestors.at(-1);
+      if (!parent || !source) return entries;
+      return dropLayerEntry(entries, id, {
+        parentId: source.ancestors.at(-2)?.id ?? null,
+        sibling: { id: parent.id, side: "below" },
+      });
+    });
   }
 
   function groupSelection() {
@@ -120,11 +114,11 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage) {
     const group: Omit<LayerGroup, "layers"> = {
       kind: "group",
       id: crypto.randomUUID(),
-      name: `Groupe ${page.layers.filter((entry) => entry.kind === "group").length + 1}`,
+      name: `Groupe ${layerLocations(page.layers).filter(({ entry }) => entry.kind === "group").length + 1}`,
       locked: false,
     };
-    changeStack((entries) => groupLayers(entries, selectedIds, group));
-    selectLayers([...selectedIds], group.id);
+    changeStack((entries) => groupLayers(entries, selectionIds, group));
+    selectEntries([group.id]);
   }
 
   function renameGroup(id: string, value: string) {
@@ -137,13 +131,17 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage) {
     );
   }
 
-  function ungroupSelection() {
+  function ungroup(ids: ReadonlySet<string>) {
+    if (!movableLayerLocations(page.layers, ids).length) return;
     changeStack((entries) => {
-      const groups = selectedLayerGroups(entries, selectedIds);
-      return groups.every(canMoveEntry)
-        ? groups.reduce((stack, group) => ungroupLayers(stack, group.id), entries)
-        : entries;
+      const groups = movableLayerLocations(entries, ids);
+      return groups.reduce((stack, { entry }) => ungroupLayers(stack, entry.id), entries);
     });
+    selectEntries(
+      selectedEntries.flatMap((entry) =>
+        entry.kind === "group" && ids.has(entry.id) ? entry.layers.map(({ id }) => id) : [entry.id],
+      ),
+    );
   }
 
   return {
@@ -151,19 +149,24 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage) {
     layers,
     canEditSelection,
     canGroup,
-    canUngroup: selectedGroups.length > 0 && selectedGroups.every(canMoveEntry),
+    canUngroup,
     appendLayers,
     updateLayer,
     updateLayers,
-    setLayersLocked,
-    setGroupLocked,
-    duplicateLayer,
-    duplicateSelection,
-    removeLayers,
-    moveLayer,
+    setEntriesLocked: (ids: ReadonlySet<string>, locked: boolean) =>
+      changeStack((entries) => setEntriesLocked(entries, ids, locked)),
+    duplicateLayer: (id: string) => duplicate(new Set([id])),
+    duplicateSelection: () => duplicate(selectionIds),
+    removeLayer: (id: string) => removeEntries(new Set([id])),
+    removeSelection: () => removeEntries(selectionIds),
+    moveLayer: (id: string, target: MoveTarget) =>
+      changeStack((entries) => moveLayerEntry(entries, id, target)),
+    dropLayer: (id: string, destination: LayerDestination) =>
+      changeStack((entries) => dropLayerEntry(entries, id, destination)),
+    moveLayerOut,
     groupSelection,
     renameGroup,
-    ungroup: (id: string) => changeStack((entries) => ungroupLayers(entries, id)),
-    ungroupSelection,
+    ungroup: (id: string) => ungroup(new Set([id])),
+    ungroupSelection: () => ungroup(groupIds),
   };
 }
