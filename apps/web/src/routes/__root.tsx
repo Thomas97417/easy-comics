@@ -8,7 +8,6 @@ import {
   Scripts,
   createRootRouteWithContext,
   useRouteContext,
-  useRouterState,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { createServerFn } from "@tanstack/react-start";
@@ -55,12 +54,15 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
   }),
 
   component: RootDocument,
-  beforeLoad: async (ctx) => {
-    const token = ctx.location.pathname === "/" ? undefined : await getAuth();
+  beforeLoad: async ({ context, matches }) => {
+    const routeId = matches.at(-1)?.routeId;
+    const isComicPage = routeId === "/" || routeId === "/atelier";
+    const token = isComicPage ? undefined : await getAuth();
     if (token) {
-      ctx.context.convexQueryClient.serverHttpClient?.setAuth(token);
+      context.convexQueryClient.serverHttpClient?.setAuth(token);
     }
     return {
+      isComicPage,
       isAuthenticated: !!token,
       token,
     };
@@ -70,28 +72,27 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 });
 
 function RootDocument() {
-  const context = useRouteContext({ from: Route.id });
-  const isStudio = useRouterState({ select: (state) => state.matches.at(-1)?.routeId === "/" });
+  const { isComicPage, convexQueryClient, token } = useRouteContext({ from: Route.id });
   return (
-    <html lang={isStudio ? "fr" : "en"} suppressHydrationWarning>
+    <html lang={isComicPage ? "fr" : "en"} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
-      <body className={isStudio ? "studio-theme" : undefined}>
+      <body className={isComicPage ? "studio-theme" : undefined}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
-          forcedTheme={isStudio ? "light" : undefined}
+          forcedTheme={isComicPage ? "light" : undefined}
           disableTransitionOnChange
           storageKey="vite-ui-theme"
         >
-          {isStudio ? (
+          {isComicPage ? (
             <Outlet />
           ) : (
             <ConvexBetterAuthProvider
-              client={context.convexQueryClient.convexClient}
+              client={convexQueryClient.convexClient}
               authClient={authClient}
-              initialToken={context.token}
+              initialToken={token}
             >
               <div className="grid h-svh grid-rows-[auto_1fr]">
                 <Header />
@@ -102,7 +103,7 @@ function RootDocument() {
             </ConvexBetterAuthProvider>
           )}
           <Toaster richColors />
-          {!isStudio && <TanStackRouterDevtools position="bottom-left" />}
+          {!isComicPage && <TanStackRouterDevtools position="bottom-left" />}
           <Scripts />
         </ThemeProvider>
       </body>

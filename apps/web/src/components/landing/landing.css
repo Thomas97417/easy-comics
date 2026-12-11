@@ -1,0 +1,203 @@
+.landing {
+  --background: #faf8f4;
+  --foreground: #241a31;
+  --card: #fffdfa;
+  --primary: #603acf;
+  --primary-foreground: #fff;
+  --muted-foreground: #60566d;
+  --border: #e5ddea;
+  --ring: #603acf;
+}
+
+.landing-display {
+  font-family: "Barlow Condensed", "Inter Variable", sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.landing-title {
+  font-size: clamp(3.35rem, 16.8vw, 6.25rem);
+  letter-spacing: -0.025em;
+  line-height: 0.87;
+}
+
+@media (min-width: 64rem) {
+  .landing-title {
+    font-size: clamp(4.5rem, 7.65vw, 7.25rem);
+  }
+}
+
+.landing-section-title {
+  font-size: clamp(2.2rem, 4.5vw, 3.5rem);
+  letter-spacing: -0.015em;
+  line-height: 0.98;
+}
+
+.landing-anchor:hover {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.landing-anchor:focus-visible {
+  border-radius: 0.25rem;
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
+
+.landing-start {
+  --background: #271a3b;
+  --primary: #ddccff;
+  --primary-foreground: #271a3b;
+  --ring: #ddccff;
+
+  position: relative;
+  background-color: var(--background);
+  color: #fff9f3;
+}
+
+.landing-start::before,
+.comic-preview::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image: radial-gradient(circle, currentColor 1px, transparent 1.2px);
+  background-size: 7px 7px;
+  content: "";
+}
+
+.landing-start::before {
+  color: #a886f8;
+  opacity: 0.55;
+  mask-image: radial-gradient(ellipse at 92% 10%, #000, transparent 52%);
+}
+
+.comic-preview {
+  --preview-ink: #271b30;
+  --preview-paper: #fff4df;
+
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  aspect-ratio: 1.14;
+  overflow: hidden;
+  border: 1px solid #ddcdf9;
+  border-radius: clamp(1.125rem, 3.2vw, 1.75rem);
+  background: radial-gradient(ellipse at 42% 34%, #faf4ff 4%, transparent 68%), #e9dcff;
+  color: var(--preview-ink);
+}
+
+.comic-preview::before {
+  color: #8962d4;
+  opacity: 0.55;
+  mask-image: radial-gradient(ellipse at 88% 14%, #000, transparent 53%),
+    radial-gradient(ellipse at 8% 87%, #000, transparent 52%);
+}
+
+.comic-preview::after {
+  position: absolute;
+  z-index: -1;
+  top: 8%;
+  left: 18%;
+  width: 63%;
+  aspect-ratio: 1;
+  border: 1px solid #c8b1f5;
+  border-radius: 50%;
+  background-color: #cfb8fa33;
+  content: "";
+}
+
+.preview-sheet,
+.preview-sheet-back {
+  position: absolute;
+  top: 47%;
+  left: 46%;
+  width: 49%;
+  aspect-ratio: 5 / 7;
+  border: max(1px, 0.36cqi) solid var(--preview-ink);
+  border-radius: 3px;
+}
+
+.preview-sheet-back {
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(9deg);
+  border-color: #744fc4;
+  background-color: #ceb8f8;
+  box-shadow: 0.7cqi 0.8cqi 0 #a181e3;
+}
+
+.preview-sheet {
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 0.95fr) minmax(0, 1.15fr) minmax(0, 0.84fr);
+  gap: 1cqi;
+  overflow: hidden;
+  padding: 2cqi;
+  transform: translate(-50%, -50%) rotate(-7deg);
+  background-color: var(--preview-paper);
+  box-shadow: 0.7cqi 0.95cqi 0 var(--preview-ink), 0 2cqi 6cqi #34204942;
+}
+
+.preview-sheet img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: max(1px, 0.32cqi) solid var(--preview-ink);
+  object-fit: cover;
+}
+
+.preview-sheet-title {
+  display: grid;
+  gap: 0.45cqi;
+  padding: 0.2cqi 0.25cqi 0.5cqi;
+  text-transform: uppercase;
+}
+
+.preview-sheet-title span {
+  color: #9f3e29;
+  font-size: 1.7cqi;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  line-height: 1;
+}
+
+.preview-sheet-title strong {
+  font: italic 900 6.85cqi / 0.92 "Barlow Condensed", sans-serif;
+  letter-spacing: -0.015em;
+}
+
+.preview-spark {
+  position: absolute;
+  aspect-ratio: 1;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  background-color: #6f46cf;
+}
+
+.preview-dialogue {
+  position: absolute;
+  z-index: 2;
+  top: 56%;
+  right: 6%;
+  rotate: 8deg;
+  border: max(1px, 0.32cqi) solid var(--preview-ink);
+  border-radius: 50%;
+  padding: 1.8cqi 2.7cqi;
+  background: #fffcf4;
+  box-shadow: 0.4cqi 0.65cqi 0 var(--preview-ink);
+  font: italic 900 4cqi / 1 "Barlow Condensed", sans-serif;
+  white-space: nowrap;
+}
+
+.preview-dialogue::after {
+  position: absolute;
+  bottom: -0.9cqi;
+  left: 24%;
+  width: 2.2cqi;
+  aspect-ratio: 1;
+  transform: skewY(-22deg) rotate(37deg);
+  border-right: max(1px, 0.32cqi) solid var(--preview-ink);
+  border-bottom: max(1px, 0.32cqi) solid var(--preview-ink);
+  background: inherit;
+  content: "";
+}
