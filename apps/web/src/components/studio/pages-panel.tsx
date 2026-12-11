@@ -17,8 +17,11 @@ type Props = { editor: ComicEditor; onSelect: (id: string) => void; onClose: () 
 
 export function PagesPanel({ editor, onSelect, onClose }: Props) {
   return (
-    <section aria-labelledby="pages-title" className="shrink-0 border-b px-3.5 pt-4 pb-4">
-      <div className="mb-2.5 flex items-center justify-between pl-1">
+    <section
+      aria-labelledby="pages-title"
+      className="flex min-h-0 max-h-[70%] flex-col border-b px-3.5 py-[clamp(0.5rem,2svh,1rem)]"
+    >
+      <div className="mb-2.5 flex shrink-0 items-center justify-between pl-1">
         <h2 id="pages-title" className="text-[13px] font-semibold">
           Pages
         </h2>
@@ -59,7 +62,7 @@ export function PagesPanel({ editor, onSelect, onClose }: Props) {
       </div>
       <SortableList
         labelledBy="pages-title"
-        className="max-h-[min(26vh,190px)] space-y-1.5 overflow-auto"
+        className="studio-scroll-area min-h-0 space-y-1.5 overflow-y-auto"
         items={editor.comic.pages}
         onMove={editor.movePage}
       >
