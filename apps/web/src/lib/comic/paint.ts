@@ -1,3 +1,4 @@
+import { getImagePlacement } from "./image-placement";
 import { decodedImage, loadImage } from "./images";
 import type { ComicPage, ImageLayer, Layer } from "./model";
 import { paintText, textFont } from "./paint-text";
@@ -17,13 +18,8 @@ export function preparePage(page: ComicPage, tolerateMissing = false) {
 function paintImage(context: CanvasRenderingContext2D, layer: ImageLayer) {
   const image = decodedImage(layer.source);
   if (!image) return;
-  const widthRatio = layer.width / image.naturalWidth;
-  const heightRatio = layer.height / image.naturalHeight;
-  const scale =
-    layer.fit === "cover" ? Math.max(widthRatio, heightRatio) : Math.min(widthRatio, heightRatio);
-  const width = image.naturalWidth * scale;
-  const height = image.naturalHeight * scale;
-  context.drawImage(image, (layer.width - width) / 2, (layer.height - height) / 2, width, height);
+  const { x, y, width, height } = getImagePlacement(layer, image);
+  context.drawImage(image, x, y, width, height);
 }
 
 function bubblePath(width: number, height: number, tail: number, inset: number) {

@@ -3,10 +3,13 @@ import { FileText, Layers3, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { clamp } from "@/lib/comic/geometry";
+import { cn } from "@/lib/utils";
 import { ComicCanvas } from "./comic-canvas";
 import type { CanvasTool } from "./comic-canvas";
+import { ImageAdjustmentControls } from "./image-adjustment-controls";
 import { IconButton } from "./studio-controls";
 import { StudioToolbar } from "./studio-toolbar";
+import type { ImageAdjustment } from "./use-image-placement";
 
 export type StudioPanel = "layers" | "properties";
 
@@ -17,6 +20,8 @@ type Props = {
   setTool: (tool: CanvasTool) => void;
   panel: StudioPanel | null;
   togglePanel: (panel: StudioPanel) => void;
+  imageAdjustment?: ImageAdjustment;
+  onEditImage: (id: string | null) => void;
   onImport: (layerId?: string) => void;
 };
 
@@ -27,9 +32,13 @@ export function Workspace({
   setTool,
   panel,
   togglePanel,
+  imageAdjustment,
+  onEditImage,
   onImport,
 }: Props) {
-  const { page } = editor;
+  const { page, layer } = editor;
+  const editableImage =
+    tool === "select" && layer?.kind === "image" && !layer.locked && !layer.hidden ? layer : undefined;
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 520, height: 610 });
   const [zoom, setZoom] = useState<number | null>(null);
@@ -59,7 +68,7 @@ export function Workspace({
   return (
     <main
       aria-label="Canevas"
-      className="studio-workspace grid min-h-0 min-w-0 grid-rows-[48px_minmax(0,1fr)_62px] sm:grid-rows-[49px_minmax(0,1fr)_68px]"
+      className="studio-workspace grid min-h-0 min-w-0 grid-cols-1 grid-rows-[48px_minmax(0,1fr)_62px] sm:grid-rows-[49px_minmax(0,1fr)_68px]"
     >
       <div className="flex min-w-0 items-center justify-between gap-2 px-2.5 sm:px-6">
         <div className="flex min-w-0 items-center gap-1">
@@ -85,9 +94,26 @@ export function Workspace({
           </Button>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <span className="rounded-md border bg-background/80 px-2 py-1 text-[10px] font-medium tabular-nums text-muted-foreground sm:text-[11px]">
-            {page.width} × {page.height} px
-          </span>
+          {editableImage && (
+            <ImageAdjustmentControls
+              key={editableImage.id}
+              layer={editableImage}
+              adjusting={!!imageAdjustment}
+              placement={imageAdjustment?.placement}
+              onToggle={() => onEditImage(imageAdjustment ? null : editableImage.id)}
+              onChange={(patch) => editor.updateLayer(editableImage.id, patch)}
+            />
+          )}
+          {!imageAdjustment && (
+            <span
+              className={cn(
+                "rounded-md border bg-background/80 px-2 py-1 text-[10px] font-medium tabular-nums text-muted-foreground sm:text-[11px]",
+                editableImage && "hidden min-[480px]:inline",
+              )}
+            >
+              {page.width} × {page.height} px
+            </span>
+          )}
           <IconButton
             label="Propriétés"
             aria-controls="studio-properties"
@@ -106,8 +132,10 @@ export function Workspace({
         scale={scale}
         tool={tool}
         keepAspect={keepAspect}
+        imageAdjustment={imageAdjustment}
         viewport={viewport}
         onSelect={editor.selectLayer}
+        onEditImage={onEditImage}
         onCommit={editor.updateLayer}
         onDropImages={(files, target) => void editor.importImages(files, target)}
         onImport={onImport}

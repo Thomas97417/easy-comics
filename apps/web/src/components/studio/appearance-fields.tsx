@@ -156,9 +156,9 @@ export function AppearanceFields({ layer, onChange, onImport }: Props) {
               <p className="text-[11px] font-medium text-muted-foreground">Ajustement</p>
               <ChoiceField
                 label="Ajustement de l’image"
-                value={layer.fit}
+                value={layer.imagePlacement ? undefined : layer.fit}
                 options={placements}
-                onSelect={(fit) => onChange({ fit })}
+                onSelect={(fit) => onChange({ fit, imagePlacement: undefined })}
                 disabled={layer.locked}
               />
             </div>

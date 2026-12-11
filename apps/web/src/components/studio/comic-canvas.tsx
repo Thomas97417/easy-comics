@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
 import type { DragEvent, PointerEvent, RefObject } from "react";
 import { ImagePlus } from "lucide-react";
-import type { ComicPage, Geometry, Layer } from "@/lib/comic/model";
+import type { ComicPage, Layer, LayerUpdate } from "@/lib/comic/model";
 import type { ImageImportTarget } from "@/hooks/use-comic-editor";
 import { cn } from "@/lib/utils";
+import { CanvasLayerOverlay } from "./canvas-layer-overlay";
 import { ComicSurface } from "./comic-surface";
-import { layerPosition, Selection } from "./selection";
 import { useCanvasGesture } from "./use-canvas-gesture";
+import type { ImageAdjustment } from "./use-image-placement";
 
 export type CanvasTool = "select" | "pan";
 
@@ -16,9 +17,11 @@ type Props = {
   scale: number;
   tool: CanvasTool;
   keepAspect: boolean;
+  imageAdjustment?: ImageAdjustment;
   viewport: RefObject<HTMLDivElement | null>;
   onSelect: (id: string | null) => void;
-  onCommit: (id: string, patch: Partial<Geometry>) => void;
+  onEditImage: (id: string) => void;
+  onCommit: (id: string, patch: LayerUpdate) => void;
   onDropImages: (files: File[], target: ImageImportTarget) => void;
   onImport: (layerId?: string) => void;
 };
@@ -29,8 +32,10 @@ export function ComicCanvas({
   scale,
   tool,
   keepAspect,
+  imageAdjustment,
   viewport,
   onSelect,
+  onEditImage,
   onCommit,
   onDropImages,
   onImport,
@@ -39,7 +44,13 @@ export function ComicCanvas({
   const pan = useRef<{ id: number; x: number; y: number; left: number; top: number }>(null);
   const [panning, setPanning] = useState(false);
   const [dropping, setDropping] = useState(false);
-  const gesture = useCanvasGesture(artboard, scale, keepAspect, onCommit);
+  const gesture = useCanvasGesture(artboard, {
+    scale,
+    selection: tool === "select" ? layer : undefined,
+    keepAspect,
+    adjustingImage: !!imageAdjustment,
+    onCommit,
+  });
 
   const paintedPage = gesture.draft
     ? {
@@ -125,6 +136,7 @@ export function ComicCanvas({
           }}
           onPointerMove={gesture.move}
           onPointerUp={(event) => gesture.finish(event, true)}
+          onPointerCancel={(event) => gesture.finish(event, false)}
           onLostPointerCapture={(event) => gesture.finish(event, false)}
         >
           <ComicSurface
@@ -133,34 +145,15 @@ export function ComicCanvas({
             className="block size-full"
           />
           {tool === "select" && (
-            <div className="absolute inset-0 overflow-hidden">
-              {page.layers
-                .filter((item) => !item.hidden)
-                .map((item) => (
-                  <div
-                    key={item.id}
-                    data-frame-id={item.kind === "panel" && !item.locked ? item.id : undefined}
-                    className={cn("absolute touch-none", !item.locked && "cursor-move")}
-                    style={layerPosition(item, scale)}
-                    onPointerDown={(event) => {
-                      if (event.button !== 0) return;
-                      event.stopPropagation();
-                      onSelect(item.id);
-                      gesture.start(event, item, { kind: "move" });
-                    }}
-                    onDoubleClick={
-                      item.kind === "panel" && !item.locked ? () => onImport(item.id) : undefined
-                    }
-                  />
-                ))}
-            </div>
-          )}
-          {selected && tool === "select" && (
-            <Selection
-              layer={selected}
+            <CanvasLayerOverlay
+              layers={page.layers}
+              selected={selected}
               scale={scale}
-              locked={selected.locked}
-              onGesture={(event, action) => gesture.start(event, selected, action)}
+              imageAdjustment={imageAdjustment}
+              startGesture={gesture.start}
+              onSelect={onSelect}
+              onEditImage={onEditImage}
+              onImport={onImport}
             />
           )}
           {!page.layers.length && tool === "select" && (
