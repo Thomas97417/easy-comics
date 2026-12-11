@@ -42,7 +42,7 @@ export function LayerToolbar({
     <div
       role="group"
       aria-label="Actions sur les calques"
-      className="studio-toolbar mb-2.5 grid shrink-0 grid-cols-6 items-center gap-1 rounded-xl border bg-background p-1.5 [@media(max-height:540px)]:mb-1 [@media(max-height:540px)]:py-0.5"
+      className="mb-2 grid shrink-0 grid-cols-6 items-center gap-1 [@media(max-height:540px)]:mb-1"
     >
       {toolbarActions.map((name) => {
         const shortcut = layerShortcuts[name];
