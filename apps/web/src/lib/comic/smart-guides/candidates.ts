@@ -1,3 +1,5 @@
+import { marginTarget, measureMargins } from "./margins";
+import type { MarginTarget } from "./margins";
 import { measureSpacing } from "./spacing";
 import type { SpacingGuide, SpacingTarget } from "./spacing";
 import { anchorPosition, anchors, axes, guideEpsilon, projectBounds } from "./targets";
@@ -11,7 +13,11 @@ export type GuideTargets = Record<Axis, AxisTargets>;
 
 type GuideAnchor = { axis: Axis; anchor: Anchor; position: number; proximity: number };
 export type Candidate = GuideAnchor &
-  ({ kind: "alignment"; reference: Projection } | { kind: "spacing"; target: SpacingTarget });
+  (
+    | { kind: "alignment"; reference: Projection }
+    | { kind: "spacing"; target: SpacingTarget }
+    | { kind: "spacing"; margin: MarginTarget }
+  );
 
 export function nearbyCandidates(
   bounds: Bounds,
@@ -42,6 +48,18 @@ export function nearbyCandidates(
       }
     }
 
+    const margin = marginTarget(moving, layers, id, tolerance);
+    if (margin && Math.abs(margin.position - anchorPosition(moving, margin.anchor)) <= tolerance) {
+      candidates.push({
+        kind: "spacing",
+        axis,
+        anchor: margin.anchor,
+        position: margin.position,
+        margin,
+        proximity: 0,
+      });
+    }
+
     for (const target of spacing) {
       const { anchor, position, first, second } = target;
       if (
@@ -70,6 +88,8 @@ export function resolveGuide(
 
   if (candidate.kind === "spacing") {
     const { page, layers } = targets[axis];
+    if ("margin" in candidate)
+      return measureMargins(axis, candidate.margin, moving, layers, page, id);
     return measureSpacing(axis, candidate.target, moving, layers, page, id);
   }
 

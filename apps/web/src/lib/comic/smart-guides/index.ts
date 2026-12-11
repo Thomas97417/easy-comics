@@ -15,7 +15,11 @@ export function smartGuideTargets(page: ComicPage): GuideTargets {
   const visible = visibleLayerBounds(page);
   const along = (axis: Axis) => {
     const sheet = projectBounds(bounds, axis);
-    const layers = visible.map((layer) => ({ ...projectBounds(layer, axis), id: layer.id }));
+    const layers = visible.map((layer) => ({
+      ...projectBounds(layer, axis),
+      id: layer.id,
+      kind: layer.kind,
+    }));
     return { page: sheet, layers, spacing: spacingTargets(layers, sheet) };
   };
   return { x: along("x"), y: along("y") };

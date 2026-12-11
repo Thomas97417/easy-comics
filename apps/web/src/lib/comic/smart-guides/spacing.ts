@@ -16,6 +16,26 @@ export type SpacingTarget = {
   second: Reference;
 };
 
+export function equalSpacingGuide(
+  axis: Axis,
+  position: number,
+  gaps: [Range, Range],
+  page: Projection,
+): SpacingGuide | undefined {
+  const distance = gaps[0].to - gaps[0].from;
+  const otherDistance = gaps[1].to - gaps[1].from;
+  if (
+    distance <= guideEpsilon ||
+    otherDistance <= guideEpsilon ||
+    Math.abs(distance - otherDistance) > guideEpsilon ||
+    gaps[0].from < page.start - guideEpsilon ||
+    gaps[1].to > page.end + guideEpsilon
+  ) {
+    return;
+  }
+  return { kind: "spacing", axis, position, gaps, distance: (distance + otherDistance) / 2 };
+}
+
 export function spacingTargets(layers: Reference[], page: Projection) {
   const targets: SpacingTarget[] = [];
   const ordered = [...layers].sort((a, b) => a.start - b.start);
@@ -63,19 +83,10 @@ export function measureSpacing(
     { from: left.end, to: middle.start },
     { from: middle.end, to: right.start },
   ];
-  const distance = gaps[0].to - gaps[0].from;
-  const otherDistance = gaps[1].to - gaps[1].from;
-  if (
-    distance <= guideEpsilon ||
-    otherDistance <= guideEpsilon ||
-    Math.abs(distance - otherDistance) > guideEpsilon ||
-    gaps[0].from < page.start - guideEpsilon ||
-    gaps[1].to > page.end + guideEpsilon
-  ) {
-    return;
-  }
-
   const position = (crossStart + crossEnd) / 2;
+  const guide = equalSpacingGuide(axis, position, gaps, page);
+  if (!guide) return;
+
   const adjacent = [[left, middle], [middle, right]];
   const occupied = layers.some((layer) => {
     if (
@@ -96,5 +107,5 @@ export function measureSpacing(
   });
   if (occupied) return;
 
-  return { kind: "spacing", axis, position, gaps, distance: (distance + otherDistance) / 2 };
+  return guide;
 }

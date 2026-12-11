@@ -1,6 +1,6 @@
 import { rotatedBounds } from "../geometry";
 import type { Point } from "../geometry";
-import type { ComicPage, Geometry } from "../model";
+import type { ComicPage, Geometry, LayerKind } from "../model";
 
 export const axes = ["x", "y"] as const;
 export const anchors = [0, 0.5, 1] as const;
@@ -11,7 +11,7 @@ export type Anchor = (typeof anchors)[number];
 export type Bounds = Omit<Geometry, "rotation">;
 export type Range = { from: number; to: number };
 export type Projection = { start: number; end: number; crossStart: number; crossEnd: number };
-export type Reference = Projection & { id: string };
+export type Reference = Projection & { id: string; kind: LayerKind };
 
 export function projectBounds(bounds: Bounds, axis: Axis): Projection {
   const { x, y, width, height } = bounds;
@@ -36,6 +36,6 @@ export function visibleLayerBounds({ width, height, layers }: ComicPage) {
     ) {
       return [];
     }
-    return [{ ...bounds, id: layer.id }];
+    return [{ ...bounds, id: layer.id, kind: layer.kind }];
   });
 }
