@@ -16,18 +16,14 @@ type Props = {
   onSelectionChange: (keepOpen: boolean) => void;
 };
 
-function LayerListEnd({ enabled, valid }: { enabled: boolean; valid: boolean }) {
-  const { setNodeRef, isOver } = useDroppable({ id: layerListEndId, disabled: !enabled });
-  return (
-    <li aria-hidden="true" ref={setNodeRef} className={cn("flex-1", enabled && "min-h-12")}>
-      {isOver && valid && <div className="h-12 rounded-lg bg-accent/35" />}
-    </li>
-  );
+function LayerListEnd({ enabled }: { enabled: boolean }) {
+  const { setNodeRef } = useDroppable({ id: layerListEndId, disabled: !enabled });
+  return <li aria-hidden="true" ref={setNodeRef} className={cn("flex-1", enabled && "min-h-12")} />;
 }
 
 export function LayerTree({ editor, layerPanel, onSelectionChange }: Props) {
   const { collapsed, toggleGroup } = layerPanel;
-  const { list, rows, preview, dragging, destination, dragProps } = useLayerTreeDrag(
+  const { list, rows, previewIndex, dragging, destination, dragProps } = useLayerTreeDrag(
     editor,
     layerPanel,
   );
@@ -38,8 +34,9 @@ export function LayerTree({ editor, layerPanel, onSelectionChange }: Props) {
   }
 
   const strategy: SortingStrategy = (args) =>
-    preview ? verticalListSortingStrategy({ ...args, overIndex: preview.overIndex }) : null;
-  const marker = preview?.marker;
+    previewIndex === undefined
+      ? null
+      : verticalListSortingStrategy({ ...args, overIndex: previewIndex });
 
   return (
     <DndContext {...dragProps}>
@@ -54,16 +51,12 @@ export function LayerTree({ editor, layerPanel, onSelectionChange }: Props) {
           className="studio-scroll-area flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-2 [&>li]:shrink-0"
         >
           {rows.map(({ entry, ancestors, index, count }) => {
-            const placement = {
-              indent: layerIndent(ancestors.length),
-              insertion: marker?.id === entry.id ? marker.insertion : undefined,
-            };
             const props = {
               editor,
               index,
               count,
               ancestors,
-              placement,
+              indent: layerIndent(ancestors.length),
               onSelect: (event: MouseEvent<HTMLButtonElement>) => select(entry.id, event),
             };
             return entry.kind === "group" ? (
@@ -79,7 +72,7 @@ export function LayerTree({ editor, layerPanel, onSelectionChange }: Props) {
               <LayerRow key={entry.id} {...props} item={entry} />
             );
           })}
-          <LayerListEnd enabled={!!dragging} valid={!!destination} />
+          <LayerListEnd enabled={!!dragging} />
         </ul>
       </SortableContext>
     </DndContext>

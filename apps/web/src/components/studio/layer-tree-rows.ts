@@ -1,7 +1,6 @@
 import type { LayerLocation } from "@/lib/comic/layer-stack";
 import type { LayerDestination } from "@/lib/comic/layer-move";
 import type { LayerEntry, LayerGroup } from "@/lib/comic/model";
-import type { SortableRowPlacement } from "./sortable-list";
 
 const indentWidth = 12;
 export const layerListEndId = "layers-list-end";
@@ -67,7 +66,7 @@ export function layerIndent(depth: number) {
   return Math.min(depth, 5) * indentWidth;
 }
 
-export function layerDropPreview(
+export function layerPreviewIndex(
   rows: LayerTreeRow[],
   draggingId: string | null,
   destination: LayerDestination | undefined,
@@ -78,23 +77,11 @@ export function layerDropPreview(
   const index = rows.findIndex(({ entry }) => entry.id === (sibling?.id ?? parentId));
   if (activeIndex < 0 || index < 0) return;
 
-  const anchor = rows[index];
-  let markerIndex = index;
+  let slot = sibling?.side === "above" ? index : index + 1;
   if (sibling?.side === "below") {
-    for (let i = index + 1; i < rows.length; i++) {
-      if (rows[i].ancestors.length <= anchor.ancestors.length) break;
-      if (i !== activeIndex) markerIndex = i;
-    }
+    const depth = rows[index].ancestors.length;
+    while (slot < rows.length && rows[slot].ancestors.length > depth) slot++;
   }
-  const marker = rows[markerIndex];
-  const slot = sibling?.side === "above" ? markerIndex : markerIndex + 1;
   // The sortable index is the position after removing the dragged row from its source.
-  const overIndex = slot - (activeIndex < slot ? 1 : 0);
-  if (!sibling) return { overIndex };
-
-  const insertion: SortableRowPlacement["insertion"] = {
-    side: sibling.side,
-    offset: layerIndent(anchor.ancestors.length) - layerIndent(marker.ancestors.length),
-  };
-  return { overIndex, marker: { id: marker.entry.id, insertion } };
+  return slot - (activeIndex < slot ? 1 : 0);
 }

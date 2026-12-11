@@ -12,8 +12,8 @@ import type { LayerDestination } from "@/lib/comic/layer-move";
 import {
   getLayerDestination,
   isGroupCenter,
-  layerDropPreview,
   layerListEndId,
+  layerPreviewIndex,
   visibleLayerRows,
 } from "./layer-tree-rows";
 import { screenReaderInstructions, useListSensors } from "./sortable-list";
@@ -42,7 +42,7 @@ export function useLayerTreeDrag(editor: ComicEditor, layerPanel: LayerPanel) {
   );
   const byId = new Map(rows.map((row) => [row.entry.id, row]));
   const dragging = draggingId ? byId.get(draggingId)?.entry : undefined;
-  const preview = layerDropPreview(rows, draggingId, destination);
+  const previewIndex = layerPreviewIndex(rows, draggingId, destination);
 
   const keyboardCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
     if (event.code !== "ArrowUp" && event.code !== "ArrowDown") return;
@@ -171,5 +171,5 @@ export function useLayerTreeDrag(editor: ComicEditor, layerPanel: LayerPanel) {
       clearDrag();
     },
   };
-  return { list, rows, preview, dragging, destination, dragProps };
+  return { list, rows, previewIndex, dragging, destination, dragProps };
 }

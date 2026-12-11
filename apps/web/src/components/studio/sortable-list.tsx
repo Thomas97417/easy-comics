@@ -120,16 +120,12 @@ export function SortableList({ labelledBy, items, onMove, className, children }:
   );
 }
 
-export type SortableRowPlacement = {
-  indent?: number;
-  insertion?: { side: "above" | "below"; offset: number };
-};
-
-type RowProps = SortableRowPlacement & {
+type RowProps = {
   id: string;
   name: string;
   className: string;
   disabled?: boolean;
+  indent?: number;
   children: ReactNode;
 };
 
@@ -141,15 +137,7 @@ function isDragTarget({ currentTarget, target }: SyntheticEvent<HTMLLIElement>) 
   );
 }
 
-export function SortableRow({
-  id,
-  name,
-  className,
-  disabled,
-  indent,
-  insertion,
-  children,
-}: RowProps) {
+export function SortableRow({ id, name, className, disabled, indent, children }: RowProps) {
   const {
     attributes,
     listeners,
@@ -206,16 +194,6 @@ export function SortableRow({
         disabled && <span aria-hidden="true" className="ml-1 size-6 shrink-0" />
       )}
       {children}
-      {insertion && (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute end-0 z-20 h-0.5 rounded-full bg-primary",
-            insertion.side === "above" ? "-top-px" : "-bottom-px",
-          )}
-          style={{ insetInlineStart: insertion.offset }}
-        />
-      )}
     </li>
   );
 }

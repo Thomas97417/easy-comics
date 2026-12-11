@@ -12,7 +12,6 @@ import type { LayerGroup } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import { LayerLockButton } from "./layer-lock-button";
 import { SortableRow } from "./sortable-list";
-import type { SortableRowPlacement } from "./sortable-list";
 import { IconButton, MoveMenuItems, StudioMenu } from "./studio-controls";
 
 type Props = {
@@ -21,7 +20,7 @@ type Props = {
   index: number;
   count: number;
   ancestors: LayerGroup[];
-  placement: SortableRowPlacement;
+  indent: number;
   dropInside: boolean;
   expanded: boolean;
   onToggle: () => void;
@@ -34,7 +33,7 @@ export function LayerGroupRow({
   index,
   count,
   ancestors,
-  placement,
+  indent,
   dropInside,
   expanded,
   onToggle,
@@ -50,7 +49,7 @@ export function LayerGroupRow({
       id={group.id}
       name={group.name}
       disabled={!movable}
-      {...placement}
+      indent={indent}
       className={cn(
         "gap-x-px rounded-lg bg-muted/50 pr-1.5",
         selected && "bg-accent/60",
@@ -71,7 +70,7 @@ export function LayerGroupRow({
         aria-pressed={selected}
         onClick={onSelect}
         className={cn(
-          "flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-1 text-left text-xs font-semibold focus-visible:outline-2 focus-visible:outline-ring",
+          "flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-1 text-left text-xs font-semibold focus-visible:outline-2 focus-visible:outline-ring",
           selected && "text-primary",
         )}
       >

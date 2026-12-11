@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 import { LayerLockButton } from "./layer-lock-button";
 import { LayerThumbnail } from "./layer-thumbnail";
 import { SortableRow } from "./sortable-list";
-import type { SortableRowPlacement } from "./sortable-list";
 import { IconButton, MoveMenuItems, StudioMenu } from "./studio-controls";
 
 export function LayerRow({
@@ -21,7 +20,7 @@ export function LayerRow({
   index,
   count,
   ancestors,
-  placement,
+  indent,
   onSelect,
 }: {
   item: Layer;
@@ -29,7 +28,7 @@ export function LayerRow({
   index: number;
   count: number;
   ancestors: LayerGroup[];
-  placement: SortableRowPlacement;
+  indent: number;
   onSelect: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const current = editor.selectedEntryIds.has(item.id);
@@ -41,7 +40,7 @@ export function LayerRow({
       id={item.id}
       name={item.name}
       disabled={locked}
-      {...placement}
+      indent={indent}
       className={cn(
         "group gap-px rounded-lg pr-0.5 hover:bg-muted/80",
         current && "bg-accent hover:bg-accent",
