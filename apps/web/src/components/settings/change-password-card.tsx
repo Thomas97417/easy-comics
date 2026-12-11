@@ -54,6 +54,7 @@ export default function ChangePasswordCard() {
                 name={field.name}
                 label="Mot de passe actuel"
                 type="password"
+                placeholder="Votre mot de passe"
                 autoComplete="current-password"
                 value={field.state.value}
                 errors={field.state.meta.errors}
@@ -70,6 +71,7 @@ export default function ChangePasswordCard() {
                 name={field.name}
                 label="Nouveau mot de passe"
                 type="password"
+                placeholder="Choisissez le nouveau"
                 autoComplete="new-password"
                 hint="8 caractères minimum."
                 value={field.state.value}
@@ -87,6 +89,7 @@ export default function ChangePasswordCard() {
                 name={field.name}
                 label="Confirmer le mot de passe"
                 type="password"
+                placeholder="Saisissez-le à nouveau"
                 autoComplete="new-password"
                 value={field.state.value}
                 errors={field.state.meta.errors}
