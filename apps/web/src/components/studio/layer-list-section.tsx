@@ -1,5 +1,4 @@
 import { ImagePlus, MessageSquare, Square, Type } from "lucide-react";
-import { useState } from "react";
 import type { MouseEvent } from "react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
@@ -9,9 +8,11 @@ import { LayerRow } from "./layer-row";
 import { LayerToolbar } from "./layer-toolbar";
 import { SidebarSection } from "./sidebar-section";
 import { SortableList } from "./sortable-list";
+import type { LayerPanel } from "./use-layer-panel";
 
 type Props = {
   editor: ComicEditor;
+  layerPanel: LayerPanel;
   onImport: () => void;
   onSelectionChange: (keepOpen: boolean) => void;
 };
@@ -20,34 +21,13 @@ function layerIds(entry: LayerEntry) {
   return entry.kind === "group" ? entry.layers.map((layer) => layer.id) : [entry.id];
 }
 
-export function LayerListSection({ editor, onImport, onSelectionChange }: Props) {
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+export function LayerListSection({ editor, layerPanel, onImport, onSelectionChange }: Props) {
+  const { actions, collapsed, toggleGroup } = layerPanel;
   const entries = [...editor.page.layers].reverse();
-  const groupIds = entries.filter((entry) => entry.kind === "group").map(({ id }) => id);
-
-  function toggleGroup(id: string) {
-    setCollapsed((previous) => {
-      const next = new Set(previous);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
 
   function select(entry: LayerEntry, event: MouseEvent<HTMLButtonElement>) {
     editor.selectLayers(layerIds(entry), entry.id, event.shiftKey);
     onSelectionChange(event.shiftKey);
-  }
-
-  function setGroupsExpanded(expanded: boolean) {
-    setCollapsed((previous) => {
-      const next = new Set(previous);
-      for (const id of groupIds) {
-        if (expanded) next.delete(id);
-        else next.add(id);
-      }
-      return next;
-    });
   }
 
   return (
@@ -72,12 +52,7 @@ export function LayerListSection({ editor, onImport, onSelectionChange }: Props)
         </>
       }
     >
-      <LayerToolbar
-        editor={editor}
-        canExpandGroups={groupIds.some((id) => collapsed.has(id))}
-        canCollapseGroups={groupIds.some((id) => !collapsed.has(id))}
-        onSetGroupsExpanded={setGroupsExpanded}
-      />
+      <LayerToolbar actions={actions} selectedCount={editor.selectedLayers.length} />
       {entries.length ? (
         <SortableList
           key={editor.page.id}

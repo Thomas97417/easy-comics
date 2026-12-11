@@ -4,16 +4,18 @@ import { cn } from "@/lib/utils";
 import { LayerListSection } from "./layer-list-section";
 import { PagesPanel } from "./pages-panel";
 import { IconButton } from "./studio-controls";
+import type { LayerPanel } from "./use-layer-panel";
 
 type Props = {
   editor: ComicEditor;
+  layerPanel: LayerPanel;
   open: boolean;
   onClose: () => void;
   onSelectionChange: (keepOpen: boolean) => void;
   onImport: () => void;
 };
 
-export function LayersPanel({ editor, open, onClose, onSelectionChange, onImport }: Props) {
+export function LayersPanel({ editor, layerPanel, open, onClose, onSelectionChange, onImport }: Props) {
   return (
     <aside
       id="studio-layers"
@@ -38,7 +40,12 @@ export function LayersPanel({ editor, open, onClose, onSelectionChange, onImport
             onClose();
           }}
         />
-        <LayerListSection editor={editor} onImport={onImport} onSelectionChange={onSelectionChange} />
+        <LayerListSection
+          editor={editor}
+          layerPanel={layerPanel}
+          onImport={onImport}
+          onSelectionChange={onSelectionChange}
+        />
       </div>
       <div className="shrink-0 border-t px-3.5 py-[clamp(0.5rem,1.75svh,0.875rem)]">
         <button

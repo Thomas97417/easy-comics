@@ -4,120 +4,83 @@ import {
   Copy,
   FolderPlus,
   ListChecks,
+  LockKeyhole,
+  LockKeyholeOpen,
   Trash2,
   Ungroup,
 } from "lucide-react";
-import type { ComicEditor } from "@/hooks/use-comic-editor";
-import { findLayerGroup } from "@/lib/comic/layer-stack";
-import { LayerLockButton } from "./layer-lock-button";
+import { cn } from "@/lib/utils";
+import { ariaShortcut, layerShortcuts, shortcutText } from "./layer-shortcuts";
+import type { LayerActionName } from "./layer-shortcuts";
 import { IconButton } from "./studio-controls";
+import type { LayerActions } from "./use-layer-panel";
 
-type Props = {
-  editor: ComicEditor;
-  canExpandGroups: boolean;
-  canCollapseGroups: boolean;
-  onSetGroupsExpanded: (expanded: boolean) => void;
-};
-
-const buttonSize = "size-6";
+const actionGroups: { label: string; names: LayerActionName[] }[] = [
+  { label: "Sélection", names: ["selectAll", "duplicate", "lock", "remove"] },
+  { label: "Groupes", names: ["group", "ungroup", "collapse", "expand"] },
+];
 
 export function LayerToolbar({
-  editor,
-  canExpandGroups,
-  canCollapseGroups,
-  onSetGroupsExpanded,
-}: Props) {
-  const { layers, selectedLayers, group, page } = editor;
-  const lockable = selectedLayers.filter((layer) => !findLayerGroup(page.layers, layer.id)?.locked);
-  const inherited = !group && selectedLayers.length > 0 && !lockable.length;
-  const locked =
-    group?.locked ?? (selectedLayers.length > 0 && lockable.every((layer) => layer.locked));
-
-  function toggleLock() {
-    if (group) editor.setGroupLocked(group.id, !locked);
-    else editor.setLayersLocked(new Set(lockable.map((layer) => layer.id)), !locked);
-  }
+  actions,
+  selectedCount,
+}: {
+  actions: LayerActions;
+  selectedCount: number;
+}) {
+  const icons = {
+    selectAll: ListChecks,
+    group: FolderPlus,
+    ungroup: Ungroup,
+    duplicate: Copy,
+    remove: Trash2,
+    lock: actions.lock.pressed ? LockKeyhole : LockKeyholeOpen,
+    collapse: ChevronsDownUp,
+    expand: ChevronsUpDown,
+  };
 
   return (
     <div
       role="group"
       aria-label="Actions sur les calques"
-      className="-mx-3.5 mb-1 flex shrink-0 items-center gap-px border-b px-2.5 pb-2 [@media(max-height:480px)]:mb-0 [@media(max-height:480px)]:pb-1"
+      className="studio-toolbar mb-3 grid shrink-0 gap-1 rounded-xl border bg-background p-1.5 [@media(max-height:540px)]:mb-1 [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:px-1 [@media(max-height:540px)]:py-0.5"
     >
-      <IconButton
-        label="Sélectionner tous les calques"
-        className={buttonSize}
-        aria-pressed={layers.length > 0 && selectedLayers.length === layers.length}
-        disabled={!layers.length}
-        onClick={() =>
-          editor.selectLayers(
-            layers.map((layer) => layer.id),
-            null,
-          )
-        }
-      >
-        <ListChecks />
-      </IconButton>
-      <IconButton
-        label="Grouper la sélection"
-        className={buttonSize}
-        disabled={!editor.canGroup}
-        onClick={editor.groupSelection}
-      >
-        <FolderPlus />
-      </IconButton>
-      <IconButton
-        label="Dissocier les groupes sélectionnés"
-        className={buttonSize}
-        disabled={!editor.canUngroup}
-        onClick={editor.ungroupSelection}
-      >
-        <Ungroup />
-      </IconButton>
-      <IconButton
-        label="Dupliquer la sélection"
-        className={buttonSize}
-        disabled={!editor.canEditSelection}
-        onClick={editor.duplicateSelection}
-      >
-        <Copy />
-      </IconButton>
-      <IconButton
-        label="Supprimer la sélection"
-        className={buttonSize}
-        disabled={!editor.canEditSelection}
-        onClick={() => editor.removeLayers(editor.selectedIds)}
-      >
-        <Trash2 />
-      </IconButton>
-      <LayerLockButton
-        name="Sélection"
-        locked={locked}
-        inherited={inherited}
-        disabled={!selectedLayers.length}
-        onToggle={toggleLock}
-      />
-      <div className="ml-auto flex items-center gap-px">
-        <IconButton
-          label="Replier tous les groupes"
-          className={buttonSize}
-          disabled={!canCollapseGroups}
-          onClick={() => onSetGroupsExpanded(false)}
+      {actionGroups.map(({ label, names }, index) => (
+        <div
+          key={label}
+          role="group"
+          aria-label={label}
+          className={cn(
+            "grid min-w-0 grid-cols-4 gap-1 [@media(max-height:540px)]:gap-px",
+            index > 0 &&
+              "border-t pt-1 [@media(max-height:540px)]:border-t-0 [@media(max-height:540px)]:border-l [@media(max-height:540px)]:pt-0 [@media(max-height:540px)]:pl-1",
+          )}
         >
-          <ChevronsDownUp />
-        </IconButton>
-        <IconButton
-          label="Déplier tous les groupes"
-          className={buttonSize}
-          disabled={!canExpandGroups}
-          onClick={() => onSetGroupsExpanded(true)}
-        >
-          <ChevronsUpDown />
-        </IconButton>
-      </div>
+          {names.map((name) => {
+            const shortcut = layerShortcuts[name];
+            const action = actions[name];
+            const Icon = icons[name];
+            return (
+              <IconButton
+                key={name}
+                label={shortcut.label}
+                title={`${shortcut.label} (${shortcutText(shortcut)})`}
+                aria-keyshortcuts={ariaShortcut(shortcut)}
+                aria-pressed={action.pressed}
+                disabled={action.disabled}
+                className={cn(
+                  "h-8 w-full rounded-lg [@media(max-height:540px)]:h-6",
+                  name === "remove" && "hover:bg-destructive/10 hover:text-destructive",
+                )}
+                onClick={action.run}
+              >
+                <Icon aria-hidden="true" />
+              </IconButton>
+            );
+          })}
+        </div>
+      ))}
       <span className="sr-only" role="status">
-        {selectedLayers.length}{" "}
-        {selectedLayers.length === 1 ? "calque sélectionné" : "calques sélectionnés"}
+        {selectedCount} {selectedCount === 1 ? "calque sélectionné" : "calques sélectionnés"}
       </span>
     </div>
   );

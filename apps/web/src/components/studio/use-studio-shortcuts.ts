@@ -2,7 +2,9 @@ import { useEffect, useEffectEvent } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { moveImage } from "@/lib/comic/image-placement";
 import type { CanvasTool } from "./comic-canvas";
+import { matchLayerShortcut } from "./layer-shortcuts";
 import type { ImageAdjustment } from "./use-image-placement";
+import type { LayerActions } from "./use-layer-panel";
 
 const directions = {
   ArrowUp: [0, -1],
@@ -14,13 +16,14 @@ const directions = {
 type Options = {
   dismiss: () => void;
   blocked: boolean;
+  layerActions: LayerActions;
   imageAdjustment?: ImageAdjustment;
 };
 
 export function useStudioShortcuts(
   editor: ComicEditor,
   setTool: (tool: CanvasTool) => void,
-  { dismiss, blocked, imageAdjustment }: Options,
+  { dismiss, blocked, imageAdjustment, layerActions }: Options,
 ) {
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
     if (
@@ -33,16 +36,19 @@ export function useStudioShortcuts(
         ))
     )
       return;
+    const layerShortcut = matchLayerShortcut(event);
+    if (layerShortcut) {
+      event.preventDefault();
+      const action = layerActions[layerShortcut];
+      if (!event.repeat && !action.disabled) action.run();
+      return;
+    }
     const key = event.key.toLowerCase();
     const command = event.metaKey || event.ctrlKey;
-    const { layer, selectedLayers, selectedIds } = editor;
-    if (command && ["z", "y", "d"].includes(key)) {
-      if (key === "z") {
-        if (event.shiftKey) editor.redo();
-        else editor.undo();
-      } else if (key === "y") editor.redo();
-      else if (selectedLayers.length) editor.duplicateSelection();
-      else return;
+    const { layer, selectedLayers } = editor;
+    if (command && (key === "z" || key === "y")) {
+      if (key === "z" && !event.shiftKey) editor.undo();
+      else editor.redo();
       event.preventDefault();
     } else if (!command && !event.altKey) {
       if (key === "v") setTool("select");
@@ -50,26 +56,23 @@ export function useStudioShortcuts(
       else if (key === "escape") dismiss();
       else if (selectedLayers.length) {
         const direction = directions[event.key as keyof typeof directions];
-        if (!direction && key !== "delete" && key !== "backspace") return;
+        if (!direction) return;
         event.preventDefault();
         if (!editor.canEditSelection) return;
 
-        if (!direction) editor.removeLayers(selectedIds);
-        else {
-          const step = event.shiftKey ? 10 : 1;
-          const delta = { x: direction[0] * step, y: direction[1] * step };
-          if (!imageAdjustment) {
-            editor.updateLayers(
-              selectedLayers.map((item) => ({
-                id: item.id,
-                patch: { x: item.x + delta.x, y: item.y + delta.y },
-              })),
-            );
-          } else if (layer && imageAdjustment.placement) {
-            editor.updateLayer(layer.id, {
-              imagePlacement: moveImage(imageAdjustment.layer, imageAdjustment.placement, delta),
-            });
-          }
+        const step = event.shiftKey ? 10 : 1;
+        const delta = { x: direction[0] * step, y: direction[1] * step };
+        if (!imageAdjustment) {
+          editor.updateLayers(
+            selectedLayers.map((item) => ({
+              id: item.id,
+              patch: { x: item.x + delta.x, y: item.y + delta.y },
+            })),
+          );
+        } else if (layer && imageAdjustment.placement) {
+          editor.updateLayer(layer.id, {
+            imagePlacement: moveImage(imageAdjustment.layer, imageAdjustment.placement, delta),
+          });
         }
       }
     }

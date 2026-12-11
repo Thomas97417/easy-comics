@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { ComicSurface } from "./comic-surface";
+import { layerShortcuts, shortcutText } from "./layer-shortcuts";
 import { IconButton } from "./studio-controls";
 import type { StudioDialog } from "./studio-header";
 
@@ -134,10 +135,9 @@ function ReplaceComic({ editor, dialog, onClose }: Props) {
 const shortcuts = [
   ["Annuler", "Ctrl / Cmd + Z"],
   ["Rétablir", "Ctrl / Cmd + Maj + Z"],
-  ["Dupliquer la sélection", "Ctrl / Cmd + D"],
+  ...Object.values(layerShortcuts).map((shortcut) => [shortcut.label, shortcutText(shortcut)]),
   ["Ajouter ou retirer un calque de la sélection", "Maj (Shift) + clic"],
   ["Déplacer la sélection", "Flèches · Maj pour 10 px"],
-  ["Supprimer la sélection", "Suppr"],
   ["Sélection", "V"],
   ["Déplacer la vue", "H"],
 ];
@@ -156,14 +156,14 @@ export function StudioDialogs({ editor, dialog, onClose }: Props) {
         <ReplaceComic dialog={dialog} editor={editor} onClose={onClose} />
       ) : null}
       {dialog === "shortcuts" ? (
-        <DialogContent className="rounded-xl p-5">
+        <DialogContent className="max-h-[calc(100svh-2rem)] grid-rows-[auto_minmax(0,1fr)] rounded-xl p-5 sm:max-w-md">
           <DialogTitle>Raccourcis clavier</DialogTitle>
-          <dl className="divide-y">
+          <dl className="studio-scroll-area min-h-0 divide-y overflow-y-auto pr-2" tabIndex={0}>
             {shortcuts.map(([action, key]) => (
               <div key={action} className="flex items-center justify-between gap-3 py-2">
                 <dt>{action}</dt>
                 <dd>
-                  <kbd className="rounded-md bg-muted px-1.5 py-1 text-[10px]">{key}</kbd>
+                  <kbd className="rounded-md bg-muted px-1.5 py-1 text-[10px] whitespace-nowrap">{key}</kbd>
                 </dd>
               </div>
             ))}
