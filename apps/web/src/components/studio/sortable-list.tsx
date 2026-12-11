@@ -2,7 +2,8 @@ import {
   closestCenter,
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
@@ -15,7 +16,7 @@ import {
 } from "@dnd-kit/sortable";
 import { GripVertical } from "lucide-react";
 import { useRef } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, SyntheticEvent } from "react";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./studio-controls";
 
@@ -35,7 +36,9 @@ const screenReaderInstructions = {
 export function SortableList({ labelledBy, items, onMove, className, children }: ListProps) {
   const list = useRef<HTMLUListElement>(null);
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    // Let a swipe scroll the list before a long press starts dragging.
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
@@ -105,27 +108,44 @@ type RowProps = {
   children: ReactNode;
 };
 
+function isDragTarget({ currentTarget, target }: SyntheticEvent<HTMLLIElement>) {
+  return (
+    target instanceof Element &&
+    currentTarget.contains(target) &&
+    !target.closest('[data-slot="dropdown-menu-trigger"]')
+  );
+}
+
 export function SortableRow({ id, name, className, children }: RowProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id });
+  const sortable = !attributes["aria-disabled"];
 
   return (
     <li
       ref={setNodeRef}
+      onMouseDown={(event) => {
+        if (event.button === 0 && isDragTarget(event)) listeners?.onMouseDown?.(event);
+      }}
+      onTouchStart={(event) => {
+        if (isDragTarget(event)) listeners?.onTouchStart?.(event);
+      }}
       style={{ transform: transform ? `translateY(${transform.y}px)` : undefined, transition }}
       className={cn(
         "relative flex items-center",
         className,
+        sortable &&
+          "cursor-grab select-none active:cursor-grabbing [&>button:not([data-slot=dropdown-menu-trigger])]:[cursor:inherit]",
         isDragging && "z-10 bg-accent shadow-md ring-1 ring-primary/40 ring-inset hover:bg-accent",
       )}
     >
-      {!attributes["aria-disabled"] && (
+      {sortable && (
         <IconButton
           {...attributes}
-          {...listeners}
           ref={setActivatorNodeRef}
           label={`Déplacer ${name}`}
-          className="ml-1 size-6 touch-none cursor-grab active:cursor-grabbing"
+          className="ml-1 size-6"
+          onKeyDown={(event) => listeners?.onKeyDown?.(event)}
         >
           <GripVertical aria-hidden="true" className="size-3.5" />
         </IconButton>
