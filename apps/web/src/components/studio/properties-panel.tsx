@@ -3,17 +3,20 @@ import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { layerLabels } from "@/lib/comic/model";
 import type { LayerUpdate } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
-import { AppearanceFields, TextAppearance } from "./appearance-fields";
+import { AppearanceFields } from "./appearance-fields";
 import { TextField } from "./inspector-fields";
 import { LayerThumbnail } from "./layer-thumbnail";
 import { PageProperties } from "./page-properties";
 import { IconButton } from "./studio-controls";
+import { TextAppearance } from "./text-appearance";
 import { AlignmentFields, TransformFields } from "./transform-fields";
 
 type Props = {
   editor: ComicEditor;
   keepAspect: boolean;
+  adjustingImage: boolean;
   onToggleAspect: () => void;
+  onEditImage: (id: string | null) => void;
   onImport: (id: string) => void;
   open: boolean;
   onClose: () => void;
@@ -22,7 +25,9 @@ type Props = {
 export function PropertiesPanel({
   editor,
   keepAspect,
+  adjustingImage,
   onToggleAspect,
+  onEditImage,
   onImport,
   open,
   onClose,
@@ -87,7 +92,9 @@ export function PropertiesPanel({
             />
             <AppearanceFields
               layer={layer}
+              adjustingImage={adjustingImage}
               onChange={onChange}
+              onToggleImageAdjustment={() => onEditImage(adjustingImage ? null : layer.id)}
               onImport={() => onImport(layer.id)}
             />
             <AlignmentFields layer={layer} page={page} onChange={onChange} />

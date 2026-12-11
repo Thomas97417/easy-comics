@@ -1,9 +1,7 @@
 import type { CSSProperties, PointerEvent } from "react";
-import type { Corner } from "@/lib/comic/geometry";
+import type { ResizeHandle } from "@/lib/comic/geometry";
 import type { Geometry } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
-
-export type GestureAction = { kind: "move" | "rotate" } | { kind: "resize"; corner: Corner };
 
 export function layerPosition(layer: Geometry, scale: number): CSSProperties {
   return {
@@ -15,51 +13,77 @@ export function layerPosition(layer: Geometry, scale: number): CSSProperties {
   };
 }
 
-const handles = [
-  { x: -1, y: -1, position: "top-0 left-0 cursor-nwse-resize", label: "Coin supérieur gauche" },
-  { x: 1, y: -1, position: "top-0 left-full cursor-nesw-resize", label: "Coin supérieur droit" },
-  { x: -1, y: 1, position: "top-full left-0 cursor-nesw-resize", label: "Coin inférieur gauche" },
-  { x: 1, y: 1, position: "top-full left-full cursor-nwse-resize", label: "Coin inférieur droit" },
+const corners = [
+  { x: -1, y: -1, position: "top-0 left-0", label: "Coin supérieur gauche" },
+  { x: 1, y: -1, position: "top-0 left-full", label: "Coin supérieur droit" },
+  { x: -1, y: 1, position: "top-full left-0", label: "Coin inférieur gauche" },
+  { x: 1, y: 1, position: "top-full left-full", label: "Coin inférieur droit" },
 ] as const;
 
+const edges = [
+  { x: -1, y: 0, position: "top-1/2 left-0 h-3.5 w-2", label: "Bord gauche" },
+  { x: 1, y: 0, position: "top-1/2 left-full h-3.5 w-2", label: "Bord droit" },
+  { x: 0, y: -1, position: "top-0 left-1/2 h-2 w-3.5", label: "Bord supérieur" },
+  { x: 0, y: 1, position: "top-full left-1/2 h-2 w-3.5", label: "Bord inférieur" },
+] as const;
+
+const resizeCursors = ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"] as const;
+
+function resizeCursor(handle: ResizeHandle, rotation: number) {
+  const angle = (Math.atan2(handle.y, handle.x) * 180) / Math.PI + rotation;
+  const direction = Math.round(angle / 45);
+  return resizeCursors[((direction % 4) + 4) % 4];
+}
+
 const handleClass =
-  "pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 touch-none border-[1.5px] border-primary bg-white after:absolute after:-inset-2";
+  "pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 touch-none border-[1.5px] border-primary bg-background after:absolute after:-inset-2 hover:ring-2 hover:ring-primary/25";
 
 type Props = {
   layer: Geometry;
   scale: number;
-  locked: boolean;
-  onGesture: (event: PointerEvent, action: GestureAction) => void;
+  showEdges?: boolean;
+  resizeLabel?: string;
+  onResize?: (event: PointerEvent, handle: ResizeHandle) => void;
+  onRotate?: (event: PointerEvent) => void;
 };
 
-export function Selection({ layer, scale, locked, onGesture }: Props) {
+export function Selection({
+  layer,
+  scale,
+  showEdges,
+  resizeLabel = "Redimensionner",
+  onResize,
+  onRotate,
+}: Props) {
   return (
     <div
       aria-hidden="true"
       className={cn(
         "pointer-events-none absolute z-10 outline-[1.5px] outline-primary",
-        locked && "outline-dashed",
+        !onResize && "outline-dashed",
       )}
       style={layerPosition(layer, scale)}
     >
-      {!locked && (
+      {onRotate && (
         <>
           <div className="absolute -top-4 left-1/2 h-4 w-px bg-primary" />
           <div
             title="Faire pivoter le calque"
             className={cn(handleClass, "-top-4 left-1/2 size-2.5 cursor-crosshair rounded-full")}
-            onPointerDown={(event) => onGesture(event, { kind: "rotate" })}
+            onPointerDown={onRotate}
           />
-          {handles.map(({ x, y, position, label }) => (
-            <div
-              key={label}
-              title={`Redimensionner · ${label}`}
-              className={cn(handleClass, position, "size-2 rounded-[1px]")}
-              onPointerDown={(event) => onGesture(event, { kind: "resize", corner: { x, y } })}
-            />
-          ))}
         </>
       )}
+      {onResize &&
+        (showEdges ? [...edges, ...corners] : corners).map((handle) => (
+          <div
+            key={handle.label}
+            title={`${resizeLabel} · ${handle.label}`}
+            className={cn(handleClass, "size-2 rounded-[1px]", handle.position)}
+            style={{ cursor: resizeCursor(handle, layer.rotation) }}
+            onPointerDown={(event) => onResize(event, handle)}
+          />
+        ))}
     </div>
   );
 }

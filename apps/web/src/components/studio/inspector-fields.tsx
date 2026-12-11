@@ -129,7 +129,7 @@ export function ChoiceField<T extends string>({
   onSelect,
 }: {
   label: string;
-  value: T;
+  value?: T;
   options: readonly { value: T; name: string }[];
   disabled?: boolean;
   onSelect: (value: T) => void;

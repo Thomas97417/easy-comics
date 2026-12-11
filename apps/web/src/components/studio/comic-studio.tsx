@@ -5,6 +5,7 @@ import { PropertiesPanel } from "./properties-panel";
 import { StudioDialogs } from "./studio-dialogs";
 import { StudioHeader } from "./studio-header";
 import type { StudioDialog } from "./studio-header";
+import { useImagePlacement } from "./use-image-placement";
 import { useStudioShortcuts } from "./use-studio-shortcuts";
 import { Workspace } from "./workspace";
 import type { StudioPanel } from "./workspace";
@@ -15,9 +16,23 @@ export function ComicStudio() {
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
   const [panel, setPanel] = useState<StudioPanel | null>(null);
-  const [keepAspect, setKeepAspect] = useState(true);
+  const [aspectPreference, setAspectPreference] = useState<boolean>();
+  const [imageEditId, setImageEditId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const importLayer = useRef<string | undefined>(undefined);
+  const { layer } = editor;
+  const keepAspect = aspectPreference ?? (layer?.kind !== "panel" && layer?.kind !== "image");
+  const editingImage =
+    tool === "select" &&
+    layer?.kind === "image" &&
+    layer.id === imageEditId &&
+    !layer.locked &&
+    !layer.hidden
+      ? layer
+      : undefined;
+  if (imageEditId && !editingImage) setImageEditId(null);
+  const placement = useImagePlacement(editingImage);
+  const imageAdjustment = editingImage ? { layer: editingImage, placement } : undefined;
 
   function chooseImages(layerId?: string) {
     const input = fileInput.current;
@@ -28,7 +43,23 @@ export function ComicStudio() {
   }
 
   const closePanel = () => setPanel(null);
-  useStudioShortcuts(editor, setTool, closePanel, dialog !== null);
+  function editImage(id: string | null) {
+    setImageEditId(id);
+    if (id) {
+      setTool("select");
+      closePanel();
+    }
+  }
+
+  useStudioShortcuts(editor, setTool, {
+    blocked: dialog !== null,
+    imageAdjustment,
+    dismiss: () => {
+      closePanel();
+      if (editingImage) setImageEditId(null);
+      else editor.selectLayer(null);
+    },
+  });
 
   return (
     <div className="grid h-svh grid-rows-[52px_minmax(0,1fr)] overflow-hidden bg-background sm:grid-rows-[60px_minmax(0,1fr)]">
@@ -52,12 +83,16 @@ export function ComicStudio() {
           setTool={setTool}
           panel={panel}
           togglePanel={(next) => setPanel(panel === next ? null : next)}
+          imageAdjustment={imageAdjustment}
+          onEditImage={editImage}
           onImport={chooseImages}
         />
         <PropertiesPanel
           editor={editor}
           keepAspect={keepAspect}
-          onToggleAspect={() => setKeepAspect(!keepAspect)}
+          adjustingImage={!!imageAdjustment}
+          onToggleAspect={() => setAspectPreference(!keepAspect)}
+          onEditImage={editImage}
           open={panel === "properties"}
           onClose={closePanel}
           onImport={chooseImages}

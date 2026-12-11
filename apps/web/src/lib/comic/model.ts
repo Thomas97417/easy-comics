@@ -19,11 +19,15 @@ type LayerBase = Geometry & {
   borderColor: string;
 };
 
+export type ImagePlacement = Omit<Geometry, "rotation">;
+
 export type ImageLayer = LayerBase & {
   kind: "image";
   source: string | Blob;
   fit: "cover" | "contain";
   radius: number;
+  // Image bounds in frame coordinates before rotation and mirroring.
+  imagePlacement?: ImagePlacement;
 };
 
 export type PanelLayer = LayerBase & {
@@ -37,13 +41,14 @@ export type TextOptions = {
   font: "display" | "body" | "caption";
   color: string;
   align: "left" | "center" | "right";
+  verticalAlign?: "top" | "center" | "bottom";
 };
 
 export type TextLayer = LayerBase & TextOptions & { kind: "text" | "bubble" };
 export type Layer = ImageLayer | PanelLayer | TextLayer;
 export type LayerKind = Layer["kind"];
 export type LayerUpdate = Partial<
-  Omit<LayerBase, "id"> & Pick<ImageLayer, "fit" | "radius"> & TextOptions
+  Omit<LayerBase, "id"> & Pick<ImageLayer, "fit" | "radius" | "imagePlacement"> & TextOptions
 >;
 
 export type ComicPage = {
@@ -134,6 +139,7 @@ export function newText(page: ComicPage, kind: TextLayer["kind"]): TextLayer {
     fontSize: bubble ? 30 : 52,
     color: "#191820",
     align: "center",
+    verticalAlign: "center",
     fill: bubble ? "#ffffff" : "transparent",
     border: bubble ? 4 : 0,
   };

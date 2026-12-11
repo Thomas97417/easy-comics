@@ -31,16 +31,37 @@ function wrapLine(context: CanvasRenderingContext2D, line: string, width: number
   return [...lines, current];
 }
 
-export function paintText(context: CanvasRenderingContext2D, layer: TextLayer, height: number) {
-  const padding = layer.fill === "transparent" ? 0 : Math.min(layer.width * 0.1, 18);
+export function paintText(
+  context: CanvasRenderingContext2D,
+  layer: TextLayer,
+  height: number,
+  border: number,
+) {
+  const filled = layer.fill !== "transparent";
+  const padding = filled ? Math.min(layer.width * 0.1, 18) : 0;
   const width = Math.max(1, layer.width - padding * 2);
   context.font = textFont(layer);
   context.fillStyle = layer.color;
   context.textAlign = layer.align;
-  context.textBaseline = "middle";
+  context.textBaseline = "alphabetic";
   const x = { left: padding, center: layer.width / 2, right: layer.width - padding }[layer.align];
   const lines = layer.text.split("\n").flatMap((line) => wrapLine(context, line, width));
   const lineHeight = layer.fontSize * 1.15;
-  const top = Math.max(layer.fontSize / 2, (height - (lines.length - 1) * lineHeight) / 2);
-  lines.forEach((line, index) => context.fillText(line, x, top + index * lineHeight, width));
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const [index, line] of lines.entries()) {
+    const { actualBoundingBoxAscent: ascent, actualBoundingBoxDescent: descent } =
+      context.measureText(line);
+    if (ascent + descent <= 0) continue;
+    const baseline = index * lineHeight;
+    top = Math.min(top, baseline - ascent);
+    bottom = Math.max(bottom, baseline + descent);
+  }
+  if (top === Infinity) return;
+
+  const inset = Math.min(height / 2, border + (filled ? Math.min(height * 0.1, 18) : 0));
+  const freeSpace = Math.max(0, height - 2 * inset - (bottom - top));
+  const fraction = { top: 0, center: 0.5, bottom: 1 }[layer.verticalAlign ?? "center"];
+  const firstBaseline = inset + fraction * freeSpace - top;
+  lines.forEach((line, index) => context.fillText(line, x, firstBaseline + index * lineHeight, width));
 }

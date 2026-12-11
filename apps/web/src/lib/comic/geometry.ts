@@ -1,7 +1,7 @@
 import type { Geometry } from "./model";
 
-type Point = { x: number; y: number };
-export type Corner = { x: -1 | 1; y: -1 | 1 };
+export type Point = { x: number; y: number };
+export type ResizeHandle = { x: -1 | 1; y: -1 | 0 | 1 } | { x: 0; y: -1 | 1 };
 
 export function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -11,39 +11,47 @@ export function normalizeAngle(value: number) {
   return (((value % 360) + 540) % 360) - 180;
 }
 
-function rotate(point: Point, angle: number): Point {
+export function rotate(point: Point, angle: number): Point {
   const radians = (angle * Math.PI) / 180;
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
   return { x: point.x * cos - point.y * sin, y: point.x * sin + point.y * cos };
 }
 
-export function resizeFromCorner(
+export function scaleFromHandle(
+  bounds: Pick<Geometry, "width" | "height">,
+  delta: Point,
+  handle: ResizeHandle,
+) {
+  const width = handle.x * bounds.width;
+  const height = handle.y * bounds.height;
+  return 1 + (delta.x * width + delta.y * height) / (width ** 2 + height ** 2);
+}
+
+export function resizeFromHandle(
   bounds: Geometry,
   delta: Point,
-  corner: Corner,
+  handle: ResizeHandle,
   keepAspect: boolean,
 ) {
   const local = rotate(delta, -bounds.rotation);
-  const dw = local.x * corner.x;
-  const dh = local.y * corner.y;
-  let width = clamp(Math.round(bounds.width + dw), 8, 8000);
-  let height = clamp(Math.round(bounds.height + dh), 8, 8000);
+  let { width, height } = bounds;
   if (keepAspect) {
-    const change =
-      (dw * bounds.width + dh * bounds.height) / (bounds.width ** 2 + bounds.height ** 2);
     const scale = clamp(
-      1 + change,
+      scaleFromHandle(bounds, local, handle),
       Math.min(1, 8 / Math.min(bounds.width, bounds.height)),
       8000 / Math.max(bounds.width, bounds.height),
     );
     width = Math.max(1, Math.round(bounds.width * scale));
     height = Math.max(1, Math.round(bounds.height * scale));
+  } else {
+    if (handle.x) width = clamp(Math.round(width + local.x * handle.x), Math.min(8, width), 8000);
+    if (handle.y) height = clamp(Math.round(height + local.y * handle.y), Math.min(8, height), 8000);
   }
   const centerDelta = rotate(
     {
-      x: (corner.x * (width - bounds.width)) / 2,
-      y: (corner.y * (height - bounds.height)) / 2,
+      x: (handle.x * (width - bounds.width)) / 2,
+      y: (handle.y * (height - bounds.height)) / 2,
     },
     bounds.rotation,
   );

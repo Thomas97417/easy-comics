@@ -155,6 +155,7 @@ export function useComicEditor() {
           kind: "image",
           source: images[0].file,
           fit: frame.kind === "image" ? frame.fit : "cover",
+          imagePlacement: undefined,
         };
         return {
           ...current,
