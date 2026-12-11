@@ -1,7 +1,6 @@
-import { DndContext, DragOverlay, useDroppable } from "@dnd-kit/core";
+import { DndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { SortingStrategy } from "@dnd-kit/sortable";
-import { Folder, GripVertical } from "lucide-react";
 import type { MouseEvent } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { cn } from "@/lib/utils";
@@ -52,7 +51,7 @@ export function LayerTree({ editor, layerPanel, onSelectionChange }: Props) {
         <ul
           ref={list}
           aria-labelledby="layers-title"
-          className="studio-scroll-area flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-2 [&>li]:shrink-0 [&>li[data-dragging]]:opacity-0"
+          className="studio-scroll-area flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-2 [&>li]:shrink-0"
         >
           {rows.map(({ entry, ancestors, index, count }) => {
             const placement = {
@@ -83,18 +82,6 @@ export function LayerTree({ editor, layerPanel, onSelectionChange }: Props) {
           <LayerListEnd enabled={!!dragging} valid={!!destination} />
         </ul>
       </SortableContext>
-      <DragOverlay dropAnimation={null} zIndex={40}>
-        {dragging && (
-          <div className="flex h-9 min-w-0 items-center gap-2 rounded-lg border border-primary/30 bg-accent px-2 text-xs font-medium text-primary shadow-md">
-            {dragging.kind === "group" ? (
-              <Folder aria-hidden="true" className="size-4 shrink-0" />
-            ) : (
-              <GripVertical aria-hidden="true" className="size-3.5 shrink-0" />
-            )}
-            <span className="truncate">{dragging.name}</span>
-          </div>
-        )}
-      </DragOverlay>
     </DndContext>
   );
 }

@@ -29,6 +29,7 @@ export function getLayerDestination(
   keyboard: boolean,
 ): LayerDestination | undefined {
   const parentId = target.ancestors.at(-1)?.id ?? null;
+  const sameParent = parentId === (source.ancestors.at(-1)?.id ?? null);
   if (keyboard) {
     if (source.entry.id === target.entry.id) return;
     return {
@@ -48,18 +49,18 @@ export function getLayerDestination(
   }
 
   if (source.entry.id === target.entry.id) return;
-  if (
-    !levelsOut &&
-    target.entry.kind === "group" &&
-    verticalFraction >= 0.25 &&
-    verticalFraction <= 0.75
-  ) {
+  if (!levelsOut && isGroupCenter(target, verticalFraction)) {
     return { parentId: target.entry.id };
   }
+  const below = sameParent ? source.index < target.index : verticalFraction >= 0.5;
   return {
     parentId,
-    sibling: { id: target.entry.id, side: verticalFraction < 0.5 ? "above" : "below" },
+    sibling: { id: target.entry.id, side: below ? "below" : "above" },
   };
+}
+
+export function isGroupCenter(row: LayerTreeRow, fraction: number) {
+  return row.entry.kind === "group" && fraction >= 0.25 && fraction <= 0.75;
 }
 
 export function layerIndent(depth: number) {

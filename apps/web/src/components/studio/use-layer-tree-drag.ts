@@ -11,6 +11,7 @@ import { canDropLayer } from "@/lib/comic/layer-move";
 import type { LayerDestination } from "@/lib/comic/layer-move";
 import {
   getLayerDestination,
+  isGroupCenter,
   layerDropPreview,
   layerListEndId,
   visibleLayerRows,
@@ -83,13 +84,22 @@ export function useLayerTreeDrag(editor: ComicEditor, layerPanel: LayerPanel) {
     }
 
     const parent = byId.get(String(args.active.id))?.ancestors.at(-1);
-    const droppableContainers = args.droppableContainers.filter(({ id }) => {
-      const row = byId.get(String(id));
-      return row && (pointer || row.ancestors.at(-1) === parent);
-    });
-    const context = { ...args, droppableContainers };
-    const hits = pointer ? pointerWithin(context) : [];
-    return hits.length ? hits : closestCenter(context);
+    const rows = args.droppableContainers.filter(({ id }) => byId.has(String(id)));
+    const siblings = rows.filter(({ id }) => byId.get(String(id))?.ancestors.at(-1) === parent);
+    if (!pointer) return closestCenter({ ...args, droppableContainers: siblings });
+
+    const hits = pointerWithin({ ...args, droppableContainers: rows });
+    const hit = hits[0];
+    const row = hit && byId.get(String(hit.id));
+    const rect = hit && args.droppableRects.get(hit.id);
+    if (!row || !rect) return closestCenter({ ...args, droppableContainers: rows });
+    if (
+      row.ancestors.at(-1) !== parent ||
+      isGroupCenter(row, (pointer.y - rect.top) / rect.height)
+    ) {
+      return hits;
+    }
+    return closestCenter({ ...args, droppableContainers: siblings });
   };
 
   function getDestination(event: DragMoveEvent) {
