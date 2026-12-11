@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AlignCenter, AlignLeft, AlignRight, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
 import type { Layer, LayerUpdate, TextLayer, TextOptions } from "@/lib/comic/model";
 import { comicFonts } from "@/lib/comic/paint-text";
@@ -96,6 +97,8 @@ export function AppearanceFields({
 }: Props) {
   const [opacity, setOpacity] = useState<number>();
   const currentOpacity = opacity ?? layer.opacity;
+  const isText = layer.kind === "text";
+  const hasFill = layer.fill !== "transparent";
   return (
     <section className="space-y-3.5 border-b px-4 py-4">
       <h3 className="text-[13px] font-semibold">Apparence</h3>
@@ -115,39 +118,52 @@ export function AppearanceFields({
           }}
         />
       </div>
-      {layer.kind !== "text" && (
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-medium text-muted-foreground">Contour</p>
-          <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-2">
-            <ColorField
-              label="Couleur du contour"
-              value={layer.borderColor}
-              onCommit={(borderColor) => onChange({ borderColor })}
-              disabled={layer.locked}
-            />
-            <NumberField
-              label="Épaisseur du contour"
-              suffix="px"
-              value={layer.border}
-              min={0}
-              max={200}
-              onCommit={(border) => onChange({ border })}
-              disabled={layer.locked}
-            />
-          </div>
-        </div>
-      )}
-      {layer.kind === "panel" || layer.kind === "bubble" ? (
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-medium text-muted-foreground">Fond</p>
+      <div className="space-y-1.5">
+        <p className="text-[11px] font-medium text-muted-foreground">Contour</p>
+        <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-2">
           <ColorField
-            label="Couleur du fond du calque"
-            value={layer.fill}
-            onCommit={(fill) => onChange({ fill })}
+            label="Couleur du contour"
+            value={layer.borderColor}
+            onCommit={(borderColor) => onChange({ borderColor })}
+            disabled={layer.locked}
+          />
+          <NumberField
+            label="Épaisseur du contour"
+            suffix="px"
+            value={layer.border}
+            min={0}
+            max={200}
+            onCommit={(border) => onChange({ border })}
             disabled={layer.locked}
           />
         </div>
-      ) : null}
+      </div>
+      {layer.kind !== "image" && (
+        <div className="space-y-1.5">
+          {isText ? (
+            <label className="flex min-h-8 items-center gap-2 text-[11px] font-medium text-muted-foreground">
+              <Checkbox
+                aria-label="Fond du texte"
+                className="rounded-sm"
+                checked={hasFill}
+                onCheckedChange={(checked) => onChange({ fill: checked ? "#ffffff" : "transparent" })}
+                disabled={layer.locked}
+              />
+              Fond
+            </label>
+          ) : (
+            <p className="text-[11px] font-medium text-muted-foreground">Fond</p>
+          )}
+          {(!isText || hasFill) && (
+            <ColorField
+              label="Couleur du fond du calque"
+              value={layer.fill}
+              onCommit={(fill) => onChange({ fill })}
+              disabled={layer.locked}
+            />
+          )}
+        </div>
+      )}
       {layer.kind === "image" || layer.kind === "panel" ? (
         <div className="space-y-3.5">
           <div className="flex items-center justify-between gap-2">
