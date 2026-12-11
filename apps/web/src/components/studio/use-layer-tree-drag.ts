@@ -9,7 +9,12 @@ import { useMemo, useRef, useState } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { canDropLayer } from "@/lib/comic/layer-move";
 import type { LayerDestination } from "@/lib/comic/layer-move";
-import { getLayerDestination, insertionMarker, visibleLayerRows } from "./layer-tree-rows";
+import {
+  getLayerDestination,
+  layerDropPreview,
+  layerListEndId,
+  visibleLayerRows,
+} from "./layer-tree-rows";
 import { screenReaderInstructions, useListSensors } from "./sortable-list";
 import type { LayerPanel } from "./use-layer-panel";
 
@@ -36,7 +41,7 @@ export function useLayerTreeDrag(editor: ComicEditor, layerPanel: LayerPanel) {
   );
   const byId = new Map(rows.map((row) => [row.entry.id, row]));
   const dragging = draggingId ? byId.get(draggingId)?.entry : undefined;
-  const marker = insertionMarker(rows, destination);
+  const preview = layerDropPreview(rows, draggingId, destination);
 
   const keyboardCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
     if (event.code !== "ArrowUp" && event.code !== "ArrowDown") return;
@@ -67,6 +72,16 @@ export function useLayerTreeDrag(editor: ComicEditor, layerPanel: LayerPanel) {
     )
       return [];
 
+    const end = args.droppableRects.get(layerListEndId);
+    if (
+      pointer &&
+      end &&
+      pointer.y >= end.top &&
+      args.droppableContainers.some(({ id }) => id === layerListEndId)
+    ) {
+      return [{ id: layerListEndId }];
+    }
+
     const parent = byId.get(String(args.active.id))?.ancestors.at(-1);
     const droppableContainers = args.droppableContainers.filter(({ id }) => {
       const row = byId.get(String(id));
@@ -79,8 +94,16 @@ export function useLayerTreeDrag(editor: ComicEditor, layerPanel: LayerPanel) {
 
   function getDestination(event: DragMoveEvent) {
     const source = byId.get(String(event.active.id));
+    if (!source) return;
+    if (event.over?.id === layerListEndId) {
+      const last = page.layers[0];
+      if (!last) return;
+      const end: LayerDestination = { parentId: null, sibling: { id: last.id, side: "below" } };
+      return canDropLayer(page.layers, source.entry.id, end) ? end : undefined;
+    }
+
     const target = byId.get(String(event.over?.id));
-    if (!source || !target) return;
+    if (!target) return;
     const next = getLayerDestination(
       source,
       target,
@@ -114,6 +137,7 @@ export function useLayerTreeDrag(editor: ComicEditor, layerPanel: LayerPanel) {
       announcements: {
         onDragStart: ({ active }) => `Déplacement de ${byId.get(String(active.id))?.entry.name}.`,
         onDragOver: ({ over }) => {
+          if (over?.id === layerListEndId) return "À la fin de la liste des calques.";
           const target = byId.get(String(over?.id));
           return target ? `Sur ${target.entry.name}.` : "Hors de la liste des calques.";
         },
@@ -137,5 +161,5 @@ export function useLayerTreeDrag(editor: ComicEditor, layerPanel: LayerPanel) {
       clearDrag();
     },
   };
-  return { list, rows, marker, dragging, destination, dragProps };
+  return { list, rows, preview, dragging, destination, dragProps };
 }

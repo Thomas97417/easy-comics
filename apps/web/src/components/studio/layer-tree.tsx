@@ -1,11 +1,13 @@
-import { DndContext, DragOverlay } from "@dnd-kit/core";
-import { SortableContext } from "@dnd-kit/sortable";
+import { DndContext, DragOverlay, useDroppable } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import type { SortingStrategy } from "@dnd-kit/sortable";
 import { Folder, GripVertical } from "lucide-react";
 import type { MouseEvent } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { cn } from "@/lib/utils";
 import { LayerGroupRow } from "./layer-group-row";
 import { LayerRow } from "./layer-row";
-import { layerIndent } from "./layer-tree-rows";
+import { layerIndent, layerListEndId } from "./layer-tree-rows";
 import type { LayerPanel } from "./use-layer-panel";
 import { useLayerTreeDrag } from "./use-layer-tree-drag";
 
@@ -15,9 +17,18 @@ type Props = {
   onSelectionChange: (keepOpen: boolean) => void;
 };
 
+function LayerListEnd({ enabled, valid }: { enabled: boolean; valid: boolean }) {
+  const { setNodeRef, isOver } = useDroppable({ id: layerListEndId, disabled: !enabled });
+  return (
+    <li aria-hidden="true" ref={setNodeRef} className={cn("flex-1", enabled && "min-h-12")}>
+      {isOver && valid && <div className="h-12 rounded-lg bg-accent/35" />}
+    </li>
+  );
+}
+
 export function LayerTree({ editor, layerPanel, onSelectionChange }: Props) {
   const { collapsed, toggleGroup } = layerPanel;
-  const { list, rows, marker, dragging, destination, dragProps } = useLayerTreeDrag(
+  const { list, rows, preview, dragging, destination, dragProps } = useLayerTreeDrag(
     editor,
     layerPanel,
   );
@@ -27,17 +38,21 @@ export function LayerTree({ editor, layerPanel, onSelectionChange }: Props) {
     onSelectionChange(event.shiftKey);
   }
 
+  const strategy: SortingStrategy = (args) =>
+    preview ? verticalListSortingStrategy({ ...args, overIndex: preview.overIndex }) : null;
+  const marker = preview?.marker;
+
   return (
     <DndContext {...dragProps}>
       <SortableContext
-        items={rows.map(({ entry }) => entry)}
-        strategy={() => null}
+        items={[...rows.map(({ entry }) => entry.id), layerListEndId]}
+        strategy={strategy}
         disabled={rows.length < 2}
       >
         <ul
           ref={list}
           aria-labelledby="layers-title"
-          className="studio-scroll-area min-h-0 space-y-0.5 overflow-y-auto pb-2"
+          className="studio-scroll-area flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-2 [&>li]:shrink-0 [&>li[data-dragging]]:opacity-0"
         >
           {rows.map(({ entry, ancestors, index, count }) => {
             const placement = {
@@ -65,6 +80,7 @@ export function LayerTree({ editor, layerPanel, onSelectionChange }: Props) {
               <LayerRow key={entry.id} {...props} item={entry} />
             );
           })}
+          <LayerListEnd enabled={!!dragging} valid={!!destination} />
         </ul>
       </SortableContext>
       <DragOverlay dropAnimation={null} zIndex={40}>

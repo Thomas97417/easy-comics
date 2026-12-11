@@ -164,6 +164,7 @@ export function SortableRow({
   return (
     <li
       ref={setNodeRef}
+      data-dragging={isDragging || undefined}
       onMouseDown={(event) => {
         if (
           event.button === 0 &&

@@ -4,6 +4,7 @@ import type { LayerEntry, LayerGroup } from "@/lib/comic/model";
 import type { SortableRowPlacement } from "./sortable-list";
 
 const indentWidth = 12;
+export const layerListEndId = "layers-list-end";
 
 export type LayerTreeRow = LayerLocation & { index: number; count: number };
 
@@ -65,22 +66,34 @@ export function layerIndent(depth: number) {
   return Math.min(depth, 5) * indentWidth;
 }
 
-export function insertionMarker(rows: LayerTreeRow[], destination: LayerDestination | undefined) {
-  const sibling = destination?.sibling;
-  if (!sibling) return;
-  const index = rows.findIndex(({ entry }) => entry.id === sibling.id);
-  if (index < 0) return;
+export function layerDropPreview(
+  rows: LayerTreeRow[],
+  draggingId: string | null,
+  destination: LayerDestination | undefined,
+) {
+  if (!destination) return;
+  const activeIndex = rows.findIndex(({ entry }) => entry.id === draggingId);
+  const { sibling, parentId } = destination;
+  const index = rows.findIndex(({ entry }) => entry.id === (sibling?.id ?? parentId));
+  if (activeIndex < 0 || index < 0) return;
+
   const anchor = rows[index];
-  let marker = anchor;
-  if (sibling.side === "below") {
-    for (const row of rows.slice(index + 1)) {
-      if (row.ancestors.length <= anchor.ancestors.length) break;
-      marker = row;
+  let markerIndex = index;
+  if (sibling?.side === "below") {
+    for (let i = index + 1; i < rows.length; i++) {
+      if (rows[i].ancestors.length <= anchor.ancestors.length) break;
+      if (i !== activeIndex) markerIndex = i;
     }
   }
+  const marker = rows[markerIndex];
+  const slot = sibling?.side === "above" ? markerIndex : markerIndex + 1;
+  // The sortable index is the position after removing the dragged row from its source.
+  const overIndex = slot - (activeIndex < slot ? 1 : 0);
+  if (!sibling) return { overIndex };
+
   const insertion: SortableRowPlacement["insertion"] = {
     side: sibling.side,
     offset: layerIndent(anchor.ancestors.length) - layerIndent(marker.ancestors.length),
   };
-  return { id: marker.entry.id, insertion };
+  return { overIndex, marker: { id: marker.entry.id, insertion } };
 }
