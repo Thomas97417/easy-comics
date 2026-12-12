@@ -121,6 +121,26 @@ R2_ACCESS_KEY_ID
 R2_SECRET_ACCESS_KEY
 ```
 
+### Agent IA de l’atelier
+
+L’agent utilise les crédits OpenRouter de chaque créateur. Configurer `SITE_URL` sur Convex avec l’origine exacte de l’application, en HTTPS en production. La [connexion OAuth PKCE](https://openrouter.ai/docs/guides/overview/auth/oauth) revient sur `/api/openrouter` à cette adresse.
+
+Avant la première connexion, il est recommandé de définir un secret dédié dans le déploiement Convex. Depuis `packages/backend`, exécuter une seule fois
+
+```bash
+bunx --bun convex env set AGENT_ENCRYPTION_KEY "$(openssl rand -base64 32)"
+```
+
+Le serveur chiffre les clés OpenRouter avec AES-256-GCM et une clé dérivée par compte. À défaut de secret dédié, il utilise `BETTER_AUTH_SECRET`. Conserver le secret utilisé (32 caractères minimum) côté serveur. Un changement impose de reconnecter OpenRouter.
+
+1. Démarrer avec `bun run dev`, se connecter à Easy Comics puis choisir **Atelier → Agent IA → Connecter OpenRouter**. Autoriser la fenêtre de connexion. **Paramètres → Sécurité** permet de supprimer la clé enregistrée dans Easy Comics et d’accéder à sa révocation chez OpenRouter.
+2. À l’envoi, le modèle reçoit le message, les échanges récents, la liste des pages, les calques de la page active, la sélection, jusqu’à huit fiches de personnages et de style, quatre pièces jointes et les quatre premières images sélectionnées en taille réduite. Les illustrations utilisent les fiches et les pièces jointes, ainsi que l’image source pour chaque retouche.
+3. Vérifier le découpage et le nombre d’images avant de confirmer, y compris en mode **Direct**. Le chat est facturé séparément. Chaque demande peut concerner quatre planches et seize illustrations au maximum. Les [tarifs des images](https://openrouter.ai/docs/guides/overview/multimodal/image-generation) sont estimés quand un prix fixe est disponible.
+4. Convex poursuit la génération après fermeture de l’onglet. **Reprendre** conserve les illustrations terminées. Après une interruption réseau, vérifier la facturation avant de relancer un appel sans réponse.
+5. La conversation privée suit le brouillon lors du premier enregistrement. Après réouverture ou modification du projet, examiner la proposition sur le canevas. L’application crée une seule entrée dans l’historique. Enregistrer manuellement pour synchroniser les calques et les images avec le projet en ligne (100 pages et 80 Mio maximum).
+
+Les tests de l’agent se lancent avec `bun test` à la racine. Ils simulent OpenRouter sans utiliser de crédits.
+
 ## Dépannage
 
 ### « A provided trusted origin is invalid »

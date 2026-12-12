@@ -1,0 +1,67 @@
+import { defineTable } from "convex/server";
+import { v } from "convex/values";
+
+export const scope = { ownerId: v.string(), draftKey: v.string() };
+export const settings = v.object({
+  direct: v.boolean(),
+  chatModel: v.string(),
+  imageModel: v.string(),
+});
+export const card = {
+  kind: v.union(v.literal("style"), v.literal("character")),
+  name: v.string(),
+  description: v.string(),
+  image: v.optional(v.id("agentFiles")),
+};
+export const references = {
+  attachments: v.array(v.id("agentFiles")),
+  sources: v.array(v.object({ layerId: v.string(), file: v.id("agentFiles") })),
+};
+export const status = v.union(
+  v.literal("planning"),
+  v.literal("approval"),
+  v.literal("drawing"),
+  v.literal("ready"),
+  v.literal("failed"),
+  v.literal("applied"),
+  v.literal("dismissed"),
+  v.literal("answered"),
+);
+export const agentTables = {
+  agentKeys: defineTable({
+    ownerId: v.string(),
+    sealed: v.optional(v.string()),
+    keyHash: v.optional(v.string()),
+    pending: v.optional(v.object({ state: v.string(), verifier: v.string(), expires: v.number() })),
+  }).index("by_owner", ["ownerId"]),
+  agentThreads: defineTable({ ...scope, settings, active: v.optional(v.id("agentTurns")) }).index(
+    "by_draft",
+    ["ownerId", "draftKey"],
+  ),
+  agentCards: defineTable({ ...scope, ...card }).index("by_draft", ["ownerId", "draftKey"]),
+  agentFiles: defineTable({ ...scope, storage: v.id("_storage"), pending: v.optional(v.boolean()) }).index(
+    "by_owner",
+    ["ownerId"],
+  ),
+  // One turn is the user's message, the agent's response and the durable execution record.
+  agentTurns: defineTable({
+    ...scope,
+    ...references,
+    requestId: v.string(),
+    settings,
+    text: v.string(),
+    context: v.string(),
+    cards: v.array(v.object(card)),
+    status,
+    plan: v.optional(v.string()),
+    error: v.optional(v.string()),
+    outputs: v.array(v.id("agentFiles")),
+    step: v.number(),
+    running: v.boolean(),
+    spent: v.number(),
+    imagePrice: v.optional(v.number()),
+    costKnown: v.boolean(),
+  })
+    .index("by_draft", ["ownerId", "draftKey"])
+    .index("by_request", ["ownerId", "draftKey", "requestId"]),
+};

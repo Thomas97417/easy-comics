@@ -1,7 +1,9 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { agentTables } from "./agent/tables";
 
 export default defineSchema({
+  ...agentTables,
   comicProjects: defineTable({
     ownerId: v.string(),
     draftKey: v.string(),

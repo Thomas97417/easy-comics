@@ -8,6 +8,18 @@
  * @module
  */
 
+import type * as agent_access from "../agent/access.js";
+import type * as agent_files from "../agent/files.js";
+import type * as agent_keys from "../agent/keys.js";
+import type * as agent_oauth from "../agent/oauth.js";
+import type * as agent_openrouter from "../agent/openrouter.js";
+import type * as agent_prompt from "../agent/prompt.js";
+import type * as agent_steps from "../agent/steps.js";
+import type * as agent_studio from "../agent/studio.js";
+import type * as agent_tables from "../agent/tables.js";
+import type * as agent_turns from "../agent/turns.js";
+import type * as agent_vault from "../agent/vault.js";
+import type * as agent_worker from "../agent/worker.js";
 import type * as auth from "../auth.js";
 import type * as comicInteractions from "../comicInteractions.js";
 import type * as comicNotifications from "../comicNotifications.js";
@@ -32,6 +44,18 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "agent/access": typeof agent_access;
+  "agent/files": typeof agent_files;
+  "agent/keys": typeof agent_keys;
+  "agent/oauth": typeof agent_oauth;
+  "agent/openrouter": typeof agent_openrouter;
+  "agent/prompt": typeof agent_prompt;
+  "agent/steps": typeof agent_steps;
+  "agent/studio": typeof agent_studio;
+  "agent/tables": typeof agent_tables;
+  "agent/turns": typeof agent_turns;
+  "agent/vault": typeof agent_vault;
+  "agent/worker": typeof agent_worker;
   auth: typeof auth;
   comicInteractions: typeof comicInteractions;
   comicNotifications: typeof comicNotifications;

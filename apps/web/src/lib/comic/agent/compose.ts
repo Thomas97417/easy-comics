@@ -1,0 +1,122 @@
+import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
+import { validatePlan } from "@my-better-t-app/backend/agent/validate";
+import { bubblePresets } from "../bubbles/presets";
+import { groupLayers } from "../layer-groups";
+import { layerLocation, mapLayers } from "../layer-stack";
+import { fillFrame, layoutPanels, newPage, newPanel, newText } from "../model";
+import type { Comic, ComicPage, Layer, LayerEntry } from "../model";
+import { encodeComicFile } from "../project-file";
+import { readProject } from "./project";
+
+export type Scope = { active: string; selection: string[] };
+
+function appearance(preset: string) {
+  return bubblePresets.find((item) => item.id === preset)!.appearance;
+}
+
+export function compose(
+  comic: Comic,
+  scope: Scope,
+  value: AgentPlan,
+  images: ReadonlyMap<string, Blob>,
+  draft = false,
+) {
+  const active = comic.pages.find((p) => p.id === scope.active);
+  if (!active) throw new Error("La page ciblée n’existe plus.");
+  const context = readProject(comic, active, new Set(scope.selection));
+  // A group may have acquired new children since this request was sent.
+  context.selection = context.selection.filter((id) => scope.selection.includes(id));
+  const { plan } = validatePlan(value, context);
+  const pages = new Map<string, ComicPage>();
+  const ids = new Map<string, string>();
+  const resolve = (id: string) => ids.get(id) ?? id;
+  for (const c of plan.commands) {
+    if (c.tool === "createPage") {
+      const page = newPage(c.name, c);
+      pages.set(c.pageId, page);
+      continue;
+    }
+    const page = pages.get(c.pageId) ?? active;
+    let layers = page.layers;
+    function add(id: string, entry: LayerEntry) {
+      ids.set(id, entry.id);
+      layers = [...layers, entry];
+    }
+    function update(id: string, transform: (layer: Layer) => Layer) {
+      let found = false;
+      layers = mapLayers(layers, (layer) => {
+        if (layer.id !== resolve(id) || layer.locked) return layer;
+        found = true;
+        return transform(layer);
+      });
+      if (!found) throw new Error("Ce calque est verrouillé ou indisponible.");
+    }
+    switch (c.tool) {
+      case "createLayout": {
+        const frames =
+          c.layout === "custom"
+            ? c.frames.map((frame) => newPanel(page, frame.bounds))
+            : layoutPanels(page, c.layout);
+        frames.forEach((frame, i) => add(c.frames[i].id, { ...frame, name: "Case " + (i + 1) }));
+        break;
+      }
+      case "editImage":
+      case "generateImage": {
+        const source = images.get(c.id);
+        if (!source && !draft) throw new Error("Illustration manquante.");
+        if (c.tool === "generateImage" && !layerLocation(layers, resolve(c.id))) {
+          add(c.id, { ...newPanel(page, c.bounds), name: "Illustration", border: 0 });
+        }
+        update(c.id, (frame) => {
+          if (frame.kind !== "panel" && frame.kind !== "image") throw new Error("Case incompatible.");
+          return fillFrame(frame, source ?? new Blob());
+        });
+        break;
+      }
+      case "addBubble":
+      case "addText": {
+        const { bounds, text, font, align, color, fontSize } = c;
+        const layer = newText(page, c.tool === "addBubble" ? "bubble" : "text");
+        add(c.id, {
+          ...layer,
+          ...bounds,
+          text,
+          font: font ?? layer.font,
+          align: align ?? layer.align,
+          color: color ?? layer.color,
+          fontSize: fontSize ?? layer.fontSize,
+          ...(c.tool === "addBubble" ? appearance(c.preset) : {}),
+        });
+        break;
+      }
+      case "updateLayer": {
+        const { preset, ...patch } = c.patch;
+        update(c.id, (layer) => ({ ...layer, ...(preset && appearance(preset)), ...patch }));
+        break;
+      }
+      case "groupLayers": {
+        const id = crypto.randomUUID();
+        const next = groupLayers(layers, new Set(c.ids.map(resolve)), {
+          id,
+          kind: "group",
+          locked: false,
+          name: c.name,
+        });
+        if (next === layers)
+          throw new Error("Regroupement impossible. Vérifiez la sélection et les verrous.");
+        ids.set(c.id, id);
+        layers = next;
+        break;
+      }
+    }
+    pages.set(c.pageId, { ...page, layers });
+  }
+  const touched = [...pages.values()];
+  const result = {
+    ...comic,
+    pages: [...comic.pages.map((p) => pages.get(p.id) ?? p), ...touched.filter((p) => p.id !== active.id)],
+  };
+  // Enforce the exact manifest and binary size constraints before touching undo history.
+  encodeComicFile(result);
+  return { comic: result, pages: result.pages.filter((p) => touched.some((t) => p.id === t.id)) };
+}

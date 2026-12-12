@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { FileText, Layers3, SlidersHorizontal } from "lucide-react";
+import { FileText, Layers3, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { clamp } from "@/lib/comic/geometry";
@@ -14,6 +14,8 @@ import type { ImageAdjustment } from "./use-image-placement";
 export type StudioPanel = "layers" | "properties";
 
 type Props = {
+  agent: boolean;
+  showProperties: () => void;
   editor: ComicEditor;
   keepAspect: boolean;
   tool: CanvasTool;
@@ -28,6 +30,8 @@ type Props = {
 };
 
 export function Workspace({
+  agent,
+  showProperties,
   editor,
   keepAspect,
   tool,
@@ -90,6 +94,7 @@ export function Workspace({
             className="min-w-0 shrink cursor-pointer gap-2 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground"
             onClick={() => {
               editor.selectLayer(null);
+              showProperties();
               if (!window.matchMedia("(min-width: 1024px)").matches && panel !== "properties")
                 togglePanel("properties");
             }}
@@ -116,13 +121,13 @@ export function Workspace({
           <PageMarginField key={page.id} page={page} inline onChange={(margin) => editor.updatePage({ margin })} />
         </div>
         <IconButton
-          label="Propriétés"
+          label={agent ? "Agent IA" : "Propriétés"}
           aria-controls="studio-properties"
           aria-expanded={panel === "properties"}
           className="lg:hidden"
           onClick={() => togglePanel("properties")}
         >
-          <SlidersHorizontal />
+          {agent ? <Sparkles /> : <SlidersHorizontal />}
         </IconButton>
       </div>
       <ComicCanvas

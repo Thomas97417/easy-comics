@@ -59,8 +59,27 @@ export async function readDraft(key: string) {
   return "comic" in stored ? stored : { comic: stored, draftKey: crypto.randomUUID() };
 }
 
-export function writeDraft(key: string, draft: LocalComicDraft) {
-  return writeEntry(key, draft);
+// A single channel per tab receives only writes originating in other tabs.
+let updates: BroadcastChannel | undefined;
+function draftUpdates() {
+  if (typeof window !== "undefined" && window.BroadcastChannel) {
+    updates ??= new window.BroadcastChannel("easy-comics-drafts");
+  }
+  return updates;
+}
+
+export function watchDraft(draftKey: string, onChange: () => void) {
+  const channel = draftUpdates();
+  function receive(event: MessageEvent) {
+    if (event.data === draftKey) onChange();
+  }
+  channel?.addEventListener("message", receive);
+  return () => channel?.removeEventListener("message", receive);
+}
+
+export async function writeDraft(key: string, draft: LocalComicDraft) {
+  await writeEntry(key, draft);
+  draftUpdates()?.postMessage(draft.draftKey);
 }
 
 type Thumbnail = { revision: number; image: Blob };

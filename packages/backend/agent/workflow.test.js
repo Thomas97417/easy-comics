@@ -1,0 +1,203 @@
+import { afterEach, expect, spyOn, test } from "bun:test";
+import { internal } from "../convex/_generated/api";
+import { seal, unseal } from "../convex/agent/vault";
+import { defaultOptions } from "./commands";
+import { agent, draftKey, messageArgs, sendArgs, restoreMocks, setup, provider } from "./fixtures";
+
+afterEach(restoreMocks);
+
+test("découpage obligatoire en mode direct, double soumission et reprise après crédits insuffisants", async () => {
+  const { alice, state, queued, timeouts } = await setup();
+  const calls = provider(undefined, 2);
+  await alice.mutation(agent.studio.configure, { draftKey, settings: { ...defaultOptions, direct: true } });
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  expect(await alice.mutation(agent.turns.send, sendArgs)).toBe(id);
+  expect(queued.length).toBe(1);
+  await queued.shift()();
+  const planned = (await state()).turns[0];
+  expect(planned).toMatchObject({ status: "approval", imagePrice: 0.04 });
+  expect(calls).toHaveLength(0);
+  await alice.mutation(agent.turns.approve, { id, changes: [{ index: 1, value: "Un train" }] });
+  await expect(alice.mutation(agent.turns.approve, { id, changes: [] })).rejects.toThrow("validé");
+  await queued.shift()();
+  await queued.shift()();
+  const partial = (await state()).turns[0];
+  expect(partial.status).toBe("failed");
+  expect(partial.error).toContain("Crédits");
+  expect(partial.outputs).toHaveLength(1);
+  await alice.mutation(agent.turns.resume, { id });
+  await queued.shift()();
+  for (const timeout of timeouts) await timeout();
+  const complete = (await state()).turns[0];
+  expect(complete.status).toBe("ready");
+  expect(complete.spent).toBeCloseTo(0.09);
+  expect(complete.outputs[0]).toBe(partial.outputs[0]);
+  expect(complete.outputs).toHaveLength(2);
+  expect(calls.map((s) => s.split("\n").at(-1))).toEqual(["Un train", "Un quai", "Un quai"]);
+  await alice.mutation(agent.turns.finish, { id, applied: true });
+  expect((await state()).active).toBeUndefined();
+});
+
+test("l’expiration et l’arrêt ignorent les réponses tardives sans appel supplémentaire", async () => {
+  const { alice, state, queued, timeouts } = await setup();
+  const calls = provider();
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  await timeouts.shift()();
+  expect((await state()).turns[0].status).toBe("failed");
+  await alice.mutation(agent.turns.resume, { id });
+  await queued.shift()();
+  await queued.shift()();
+  await alice.mutation(agent.turns.approve, { id, changes: [] });
+  await alice.mutation(agent.turns.finish, { id, applied: false });
+  await queued.shift()();
+  expect(calls).toHaveLength(0);
+  expect((await state()).turns[0].status).toBe("dismissed");
+});
+
+test("cloisonnement des brouillons, fiches, pièces jointes, actions et clés", async () => {
+  const { t, alice, bob } = await setup();
+  const file = await t.run(async (ctx) =>
+    ctx.db.insert("agentFiles", {
+      draftKey,
+      ownerId: "alice",
+      storage: await ctx.storage.store(new Blob(["x"])),
+    }),
+  );
+  const card = { draftKey, name: "Aya", kind: "character", description: "Pilote", image: file };
+  await alice.mutation(agent.studio.saveCard, card);
+  await expect(bob.mutation(agent.studio.saveCard, card)).rejects.toThrow("introuvable");
+  await expect(
+    alice.mutation(agent.studio.saveCard, { ...card, draftKey: crypto.randomUUID() }),
+  ).rejects.toThrow("introuvable");
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  await expect(bob.mutation(agent.turns.finish, { id, applied: false })).rejects.toThrow("introuvable");
+  expect(await t.query(internal.agent.files.lookup, { draftKey, ownerId: "bob", fileId: file })).toBeNull();
+  expect(await bob.query(agent.studio.get, { draftKey })).toMatchObject({ cards: [] });
+  expect((await bob.query(agent.studio.messages, messageArgs)).page).toEqual([]);
+  expect(await alice.query(agent.keys.connection, {})).toEqual({ connected: true });
+  expect(await bob.query(agent.keys.connection, {})).toEqual({ connected: false });
+  await expect(t.query(agent.studio.get, { draftKey })).rejects.toThrow("Connectez");
+});
+
+test("réviser un découpage ne lance pas ses illustrations et invalide l’ancienne validation", async () => {
+  const { alice, t, state, queued, timeouts } = await setup();
+  const calls = provider();
+  const upload = async () =>
+    t.mutation(internal.agent.files.store, {
+      ownerId: "alice",
+      draftKey,
+      storage: await t.run((ctx) => ctx.storage.store(new Blob(["source"], { type: "image/jpeg" }))),
+    });
+  const attachment = await upload();
+  const orphan = await upload();
+  const id = await alice.mutation(agent.turns.send, { ...sendArgs, attachments: [attachment] });
+  await timeouts.shift()();
+  await timeouts.shift()();
+  expect(await t.run((ctx) => ctx.db.get(orphan))).toBeNull();
+  expect(await t.run((ctx) => ctx.db.get(attachment))).toBeTruthy();
+  await queued.shift()();
+  const request = { ...sendArgs, requestId: crypto.randomUUID(), revisionOf: id, text: "Change le cadrage" };
+  const revised = await alice.mutation(agent.turns.send, request);
+  await queued.shift()();
+  await expect(alice.mutation(agent.turns.approve, { id, changes: [] })).rejects.toThrow("terminée");
+  expect(calls).toHaveLength(0);
+  expect((await state()).active).toBe(revised);
+  expect((await state()).turns[1].attachments).toEqual([attachment]);
+});
+
+test("les images sources et fiches sont reprises pour la seule retouche confirmée", async () => {
+  const { t, alice, queued, state } = await setup();
+  const file = await t.run(async (ctx) =>
+    ctx.db.insert("agentFiles", {
+      draftKey,
+      ownerId: "alice",
+      storage: await ctx.storage.store(new Blob(["source"], { type: "image/jpeg" })),
+    }),
+  );
+  await alice.mutation(agent.studio.saveCard, {
+    draftKey,
+    name: "Aya",
+    kind: "character",
+    description: "Pilote",
+    image: file,
+  });
+  const calls = provider({
+    message: "Retouche",
+    commands: [{ tool: "editImage", pageId: "p1", id: "portrait", prompt: "Profil" }],
+  });
+  const context = {
+    ...JSON.parse(sendArgs.context),
+    selection: ["portrait"],
+    layers: [
+      {
+        id: "portrait",
+        name: "Dessin",
+        kind: "image",
+        locked: false,
+        bounds: { x: 5, y: 5, width: 900, height: 900 },
+      },
+    ],
+  };
+  const id = await alice.mutation(agent.turns.send, {
+    ...sendArgs,
+    context: JSON.stringify(context),
+    sources: [{ layerId: "portrait", file }],
+  });
+  await queued.shift()();
+  expect(calls).toHaveLength(0);
+  await alice.mutation(agent.turns.approve, { id, changes: [] });
+  await queued.shift()();
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toContain("Référence 1 : Calque portrait");
+  expect(calls[0]).toContain("Référence 2 : Aya");
+  const output = (await state()).turns[0].outputs[0];
+  expect(
+    await t.query(internal.agent.files.lookup, { draftKey, ownerId: "alice", fileId: output }),
+  ).toBeTruthy();
+  await t.mutation(internal.agent.keys.removeUser, { ownerId: "alice" });
+  expect(
+    await t.query(internal.agent.files.lookup, { draftKey, ownerId: "alice", fileId: output }),
+  ).toBeNull();
+  expect((await state()).turns).toEqual([]);
+});
+
+test("échange OAuth chiffré côté serveur et code non réutilisable", async () => {
+  const { alice, t } = await setup();
+  await t.mutation(internal.agent.keys.start, {
+    ownerId: "alice",
+    verifier: seal("alice", "pkce-test"),
+    state: "state",
+  });
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
+    expect(url).toBe("https://openrouter.ai/api/v1/auth/keys");
+    expect(JSON.parse(options.body)).toEqual({
+      code: "demo",
+      code_verifier: "pkce-test",
+      code_challenge_method: "S256",
+    });
+    return Response.json({ key: "secret-test" });
+  });
+  const callback = { state: "state", code: "demo" };
+  await alice.action(agent.oauth.finish, callback);
+  await expect(alice.action(agent.oauth.finish, callback)).rejects.toThrow("déjà utilisée");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const connection = await alice.query(agent.keys.connection, {});
+  expect(connection.connected).toBe(true);
+  expect(Object.keys(connection).sort()).toEqual(["connected", "keyHash"]);
+  const record = await t.run((ctx) => ctx.db.query("agentKeys").unique());
+  expect(unseal("alice", record.sealed)).toBe("secret-test");
+});
+
+test("clé chiffrée liée au compte, vérificateur OAuth à usage unique et révocation locale", async () => {
+  const { alice, t } = await setup();
+  const encrypted = seal("alice", "secret-test");
+  expect(encrypted).not.toContain("secret-test");
+  expect(unseal("alice", encrypted)).toBe("secret-test");
+  expect(() => unseal("bob", encrypted)).toThrow();
+  await t.mutation(internal.agent.keys.start, { ownerId: "alice", verifier: "verifier", state: "abc" });
+  await expect(t.mutation(internal.agent.keys.consume, { ownerId: "alice", state: "bad" })).rejects.toThrow();
+  await t.mutation(internal.agent.keys.consume, { ownerId: "alice", state: "abc" });
+  await expect(t.mutation(internal.agent.keys.consume, { ownerId: "alice", state: "abc" })).rejects.toThrow();
+  await alice.mutation(agent.keys.disconnect, {});
+  await expect(alice.mutation(agent.turns.send, sendArgs)).rejects.toThrow("OpenRouter");
+});

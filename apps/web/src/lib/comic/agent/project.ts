@@ -1,0 +1,36 @@
+import type { AgentContext } from "@my-better-t-app/backend/agent/commands";
+import { layerLocations, selectedLayerEntries } from "../layer-stack";
+import type { Comic, ComicPage } from "../model";
+
+export function readProject(comic: Comic, page: ComicPage, selected: ReadonlySet<string>): AgentContext {
+  const selection = layerLocations(selectedLayerEntries(page.layers, selected)).map(({ entry }) => entry.id);
+  return {
+    title: comic.title.slice(0, 200),
+    active: page.id,
+    selection,
+    pages: comic.pages.map(({ id, name, width, height }) => ({
+      id,
+      name: name.slice(0, 200),
+      width,
+      height,
+    })),
+    layers: layerLocations(page.layers).map(({ entry, ancestors }) => {
+      const base = {
+        id: entry.id,
+        kind: entry.kind,
+        name: entry.name.slice(0, 200),
+        parent: ancestors.at(-1)?.id,
+        locked: entry.locked || ancestors.some((a) => a.locked),
+      };
+      if (entry.kind === "group") return base;
+      const { x, y, width, height, rotation, hidden } = entry;
+      return {
+        ...base,
+        bounds: { x, y, width, height },
+        rotation,
+        hidden,
+        ...("text" in entry && { text: entry.text.slice(0, 1200), fontSize: entry.fontSize }),
+      };
+    }),
+  };
+}
