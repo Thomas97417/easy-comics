@@ -54,7 +54,9 @@ export const get = query({
   args: { seriesId: v.string() },
   handler: async (ctx, { seriesId }) => {
     const id = ctx.db.normalizeId("series", seriesId);
-    const entry = id && await ctx.db.get(id);
+    const entry = id
+      ? await ctx.db.get(id)
+      : await ctx.db.query("series").withIndex("by_slug", (q) => q.eq("slug", seriesId)).unique();
     if (!entry || !entry.creatorId) return null;
     const viewer = await authComponent.safeGetAuthUser(ctx);
     const [card, like, follow] = await Promise.all([

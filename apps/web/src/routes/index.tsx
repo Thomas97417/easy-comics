@@ -1,15 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import "@fontsource/barlow-condensed/latin-900-italic.css";
 import { LandingPage } from "@/components/landing/landing-page";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Easy Comics — Créez votre bande dessinée" },
+      { title: "Easy Comics — Créez, publiez et lisez des BD" },
       {
         name: "description",
         content:
-          "Créez vos bandes dessinées à partir de vos images. Composez vos cases, ajoutez des bulles et exportez vos planches, directement dans le navigateur.",
+          "Transformez vos images en bande dessinée dans l’atelier en ligne. Publiez vos planches, découvrez les dernières BD et suivez les séries de la communauté.",
       },
     ],
   }),

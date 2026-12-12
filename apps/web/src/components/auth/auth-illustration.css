@@ -1,5 +1,5 @@
 .auth-illustration {
-  --illustration-ink: #241831;
+  --illustration-ink: var(--site-ink);
 
   position: relative;
   isolation: isolate;
@@ -7,7 +7,7 @@
   aspect-ratio: 1.04;
   overflow: hidden;
   border: 2px solid var(--illustration-ink);
-  background: radial-gradient(ellipse at 35% 54%, #f6eaff 9%, transparent 68%), #e4d1ff;
+  background: radial-gradient(ellipse at 35% 54%, #fff7db 9%, transparent 68%), var(--site-yellow);
   box-shadow: 7px 7px 0 var(--site-shadow);
 }
 
@@ -20,7 +20,7 @@
 }
 
 .auth-illustration::before {
-  background-image: radial-gradient(circle, #895cc5 1px, transparent 1.25px);
+  background-image: radial-gradient(circle, #da6b00 1px, transparent 1.25px);
   background-size: 7px 7px;
   opacity: 0.55;
   mask-image: radial-gradient(ellipse at 78% 6%, #000, transparent 62%),
@@ -28,7 +28,7 @@
 }
 
 .auth-illustration::after {
-  background-image: radial-gradient(circle, #7143b5 2.15px, transparent 2.45px);
+  background-image: radial-gradient(circle, #d84910 2.15px, transparent 2.45px);
   background-size: 11px 11px;
   opacity: 0.55;
   mask-image: radial-gradient(ellipse 49% 35% at right top, #000, transparent),
@@ -39,9 +39,9 @@
   position: absolute;
   inset: 14% 12% auto 13%;
   aspect-ratio: 1;
-  border: 1px solid #ae86e4;
+  border: 1px solid var(--site-ink);
   border-radius: 50%;
-  background-color: #ba92f034;
+  background-color: #ffb627;
 }
 
 .auth-illustration-panel {
@@ -82,7 +82,7 @@
   position: absolute;
   aspect-ratio: 1;
   clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-  background-color: #6435b6;
+  background-color: var(--site-red);
 }
 
 .auth-illustration-spark-large {
@@ -106,7 +106,7 @@
   rotate: -4deg;
   border: 2px solid var(--illustration-ink);
   padding: 0.2rem 0.75rem 0.35rem;
-  background-color: #ffe1a4;
+  background-color: #fffefa;
   color: var(--illustration-ink);
   box-shadow: 3px 4px 0 var(--illustration-ink);
   font-size: clamp(1.6rem, 6.7cqi, 2.4rem);

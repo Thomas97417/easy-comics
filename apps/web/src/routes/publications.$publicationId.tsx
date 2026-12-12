@@ -1,25 +1,31 @@
+import { convexQuery } from "@convex-dev/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { useQuery } from "convex/react";
 import { ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
-import { ComicLoading, ComicMissing, comicHeadline, comicWidth } from "@/components/comics/comic-layout";
+import { ComicMissing, comicHeadline, comicWidth } from "@/components/comics/comic-layout";
 import { ComicReader } from "@/components/comics/comic-reader";
 import { FollowCreator, PublicationLike } from "@/components/comics/community-actions";
 import { PublicationComments } from "@/components/comics/publication-comments";
 import { formatComicDate } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 
+const publicationQuery = (publicationId: string) => convexQuery(api.comicPublications.get, { publicationId });
+
 export const Route = createFileRoute("/publications/$publicationId")({
-  head: () => ({ meta: [{ title: "Lire une BD — Easy Comics" }] }),
+  loader: async ({ context, params }) => {
+    const story = await context.queryClient.ensureQueryData(publicationQuery(params.publicationId));
+    return story?.title ?? "Lire une BD";
+  },
+  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData} — Easy Comics` }] }),
   component: PublicationPage,
 });
 
 function PublicationPage() {
   const { publicationId } = Route.useParams();
-  const publication = useQuery(api.comicPublications.get, { publicationId });
-  if (publication === undefined) return <main className={cn(comicWidth, "py-12")}><ComicLoading label="Chargement de la publication…" /></main>;
+  const { data: publication } = useSuspenseQuery(publicationQuery(publicationId));
   if (!publication) return <ComicMissing title="Publication introuvable" />;
-  const { _id, title, description, creator, viewer, series, publishedAt, nextChapter, previousChapter } = publication;
+  const { _id, title, series, creator, genre, publishedAt, description, viewer, previousChapter, nextChapter } = publication;
   return (
     <main className={cn(comicWidth, "space-y-6 py-6 sm:space-y-8 sm:py-9")}>
       <div className="mx-auto max-w-[57rem] space-y-5">
@@ -28,7 +34,7 @@ function PublicationPage() {
         </Link>
         <div className="space-y-3">
           {series && (
-            <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="inline-flex items-center gap-2 text-sm font-bold text-primary hover:underline">
+            <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="inline-flex items-center gap-2 pb-2 text-sm font-bold text-primary hover:underline">
               <BookOpen className="size-4 shrink-0" aria-hidden="true" /> {series.title} · Chapitre {series.chapter}
             </Link>
           )}
@@ -36,6 +42,7 @@ function PublicationPage() {
           <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-muted-foreground">
             Par <Link to="/createurs/$creatorId" params={{ creatorId: creator._id }} className="font-bold text-foreground hover:underline">{creator.name}</Link>
             <span aria-hidden="true">·</span>
+            {genre && <>{genre} <span aria-hidden="true">·</span></>}
             <time dateTime={new Date(publishedAt).toISOString()}>{formatComicDate(publishedAt)}</time>
           </p>
           {description && <p className="max-w-2xl text-sm leading-6 wrap-break-word whitespace-pre-wrap text-muted-foreground sm:text-base">{description}</p>}

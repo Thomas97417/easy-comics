@@ -27,13 +27,19 @@ export const get = query({
   args: { publicationId: v.string() },
   handler: async (ctx, { publicationId }) => {
     const id = ctx.db.normalizeId("publications", publicationId);
-    const publication = id && await ctx.db.get(id);
+    const publication = id
+      ? await ctx.db.get(id)
+      : await ctx.db.query("publications").withIndex("by_slug", (q) => q.eq("slug", publicationId)).unique();
     if (!publication) return null;
     const [viewer, creator, card, pages] = await Promise.all([
       authComponent.safeGetAuthUser(ctx),
       ctx.db.get(publication.creatorId),
       publicationCard(ctx, publication),
-      Promise.all(publication.pages.map((page) => ctx.storage.getUrl(page))),
+      Promise.all(publication.pages.map(async (page, index) => {
+        const src = await ctx.storage.getUrl(page);
+        const info = publication.pageInfo?.[index];
+        return src && info ? { src, ...info } : src;
+      })),
     ]);
     const { seriesId, chapter } = publication;
     const [previous, next, like, follow] = await Promise.all([

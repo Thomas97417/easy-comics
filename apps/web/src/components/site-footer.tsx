@@ -1,94 +1,33 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUp, Bell, BookOpen, Layers3, LibraryBig, PenLine } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { comicWidth } from "./comics/comic-layout";
 import { BrandLink } from "./header";
-import { buttonVariants } from "./ui/button";
-import "./site-footer.css";
 
-const groups = [
-  {
-    title: "Découvrir",
-    links: [
-      { label: "Publications", to: "/decouvrir", search: { vue: undefined }, Icon: BookOpen },
-      { label: "Séries", to: "/decouvrir", search: { vue: "series" }, Icon: Layers3 },
-    ],
-  },
-  {
-    title: "Mon espace",
-    links: [
-      { label: "Mes créations", to: "/mes-creations", Icon: LibraryBig },
-      { label: "Notifications", to: "/notifications", Icon: Bell },
-    ],
-  },
+const links = [
+  { label: "Publications", to: "/decouvrir", search: { vue: undefined } },
+  { label: "Séries", to: "/decouvrir", search: { vue: "series" } },
+  { label: "Mes créations", to: "/mes-creations" },
+  { label: "Notifications", to: "/notifications" },
+  { label: "Atelier", to: "/atelier" },
 ] as const;
 
 export default function SiteFooter() {
   return (
-    <footer className="site-footer border-t bg-background text-foreground">
-      <div className="mx-auto w-full max-w-[80rem] px-4 sm:px-8 lg:px-10">
-        <div className="grid gap-6 pt-7 pb-3 sm:gap-8 sm:pt-9 sm:pb-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-center lg:gap-12">
-          <div className="site-footer-brand relative isolate overflow-hidden rounded-[1.4rem] border bg-card">
-            <div aria-hidden="true" className="site-footer-art pointer-events-none absolute inset-y-0 right-0 w-[46%] min-w-34 max-w-64">
-              <img
-                src="/comic/la-sentinelle.webp" alt="" width={534} height={542} loading="lazy" decoding="async"
-                className="absolute top-[15%] right-[37%] h-[66%] w-[57%] -rotate-10 rounded-lg border-2 border-[var(--site-ink)] bg-primary p-1 object-cover shadow-[3px_4px_0_var(--site-ink)]"
-              />
-              <img
-                src="/comic/le-messager.webp" alt="" width={534} height={542} loading="lazy" decoding="async"
-                className="absolute top-[23%] -right-2 h-[70%] w-[60%] rotate-9 rounded-lg border-2 border-[var(--site-ink)] bg-[#fff0da] p-1 object-cover shadow-[3px_4px_0_var(--site-ink)] sm:right-[6%]"
-              />
-            </div>
-            <div className="flex min-h-48 flex-col items-start justify-between gap-5 p-5 sm:min-h-52 sm:p-6">
-              <BrandLink
-                className="site-footer-wordmark max-w-32 flex-col items-start gap-2 text-[2.4rem] leading-[0.87] font-black tracking-tight whitespace-normal text-foreground uppercase italic min-[480px]:max-w-none min-[480px]:whitespace-nowrap sm:text-[3.25rem]"
-              />
-              <Link
-                to="/atelier"
-                className={cn(
-                  buttonVariants(),
-                  "h-10 gap-2 rounded-lg px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:text-sm",
-                )}
-              >
-                <PenLine className="size-4" aria-hidden="true" />
-                Ouvrir l’atelier
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-          <nav aria-label="Navigation de pied de page" className="grid min-w-0 grid-cols-2 gap-4 sm:gap-7">
-            {groups.map(({ title, links }) => (
-              <div key={title} className="min-w-0 border-t pt-3 sm:pt-4">
-                <h2 className="text-xs font-bold tracking-widest text-muted-foreground uppercase">{title}</h2>
-                <ul className="mt-2 space-y-0.5">
-                  {links.map(({ label, to, Icon, ...options }) => (
-                    <li key={label}>
-                      <Link
-                        to={to} {...options} activeOptions={{ exact: true, includeSearch: to === "/decouvrir" }}
-                        className="flex min-h-11 items-center gap-2 rounded-lg py-1 text-[13px] leading-snug font-semibold transition-colors hover:bg-muted/70 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-muted/70 aria-[current=page]:text-primary sm:gap-2.5 sm:text-sm"
-                      >
-                        <span className="grid size-7 shrink-0 place-items-center rounded-lg border bg-muted/70 text-primary sm:size-8">
-                          <Icon className="size-4" aria-hidden="true" />
-                        </span>
-                        {label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
-        </div>
-        <div className="flex justify-end pb-2">
-          <a
-            href="#haut-de-page"
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Retour en haut
-            <span className="grid size-7 place-items-center rounded-full border text-primary">
-              <ArrowUp className="size-4" aria-hidden="true" />
-            </span>
-          </a>
-        </div>
+    <footer className="border-t-[3px] border-(--site-ink) bg-(--site-ink) text-white">
+      <div className={cn(comicWidth, "grid grid-cols-[1fr_auto] items-center gap-y-5 py-8 lg:grid-cols-[auto_1fr_auto] lg:py-11")}>
+        <BrandLink className="justify-self-start" />
+        <nav aria-label="Navigation de pied de page" className="col-span-2 grid grid-cols-2 gap-x-6 text-sm font-semibold sm:flex sm:flex-wrap sm:gap-x-8 lg:col-span-1 lg:justify-center">
+          {links.map(({ label, ...props }) => (
+            <Link key={label} {...props} activeOptions={{ exact: true }} className="flex min-h-11 items-center hover:text-(--site-yellow)">{label}</Link>
+          ))}
+        </nav>
+        <a
+          href="#haut-de-page" aria-label="Retour en haut"
+          className="col-start-2 row-start-1 grid size-11 place-items-center rounded-full border-2 border-current hover:text-(--site-yellow) lg:col-start-3"
+        >
+          <ArrowUp className="size-5" aria-hidden="true" />
+        </a>
       </div>
     </footer>
   );

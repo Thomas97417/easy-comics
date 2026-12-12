@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { usePaginatedQuery } from "convex/react";
 import { BookOpen, Layers3 } from "lucide-react";
-import { comicGrid, PublicationCard, SeriesCard } from "@/components/comics/comic-cards";
+import { comicGrid, PublicationCard, SeriesCard, seriesGrid } from "@/components/comics/comic-cards";
 import { ComicEmpty, ComicLoading, ComicLoadMore, ComicPageIntro, comicWidth } from "@/components/comics/comic-layout";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +26,7 @@ function DiscoverPage() {
       <div className={cn(comicWidth, "space-y-5 pb-12")}>
         <nav aria-label="Explorer le catalogue" className="flex gap-2 border-b pt-3 sm:gap-4">
           <Link
-            to="/decouvrir" search={{ vue: undefined }} activeOptions={{ exact: true, explicitUndefined: true }}
+            to="/decouvrir" search={{ vue: undefined }} activeOptions={{ exact: true }}
             className={cn(sectionLink, onSeries ? "border-transparent text-muted-foreground" : "border-primary text-primary")}
           >
             <BookOpen className="size-4" aria-hidden="true" /> Publications
@@ -50,7 +50,9 @@ function PublicationCatalog() {
   if (!results.length) return <ComicEmpty icon={BookOpen} title="Aucune publication pour le moment" detail="Les BD de la communauté apparaîtront ici." />;
   return (
     <>
-      <div className={comicGrid}>{results.map((publication) => <PublicationCard key={publication._id} publication={publication} />)}</div>
+      <section aria-label="Publications de la communauté" className={comicGrid}>
+        {results.map((publication) => <PublicationCard key={publication._id} publication={publication} />)}
+      </section>
       <ComicLoadMore status={status} onMore={() => loadMore(12)} />
     </>
   );
@@ -62,7 +64,9 @@ function SeriesCatalog() {
   if (!results.length) return <ComicEmpty icon={Layers3} title="Aucune série pour le moment" detail="Les séries apparaissent dès la publication de leur premier chapitre." />;
   return (
     <>
-      <div className={comicGrid}>{results.map((series) => <SeriesCard key={series._id} series={series} />)}</div>
+      <section aria-label="Séries de la communauté" className={seriesGrid}>
+        {results.map((series) => <SeriesCard key={series._id} series={series} />)}
+      </section>
       <ComicLoadMore status={status} onMore={() => loadMore(12)} />
     </>
   );

@@ -1,0 +1,85 @@
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { convexTest } from "convex-test";
+import { api, internal } from "../convex/_generated/api";
+import { authComponent } from "../convex/auth";
+import schema from "../convex/schema";
+import { comicFileType } from "../comic-file";
+import { filenames } from "./manifest";
+
+const owner = { ownerId: "author", expectedName: "Thomas" };
+const paginationOpts = { cursor: null, numItems: 20 };
+const collection = internal.comics.importCollection;
+
+afterEach(() => mock.restore());
+
+async function setup() {
+  const t = convexTest(schema, {
+    "./_generated/api.js": () => import("../convex/_generated/api"),
+    "./comics/importCollection.ts": () => import("../convex/comics/importCollection"),
+    "./comicInteractions.ts": () => import("../convex/comicInteractions"),
+    "./comicNotifications.ts": () => import("../convex/comicNotifications"),
+    "./comicProjects.ts": () => import("../convex/comicProjects"),
+    "./comicPublications.ts": () => import("../convex/comicPublications"),
+    "./comicSeries.ts": () => import("../convex/comicSeries"),
+  });
+  const author = { _id: owner.ownerId, name: owner.expectedName };
+  spyOn(authComponent, "getAnyUserById").mockImplementation(async (_, id) => id === author._id ? author : null);
+  spyOn(authComponent, "safeGetAuthUser").mockImplementation(async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (identity) return { _id: identity.subject, name: identity.name };
+  });
+  const files = await t.run(async (ctx) => {
+    const ids = {};
+    for (const name of filenames) {
+      const contentType = name.endsWith(".comic") ? comicFileType : "image/webp";
+      const id = await ctx.storage.store(new Blob([name], { type: contentType }));
+      // Le stockage simulé de convex-test omet le type MIME.
+      await ctx.db.patch(id, { contentType });
+      ids[name] = id;
+    }
+    return ids;
+  });
+  return { t, files, thomas: t.withIdentity({ subject: author._id, name: author.name }) };
+}
+
+test("l’import vérifie le compte, crée les projets et ne duplique pas la collection", async () => {
+  const { t, files, thomas } = await setup();
+  await expect(t.mutation(collection.publish, { ...owner, ownerId: "unknown", files })).rejects.toThrow("compte");
+  await expect(t.mutation(collection.publish, { ...owner, files: {} })).rejects.toThrow("Fichier invalide");
+  const result = await t.mutation(collection.publish, { ...owner, files });
+  expect(result).toMatchObject({ imported: true, series: 5, publications: 14 });
+  expect(await t.mutation(collection.prepare, owner)).toEqual({ imported: true, uploads: [] });
+  expect(await t.mutation(collection.publish, { ...owner, files })).toEqual({ imported: false });
+  const projects = await thomas.query(api.comicProjects.listMine, { paginationOpts });
+  const works = await t.query(api.comicPublications.listByCreator, { creatorId: result.creatorId, paginationOpts });
+  expect(projects.page).toHaveLength(14);
+  expect(projects.page.map((p) => p.publicationId).sort()).toEqual(works.page.map((p) => p._id).sort());
+  expect((await thomas.query(api.comicSeries.listMine, { paginationOpts })).page).toHaveLength(5);
+});
+
+test("un lecteur peut aimer, commenter et recevoir le chapitre suivant d’une série importée", async () => {
+  const { t, files } = await setup();
+  const { creatorId } = await t.mutation(collection.publish, { ...owner, files });
+  const reader = t.withIdentity({ subject: "reader", name: "Camille" });
+  const { _id: seriesId } = await reader.query(api.comicSeries.get, { seriesId: "neon-rush" });
+  const { page: chapters } = await reader.query(api.comicSeries.chapters, { seriesId, paginationOpts });
+  expect(chapters.map((p) => p.series.chapter)).toEqual([1, 2]);
+  const publicationId = chapters[0]._id;
+  await reader.mutation(api.comicInteractions.likePublication, { publicationId, liked: true });
+  await reader.mutation(api.comicInteractions.comment, { publicationId, body: "Quelle panne !" });
+  await reader.mutation(api.comicInteractions.likeSeries, { seriesId, liked: true });
+  const first = await reader.query(api.comicPublications.get, { publicationId: "neon-rush-1" });
+  expect(first).toMatchObject({ _id: publicationId, likeCount: 1, commentCount: 1, viewer: { liked: true, own: false } });
+  expect(first.nextChapter._id).toBe(chapters[1]._id);
+  const comments = await reader.query(api.comicInteractions.listComments, { publicationId, paginationOpts });
+  expect(comments.page[0]).toMatchObject({ authorName: "Camille", body: "Quelle panne !" });
+  expect(await reader.query(api.comicSeries.get, { seriesId })).toMatchObject({ likeCount: 1, viewer: { liked: true } });
+
+  const next = await t.run((ctx) => ctx.db.insert("publications", {
+    creatorId, seriesId, chapter: 3, title: "La suite", description: "",
+    pages: [files["neon-rush-2.webp"]], likeCount: 0, commentCount: 0,
+  }));
+  await t.mutation(internal.comicNotifications.deliver, { publicationId: next, source: "series", cursor: null });
+  const notifications = await reader.query(api.comicNotifications.listMine, { paginationOpts });
+  expect(notifications.page.map((n) => n.publicationId)).toEqual([next]);
+});
