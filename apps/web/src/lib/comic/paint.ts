@@ -1,19 +1,23 @@
 import { paintBubble } from "./bubbles/paint";
+import { textFont } from "./fonts";
 import { getImagePlacement } from "./image-placement";
 import { decodedImage, loadImage } from "./images";
 import { flattenLayers } from "./layer-stack";
 import type { ComicPage, ImageLayer, Layer } from "./model";
-import { paintText, textFont } from "./paint-text";
+import { paintText } from "./paint-text";
 
 export function preparePage(page: ComicPage, tolerateMissing = false) {
   const resources: Promise<unknown>[] = [];
-  const fonts = new Set<string>();
+  const fonts = new Map<string, string>();
   for (const layer of flattenLayers(page.layers)) {
     if (layer.hidden) continue;
     if (layer.kind === "image") resources.push(loadImage(layer.source));
-    if (layer.kind === "text" || layer.kind === "bubble") fonts.add(textFont(layer));
+    if (layer.kind === "text" || layer.kind === "bubble") {
+      const font = textFont(layer.font, layer.fontSize);
+      fonts.set(font, (fonts.get(font) ?? "") + layer.text);
+    }
   }
-  for (const font of fonts) resources.push(document.fonts.load(font));
+  for (const [font, text] of fonts) resources.push(document.fonts.load(font, text));
   return tolerateMissing ? Promise.allSettled(resources) : Promise.all(resources);
 }
 

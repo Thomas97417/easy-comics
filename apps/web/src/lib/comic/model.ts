@@ -1,4 +1,5 @@
 import type { BubbleStyle } from "./bubbles/style";
+import type { ComicFont } from "./fonts";
 
 export type Geometry = {
   x: number;
@@ -37,11 +38,18 @@ export type PanelLayer = LayerBase & {
   radius: number;
 };
 
+export type TextStroke = {
+  enabled: boolean;
+  color: string;
+  width: number;
+};
+
 export type TextOptions = {
   text: string;
   fontSize: number;
-  font: "display" | "body" | "caption";
+  font: ComicFont;
   color: string;
+  textStroke?: TextStroke;
   align: "left" | "center" | "right";
   verticalAlign?: "top" | "center" | "bottom";
 };

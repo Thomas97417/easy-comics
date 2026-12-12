@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import "@fontsource-variable/inter";
 import "@fontsource/barlow-condensed/latin-900-italic.css";
+import "@/lib/comic/fonts.css";
 
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import {

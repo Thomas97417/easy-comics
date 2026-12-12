@@ -66,7 +66,6 @@ export function paintBubble(context: CanvasRenderingContext2D, bubble: BubbleArt
         width: body.width * (1 - 2 * margin),
         height: body.height * (1 - 2 * margin),
       },
-      !!bubble.bubbleStyle,
     );
     context.restore();
   }

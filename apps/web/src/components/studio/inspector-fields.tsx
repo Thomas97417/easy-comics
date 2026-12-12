@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ChangeEvent, KeyboardEvent } from "react";
+import type { ChangeEvent, CSSProperties, KeyboardEvent } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -132,10 +132,11 @@ export function ChoiceField<T extends string>({
 }: {
   label: string;
   value?: T;
-  options: readonly { value: T; name: string }[];
+  options: readonly { value: T; name: string; style?: CSSProperties }[];
   disabled?: boolean;
   onSelect: (value: T) => void;
 }) {
+  const selected = options.find((item) => item.value === value);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -149,13 +150,15 @@ export function ChoiceField<T extends string>({
           />
         }
       >
-        {options.find((item) => item.value === value)?.name ?? "Personnalisé"}{" "}
+        <span className="truncate" style={selected?.style}>
+          {selected?.name ?? "Personnalisé"}
+        </span>
         <ChevronDown className="size-3.5 text-muted-foreground" />
       </DropdownMenuTrigger>
       <StudioMenu align="end">
         {options.map((item) => (
           <DropdownMenuItem key={item.value} onClick={() => onSelect(item.value)}>
-            <span className="flex-1">{item.name}</span>{" "}
+            <span className="flex-1" style={item.style}>{item.name}</span>{" "}
             {item.value === value && <Check className="size-3.5 text-primary" />}
           </DropdownMenuItem>
         ))}
