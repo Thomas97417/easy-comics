@@ -121,7 +121,7 @@ export function BubbleFields({ layer, onChange }: { layer: BubbleLayer; onChange
           )}
         </div>
       </section>
-      <BubbleTailFields layer={layer} style={style} onChange={changeStyle} />
+      <BubbleTailFields layer={layer} onChange={changeStyle} />
     </>
   );
 }

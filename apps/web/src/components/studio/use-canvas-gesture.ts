@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent, RefObject } from "react";
-import { bubbleStyleOf, tailIsHorizontal } from "@/lib/comic/bubbles/style";
-import { clamp, normalizeAngle, resizeFromHandle, rotate } from "@/lib/comic/geometry";
+import { dragBubbleTail } from "@/lib/comic/bubbles/tail-edit";
+import type { BubbleTailControl } from "@/lib/comic/bubbles/tail-edit";
+import { normalizeAngle, resizeFromHandle } from "@/lib/comic/geometry";
 import type { Point, ResizeHandle } from "@/lib/comic/geometry";
 import { moveImage, resizeImageFromHandle } from "@/lib/comic/image-placement";
 import type { ImagePlacement, Layer, LayerEdit, LayerUpdate } from "@/lib/comic/model";
@@ -9,7 +10,8 @@ import { snapLayerPosition, snapLayerResize, snapSelectionMove } from "@/lib/com
 import type { GuideTargets, SmartGuide } from "@/lib/comic/smart-guides";
 
 type GestureAction =
-  | { kind: "move" | "rotate" | "bubble-tail" }
+  | { kind: "move" | "rotate" }
+  | { kind: "bubble-tail"; control: BubbleTailControl }
   | { kind: "resize"; handle: ResizeHandle }
   | { kind: "move-image"; placement: ImagePlacement }
   | { kind: "resize-image"; placement: ImagePlacement; handle: ResizeHandle };
@@ -141,15 +143,8 @@ export function useCanvasGesture(
         ),
       };
     } else if (action.kind === "bubble-tail" && layer.kind === "bubble") {
-      const style = bubbleStyleOf(layer);
-      const local = rotate(delta, -layer.rotation);
-      const horizontal = tailIsHorizontal(style.tailSide);
-      const flipped = horizontal ? layer.flipX : layer.flipY;
-      const shift = horizontal ? local.x / layer.width : local.y / layer.height;
-      if (Math.abs(shift) >= 0.005) {
-        const tailTip = clamp(Math.round(style.tailTip + (flipped ? -shift : shift) * 100), 0, 100);
-        if (tailTip !== style.tailTip) patch = { bubbleStyle: { ...style, tailTip } };
-      }
+      const bubbleStyle = dragBubbleTail(layer, action.control, delta);
+      if (bubbleStyle) patch = { bubbleStyle };
     } else if (
       layer.kind === "image" &&
       (action.kind === "move-image" || action.kind === "resize-image")

@@ -13,7 +13,10 @@ export type BubbleStyle = {
   tailPosition: number;
   tailTip: number;
   tailWidth: number;
+  // The original tail strip still determines the body bounds of saved bubbles.
   tailLength?: number;
+  // Signed distance from the body's edge, as a percentage of the perpendicular dimension.
+  tailReach?: number;
 };
 
 // Drafts created before style controls use the original silhouette and tail proportions.
@@ -37,7 +40,7 @@ export function tailIsHorizontal(side: BubbleTailSide) {
   return side === "top" || side === "bottom";
 }
 
-export function bubbleTailLength(style: BubbleStyle, depth: number) {
+export function bubbleTailInset(style: BubbleStyle, depth: number) {
   if (style.tailShape === "none") return 0;
   return style.tailLength === undefined
     ? Math.min(depth * 0.22, 26)

@@ -80,6 +80,6 @@ export function matchesBubblePreset(layer: BubbleLayer, appearance: BubbleAppear
   const { fill, border, borderColor, bubbleStyle } = appearance;
   if (layer.fill !== fill || layer.border !== border || layer.borderColor !== borderColor) return false;
   const style = bubbleStyleOf(layer);
-  return style.tailLength === bubbleStyle.tailLength &&
+  return style.tailReach === bubbleStyle.tailReach && style.tailLength === bubbleStyle.tailLength &&
     (Object.keys(bubbleStyle) as (keyof BubbleStyle)[]).every((key) => style[key] === bubbleStyle[key]);
 }
