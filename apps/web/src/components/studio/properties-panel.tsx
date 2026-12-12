@@ -58,7 +58,7 @@ export function PropertiesPanel({
           <X />
         </IconButton>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto" key={group?.id ?? layer?.id ?? page.id}>
+      <div className="studio-scroll-area min-h-0 flex-1 overflow-y-auto" key={group?.id ?? layer?.id ?? page.id}>
         {group ? (
           <div className="mx-4 flex items-center gap-2 rounded-[10px] border bg-muted/65 p-2.5">
             <Folder className="size-5 shrink-0 text-primary" aria-hidden="true" />
