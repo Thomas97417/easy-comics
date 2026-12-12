@@ -6,7 +6,7 @@ import { bubbleTailBase } from "./tail-base";
 
 export type BubbleTailControl = "base-start" | "base-end" | "tip";
 
-export function dragBubbleTail(layer: BubbleLayer, control: BubbleTailControl, delta: Point) {
+export function dragBubbleTail(layer: BubbleLayer, control: BubbleTailControl, delta: Point, snapDistance = 0) {
   const layout = bubbleLayout(layer);
   const { style, span, depth, tip, reach, transform } = layout;
   const local = rotate(delta, -layer.rotation);
@@ -26,12 +26,16 @@ export function dragBubbleTail(layer: BubbleLayer, control: BubbleTailControl, d
   }
 
   const base = bubbleTailBase(layout);
-  const left = control === "base-start"
-    ? clamp(base.left + along, base.min, base.right - base.minWidth)
-    : base.left;
-  const right = control === "base-end"
-    ? clamp(base.right + along, base.left + base.minWidth, base.max)
-    : base.right;
+  const movingStart = control === "base-start";
+  const min = movingStart ? base.min : base.left + base.minWidth;
+  const max = movingStart ? base.right - base.minWidth : base.max;
+  const corner = movingStart ? min : max;
+  const movingTowardCorner = movingStart ? along < 0 : along > 0;
+  const proposed = clamp((movingStart ? base.left : base.right) + along, min, max);
+  const snapToCorner = base.reachesCorners && movingTowardCorner && Math.abs(corner - proposed) <= snapDistance;
+  const position = snapToCorner ? corner : proposed;
+  const left = movingStart ? position : base.left;
+  const right = movingStart ? base.right : position;
   if (Math.abs(left - base.left) + Math.abs(right - base.right) < 1e-6) return;
   return {
     ...style,

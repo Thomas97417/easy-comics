@@ -9,6 +9,7 @@ export type { GuideTargets, SmartGuide } from "./candidates";
 export type { DimensionGuide } from "./dimensions";
 export type { Measurement, SpacingGuide } from "./spacing";
 export type { Axis } from "./targets";
+export { snapDistanceInPixels } from "./targets";
 export { measureSelection } from "./measure";
 export { snapLayerPosition, snapSelectionMove } from "./move";
 export { snapLayerResize } from "./resize";

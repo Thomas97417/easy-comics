@@ -29,9 +29,11 @@ export function BubbleTailHandles({ layer, scale, onPointerDown }: Props) {
   const controls: { id: BubbleTailControl; point: Point; offset: number }[] = [];
   if (anchors) {
     // Keep both handles reachable when the base is narrow at the current zoom level.
-    const gap = Math.max(0, 16 / scale - (anchors.right.x - anchors.left.x)) / 2;
-    controls.push({ id: "base-start", point: anchors.left, offset: -gap });
-    controls.push({ id: "base-end", point: anchors.right, offset: gap });
+    const gap = Math.max(0, 16 / scale - (anchors.right.x - anchors.left.x));
+    let startGap = gap / 2;
+    if (anchors.left.atCorner !== anchors.right.atCorner) startGap = anchors.left.atCorner ? 0 : gap;
+    controls.push({ id: "base-start", point: anchors.left, offset: -startGap });
+    controls.push({ id: "base-end", point: anchors.right, offset: gap - startGap });
   }
   controls.push({ id: "tip", point: tip, offset: 0 });
 

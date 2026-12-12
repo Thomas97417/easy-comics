@@ -6,7 +6,7 @@ import { normalizeAngle, resizeFromHandle } from "@/lib/comic/geometry";
 import type { Point, ResizeHandle } from "@/lib/comic/geometry";
 import { moveImage, resizeImageFromHandle } from "@/lib/comic/image-placement";
 import type { ImagePlacement, Layer, LayerEdit, LayerUpdate } from "@/lib/comic/model";
-import { snapLayerPosition, snapLayerResize, snapSelectionMove } from "@/lib/comic/smart-guides";
+import { snapDistanceInPixels, snapLayerPosition, snapLayerResize, snapSelectionMove } from "@/lib/comic/smart-guides";
 import type { GuideTargets, SmartGuide } from "@/lib/comic/smart-guides";
 
 type GestureAction =
@@ -143,7 +143,8 @@ export function useCanvasGesture(
         ),
       };
     } else if (action.kind === "bubble-tail" && layer.kind === "bubble") {
-      const bubbleStyle = dragBubbleTail(layer, action.control, delta);
+      const snapDistance = event.altKey ? 0 : snapDistanceInPixels / gesture.scale;
+      const bubbleStyle = dragBubbleTail(layer, action.control, delta, snapDistance);
       if (bubbleStyle) patch = { bubbleStyle };
     } else if (
       layer.kind === "image" &&

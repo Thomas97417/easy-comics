@@ -1,6 +1,6 @@
 import type { Point } from "../geometry";
 import type { BubbleBounds } from "./layout";
-import type { BubbleStyle } from "./style";
+import type { BubbleShape, BubbleStyle } from "./style";
 
 const turn = 2 * Math.PI;
 
@@ -10,10 +10,14 @@ export function outlineRelief({ shape, relief }: BubbleStyle) {
   return 0;
 }
 
+export function hasSquareCorners(shape: BubbleShape, radius: number) {
+  return shape === "rectangle" || (shape === "rounded" && radius === 0);
+}
+
 export function bubbleBodyOutline(box: BubbleBounds, style: BubbleStyle, radius: number) {
   const right = box.x + box.width;
   const bottom = box.y + box.height;
-  if (style.shape === "rectangle" || (style.shape === "rounded" && radius === 0)) {
+  if (hasSquareCorners(style.shape, radius)) {
     return [
       { x: right, y: bottom },
       { x: box.x, y: bottom },
