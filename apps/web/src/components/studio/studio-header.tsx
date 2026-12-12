@@ -50,13 +50,13 @@ const statuses = {
     Icon: CircleCheck,
     label: "Brouillon local",
     detail: "Enregistré sur cet appareil",
-    className: "text-[#338469]",
+    className: "text-[#338469] dark:text-emerald-400",
   },
   cloud: {
     Icon: CircleCheck,
     label: "Enregistré dans Mes créations",
     detail: "Enregistré dans Mes créations",
-    className: "text-[#338469]",
+    className: "text-[#338469] dark:text-emerald-400",
   },
   failed: {
     Icon: TriangleAlert,

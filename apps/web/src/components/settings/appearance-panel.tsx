@@ -13,7 +13,9 @@ export function AppearancePanel() {
     <SettingsPanel className="p-4 sm:p-6">
       <fieldset aria-describedby="theme-help" className="min-w-0 space-y-4">
         <legend className="sr-only">Thème de l’interface</legend>
-        <p id="theme-help" className="text-sm leading-6 text-muted-foreground">Le mode Système suit le réglage de votre appareil.</p>
+        <p id="theme-help" className="text-sm leading-6 text-muted-foreground">
+          Le thème sombre est activé par défaut. Le mode Système suit le réglage de votre appareil.
+        </p>
         <div className="grid grid-cols-3 gap-2 sm:gap-4">
           {themes.map(({ value, label, Icon }) => {
             const selected = hydrated && theme === value;

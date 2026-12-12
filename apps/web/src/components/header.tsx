@@ -10,9 +10,9 @@ import UserMenu from "./user-menu";
 
 const links = [
   { label: "Accueil", to: "/" },
+  { label: "Mes créations", to: "/mes-creations" },
   { label: "Publications", to: "/decouvrir", search: { vue: undefined } },
   { label: "Séries", to: "/decouvrir", search: { vue: "series" } },
-  { label: "Mes créations", to: "/mes-creations" },
 ] as const;
 
 function MobileNavigation() {

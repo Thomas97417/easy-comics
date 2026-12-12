@@ -3,8 +3,8 @@ import { useHydrated } from "@tanstack/react-router";
 import { useTheme } from "./theme-provider";
 
 export const themes = [
-  { value: "light", label: "Clair", Icon: Sun },
   { value: "dark", label: "Sombre", Icon: Moon },
+  { value: "light", label: "Clair", Icon: Sun },
   { value: "system", label: "Système", Icon: Monitor },
 ] as const;
 

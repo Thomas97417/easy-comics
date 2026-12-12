@@ -1,7 +1,7 @@
-import { Link } from "@tanstack/react-router";
-import { BookOpen, PencilLine } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { ArrowDown, PencilLine } from "lucide-react";
 import { comicWidth } from "@/components/comics/comic-layout";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { LandingFeatures } from "./landing-features";
 import { ReadingPicks } from "./reading-picks";
@@ -10,6 +10,8 @@ import "./landing.css";
 const heroButton = "h-12 gap-2 rounded-md px-4 text-sm font-semibold max-[360px]:px-3 max-[360px]:text-[13px] lg:h-[3.25rem] lg:gap-2.5 lg:px-6 lg:text-[15px]";
 
 export function LandingPage() {
+  const navigate = useNavigate();
+
   return (
     <main>
       <section className="landing-hero print-panel" aria-labelledby="landing-title">
@@ -17,21 +19,24 @@ export function LandingPage() {
           <div className="hero-copy">
             <p className="hero-kicker">BD <span>/</span> Manga <span>/</span> Comics</p>
             <h1 id="landing-title" className="hero-title comic-type print-title">
-              Vos histoires,<br />
+              Créez vos BD,<br />
               case par case<span className="text-brand">.</span>
             </h1>
             <p className="hero-description">
-              Créez vos planches dans l’atelier en ligne, partagez vos histoires et découvrez celles de la communauté.
+              Importez vos dessins, ajoutez des bulles et exportez vos planches en PDF, même sans compte.
             </p>
             <div className="mt-6 flex flex-wrap gap-3 lg:mt-8 lg:gap-4">
-              <Link to="/atelier" className={cn(buttonVariants({ variant: "brand" }), heroButton)}>
+              <Button
+                type="button" variant="brand" className={heroButton}
+                onClick={() => void navigate({ to: "/atelier", search: { brouillon: crypto.randomUUID() } })}
+              >
                 <PencilLine aria-hidden="true" className="size-[1.2em]" />
                 Créer ma BD
-              </Link>
-              <Link to="/decouvrir" className={cn(buttonVariants({ variant: "outline" }), heroButton, "border-foreground dark:border-foreground")}>
-                <BookOpen aria-hidden="true" className="size-[1.2em]" />
-                Lire des BD
-              </Link>
+              </Button>
+              <a href="#fonctionnalites" className={cn(buttonVariants({ variant: "outline" }), heroButton, "border-foreground dark:border-foreground")}>
+                Faire un essai
+                <ArrowDown aria-hidden="true" className="size-[1.2em]" />
+              </a>
             </div>
           </div>
         </div>
@@ -45,8 +50,8 @@ export function LandingPage() {
           </svg>
         </div>
       </section>
-      <ReadingPicks />
       <LandingFeatures />
+      <ReadingPicks />
     </main>
   );
 }

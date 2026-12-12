@@ -23,7 +23,7 @@ export function PagePreview({ pages, startPageId }: { pages: ComicPage[]; startP
   const page = pages[index];
   return (
     <>
-      <div className="flex min-h-0 items-center justify-center bg-muted p-3 sm:p-5">
+      <div className="flex min-h-0 items-center justify-center bg-surround p-3 sm:p-5">
         <ComicSurface
           page={page}
           label={`Aperçu · ${page.name}`}

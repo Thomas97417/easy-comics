@@ -4,6 +4,7 @@ import { ComicStudio } from "@/components/studio/comic-studio";
 import { SavedComicStudio } from "@/components/studio/saved-comic-studio";
 import { newPage } from "@/lib/comic/model";
 import { sampleComic } from "@/lib/comic/sample";
+import { draftStorageKey } from "@/lib/comic/storage";
 
 export const Route = createFileRoute("/atelier")({
   validateSearch: (search: Record<string, unknown>): {
@@ -41,5 +42,5 @@ function NewDraft({ draftKey, example }: { draftKey: string; example?: boolean }
     comic: example ? sampleComic : { title: "Sans titre", pages: [newPage("Page 1")] },
     draftKey,
   }));
-  return <ComicStudio initialDraft={draft} storageKey={`draft:${draftKey}`} />;
+  return <ComicStudio initialDraft={draft} storageKey={draftStorageKey(draftKey)} />;
 }

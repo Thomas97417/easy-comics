@@ -1,41 +1,91 @@
+import { useNavigate } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
-import { Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { comicWidth } from "@/components/comics/comic-layout";
-import { buttonVariants } from "@/components/ui/button";
+import { BubblePreview } from "@/components/studio/bubbles/bubble-preview";
+import { ComicSurface } from "@/components/studio/comic-surface";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { bubblePresets } from "@/lib/comic/bubbles/presets";
+import { customizeSample, sampleDialogue } from "@/lib/comic/sample";
+import { draftStorageKey, writeDraft } from "@/lib/comic/storage";
 import { cn } from "@/lib/utils";
+import { StudioGuide } from "./studio-guide";
 
-const steps = [
-  {
-    title: "Importez vos images",
-    description: "Ouvrez l’atelier sans compte. Dans le menu du projet, choisissez « Nouveau projet », puis glissez vos dessins ou vos photos sur la page.",
-  },
-  {
-    title: "Composez vos planches",
-    description: "Cadrez vos images, organisez vos cases et ajoutez des bulles. Votre brouillon s’enregistre automatiquement sur cet appareil.",
-  },
-  {
-    title: "Publiez votre histoire",
-    description: "Exportez votre BD en image ou en PDF. Pour la partager ici, connectez-vous, enregistrez le projet et cliquez sur « Publier » dans Mes créations.",
-  },
-];
+const presets = bubblePresets.filter(({ id }) => ["dialogue", "thought", "shout", "radio"].includes(id));
+const maxLength = 36;
 
 export function LandingFeatures() {
+  const navigate = useNavigate();
+  const [dialogue, setDialogue] = useState(sampleDialogue.text);
+  const [preset, setPreset] = useState(presets[0]);
+  const [opening, setOpening] = useState(false);
+  const { comic, preview } = useMemo(() => customizeSample(dialogue, preset.appearance), [dialogue, preset]);
+
+  async function openInStudio() {
+    setOpening(true);
+    try {
+      const draftKey = crypto.randomUUID();
+      await writeDraft(draftStorageKey(draftKey), { comic, draftKey });
+      await navigate({ to: "/atelier", search: { brouillon: draftKey, exemple: true } });
+    } catch {
+      toast.error("Impossible d’ouvrir ce brouillon. Vérifiez le stockage de votre navigateur et réessayez.");
+    } finally {
+      setOpening(false);
+    }
+  }
+
   return (
-    <section id="fonctionnalites" aria-labelledby="features-title" className="border-t bg-muted/50">
-      <div className={cn(comicWidth, "grid gap-y-7 py-10 md:grid-cols-[1fr_auto] md:items-center md:gap-y-10 md:py-16")}>
-        <h2 id="features-title" className="comic-type section-title text-3xl sm:text-[2.4rem]">Comment ça marche&nbsp;?</h2>
-        <ol className="grid gap-7 md:col-span-2 md:grid-cols-3 md:gap-10">
-          {steps.map(({ title, description }, index) => (
-            <li key={title} className="border-t border-foreground/30 pt-5">
-              <span aria-hidden="true" className="comic-type text-4xl text-brand sm:text-5xl">0{index + 1}</span>
-              <h3 className="mt-3 text-lg font-bold tracking-tight sm:text-xl">{title}</h3>
-              <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">{description}</p>
-            </li>
-          ))}
-        </ol>
-        <Link to="/atelier" className={cn(buttonVariants({ variant: "secondary" }), "h-11 w-fit gap-3 rounded-md px-5 text-sm font-semibold md:col-start-2 md:row-start-1")}>
-          Ouvrir l’atelier <ArrowUpRight className="size-[18px]" aria-hidden="true" />
-        </Link>
+    <section id="fonctionnalites" aria-labelledby="features-title" className="border-b bg-muted/40">
+      <div className={cn(comicWidth, "py-8 sm:py-11")}>
+        <div className="mb-4 flex items-center justify-between gap-3 sm:mb-6">
+          <h2 id="features-title" className="comic-type section-title text-[clamp(1.6rem,6.8vw,2.4rem)]">
+            Essayez l’atelier
+          </h2>
+          <StudioGuide />
+        </div>
+        <div className="grid items-center gap-6 md:grid-cols-[1.4fr_1fr] lg:gap-12 xl:gap-16">
+          <ComicSurface
+            page={preview} label={`Extrait de ${comic.title} · ${preset.name} « ${dialogue} »`}
+            className="block h-auto w-full rounded-md shadow-[4px_5px_0_#000]"
+          />
+          <div className="grid gap-5 lg:gap-6">
+            <div className="grid gap-2.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="sample-dialogue" className="text-sm font-semibold">Votre réplique</Label>
+                <span aria-hidden="true" className="text-xs text-muted-foreground tabular-nums">{dialogue.length} / {maxLength}</span>
+              </div>
+              <Input
+                id="sample-dialogue" type="text" autoComplete="off" maxLength={maxLength} placeholder="Écrivez votre réplique…"
+                value={dialogue} onChange={(event) => setDialogue(event.target.value)} disabled={opening}
+                className="h-12 rounded-md bg-background px-3.5 text-base md:text-base"
+              />
+            </div>
+            <fieldset disabled={opening}>
+              <legend className="mb-2.5 text-sm font-semibold">Style de bulle</legend>
+              <div className="grid grid-cols-4 gap-2">
+                {presets.map((option) => (
+                  <Button
+                    key={option.id} variant="outline" type="button" aria-pressed={preset.id === option.id}
+                    onClick={() => setPreset(option)}
+                    className="h-[4.5rem] min-w-0 flex-col gap-1 rounded-md px-0 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground dark:aria-pressed:border-primary"
+                  >
+                    <BubblePreview appearance={option.appearance} className="h-7 w-14" />
+                    {option.name}
+                  </Button>
+                ))}
+              </div>
+            </fieldset>
+            <Button
+              type="button" variant="secondary" disabled={opening} onClick={openInStudio}
+              className="h-12 gap-3 rounded-md px-5 text-sm font-semibold sm:w-fit"
+            >
+              Continuer dans l’atelier <ArrowUpRight className="size-[18px]" aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
       </div>
     </section>
   );

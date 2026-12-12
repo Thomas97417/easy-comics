@@ -6,11 +6,11 @@ import { BrandLink } from "./brand-link";
 import { comicWidth } from "./comics/comic-layout";
 
 const links = [
+  { label: "Atelier", to: "/atelier" },
+  { label: "Mes créations", to: "/mes-creations" },
   { label: "Publications", to: "/decouvrir", search: { vue: undefined } },
   { label: "Séries", to: "/decouvrir", search: { vue: "series" } },
-  { label: "Mes créations", to: "/mes-creations" },
   { label: "Notifications", to: "/notifications" },
-  { label: "Atelier", to: "/atelier" },
 ] as const;
 
 export default function SiteFooter() {

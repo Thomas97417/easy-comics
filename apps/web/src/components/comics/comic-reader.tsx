@@ -68,7 +68,7 @@ export function ComicReader({ title, pages, actions }: ReaderProps) {
           )}
         </div>
         <div className="overflow-hidden rounded-md border">
-          <div className="grid min-h-56 place-items-center bg-muted sm:p-5 [&>img]:max-h-[82svh]">{art}</div>
+          <div className="grid min-h-56 place-items-center bg-surround sm:p-5 [&>img]:max-h-[82svh]">{art}</div>
           {navigation}
         </div>
         <DialogContent className="h-dvh max-w-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 border-none p-0 ring-0 sm:max-w-full [&>[data-slot=dialog-close]]:size-9">
@@ -76,7 +76,7 @@ export function ComicReader({ title, pages, actions }: ReaderProps) {
           <div
             key={index}
             tabIndex={0} role="region" aria-label="Planche agrandie"
-            className="grid min-h-0 place-items-center overflow-y-auto overscroll-contain bg-muted sm:py-5 [&>img]:w-full [&>img]:max-w-5xl"
+            className="grid min-h-0 place-items-center overflow-y-auto overscroll-contain bg-surround sm:py-5 [&>img]:w-full [&>img]:max-w-5xl"
           >
             {art}
           </div>
