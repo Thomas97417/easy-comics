@@ -9,14 +9,14 @@ import { AuthForm, AuthIntro, AuthSubmit, authTextLink } from "./auth-card-conte
 import { AuthField } from "./auth-field";
 import { AuthProviders } from "./auth-providers";
 
-export function SignInForm() {
+export function SignInForm({ returnTo }: { returnTo?: string }) {
   const navigate = useNavigate();
   const form = useForm({
     defaultValues: { email: "", password: "" },
     onSubmit: async ({ value }) => {
       await authClient.signIn.email(value, {
         onSuccess: () => {
-          void navigate({ to: "/" });
+          void navigate({ href: returnTo ?? "/", reloadDocument: true });
           toast.success("Vous êtes connecté.");
         },
         onError: ({ error }) => {
@@ -84,10 +84,10 @@ export function SignInForm() {
         </form.Subscribe>
       </AuthForm>
 
-      <AuthProviders />
+      <AuthProviders returnTo={returnTo} />
 
       <div className="flex flex-wrap justify-between gap-x-4 gap-y-2 border-t pt-4 text-sm">
-        <Link to="/sign-up" className={authTextLink}>Créer un compte</Link>
+        <Link to="/sign-up" search={{ retour: returnTo }} className={authTextLink}>Créer un compte</Link>
         <Link to="/verify-email" className={authTextLink}>Vérifier mon adresse e-mail</Link>
       </div>
     </div>

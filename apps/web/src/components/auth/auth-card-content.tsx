@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useHydrated } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -23,9 +23,10 @@ export function AuthIntro({ Icon, title, description }: { Icon: LucideIcon; titl
 }
 
 export function AuthForm({ onSubmit, children }: { onSubmit: () => Promise<void>; children: ReactNode }) {
+  const hydrated = useHydrated();
   return (
     <form
-      className="space-y-4"
+      method="post"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -33,7 +34,9 @@ export function AuthForm({ onSubmit, children }: { onSubmit: () => Promise<void>
         void onSubmit();
       }}
     >
-      {children}
+      <fieldset disabled={!hydrated} className="min-w-0 space-y-4">
+        {children}
+      </fieldset>
     </form>
   );
 }

@@ -1,17 +1,45 @@
 import { createFileRoute } from "@tanstack/react-router";
-import "@fontsource/barlow-condensed/latin-900-italic.css";
+import { useState } from "react";
 import { ComicStudio } from "@/components/studio/comic-studio";
+import { SavedComicStudio } from "@/components/studio/saved-comic-studio";
+import { newPage } from "@/lib/comic/model";
+import { sampleComic } from "@/lib/comic/sample";
 
 export const Route = createFileRoute("/atelier")({
+  validateSearch: (search: Record<string, unknown>): {
+    projet?: string;
+    brouillon?: string;
+    exemple?: boolean;
+  } => ({
+    projet: typeof search.projet === "string" && search.projet.length <= 64 ? search.projet : undefined,
+    brouillon: typeof search.brouillon === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(search.brouillon)
+      ? search.brouillon : undefined,
+    exemple: search.exemple === true ? true : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Atelier — Easy Comics" },
       {
         name: "description",
         content:
-          "Composez vos planches de BD à partir de vos images et exportez-les en PNG, JPEG ou PDF.",
+          "Composez vos planches de BD, enregistrez vos créations et préparez leur publication.",
       },
     ],
   }),
-  component: ComicStudio,
+  component: Atelier,
 });
+
+function Atelier() {
+  const { projet, brouillon, exemple } = Route.useSearch();
+  if (projet) return <SavedComicStudio key={projet} projectId={projet} />;
+  if (brouillon) return <NewDraft key={brouillon} draftKey={brouillon} example={exemple} />;
+  return <ComicStudio />;
+}
+
+function NewDraft({ draftKey, example }: { draftKey: string; example?: boolean }) {
+  const [draft] = useState(() => ({
+    comic: example ? sampleComic : { title: "Sans titre", pages: [newPage("Page 1")] },
+    draftKey,
+  }));
+  return <ComicStudio initialDraft={draft} storageKey={`draft:${draftKey}`} />;
+}

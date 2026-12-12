@@ -1,4 +1,73 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-export default defineSchema({});
+export default defineSchema({
+  comicProjects: defineTable({
+    ownerId: v.string(),
+    draftKey: v.string(),
+    title: v.string(),
+    pageCount: v.number(),
+    original: v.id("_storage"),
+    revision: v.number(),
+    updatedAt: v.number(),
+    publicationId: v.optional(v.id("publications")),
+  })
+    .index("by_owner_and_draft", ["ownerId", "draftKey"])
+    .index("by_owner_and_update", ["ownerId", "updatedAt"]),
+  creators: defineTable({
+    userId: v.string(),
+    name: v.string(),
+  }).index("by_user", ["userId"]),
+  series: defineTable({
+    ownerId: v.string(),
+    title: v.string(),
+    description: v.string(),
+    chapterCount: v.number(),
+    likeCount: v.number(),
+    cover: v.optional(v.id("_storage")),
+    creatorId: v.optional(v.id("creators")),
+    lastPublishedAt: v.optional(v.number()),
+  })
+    .index("by_owner", ["ownerId"])
+    .index("by_last_publication", ["lastPublishedAt"]),
+  publications: defineTable({
+    creatorId: v.id("creators"),
+    title: v.string(),
+    description: v.string(),
+    seriesId: v.optional(v.id("series")),
+    chapter: v.optional(v.number()),
+    pages: v.array(v.id("_storage")),
+    likeCount: v.number(),
+    commentCount: v.number(),
+  })
+    .index("by_creator", ["creatorId"])
+    .index("by_series_and_chapter", ["seriesId", "chapter"]),
+  publicationLikes: defineTable({
+    publicationId: v.id("publications"),
+    userId: v.string(),
+  }).index("by_publication_and_user", ["publicationId", "userId"]),
+  seriesLikes: defineTable({
+    seriesId: v.id("series"),
+    userId: v.string(),
+  }).index("by_series_and_user", ["seriesId", "userId"])
+    .index("by_series", ["seriesId"]),
+  creatorFollows: defineTable({
+    creatorId: v.id("creators"),
+    userId: v.string(),
+  }).index("by_creator_and_user", ["creatorId", "userId"])
+    .index("by_creator", ["creatorId"]),
+  comments: defineTable({
+    publicationId: v.id("publications"),
+    authorName: v.string(),
+    body: v.string(),
+  }).index("by_publication", ["publicationId"]),
+  comicNotifications: defineTable({
+    recipientId: v.string(),
+    publicationId: v.id("publications"),
+    publishedAt: v.number(),
+    read: v.boolean(),
+  })
+    .index("by_recipient_and_publication", ["recipientId", "publicationId"])
+    .index("by_recipient_and_date", ["recipientId", "publishedAt"])
+    .index("by_recipient_and_read", ["recipientId", "read"]),
+});

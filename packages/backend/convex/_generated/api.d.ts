@@ -9,6 +9,14 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as comicInteractions from "../comicInteractions.js";
+import type * as comicNotifications from "../comicNotifications.js";
+import type * as comicProjects from "../comicProjects.js";
+import type * as comicPublications from "../comicPublications.js";
+import type * as comicSeries from "../comicSeries.js";
+import type * as comics_httpFiles from "../comics/httpFiles.js";
+import type * as comics_publishing from "../comics/publishing.js";
+import type * as comics_shared from "../comics/shared.js";
 import type * as env from "../env.js";
 import type * as healthCheck from "../healthCheck.js";
 import type * as http from "../http.js";
@@ -24,6 +32,14 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  comicInteractions: typeof comicInteractions;
+  comicNotifications: typeof comicNotifications;
+  comicProjects: typeof comicProjects;
+  comicPublications: typeof comicPublications;
+  comicSeries: typeof comicSeries;
+  "comics/httpFiles": typeof comics_httpFiles;
+  "comics/publishing": typeof comics_publishing;
+  "comics/shared": typeof comics_shared;
   env: typeof env;
   healthCheck: typeof healthCheck;
   http: typeof http;

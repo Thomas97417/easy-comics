@@ -10,9 +10,15 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as MesCreationsRouteImport } from './routes/mes-creations'
+import { Route as DecouvrirRouteImport } from './routes/decouvrir'
 import { Route as AtelierRouteImport } from './routes/atelier'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SeriesSeriesIdRouteImport } from './routes/series.$seriesId'
+import { Route as PublicationsPublicationIdRouteImport } from './routes/publications.$publicationId'
+import { Route as CreateursCreatorIdRouteImport } from './routes/createurs.$creatorId'
 import { Route as AuthVerifyEmailRouteImport } from './routes/_auth/verify-email'
 import { Route as AuthSignUpRouteImport } from './routes/_auth/sign-up'
 import { Route as AuthSignInRouteImport } from './routes/_auth/sign-in'
@@ -23,6 +29,21 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MesCreationsRoute = MesCreationsRouteImport.update({
+  id: '/mes-creations',
+  path: '/mes-creations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DecouvrirRoute = DecouvrirRouteImport.update({
+  id: '/decouvrir',
+  path: '/decouvrir',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AtelierRoute = AtelierRouteImport.update({
@@ -37,6 +58,22 @@ const AuthRoute = AuthRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SeriesSeriesIdRoute = SeriesSeriesIdRouteImport.update({
+  id: '/series/$seriesId',
+  path: '/series/$seriesId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PublicationsPublicationIdRoute =
+  PublicationsPublicationIdRouteImport.update({
+    id: '/publications/$publicationId',
+    path: '/publications/$publicationId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CreateursCreatorIdRoute = CreateursCreatorIdRouteImport.update({
+  id: '/createurs/$creatorId',
+  path: '/createurs/$creatorId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
@@ -73,23 +110,35 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/atelier': typeof AtelierRoute
+  '/decouvrir': typeof DecouvrirRoute
+  '/mes-creations': typeof MesCreationsRoute
+  '/notifications': typeof NotificationsRoute
   '/settings': typeof SettingsRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/reset-password': typeof AuthResetPasswordRoute
   '/sign-in': typeof AuthSignInRoute
   '/sign-up': typeof AuthSignUpRoute
   '/verify-email': typeof AuthVerifyEmailRoute
+  '/createurs/$creatorId': typeof CreateursCreatorIdRoute
+  '/publications/$publicationId': typeof PublicationsPublicationIdRoute
+  '/series/$seriesId': typeof SeriesSeriesIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/atelier': typeof AtelierRoute
+  '/decouvrir': typeof DecouvrirRoute
+  '/mes-creations': typeof MesCreationsRoute
+  '/notifications': typeof NotificationsRoute
   '/settings': typeof SettingsRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/reset-password': typeof AuthResetPasswordRoute
   '/sign-in': typeof AuthSignInRoute
   '/sign-up': typeof AuthSignUpRoute
   '/verify-email': typeof AuthVerifyEmailRoute
+  '/createurs/$creatorId': typeof CreateursCreatorIdRoute
+  '/publications/$publicationId': typeof PublicationsPublicationIdRoute
+  '/series/$seriesId': typeof SeriesSeriesIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
@@ -97,12 +146,18 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_auth': typeof AuthRouteWithChildren
   '/atelier': typeof AtelierRoute
+  '/decouvrir': typeof DecouvrirRoute
+  '/mes-creations': typeof MesCreationsRoute
+  '/notifications': typeof NotificationsRoute
   '/settings': typeof SettingsRoute
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute
   '/_auth/reset-password': typeof AuthResetPasswordRoute
   '/_auth/sign-in': typeof AuthSignInRoute
   '/_auth/sign-up': typeof AuthSignUpRoute
   '/_auth/verify-email': typeof AuthVerifyEmailRoute
+  '/createurs/$creatorId': typeof CreateursCreatorIdRoute
+  '/publications/$publicationId': typeof PublicationsPublicationIdRoute
+  '/series/$seriesId': typeof SeriesSeriesIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
@@ -110,35 +165,53 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/atelier'
+    | '/decouvrir'
+    | '/mes-creations'
+    | '/notifications'
     | '/settings'
     | '/forgot-password'
     | '/reset-password'
     | '/sign-in'
     | '/sign-up'
     | '/verify-email'
+    | '/createurs/$creatorId'
+    | '/publications/$publicationId'
+    | '/series/$seriesId'
     | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/atelier'
+    | '/decouvrir'
+    | '/mes-creations'
+    | '/notifications'
     | '/settings'
     | '/forgot-password'
     | '/reset-password'
     | '/sign-in'
     | '/sign-up'
     | '/verify-email'
+    | '/createurs/$creatorId'
+    | '/publications/$publicationId'
+    | '/series/$seriesId'
     | '/api/auth/$'
   id:
     | '__root__'
     | '/'
     | '/_auth'
     | '/atelier'
+    | '/decouvrir'
+    | '/mes-creations'
+    | '/notifications'
     | '/settings'
     | '/_auth/forgot-password'
     | '/_auth/reset-password'
     | '/_auth/sign-in'
     | '/_auth/sign-up'
     | '/_auth/verify-email'
+    | '/createurs/$creatorId'
+    | '/publications/$publicationId'
+    | '/series/$seriesId'
     | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
@@ -146,7 +219,13 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRouteWithChildren
   AtelierRoute: typeof AtelierRoute
+  DecouvrirRoute: typeof DecouvrirRoute
+  MesCreationsRoute: typeof MesCreationsRoute
+  NotificationsRoute: typeof NotificationsRoute
   SettingsRoute: typeof SettingsRoute
+  CreateursCreatorIdRoute: typeof CreateursCreatorIdRoute
+  PublicationsPublicationIdRoute: typeof PublicationsPublicationIdRoute
+  SeriesSeriesIdRoute: typeof SeriesSeriesIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -157,6 +236,27 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mes-creations': {
+      id: '/mes-creations'
+      path: '/mes-creations'
+      fullPath: '/mes-creations'
+      preLoaderRoute: typeof MesCreationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/decouvrir': {
+      id: '/decouvrir'
+      path: '/decouvrir'
+      fullPath: '/decouvrir'
+      preLoaderRoute: typeof DecouvrirRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/atelier': {
@@ -178,6 +278,27 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/series/$seriesId': {
+      id: '/series/$seriesId'
+      path: '/series/$seriesId'
+      fullPath: '/series/$seriesId'
+      preLoaderRoute: typeof SeriesSeriesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/publications/$publicationId': {
+      id: '/publications/$publicationId'
+      path: '/publications/$publicationId'
+      fullPath: '/publications/$publicationId'
+      preLoaderRoute: typeof PublicationsPublicationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/createurs/$creatorId': {
+      id: '/createurs/$creatorId'
+      path: '/createurs/$creatorId'
+      fullPath: '/createurs/$creatorId'
+      preLoaderRoute: typeof CreateursCreatorIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_auth/verify-email': {
@@ -247,7 +368,13 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRouteWithChildren,
   AtelierRoute: AtelierRoute,
+  DecouvrirRoute: DecouvrirRoute,
+  MesCreationsRoute: MesCreationsRoute,
+  NotificationsRoute: NotificationsRoute,
   SettingsRoute: SettingsRoute,
+  CreateursCreatorIdRoute: CreateursCreatorIdRoute,
+  PublicationsPublicationIdRoute: PublicationsPublicationIdRoute,
+  SeriesSeriesIdRoute: SeriesSeriesIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

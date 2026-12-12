@@ -3,11 +3,16 @@ import { paintPage, preparePage } from "./paint";
 
 export type ExportFormat = "png" | "jpg" | "pdf";
 
-async function pageImage(page: ComicPage, type: "image/png" | "image/jpeg") {
+export async function pageImage(
+  page: ComicPage,
+  type: "image/png" | "image/jpeg",
+  options?: { maxSide: number; quality: number },
+) {
   await preparePage(page);
   const canvas = document.createElement("canvas");
-  canvas.width = page.width;
-  canvas.height = page.height;
+  const scale = options ? Math.min(1, options.maxSide / Math.max(page.width, page.height)) : 1;
+  canvas.width = Math.max(1, Math.round(page.width * scale));
+  canvas.height = Math.max(1, Math.round(page.height * scale));
   if (!paintPage(canvas, page)) throw new Error("Canevas indisponible");
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
@@ -16,7 +21,7 @@ async function pageImage(page: ComicPage, type: "image/png" | "image/jpeg") {
         else reject(new Error("Format d’image indisponible"));
       },
       type,
-      0.96,
+      options?.quality ?? 0.96,
     );
   });
 }

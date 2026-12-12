@@ -1,0 +1,80 @@
+import { paginationOptsValidator } from "convex/server";
+import { v } from "convex/values";
+import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
+import { mutation, query } from "./_generated/server";
+import { authComponent } from "./auth";
+import { comicText, creatorRelationship, publicationCard, requireComicUser, seriesCard, seriesLike } from "./comics/shared";
+
+export const create = mutation({
+  args: { title: v.string(), description: v.string() },
+  handler: async (ctx, { title, description }) => {
+    const user = await requireComicUser(ctx);
+    const entry = {
+      title: comicText(title, maxComicTitleLength, "Le titre", true),
+      description: comicText(description, maxSynopsisLength, "Le résumé"),
+    };
+    const id = await ctx.db.insert("series", {
+      ...entry,
+      ownerId: user._id,
+      chapterCount: 0,
+      likeCount: 0,
+    });
+    return { _id: id, ...entry, chapterCount: 0 };
+  },
+});
+
+export const listMine = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    if (!user) return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db.query("series")
+      .withIndex("by_owner", (q) => q.eq("ownerId", user._id))
+      .order("desc")
+      .paginate(paginationOpts);
+    return {
+      ...result,
+      page: result.page.map(({ _id, title, description, chapterCount }) => ({ _id, title, description, chapterCount })),
+    };
+  },
+});
+
+export const list = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const result = await ctx.db.query("series")
+      .withIndex("by_last_publication", (q) => q.gt("lastPublishedAt", undefined))
+      .order("desc")
+      .paginate(paginationOpts);
+    return { ...result, page: await Promise.all(result.page.map((entry) => seriesCard(ctx, entry))) };
+  },
+});
+
+export const get = query({
+  args: { seriesId: v.string() },
+  handler: async (ctx, { seriesId }) => {
+    const id = ctx.db.normalizeId("series", seriesId);
+    const entry = id && await ctx.db.get(id);
+    if (!entry || !entry.creatorId) return null;
+    const viewer = await authComponent.safeGetAuthUser(ctx);
+    const [card, like, follow] = await Promise.all([
+      seriesCard(ctx, entry),
+      viewer ? seriesLike(ctx, entry._id, viewer._id) : null,
+      viewer ? creatorRelationship(ctx, entry.creatorId, viewer._id) : null,
+    ]);
+    return {
+      ...card,
+      viewer: viewer ? { liked: !!like, following: !!follow, own: viewer._id === entry.ownerId } : null,
+    };
+  },
+});
+
+export const chapters = query({
+  args: { seriesId: v.id("series"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { seriesId, paginationOpts }) => {
+    const result = await ctx.db.query("publications")
+      .withIndex("by_series_and_chapter", (q) => q.eq("seriesId", seriesId))
+      .paginate(paginationOpts);
+    return { ...result, page: await Promise.all(result.page.map((entry) => publicationCard(ctx, entry))) };
+  },
+});

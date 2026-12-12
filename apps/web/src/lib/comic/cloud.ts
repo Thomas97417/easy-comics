@@ -1,0 +1,78 @@
+import type { api } from "@my-better-t-app/backend/convex/_generated/api";
+import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
+import { maxComicFileSize, maxPublicationPageSize } from "@my-better-t-app/backend/comic-file";
+import { env } from "@my-better-t-app/env/web";
+import type { FunctionReturnType } from "convex/server";
+import { ConvexError } from "convex/values";
+import { authClient } from "@/lib/auth-client";
+import type { Comic } from "./model";
+import { decodeComicFile, encodeComicFile } from "./project-file";
+
+export type SavedProject = NonNullable<FunctionReturnType<typeof api.comicProjects.getMine>>;
+
+export class ComicRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+export function comicActionMessage(error: unknown, fallback: string) {
+  return error instanceof ConvexError && typeof error.data === "string" ? error.data : fallback;
+}
+
+async function request(path: string, params: Record<string, string>, options: RequestInit = {}) {
+  const { data } = await authClient.convex.token({ fetchOptions: { throw: false } });
+  if (!data?.token) throw new ComicRequestError("Connectez-vous pour continuer.", 401);
+  const url = new URL(path, env.VITE_CONVEX_SITE_URL);
+  url.search = new URLSearchParams(params).toString();
+  const response = await fetch(url, {
+    ...options,
+    headers: { Authorization: `Bearer ${data.token}` },
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => undefined);
+    throw new ComicRequestError(result?.error ?? "Le serveur n’a pas pu traiter ce projet. Réessayez.", response.status);
+  }
+  return response;
+}
+
+export async function saveComicDraft(comic: Comic, draftKey: string, revision: number): Promise<SavedProject> {
+  const response = await request("/comics/draft", { draftKey, revision: String(revision) }, {
+    method: "POST",
+    body: encodeComicFile(comic),
+  });
+  return response.json();
+}
+
+export async function loadComicDraft(project: Pick<SavedProject, "_id" | "revision">, signal?: AbortSignal) {
+  const response = await request("/comics/draft", {
+    projectId: project._id, revision: String(project.revision),
+  }, { signal });
+  return decodeComicFile(await response.blob());
+}
+
+export async function publishSavedComic(
+  project: SavedProject,
+  options: { seriesId?: Id<"series">; description: string },
+  onProgress: (completed: number) => void,
+): Promise<{ publicationId: Id<"publications"> }> {
+  const comic = await loadComicDraft(project);
+  const { pageImage } = await import("./export");
+  const form = new FormData();
+  form.set("description", options.description);
+  if (options.seriesId) form.set("seriesId", options.seriesId);
+  let size = 0;
+  for (const [index, page] of comic.pages.entries()) {
+    const image = await pageImage(page, "image/jpeg", { maxSide: 2400, quality: 0.92 });
+    size += image.size;
+    if (image.size > maxPublicationPageSize || size > maxComicFileSize) {
+      throw new Error("Les planches sont trop volumineuses pour être publiées.");
+    }
+    form.append("page", image, `page-${index + 1}.jpg`);
+    onProgress(index + 1);
+  }
+  const response = await request("/comics/publication", {
+    projectId: project._id, revision: String(project.revision),
+  }, { method: "POST", body: form });
+  return response.json();
+}

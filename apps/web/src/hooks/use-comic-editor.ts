@@ -11,14 +11,14 @@ import type { MoveTarget } from "@/lib/comic/order";
 import { pageMargin } from "@/lib/comic/page-margins";
 import { sampleComic, sampleLayerId } from "@/lib/comic/sample";
 import { useComicLayers } from "./use-comic-layers";
-import { useComicProject } from "./use-comic-project";
+import { useComicProject, type ComicProjectOptions } from "./use-comic-project";
 
 export type ImageImportTarget = { layerId?: string; point?: { x: number; y: number } };
 
-export function useComicEditor() {
-  const project = useComicProject();
+export function useComicEditor(options?: ComicProjectOptions) {
+  const project = useComicProject(options);
   const { comic, change } = project;
-  const [pageId, setPageId] = useState(sampleComic.pages[0].id);
+  const [pageId, setPageId] = useState(comic.pages[0].id);
   const page = comic.pages.find((item) => item.id === pageId) ?? comic.pages[0];
   const layers = useComicLayers(page, changePage);
 
@@ -157,11 +157,11 @@ export function useComicEditor() {
       change((current) => (title === current.title ? current : { ...current, title })),
     newComic: () => {
       const first = newPage("Page 1");
-      change(() => ({ title: "Sans titre", pages: [first] }));
+      project.replace({ title: "Sans titre", pages: [first] });
       selectPage(first.id);
     },
     openSample: () => {
-      change(() => sampleComic);
+      project.replace(sampleComic);
       setPageId(sampleComic.pages[0].id);
       layers.selectLayer(sampleLayerId, sampleComic.pages[0].id);
     },
