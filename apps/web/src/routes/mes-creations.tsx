@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useConvexAuth, useQuery } from "convex/react";
 import { ArrowDown, Plus } from "lucide-react";
-import { comicWidth } from "@/components/comics/comic-layout";
+import { ComicCollectionPage, comicHeadline } from "@/components/comics/comic-layout";
 import { Button } from "@/components/ui/button";
 import { publishButton } from "@/components/comics/creations/creation-ui";
 import { ProjectList } from "@/components/comics/creations/project-list";
@@ -27,9 +27,9 @@ function CreationsPage() {
   const { isAuthenticated } = useConvexAuth();
   const project = useQuery(api.comicProjects.getMine, publier && isAuthenticated ? { projectId: publier } : "skip");
   return (
-    <main className={cn(comicWidth, "pb-12 sm:pb-16")}>
+    <ComicCollectionPage className="pb-12 sm:pb-16">
       <header className="flex flex-wrap items-center justify-between gap-5 border-b py-8 sm:py-12">
-        <h1 className="comic-type text-[clamp(2.5rem,7.5vw,5.25rem)]">
+        <h1 className={cn(comicHeadline, "text-[clamp(2.5rem,7.5vw,5.25rem)]")}>
           Mes créations<span className="text-brand">.</span>
         </h1>
         <div className="flex flex-wrap items-center gap-5">
@@ -54,6 +54,6 @@ function CreationsPage() {
           onClose={() => void navigate({ search: { publier: undefined }, replace: true })}
         />
       )}
-    </main>
+    </ComicCollectionPage>
   );
 }

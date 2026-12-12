@@ -6,6 +6,32 @@
   text-transform: uppercase;
 }
 
+.print-title {
+  text-shadow: 0.035em 0.035em color-mix(in srgb, var(--foreground) 17%, transparent);
+}
+
+.print-panel {
+  position: relative;
+  isolation: isolate;
+}
+
+.print-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: -1;
+  width: min(80%, 31rem);
+  height: min(100%, 14rem);
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, currentColor 1.15px, transparent 1.45px),
+    radial-gradient(circle, currentColor 1.15px, transparent 1.45px);
+  background-size: 9px 9px;
+  background-position: 0 0, 4.5px 4.5px;
+  mask-image: radial-gradient(ellipse at top left, #000, transparent 70%);
+  opacity: 0.23;
+}
+
 .brand-name {
   transform: skewX(-7deg);
   letter-spacing: -0.025em;

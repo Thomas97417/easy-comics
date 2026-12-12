@@ -5,7 +5,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { usePaginatedQuery } from "convex/react";
 import { ArrowLeft, BookOpen } from "lucide-react";
 import { comicGrid, PublicationCard } from "@/components/comics/comic-cards";
-import { ComicLoading, ComicLoadMore, ComicMissing, comicWidth } from "@/components/comics/comic-layout";
+import { ComicLoading, ComicLoadMore, ComicMissing, comicHeadline, comicWidth } from "@/components/comics/comic-layout";
 import { FollowCreator, SeriesLike } from "@/components/comics/community-actions";
 import { buttonVariants } from "@/components/ui/button";
 import { comicChapters } from "@/lib/comic/format";
@@ -34,13 +34,13 @@ function SeriesPage() {
   const firstChapter = chapters[0];
   return (
     <main>
-      <header className="border-b bg-muted/50">
+      <header className="print-panel border-b bg-muted/50">
         <div className={cn(comicWidth, "flex flex-col items-center gap-6 py-8 sm:flex-row sm:gap-9 sm:py-12 lg:gap-14")}>
           {series.cover && (
             <img src={series.cover} alt="" className="aspect-[3/4] w-36 shrink-0 rounded-md object-cover object-top shadow-lg sm:w-48 lg:w-60" />
           )}
           <div className="w-full min-w-0 space-y-4">
-            <h1 className="comic-type text-[clamp(2.5rem,6vw,5rem)] wrap-anywhere">{series.title}</h1>
+            <h1 className={cn(comicHeadline, "text-[clamp(2.5rem,6vw,5rem)] wrap-anywhere")}>{series.title}</h1>
             <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm wrap-anywhere text-muted-foreground">
               {creator && <>Par <Link to="/createurs/$creatorId" params={{ creatorId: creator._id }} className="font-bold text-foreground hover:underline">{creator.name}</Link> <span aria-hidden="true">·</span></>}
               {genre && <>{genre} <span aria-hidden="true">·</span></>}

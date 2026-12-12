@@ -24,7 +24,7 @@ function CardContent({ item, layout }: { item: PublicationCardData | SeriesCardD
         "grid shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-muted-foreground ring-1 ring-foreground/5",
         isSeries ? "aspect-[3/4]" : "aspect-[16/10]",
         list && (isSeries ? "w-20 sm:w-24" : "w-24 sm:w-44"),
-        !list && "motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-translate-y-1",
+        !list && "group-hover:shadow-[4px_4px_0_var(--brand)] group-focus-visible:shadow-[4px_4px_0_var(--brand)] motion-safe:transition-[translate,box-shadow] motion-safe:duration-200 motion-safe:group-hover:-translate-y-1",
       )}>
         {cover
           ? <img src={cover} alt="" className="size-full min-h-0 object-cover object-top" loading="lazy" decoding="async" />

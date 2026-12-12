@@ -4,7 +4,7 @@ import { usePaginatedQuery } from "convex/react";
 import { BookOpen, Layers3 } from "lucide-react";
 import { useState } from "react";
 import { comicGrid, PublicationCard, SeriesCard, seriesGrid } from "@/components/comics/comic-cards";
-import { ComicEmpty, ComicLoading, ComicLoadMore, comicWidth } from "@/components/comics/comic-layout";
+import { ComicCollectionPage, ComicEmpty, ComicLoading, ComicLoadMore, comicHeadline } from "@/components/comics/comic-layout";
 import { LayoutToggle, type CollectionLayout } from "@/components/comics/layout-toggle";
 import { cn } from "@/lib/utils";
 
@@ -24,8 +24,8 @@ function DiscoverPage() {
   const { vue } = Route.useSearch();
   const [layout, setLayout] = useState<CollectionLayout>("grid");
   return (
-    <main className={cn(comicWidth, "pt-8 pb-14 sm:pt-12 sm:pb-20")}>
-      <h1 className="comic-type text-[clamp(3.5rem,9vw,8rem)]">Catalogue<span className="text-brand">.</span></h1>
+    <ComicCollectionPage className="pt-8 pb-14 sm:pt-12 sm:pb-20">
+      <h1 className={cn(comicHeadline, "text-[clamp(3.5rem,9vw,8rem)]")}>Catalogue<span className="text-brand">.</span></h1>
       <div className="mt-5 mb-6 flex items-center justify-between gap-2 border-b sm:mt-8 sm:mb-8">
         <nav aria-label="Explorer le catalogue" className="flex gap-5 sm:gap-9">
           {tabs.map((tab) => (
@@ -43,7 +43,7 @@ function DiscoverPage() {
         <LayoutToggle label="Affichage du catalogue" value={layout} onChange={setLayout} />
       </div>
       {vue === "series" ? <SeriesCatalog layout={layout} /> : <PublicationCatalog layout={layout} />}
-    </main>
+    </ComicCollectionPage>
   );
 }
 

@@ -12,11 +12,11 @@ const heroButton = "h-12 gap-2 rounded-md px-4 text-sm font-semibold max-[360px]
 export function LandingPage() {
   return (
     <main>
-      <section className="landing-hero" aria-labelledby="landing-title">
+      <section className="landing-hero print-panel" aria-labelledby="landing-title">
         <div className={comicWidth}>
           <div className="hero-copy">
             <p className="hero-kicker">BD <span>/</span> Manga <span>/</span> Comics</p>
-            <h1 id="landing-title" className="hero-title comic-type">
+            <h1 id="landing-title" className="hero-title comic-type print-title">
               Vos histoires,<br />
               case par case<span className="text-brand">.</span>
             </h1>
@@ -35,7 +35,15 @@ export function LandingPage() {
             </div>
           </div>
         </div>
-        <div className="hero-art" aria-hidden="true" />
+        <div className="hero-art" aria-hidden="true">
+          <svg className="hero-bubble" viewBox="0 0 210 140" fill="white">
+            <path
+              d="M136 97C149 115 174 125 202 130Q166 113 160 81C193 38 148 2 88 6C38 8 1 32 5 66C9 105 78 120 136 97Z"
+              stroke="currentColor" strokeLinejoin="round" strokeWidth="2.5"
+            />
+            <text fill="currentColor" x="88" y="71" textAnchor="middle" transform="rotate(-6 88 57)">ET SI…</text>
+          </svg>
+        </div>
       </section>
       <ReadingPicks />
       <LandingFeatures />

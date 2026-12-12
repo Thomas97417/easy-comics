@@ -4,9 +4,9 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
+import { AccountMenuContent } from "@/components/account-menu-content";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -16,6 +16,7 @@ import {
 import { authClient } from "@/lib/auth-client";
 
 import { Button } from "./ui/button";
+import "./user-menu.css";
 
 const actionClassName = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 text-sm font-medium";
 
@@ -64,16 +65,11 @@ export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
         <span className="hidden min-w-0 truncate text-sm font-bold md:block">{displayName}</span>
         <ChevronDown aria-hidden="true" className="hidden group-aria-expanded:rotate-180 size-3.5 md:block" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        sideOffset={10}
-        lang="fr"
-        className="w-72 max-w-[calc(100vw-2rem)] rounded-lg border p-1.5 shadow-lg"
-      >
+      <AccountMenuContent className="w-72">
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="space-y-0.5 rounded-md bg-muted px-3 py-2.5">
-            <p className="text-base font-semibold leading-tight break-words text-foreground">{displayName}</p>
-            <p className="text-xs leading-5 break-all text-muted-foreground">{email}</p>
+          <DropdownMenuLabel className="account-menu-summary relative isolate space-y-0.5 overflow-hidden rounded-[0.625rem] bg-muted px-3 py-2.5">
+            <p className="text-base leading-tight font-extrabold wrap-anywhere text-foreground">{displayName}</p>
+            <p className="text-xs leading-5 wrap-anywhere text-muted-foreground">{email}</p>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator className="mx-1 my-1.5" />
@@ -94,7 +90,7 @@ export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
           <LogOut aria-hidden="true" className="size-[17px]" />
           {signingOut ? "Déconnexion…" : "Se déconnecter"}
         </DropdownMenuItem>
-      </DropdownMenuContent>
+      </AccountMenuContent>
     </DropdownMenu>
   );
 }

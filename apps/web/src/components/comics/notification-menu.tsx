@@ -3,10 +3,10 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useConvexAuth, useQuery } from "convex/react";
 import { ArrowRight, Bell } from "lucide-react";
 import { useState } from "react";
+import { AccountMenuContent } from "@/components/account-menu-content";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -49,11 +49,7 @@ export function NotificationMenu() {
           {hasUnread && <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-background bg-primary" />}
         </span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        sideOffset={10}
-        className="flex w-96 max-w-[calc(100vw-2rem)] flex-col overflow-y-hidden rounded-lg border p-1.5 shadow-lg"
-      >
+      <AccountMenuContent className="flex w-96 flex-col overflow-y-hidden">
         <DropdownMenuGroup className="flex min-h-0 flex-col">
           <DropdownMenuLabel className="shrink-0 px-3 py-2.5 text-base font-extrabold text-foreground">
             Dernières notifications
@@ -86,7 +82,7 @@ export function NotificationMenu() {
         >
           Voir toutes les notifications <ArrowRight className="size-4" aria-hidden="true" />
         </DropdownMenuItem>
-      </DropdownMenuContent>
+      </AccountMenuContent>
     </DropdownMenu>
   );
 }

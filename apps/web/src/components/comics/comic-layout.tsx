@@ -4,12 +4,20 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export const comicWidth = "mx-auto w-full max-w-[90rem] px-5 sm:px-8 lg:px-[5.55vw] min-[1440px]:px-20";
-export const comicHeadline = "comic-type";
+export const comicHeadline = "comic-type print-title";
 export const comicButton = "h-10 gap-2 rounded-md px-4 text-sm font-semibold";
+
+export function ComicCollectionPage({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <main className="print-panel">
+      <div className={cn(comicWidth, className)}>{children}</div>
+    </main>
+  );
+}
 
 export function ComicPageIntro({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="border-b">
+    <header className="print-panel border-b">
       <div className={cn(comicWidth, "flex flex-wrap items-end justify-between gap-5 py-9 sm:py-12")}>
         <div className="min-w-0 max-w-3xl space-y-3">
           <h1 className={cn(comicHeadline, "text-[clamp(2.5rem,8vw,5.25rem)] wrap-anywhere")}>{title}</h1>

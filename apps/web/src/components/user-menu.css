@@ -1,0 +1,20 @@
+.account-menu-summary::before,
+.account-menu-summary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  color: var(--primary);
+  opacity: 0.48;
+}
+
+.account-menu-summary::before {
+  background: radial-gradient(circle, currentColor 0.75px, transparent 1px) top right / 5px 5px;
+  mask-image: radial-gradient(ellipse 44% 108% at top right, black, transparent);
+}
+
+.account-menu-summary::after {
+  background: radial-gradient(circle, currentColor 1.55px, transparent 1.8px) top right / 8px 8px;
+  mask-image: radial-gradient(ellipse 23% 86% at top right, black, transparent);
+}

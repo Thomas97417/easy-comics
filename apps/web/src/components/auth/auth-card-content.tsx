@@ -10,7 +10,7 @@ const primaryAction = "h-12 w-full justify-between rounded-md px-4 text-sm font-
 export function AuthIntro({ title, description }: { title: string; description?: string }) {
   return (
     <div className="space-y-3">
-      <h1 className="comic-type text-[clamp(2.5rem,5vw,3.5rem)] text-balance">
+      <h1 className="comic-type print-title text-[clamp(2.5rem,5vw,3.5rem)] text-balance">
         {title}{!title.endsWith("?") && <span aria-hidden="true" className="text-brand">.</span>}
       </h1>
       {description && <p className="max-w-[42ch] text-sm leading-6 text-muted-foreground">{description}</p>}
