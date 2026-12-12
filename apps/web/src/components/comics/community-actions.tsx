@@ -62,7 +62,12 @@ export function PublicationLike({ publicationId, liked, count }: { publicationId
 
 export function SeriesLike({ seriesId, liked, count }: { seriesId: Id<"series">; liked: boolean; count: number }) {
   const like = useMutation(api.comicInteractions.likeSeries);
-  return <CommunityAction label="J’aime la série" active={liked} icon={Heart} count={count} onClick={() => like({ seriesId, liked: !liked })} />;
+  return (
+    <CommunityAction
+      label={liked ? "Série suivie" : "Aimer et suivre"} active={liked} icon={Heart}
+      count={count} onClick={() => like({ seriesId, liked: !liked })}
+    />
+  );
 }
 
 export function FollowCreator({ creatorId, viewer }: {

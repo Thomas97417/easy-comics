@@ -8,6 +8,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { comicChapters } from "@/lib/comic/format";
+import { cn } from "@/lib/utils";
+import { creationInput } from "./creation-ui";
 import type { NewSeries } from "./series-form";
 
 const formats = [
@@ -32,12 +34,12 @@ function SeriesPicker({ series, onSelect, onCreate, disabled }: SeriesProps) {
         <DropdownMenu>
           <DropdownMenuTrigger
             disabled={disabled}
-            render={<Button type="button" variant="outline" className="h-11 w-full cursor-pointer justify-between rounded-[10px] border-input text-sm dark:bg-background" />}
+            render={<Button type="button" variant="outline" className={cn(creationInput, "h-11 w-full cursor-pointer justify-between text-sm font-bold")} />}
           >
             <span className="truncate">{series?.title ?? "Choisir une série"}</span>
             <ChevronDown className="size-4" aria-hidden="true" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="rounded-xl border-2 border-(--site-ink) p-1 shadow-[2px_3px_0_var(--site-ink)]">
+          <DropdownMenuContent className="rounded-lg border-2 border-(--site-ink) p-1 shadow-[3px_3px_var(--site-shadow)]">
             <DropdownMenuRadioGroup
               value={series?._id ?? ""}
               onValueChange={(id) => {
@@ -48,7 +50,7 @@ function SeriesPicker({ series, onSelect, onCreate, disabled }: SeriesProps) {
               {options.map((item) => (
                 <DropdownMenuRadioItem
                   key={item._id} value={item._id} closeOnClick
-                  className="cursor-pointer rounded-lg py-2.5 text-sm font-bold data-highlighted:bg-muted"
+                  className="cursor-pointer rounded-sm py-2.5 text-sm font-bold data-highlighted:bg-accent data-highlighted:text-accent-foreground"
                 >
                   <span title={item.title} className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">{item.title}</span>
                   <span className="shrink-0 text-xs font-medium text-muted-foreground">{comicChapters(item.chapterCount)}</span>
@@ -80,13 +82,13 @@ export function PublicationFormat({ chapter, onChange, ...picker }: Props) {
         {formats.map(({ label, icon: Icon, chapter: isChapter }) => (
           <Label
             key={label}
-            className="relative cursor-pointer flex-col justify-center gap-2 rounded-xl border-2 bg-background px-2 py-3.5 text-center text-[13px] leading-tight font-bold text-balance has-checked:border-primary has-checked:bg-muted has-checked:text-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring hover:border-input"
+            className="relative cursor-pointer flex-col justify-center gap-2 rounded-md border-2 bg-background px-2 py-3.5 text-center text-[13px] leading-tight font-bold text-balance hover:border-input has-checked:border-(--site-ink) has-checked:bg-(--site-yellow) has-checked:text-(--site-ink) has-checked:shadow-[2px_2px_var(--site-shadow)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
           >
             <input
               type="radio" name="publication-format" value={isChapter ? "chapter" : "standalone"}
               className="sr-only peer" checked={chapter === isChapter} onChange={() => onChange(isChapter)}
             />
-            <span aria-hidden="true" className="absolute top-2 right-2 grid size-4 place-items-center rounded-full border border-input text-transparent peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground">
+            <span aria-hidden="true" className="absolute top-2 right-2 grid size-4 place-items-center rounded-full border border-input text-transparent peer-checked:border-(--site-ink) peer-checked:bg-(--site-ink) peer-checked:text-white">
               <Check className="size-3" strokeWidth={3} />
             </span>
             <Icon className="size-6" aria-hidden="true" />

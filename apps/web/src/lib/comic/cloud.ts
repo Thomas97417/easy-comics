@@ -23,7 +23,7 @@ export function comicActionMessage(error: unknown, fallback: string) {
 async function request(path: string, params: Record<string, string>, options: RequestInit = {}) {
   const { data } = await authClient.convex.token({ fetchOptions: { throw: false } });
   if (!data?.token) throw new ComicRequestError("Connectez-vous pour continuer.", 401);
-  const url = new URL(path, env.VITE_CONVEX_SITE_URL);
+  const url = new URL(path, import.meta.env.DEV ? window.location.origin : env.VITE_CONVEX_SITE_URL);
   url.search = new URLSearchParams(params).toString();
   const response = await fetch(url, {
     ...options,

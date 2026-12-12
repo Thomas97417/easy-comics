@@ -38,7 +38,7 @@ export function AuthIllustration() {
         </div>
       </div>
       <figcaption className="auth-illustration-caption">
-        <cite className="auth-display">La Cité d’Apex</cite>
+        <cite className="comic-type">La Cité d’Apex</cite>
       </figcaption>
     </figure>
   );

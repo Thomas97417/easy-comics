@@ -20,6 +20,8 @@ export default defineSchema({
   }).index("by_user", ["userId"]),
   series: defineTable({
     ownerId: v.string(),
+    slug: v.optional(v.string()),
+    genre: v.optional(v.string()),
     title: v.string(),
     description: v.string(),
     chapterCount: v.number(),
@@ -29,18 +31,24 @@ export default defineSchema({
     lastPublishedAt: v.optional(v.number()),
   })
     .index("by_owner", ["ownerId"])
+    .index("by_slug", ["slug"])
     .index("by_last_publication", ["lastPublishedAt"]),
   publications: defineTable({
     creatorId: v.id("creators"),
+    slug: v.optional(v.string()),
+    genre: v.optional(v.string()),
     title: v.string(),
     description: v.string(),
     seriesId: v.optional(v.id("series")),
     chapter: v.optional(v.number()),
     pages: v.array(v.id("_storage")),
+    cover: v.optional(v.id("_storage")),
+    pageInfo: v.optional(v.array(v.object({ alt: v.string(), width: v.number(), height: v.number() }))),
     likeCount: v.number(),
     commentCount: v.number(),
   })
     .index("by_creator", ["creatorId"])
+    .index("by_slug", ["slug"])
     .index("by_series_and_chapter", ["seriesId", "chapter"]),
   publicationLikes: defineTable({
     publicationId: v.id("publications"),

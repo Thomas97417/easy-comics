@@ -1,78 +1,48 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, CircleCheck } from "lucide-react";
+import { BookOpen, PencilLine } from "lucide-react";
+import { comicWidth } from "@/components/comics/comic-layout";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ComicPreview } from "./comic-preview";
 import { LandingFeatures } from "./landing-features";
+import { ReadingPicks } from "./reading-picks";
 import "./landing.css";
 
-const contentWidth = "mx-auto w-full max-w-[80rem] px-5 sm:px-8 lg:px-10";
-
-function AtelierLink() {
-  return (
-    <Link
-      to="/atelier"
-      className={cn(
-        buttonVariants(),
-        "h-12 gap-2.5 rounded-lg px-4 text-sm font-bold focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-[3.25rem] sm:px-5",
-      )}
-    >
-      Ouvrir l’atelier <ArrowRight aria-hidden="true" />
-    </Link>
-  );
-}
+const heroButton = cn(buttonVariants(), "ink-button h-12 gap-2 px-4 text-sm max-[355px]:px-2.5 max-[355px]:text-[13px] lg:h-[3.25rem] lg:gap-2.5 lg:px-6 lg:text-base");
 
 export function LandingPage() {
   return (
-    <div className="flex-1">
-      <main>
-        <section className={cn(contentWidth, "grid items-center gap-9 py-10 sm:gap-12 sm:py-14 lg:grid-cols-[0.94fr_1.06fr] xl:gap-[4.25rem]")}>
-          <div>
-            <h1 className="landing-display landing-title">
-              Vos images.<br />
-              <span className="text-primary">Votre BD.</span>
+    <main>
+      <section className="landing-hero" aria-labelledby="landing-title">
+        <div className={cn(comicWidth, "relative")}>
+          <div className="hero-copy">
+            <h1 id="landing-title" className="hero-title comic-type">
+              Créez vos BD,<br />
+              <span className="comic-outline">partagez-les&nbsp;!</span>
+              <svg aria-hidden="true" viewBox="0 0 46 56" fill="currentColor">
+                <path d="M1 22 17 0l8 6L1 22Zm6 8 35-12 3 10-38 2Zm0 8 29 7-5 10L7 38Z" />
+              </svg>
             </h1>
-            <p className="mt-5 max-w-[27rem] text-base leading-[1.7] text-muted-foreground sm:mt-6 sm:text-[1.0625rem]">
-              Assemblez vos images, composez vos cases et donnez la parole à vos personnages. Votre bande dessinée prend forme dans le navigateur.
+            <p className="mt-5 max-w-[28em] text-[0.975rem] leading-[1.55] font-medium sm:text-[1.0625rem] xl:text-lg">
+              Transformez vos images en BD dans l’atelier en ligne. Ajoutez vos bulles, publiez vos histoires et découvrez celles de la communauté.
             </p>
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 sm:mt-8">
-              <AtelierLink />
-              <Link to="/decouvrir" className="landing-anchor inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold">
-                <BookOpen className="size-4" aria-hidden="true" /> Lire des BD
+            <div className="mt-6 flex flex-wrap gap-3 sm:mt-7 sm:gap-4">
+              <Link to="/atelier" className={cn(heroButton, "bg-(--site-red) text-white [a]:hover:bg-[#c21f1d]")}>
+                <PencilLine aria-hidden="true" className="size-[1.2em]" strokeWidth={2.5} />
+                Créer ma BD
+              </Link>
+              <Link to="/decouvrir" className={cn(heroButton, "bg-white text-(--site-ink) [a]:hover:bg-[#fff8e6]")}>
+                <BookOpen aria-hidden="true" className="size-[1.2em]" strokeWidth={2.5} />
+                Lire des BD
               </Link>
             </div>
-            <p className="mt-2 flex items-center gap-1.5 text-xs leading-5 text-muted-foreground sm:mt-4">
-              <CircleCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-              Sans compte · Sauvegarde sur cet appareil
-            </p>
           </div>
-          <ComicPreview />
-        </section>
-
-        <section id="fonctionnalites" aria-labelledby="features-title" className="border-y bg-muted/50">
-          <div className={cn(contentWidth, "py-12 sm:py-16")}>
-            <h2 id="features-title" className="landing-display landing-section-title text-balance">
-              De vos images à votre planche.
-            </h2>
-            <LandingFeatures />
-          </div>
-        </section>
-
-        <section id="premiers-pas" aria-labelledby="start-title" className={cn(contentWidth, "py-12 sm:py-16")}>
-          <div className="landing-start isolate flex flex-col items-start justify-between gap-6 overflow-hidden rounded-[1.5rem] px-6 py-9 sm:px-10 sm:py-12 lg:flex-row lg:items-center">
-            <div className="max-w-[44rem]">
-              <h2 id="start-title" className="landing-display landing-section-title text-balance">
-                À vous de raconter la suite.
-              </h2>
-              <p className="mt-3 max-w-[34rem] text-sm leading-6 text-[#ede5fa] sm:text-base">
-                Dans le menu du projet, choisissez « Nouveau projet » pour partir d’une page blanche ou ouvrez la planche d’exemple.
-              </p>
-            </div>
-            <AtelierLink />
-          </div>
-        </section>
-      </main>
-
-    </div>
+        </div>
+        <div className="hero-art">
+          <img src="/comic/hero.webp" alt="" width={1536} height={1024} fetchPriority="high" />
+        </div>
+      </section>
+      <ReadingPicks />
+      <LandingFeatures />
+    </main>
   );
 }

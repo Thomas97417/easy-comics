@@ -3,13 +3,13 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export const comicWidth = "mx-auto w-full max-w-[76rem] px-4 sm:px-8 lg:px-10";
-export const comicHeadline = "font-['Barlow_Condensed',sans-serif] leading-[0.93] font-black italic tracking-tight";
-export const comicButton = "h-10 gap-2 rounded-lg px-3.5 text-sm font-bold";
+export const comicWidth = "mx-auto w-full max-w-[80rem] px-5 sm:px-8 lg:px-10";
+export const comicHeadline = "comic-type";
+export const comicButton = "h-10 gap-2 rounded-md border-2 border-(--site-ink) px-3.5 text-sm font-bold shadow-[2px_2px_var(--site-shadow)]";
 
 export function ComicPageIntro({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="border-b bg-muted/55">
+    <header className="comic-intro">
       <div className={cn(comicWidth, "flex flex-wrap items-end justify-between gap-5 py-9 sm:py-12")}>
         <div className="min-w-0 max-w-3xl space-y-3">
           <h1 className={cn(comicHeadline, "text-5xl wrap-break-word sm:text-7xl")}>{title}</h1>

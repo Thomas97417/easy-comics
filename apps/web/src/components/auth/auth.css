@@ -1,22 +1,6 @@
 .auth-page {
-  --auth-halftone: #8e55c67a;
-  --auth-glow: #ede0fd;
-  --auth-button-hover: #512eac;
-
-  background-image: radial-gradient(ellipse at 0% 100%, var(--auth-glow), transparent 58%);
-}
-
-.dark .auth-page {
-  --auth-halftone: #b895f47a;
-  --auth-glow: #38224e;
-  --auth-button-hover: #ebdcff;
-}
-
-.auth-display {
-  font-family: "Barlow Condensed", "Inter Variable", sans-serif;
-  font-style: italic;
-  font-weight: 900;
-  text-transform: uppercase;
+  --auth-halftone: color-mix(in srgb, var(--primary) 34%, transparent);
+  background-image: radial-gradient(ellipse at 0% 100%, var(--accent), transparent 58%);
 }
 
 .auth-card {
@@ -49,8 +33,8 @@
 .auth-stamp {
   rotate: -6deg;
   border: 1.5px solid var(--site-ink);
-  background-color: #ffe2a9;
-  color: #271832;
+  background-color: var(--site-yellow);
+  color: var(--site-ink);
   box-shadow: 2px 3px 0 var(--site-ink);
 }
 
@@ -60,7 +44,7 @@
 }
 
 .auth-button:not(:disabled):hover {
-  background-color: var(--auth-button-hover);
+  background-color: color-mix(in srgb, var(--primary), var(--primary-foreground) 10%);
 }
 
 .auth-button:not(:disabled):active {

@@ -71,7 +71,7 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
             <span className="settings-stamp grid size-8 shrink-0 place-items-center rounded-lg sm:size-10">
               <Icon aria-hidden="true" className="size-[19px]" strokeWidth={2.2} />
             </span>
-            <h1 className="settings-display text-[clamp(2.35rem,5vw,4.15rem)] leading-[0.9]">{label}</h1>
+            <h1 className="comic-type text-[clamp(2.35rem,5vw,4.15rem)] leading-[0.9]">{label}</h1>
           </div>
           <p className="mt-3 max-w-[56ch] text-sm leading-6 text-muted-foreground">{description}</p>
         </header>

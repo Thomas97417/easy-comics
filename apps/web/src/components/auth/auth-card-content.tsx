@@ -14,7 +14,7 @@ export function AuthIntro({ Icon, title, description }: { Icon: LucideIcon; titl
       <span className="auth-stamp grid size-10 place-items-center rounded-lg sm:size-11">
         <Icon aria-hidden="true" className="size-5" strokeWidth={2.2} />
       </span>
-      <h1 className="auth-display text-[clamp(2.5rem,5vw,3.8rem)] leading-[0.91] tracking-[-0.015em]">
+      <h1 className="comic-type text-[clamp(2.5rem,5vw,3.8rem)] leading-[0.91] tracking-[-0.015em]">
         {title}
       </h1>
       {description && <p className="max-w-[42ch] text-sm leading-6 text-muted-foreground">{description}</p>}

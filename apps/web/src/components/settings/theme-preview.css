@@ -14,11 +14,11 @@
 }
 
 .settings-theme-preview {
-  --preview-background: #f0e2ff;
+  --preview-background: #fffcf4;
   --preview-paper: #fff7e6;
-  --preview-ink: #271832;
-  --preview-panel: #ad8ee9;
-  --preview-dots: #8d5bcb;
+  --preview-ink: var(--site-ink);
+  --preview-panel: var(--site-yellow);
+  --preview-dots: var(--site-red);
 
   position: relative;
   isolation: isolate;
@@ -27,15 +27,15 @@
 }
 
 .settings-theme-preview[data-preview-theme="dark"] {
-  --preview-background: #251633;
+  --preview-background: #1d1c21;
   --preview-paper: #463158;
-  --preview-ink: #cbb0f6;
-  --preview-panel: #9977da;
-  --preview-dots: #b391e4;
+  --preview-ink: #fffcf4;
+  --preview-panel: var(--site-yellow);
+  --preview-dots: #f8bd46;
 }
 
 .settings-theme-preview[data-preview-theme="system"] {
-  --preview-background: linear-gradient(128deg, #f0e2ff 51%, #251633 51%);
+  --preview-background: linear-gradient(128deg, #fffcf4 51%, #1d1c21 51%);
 }
 
 .settings-theme-preview::before {

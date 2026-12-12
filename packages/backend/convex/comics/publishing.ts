@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalMutation } from "../_generated/server";
-import { authorName, chapterSeries } from "./shared";
+import { chapterSeries, ensureCreator } from "./shared";
 
 export const publish = internalMutation({
   args: {
@@ -24,12 +24,7 @@ export const publish = internalMutation({
     const series = args.seriesId ? await chapterSeries(ctx, args.seriesId, args.ownerId) : null;
     if (args.seriesId && !series) return { error: "Choisissez une de vos séries.", status: 404 };
 
-    const creator = await ctx.db.query("creators")
-      .withIndex("by_user", (q) => q.eq("userId", args.ownerId))
-      .unique();
-    const name = authorName(args.name);
-    const creatorId = creator?._id ?? await ctx.db.insert("creators", { userId: args.ownerId, name });
-    if (creator && creator.name !== name) await ctx.db.patch(creatorId, { name });
+    const creatorId = await ensureCreator(ctx, args.ownerId, args.name);
 
     const chapter = series ? series.chapterCount + 1 : undefined;
     const publicationId = await ctx.db.insert("publications", {

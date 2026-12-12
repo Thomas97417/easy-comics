@@ -2,6 +2,8 @@ import { maxSynopsisLength } from "@my-better-t-app/backend/comic-file";
 import { useId } from "react";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { creationInput } from "./creation-ui";
 
 type Props = { value: string; onChange: (value: string) => void; disabled: boolean };
 
@@ -21,7 +23,7 @@ export function SynopsisField({ value, onChange, disabled }: Props) {
         id={id} aria-describedby={`${id}-count`} rows={4} maxLength={maxSynopsisLength} value={value}
         disabled={disabled} onChange={(event) => onChange(event.target.value)}
         placeholder="Donnez envie de lire la suite…"
-        className="block min-h-20 rounded-[10px] bg-background text-base placeholder:text-muted-foreground/80 sm:text-sm"
+        className={cn(creationInput, "block min-h-20 placeholder:text-muted-foreground/80")}
       />
     </div>
   );

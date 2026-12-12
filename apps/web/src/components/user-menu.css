@@ -1,39 +1,14 @@
 .account-menu-trigger,
 .account-menu-panel {
-  --foreground: #271b32;
-  --muted: #efe3fb;
-  --muted-foreground: #64536e;
-  --border: #dfcfea;
-  --destructive: #a52e43;
-  --account-paper: #fffaf3;
-  --account-ink: #271832;
-  --account-shadow: var(--account-ink);
-  --account-accent: #603ac3;
-  --account-avatar-text: #fff;
-  --account-dots: #8e55c67a;
+  --account-dots: color-mix(in srgb, var(--primary) 36%, transparent);
 
-  background-color: var(--account-paper);
+  background-color: var(--card);
   color: var(--foreground);
 }
 
-.dark .account-menu-trigger,
-.dark .account-menu-panel {
-  --foreground: #fbf2ff;
-  --muted: #413152;
-  --muted-foreground: #d3c3df;
-  --border: #574565;
-  --destructive: #ffafb9;
-  --account-paper: #30223d;
-  --account-ink: #170d22;
-  --account-shadow: #7550a4;
-  --account-accent: #ddc6ff;
-  --account-avatar-text: #231332;
-  --account-dots: #b895f47a;
-}
-
 .account-menu-trigger {
-  border: 1.5px solid var(--account-ink);
-  box-shadow: 2px 2px 0 var(--account-shadow);
+  border: 2px solid var(--site-ink);
+  box-shadow: 2px 2px 0 var(--site-shadow);
 }
 
 .account-menu-trigger:hover,
@@ -42,7 +17,7 @@
 }
 
 .account-menu-trigger:focus-visible {
-  outline: 2px solid var(--account-accent);
+  outline: 2px solid var(--primary);
   outline-offset: 3px;
 }
 
@@ -51,13 +26,13 @@
 }
 
 .account-menu-initial {
-  background-color: var(--account-accent);
-  color: var(--account-avatar-text);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .account-menu-panel {
-  border: 2px solid var(--account-ink);
-  box-shadow: 5px 5px 0 var(--account-shadow);
+  border: 2px solid var(--site-ink);
+  box-shadow: 5px 5px 0 var(--site-shadow);
   font-family: "Inter Variable", Inter, system-ui, sans-serif;
 }
 

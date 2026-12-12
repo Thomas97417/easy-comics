@@ -4,15 +4,11 @@
 }
 
 .settings-heading {
-  --settings-dots: #8251cd79;
+  --settings-dots: color-mix(in srgb, var(--primary) 38%, transparent);
 
   position: relative;
   isolation: isolate;
   background-color: color-mix(in srgb, var(--card), var(--accent) 50%);
-}
-
-.dark .settings-heading {
-  --settings-dots: #b893f37a;
 }
 
 .settings-heading::before,
@@ -37,19 +33,11 @@
   mask-image: radial-gradient(ellipse 32% 105% at top right, #000, transparent);
 }
 
-.settings-display {
-  font-family: "Barlow Condensed", "Inter Variable", sans-serif;
-  font-style: italic;
-  font-weight: 900;
-  letter-spacing: -0.015em;
-  text-transform: uppercase;
-}
-
 .settings-stamp {
   rotate: -6deg;
   border: 1.5px solid var(--site-ink);
-  background-color: #ffe2a9;
-  color: #271832;
+  background-color: var(--site-yellow);
+  color: var(--site-ink);
   box-shadow: 2px 3px 0 var(--site-ink);
 }
 

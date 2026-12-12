@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
 
 export async function requireComicUser(ctx: QueryCtx) {
@@ -11,6 +11,16 @@ export async function requireComicUser(ctx: QueryCtx) {
 
 export function authorName(name: string) {
   return name.trim().slice(0, 120) || "Membre Easy Comics";
+}
+
+export async function ensureCreator(ctx: MutationCtx, userId: string, userName: string) {
+  const creator = await ctx.db.query("creators")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .unique();
+  const name = authorName(userName);
+  if (!creator) return ctx.db.insert("creators", { userId, name });
+  if (creator.name !== name) await ctx.db.patch(creator._id, { name });
+  return creator._id;
 }
 
 export function comicText(value: string, maximum: number, label: string, required = false) {
@@ -24,12 +34,13 @@ export function comicText(value: string, maximum: number, label: string, require
 export async function publicationCard(ctx: QueryCtx, publication: Doc<"publications">) {
   const [creator, cover, series] = await Promise.all([
     ctx.db.get(publication.creatorId),
-    ctx.storage.getUrl(publication.pages[0]),
+    ctx.storage.getUrl(publication.cover ?? publication.pages[0]),
     publication.seriesId ? ctx.db.get(publication.seriesId) : null,
   ]);
   return {
     _id: publication._id,
     title: publication.title,
+    genre: publication.genre,
     description: publication.description,
     publishedAt: publication._creationTime,
     creator: { _id: publication.creatorId, name: creator?.name ?? "Membre Easy Comics" },
@@ -49,6 +60,7 @@ export async function seriesCard(ctx: QueryCtx, series: Doc<"series">) {
   return {
     _id: series._id,
     title: series.title,
+    genre: series.genre,
     description: series.description,
     chapterCount: series.chapterCount,
     likeCount: series.likeCount,

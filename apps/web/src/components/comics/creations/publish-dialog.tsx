@@ -3,12 +3,13 @@ import { Files, Globe2, LoaderCircle, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { ComicRequestError, publishSavedComic, type SavedProject } from "@/lib/comic/cloud";
 import { comicPages } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
+import { ComicDialogContent } from "../comic-dialog";
 import { ComicLoading } from "../comic-layout";
-import { creationButton, creationDialog, CreationTitle, publishButton } from "./creation-ui";
+import { creationButton, publishButton, readButton } from "./creation-ui";
 import { ProjectCover } from "./project-cover";
 import { PublicationFormat } from "./publication-format";
 import { SeriesForm, type NewSeries } from "./series-form";
@@ -55,18 +56,20 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <DialogContent className={cn(creationDialog, project && !publicationId && "sm:max-w-[min(46rem,calc(100%-2rem))]")} showCloseButton={!busy}>
-        <CreationTitle>{publicationId ? "Publication en ligne" : "Publier la BD"}</CreationTitle>
+      <ComicDialogContent
+        title={publicationId ? "Publication en ligne" : "Publier la BD"}
+        className={cn(project && !publicationId && "sm:max-w-[min(46rem,calc(100%-2rem))]")} busy={busy}
+      >
         {project === undefined ? <ComicLoading label="Chargement du projet…" /> : !project ? (
           <p role="alert" className="p-6 text-sm text-destructive">Ce projet est introuvable.</p>
         ) : publicationId ? (
           <div className="space-y-5 p-6">
             <DialogDescription className="text-sm wrap-anywhere">{project.title} · {comicPages(project.pageCount)}</DialogDescription>
-            <Link to="/publications/$publicationId" params={{ publicationId }} className={cn(buttonVariants(), creationButton)}>Lire la publication</Link>
+            <Link to="/publications/$publicationId" params={{ publicationId }} className={cn(buttonVariants(), readButton)}>Lire la publication</Link>
           </div>
         ) : (
           <form onSubmit={submit} className="grid min-w-0 sm:grid-cols-[36%_minmax(0,1fr)]">
-            <div className="flex items-center border-b bg-muted/50 sm:flex-col sm:justify-center sm:border-r sm:border-b-0">
+            <div className="flex items-center border-b-2 border-(--site-ink) bg-muted/50 sm:flex-col sm:justify-center sm:border-r-2 sm:border-b-0">
               <ProjectCover project={project} disabled={busy} className="h-26 w-24 shrink-0 p-2.5 sm:h-72 sm:w-full sm:flex-1 sm:p-6 sm:[&>img]:max-h-62" />
               <div className="min-w-0 p-4 sm:w-full sm:border-t sm:py-5 sm:text-center">
                 <h3 title={project.title} className="line-clamp-3 text-base leading-tight font-extrabold tracking-tight wrap-anywhere sm:text-xl">{project.title}</h3>
@@ -101,7 +104,7 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
             </div>
           </form>
         )}
-      </DialogContent>
+      </ComicDialogContent>
     </Dialog>
   );
 }

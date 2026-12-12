@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ComicLoading, ComicLoadMore } from "../comic-layout";
-import { creationButton, EmptyCollection, SectionHeading } from "./creation-ui";
+import { EmptyCollection, publishButton, SectionHeading } from "./creation-ui";
 import { ProjectCard } from "./project-card";
 
 const layouts = [
@@ -23,15 +23,15 @@ export function ProjectList() {
   const single = results.length === 1;
   return (
     <section aria-labelledby="own-projects" className="@container/projects min-w-0 space-y-4">
-      <SectionHeading id="own-projects" title="Mes projets" count={loading ? undefined : results.length} more={status !== "Exhausted"}>
+      <SectionHeading id="own-projects" title="Mes projets" icon={Pencil} count={loading ? undefined : results.length} more={status !== "Exhausted"}>
         {results.length > 1 && (
-          <div role="group" aria-label="Affichage des projets" className="flex gap-0.5 rounded-[10px] border-2 border-(--site-ink) bg-card p-0.5">
+          <div role="group" aria-label="Affichage des projets" className="flex shrink-0 divide-x-2 divide-(--site-ink) overflow-hidden rounded-md border-2 border-(--site-ink) bg-card shadow-[2px_2px_var(--site-shadow)]">
             {layouts.map(({ id, icon: Icon, label }) => (
               <Button
-                key={id} type="button" variant={layout === id ? "default" : "ghost"} size="icon"
+                key={id} type="button" variant="ghost" size="icon"
                 title={label} aria-label={label} aria-pressed={layout === id}
                 onClick={() => setLayout(id)}
-                className="w-9 cursor-pointer rounded-md aria-[pressed=false]:text-muted-foreground"
+                className="h-9 w-9 cursor-pointer border-0 focus-visible:-outline-offset-4 focus-visible:outline-2 focus-visible:outline-current aria-pressed:bg-(--site-yellow) aria-pressed:text-(--site-ink) sm:w-10"
               >
                 <Icon className="size-[17px]" aria-hidden="true" />
               </Button>
@@ -44,13 +44,13 @@ export function ProjectList() {
           title="Aucun projet enregistré"
           detail="Cliquez sur « Enregistrer » dans l’atelier pour retrouver votre BD ici."
           art={
-            <div aria-hidden="true" className="relative my-2 grid h-[5.5rem] w-18 -rotate-6 place-items-center rounded-lg border-[3px] border-(--site-ink) bg-[#fff4df] text-[#261636] shadow-[4px_4px_0_var(--site-ink)]">
-              <PanelsTopLeft className="size-14 fill-[#d5bbff]" strokeWidth={1.5} />
-              <Pencil className="absolute -right-7 bottom-1 size-14 rotate-3 fill-[#ffda65]" strokeWidth={1.5} />
+            <div aria-hidden="true" className="relative my-2 grid h-[5.5rem] w-18 -rotate-6 place-items-center rounded-lg border-[3px] border-(--site-ink) bg-white text-(--site-ink) shadow-[4px_4px_0_var(--site-ink)]">
+              <PanelsTopLeft className="size-14 fill-(--site-blue)" strokeWidth={1.5} />
+              <Pencil className="absolute -right-7 bottom-1 size-14 rotate-3 fill-(--site-yellow)" strokeWidth={1.5} />
             </div>
           }
         >
-          <Link to="/atelier" className={cn(buttonVariants(), creationButton)}>Ouvrir mon brouillon local</Link>
+          <Link to="/atelier" className={cn(buttonVariants(), publishButton)}>Ouvrir mon brouillon local</Link>
         </EmptyCollection>
       ) : (
         <ul className={cn("grid gap-5", !single && layout === "grid" && "@min-[33rem]:grid-cols-2 @min-[49rem]:grid-cols-3")}>
