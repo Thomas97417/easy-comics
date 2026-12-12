@@ -1,12 +1,11 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
-import { useConvexAuth, useMutation, usePaginatedQuery } from "convex/react";
-import { Bell, BookOpen, Check } from "lucide-react";
-import { toast } from "sonner";
+import { useConvexAuth, usePaginatedQuery } from "convex/react";
+import { Bell, Check } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ComicEmpty, ComicLoading, ComicLoadMore, ComicPageIntro, comicButton, comicWidth } from "@/components/comics/comic-layout";
-import { formatComicDate } from "@/lib/comic/format";
+import { NotificationSummary } from "@/components/comics/notification-summary";
+import { useMarkNotificationRead } from "@/hooks/use-mark-notification-read";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/notifications")({
@@ -22,15 +21,7 @@ function NotificationsPage() {
   const { results, status, loadMore } = usePaginatedQuery(
     api.comicNotifications.listMine, isAuthenticated ? {} : "skip", { initialNumItems: 20 },
   );
-  const markRead = useMutation(api.comicNotifications.markRead);
-
-  async function markAsRead(notificationId: Id<"comicNotifications">) {
-    try {
-      await markRead({ notificationId });
-    } catch {
-      toast.error("La notification n’a pas pu être marquée comme lue.");
-    }
-  }
+  const markAsRead = useMarkNotificationRead();
 
   return (
     <main>
@@ -42,26 +33,15 @@ function NotificationsPage() {
               <li key={item._id} className={cn("flex items-center gap-2 pr-2 sm:gap-4 sm:pr-4", !item.read && "bg-muted/55")}>
                 <Link
                   to="/publications/$publicationId" params={{ publicationId: item.publicationId }}
-                  onClick={() => { if (!item.read) void markAsRead(item._id); }}
+                  onClick={() => { if (!item.read) markAsRead(item._id); }}
                   className="flex min-w-0 flex-1 items-start gap-3 p-3.5 focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
                 >
-                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border bg-background text-primary">
-                    <BookOpen className="size-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 space-y-0.5 text-sm wrap-break-word">
-                    <p className="font-bold">{item.title}{!item.read && <span className="sr-only"> (non lue)</span>}</p>
-                    <p className="leading-5 text-muted-foreground">
-                      {item.seriesTitle
-                        ? `${item.creatorName} a publié le chapitre ${item.chapter} de « ${item.seriesTitle} ».`
-                        : `${item.creatorName} a publié une nouvelle BD.`}
-                    </p>
-                    <time className="text-xs text-muted-foreground" dateTime={new Date(item.publishedAt).toISOString()}>{formatComicDate(item.publishedAt)}</time>
-                  </div>
+                  <NotificationSummary notification={item} />
                 </Link>
                 {!item.read && (
                   <Button
                     type="button" variant="ghost" size="icon" className="rounded-lg"
-                    aria-label="Marquer comme lue" title="Marquer comme lue" onClick={() => void markAsRead(item._id)}
+                    aria-label="Marquer comme lue" title="Marquer comme lue" onClick={() => markAsRead(item._id)}
                   ><Check aria-hidden="true" /></Button>
                 )}
               </li>

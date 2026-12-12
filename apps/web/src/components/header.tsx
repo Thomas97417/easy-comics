@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { BookOpen, Layers3, LibraryBig, PanelsTopLeft, PenLine } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { NotificationLink } from "./comics/notification-link";
+import { NotificationMenu } from "./comics/notification-menu";
 import { buttonVariants } from "./ui/button";
 import UserMenu from "./user-menu";
 
@@ -69,7 +69,7 @@ export default function Header() {
           </li>
         </ul>
         <div className="col-start-2 row-start-1 flex items-center gap-2 justify-self-end sm:gap-3 lg:col-start-3">
-          <NotificationLink />
+          <NotificationMenu />
           <UserMenu guest={
             <Link
               to="/sign-in"
