@@ -72,13 +72,7 @@ export function ComicStudio({ openSeparateDraft, ...options }: Props) {
   return (
     <div className="grid h-svh grid-rows-[52px_minmax(0,1fr)] overflow-hidden bg-background sm:grid-rows-[60px_minmax(0,1fr)]">
       <StudioHeader editor={editor} openDialog={setDialog} />
-      <div
-        className={`relative grid min-h-0 min-w-0 grid-cols-1 ${
-          agent
-            ? "lg:grid-cols-[230px_minmax(0,1fr)_360px] xl:grid-cols-[248px_minmax(0,1fr)_360px]"
-            : "lg:grid-cols-[230px_minmax(0,1fr)_262px] xl:grid-cols-[248px_minmax(0,1fr)_280px]"
-        }`}
-      >
+      <div className="relative grid min-h-0 min-w-0 grid-cols-1 lg:grid-cols-[230px_minmax(0,1fr)_262px] xl:grid-cols-[248px_minmax(0,1fr)_280px]">
         <LayersPanel
           editor={editor}
           layerPanel={layerPanel}

@@ -22,7 +22,7 @@ type Props = {
   connected: boolean;
 };
 
-export function Welcome() {
+function Welcome() {
   return (
     <div className="my-auto px-2 py-5 text-center">
       <span className="mx-auto mb-3 grid size-11 place-items-center rounded-2xl bg-accent text-primary">

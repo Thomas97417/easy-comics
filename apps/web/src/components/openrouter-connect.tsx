@@ -4,9 +4,10 @@ import { ExternalLink, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { comicActionMessage } from "@/lib/comic/cloud";
+import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 
-export function OpenRouterConnect() {
+export function OpenRouterConnect({ className }: { className?: string }) {
   const begin = useAction(api.agent.oauth.begin);
   const [busy, setBusy] = useState(false);
   async function connect() {
@@ -28,7 +29,7 @@ export function OpenRouterConnect() {
     }
   }
   return (
-    <Button className="h-9 cursor-pointer rounded-lg" disabled={busy} onClick={connect}>
+    <Button className={cn("h-9 cursor-pointer rounded-lg", className)} disabled={busy} onClick={connect}>
       {busy ? <LoaderCircle className="animate-spin" /> : <ExternalLink />} Connecter OpenRouter
     </Button>
   );

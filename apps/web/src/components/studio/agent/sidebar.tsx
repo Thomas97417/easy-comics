@@ -22,8 +22,7 @@ export function StudioSidebar({ agent, onMode, open, onClose, canvas, reviewing,
       id="studio-properties"
       aria-label={agent ? "Agent IA" : "Propriétés de la sélection"}
       className={cn(
-        "absolute inset-y-0 right-0 z-30 min-h-0 min-w-0 flex-col border-l bg-background shadow-lg lg:static lg:z-auto lg:flex lg:w-auto lg:shadow-none",
-        agent ? "w-[min(100%,360px)]" : "w-68",
+        "absolute inset-y-0 right-0 z-30 min-h-0 w-68 min-w-0 max-w-full flex-col border-l bg-background shadow-lg lg:static lg:z-auto lg:flex lg:w-auto lg:shadow-none",
         open ? "flex" : "hidden",
       )}
     >

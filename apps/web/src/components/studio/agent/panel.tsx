@@ -1,27 +1,24 @@
 import { useRef, useState } from "react";
-import { Link, useLocation } from "@tanstack/react-router";
 import { useConvexAuth, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { toast } from "sonner";
 import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { contextSchema } from "@my-better-t-app/backend/agent/commands";
-import { OpenRouterConnect } from "@/components/openrouter-connect";
-import { buttonVariants } from "@/components/ui/button";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { compose } from "@/lib/comic/agent/compose";
 import { readProject } from "@/lib/comic/agent/project";
 import { uploadReference } from "@/lib/comic/agent/files";
 import { Composer } from "./composer";
-import { Messages, Welcome } from "./messages";
+import { Messages } from "./messages";
 import { Options } from "./options";
 import { References } from "./references";
+import { AgentSetup } from "./setup";
 import { useProposal } from "./use-proposal";
 import type { AgentProps, Conversation } from "./types";
 
 export default function AgentPanel(props: AgentProps) {
   const { editor } = props;
   const { isLoading, isAuthenticated } = useConvexAuth();
-  const returnTo = useLocation({ select: (l) => l.href });
   const args = isAuthenticated && editor.ready ? { draftKey: editor.draftKey } : "skip";
   const user = useQuery(api.auth.getCurrentUser, isAuthenticated ? {} : "skip");
   const connection = useQuery(api.agent.keys.connection, isAuthenticated ? {} : "skip");
@@ -40,23 +37,9 @@ export default function AgentPanel(props: AgentProps) {
       </p>
     );
   }
-  if (!isAuthenticated || !thread || !user || !connection) {
-    return (
-      <>
-        <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto p-4">
-          <Welcome />
-          <p className="mb-3 text-center text-xs leading-5 text-muted-foreground">
-            Connectez-vous à Easy Comics pour utiliser votre compte OpenRouter et retrouver la conversation de
-            ce projet.
-          </p>
-          <Link to="/sign-in" search={{ retour: returnTo }} className={buttonVariants() + " rounded-lg!"}>
-            Se connecter
-          </Link>
-        </div>
-        <Composer editor={editor} disabled />
-      </>
-    );
-  }
+  if (!isAuthenticated || !thread || !user || !connection) return <AgentSetup signIn />;
+  if (!connection.connected && results.length === 0) return <AgentSetup />;
+
   const loadEarlier = status === "CanLoadMore" ? () => loadMore(10) : undefined;
   return (
     <Chat
@@ -126,15 +109,20 @@ function Chat({ thread, connected, ...props }: AgentProps & { thread: Conversati
     });
     return !!ok;
   }
+
   return (
     <>
-      <Options
-        draftKey={draftKey}
-        settings={thread.settings}
-        openCards={() => setCards(true)}
-        count={thread.cards.length}
-        active={!!active}
-      />
+      {connected ? (
+        <Options
+          draftKey={draftKey}
+          settings={thread.settings}
+          openCards={() => setCards(true)}
+          count={thread.cards.length}
+          active={!!active}
+        />
+      ) : (
+        <AgentSetup />
+      )}
       <Messages
         draftKey={draftKey}
         turns={thread.turns}
@@ -149,25 +137,17 @@ function Chat({ thread, connected, ...props }: AgentProps & { thread: Conversati
           if (active) compose(comic, active.scope, plan, new Map(), true);
         }}
       />
-      {!connected && (
-        <div className="grid justify-items-center gap-2 px-4 pb-4 text-center text-xs leading-5 text-muted-foreground">
-          <p>
-            Les messages et les images utilisent vos crédits OpenRouter. Votre clé est chiffrée sur le
-            serveur.
-          </p>
-          <OpenRouterConnect />
-        </div>
+      {connected && (
+        <Composer
+          editor={editor}
+          busy={busy}
+          active={!!active}
+          revising={active?.status === "approval"}
+          reuseAttachments={active?.status === "approval" && active.attachments.length > 0}
+          submit={submit}
+        />
       )}
-      <Composer
-        editor={editor}
-        disabled={!connected}
-        busy={busy}
-        active={!!active}
-        revising={active?.status === "approval"}
-        reuseAttachments={active?.status === "approval" && active.attachments.length > 0}
-        submit={submit}
-      />
-      {cards && (
+      {connected && cards && (
         <References
           draftKey={draftKey}
           cards={thread.cards}

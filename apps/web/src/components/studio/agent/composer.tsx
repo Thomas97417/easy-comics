@@ -18,15 +18,14 @@ const suggestions = [
 ];
 
 type Props = Pick<AgentProps, "editor"> & {
-  disabled: boolean;
   active?: boolean;
   revising?: boolean;
   reuseAttachments?: boolean;
   busy?: boolean;
-  submit?: (text: string, files: File[]) => Promise<boolean>;
+  submit: (text: string, files: File[]) => Promise<boolean>;
 };
 
-export function Composer({ editor, disabled, active, revising, reuseAttachments, busy, submit }: Props) {
+export function Composer({ editor, active, revising, reuseAttachments, busy, submit }: Props) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const input = useRef<HTMLInputElement>(null);
@@ -34,13 +33,13 @@ export function Composer({ editor, disabled, active, revising, reuseAttachments,
   const { selectedEntries, selectedLayers, page } = editor;
   const selection = selectedEntries.map((e) => e.name).join(", ");
   const selectedImages = selectedLayers.filter((l) => l.kind === "image").length;
-  const blocked = disabled || busy || (active && !revising);
+  const blocked = busy || (active && !revising);
   return (
     <form
       className="shrink-0 border-t p-3"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!submit || blocked || !text.trim()) return;
+        if (blocked || !text.trim()) return;
         try {
           if (!(await submit(text.trim(), files))) return;
           setText("");
@@ -59,7 +58,7 @@ export function Composer({ editor, disabled, active, revising, reuseAttachments,
               className="cursor-pointer rounded-lg text-[11px]"
               variant="outline"
               size="xs"
-              disabled={disabled || !!busy || (label === "Modifier la sélection" && !selection)}
+              disabled={busy || (label === "Modifier la sélection" && !selection)}
               onClick={() => {
                 setText((current) => (current ? current + "\n" + prompt : prompt));
                 field.current?.focus();
@@ -121,7 +120,7 @@ export function Composer({ editor, disabled, active, revising, reuseAttachments,
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={6000}
-          disabled={disabled || busy}
+          disabled={busy}
           className="max-h-36 min-h-12 resize-none border-0 p-1 text-[13px] leading-5 focus-visible:ring-0"
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -146,7 +145,7 @@ export function Composer({ editor, disabled, active, revising, reuseAttachments,
           />
           <IconButton
             label="Joindre des images"
-            disabled={disabled || busy || files.length >= 4}
+            disabled={busy || files.length >= 4}
             onClick={() => input.current?.click()}
           >
             <ImagePlus />
@@ -162,16 +161,14 @@ export function Composer({ editor, disabled, active, revising, reuseAttachments,
           </Button>
         </div>
       </div>
-      {!disabled && (
-        <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">
-          Chat facturé sur OpenRouter. Contexte, fiches, pièces jointes
-          {selectedImages ? " et " + Math.min(4, selectedImages) + " image(s) sélectionnée(s)" : ""} transmis
-          à l’envoi.
-          {reuseAttachments &&
-            files.length === 0 &&
-            " Les pièces jointes du découpage précédent seront réutilisées."}
-        </p>
-      )}
+      <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">
+        Chat facturé sur OpenRouter. Contexte, fiches, pièces jointes
+        {selectedImages ? " et " + Math.min(4, selectedImages) + " image(s) sélectionnée(s)" : ""} transmis
+        à l’envoi.
+        {reuseAttachments &&
+          files.length === 0 &&
+          " Les pièces jointes du découpage précédent seront réutilisées."}
+      </p>
     </form>
   );
 }

@@ -34,7 +34,7 @@ export function Options({
   return (
     <div className="shrink-0 border-b px-3 pb-2">
       <div className="flex items-center gap-1">
-        <div className="flex w-28">
+        <div className="flex w-22 shrink-0">
           <ChoiceField
             label="Mode d’application"
             disabled={active}
@@ -48,11 +48,11 @@ export function Options({
         </div>
         <button
           type="button"
-          className="ml-auto flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-1 py-2 text-[11px] font-medium hover:bg-muted"
+          className="ml-auto flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-1 py-1 text-left text-[11px] leading-4 font-medium hover:bg-muted"
           onClick={openCards}
         >
           <BookUser className="size-3.5 shrink-0 text-primary" />
-          <span className="truncate">Personnages et style</span>
+          <span>Personnages et style</span>
           {count || ""}
         </button>
         <IconButton
