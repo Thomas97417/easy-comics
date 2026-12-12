@@ -3,6 +3,8 @@
   --site-shadow: var(--site-ink);
   --site-yellow: #ffda27;
   --site-red: #df2724;
+  --site-blue: #86d3ff;
+  --site-coral: #ff8878;
   --background: #fffcf4;
   --foreground: var(--site-ink);
   --card: #fffefa;
@@ -46,6 +48,13 @@
   font-weight: 400;
   letter-spacing: 0.025em;
   line-height: 1;
+}
+
+.comic-outline {
+  color: white;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.076em var(--site-ink);
+  text-shadow: 0.045em 0.065em var(--site-ink);
 }
 
 .comic-intro {

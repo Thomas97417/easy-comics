@@ -34,7 +34,10 @@ export const listMine = query({
       .paginate(paginationOpts);
     return {
       ...result,
-      page: result.page.map(({ _id, title, description, chapterCount }) => ({ _id, title, description, chapterCount })),
+      page: await Promise.all(result.page.map(async ({ _id, title, description, chapterCount, cover }) => ({
+        _id, title, description, chapterCount,
+        cover: cover ? await ctx.storage.getUrl(cover) : null,
+      }))),
     };
   },
 });

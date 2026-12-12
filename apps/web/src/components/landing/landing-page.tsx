@@ -17,7 +17,7 @@ export function LandingPage() {
           <div className="hero-copy">
             <h1 id="landing-title" className="hero-title comic-type">
               Créez vos BD,<br />
-              <span>partagez-les&nbsp;!</span>
+              <span className="comic-outline">partagez-les&nbsp;!</span>
               <svg aria-hidden="true" viewBox="0 0 46 56" fill="currentColor">
                 <path d="M1 22 17 0l8 6L1 22Zm6 8 35-12 3 10-38 2Zm0 8 29 7-5 10L7 38Z" />
               </svg>

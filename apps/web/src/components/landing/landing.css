@@ -41,13 +41,6 @@
   white-space: nowrap;
 }
 
-.hero-title span {
-  color: white;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 0.076em var(--site-ink);
-  text-shadow: 0.045em 0.065em var(--site-ink);
-}
-
 .hero-title svg {
   position: absolute;
   width: 0.5em;

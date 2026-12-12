@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
-import { PagePreview } from "@/components/comics/page-preview";
+import { PagePreview, PreviewDialog } from "@/components/comics/page-preview";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,13 +26,9 @@ type Props = {
 
 function Preview({ editor }: Pick<Props, "editor">) {
   return (
-    <DialogContent className="h-[min(90svh,950px)] max-w-[min(94vw,880px)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[min(94vw,880px)]">
-      <DialogHeader className="border-b px-4 py-3.5">
-        <DialogTitle>Aperçu</DialogTitle>
-        <DialogDescription>{editor.comic.title}</DialogDescription>
-      </DialogHeader>
+    <PreviewDialog title={editor.comic.title}>
       <PagePreview pages={editor.comic.pages} startPageId={editor.page.id} />
-    </DialogContent>
+    </PreviewDialog>
   );
 }
 

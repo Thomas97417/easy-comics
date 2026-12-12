@@ -9,19 +9,19 @@ const steps = [
     title: "Importez vos images",
     description: "Ouvrez l’atelier sans compte. Dans le menu du projet, choisissez « Nouveau projet », puis glissez vos dessins ou vos photos sur la page.",
     Icon: Images,
-    color: "[--panel-color:#ffda27]",
+    color: "[--panel-color:var(--site-yellow)]",
   },
   {
     title: "Composez vos planches",
     description: "Cadrez vos images, organisez vos cases et ajoutez des bulles. Votre brouillon s’enregistre automatiquement sur cet appareil.",
     Icon: MessagesSquare,
-    color: "[--panel-color:#86d3ff]",
+    color: "[--panel-color:var(--site-blue)]",
   },
   {
     title: "Publiez votre histoire",
     description: "Exportez votre BD en image ou en PDF. Pour la partager ici, connectez-vous, enregistrez le projet et cliquez sur « Publier » dans Mes créations.",
     Icon: Send,
-    color: "[--panel-color:#ff8878]",
+    color: "[--panel-color:var(--site-coral)]",
   },
 ];
 

@@ -54,7 +54,10 @@ test("l’import vérifie le compte, crée les projets et ne duplique pas la col
   const works = await t.query(api.comicPublications.listByCreator, { creatorId: result.creatorId, paginationOpts });
   expect(projects.page).toHaveLength(14);
   expect(projects.page.map((p) => p.publicationId).sort()).toEqual(works.page.map((p) => p._id).sort());
-  expect((await thomas.query(api.comicSeries.listMine, { paginationOpts })).page).toHaveLength(5);
+  const { page: albums } = await thomas.query(api.comicSeries.listMine, { paginationOpts });
+  expect(albums).toHaveLength(5);
+  expect(albums.every((album) => album.cover)).toBe(true);
+  expect((await t.query(api.comicSeries.listMine, { paginationOpts })).page).toHaveLength(0);
 });
 
 test("un lecteur peut aimer, commenter et recevoir le chapitre suivant d’une série importée", async () => {

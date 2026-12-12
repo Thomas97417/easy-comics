@@ -5,11 +5,13 @@ import type { FunctionReturnType } from "convex/server";
 import { Plus } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { comicActionMessage } from "@/lib/comic/cloud";
-import { creationButton, creationDialog, CreationTitle, publishButton } from "./creation-ui";
+import { cn } from "@/lib/utils";
+import { ComicDialogContent } from "../comic-dialog";
+import { creationButton, creationInput, publishButton } from "./creation-ui";
 import { SynopsisField } from "./synopsis-field";
 
 export type NewSeries = FunctionReturnType<typeof api.comicSeries.create>;
@@ -38,14 +40,13 @@ export function SeriesForm({ onCreated, onCancel }: { onCreated: (series: NewSer
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
-      <DialogContent className={creationDialog} showCloseButton={!busy}>
-        <CreationTitle>Créer une série</CreationTitle>
+      <ComicDialogContent title="Créer une série" busy={busy}>
         <form onSubmit={submit} className="space-y-5 p-5 sm:p-6">
           <DialogDescription className="text-sm">Votre série apparaîtra dans le catalogue dès la publication du premier chapitre.</DialogDescription>
           <div className="space-y-2">
             <Label htmlFor={fieldId} className="text-sm font-bold">Titre de la série</Label>
             <Input
-              id={fieldId} className="h-11 rounded-[10px] bg-background text-base md:text-sm dark:bg-background"
+              id={fieldId} className={cn(creationInput, "h-11")}
               required maxLength={maxComicTitleLength} value={title} onChange={(event) => setTitle(event.target.value)} disabled={busy}
             />
           </div>
@@ -58,7 +59,7 @@ export function SeriesForm({ onCreated, onCancel }: { onCreated: (series: NewSer
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </ComicDialogContent>
     </Dialog>
   );
 }
