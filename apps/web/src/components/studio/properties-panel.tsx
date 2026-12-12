@@ -5,6 +5,8 @@ import { layerLabels } from "@/lib/comic/model";
 import type { LayerUpdate } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import { AppearanceFields } from "./appearance-fields";
+import { BubbleFields } from "./bubbles/bubble-fields";
+import { BubblePresetGallery } from "./bubbles/bubble-preset-gallery";
 import { TextField } from "./inspector-fields";
 import { LayerLockButton } from "./layer-lock-button";
 import { LayerThumbnail } from "./layer-thumbnail";
@@ -56,7 +58,7 @@ export function PropertiesPanel({
           <X />
         </IconButton>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto" key={group?.id ?? layer?.id ?? page.id}>
+      <div className="studio-scroll-area min-h-0 flex-1 overflow-y-auto" key={group?.id ?? layer?.id ?? page.id}>
         {group ? (
           <div className="mx-4 flex items-center gap-2 rounded-[10px] border bg-muted/65 p-2.5">
             <Folder className="size-5 shrink-0 text-primary" aria-hidden="true" />
@@ -106,9 +108,11 @@ export function PropertiesPanel({
                 />
               </div>
             </div>
+            {layer.kind === "bubble" && <BubblePresetGallery layer={layer} onChange={onChange} />}
             {(layer.kind === "text" || layer.kind === "bubble") && (
               <TextAppearance layer={layer} onChange={onChange} />
             )}
+            {layer.kind === "bubble" && <BubbleFields layer={layer} onChange={onChange} />}
             <TransformFields
               layer={layer}
               keepAspect={keepAspect}

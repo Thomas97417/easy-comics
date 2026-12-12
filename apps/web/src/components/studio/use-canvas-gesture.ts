@@ -1,14 +1,17 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent, RefObject } from "react";
+import { dragBubbleTail } from "@/lib/comic/bubbles/tail-edit";
+import type { BubbleTailControl } from "@/lib/comic/bubbles/tail-edit";
 import { normalizeAngle, resizeFromHandle } from "@/lib/comic/geometry";
 import type { Point, ResizeHandle } from "@/lib/comic/geometry";
 import { moveImage, resizeImageFromHandle } from "@/lib/comic/image-placement";
 import type { ImagePlacement, Layer, LayerEdit, LayerUpdate } from "@/lib/comic/model";
-import { snapLayerPosition, snapLayerResize, snapSelectionMove } from "@/lib/comic/smart-guides";
+import { snapDistanceInPixels, snapLayerPosition, snapLayerResize, snapSelectionMove } from "@/lib/comic/smart-guides";
 import type { GuideTargets, SmartGuide } from "@/lib/comic/smart-guides";
 
 type GestureAction =
   | { kind: "move" | "rotate" }
+  | { kind: "bubble-tail"; control: BubbleTailControl }
   | { kind: "resize"; handle: ResizeHandle }
   | { kind: "move-image"; placement: ImagePlacement }
   | { kind: "resize-image"; placement: ImagePlacement; handle: ResizeHandle };
@@ -139,6 +142,10 @@ export function useCanvasGesture(
           Math.round((layer.rotation + current - angle(center, start)) / step) * step,
         ),
       };
+    } else if (action.kind === "bubble-tail" && layer.kind === "bubble") {
+      const snapDistance = event.altKey ? 0 : snapDistanceInPixels / gesture.scale;
+      const bubbleStyle = dragBubbleTail(layer, action.control, delta, snapDistance);
+      if (bubbleStyle) patch = { bubbleStyle };
     } else if (
       layer.kind === "image" &&
       (action.kind === "move-image" || action.kind === "resize-image")

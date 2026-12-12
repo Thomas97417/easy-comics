@@ -4,7 +4,6 @@ import {
   ImagePlus,
   LayoutGrid,
   Maximize,
-  MessageSquare,
   Minus,
   MousePointer2,
   Plus,
@@ -23,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { layouts } from "@/lib/comic/model";
+import { BubbleToolbar } from "./bubbles/bubble-toolbar";
 import type { CanvasTool } from "./comic-canvas";
 import { IconButton, StudioMenu } from "./studio-controls";
 
@@ -109,13 +109,7 @@ export function StudioToolbar({
         >
           <Type />
         </IconButton>
-        <IconButton
-          label="Ajouter une bulle"
-          className={toolSize}
-          onClick={() => addToPage(editor.addBubble)}
-        >
-          <MessageSquare />
-        </IconButton>
+        <BubbleToolbar onAdd={(preset) => addToPage(() => editor.addBubble(preset))} />
         <DropdownMenu>
           <DropdownMenuTrigger
             render={

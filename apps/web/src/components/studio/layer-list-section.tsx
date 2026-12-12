@@ -27,7 +27,7 @@ export function LayerListSection({ editor, layerPanel, onImport, onSelectionChan
           <DropdownMenuItem onClick={editor.addText}>
             <Type /> Texte
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={editor.addBubble}>
+          <DropdownMenuItem onClick={() => editor.addBubble()}>
             <MessageSquare /> Bulle
           </DropdownMenuItem>
           <DropdownMenuItem onClick={editor.addPanel}>

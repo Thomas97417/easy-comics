@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { bubblePresets } from "@/lib/comic/bubbles/presets";
+import type { BubblePresetId } from "@/lib/comic/bubbles/presets";
 import { loadImage } from "@/lib/comic/images";
 import { copyLayerEntry, mapLayers } from "@/lib/comic/layer-stack";
 import { layoutPanels, newImage, newPage, newPanel, newText } from "@/lib/comic/model";
@@ -126,6 +128,11 @@ export function useComicEditor(options?: ComicProjectOptions) {
     }
   }
 
+  function addBubble(presetId?: BubblePresetId) {
+    const preset = bubblePresets.find(({ id }) => id === presetId) ?? bubblePresets[0];
+    layers.appendLayers([{ ...newText(page, "bubble"), ...preset.appearance, text: preset.text }]);
+  }
+
   return {
     ...project,
     ...layers,
@@ -142,7 +149,7 @@ export function useComicEditor(options?: ComicProjectOptions) {
         return next;
       }),
     addText: () => layers.appendLayers([newText(page, "text")]),
-    addBubble: () => layers.appendLayers([newText(page, "bubble")]),
+    addBubble,
     addPanel: () => layers.appendLayers([newPanel(page)]),
     addLayout: (layout: Layout) => layers.appendLayers(layoutPanels(page, layout)),
     importImages,

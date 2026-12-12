@@ -49,27 +49,29 @@ export function AppearanceFields({
           }}
         />
       </div>
-      <div className="space-y-1.5">
-        <p className="text-[11px] font-medium text-muted-foreground">Contour</p>
-        <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-2">
-          <ColorField
-            label="Couleur du contour"
-            value={layer.borderColor}
-            onCommit={(borderColor) => onChange({ borderColor })}
-            disabled={layer.locked}
-          />
-          <NumberField
-            label="Épaisseur du contour"
-            suffix="px"
-            value={layer.border}
-            min={0}
-            max={200}
-            onCommit={(border) => onChange({ border })}
-            disabled={layer.locked}
-          />
+      {layer.kind !== "bubble" && (
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-medium text-muted-foreground">Contour</p>
+          <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-2">
+            <ColorField
+              label="Couleur du contour"
+              value={layer.borderColor}
+              onCommit={(borderColor) => onChange({ borderColor })}
+              disabled={layer.locked}
+            />
+            <NumberField
+              label="Épaisseur du contour"
+              suffix="px"
+              value={layer.border}
+              min={0}
+              max={200}
+              onCommit={(border) => onChange({ border })}
+              disabled={layer.locked}
+            />
+          </div>
         </div>
-      </div>
-      {layer.kind !== "image" && (
+      )}
+      {layer.kind !== "image" && layer.kind !== "bubble" && (
         <div className="space-y-1.5">
           {isText ? (
             <label className="flex min-h-8 items-center gap-2 text-[11px] font-medium text-muted-foreground">

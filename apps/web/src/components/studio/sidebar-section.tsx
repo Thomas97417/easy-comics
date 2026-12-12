@@ -45,7 +45,11 @@ export function SidebarSection({ title, titleId, addLabel, addItems, children }:
           <StudioMenu align="end">{addItems}</StudioMenu>
         </DropdownMenu>
       </div>
-      <CollapsibleContent keepMounted className="flex min-h-0 flex-1 flex-col">
+      {/* Let the native scrollbar use the section's end padding. */}
+      <CollapsibleContent
+        keepMounted
+        className="flex min-h-0 flex-1 flex-col [&_.studio-scroll-area]:-me-3.5 [&_.studio-scroll-area]:pe-3.5"
+      >
         {children}
       </CollapsibleContent>
     </Collapsible>

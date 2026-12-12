@@ -6,14 +6,18 @@ import {
   AlignRight,
   AlignStartHorizontal,
 } from "lucide-react";
-import type { LayerUpdate, TextLayer, TextOptions } from "@/lib/comic/model";
-import { comicFonts } from "@/lib/comic/paint-text";
+import { comicFonts, textFont } from "@/lib/comic/fonts";
+import type { ComicFont } from "@/lib/comic/fonts";
+import type { LayerUpdate, TextLayer } from "@/lib/comic/model";
+import { shouldFitText } from "@/lib/comic/paint-text";
 import { ChoiceField, ColorField, NumberField, TextField } from "./inspector-fields";
 import { IconButton } from "./studio-controls";
+import { TextStrokeFields } from "./text-stroke-fields";
 
-const fonts = (Object.keys(comicFonts) as TextOptions["font"][]).map((value) => ({
+const fonts = (Object.keys(comicFonts) as ComicFont[]).map((value) => ({
   value,
   name: comicFonts[value].name,
+  style: { font: textFont(value, 14) },
 }));
 
 const horizontalAlignments = [
@@ -51,7 +55,7 @@ export function TextAppearance({ layer, onChange }: Props) {
       />
       <div className="grid grid-cols-2 gap-2">
         <NumberField
-          label="Taille du texte"
+          label={shouldFitText(layer) ? "Taille maximale du texte" : "Taille du texte"}
           suffix="px"
           min={6}
           max={640}
@@ -66,6 +70,7 @@ export function TextAppearance({ layer, onChange }: Props) {
           disabled={layer.locked}
         />
       </div>
+      <TextStrokeFields layer={layer} onChange={onChange} />
       <div className="grid grid-cols-2 gap-3">
         <div role="group" aria-label="Alignement horizontal du texte" className="space-y-1">
           <p className="text-[11px] font-medium text-muted-foreground">Horizontal</p>
