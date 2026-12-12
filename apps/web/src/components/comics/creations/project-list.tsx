@@ -1,69 +1,63 @@
 import { Link } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useConvexAuth, usePaginatedQuery } from "convex/react";
-import { BookOpen, FileText, Globe2, LibraryBig, LockKeyhole, PencilLine, Send } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import type { SavedProject } from "@/lib/comic/cloud";
-import { comicPages, formatComicDate } from "@/lib/comic/format";
+import { LayoutGrid, List, PanelsTopLeft, Pencil } from "lucide-react";
+import { useState } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ComicEmpty, ComicLoading, ComicLoadMore } from "../comic-layout";
+import { ComicLoading, ComicLoadMore } from "../comic-layout";
+import { creationButton, EmptyCollection, SectionHeading } from "./creation-ui";
+import { ProjectCard } from "./project-card";
 
-const rowAction = "h-9 gap-1.5 rounded-lg px-2.5 text-xs font-bold";
+const layouts = [
+  { id: "grid", icon: LayoutGrid, label: "Afficher en grille" },
+  { id: "list", icon: List, label: "Afficher en liste" },
+] as const;
 
 export function ProjectList() {
   const { isAuthenticated } = useConvexAuth();
   const { results, status, loadMore } = usePaginatedQuery(api.comicProjects.listMine,
     isAuthenticated ? {} : "skip", { initialNumItems: 12 });
-  if (status === "LoadingFirstPage") return <ComicLoading label="Chargement de vos projets…" />;
-  if (!results.length) return (
-    <ComicEmpty
-      icon={LibraryBig} title="Aucun projet enregistré"
-      detail="Dans l’atelier, cliquez sur Enregistrer pour retrouver vos projets ici."
-      action={<Link to="/atelier" className={cn(buttonVariants({ variant: "outline" }), rowAction)}>Ouvrir mon brouillon local</Link>}
-    />
-  );
+  const [layout, setLayout] = useState<"grid" | "list">("grid");
+  const loading = status === "LoadingFirstPage";
+  const single = results.length === 1;
   return (
-    <>
-      <ul className="space-y-2.5">{results.map((project) => <ProjectRow key={project._id} project={project} />)}</ul>
-      <ComicLoadMore status={status} onMore={() => loadMore(12)} />
-    </>
-  );
-}
-
-function ProjectRow({ project }: { project: SavedProject }) {
-  const { _id, title, pageCount, updatedAt, publicationId } = project;
-  return (
-    <li className="grid items-center gap-3 rounded-xl border bg-card p-3.5 min-[640px]:grid-cols-[minmax(0,1fr)_auto]">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg border bg-muted text-primary">
-          <FileText className="size-5" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 space-y-0.5">
-          <h3 className="text-sm font-extrabold wrap-break-word">{title}</h3>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-xs leading-5 text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              {publicationId ? <Globe2 className="size-3" aria-hidden="true" /> : <LockKeyhole className="size-3" aria-hidden="true" />}
-              {publicationId ? "Publié" : "Privé"}
-            </span>
-            <span aria-hidden="true">·</span> {comicPages(pageCount)} <span aria-hidden="true">·</span>
-            <time dateTime={new Date(updatedAt).toISOString()}>{formatComicDate(updatedAt)}</time>
-          </p>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        <Link to="/atelier" search={{ projet: _id }} aria-label={`Modifier ${title}`} className={cn(buttonVariants({ variant: "outline" }), rowAction)}>
-          <PencilLine className="size-4" aria-hidden="true" /> Modifier
-        </Link>
-        {publicationId ? (
-          <Link to="/publications/$publicationId" params={{ publicationId }} aria-label={`Lire ${title}`} className={cn(buttonVariants({ variant: "outline" }), rowAction)}>
-            <BookOpen className="size-4" aria-hidden="true" /> Lire
-          </Link>
-        ) : (
-          <Link to="/mes-creations" search={{ publier: _id }} aria-label={`Publier ${title}`} className={cn(buttonVariants(), rowAction)}>
-            <Send className="size-4" aria-hidden="true" /> Publier
-          </Link>
+    <section aria-labelledby="own-projects" className="@container/projects min-w-0 space-y-4">
+      <SectionHeading id="own-projects" title="Mes projets" count={loading ? undefined : results.length} more={status !== "Exhausted"}>
+        {results.length > 1 && (
+          <div role="group" aria-label="Affichage des projets" className="flex gap-0.5 rounded-[10px] border-2 border-(--site-ink) bg-card p-0.5">
+            {layouts.map(({ id, icon: Icon, label }) => (
+              <Button
+                key={id} type="button" variant={layout === id ? "default" : "ghost"} size="icon"
+                title={label} aria-label={label} aria-pressed={layout === id}
+                onClick={() => setLayout(id)}
+                className="w-9 cursor-pointer rounded-md aria-[pressed=false]:text-muted-foreground"
+              >
+                <Icon className="size-[17px]" aria-hidden="true" />
+              </Button>
+            ))}
+          </div>
         )}
-      </div>
-    </li>
+      </SectionHeading>
+      {loading ? <ComicLoading label="Chargement de vos projets…" /> : !results.length ? (
+        <EmptyCollection
+          title="Aucun projet enregistré"
+          detail="Cliquez sur « Enregistrer » dans l’atelier pour retrouver votre BD ici."
+          art={
+            <div aria-hidden="true" className="relative my-2 grid h-[5.5rem] w-18 -rotate-6 place-items-center rounded-lg border-[3px] border-(--site-ink) bg-[#fff4df] text-[#261636] shadow-[4px_4px_0_var(--site-ink)]">
+              <PanelsTopLeft className="size-14 fill-[#d5bbff]" strokeWidth={1.5} />
+              <Pencil className="absolute -right-7 bottom-1 size-14 rotate-3 fill-[#ffda65]" strokeWidth={1.5} />
+            </div>
+          }
+        >
+          <Link to="/atelier" className={cn(buttonVariants(), creationButton)}>Ouvrir mon brouillon local</Link>
+        </EmptyCollection>
+      ) : (
+        <ul className={cn("grid gap-5", !single && layout === "grid" && "@min-[33rem]:grid-cols-2 @min-[49rem]:grid-cols-3")}>
+          {results.map((project) => <ProjectCard key={project._id} project={project} layout={single ? "single" : layout} />)}
+        </ul>
+      )}
+      <ComicLoadMore status={status} onMore={() => loadMore(12)} />
+    </section>
   );
 }

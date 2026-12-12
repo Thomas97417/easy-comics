@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { PagePreview } from "@/components/comics/page-preview";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,9 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import { ComicSurface } from "./comic-surface";
 import { layerShortcuts, shortcutText } from "./layer-shortcuts";
-import { IconButton } from "./studio-controls";
 import type { StudioDialog } from "./studio-header";
 
 type Props = {
@@ -27,46 +25,13 @@ type Props = {
 };
 
 function Preview({ editor }: Pick<Props, "editor">) {
-  const pages = editor.comic.pages;
-  const [index, setIndex] = useState(
-    Math.max(
-      0,
-      pages.findIndex((page) => page.id === editor.page.id),
-    ),
-  );
-  const page = pages[index];
   return (
     <DialogContent className="h-[min(90svh,950px)] max-w-[min(94vw,880px)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[min(94vw,880px)]">
       <DialogHeader className="border-b px-4 py-3.5">
         <DialogTitle>Aperçu</DialogTitle>
         <DialogDescription>{editor.comic.title}</DialogDescription>
       </DialogHeader>
-      <div className="flex min-h-0 items-center justify-center bg-muted p-3 sm:p-5">
-        <ComicSurface
-          page={page}
-          label={`Aperçu · ${page.name}`}
-          className="studio-paper block h-auto max-h-full w-auto max-w-full object-contain"
-        />
-      </div>
-      <div className="flex items-center justify-center gap-3 border-t px-3 py-2">
-        <IconButton
-          label="Page précédente"
-          disabled={index === 0}
-          onClick={() => setIndex(index - 1)}
-        >
-          <ChevronLeft />
-        </IconButton>
-        <span className="min-w-16 text-center text-xs tabular-nums text-muted-foreground">
-          {index + 1} / {pages.length}
-        </span>
-        <IconButton
-          label="Page suivante"
-          disabled={index >= pages.length - 1}
-          onClick={() => setIndex(index + 1)}
-        >
-          <ChevronRight />
-        </IconButton>
-      </div>
+      <PagePreview pages={editor.comic.pages} startPageId={editor.page.id} />
     </DialogContent>
   );
 }
