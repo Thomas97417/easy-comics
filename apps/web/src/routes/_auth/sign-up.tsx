@@ -8,8 +8,8 @@ export const Route = createFileRoute("/_auth/sign-up")({
   }),
   head: () => ({
     meta: [
-      { title: "Créer un compte — Easy Comics" },
-      { name: "description", content: "Créez votre compte Easy Comics." },
+      { title: "Créer un compte — Trame" },
+      { name: "description", content: "Créez votre compte Trame." },
     ],
   }),
   component: SignUpRoute,

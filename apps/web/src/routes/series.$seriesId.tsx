@@ -18,7 +18,7 @@ export const Route = createFileRoute("/series/$seriesId")({
     const series = await context.queryClient.ensureQueryData(seriesQuery(params.seriesId));
     return series?.title ?? "Série";
   },
-  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData} — Easy Comics` }] }),
+  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData} — Trame` }] }),
   component: SeriesPage,
 });
 
@@ -34,14 +34,14 @@ function SeriesPage() {
   const firstChapter = chapters[0];
   return (
     <main>
-      <header className="comic-intro">
-        <div className={cn(comicWidth, "flex items-center gap-8 py-8 sm:py-10 lg:gap-12")}>
+      <header className="border-b bg-muted/50">
+        <div className={cn(comicWidth, "flex flex-col items-center gap-6 py-8 sm:flex-row sm:gap-9 sm:py-12 lg:gap-14")}>
           {series.cover && (
-            <img src={series.cover} alt="" className="hidden aspect-[3/4] w-40 shrink-0 -rotate-3 rounded-sm border-[3px] border-(--site-ink) object-cover object-top shadow-[5px_5px_var(--site-shadow)] sm:block lg:w-48" />
+            <img src={series.cover} alt="" className="aspect-[3/4] w-36 shrink-0 rounded-md object-cover object-top shadow-lg sm:w-48 lg:w-60" />
           )}
-          <div className="min-w-0 space-y-3">
-            <h1 className="comic-type text-5xl wrap-break-word sm:text-7xl">{series.title}</h1>
-            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          <div className="w-full min-w-0 space-y-4">
+            <h1 className="comic-type text-[clamp(2.5rem,6vw,5rem)] wrap-anywhere">{series.title}</h1>
+            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm wrap-anywhere text-muted-foreground">
               {creator && <>Par <Link to="/createurs/$creatorId" params={{ creatorId: creator._id }} className="font-bold text-foreground hover:underline">{creator.name}</Link> <span aria-hidden="true">·</span></>}
               {genre && <>{genre} <span aria-hidden="true">·</span></>}
               {comicChapters(series.chapterCount)}
@@ -51,7 +51,7 @@ function SeriesPage() {
               {firstChapter && (
                 <Link
                   to="/publications/$publicationId" params={{ publicationId: firstChapter._id }}
-                  className={cn(buttonVariants(), "ink-button h-11 gap-2 bg-(--site-red) px-4 text-sm text-white [a]:hover:bg-[#c21f1d]")}
+                  className={cn(buttonVariants({ variant: "brand" }), "h-11 gap-2 rounded-md px-4 text-sm font-semibold")}
                 >
                   <BookOpen aria-hidden="true" /> Lire le premier chapitre
                 </Link>
@@ -62,10 +62,10 @@ function SeriesPage() {
           </div>
         </div>
       </header>
-      <section aria-labelledby="series-chapters" className={cn(comicWidth, "space-y-5 py-7 sm:py-9")}>
+      <section aria-labelledby="series-chapters" className={cn(comicWidth, "space-y-6 py-8 sm:py-12")}>
         <div className="flex items-center justify-between gap-2">
-          <h2 id="series-chapters" className="comic-type text-3xl sm:text-4xl">Chapitres</h2>
-          <Link to="/decouvrir" search={{ vue: "series" }} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold hover:text-primary">
+          <h2 id="series-chapters" className="comic-type section-title text-2xl sm:text-4xl">Chapitres</h2>
+          <Link to="/decouvrir" search={{ vue: "series" }} className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold hover:text-primary sm:text-sm">
             <ArrowLeft className="size-4" aria-hidden="true" /> Toutes les séries
           </Link>
         </div>

@@ -10,6 +10,8 @@ import { comicActionMessage } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
 import { comicButton } from "./comic-layout";
 
+const actionStyle = cn(comicButton, "max-[380px]:gap-1.5 max-[380px]:px-2.5 max-[380px]:text-xs");
+
 type Props = {
   label: string;
   active: boolean;
@@ -30,7 +32,7 @@ function CommunityAction({ label, active, icon: Icon, onClick, count }: Props) {
   );
   if (!isLoading && !isAuthenticated) {
     return (
-      <Link to="/sign-in" search={{ retour: returnTo }} className={cn(buttonVariants({ variant: "outline" }), comicButton)} title="Connectez-vous pour interagir">
+      <Link to="/sign-in" search={{ retour: returnTo }} className={cn(buttonVariants({ variant: "outline" }), actionStyle)} title="Connectez-vous pour interagir">
         {text}
       </Link>
     );
@@ -38,7 +40,7 @@ function CommunityAction({ label, active, icon: Icon, onClick, count }: Props) {
   return (
     <Button
       type="button" aria-pressed={active} disabled={pending || isLoading} variant={active ? "default" : "outline"}
-      className={comicButton}
+      className={actionStyle}
       onClick={async () => {
         setPending(true);
         try {

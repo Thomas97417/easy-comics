@@ -1,21 +1,17 @@
 import type { ReactNode } from "react";
 import { Link, useHydrated } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export const authTextLink = "auth-text-link font-semibold text-primary underline decoration-primary/35 underline-offset-4 hover:decoration-primary";
-const primaryAction = "auth-button h-11 w-full justify-between rounded-lg px-3.5 text-sm font-bold";
+export const authTextLink = "font-semibold text-primary underline decoration-primary/35 underline-offset-4 hover:decoration-primary";
+const primaryAction = "h-12 w-full justify-between rounded-md px-4 text-sm font-semibold";
 
-export function AuthIntro({ Icon, title, description }: { Icon: LucideIcon; title: string; description?: string }) {
+export function AuthIntro({ title, description }: { title: string; description?: string }) {
   return (
     <div className="space-y-3">
-      <span className="auth-stamp grid size-10 place-items-center rounded-lg sm:size-11">
-        <Icon aria-hidden="true" className="size-5" strokeWidth={2.2} />
-      </span>
-      <h1 className="comic-type text-[clamp(2.5rem,5vw,3.8rem)] leading-[0.91] tracking-[-0.015em]">
-        {title}
+      <h1 className="comic-type text-[clamp(2.5rem,5vw,3.5rem)] text-balance">
+        {title}{!title.endsWith("?") && <span aria-hidden="true" className="text-brand">.</span>}
       </h1>
       {description && <p className="max-w-[42ch] text-sm leading-6 text-muted-foreground">{description}</p>}
     </div>
@@ -48,7 +44,7 @@ export function AuthSubmit({
   canSubmit,
 }: { children: string; busy: boolean; busyLabel: string; canSubmit: boolean }) {
   return (
-    <Button type="submit" className={cn(primaryAction, "cursor-pointer")} disabled={!canSubmit || busy}>
+    <Button type="submit" variant="secondary" className={primaryAction} disabled={!canSubmit || busy}>
       {busy ? busyLabel : children}
       <ArrowRight aria-hidden="true" />
     </Button>
@@ -57,7 +53,7 @@ export function AuthSubmit({
 
 export function AuthActionLink({ to, children }: { to: "/sign-in" | "/forgot-password"; children: string }) {
   return (
-    <Link to={to} className={cn(buttonVariants(), primaryAction)}>
+    <Link to={to} className={cn(buttonVariants({ variant: "secondary" }), primaryAction)}>
       {children}
       <ArrowRight aria-hidden="true" />
     </Link>

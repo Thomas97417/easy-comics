@@ -1,5 +1,4 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import "@fontsource/barlow-condensed/latin-900-italic.css";
 import { SettingsPage } from "@/components/settings/settings-page";
 import type { SettingsSection } from "@/components/settings/settings-page";
 
@@ -10,10 +9,10 @@ export const Route = createFileRoute("/settings")({
   },
   head: () => ({
     meta: [
-      { title: "Paramètres — Easy Comics" },
+      { title: "Paramètres — Trame" },
       {
         name: "description",
-        content: "Gérez votre profil, vos sessions et l’apparence d’Easy Comics.",
+        content: "Gérez votre profil, vos sessions et l’apparence de Trame.",
       },
     ],
   }),

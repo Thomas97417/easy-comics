@@ -3,16 +3,16 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export const comicWidth = "mx-auto w-full max-w-[80rem] px-5 sm:px-8 lg:px-10";
+export const comicWidth = "mx-auto w-full max-w-[90rem] px-5 sm:px-8 lg:px-[5.55vw] min-[1440px]:px-20";
 export const comicHeadline = "comic-type";
-export const comicButton = "h-10 gap-2 rounded-md border-2 border-(--site-ink) px-3.5 text-sm font-bold shadow-[2px_2px_var(--site-shadow)]";
+export const comicButton = "h-10 gap-2 rounded-md px-4 text-sm font-semibold";
 
 export function ComicPageIntro({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="comic-intro">
+    <header className="border-b">
       <div className={cn(comicWidth, "flex flex-wrap items-end justify-between gap-5 py-9 sm:py-12")}>
         <div className="min-w-0 max-w-3xl space-y-3">
-          <h1 className={cn(comicHeadline, "text-5xl wrap-break-word sm:text-7xl")}>{title}</h1>
+          <h1 className={cn(comicHeadline, "text-[clamp(2.5rem,8vw,5.25rem)] wrap-anywhere")}>{title}</h1>
           {children}
         </div>
         {actions}
@@ -23,8 +23,8 @@ export function ComicPageIntro({ title, children, actions }: { title: string; ch
 
 export function ComicEmpty({ icon: Icon, title, detail, action }: { icon: LucideIcon; title: string; detail?: string; action?: ReactNode }) {
   return (
-    <div className="grid justify-items-center gap-3 rounded-2xl border border-dashed bg-card p-7 text-center sm:px-10 sm:py-12">
-      <span className="grid size-12 place-items-center rounded-xl bg-muted text-primary">
+    <div className="grid justify-items-center gap-3 rounded-lg border bg-muted/40 p-7 text-center sm:px-10 sm:py-12">
+      <span className="grid size-12 place-items-center rounded-full bg-accent text-primary">
         <Icon className="size-6" aria-hidden="true" />
       </span>
       <h2 className="mt-1 text-lg font-bold">{title}</h2>
@@ -36,7 +36,7 @@ export function ComicEmpty({ icon: Icon, title, detail, action }: { icon: Lucide
 
 export function ComicLoading({ label = "Chargement…" }: { label?: string }) {
   return (
-    <div role="status" className="flex items-center justify-center gap-2 rounded-2xl border bg-card p-8 text-sm text-muted-foreground">
+    <div role="status" className="flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground">
       <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> {label}
     </div>
   );

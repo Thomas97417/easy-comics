@@ -1,6 +1,5 @@
 import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
-import { KeyRound, Link2Off } from "lucide-react";
 import { toast } from "sonner";
 import z from "zod";
 import { authClient } from "@/lib/auth-client";
@@ -33,7 +32,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   return (
     <div className="space-y-5">
-      <AuthIntro Icon={KeyRound} title="Réinitialiser le mot de passe" />
+      <AuthIntro title="Réinitialiser le mot de passe" />
       <AuthForm onSubmit={form.handleSubmit}>
         <form.Field name="newPassword">
           {(field) => (
@@ -81,7 +80,6 @@ export function InvalidResetLink() {
   return (
     <div className="space-y-5">
       <AuthIntro
-        Icon={Link2Off}
         title="Lien invalide"
         description="Ce lien de réinitialisation est invalide ou a expiré. Demandez un nouveau lien pour réessayer."
       />

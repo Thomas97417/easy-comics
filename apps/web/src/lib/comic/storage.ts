@@ -19,6 +19,7 @@ let connection: Promise<IDBDatabase> | undefined;
 
 function database() {
   connection ??= new Promise<IDBDatabase>((resolve, reject) => {
+    // Garder le nom d’origine pour retrouver les brouillons créés avant le passage à Trame.
     const request = indexedDB.open("easy-comics", 1);
     request.onupgradeneeded = () => request.result.createObjectStore(storeName);
     request.onerror = () => reject(request.error);

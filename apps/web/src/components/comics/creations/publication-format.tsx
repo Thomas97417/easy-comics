@@ -39,7 +39,7 @@ function SeriesPicker({ series, onSelect, onCreate, disabled }: SeriesProps) {
             <span className="truncate">{series?.title ?? "Choisir une série"}</span>
             <ChevronDown className="size-4" aria-hidden="true" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="rounded-lg border-2 border-(--site-ink) p-1 shadow-[3px_3px_var(--site-shadow)]">
+          <DropdownMenuContent className="rounded-lg border p-1 shadow-md">
             <DropdownMenuRadioGroup
               value={series?._id ?? ""}
               onValueChange={(id) => {
@@ -82,13 +82,13 @@ export function PublicationFormat({ chapter, onChange, ...picker }: Props) {
         {formats.map(({ label, icon: Icon, chapter: isChapter }) => (
           <Label
             key={label}
-            className="relative cursor-pointer flex-col justify-center gap-2 rounded-md border-2 bg-background px-2 py-3.5 text-center text-[13px] leading-tight font-bold text-balance hover:border-input has-checked:border-(--site-ink) has-checked:bg-(--site-yellow) has-checked:text-(--site-ink) has-checked:shadow-[2px_2px_var(--site-shadow)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
+            className="relative cursor-pointer flex-col justify-center gap-2 rounded-md border bg-background px-2 py-3.5 text-center text-[13px] leading-tight font-bold text-balance hover:border-input has-checked:border-brand has-checked:bg-accent has-checked:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
           >
             <input
               type="radio" name="publication-format" value={isChapter ? "chapter" : "standalone"}
               className="sr-only peer" checked={chapter === isChapter} onChange={() => onChange(isChapter)}
             />
-            <span aria-hidden="true" className="absolute top-2 right-2 grid size-4 place-items-center rounded-full border border-input text-transparent peer-checked:border-(--site-ink) peer-checked:bg-(--site-ink) peer-checked:text-white">
+            <span aria-hidden="true" className="absolute top-2 right-2 grid size-4 place-items-center rounded-full border border-input text-transparent peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground">
               <Check className="size-3" strokeWidth={3} />
             </span>
             <Icon className="size-6" aria-hidden="true" />

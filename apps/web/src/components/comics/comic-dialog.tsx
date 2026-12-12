@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import "./comic-dialog.css";
 
 type Props = {
   title: string;
@@ -16,13 +15,14 @@ export function ComicDialogContent({ title, description, children, className, bu
     <DialogContent
       showCloseButton={!busy}
       className={cn(
-        "site-theme comic-dialog max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] gap-0 overflow-y-auto overscroll-contain rounded-lg border-[3px] border-(--site-ink) p-0 shadow-[5px_5px_var(--site-shadow)] ring-0 sm:max-w-md",
+        "max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] gap-0 overflow-y-auto overscroll-contain rounded-lg border p-0 shadow-xl ring-0 sm:max-w-md",
+        "[&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:size-9",
         className,
       )}
     >
-      <DialogHeader className="relative isolate gap-1 border-b-[3px] border-(--site-ink) bg-(--site-yellow) px-5 py-4 pr-16 text-(--site-ink) sm:px-6 sm:pr-16">
-        <DialogTitle className="comic-type text-[1.875rem] sm:text-4xl">{title}</DialogTitle>
-        {description && <DialogDescription className="line-clamp-2 text-sm font-bold wrap-anywhere text-current">{description}</DialogDescription>}
+      <DialogHeader className="gap-1.5 border-b py-5 pr-16 pl-5 sm:pl-6">
+        <DialogTitle className="comic-type text-2xl sm:text-3xl">{title}</DialogTitle>
+        {description && <DialogDescription className="line-clamp-2 text-sm wrap-anywhere">{description}</DialogDescription>}
       </DialogHeader>
       {children}
     </DialogContent>

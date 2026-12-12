@@ -1,48 +1,8 @@
 .settings-panel {
-  border: 2px solid var(--site-ink);
-  box-shadow: 4px 4px 0 var(--settings-shadow, var(--site-shadow));
-}
-
-.settings-heading {
-  --settings-dots: color-mix(in srgb, var(--primary) 38%, transparent);
-
-  position: relative;
-  isolation: isolate;
-  background-color: color-mix(in srgb, var(--card), var(--accent) 50%);
-}
-
-.settings-heading::before,
-.settings-heading::after {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  content: "";
-}
-
-.settings-heading::before {
-  background-image: radial-gradient(circle, var(--settings-dots) 0.9px, transparent 1.15px);
-  background-size: 6px 6px;
-  mask-image: radial-gradient(ellipse 52% 130% at top right, #000, transparent);
-}
-
-.settings-heading::after {
-  background-image: radial-gradient(circle, var(--settings-dots) 2px, transparent 2.3px);
-  background-size: 10px 10px;
-  mask-image: radial-gradient(ellipse 32% 105% at top right, #000, transparent);
-}
-
-.settings-stamp {
-  rotate: -6deg;
-  border: 1.5px solid var(--site-ink);
-  background-color: var(--site-yellow);
-  color: var(--site-ink);
-  box-shadow: 2px 3px 0 var(--site-ink);
+  border: 1px solid var(--border);
 }
 
 .settings-nav-link {
-  border: 1px solid transparent;
   color: var(--muted-foreground);
 }
 
@@ -52,28 +12,10 @@
 }
 
 .settings-nav-link[data-selected="true"] {
-  border-color: var(--site-ink);
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-  box-shadow: 1px 2px 0 var(--site-ink);
-}
-
-.settings-nav-link:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-.settings-save {
-  border-color: var(--site-ink);
-  box-shadow: 2px 2px 0 var(--site-ink);
-}
-
-.settings-save:not(:disabled):hover {
-  background-color: color-mix(in srgb, var(--primary), var(--primary-foreground) 12%);
+  background-color: var(--accent);
+  color: var(--accent-foreground);
 }
 
 .settings-danger {
-  --settings-shadow: color-mix(in srgb, var(--destructive), var(--site-shadow) 55%);
-
-  border-color: color-mix(in srgb, var(--destructive), var(--site-ink) 45%);
+  border-color: color-mix(in srgb, var(--destructive), var(--border) 68%);
 }

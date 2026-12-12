@@ -53,10 +53,11 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
         content: "width=device-width, initial-scale=1",
       },
       {
-        title: "Easy Comics",
+        title: "Trame",
       },
     ],
     links: [
+      { rel: "icon", type: "image/svg+xml", href: "/trame.svg" },
       {
         rel: "stylesheet",
         href: appCss,
@@ -116,7 +117,7 @@ function RootDocument({ children }: { children: ReactNode }) {
             )}
           </ConvexBetterAuthProvider>
           <Toaster richColors />
-          {isSettings && <TanStackRouterDevtools position="bottom-left" />}
+          {import.meta.env.DEV && isSettings && <TanStackRouterDevtools position="bottom-left" />}
           <Scripts />
         </ThemeProvider>
       </body>

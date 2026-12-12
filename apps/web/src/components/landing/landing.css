@@ -1,138 +1,103 @@
 .landing-hero {
-  --hero-paper: #ffda21;
-  --ring: #1d46a4;
-  position: relative;
   isolation: isolate;
+  position: relative;
   overflow: hidden;
-  border-bottom: 3px solid var(--site-ink);
-  color: var(--site-ink);
-  background: var(--hero-paper);
-}
-
-.landing-hero::before,
-.steps-panel::after {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  content: "";
-  background-image: radial-gradient(circle, currentColor 1.15px, transparent 1.4px);
-  background-size: 7px 7px;
-  pointer-events: none;
-}
-
-.landing-hero::before {
-  color: #da6b00;
-  opacity: 0.62;
-  mask-image: radial-gradient(ellipse 32% 80% at 0% 100%, black, transparent 80%),
-    radial-gradient(ellipse 38% 52% at 7% 0%, #0009, transparent 88%);
+  border-bottom: 1px solid var(--border);
 }
 
 .hero-copy {
-  padding-block: 2rem 1.5rem;
+  padding-block: 2rem 0;
+}
+
+.hero-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  font: 700 0.75rem/1.5 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hero-kicker span {
+  color: var(--brand);
 }
 
 .hero-title {
-  width: fit-content;
-  position: relative;
-  transform: rotate(-2.5deg);
-  font-size: clamp(2.6rem, 13.1vw, 4.5rem);
-  line-height: 0.99;
-  letter-spacing: 0.018em;
+  margin-block: 0.2em 0.23em;
+  margin-left: -0.02em;
+  font-size: min(15vw, 5rem);
+  line-height: 1.03;
   white-space: nowrap;
 }
 
-.hero-title svg {
-  position: absolute;
-  width: 0.5em;
-  top: 46%;
-  left: 103%;
+.hero-description {
+  max-width: 29em;
+  font-size: 1rem;
+  color: color-mix(in srgb, var(--foreground) 81%, transparent);
+  line-height: 1.6;
+  text-wrap: pretty;
 }
 
 .hero-art {
-  position: relative;
-  z-index: -1;
-  background-color: var(--site-ink);
+  aspect-ratio: 1.65;
+  margin-top: 1.5rem;
+  background: url("/comic/toits.webp") center top / cover no-repeat;
 }
 
-.hero-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: left center;
-}
-
-@media (width < 48rem) {
-  .hero-art {
-    aspect-ratio: 1.65;
-    clip-path: polygon(0 8%, 100% 0, 100% 100%, 0 100%);
-  }
-
-  .hero-art img {
-    width: 108%;
-    max-width: none;
-    margin-left: -8%;
-    clip-path: polygon(0 calc(8.64% + 3px), 100% 3px, 100% 100%, 0 100%);
-  }
+.dark .hero-art {
+  background-color: var(--background);
+  background-image: url("/comic/toits-nuit.webp");
+  background-blend-mode: lighten;
 }
 
 @media (min-width: 48rem) {
   .hero-copy {
-    width: 47%;
-    padding-block: clamp(2.8rem, 4.1vw, 3.75rem) clamp(3rem, 4.3vw, 4rem);
+    padding-block: clamp(2.75rem, 4.5vw, 4.25rem) clamp(3rem, 5vw, 4.75rem);
   }
 
   .hero-title {
-    font-size: min(6.6vw, 5.85rem);
+    font-size: min(7.6vw, 6.85rem);
+  }
+
+  .hero-description {
+    width: 40vw;
+    font-size: clamp(1rem, 1.25vw, 1.125rem);
   }
 
   .hero-art {
     position: absolute;
-    top: 0;
-    left: 44%;
-    height: 100%;
-    width: 56%;
-    mask-image: linear-gradient(90deg, transparent 9.5%, black 12.5%),
-      radial-gradient(ellipse 22% 55% at 27% 100%, black 83%, transparent);
+    z-index: -1;
+    inset: 0 0 0 auto;
+    margin: 0;
+    width: 64%;
+    aspect-ratio: auto;
+    background-position: 54% 26%;
+    mask-image: linear-gradient(90deg, transparent, #000 31%);
   }
 }
 
 @media (48rem <= width < 64rem) {
-  .hero-copy {
-    width: 48%;
-    padding-block: 2rem 2.5rem;
-  }
-
-  .hero-copy p {
-    font-size: 0.96rem;
-  }
-
   .hero-art {
-    left: 43%;
     width: 57%;
+    mask-image: linear-gradient(90deg, transparent, #000 26%);
   }
 }
 
-@media (min-width: 90rem) {
+@media (min-width: 64rem) and (max-height: 51rem) {
+  .hero-copy {
+    padding-block: 2.5rem 2.875rem;
+  }
+
+  .hero-title {
+    font-size: min(7.6vw, 6rem);
+  }
+}
+
+@media (min-width: 100rem) {
   .hero-art {
-    left: calc(50% - 5rem);
-    width: calc(50% + 5rem);
+    width: calc(50% + 13rem);
+    background-position: 50% 20%;
   }
-
-  .hero-art img {
-    object-position: left 32%;
-  }
-}
-
-.steps-panel {
-  isolation: isolate;
-  position: relative;
-  background: var(--panel-color);
-  color: var(--site-ink);
-}
-
-.steps-panel::after {
-  opacity: 0.42;
-  mask-image: radial-gradient(ellipse at 85% 50%, #000, transparent 70%);
 }
 
 @media (width < 64rem) {

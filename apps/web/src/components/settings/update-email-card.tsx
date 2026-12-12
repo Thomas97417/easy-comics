@@ -38,7 +38,7 @@ export default function UpdateEmailCard({ email }: { email: string }) {
   });
 
   return (
-    <SettingsRow title="Adresse e-mail" description="Adresse utilisée pour vous connecter à Easy Comics.">
+    <SettingsRow title="Adresse e-mail" description="Adresse utilisée pour vous connecter à Trame.">
       <AuthForm onSubmit={form.handleSubmit}>
         <form.Field name="newEmail">
           {(field) => (

@@ -1,7 +1,7 @@
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 
-const providerButton = "h-10 cursor-pointer gap-2 rounded-lg border-input bg-card text-sm font-semibold dark:bg-card";
+const providerButton = "h-11 cursor-pointer gap-2 rounded-md border-input bg-card text-sm font-semibold dark:bg-card";
 
 function GitHubIcon({ className }: { className?: string }) {
   return (

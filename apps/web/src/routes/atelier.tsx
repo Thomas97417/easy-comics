@@ -18,7 +18,7 @@ export const Route = createFileRoute("/atelier")({
   }),
   head: () => ({
     meta: [
-      { title: "Atelier — Easy Comics" },
+      { title: "Atelier — Trame" },
       {
         name: "description",
         content:

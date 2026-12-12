@@ -25,11 +25,11 @@ function ProjectActions({ project: { _id, title, publicationId }, layout }: Prop
         <PencilLine className="size-4" aria-hidden="true" /> Modifier
       </Link>
       {publicationId ? (
-        <Link to="/publications/$publicationId" params={{ publicationId }} aria-label={`Lire ${title}`} className={cn(buttonVariants(), readButton, size)}>
+        <Link to="/publications/$publicationId" params={{ publicationId }} aria-label={`Lire ${title}`} className={cn(readButton, size)}>
           <BookOpen className="size-4" aria-hidden="true" /> Lire
         </Link>
       ) : (
-        <Link to="/mes-creations" search={{ publier: _id }} aria-label={`Publier ${title}`} className={cn(buttonVariants(), publishButton, size)}>
+        <Link to="/mes-creations" search={{ publier: _id }} aria-label={`Publier ${title}`} className={cn(publishButton, size)}>
           <Send className="size-4" aria-hidden="true" /> Publier
         </Link>
       )}
@@ -44,17 +44,17 @@ export function ProjectCard({ project, layout }: Props) {
   const StatusIcon = publicationId ? Globe : LockKeyhole;
   return (
     <li className={cn(
-      "project-tile creation-panel relative grid min-w-0 grid-cols-1 grid-rows-[auto_1fr] overflow-hidden rounded-lg bg-card",
+      "relative border grid min-w-0 grid-cols-1 grid-rows-[auto_1fr] overflow-hidden rounded-lg bg-card",
       single && "@xl:grid-cols-[42%_minmax(0,1fr)] @xl:grid-rows-1",
       list && "grid-cols-[24%_minmax(0,1fr)] grid-rows-1 @xl:grid-cols-[7rem_minmax(0,1fr)]",
     )}>
       <ProjectCover
         project={project} compact={list}
         className={cn(
-          "h-56 border-b-2 border-(--site-ink)",
+          "h-56 border-b",
           layout === "grid" && "@min-[49rem]/projects:h-50",
-          single && "@xl:h-full @xl:min-h-80 @xl:border-r-2 @xl:border-b-0 @xl/projects:[&>img]:max-h-68",
-          list && "h-full min-h-32 border-r-2 border-b-0 @xl:min-h-28 [&>img]:max-h-24",
+          single && "@xl:h-full @xl:min-h-80 @xl:border-r @xl:border-b-0 @xl/projects:[&>img]:max-h-68",
+          list && "h-full min-h-32 border-r border-b-0 @xl:min-h-28 [&>img]:max-h-24",
         )}
       />
       <div className={cn(
@@ -64,15 +64,15 @@ export function ProjectCard({ project, layout }: Props) {
       )}>
         <div className={cn("min-w-0", list && "@xl:flex-1")}>
           <span className={cn(
-            "inline-flex items-center gap-1.5 rounded-[4px] border-[1.5px] border-(--site-ink) px-2 py-1 text-[10px] leading-none font-black tracking-wider text-(--site-ink) uppercase",
-            layout === "grid" && "pointer-events-none absolute top-3 left-2.5 -rotate-3 shadow-[1px_2px_var(--site-ink)]",
-            publicationId ? "bg-white" : "bg-(--site-yellow)",
+            "inline-flex items-center gap-1.5 rounded-sm border px-2 py-1 text-[10px] leading-none font-semibold tracking-wider uppercase",
+            layout === "grid" && "pointer-events-none absolute top-3 left-3",
+            publicationId ? "border-transparent bg-accent text-accent-foreground" : "bg-card text-muted-foreground",
           )}>
-            <StatusIcon className={cn("size-3", publicationId && "fill-(--site-blue)")} strokeWidth={2.5} aria-hidden="true" />
+            <StatusIcon className="size-3" aria-hidden="true" />
             {publicationId ? "Publié" : "Privé"}
           </span>
           <h3 title={title} className={cn(
-            "line-clamp-2 text-lg leading-tight font-extrabold tracking-tight wrap-anywhere",
+            "line-clamp-2 text-lg leading-tight font-bold tracking-tight wrap-anywhere",
             single && "mt-2 line-clamp-3 text-2xl @xl:mt-3 @xl:text-[1.75rem]",
             list && "mt-1 text-base",
           )}>{title}</h3>

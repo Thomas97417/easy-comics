@@ -4,7 +4,7 @@ import { AuthEmailForm } from "@/components/auth/auth-email-form";
 export const Route = createFileRoute("/_auth/forgot-password")({
   head: () => ({
     meta: [
-      { title: "Mot de passe oublié — Easy Comics" },
+      { title: "Mot de passe oublié — Trame" },
       { name: "description", content: "Demandez un lien pour réinitialiser votre mot de passe." },
     ],
   }),

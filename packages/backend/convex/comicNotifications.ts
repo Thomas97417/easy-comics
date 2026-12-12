@@ -78,7 +78,7 @@ export const listMine = query({
         _id: notification._id,
         publicationId: publication._id,
         title: publication.title,
-        creatorName: creator?.name ?? "Membre Easy Comics",
+        creatorName: creator?.name ?? "Membre Trame",
         seriesTitle: series?.title,
         chapter: publication.chapter,
         publishedAt: notification.publishedAt,

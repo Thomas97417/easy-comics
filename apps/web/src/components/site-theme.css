@@ -1,98 +1,15 @@
-.site-theme {
-  --site-ink: #141315;
-  --site-shadow: var(--site-ink);
-  --site-yellow: #ffda27;
-  --site-red: #df2724;
-  --site-blue: #86d3ff;
-  --site-coral: #ff8878;
-  --background: #fffcf4;
-  --foreground: var(--site-ink);
-  --card: #fffefa;
-  --card-foreground: var(--foreground);
-  --popover: var(--card);
-  --popover-foreground: var(--foreground);
-  --primary: #bf211e;
-  --primary-foreground: #fff;
-  --muted: #f2ecdf;
-  --muted-foreground: #5d5851;
-  --accent: #fff0b4;
-  --accent-foreground: var(--site-ink);
-  --border: #d7d0c3;
-  --input: #979189;
-  --ring: #2257ba;
-  --destructive: #a52e43;
-
-  font-family: "Inter Variable", Inter, system-ui, sans-serif;
-}
-
-.dark .site-theme {
-  --background: #1d1c21;
-  --foreground: #fffcf4;
-  --card: #29282e;
-  --primary: var(--site-yellow);
-  --primary-foreground: var(--site-ink);
-  --muted: #36353d;
-  --muted-foreground: #d1cbc3;
-  --accent: #514322;
-  --accent-foreground: var(--primary);
-  --border: #514f59;
-  --input: #908b94;
-  --ring: var(--site-yellow);
-  --destructive: #ffafb9;
-  --site-ink: #0c0b10;
-  --site-shadow: #040405;
-}
-
 .comic-type {
-  font-family: "Bangers", "Barlow Condensed", sans-serif;
+  font-family: "Anton", Impact, "Arial Narrow", sans-serif;
   font-weight: 400;
-  letter-spacing: 0.025em;
-  line-height: 1;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  text-transform: uppercase;
 }
 
-.comic-outline {
-  color: white;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 0.076em var(--site-ink);
-  text-shadow: 0.045em 0.065em var(--site-ink);
-}
-
-.comic-intro {
-  position: relative;
-  isolation: isolate;
-  border-bottom: 2px solid var(--site-ink);
-  background-color: color-mix(in srgb, var(--site-yellow) 22%, var(--card));
-}
-
-.dark .comic-intro {
-  background-color: var(--card);
-}
-
-.comic-intro::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  content: "";
-  background-image: radial-gradient(circle, currentColor 1.2px, transparent 1.5px);
-  background-size: 7px 7px;
-  opacity: 0.3;
-  mask-image: radial-gradient(ellipse 42% 140% at right bottom, black, transparent);
-  pointer-events: none;
-}
-
-.comic-brand {
-  display: inline-block;
-  flex-shrink: 0;
-  rotate: -4deg;
-  color: #fff;
-  -webkit-text-stroke: 0.12em var(--site-ink);
-  paint-order: stroke fill;
-  text-shadow: 0.065em 0.085em var(--site-ink);
-  white-space: nowrap;
-}
-
-.comic-brand span {
-  color: var(--site-yellow);
+.brand-name {
+  transform: skewX(-7deg);
+  letter-spacing: -0.025em;
+  -webkit-text-stroke: 0.035em;
 }
 
 .site-nav-link {
@@ -100,55 +17,42 @@
   display: flex;
   align-items: center;
   min-height: 2.75rem;
-  font-size: 0.94rem;
-  font-weight: 700;
+  font-size: 0.925rem;
+  font-weight: 550;
   letter-spacing: -0.02em;
 }
 
 .site-nav-link::after {
   position: absolute;
-  inset: auto -6% 0.25rem;
-  height: 0.38rem;
+  inset: auto 0 0.25rem;
+  height: 2px;
   content: "";
-  background: var(--site-red);
-  clip-path: polygon(3% 30%, 64% 0, 100% 30%, 97% 54%, 72% 54%, 93% 82%, 36% 63%, 0 100%);
-  transform: scaleX(0) rotate(-2deg);
+  background: var(--brand);
+  transform: scaleX(0);
   transform-origin: left;
 }
 
 .site-nav-link:is([aria-current="page"], :hover, :focus-visible)::after {
-  transform: scaleX(1) rotate(-2deg);
-}
-
-.ink-button {
-  cursor: pointer;
-  border: 2px solid var(--site-ink);
-  border-radius: 0.5rem;
-  box-shadow: 3px 3px 0 var(--site-ink);
-  font-weight: 800;
-}
-
-.ink-button:focus-visible {
-  outline: 3px solid var(--ring);
-  outline-offset: 4px;
-}
-
-.ink-button:hover {
-  translate: -1px -1px;
-  box-shadow: 4px 4px 0 var(--site-ink);
-}
-
-.ink-button:active {
-  translate: 2px 2px;
-  box-shadow: 1px 1px 0 var(--site-ink);
+  transform: scaleX(1);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .site-nav-link::after {
     transition: transform 160ms ease;
   }
+}
 
-  .ink-button {
-    transition: translate 150ms ease, box-shadow 150ms ease;
-  }
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.36em;
+}
+
+.section-title::before {
+  content: "";
+  width: 0.16em;
+  height: 0.86em;
+  margin-inline: 0.1em;
+  background: var(--brand);
+  transform: skewX(-14deg);
 }

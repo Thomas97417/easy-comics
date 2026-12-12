@@ -1,5 +1,4 @@
 import { useForm } from "@tanstack/react-form";
-import { KeyRound, Mail, MailCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
@@ -9,14 +8,12 @@ import { AuthField } from "./auth-field";
 
 const emailActions = {
   reset: {
-    Icon: KeyRound,
     title: "Mot de passe oublié ?",
     description: "Saisissez votre adresse e-mail pour recevoir un lien de réinitialisation.",
     sent: "Si un compte est associé à cette adresse, un lien de réinitialisation vous a été envoyé.",
     request: (email: string) => authClient.requestPasswordReset({ email, redirectTo: "/reset-password" }),
   },
   verify: {
-    Icon: Mail,
     title: "Vérifier votre adresse",
     description: "Saisissez l’adresse e-mail de votre compte pour recevoir un lien de vérification.",
     sent: "Si un compte est associé à cette adresse, un lien de vérification vous a été envoyé.",
@@ -25,7 +22,7 @@ const emailActions = {
 };
 
 export function AuthEmailForm({ action }: { action: keyof typeof emailActions }) {
-  const { Icon, title, description, sent, request } = emailActions[action];
+  const { title, description, sent, request } = emailActions[action];
   const [submitted, setSubmitted] = useState(false);
   const form = useForm({
     defaultValues: { email: "" },
@@ -46,7 +43,7 @@ export function AuthEmailForm({ action }: { action: keyof typeof emailActions })
     return (
       <div className="space-y-5">
         <div role="status">
-          <AuthIntro Icon={MailCheck} title="Vérifiez votre boîte mail" description={sent} />
+          <AuthIntro title="Vérifiez votre boîte mail" description={sent} />
         </div>
         <AuthActionLink to="/sign-in">Retour à la connexion</AuthActionLink>
       </div>
@@ -55,7 +52,7 @@ export function AuthEmailForm({ action }: { action: keyof typeof emailActions })
 
   return (
     <div className="space-y-5">
-      <AuthIntro Icon={Icon} title={title} description={description} />
+      <AuthIntro title={title} description={description} />
       <AuthForm onSubmit={form.handleSubmit}>
         <form.Field name="email">
           {(field) => (

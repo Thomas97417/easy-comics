@@ -12,12 +12,12 @@ import {
   Keyboard,
   LibraryBig,
   LoaderCircle,
-  PanelsTopLeft,
   Pencil,
   Send,
   TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BrandLink } from "@/components/brand-link";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -97,18 +97,7 @@ export function StudioHeader({
   return (
     <header className="relative z-10 flex min-w-0 items-center justify-between gap-2 border-b bg-background px-2.5 sm:gap-4 sm:px-5">
       <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-        <Link
-          to="/"
-          aria-label="Easy Comics, accueil"
-          className="flex shrink-0 items-center gap-2.5 rounded-[9px] focus-visible:outline-2 focus-visible:outline-offset-4"
-        >
-          <span className="grid size-8 place-items-center rounded-[9px] bg-primary text-primary-foreground shadow-[0_2px_5px_#5b3cd448] sm:size-[34px]">
-            <PanelsTopLeft className="size-[18px]" strokeWidth={2.2} />
-          </span>
-          <span className="hidden text-[15px] font-bold tracking-[-0.045em] min-[510px]:block">
-            Easy Comics
-          </span>
-        </Link>
+        <BrandLink compact />
         <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border" />
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -118,7 +107,7 @@ export function StudioHeader({
                 type="button"
                 variant="ghost"
                 disabled={!editor.ready}
-                className="h-8 min-w-0 cursor-pointer gap-1 rounded-lg px-1.5 text-xs font-semibold sm:gap-2 sm:px-2 sm:text-[13px]"
+                className="h-8 min-w-0 cursor-pointer gap-1 rounded-md px-1.5 text-xs font-semibold sm:gap-2 sm:px-2 sm:text-[13px]"
               />
             }
           >
@@ -164,7 +153,7 @@ export function StudioHeader({
           type="button"
           variant="outline"
           aria-label="Aperçu"
-          className="h-8 cursor-pointer gap-1.5 rounded-lg px-2 text-xs font-semibold sm:h-[34px] sm:px-3"
+          className="h-8 cursor-pointer gap-1.5 rounded-md px-2 text-xs font-semibold sm:h-[34px] sm:px-3"
           onClick={() => openDialog("preview")}
         >
           <Eye className="size-4" /> <span className="hidden sm:inline">Aperçu</span>
@@ -178,7 +167,7 @@ export function StudioHeader({
                 variant="outline"
                 disabled={exporting}
                 aria-label="Exporter"
-                className="h-8 cursor-pointer gap-1 rounded-lg px-2.5 font-semibold sm:h-[34px] sm:gap-1.5 sm:px-3"
+                className="h-8 cursor-pointer gap-1 rounded-md px-2.5 font-semibold sm:h-[34px] sm:gap-1.5 sm:px-3"
               />
             }
           >

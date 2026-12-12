@@ -7,9 +7,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { comicChapters } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
-import { ComicLoading, ComicLoadMore } from "../comic-layout";
-import { EmptyCollection, publishButton, SectionHeading } from "./creation-ui";
-import { SeriesArt } from "./series-art";
+import { ComicEmpty, ComicLoading, ComicLoadMore } from "../comic-layout";
+import { publishButton, SectionHeading } from "./creation-ui";
 import { SeriesForm } from "./series-form";
 
 export function MySeries() {
@@ -28,20 +27,20 @@ export function MySeries() {
   );
 
   return (
-    <section aria-labelledby="own-series" className="min-w-0 space-y-4">
-      <SectionHeading id="own-series" title="Mes séries" icon={Layers3} count={loading ? undefined : results.length} more={status !== "Exhausted"} />
+    <section aria-labelledby="own-series" className="min-w-0 space-y-5">
+      <SectionHeading id="own-series" title="Mes séries" count={loading ? undefined : results.length} more={status !== "Exhausted"} />
       {loading ? <ComicLoading label="Chargement de vos séries…" /> : results.length ? (
-        <div className="creation-panel overflow-hidden rounded-lg bg-card">
+        <div className="overflow-hidden rounded-lg border bg-card">
           <ul className="divide-y">
             {results.map((series) => (
               <li key={series._id} className="group relative flex items-center gap-4 px-4 py-3 has-[a]:hover:bg-accent has-[a]:hover:text-accent-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset">
-                <span className="grid aspect-[3/4] w-11 shrink-0 -rotate-3 place-items-center overflow-hidden rounded-[4px] border-2 border-(--site-ink) bg-(--site-blue) text-(--site-ink) shadow-[2px_2px_var(--site-shadow)] motion-safe:transition-transform motion-safe:group-hover:rotate-0">
+                <span className="grid aspect-[3/4] w-11 shrink-0 place-items-center overflow-hidden rounded-sm bg-muted text-muted-foreground">
                   {series.cover
                     ? <img src={series.cover} alt="" className="size-full min-h-0 object-cover object-top" loading="lazy" />
                     : <Layers3 className="size-5" aria-hidden="true" />}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h3 title={series.title} className="text-base leading-tight font-extrabold tracking-tight wrap-anywhere">
+                  <h3 title={series.title} className="text-base leading-tight font-bold tracking-tight wrap-anywhere">
                     {series.chapterCount ? (
                       <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="flex items-center gap-2 after:absolute after:inset-0">
                         <span className="line-clamp-2 min-w-0 flex-1">{series.title}</span><ChevronRight className="size-5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
@@ -53,12 +52,10 @@ export function MySeries() {
               </li>
             ))}
           </ul>
-          <div className="flex justify-center border-t-2 border-(--site-ink) bg-muted/50 p-4 pb-5">{create}</div>
+          <div className="flex justify-center border-t p-4">{create}</div>
         </div>
       ) : (
-        <EmptyCollection title="Aucune série" detail="Réunissez les chapitres d’une même histoire." art={<SeriesArt />}>
-          {create}
-        </EmptyCollection>
+        <ComicEmpty icon={Layers3} title="Aucune série" detail="Réunissez les chapitres d’une même histoire." action={create} />
       )}
       <ComicLoadMore status={status} onMore={() => loadMore(12)} />
       {creating && (

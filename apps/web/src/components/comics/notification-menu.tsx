@@ -52,7 +52,7 @@ export function NotificationMenu() {
       <DropdownMenuContent
         align="end"
         sideOffset={10}
-        className="flex w-96 max-w-[calc(100vw-2rem)] flex-col overflow-y-hidden rounded-2xl border border-[var(--site-ink)] p-1.5 shadow-[3px_4px_0_var(--site-shadow)]"
+        className="flex w-96 max-w-[calc(100vw-2rem)] flex-col overflow-y-hidden rounded-lg border p-1.5 shadow-lg"
       >
         <DropdownMenuGroup className="flex min-h-0 flex-col">
           <DropdownMenuLabel className="shrink-0 px-3 py-2.5 text-base font-extrabold text-foreground">

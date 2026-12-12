@@ -16,18 +16,18 @@ export function PreviewDialog({ title, children }: { title: string; children: Re
   );
 }
 
-const pageButton = "size-9 rounded-md border-2 border-(--site-ink) bg-card text-foreground shadow-[2px_2px_var(--site-shadow)] hover:bg-(--site-yellow) hover:text-(--site-ink)";
+const pageButton = "size-10 rounded-md border text-foreground";
 
 export function PagePreview({ pages, startPageId }: { pages: ComicPage[]; startPageId?: string }) {
   const [index, setIndex] = useState(() => Math.max(0, pages.findIndex((page) => page.id === startPageId)));
   const page = pages[index];
   return (
     <>
-      <div className="comic-intro flex min-h-0 items-center justify-center p-3 sm:p-5">
+      <div className="flex min-h-0 items-center justify-center bg-muted p-3 sm:p-5">
         <ComicSurface
           page={page}
           label={`Aperçu · ${page.name}`}
-          className="block h-auto max-h-full w-auto max-w-full object-contain shadow-[3px_4px_var(--site-shadow)] outline-2 outline-(--site-ink)"
+          className="block h-auto max-h-full w-auto max-w-full object-contain shadow-md"
         />
       </div>
       {pages.length > 1 && (

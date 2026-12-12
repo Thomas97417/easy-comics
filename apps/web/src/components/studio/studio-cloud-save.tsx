@@ -9,7 +9,7 @@ import { ComicRequestError, saveComicDraft } from "@/lib/comic/cloud";
 import { cacheThumbnail } from "@/lib/comic/thumbnail";
 import { cn } from "@/lib/utils";
 
-const saveClass = "h-8 cursor-pointer gap-1.5 rounded-lg px-2 font-semibold sm:h-[34px] sm:px-3";
+const saveClass = "h-8 cursor-pointer gap-1.5 rounded-md px-2 font-semibold sm:h-[34px] sm:px-3";
 
 export function StudioCloudSave({ editor, ownerId }: { editor: ComicEditor; ownerId?: string }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
@@ -59,7 +59,7 @@ export function StudioCloudSave({ editor, ownerId }: { editor: ComicEditor; owne
         search={{ retour: returnTo }}
         aria-label="Se connecter pour enregistrer"
         title="Se connecter pour enregistrer"
-        className={cn(buttonVariants(), saveClass)}
+        className={cn(buttonVariants({ variant: "secondary" }), saveClass)}
       >
         <CloudUpload className="size-4" /> <span className="hidden min-[460px]:inline">Enregistrer</span>
       </Link>
@@ -69,6 +69,7 @@ export function StudioCloudSave({ editor, ownerId }: { editor: ComicEditor; owne
   return (
     <Button
       type="button"
+      variant="secondary"
       aria-label={conflicted ? "Enregistrer une copie" : "Enregistrer dans Mes créations"}
       title={conflicted ? "Enregistrer une copie" : "Enregistrer dans Mes créations"}
       disabled={saving || !editor.ready || isLoading || !ownerId}
