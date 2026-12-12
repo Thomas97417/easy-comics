@@ -17,7 +17,7 @@ export function SectionHeading({ id, title, icon: Icon, count, more, children }:
   children?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-10 items-center gap-2 sm:gap-3">
+    <div className="flex min-h-10 flex-wrap items-center gap-2 sm:gap-3">
       <h2 id={id} className="comic-type flex scroll-mt-6 items-center gap-2 text-[clamp(1.4rem,6.6vw,2.25rem)] sm:gap-2.5">
         <Icon className="size-[0.86em] shrink-0 fill-(--site-yellow) text-(--site-ink)" strokeWidth={2} aria-hidden="true" />
         {title}
