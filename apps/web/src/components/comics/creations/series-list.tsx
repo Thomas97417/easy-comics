@@ -5,9 +5,11 @@ import { ChevronRight, Layers3, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { comicChapters } from "@/lib/comic/format";
-import { ComicEmpty, ComicLoading, ComicLoadMore, comicButton } from "../comic-layout";
+import { cn } from "@/lib/utils";
+import { ComicLoading, ComicLoadMore } from "../comic-layout";
+import { creationButton, EmptyCollection, SectionHeading } from "./creation-ui";
+import { SeriesArt } from "./series-art";
 import { SeriesForm } from "./series-form";
 
 export function MySeries() {
@@ -15,50 +17,56 @@ export function MySeries() {
   const { results, status, loadMore } = usePaginatedQuery(api.comicSeries.listMine,
     isAuthenticated ? {} : "skip", { initialNumItems: 12 });
   const [creating, setCreating] = useState(false);
+  const loading = status === "LoadingFirstPage";
+  const create = (
+    <Button
+      type="button" className={cn(creationButton, "gap-1.5 px-4")} disabled={!isAuthenticated}
+      onClick={() => setCreating(true)}
+    >
+      <Plus className="size-4" strokeWidth={3} aria-hidden="true" /> Créer une série
+    </Button>
+  );
+
   return (
-    <section aria-labelledby="own-series" className="min-w-0 space-y-3">
-      <div className="flex min-h-10 flex-wrap items-center justify-between gap-2">
-        <h2 id="own-series" className="text-xl font-extrabold">Mes séries</h2>
-        <Button type="button" variant="outline" className={comicButton} disabled={!isAuthenticated} onClick={() => setCreating(true)}>
-          <Plus className="size-4" aria-hidden="true" /> Créer une série
-        </Button>
-      </div>
-      {status === "LoadingFirstPage" ? <ComicLoading label="Chargement de vos séries…" /> : results.length ? (
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-          {results.map((series) => (
-            <li key={series._id} className="space-y-1 p-3.5">
-              <div className="flex items-start gap-2.5">
-                <Layers3 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+    <section aria-labelledby="own-series" className="min-w-0 space-y-4">
+      <SectionHeading id="own-series" title="Mes séries" count={loading ? undefined : results.length} more={status !== "Exhausted"} />
+      {loading ? <ComicLoading label="Chargement de vos séries…" /> : results.length ? (
+        <div className="creation-panel overflow-hidden rounded-2xl bg-card">
+          <ul className="divide-y">
+            {results.map((series) => (
+              <li key={series._id} className="relative flex items-center gap-3 p-4 has-[a]:hover:bg-muted">
+                <span className="grid size-10 shrink-0 -rotate-6 place-items-center rounded-lg border-2 border-(--site-ink) bg-[#d5bbff] text-[#261636] shadow-[1px_2px_0_var(--site-ink)]">
+                  <Layers3 className="size-5" aria-hidden="true" />
+                </span>
                 <div className="min-w-0 flex-1">
-                  {series.chapterCount ? (
-                    <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="flex items-center gap-2 text-sm font-bold wrap-break-word hover:underline">
-                      <span className="min-w-0 flex-1">{series.title}</span><ChevronRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                    </Link>
-                  ) : <p className="text-sm font-bold wrap-break-word">{series.title}</p>}
-                  <p className="mt-0.5 text-xs text-muted-foreground">{comicChapters(series.chapterCount)}</p>
+                  <h3 title={series.title} className="text-sm font-extrabold wrap-anywhere">
+                    {series.chapterCount ? (
+                      <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="flex items-center gap-2 after:absolute after:inset-0">
+                        <span className="line-clamp-2 min-w-0 flex-1">{series.title}</span><ChevronRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                      </Link>
+                    ) : <span className="line-clamp-2">{series.title}</span>}
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">{comicChapters(series.chapterCount)}</p>
                 </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : <ComicEmpty icon={Layers3} title="Aucune série" detail="Regroupez plusieurs publications en chapitres." />}
+              </li>
+            ))}
+          </ul>
+          <div className="flex justify-center border-t p-4 pb-5">{create}</div>
+        </div>
+      ) : (
+        <EmptyCollection title="Aucune série" detail="Réunissez les chapitres d’une même histoire." art={<SeriesArt />}>
+          {create}
+        </EmptyCollection>
+      )}
       <ComicLoadMore status={status} onMore={() => loadMore(12)} />
       {creating && (
-        <Dialog open onOpenChange={setCreating}>
-          <DialogContent className="rounded-xl p-5 sm:max-w-md sm:p-6">
-            <DialogHeader className="pr-6">
-              <DialogTitle className="text-xl font-extrabold">Créer une série</DialogTitle>
-              <DialogDescription className="text-sm">Choisissez cette série lors de la publication de vos chapitres.</DialogDescription>
-            </DialogHeader>
-            <SeriesForm
-              onCancel={() => setCreating(false)}
-              onCreated={() => {
-                toast.success("Série créée.");
-                setCreating(false);
-              }}
-            />
-          </DialogContent>
-        </Dialog>
+        <SeriesForm
+          onCancel={() => setCreating(false)}
+          onCreated={() => {
+            toast.success("Série créée.");
+            setCreating(false);
+          }}
+        />
       )}
     </section>
   );
