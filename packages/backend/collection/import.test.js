@@ -60,6 +60,32 @@ test("l’import vérifie le compte, crée les projets et ne duplique pas la col
   expect((await t.query(api.comicSeries.listMine, { paginationOpts })).page).toHaveLength(0);
 });
 
+test("Mes projets filtre par visibilité avant de paginer la collection", async () => {
+  const { t, files, thomas } = await setup();
+  await t.mutation(collection.publish, { ...owner, files });
+  const draft = await t.run((ctx) => ctx.db.insert("comicProjects", {
+    ownerId: owner.ownerId, draftKey: "draft", title: "Brouillon", pageCount: 1,
+    original: files["neon-rush-2.comic"], revision: 1, updatedAt: 0,
+  }));
+  const list = (visibility, cursor = null) => thomas.query(api.comicProjects.listMine, {
+    visibility, paginationOpts: { cursor, numItems: 12 },
+  });
+
+  const first = await list();
+  expect(first.page).toHaveLength(12);
+  expect(first.page.every((project) => project.publicationId)).toBe(true);
+  const last = await list(undefined, first.continueCursor);
+  expect(last.page.at(-1)._id).toBe(draft);
+
+  const privateProjects = await list("private");
+  expect(privateProjects.page.map((project) => project._id)).toEqual([draft]);
+  expect(privateProjects.isDone).toBe(true);
+  const published = await list("public");
+  const more = await list("public", published.continueCursor);
+  expect([...published.page, ...more.page]).toEqual([...first.page, ...last.page.slice(0, -1)]);
+  expect(more.isDone).toBe(true);
+});
+
 test("un lecteur peut aimer, commenter et recevoir le chapitre suivant d’une série importée", async () => {
   const { t, files } = await setup();
   const { creatorId } = await t.mutation(collection.publish, { ...owner, files });

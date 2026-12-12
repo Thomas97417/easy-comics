@@ -24,14 +24,22 @@ async function findOwnedProject(ctx: QueryCtx, rawId: string, ownerId: string) {
 }
 
 export const listMine = query({
-  args: { paginationOpts: paginationOptsValidator },
-  handler: async (ctx, { paginationOpts }) => {
+  args: {
+    paginationOpts: paginationOptsValidator,
+    visibility: v.optional(v.union(v.literal("public"), v.literal("private"))),
+  },
+  handler: async (ctx, { paginationOpts, visibility }) => {
     const user = await authComponent.safeGetAuthUser(ctx);
     if (!user) return { page: [], isDone: true, continueCursor: "" };
-    const result = await ctx.db.query("comicProjects")
+    let projects = ctx.db.query("comicProjects")
       .withIndex("by_owner_and_update", (q) => q.eq("ownerId", user._id))
-      .order("desc")
-      .paginate(paginationOpts);
+      .order("desc");
+    if (visibility === "public") {
+      projects = projects.filter((q) => q.neq(q.field("publicationId"), undefined));
+    } else if (visibility === "private") {
+      projects = projects.filter((q) => q.eq(q.field("publicationId"), undefined));
+    }
+    const result = await projects.paginate(paginationOpts);
     return { ...result, page: result.page.map(projectSummary) };
   },
 });
