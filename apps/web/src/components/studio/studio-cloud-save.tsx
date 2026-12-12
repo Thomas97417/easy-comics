@@ -1,0 +1,80 @@
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { useConvexAuth } from "convex/react";
+import { CloudUpload, CopyPlus, LoaderCircle } from "lucide-react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { Button, buttonVariants } from "@/components/ui/button";
+import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { ComicRequestError, saveComicDraft } from "@/lib/comic/cloud";
+import { cn } from "@/lib/utils";
+
+const saveClass = "h-8 cursor-pointer gap-1.5 rounded-lg px-2 font-semibold sm:h-[34px] sm:px-3";
+
+export function StudioCloudSave({ editor, ownerId }: { editor: ComicEditor; ownerId?: string }) {
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const navigate = useNavigate();
+  const returnTo = useLocation({ select: (location) => location.href });
+  const [saving, setSaving] = useState(false);
+  const [conflictedDraft, setConflictedDraft] = useState<string>();
+  const pending = useRef(false);
+  const conflicted = conflictedDraft === editor.draftKey;
+
+  async function save(copy = false) {
+    if (pending.current || !editor.ready || !ownerId) return;
+    const { comic, draftKey, cloud } = editor;
+    pending.current = true;
+    setSaving(true);
+    try {
+      const revision = !copy && cloud?.ownerId === ownerId ? cloud.revision : 0;
+      const saved = await saveComicDraft(comic, copy ? crypto.randomUUID() : draftKey, revision);
+      if (!copy) {
+        editor.recordCloudSave(draftKey, comic, {
+          projectId: saved._id, ownerId: saved.ownerId, revision: saved.revision,
+        });
+        setConflictedDraft(undefined);
+      }
+      toast.success(copy ? "Copie enregistrée dans Mes créations." : "Projet enregistré dans Mes créations.", {
+        action: saved.publicationId ? undefined : {
+          label: "Publier",
+          onClick: () => void navigate({ to: "/mes-creations", search: { publier: saved._id } }),
+        },
+      });
+    } catch (error) {
+      if (!copy && error instanceof ComicRequestError && error.status === 409) setConflictedDraft(draftKey);
+      toast.error(error instanceof Error && !(error instanceof TypeError)
+        ? error.message
+        : "L’enregistrement a échoué. Vérifiez votre connexion, puis réessayez.");
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  }
+
+  if (!isLoading && !isAuthenticated) {
+    return (
+      <Link
+        to="/sign-in"
+        search={{ retour: returnTo }}
+        aria-label="Se connecter pour enregistrer"
+        title="Se connecter pour enregistrer"
+        className={cn(buttonVariants(), saveClass)}
+      >
+        <CloudUpload className="size-4" /> <span className="hidden min-[460px]:inline">Enregistrer</span>
+      </Link>
+    );
+  }
+
+  return (
+    <Button
+      type="button"
+      aria-label={conflicted ? "Enregistrer une copie" : "Enregistrer dans Mes créations"}
+      title={conflicted ? "Enregistrer une copie" : "Enregistrer dans Mes créations"}
+      disabled={saving || !editor.ready || isLoading || !ownerId}
+      onClick={() => void save(conflicted)}
+      className={saveClass}
+    >
+      {saving ? <LoaderCircle className="size-4 animate-spin" /> : conflicted ? <CopyPlus className="size-4" /> : <CloudUpload className="size-4" />}
+      <span className="hidden min-[460px]:inline">{conflicted ? "Enregistrer une copie" : "Enregistrer"}</span>
+    </Button>
+  );
+}

@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowRight, CircleCheck } from "lucide-react";
-import { BrandLink } from "@/components/header";
+import { ArrowRight, BookOpen, CircleCheck } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ComicPreview } from "./comic-preview";
@@ -38,9 +37,9 @@ export function LandingPage() {
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 sm:mt-8">
               <AtelierLink />
-              <a href="#fonctionnalites" className="landing-anchor inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold">
-                Découvrir les outils <ArrowDown className="size-3.5" aria-hidden="true" />
-              </a>
+              <Link to="/decouvrir" className="landing-anchor inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold">
+                <BookOpen className="size-4" aria-hidden="true" /> Lire des BD
+              </Link>
             </div>
             <p className="mt-2 flex items-center gap-1.5 text-xs leading-5 text-muted-foreground sm:mt-4">
               <CircleCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
@@ -74,12 +73,6 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t">
-        <div className={cn(contentWidth, "flex min-h-[5rem] flex-wrap items-center justify-between gap-4 py-4")}>
-          <BrandLink />
-          <a href="#fonctionnalites" className="landing-anchor text-sm font-medium text-muted-foreground">Fonctionnalités</a>
-        </div>
-      </footer>
     </div>
   );
 }

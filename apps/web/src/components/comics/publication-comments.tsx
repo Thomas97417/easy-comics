@@ -1,0 +1,75 @@
+import { Link, useLocation } from "@tanstack/react-router";
+import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
+import { maxCommentLength } from "@my-better-t-app/backend/comic-file";
+import { useConvexAuth, useMutation, usePaginatedQuery } from "convex/react";
+import { MessageCircle, Send } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { comicActionMessage } from "@/lib/comic/cloud";
+import { formatComicDate } from "@/lib/comic/format";
+import { cn } from "@/lib/utils";
+import { ComicLoading, ComicLoadMore, comicButton } from "./comic-layout";
+
+function CommentForm({ publicationId }: { publicationId: Id<"publications"> }) {
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const returnTo = useLocation({ select: (location) => location.href });
+  const addComment = useMutation(api.comicInteractions.comment);
+  const [body, setBody] = useState("");
+  const [pending, setPending] = useState(false);
+  if (isLoading) return null;
+  if (!isAuthenticated) {
+    return <Link to="/sign-in" search={{ retour: returnTo }} className={cn(buttonVariants({ variant: "outline" }), comicButton)}>Se connecter pour commenter</Link>;
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!body.trim() || pending) return;
+    setPending(true);
+    try {
+      await addComment({ publicationId, body });
+      setBody("");
+    } catch (error) {
+      toast.error(comicActionMessage(error, "Votre commentaire n’a pas pu être envoyé."));
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <form onSubmit={submit} className="space-y-2">
+      <Label htmlFor="comic-comment" className="text-sm">Votre commentaire</Label>
+      <Textarea id="comic-comment" rows={3} value={body} maxLength={maxCommentLength} disabled={pending} onChange={(event) => setBody(event.target.value)} />
+      <Button type="submit" className={comicButton} disabled={!body.trim() || pending}>
+        <Send className="size-4" aria-hidden="true" /> {pending ? "Envoi…" : "Envoyer"}
+      </Button>
+    </form>
+  );
+}
+
+export function PublicationComments({ publicationId, count }: { publicationId: Id<"publications">; count: number }) {
+  const { results, status, loadMore } = usePaginatedQuery(api.comicInteractions.listComments, { publicationId }, { initialNumItems: 12 });
+  return (
+    <section id="commentaires" aria-labelledby="publication-comments" className="space-y-5 rounded-2xl border bg-card p-4 sm:p-6">
+      <h2 id="publication-comments" className="flex items-center gap-2 text-xl font-extrabold">
+        <MessageCircle className="size-5 text-primary" aria-hidden="true" /> Commentaires <span className="text-sm text-muted-foreground">({count})</span>
+      </h2>
+      <CommentForm publicationId={publicationId} />
+      {status === "LoadingFirstPage" ? <ComicLoading label="Chargement des commentaires…" /> : results.length ? (
+        <ul className="divide-y border-t">
+          {results.map((comment) => (
+            <li key={comment._id} className="space-y-1.5 py-4">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <p className="text-sm font-bold wrap-break-word">{comment.authorName}</p>
+                <time dateTime={new Date(comment._creationTime).toISOString()} className="text-xs text-muted-foreground">{formatComicDate(comment._creationTime)}</time>
+              </div>
+              <p className="text-sm leading-6 wrap-break-word whitespace-pre-wrap">{comment.body}</p>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-sm text-muted-foreground">Aucun commentaire pour le moment.</p>}
+      <ComicLoadMore status={status} onMore={() => loadMore(12)} />
+    </section>
+  );
+}

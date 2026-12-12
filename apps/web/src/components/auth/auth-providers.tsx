@@ -22,7 +22,7 @@ function GoogleIcon({ className }: { className?: string }) {
   );
 }
 
-export function AuthProviders() {
+export function AuthProviders({ returnTo = "/" }: { returnTo?: string }) {
   return (
     <div className="space-y-3">
       <p className="flex items-center gap-3 text-xs font-medium text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
@@ -33,7 +33,7 @@ export function AuthProviders() {
           type="button"
           variant="outline"
           className={providerButton}
-          onClick={() => authClient.signIn.social({ provider: "github", callbackURL: "/" })}
+          onClick={() => authClient.signIn.social({ provider: "github", callbackURL: returnTo })}
         >
           <GitHubIcon className="size-4" /> GitHub
         </Button>
@@ -41,7 +41,7 @@ export function AuthProviders() {
           type="button"
           variant="outline"
           className={providerButton}
-          onClick={() => authClient.signIn.social({ provider: "google", callbackURL: "/" })}
+          onClick={() => authClient.signIn.social({ provider: "google", callbackURL: returnTo })}
         >
           <GoogleIcon className="size-4" /> Google
         </Button>

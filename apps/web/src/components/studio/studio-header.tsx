@@ -10,9 +10,11 @@ import {
   FilePlus2,
   FileText,
   Keyboard,
+  LibraryBig,
   LoaderCircle,
   PanelsTopLeft,
   Pencil,
+  Send,
   TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +27,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { ExportFormat } from "@/lib/comic/export";
+import { authClient } from "@/lib/auth-client";
+import { StudioCloudSave } from "./studio-cloud-save";
 import { StudioMenu } from "./studio-controls";
 
 export type StudioDialog = "rename" | "new" | "sample" | "preview" | "shortcuts";
@@ -44,8 +48,14 @@ const statuses = {
   },
   saved: {
     Icon: CircleCheck,
-    label: "Enregistré",
+    label: "Brouillon local",
     detail: "Enregistré sur cet appareil",
+    className: "text-[#338469]",
+  },
+  cloud: {
+    Icon: CircleCheck,
+    label: "Enregistré dans Mes créations",
+    detail: "Enregistré dans Mes créations",
     className: "text-[#338469]",
   },
   failed: {
@@ -64,7 +74,10 @@ export function StudioHeader({
   openDialog: (dialog: StudioDialog) => void;
 }) {
   const [exporting, setExporting] = useState(false);
-  const status = statuses[editor.saveStatus];
+  const { data: session } = authClient.useSession();
+  const ownerId = session?.user.id;
+  const cloudProject = editor.cloud?.ownerId === ownerId ? editor.cloud : undefined;
+  const status = statuses[cloudProject && editor.isCloudCurrent ? "cloud" : editor.saveStatus];
 
   async function download(format: ExportFormat) {
     setExporting(true);
@@ -104,6 +117,7 @@ export function StudioHeader({
               <Button
                 type="button"
                 variant="ghost"
+                disabled={!editor.ready}
                 className="h-8 min-w-0 cursor-pointer gap-1 rounded-lg px-1.5 text-xs font-semibold sm:gap-2 sm:px-2 sm:text-[13px]"
               />
             }
@@ -121,6 +135,15 @@ export function StudioHeader({
             <DropdownMenuItem onClick={() => openDialog("sample")}>
               <BookOpen /> Ouvrir la planche d’exemple
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem render={<Link to="/mes-creations" />}>
+              <LibraryBig /> Mes créations
+            </DropdownMenuItem>
+            {cloudProject && (
+              <DropdownMenuItem render={<Link to="/mes-creations" search={{ publier: cloudProject.projectId }} />}>
+                <Send /> Voir les options de publication
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => openDialog("shortcuts")}>
               <Keyboard /> Raccourcis clavier
@@ -146,13 +169,16 @@ export function StudioHeader({
         >
           <Eye className="size-4" /> <span className="hidden sm:inline">Aperçu</span>
         </Button>
+        <StudioCloudSave editor={editor} ownerId={ownerId} />
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
               <Button
                 type="button"
+                variant="outline"
                 disabled={exporting}
-                className="h-8 cursor-pointer gap-1 rounded-lg px-2.5 font-semibold hover:bg-primary/90 sm:h-[34px] sm:gap-1.5 sm:px-3"
+                aria-label="Exporter"
+                className="h-8 cursor-pointer gap-1 rounded-lg px-2.5 font-semibold sm:h-[34px] sm:gap-1.5 sm:px-3"
               />
             }
           >
@@ -161,7 +187,7 @@ export function StudioHeader({
             ) : (
               <Download className="size-3.5" />
             )}
-            Exporter <ChevronDown className="size-3 opacity-80" />
+            <span className="hidden min-[390px]:inline">Exporter</span> <ChevronDown className="size-3 opacity-80" />
           </DropdownMenuTrigger>
           <StudioMenu align="end" className="min-w-[203px]">
             {formats.map(({ format, name, scope, Icon }) => (

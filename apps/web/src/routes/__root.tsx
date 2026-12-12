@@ -2,6 +2,7 @@ import type { ConvexQueryClient } from "@convex-dev/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import "@fontsource-variable/inter";
+import "@fontsource/barlow-condensed/latin-900-italic.css";
 
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import {
@@ -19,6 +20,7 @@ import { authClient } from "@/lib/auth-client";
 import { getToken } from "@/lib/auth-server";
 
 import Header from "../components/header";
+import SiteFooter from "../components/site-footer";
 import ErrorBoundary from "../components/error-boundary";
 import NotFound from "../components/not-found";
 import appCss from "../index.css?url";
@@ -35,7 +37,6 @@ export interface RouterAppContext {
 
 interface RootLoadContext {
   isSettings: boolean;
-  hasAuthProvider: boolean;
   isAuthenticated: boolean;
   token: string | undefined;
 }
@@ -67,14 +68,16 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
     const isNotFound = matches.some((match) => match.globalNotFound);
     const routeId = isNotFound ? undefined : matches.at(-1)?.routeId;
     const isSettings = routeId === "/settings";
-    const hasAuthProvider = !isNotFound && (isSettings || matches.some((match) => match.routeId === "/_auth"));
-    const token = hasAuthProvider ? await getAuth() : undefined;
+    const needsToken = !isNotFound && (
+      isSettings || routeId === "/mes-creations" || routeId === "/notifications" ||
+      matches.some((match) => match.routeId === "/_auth")
+    );
+    const token = needsToken ? await getAuth() : undefined;
     if (token) {
       context.convexQueryClient.serverHttpClient?.setAuth(token);
     }
     return {
       isSettings,
-      hasAuthProvider,
       isAuthenticated: !!token,
       token,
     };
@@ -87,16 +90,7 @@ function RootDocument({ children }: { children: ReactNode }) {
   const isStudio = useLocation({
     select: ({ pathname }) => pathname.replace(/\/+$/, "").toLowerCase() === "/atelier",
   });
-  const { isSettings, hasAuthProvider, convexQueryClient, token } = useRouteContext({ from: Route.id });
-  const content = hasAuthProvider ? (
-    <ConvexBetterAuthProvider
-      client={convexQueryClient.convexClient}
-      authClient={authClient}
-      initialToken={token}
-    >
-      {children}
-    </ConvexBetterAuthProvider>
-  ) : children;
+  const { isSettings, convexQueryClient, token } = useRouteContext({ from: Route.id });
 
   return (
     <html lang="fr" suppressHydrationWarning>
@@ -111,12 +105,15 @@ function RootDocument({ children }: { children: ReactNode }) {
           disableTransitionOnChange
           storageKey="vite-ui-theme"
         >
-          {isStudio ? content : (
-            <div className="grid min-h-svh grid-rows-[auto_1fr]">
-              <Header />
-              <div className="flex min-w-0 flex-col">{content}</div>
-            </div>
-          )}
+          <ConvexBetterAuthProvider client={convexQueryClient.convexClient} authClient={authClient} initialToken={token}>
+            {isStudio ? children : (
+              <div className="grid min-h-svh grid-rows-[auto_1fr_auto]">
+                <Header />
+                <div className="flex min-w-0 flex-col">{children}</div>
+                <SiteFooter />
+              </div>
+            )}
+          </ConvexBetterAuthProvider>
           <Toaster richColors />
           {isSettings && <TanStackRouterDevtools position="bottom-left" />}
           <Scripts />

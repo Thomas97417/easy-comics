@@ -1,0 +1,77 @@
+import { paginationOptsValidator } from "convex/server";
+import { v } from "convex/values";
+import { query } from "./_generated/server";
+import { authComponent } from "./auth";
+import { creatorRelationship, publicationCard, publicationLike } from "./comics/shared";
+
+export const list = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const result = await ctx.db.query("publications").order("desc").paginate(paginationOpts);
+    return { ...result, page: await Promise.all(result.page.map((entry) => publicationCard(ctx, entry))) };
+  },
+});
+
+export const listByCreator = query({
+  args: { creatorId: v.id("creators"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { creatorId, paginationOpts }) => {
+    const result = await ctx.db.query("publications")
+      .withIndex("by_creator", (q) => q.eq("creatorId", creatorId))
+      .order("desc")
+      .paginate(paginationOpts);
+    return { ...result, page: await Promise.all(result.page.map((entry) => publicationCard(ctx, entry))) };
+  },
+});
+
+export const get = query({
+  args: { publicationId: v.string() },
+  handler: async (ctx, { publicationId }) => {
+    const id = ctx.db.normalizeId("publications", publicationId);
+    const publication = id && await ctx.db.get(id);
+    if (!publication) return null;
+    const [viewer, creator, card, pages] = await Promise.all([
+      authComponent.safeGetAuthUser(ctx),
+      ctx.db.get(publication.creatorId),
+      publicationCard(ctx, publication),
+      Promise.all(publication.pages.map((page) => ctx.storage.getUrl(page))),
+    ]);
+    const { seriesId, chapter } = publication;
+    const [previous, next, like, follow] = await Promise.all([
+      seriesId && chapter !== undefined
+        ? ctx.db.query("publications")
+          .withIndex("by_series_and_chapter", (q) => q.eq("seriesId", seriesId).lt("chapter", chapter))
+          .order("desc").first()
+        : null,
+      seriesId && chapter !== undefined
+        ? ctx.db.query("publications")
+          .withIndex("by_series_and_chapter", (q) => q.eq("seriesId", seriesId).gt("chapter", chapter))
+          .first()
+        : null,
+      viewer ? publicationLike(ctx, publication._id, viewer._id) : null,
+      viewer ? creatorRelationship(ctx, publication.creatorId, viewer._id) : null,
+    ]);
+    return {
+      ...card,
+      pages,
+      previousChapter: previous ? { _id: previous._id, title: previous.title } : null,
+      nextChapter: next ? { _id: next._id, title: next.title } : null,
+      viewer: viewer ? { liked: !!like, following: !!follow, own: viewer._id === creator?.userId } : null,
+    };
+  },
+});
+
+export const creator = query({
+  args: { creatorId: v.string() },
+  handler: async (ctx, { creatorId }) => {
+    const id = ctx.db.normalizeId("creators", creatorId);
+    const profile = id && await ctx.db.get(id);
+    if (!profile) return null;
+    const viewer = await authComponent.safeGetAuthUser(ctx);
+    const following = viewer && await creatorRelationship(ctx, profile._id, viewer._id);
+    return {
+      _id: profile._id,
+      name: profile.name,
+      viewer: viewer ? { following: !!following, own: viewer._id === profile.userId } : null,
+    };
+  },
+});
