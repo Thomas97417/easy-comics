@@ -1,13 +1,14 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useConvexAuth, useQuery } from "convex/react";
-import { FilePlus2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ComicPageIntro, comicButton, comicWidth } from "@/components/comics/comic-layout";
+import { publishButton } from "@/components/comics/creations/creation-ui";
 import { ProjectList } from "@/components/comics/creations/project-list";
 import { PublishDialog } from "@/components/comics/creations/publish-dialog";
 import { MySeries } from "@/components/comics/creations/series-list";
 import { cn } from "@/lib/utils";
+import "@/components/comics/creations/creations.css";
 
 export const Route = createFileRoute("/mes-creations")({
   validateSearch: (search: Record<string, unknown>): { publier?: string } => ({
@@ -26,22 +27,22 @@ function CreationsPage() {
   const { isAuthenticated } = useConvexAuth();
   const project = useQuery(api.comicProjects.getMine, publier && isAuthenticated ? { projectId: publier } : "skip");
   return (
-    <main>
-      <ComicPageIntro title="Mes créations" actions={
+    <main className="mx-auto w-full max-w-[80rem] px-4 py-5 sm:px-8 sm:py-8 lg:px-10">
+      <header className="creations-banner creation-band creation-panel flex flex-col items-start gap-3 rounded-2xl px-4 py-5 sm:gap-4 sm:px-8 sm:py-6 lg:px-10">
+        <h1 className="creation-heading">Mes <span className="text-[#ffda65]">créations</span></h1>
         <Button
-          type="button" className={comicButton} disabled={!isAuthenticated}
+          type="button" className={cn(publishButton, "px-2.5 text-xs sm:h-11 sm:px-4 sm:text-sm")} disabled={!isAuthenticated}
           onClick={() => void navigate({ to: "/atelier", search: { brouillon: crypto.randomUUID() } })}
         >
-          <FilePlus2 className="size-4" aria-hidden="true" /> Nouveau projet
+          <Plus className="size-4 sm:size-5" strokeWidth={3} aria-hidden="true" /> Nouveau projet
         </Button>
-      }>
-        <p className="text-sm leading-6 text-muted-foreground sm:text-base">Reprenez vos projets enregistrés et publiez-les dans le catalogue.</p>
-      </ComicPageIntro>
-      <div className={cn(comicWidth, "grid gap-8 py-7 sm:py-9 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]")}>
-        <section aria-labelledby="own-projects" className="min-w-0 space-y-3">
-          <div className="flex min-h-10 items-center"><h2 id="own-projects" className="text-xl font-extrabold">Mes projets</h2></div>
-          <ProjectList />
-        </section>
+        <div className="creations-art" aria-hidden="true">
+          <div className="hidden sm:block"><img src="/comic/la-ville-basse.webp" alt="" /></div>
+          <div><img src="/comic/le-messager.webp" alt="" /></div>
+        </div>
+      </header>
+      <div className="mt-7 grid items-start gap-8 pb-6 sm:mt-9 lg:grid-cols-[minmax(0,1fr)_30%] xl:gap-10">
+        <ProjectList />
         <MySeries />
       </div>
       {publier && (

@@ -1,15 +1,16 @@
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { maxComicTitleLength, maxSynopsisLength } from "@my-better-t-app/backend/comic-file";
+import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import { Plus } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { comicActionMessage } from "@/lib/comic/cloud";
-import { comicButton } from "../comic-layout";
+import { creationButton, creationDialog, CreationTitle, publishButton } from "./creation-ui";
+import { SynopsisField } from "./synopsis-field";
 
 export type NewSeries = FunctionReturnType<typeof api.comicSeries.create>;
 
@@ -34,24 +35,30 @@ export function SeriesForm({ onCreated, onCancel }: { onCreated: (series: NewSer
       setBusy(false);
     }
   }
+
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <div className="space-y-1.5">
-        <Label htmlFor={`${fieldId}-title`}>Titre de la série</Label>
-        <Input
-          id={`${fieldId}-title`} className="h-10 rounded-lg text-sm" required maxLength={maxComicTitleLength}
-          value={title} onChange={(event) => setTitle(event.target.value)} disabled={busy}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor={`${fieldId}-description`}>Résumé (facultatif)</Label>
-        <Textarea id={`${fieldId}-description`} rows={3} maxLength={maxSynopsisLength} value={description} onChange={(event) => setDescription(event.target.value)} disabled={busy} />
-      </div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <DialogFooter>
-        <Button type="button" className={comicButton} variant="outline" disabled={busy} onClick={onCancel}>Annuler</Button>
-        <Button type="submit" className={comicButton} disabled={!title.trim() || busy}>{busy ? "Création…" : "Créer la série"}</Button>
-      </DialogFooter>
-    </form>
+    <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
+      <DialogContent className={creationDialog} showCloseButton={!busy}>
+        <CreationTitle>Créer une série</CreationTitle>
+        <form onSubmit={submit} className="space-y-5 p-5 sm:p-6">
+          <DialogDescription className="text-sm">Votre série apparaîtra dans le catalogue dès la publication du premier chapitre.</DialogDescription>
+          <div className="space-y-2">
+            <Label htmlFor={fieldId} className="text-sm font-bold">Titre de la série</Label>
+            <Input
+              id={fieldId} className="h-11 rounded-[10px] bg-background text-base md:text-sm dark:bg-background"
+              required maxLength={maxComicTitleLength} value={title} onChange={(event) => setTitle(event.target.value)} disabled={busy}
+            />
+          </div>
+          <SynopsisField value={description} onChange={setDescription} disabled={busy} />
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <DialogFooter className="gap-3">
+            <Button type="button" className={creationButton} variant="outline" disabled={busy} onClick={onCancel}>Annuler</Button>
+            <Button type="submit" className={publishButton} disabled={!title.trim() || busy}>
+              <Plus className="size-4" aria-hidden="true" /> {busy ? "Création…" : "Créer la série"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

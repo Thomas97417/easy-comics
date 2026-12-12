@@ -1,21 +1,10 @@
-import { useEffect, useState } from "react";
+import { useObjectUrl } from "@/hooks/use-object-url";
 import type { Layer } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import { LayerIcons } from "./studio-controls";
 
 export function LayerThumbnail({ layer, className }: { layer: Layer; className?: string }) {
-  const source = layer.kind === "image" ? layer.source : undefined;
-  const [objectUrl, setObjectUrl] = useState<{ file: Blob; url: string }>();
-
-  useEffect(() => {
-    if (!(source instanceof Blob)) return;
-    const url = URL.createObjectURL(source);
-    setObjectUrl({ file: source, url });
-    return () => URL.revokeObjectURL(url);
-  }, [source]);
-
-  const url =
-    typeof source === "string" ? source : objectUrl?.file === source ? objectUrl?.url : undefined;
+  const url = useObjectUrl(layer.kind === "image" ? layer.source : undefined);
   const Icon = LayerIcons[layer.kind];
   return (
     <span

@@ -34,23 +34,42 @@ function database() {
   return connection;
 }
 
-export async function readDraft(key: string) {
+async function readEntry<T>(key: string) {
   const db = await database();
-  const stored = await new Promise<LocalComicDraft | Comic | undefined>((resolve, reject) => {
+  return new Promise<T | undefined>((resolve, reject) => {
     const request = db.transaction(storeName).objectStore(storeName).get(key);
     request.onerror = () => reject(request.error);
     request.onsuccess = () => resolve(request.result);
   });
-  if (!stored) return;
-  return "comic" in stored ? stored : { comic: stored, draftKey: crypto.randomUUID() };
 }
 
-export async function writeDraft(key: string, draft: LocalComicDraft) {
+async function writeEntry(key: string, entry: LocalComicDraft | Thumbnail) {
   const db = await database();
   return new Promise<void>((resolve, reject) => {
     const transaction = db.transaction(storeName, "readwrite");
     transaction.oncomplete = () => resolve();
     transaction.onabort = () => reject(transaction.error);
-    transaction.objectStore(storeName).put(draft, key);
+    transaction.objectStore(storeName).put(entry, key);
   });
+}
+
+export async function readDraft(key: string) {
+  const stored = await readEntry<LocalComicDraft | Comic>(key);
+  if (!stored) return;
+  return "comic" in stored ? stored : { comic: stored, draftKey: crypto.randomUUID() };
+}
+
+export function writeDraft(key: string, draft: LocalComicDraft) {
+  return writeEntry(key, draft);
+}
+
+type Thumbnail = { revision: number; image: Blob };
+
+export async function readThumbnail({ ownerId, projectId, revision }: CloudRevision) {
+  const stored = await readEntry<Thumbnail>(`thumbnail:${ownerId}:${projectId}`);
+  return stored?.revision === revision ? stored.image : undefined;
+}
+
+export function writeThumbnail({ ownerId, projectId, revision }: CloudRevision, image: Blob) {
+  return writeEntry(`thumbnail:${ownerId}:${projectId}`, { revision, image });
 }
