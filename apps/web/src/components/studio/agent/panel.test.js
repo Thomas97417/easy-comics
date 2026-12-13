@@ -25,7 +25,7 @@ for (const [key, value] of Object.entries(previous)) {
   else process.env[key] = value;
 }
 
-test("le champ de message apparaît seulement après la connexion à OpenRouter", () => {
+test("le champ de message suit la connexion à OpenRouter et l’état de la demande", () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost:3001/atelier",
   });
@@ -102,19 +102,42 @@ test("le champ de message apparaît seulement après la connexion à OpenRouter"
     expect(queryByRole("textbox", message)).toBeNull();
     expect(queryByRole("button", { name: "Modèles et réglages" })).toBeNull();
 
-    function updateConnection(connected, page = []) {
+    function updateConversation(connected, page = [], active) {
       act(() => {
         responses["agent/keys:connection"] = { connected };
+        responses["agent/studio:get"] = { ...responses["agent/studio:get"], active };
         responses["agent/studio:messages"] = { ...responses["agent/studio:messages"], page };
         for (const listener of listeners) listener();
       });
     }
 
-    updateConnection(true);
+    updateConversation(true);
     expect(getByRole("textbox", message).disabled).toBe(false);
     expect(queryByRole("button", connect)).toBeNull();
 
-    updateConnection(false, [
+    const active = {
+      _id: "active",
+      status: "approval",
+      settings: defaultOptions,
+      text: "Génère un ciel étoilé",
+      plan: JSON.stringify({
+        message: "Une illustration en pleine page.",
+        commands: [{ tool: "generateImage", pageId: "page", id: "sky", prompt: "Ciel étoilé" }],
+      }),
+      attachments: [],
+      outputs: [],
+      spent: 0,
+      costKnown: true,
+    };
+    updateConversation(true, [active], active._id);
+    expect(getByRole("textbox", message).disabled).toBe(false);
+    expect(getByRole("button", { name: "Valider et générer 1 image" })).toBeTruthy();
+
+    updateConversation(true, [{ ...active, status: "drawing" }], active._id);
+    expect(queryByRole("textbox", message)).toBeNull();
+    expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("1");
+
+    updateConversation(false, [
       {
         _id: "turn",
         status: "answered",

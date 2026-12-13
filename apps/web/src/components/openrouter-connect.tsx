@@ -7,7 +7,13 @@ import { comicActionMessage } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 
-export function OpenRouterConnect({ className }: { className?: string }) {
+export function OpenRouterConnect({
+  className,
+  variant,
+}: {
+  className?: string;
+  variant?: "default" | "outline";
+}) {
   const begin = useAction(api.agent.oauth.begin);
   const [busy, setBusy] = useState(false);
   async function connect() {
@@ -29,8 +35,19 @@ export function OpenRouterConnect({ className }: { className?: string }) {
     }
   }
   return (
-    <Button className={cn("h-9 cursor-pointer rounded-lg", className)} disabled={busy} onClick={connect}>
-      {busy ? <LoaderCircle className="animate-spin" /> : <ExternalLink />} Connecter OpenRouter
+    <Button
+      variant={variant}
+      className={cn("h-9 cursor-pointer rounded-lg", className)}
+      aria-busy={busy}
+      disabled={busy}
+      onClick={connect}
+    >
+      {busy ? (
+        <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
+      ) : (
+        <ExternalLink aria-hidden="true" />
+      )}
+      {busy ? "Ouverture d’OpenRouter…" : "Connecter OpenRouter"}
     </Button>
   );
 }

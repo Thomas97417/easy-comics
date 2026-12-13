@@ -39,7 +39,7 @@ export function PropertiesPanel({
   };
   return (
     <div
-      className="studio-scroll-area min-h-0 flex-1 overflow-y-auto"
+      className="studio-scroll-area min-h-0 flex-1 overflow-y-auto pt-3"
       key={group?.id ?? layer?.id ?? page.id}
     >
       {group ? (

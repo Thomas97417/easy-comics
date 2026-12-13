@@ -1,0 +1,111 @@
+import { useMutation } from "convex/react";
+import { CircleAlert, Eye, LoaderCircle, RotateCw } from "lucide-react";
+import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { Button } from "@/components/ui/button";
+import type { Turn } from "./types";
+import type { useProposal } from "./use-proposal";
+
+type Props = {
+  turn: Turn;
+  imageCount: number;
+  busy: boolean;
+  connected: boolean;
+  run: (action: () => Promise<unknown>) => void;
+  proposal: Pick<ReturnType<typeof useProposal>, "loading" | "failure" | "inspect">;
+};
+
+export function TurnActivity({ turn, imageCount, busy, connected, run, proposal }: Props) {
+  const resume = useMutation(api.agent.turns.resume);
+  const finish = useMutation(api.agent.turns.finish);
+  const working = turn.status === "planning" || turn.status === "drawing";
+  const failed = turn.status === "failed";
+  const ready = turn.status === "ready";
+  const done = turn.outputs.length;
+  const error = ready ? proposal.failure : failed ? turn.error : undefined;
+
+  return (
+    <div className="space-y-2.5">
+      {working && (
+        <div role="status" className="space-y-2 rounded-lg border bg-muted/45 px-3 py-2.5">
+          <div className="flex items-center gap-2 text-xs font-medium">
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-primary motion-safe:animate-spin"
+            />
+            {turn.status === "planning" ? "Préparation de la proposition…" : "Génération des images"}
+          </div>
+          {turn.status === "drawing" && imageCount > 0 && (
+            <>
+              <progress
+                aria-label="Progression des illustrations"
+                className="block h-1 w-full appearance-none overflow-hidden rounded-full bg-muted accent-primary [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-primary"
+                value={done}
+                max={imageCount}
+              />
+              <p className="text-[11px] leading-4 text-muted-foreground tabular-nums">
+                {done} / {imageCount} {imageCount === 1 ? "image prête" : "images prêtes"}
+              </p>
+            </>
+          )}
+        </div>
+      )}
+      {error && (
+        <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5">
+          <div className="flex items-start gap-2">
+            <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+            <div className="space-y-1">
+              <p className="text-xs font-semibold">
+                {ready
+                  ? "Aperçu indisponible"
+                  : imageCount
+                    ? "Génération interrompue"
+                    : "Demande interrompue"}
+              </p>
+              <p className="text-xs leading-5 text-muted-foreground">{error}</p>
+              {failed && imageCount > 0 && (
+                <p className="text-[11px] leading-4 text-muted-foreground tabular-nums">
+                  {done} / {imageCount} images prêtes
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {ready && (
+        <Button
+          className="w-full cursor-pointer justify-start rounded-lg px-3"
+          aria-busy={proposal.loading}
+          disabled={busy || proposal.loading}
+          onClick={proposal.inspect}
+        >
+          {proposal.loading ? (
+            <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
+          ) : (
+            <Eye aria-hidden="true" />
+          )}
+          {proposal.loading ? "Chargement de l’aperçu…" : "Voir sur le canevas"}
+        </Button>
+      )}
+      {failed && (
+        <Button
+          variant="outline"
+          className="w-full cursor-pointer justify-start rounded-lg px-3"
+          disabled={busy || !connected}
+          onClick={() => run(() => resume({ id: turn._id }))}
+        >
+          <RotateCw aria-hidden="true" className="text-primary" />
+          {imageCount ? "Reprendre la génération" : "Réessayer"}
+        </Button>
+      )}
+      <Button
+        className="-ml-2 cursor-pointer rounded-md px-2 text-muted-foreground"
+        variant="ghost"
+        size="sm"
+        disabled={busy}
+        onClick={() => run(() => finish({ id: turn._id, applied: false }))}
+      >
+        {working ? "Arrêter après cet appel" : "Écarter la proposition"}
+      </Button>
+    </div>
+  );
+}

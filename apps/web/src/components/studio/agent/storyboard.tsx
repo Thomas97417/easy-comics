@@ -1,69 +1,17 @@
 import { useState } from "react";
 import { useMutation } from "convex/react";
-import { Check, Download, PencilLine } from "lucide-react";
-import { toast } from "sonner";
+import { Check, ChevronDown, PencilLine } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import {
-  imageModels,
-  isImageCommand,
-  toolLabels,
-  type AgentCommand,
-  type AgentPlan,
-} from "@my-better-t-app/backend/agent/commands";
+import { imageModels, isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { revisePlan } from "@my-better-t-app/backend/agent/validate";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { fetchImage, type FileId } from "@/lib/comic/agent/files";
-import { bubblePresets } from "@/lib/comic/bubbles/presets";
-import { IconButton } from "../studio-controls";
+import { StoryboardSteps } from "./storyboard-steps";
 import type { Turn } from "./types";
 
 export function money(cost: number) {
   return Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(
     cost,
   );
-}
-function editable(c: AgentCommand) {
-  if (isImageCommand(c)) return c.prompt;
-  if (c.tool === "createPage") return c.name;
-  if (c.tool === "updateLayer") return c.patch.text;
-  if ("text" in c) return c.text;
-}
-function description(c: AgentCommand) {
-  if (c.tool === "createLayout") return c.frames.length + " cases";
-  if (c.tool === "updateLayer") {
-    const p = c.patch;
-    return (
-      [
-        p.name && "Renommer en " + p.name,
-        p.preset && "Bulle · " + bubblePresets.find((item) => item.id === p.preset)?.name,
-        (p.x !== undefined || p.y !== undefined) && "Position",
-        (p.width !== undefined || p.height !== undefined) && "Dimensions",
-        (p.imagePlacement || p.fit) && "Cadrage",
-        p.rotation !== undefined && "Rotation " + p.rotation + "°",
-      ]
-        .filter(Boolean)
-        .join(" · ") || "Ajuster l’apparence de la sélection"
-    );
-  }
-  if (c.tool === "groupLayers") return c.name;
-  return "";
-}
-
-async function download(draftKey: string, file: FileId, number: number) {
-  try {
-    const blob = await fetchImage(draftKey, file);
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download =
-      "Illustration " + number + "." + ({ "image/jpeg": "jpg", "image/webp": "webp" }[blob.type] ?? "png");
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-  } catch {
-    toast.error("Impossible de télécharger cette illustration.");
-  }
 }
 
 export function Storyboard({
@@ -81,95 +29,96 @@ export function Storyboard({
   run: (fn: () => Promise<unknown>) => void;
   busy: boolean;
 }) {
-  const [changes, setChanges] = useState<Record<number, string>>({});
-  const approve = useMutation(api.agent.turns.approve);
-  const drawings = plan.commands.filter(isImageCommand);
-  const count = drawings.length;
-  const model = imageModels[turn.settings.imageModel as keyof typeof imageModels];
   const pending = turn.status === "approval";
+  const [changes, setChanges] = useState<Record<number, string>>({});
   const [editing, setEditing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const approve = useMutation(api.agent.turns.approve);
+  const count = plan.commands.filter(isImageCommand).length;
+  const pages = new Set(plan.commands.map((command) => command.pageId)).size;
+  const pageLabel = pages + (pages === 1 ? " planche" : " planches");
+  const pictures = count + (count === 1 ? " illustration" : " illustrations");
+  const model = imageModels[turn.settings.imageModel as keyof typeof imageModels];
+
   return (
-    <div className="rounded-xl border bg-background p-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold">
-          {count ? "Découpage" : "Actions"} · {plan.commands.length}
-        </span>
+    <section className="overflow-hidden rounded-lg border bg-background">
+      <div className="flex items-start justify-between gap-2 px-3 py-2.5">
+        <div className="min-w-0 space-y-0.5">
+          <h4 className="text-xs leading-5 font-semibold">{count ? "Découpage" : "Actions sur le projet"}</h4>
+          <p className="text-[11px] leading-4 text-muted-foreground">
+            {pageLabel}
+            {count > 0 && " · " + pictures}
+          </p>
+        </div>
         {pending && (
           <Button
             variant="ghost"
-            size="xs"
-            className="cursor-pointer rounded-md text-primary"
-            onClick={() => setEditing(!editing)}
+            size="sm"
+            disabled={busy}
+            className="-mr-1 cursor-pointer rounded-md px-1.5 text-primary"
+            aria-pressed={editing}
+            onClick={() => {
+              setExpanded(true);
+              setEditing(!editing);
+            }}
           >
-            {editing ? <Check /> : <PencilLine />}
-            {editing ? "Terminé" : "Modifier"}
+            {editing ? <Check aria-hidden="true" /> : <PencilLine aria-hidden="true" />}
+            {editing ? "Terminer" : "Modifier"}
           </Button>
         )}
       </div>
-      <details open={pending || undefined} className="mt-1.5">
-        <summary className="cursor-pointer text-[11px] font-medium text-muted-foreground">
+      <details
+        open={expanded}
+        onToggle={(event) => {
+          setExpanded(event.currentTarget.open);
+          if (!event.currentTarget.open) setEditing(false);
+        }}
+        className="group border-t"
+      >
+        <summary className="flex min-h-8 cursor-pointer items-center justify-between gap-2 bg-muted/50 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
           Détail des actions
+          <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open:rotate-180" />
         </summary>
-        <ol className="mt-2 grid max-h-72 gap-2 overflow-y-auto overscroll-contain pr-1">
-          {plan.commands.map((c, index) => {
-            const value = editable(c);
-            const position = isImageCommand(c) ? drawings.indexOf(c) : -1;
-            const output = turn.outputs[position];
-            return (
-              <li key={index} className="border-t pt-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-medium text-primary">
-                    {toolLabels[c.tool]}
-                    {position >= 0 && " " + (position + 1)}
-                  </span>
-                  {output && (
-                    <IconButton
-                      label={"Télécharger l’illustration " + (position + 1)}
-                      onClick={() => void download(draftKey, output, position + 1)}
-                    >
-                      <Download />
-                    </IconButton>
-                  )}
-                </div>
-                {pending && editing && value !== undefined ? (
-                  <Textarea
-                    className="mt-1 text-xs"
-                    rows={isImageCommand(c) ? 4 : 2}
-                    aria-label={toolLabels[c.tool] + " " + (index + 1)}
-                    value={changes[index] ?? value}
-                    onChange={(e) => setChanges({ ...changes, [index]: e.target.value })}
-                  />
-                ) : (
-                  <p className="whitespace-pre-wrap break-words leading-5">
-                    {changes[index] ?? value ?? description(c)}
-                  </p>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+        <StoryboardSteps
+          draftKey={draftKey}
+          commands={plan.commands}
+          outputs={turn.outputs}
+          editing={pending && editing}
+          changes={changes}
+          edit={(index, value) => setChanges((current) => ({ ...current, [index]: value }))}
+        />
       </details>
-      {count > 0 && (
-        <p className="mt-2 border-t pt-2 text-[11px] text-muted-foreground">
-          {model} · {count} image{count > 1 ? "s" : ""} ·{" "}
-          {turn.imagePrice !== undefined ? "≈ " + money(turn.imagePrice * count) : "coût variable"} hors chat
-        </p>
-      )}
       {pending && (
-        <Button
-          disabled={busy}
-          className="mt-2 w-full cursor-pointer rounded-lg"
-          onClick={() =>
-            run(async () => {
-              const edits = Object.entries(changes).map(([i, value]) => ({ index: Number(i), value }));
-              check(revisePlan(plan, edits));
-              await approve({ id: turn._id, changes: edits });
-            })
-          }
-        >
-          Valider et générer {count} image{count > 1 ? "s" : ""}
-        </Button>
+        <div className="space-y-2.5 border-t px-3 py-2.5">
+          <div className="space-y-0.5">
+            <div className="flex flex-wrap justify-between gap-x-2 text-[11px] leading-4">
+              <span className="text-muted-foreground">Estimation</span>
+              <span className="font-semibold tabular-nums">
+                {turn.imagePrice !== undefined ? "≈ " + money(turn.imagePrice * count) : "Coût variable"}
+              </span>
+            </div>
+            <p className="text-[11px] leading-4 text-muted-foreground">{model} · hors chat</p>
+          </div>
+          <Button
+            disabled={busy}
+            className="w-full cursor-pointer rounded-md"
+            onClick={() =>
+              run(async () => {
+                const edits = Object.entries(changes).map(([index, value]) => ({
+                  index: Number(index),
+                  value,
+                }));
+                check(revisePlan(plan, edits));
+                await approve({ id: turn._id, changes: edits });
+                setEditing(false);
+                setExpanded(false);
+              })
+            }
+          >
+            Valider et générer {count} image{count === 1 ? "" : "s"}
+          </Button>
+        </div>
       )}
-    </div>
+    </section>
   );
 }

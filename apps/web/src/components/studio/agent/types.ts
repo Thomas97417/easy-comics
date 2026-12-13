@@ -6,6 +6,7 @@ export type Turn = FunctionReturnType<typeof api.agent.studio.messages>["page"][
 export type Conversation = FunctionReturnType<typeof api.agent.studio.get> & {
   turns: Turn[];
   loadEarlier?: () => void;
+  loadingEarlier: boolean;
 };
 export type Card = Conversation["cards"][number];
 

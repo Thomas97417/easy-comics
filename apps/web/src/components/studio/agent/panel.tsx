@@ -9,6 +9,7 @@ import { compose } from "@/lib/comic/agent/compose";
 import { readProject } from "@/lib/comic/agent/project";
 import { uploadReference } from "@/lib/comic/agent/files";
 import { Composer } from "./composer";
+import { AgentLoading } from "./loading";
 import { Messages } from "./messages";
 import { Options } from "./options";
 import { References } from "./references";
@@ -31,21 +32,22 @@ export default function AgentPanel(props: AgentProps) {
     isLoading ||
     (isAuthenticated && (!thread || !user || !connection || status === "LoadingFirstPage"))
   ) {
-    return (
-      <p role="status" className="p-4 text-xs">
-        Chargement de la conversation…
-      </p>
-    );
+    return <AgentLoading />;
   }
-  if (!isAuthenticated || !thread || !user || !connection) return <AgentSetup signIn />;
-  if (!connection.connected && results.length === 0) return <AgentSetup />;
+  if (!isAuthenticated || !thread || !user || !connection) return <AgentSetup mode="sign-in" />;
+  if (!connection.connected && results.length === 0) return <AgentSetup mode="connect" />;
 
   const loadEarlier = status === "CanLoadMore" ? () => loadMore(10) : undefined;
   return (
     <Chat
       key={user._id}
       {...props}
-      thread={{ ...thread, turns: [...results].reverse(), loadEarlier }}
+      thread={{
+        ...thread,
+        turns: [...results].reverse(),
+        loadEarlier,
+        loadingEarlier: status === "LoadingMore",
+      }}
       connected={connection.connected}
     />
   );
@@ -121,25 +123,29 @@ function Chat({ thread, connected, ...props }: AgentProps & { thread: Conversati
           active={!!active}
         />
       ) : (
-        <AgentSetup />
+        <AgentSetup mode="reconnect" />
       )}
-      <Messages
-        draftKey={draftKey}
-        turns={thread.turns}
-        loadEarlier={thread.loadEarlier}
-        active={active}
-        visible={visible}
-        busy={busy}
-        connected={connected}
-        run={run}
-        proposal={proposal}
-        check={(plan) => {
-          if (active) compose(comic, active.scope, plan, new Map(), true);
-        }}
-      />
+      {thread.turns.length > 0 && (
+        <Messages
+          draftKey={draftKey}
+          turns={thread.turns}
+          loadEarlier={thread.loadEarlier}
+          loadingEarlier={thread.loadingEarlier}
+          active={active}
+          visible={visible}
+          busy={busy}
+          connected={connected}
+          run={run}
+          proposal={proposal}
+          check={(plan) => {
+            if (active) compose(comic, active.scope, plan, new Map(), true);
+          }}
+        />
+      )}
       {connected && (
         <Composer
           editor={editor}
+          empty={thread.turns.length === 0}
           busy={busy}
           active={!!active}
           revising={active?.status === "approval"}

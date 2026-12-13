@@ -1,23 +1,15 @@
-import { useRef, useState } from "react";
-import { ArrowUp, ImagePlus, Layers3, LoaderCircle, WandSparkles, X, LayoutGrid } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { ArrowUp, ChevronDown, FileText, Info, LoaderCircle, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { IconButton } from "../studio-controls";
+import { PromptMenu, PromptStarters } from "./prompt-starters";
 import { Thumbnail } from "./thumbnail";
 import type { AgentProps } from "./types";
 
-const suggestions = [
-  {
-    icon: LayoutGrid,
-    label: "Créer une planche",
-    prompt: "Crée une planche de 3 cases avec des dialogues. L’histoire se déroule ",
-  },
-  { icon: ImagePlus, label: "Générer une image", prompt: "Génère une illustration de " },
-  { icon: WandSparkles, label: "Modifier la sélection", prompt: "Sur la sélection, " },
-];
-
 type Props = Pick<AgentProps, "editor"> & {
+  empty: boolean;
   active?: boolean;
   revising?: boolean;
   reuseAttachments?: boolean;
@@ -25,150 +17,165 @@ type Props = Pick<AgentProps, "editor"> & {
   submit: (text: string, files: File[]) => Promise<boolean>;
 };
 
-export function Composer({ editor, active, revising, reuseAttachments, busy, submit }: Props) {
+export function Composer({ editor, empty, active, revising, reuseAttachments, busy, submit }: Props) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const contextId = useId();
   const { selectedEntries, selectedLayers, page } = editor;
-  const selection = selectedEntries.map((e) => e.name).join(", ");
-  const selectedImages = selectedLayers.filter((l) => l.kind === "image").length;
-  const blocked = busy || (active && !revising);
+  const selection = selectedEntries.map((entry) => entry.name).join(", ");
+  const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").length;
+  const reusing = reuseAttachments && files.length === 0;
+  if (active && !revising) return null;
+
+  function choose(prompt: string) {
+    setText((current) => (current ? current + "\n" + prompt : prompt));
+  }
+
   return (
-    <form
-      className="shrink-0 border-t p-3"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (blocked || !text.trim()) return;
-        try {
-          if (!(await submit(text.trim(), files))) return;
-          setText("");
-          setFiles([]);
-        } catch (error) {
-          toast.error(error instanceof Error ? error.message : "Erreur lors de l’envoi.");
-        }
-      }}
-    >
-      {!active && (
-        <div className="mb-2 flex flex-wrap gap-1">
-          {suggestions.map(({ label, icon: Icon, prompt }) => (
-            <Button
-              key={label}
-              type="button"
-              className="cursor-pointer rounded-lg text-[11px]"
-              variant="outline"
-              size="xs"
-              disabled={busy || (label === "Modifier la sélection" && !selection)}
-              onClick={() => {
-                setText((current) => (current ? current + "\n" + prompt : prompt));
-                field.current?.focus();
-              }}
-            >
-              <Icon className="text-primary" />
-              {label}
-            </Button>
-          ))}
-        </div>
-      )}
-      <div
-        className="mb-2 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground"
-        title={selection}
-      >
-        <Layers3 className="size-3.5 shrink-0" />
-        <span className="truncate">
-          {page.name}
-          {selection && " · " + selection}
-        </span>
-        {selectedEntries.length > 0 && (
-          <IconButton
-            label="Désélectionner"
-            className="ml-auto size-5"
-            onClick={() => editor.selectLayer(null)}
-          >
-            <X />
-          </IconButton>
-        )}
-      </div>
-      <div className="rounded-xl border bg-background p-2 shadow-xs focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/15">
-        {files.length > 0 && (
-          <div className="flex flex-wrap gap-2 p-1">
-            {files.map((file, i) => (
-              <span key={i} className="relative">
-                <Thumbnail source={file} alt={file.name} />
-                <IconButton
-                  label={"Retirer " + file.name}
-                  className="absolute -right-1 -top-1 size-5 rounded-full border bg-background"
-                  onClick={() => setFiles(files.filter((_, index) => index !== i))}
-                >
-                  <X />
-                </IconButton>
-              </span>
-            ))}
-          </div>
-        )}
-        <Textarea
-          aria-label="Message à l’agent"
-          ref={field}
-          rows={2}
-          placeholder={
-            revising
-              ? "Demandez un autre découpage…"
-              : active
-                ? "Terminez la proposition en cours…"
-                : "Décrivez une scène ou une modification…"
-          }
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          maxLength={6000}
-          disabled={busy}
-          className="max-h-36 min-h-12 resize-none border-0 p-1 text-[13px] leading-5 focus-visible:ring-0"
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              e.currentTarget.form?.requestSubmit();
-            }
+    <>
+      {empty && (
+        <PromptStarters
+          hasSelection={!!selection}
+          busy={busy}
+          choose={(prompt) => {
+            choose(prompt);
+            field.current?.focus();
           }}
         />
-        <div className="flex items-center justify-between">
-          <input
-            type="file"
-            multiple
-            ref={input}
-            hidden
-            accept="image/png,image/jpeg,image/webp"
-            onChange={(e) => {
-              const next = files.concat(Array.from(e.target.files ?? []));
-              e.target.value = "";
-              if (next.length > 4) return void toast.error("Quatre pièces jointes maximum.");
-              setFiles(next);
+      )}
+      <form
+        aria-label={revising ? "Réviser le découpage" : "Écrire à l’agent"}
+        className="studio-scroll-area z-10 max-h-[60%] shrink-0 overflow-y-auto overscroll-contain border-t bg-background px-4 py-3"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (busy || !text.trim()) return;
+          try {
+            if (!(await submit(text.trim(), files))) return;
+            setText("");
+            setFiles([]);
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Erreur lors de l’envoi.");
+          }
+        }}
+      >
+        <div id={contextId} className="mb-2 flex min-h-5 items-center gap-1.5 text-xs text-muted-foreground">
+          <FileText aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="min-w-0 truncate font-medium text-foreground" title={page.name}>
+            {page.name}
+          </span>
+          {selection && (
+            <>
+              <span aria-hidden="true" className="text-muted-foreground">
+                /
+              </span>
+              <span className="min-w-0 truncate" title={selection}>
+                {selectedEntries.length > 1 ? selectedEntries.length + " calques" : selection}
+              </span>
+              <IconButton
+                label="Désélectionner"
+                className="ml-auto size-6 shrink-0"
+                onClick={() => editor.selectLayer(null)}
+              >
+                <X aria-hidden="true" />
+              </IconButton>
+            </>
+          )}
+        </div>
+        <div className="rounded-lg border border-input bg-background focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/40">
+          {files.length > 0 && (
+            <ul aria-label="Pièces jointes" className="flex flex-wrap gap-2 border-b px-2.5 py-2">
+              {files.map((file, index) => (
+                <li key={index} className="relative">
+                  <Thumbnail source={file} alt={file.name} />
+                  <IconButton
+                    label={"Retirer " + file.name}
+                    className="absolute -end-1 -top-1 size-6 border bg-background"
+                    onClick={() => setFiles(files.filter((_, position) => position !== index))}
+                  >
+                    <X aria-hidden="true" className="size-3.5" />
+                  </IconButton>
+                </li>
+              ))}
+            </ul>
+          )}
+          {reusing && (
+            <p className="px-2.5 pt-2 text-[11px] leading-4 text-muted-foreground">
+              Les pièces jointes du découpage précédent seront réutilisées.
+            </p>
+          )}
+          <Textarea
+            aria-label="Message à l’agent"
+            aria-describedby={contextId}
+            ref={field}
+            rows={2}
+            placeholder={revising ? "Proposez une modification au découpage…" : "Décrivez votre demande…"}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            maxLength={6000}
+            disabled={busy}
+            className="block field-sizing-content max-h-28 min-h-14 resize-none rounded-none border-0 px-2.5 py-2 text-[13px] leading-5 focus-visible:ring-0"
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
             }}
           />
-          <IconButton
-            label="Joindre des images"
-            disabled={busy || files.length >= 4}
-            onClick={() => input.current?.click()}
-          >
-            <ImagePlus />
-          </IconButton>
-          <Button
-            type="submit"
-            className="cursor-pointer rounded-lg"
-            aria-label="Envoyer"
-            size="icon"
-            disabled={blocked || !text.trim()}
-          >
-            {busy ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
-          </Button>
+          <div className="flex items-center gap-1 px-1.5 pb-1.5">
+            <input
+              type="file"
+              multiple
+              ref={input}
+              hidden
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(event) => {
+                const next = files.concat(Array.from(event.target.files ?? []));
+                event.target.value = "";
+                if (next.length > 4) return void toast.error("Quatre pièces jointes maximum.");
+                setFiles(next);
+              }}
+            />
+            <IconButton
+              label="Joindre des images"
+              disabled={busy || files.length >= 4}
+              onClick={() => input.current?.click()}
+            >
+              <Paperclip aria-hidden="true" />
+            </IconButton>
+            {!empty && !revising && (
+              <PromptMenu hasSelection={!!selection} busy={busy} choose={choose} field={field} />
+            )}
+            <Button
+              type="submit"
+              size="sm"
+              className="ml-auto cursor-pointer rounded-md disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+              aria-label="Envoyer"
+              aria-busy={busy}
+              disabled={busy || !text.trim()}
+            >
+              {busy ? (
+                <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
+              ) : (
+                <ArrowUp aria-hidden="true" />
+              )}
+              Envoyer
+            </Button>
+          </div>
         </div>
-      </div>
-      <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">
-        Chat facturé sur OpenRouter. Contexte, fiches, pièces jointes
-        {selectedImages ? " et " + Math.min(4, selectedImages) + " image(s) sélectionnée(s)" : ""} transmis
-        à l’envoi.
-        {reuseAttachments &&
-          files.length === 0 &&
-          " Les pièces jointes du découpage précédent seront réutilisées."}
-      </p>
-    </form>
+        <details className="group mt-2 text-[11px] leading-4 text-muted-foreground">
+          <summary className="flex cursor-pointer items-center gap-1.5 rounded-sm hover:text-foreground [&::-webkit-details-marker]:hidden">
+            <Info aria-hidden="true" className="size-3.5 shrink-0" />
+            Chat facturé via OpenRouter
+            <ChevronDown aria-hidden="true" className="ml-auto size-3.5 shrink-0 group-open:rotate-180" />
+          </summary>
+          <p className="pt-1.5">
+            Le contexte du projet, les fiches et les pièces jointes accompagnent votre message.
+            {!!selectedImages && " Jusqu’à quatre images de la sélection sont également transmises."}
+          </p>
+        </details>
+      </form>
+    </>
   );
 }

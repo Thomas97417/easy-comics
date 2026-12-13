@@ -3,6 +3,7 @@ import { lazy, Suspense, useState, type ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 import { PropertiesPanel } from "../properties-panel";
 import { IconButton } from "../studio-controls";
+import { AgentLoading } from "./loading";
 
 const AgentPanel = lazy(() => import("./panel"));
 
@@ -26,9 +27,9 @@ export function StudioSidebar({ agent, onMode, open, onClose, canvas, reviewing,
         open ? "flex" : "hidden",
       )}
     >
-      <div className="flex h-[54px] shrink-0 items-center gap-1 px-3">
+      <div className="flex h-[54px] shrink-0 items-center gap-1 border-b px-3 sm:px-4">
         <div
-          className="flex min-w-0 flex-1 gap-1 rounded-[10px] bg-muted p-1"
+          className="flex h-full min-w-0 flex-1 items-stretch gap-3 sm:gap-4"
           role="group"
           aria-label="Panneau de droite"
         >
@@ -43,28 +44,29 @@ export function StudioSidebar({ agent, onMode, open, onClose, canvas, reviewing,
                   if (mode) setStarted(true);
                   onMode(mode);
                 }}
-                className="flex h-7 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-1 text-[12px] font-semibold text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+                className="relative flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-muted-foreground transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-transparent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:text-foreground aria-pressed:after:bg-primary"
               >
-                <Icon className={cn("size-3.5", mode && "text-primary")} />
+                <Icon
+                  aria-hidden="true"
+                  className={cn("size-3.5 shrink-0", mode === agent && "text-primary")}
+                />
                 {mode ? "Agent IA" : "Propriétés"}
               </button>
             );
           })}
         </div>
-        <IconButton label="Fermer le panneau de droite" className="lg:hidden" onClick={onClose}>
+        <IconButton
+          label="Fermer le panneau de droite"
+          className="size-7 shrink-0 lg:hidden"
+          onClick={onClose}
+        >
           <X />
         </IconButton>
       </div>
       {!agent && <PropertiesPanel {...props} />}
       {(agent || started) && (
         <div className={cn("min-h-0 flex-1 flex-col", agent ? "flex" : "hidden")}>
-          <Suspense
-            fallback={
-              <p role="status" className="p-4 text-xs">
-                Chargement de l’agent…
-              </p>
-            }
-          >
+          <Suspense fallback={<AgentLoading />}>
             <AgentPanel
               key={props.editor.draftKey}
               editor={props.editor}
