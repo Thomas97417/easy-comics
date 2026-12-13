@@ -15,6 +15,7 @@ type Props = {
   loadEarlier?: () => void;
   loadingEarlier: boolean;
   visible: boolean;
+  hidden: boolean;
   busy: boolean;
   run: (action: () => Promise<unknown>) => void;
   check: (plan: AgentPlan) => void;
@@ -52,6 +53,7 @@ export function Messages({
   loadEarlier,
   loadingEarlier,
   visible,
+  hidden,
   busy,
   run,
   check,
@@ -68,12 +70,13 @@ export function Messages({
 
   useEffect(() => {
     const scroll = viewport.current;
-    if (visible && scroll && keepLatestInView.current) scroll.scrollTop = scroll.scrollHeight;
-  }, [visible, latest, active?.status, active?.outputs.length]);
+    if (visible && !hidden && scroll && keepLatestInView.current) scroll.scrollTop = scroll.scrollHeight;
+  }, [visible, hidden, latest, active?.status, active?.outputs.length]);
 
   return (
     <div
       ref={viewport}
+      hidden={hidden}
       className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:auto]"
       onScroll={(event) => {
         const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;

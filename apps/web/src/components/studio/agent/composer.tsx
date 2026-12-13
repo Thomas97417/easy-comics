@@ -4,12 +4,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { IconButton } from "../studio-controls";
+import { ActionTooltip } from "./action-tooltip";
 import { PromptMenu, PromptStarters } from "./prompt-starters";
 import { Thumbnail } from "./thumbnail";
 import type { AgentProps } from "./types";
 
 type Props = Pick<AgentProps, "editor"> & {
   empty: boolean;
+  referencesOpen: boolean;
   active?: boolean;
   revising?: boolean;
   reuseAttachments?: boolean;
@@ -18,7 +20,17 @@ type Props = Pick<AgentProps, "editor"> & {
   options: ReactNode;
 };
 
-export function Composer({ editor, empty, active, revising, reuseAttachments, busy, submit, options }: Props) {
+export function Composer({
+  editor,
+  empty,
+  referencesOpen,
+  active,
+  revising,
+  reuseAttachments,
+  busy,
+  submit,
+  options,
+}: Props) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const input = useRef<HTMLInputElement>(null);
@@ -28,6 +40,8 @@ export function Composer({ editor, empty, active, revising, reuseAttachments, bu
   const selection = selectedEntries.map((entry) => entry.name).join(", ");
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").length;
   const reusing = reuseAttachments && files.length === 0;
+  const attachDisabled = busy || files.length >= 4;
+  const sendDisabled = busy || !text.trim();
   if (active && !revising) {
     return <div className="flex shrink-0 items-center gap-0.5 border-t bg-card px-4 py-2">{options}</div>;
   }
@@ -38,7 +52,7 @@ export function Composer({ editor, empty, active, revising, reuseAttachments, bu
 
   return (
     <>
-      {empty && (
+      {empty && !referencesOpen && (
         <PromptStarters
           hasSelection={!!selection}
           busy={busy}
@@ -140,33 +154,43 @@ export function Composer({ editor, empty, active, revising, reuseAttachments, bu
                 setFiles(next);
               }}
             />
-            <IconButton
-              label="Joindre des images"
-              disabled={busy || files.length >= 4}
-              onClick={() => input.current?.click()}
+            <ActionTooltip
+              description={files.length >= 4 ? "Quatre images jointes au maximum" : "Joindre des images"}
+              disabled={attachDisabled}
             >
-              <Paperclip aria-hidden="true" />
-            </IconButton>
+              <IconButton
+                label="Joindre des images"
+                title={undefined}
+                disabled={attachDisabled}
+                onClick={() => input.current?.click()}
+              >
+                <Paperclip aria-hidden="true" />
+              </IconButton>
+            </ActionTooltip>
             {!empty && !revising && (
               <PromptMenu hasSelection={!!selection} busy={busy} choose={choose} field={field} />
             )}
             {options}
-            <Button
-              type="submit"
-              size="sm"
-              variant="secondary"
-              className="ml-auto rounded-md font-semibold disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-              aria-label="Envoyer"
-              aria-busy={busy}
-              disabled={busy || !text.trim()}
-            >
-              {busy ? (
-                <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
-              ) : (
-                <ArrowUp aria-hidden="true" />
-              )}
-              <span className="hidden min-[340px]:inline">Envoyer</span>
-            </Button>
+            <div className="ml-auto flex shrink-0">
+              <ActionTooltip description="Envoyer la demande" disabled={sendDisabled}>
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="secondary"
+                  className="rounded-md font-semibold disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+                  aria-label="Envoyer"
+                  aria-busy={busy}
+                  disabled={sendDisabled}
+                >
+                  {busy ? (
+                    <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
+                  ) : (
+                    <ArrowUp aria-hidden="true" />
+                  )}
+                  <span className="hidden min-[340px]:inline">Envoyer</span>
+                </Button>
+              </ActionTooltip>
+            </div>
           </div>
         </div>
         <details className="group mt-2 text-[11px] leading-4 text-muted-foreground">

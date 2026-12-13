@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useConvexAuth, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { toast } from "sonner";
 import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { contextSchema } from "@my-better-t-app/backend/agent/commands";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { compose } from "@/lib/comic/agent/compose";
 import { readProject } from "@/lib/comic/agent/project";
@@ -56,13 +57,21 @@ export default function AgentPanel(props: AgentProps) {
 function Chat({ thread, connected, ...props }: AgentProps & { thread: Conversation; connected: boolean }) {
   const { editor, visible } = props;
   const { draftKey, comic, page, selectedLayers } = editor;
-  const [cards, setCards] = useState(false);
+  const [referencesOpen, setReferencesOpen] = useState(false);
+  const referencesId = useId();
+  const referencesTrigger = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const active = thread.turns.find((t) => t._id === thread.active);
   const proposal = useProposal(props, active);
   const send = useMutation(api.agent.turns.send);
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").slice(0, 4);
+  const showReferences = connected && referencesOpen;
+
+  function closeReferences() {
+    setReferencesOpen(false);
+    referencesTrigger.current?.focus({ preventScroll: true });
+  }
 
   async function run(action: () => Promise<unknown>) {
     if (pending.current) return;
@@ -109,11 +118,12 @@ function Chat({ thread, connected, ...props }: AgentProps & { thread: Conversati
         revisionOf: active?.status === "approval" ? active._id : undefined,
       });
     });
+    if (ok) setReferencesOpen(false);
     return !!ok;
   }
 
   return (
-    <>
+    <TooltipProvider delay={300}>
       {!connected && <AgentSetup mode="reconnect" />}
       {thread.turns.length > 0 && (
         <Messages
@@ -123,6 +133,7 @@ function Chat({ thread, connected, ...props }: AgentProps & { thread: Conversati
           loadingEarlier={thread.loadingEarlier}
           active={active}
           visible={visible}
+          hidden={showReferences}
           busy={busy}
           connected={connected}
           run={run}
@@ -132,10 +143,20 @@ function Chat({ thread, connected, ...props }: AgentProps & { thread: Conversati
           }}
         />
       )}
+      {showReferences && (
+        <References
+          id={referencesId}
+          draftKey={draftKey}
+          cards={thread.cards}
+          selection={selectedImages[0]?.source}
+          close={closeReferences}
+        />
+      )}
       {connected && (
         <Composer
           editor={editor}
           empty={thread.turns.length === 0}
+          referencesOpen={showReferences}
           busy={busy}
           active={!!active}
           revising={active?.status === "approval"}
@@ -145,22 +166,17 @@ function Chat({ thread, connected, ...props }: AgentProps & { thread: Conversati
             <Options
               draftKey={draftKey}
               settings={thread.settings}
-              openCards={() => setCards(true)}
+              toggleReferences={() => setReferencesOpen((open) => !open)}
+              referencesId={referencesId}
+              referencesOpen={showReferences}
+              referencesTrigger={referencesTrigger}
               count={thread.cards.length}
               disabled={!!active || busy}
             />
           }
         />
       )}
-      {connected && cards && (
-        <References
-          draftKey={draftKey}
-          cards={thread.cards}
-          selection={selectedImages[0]?.source}
-          close={() => setCards(false)}
-        />
-      )}
       {proposal.overlay}
-    </>
+    </TooltipProvider>
   );
 }

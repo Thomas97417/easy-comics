@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { ConvexProviderWithAuth } from "convex/react";
 import { getFunctionName } from "convex/server";
 import {
@@ -9,7 +9,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
-import { act, cleanup, render } from "@testing-library/react/pure";
+import { act, cleanup, fireEvent, render } from "@testing-library/react/pure";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
 
@@ -32,11 +32,13 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
   const previous = {
     window: globalThis.window,
     document: globalThis.document,
+    Element: globalThis.Element,
     HTMLElement: globalThis.HTMLElement,
   };
   Object.assign(globalThis, {
     window: dom.window,
     document: dom.window.document,
+    Element: dom.window.Element,
     HTMLElement: dom.window.HTMLElement,
   });
   try {
@@ -70,6 +72,11 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const client = {
       setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
       clearAuth: () => {},
+      mutation: async (mutation, args) => {
+        expect(getFunctionName(mutation)).toBe("agent/studio:configure");
+        responses["agent/studio:get"] = { ...responses["agent/studio:get"], settings: args.settings };
+        for (const listener of listeners) listener();
+      },
       watchQuery: (query) => ({
         localQueryResult: () => responses[getFunctionName(query)],
         onUpdate: (listener) => {
@@ -113,7 +120,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(getByRole("textbox", message).disabled).toBe(false);
     expect(queryByRole("button", connect)).toBeNull();
     const composer = getByRole("form", { name: "Écrire à l’agent" });
-    const mode = getByRole("button", { name: "Mode d’application (Aperçu)" });
+    const mode = getByRole("switch", { name: "Application directe" });
     const references = getByRole("button", { name: "Références (personnages et style)" });
     const models = getByRole("button", { name: "Modèles et réglages" });
     for (const action of [mode, references, models]) {
@@ -121,6 +128,28 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       expect(action.textContent).toBe("");
     }
     expect(models.getAttribute("aria-haspopup")).toBe("menu");
+    expect(mode.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(mode);
+    expect(mode.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(mode);
+    expect(mode.getAttribute("aria-checked")).toBe("false");
+
+    const focus = spyOn(getByRole("textbox", message), "focus").mockImplementation(() => {});
+    fireEvent.click(getByRole("button", { name: "Créer une planche" }));
+    focus.mockRestore();
+    const draft = getByRole("textbox", message).value;
+    expect(draft).toContain("Crée une planche");
+    fireEvent.click(references);
+    expect(references.getAttribute("aria-expanded")).toBe("true");
+    expect(getByRole("region", { name: "Personnages et style" }).id).toBe(references.getAttribute("aria-controls"));
+    expect(queryByRole("dialog")).toBeNull();
+    fireEvent.click(getByRole("button", { name: "Ajouter une fiche" }));
+    expect(getByRole("region", { name: "Nouvelle fiche" })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Annuler" }));
+    fireEvent.click(getByRole("button", { name: "Retour à la conversation" }));
+    expect(references.getAttribute("aria-expanded")).toBe("false");
+    expect(dom.window.document.activeElement).toBe(references);
+    expect(getByRole("textbox", message).value).toBe(draft);
 
     const active = {
       _id: "active",
@@ -144,6 +173,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(queryByRole("textbox", message)).toBeNull();
     expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("1");
     expect(getByRole("button", { name: "Références (personnages et style)" })).toBeTruthy();
+    expect(getByRole("switch", { name: "Application directe" }).disabled).toBe(true);
 
     updateConversation(false, [
       {

@@ -3,7 +3,6 @@ import { useMutation } from "convex/react";
 import { ImagePlus, LoaderCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -36,6 +35,7 @@ export function ReferenceForm({
 
   return (
     <form
+      className="flex min-h-0 flex-1 flex-col"
       onSubmit={async (event) => {
         event.preventDefault();
         if (busy) return;
@@ -57,7 +57,7 @@ export function ReferenceForm({
         }
       }}
     >
-      <div className="grid gap-3 px-5 py-4">
+      <div className="studio-scroll-area grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 py-4">
         <div className="grid gap-1 font-medium">
           <span>Type de fiche</span>
           <ChoiceField
@@ -149,7 +149,7 @@ export function ReferenceForm({
           </div>
         </div>
       </div>
-      <DialogFooter className="flex-row justify-end border-t px-5 py-3">
+      <div className="flex shrink-0 justify-end gap-2 border-t px-4 py-2.5">
         <Button
           type="button"
           variant="outline"
@@ -157,7 +157,7 @@ export function ReferenceForm({
           onClick={back}
           disabled={busy}
         >
-          Retour
+          Annuler
         </Button>
         <Button
           type="submit"
@@ -169,7 +169,7 @@ export function ReferenceForm({
           {busy && <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />}
           {busy ? "Enregistrement…" : "Enregistrer"}
         </Button>
-      </DialogFooter>
+      </div>
     </form>
   );
 }

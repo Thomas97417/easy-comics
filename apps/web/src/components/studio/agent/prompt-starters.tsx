@@ -2,6 +2,7 @@ import { useRef, type RefObject } from "react";
 import { ChevronRight, Image, LayoutGrid, ListPlus, ScanLine } from "lucide-react";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IconButton, StudioMenu } from "../studio-controls";
+import { ActionTooltip } from "./action-tooltip";
 
 const starters = [
   {
@@ -65,9 +66,14 @@ export function PromptMenu({
         focusField.current = !open && details.reason === "item-press";
       }}
     >
-      <DropdownMenuTrigger disabled={busy} render={<IconButton label="Exemples de demande" />}>
-        <ListPlus aria-hidden="true" />
-      </DropdownMenuTrigger>
+      <ActionTooltip description="Exemples de demande" disabled={busy}>
+        <DropdownMenuTrigger
+          disabled={busy}
+          render={<IconButton label="Exemples de demande" title={undefined} />}
+        >
+          <ListPlus aria-hidden="true" />
+        </DropdownMenuTrigger>
+      </ActionTooltip>
       <StudioMenu
         align="start"
         side="top"
