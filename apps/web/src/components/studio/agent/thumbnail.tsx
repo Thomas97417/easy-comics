@@ -31,9 +31,10 @@ export function Thumbnail({
   );
 }
 
-export function useSavedImage(draftKey: string, file: FileId) {
+export function useSavedImage(draftKey: string, file: FileId, enabled = true) {
   const [result, setResult] = useState<{ draftKey: string; file: FileId; blob: Blob | null }>();
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     void fetchImage(draftKey, file, controller.signal)
       .catch(() => null)
@@ -41,7 +42,7 @@ export function useSavedImage(draftKey: string, file: FileId) {
         if (!controller.signal.aborted) setResult({ draftKey, file, blob });
       });
     return () => controller.abort();
-  }, [draftKey, file]);
+  }, [draftKey, file, enabled]);
 
   const blob = result?.draftKey === draftKey && result.file === file ? result.blob : undefined;
   return { url: useObjectUrl(blob ?? undefined), unavailable: blob === null };

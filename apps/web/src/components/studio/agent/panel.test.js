@@ -165,8 +165,11 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       settings: defaultOptions,
       text: "Génère un ciel étoilé",
       plan: JSON.stringify({
-        message: "Une illustration en pleine page.",
-        commands: [{ tool: "generateImage", pageId: "page", id: "sky", prompt: "Ciel étoilé" }],
+        message: "Deux illustrations du ciel.",
+        commands: [
+          { tool: "generateImage", pageId: "page", id: "sky", prompt: "Ciel étoilé" },
+          { tool: "generateImage", pageId: "page", id: "moon", prompt: "Clair de lune" },
+        ],
       }),
       attachments: [],
       outputs: [],
@@ -176,16 +179,20 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     updateConversation(true, [active], active._id);
     const field = getByRole("textbox", message);
     const sendButton = () => getByRole("button", { name: "Envoyer" });
+    const illustrations = { name: "Illustrations générées" };
     expect(field.disabled).toBe(false);
     expect(sendButton().disabled).toBe(false);
-    expect(getByRole("button", { name: "Valider et générer 1 image" })).toBeTruthy();
+    expect(getByRole("button", { name: "Valider et générer 2 images" })).toBeTruthy();
+    expect(queryByRole("list", illustrations)).toBeNull();
 
     updateConversation(true, [{ ...active, status: "planning", plan: undefined }], active._id);
     expect(getByRole("textbox", message)).toBe(field);
     expect(field.disabled).toBe(false);
     expect(sendButton().disabled).toBe(true);
 
-    updateConversation(true, [{ ...active, status: "drawing" }], active._id);
+    await act(async () => {
+      updateConversation(true, [{ ...active, status: "drawing", outputs: ["output-sky"] }], active._id);
+    });
     expect(getByRole("textbox", message)).toBe(field);
     expect(field.disabled).toBe(false);
     expect(field.readOnly).toBe(false);
@@ -197,13 +204,23 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     });
     expect(mutation).not.toHaveBeenCalled();
     mutation.mockRestore();
-    expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("1");
+    const reply = getByRole("article", { name: "Réponse de l’agent" });
+    const gallery = within(within(reply).getByRole("list", illustrations));
+    const first = gallery.getByRole("button", { name: "Agrandir « Illustration 1 »" });
+    const second = { name: "Agrandir « Illustration 2 »" };
+    expect(first.querySelector("img")?.src).toStartWith("blob:");
+    expect(gallery.queryByRole("button", second)).toBeNull();
+    expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("2");
     expect(getByRole("button", { name: "Références (personnages et style)" })).toBeTruthy();
     expect(getByRole("switch", { name: "Application directe" }).disabled).toBe(true);
 
-    updateConversation(true, [{ ...active, status: "applied" }]);
+    await act(async () => {
+      updateConversation(true, [{ ...active, status: "applied", outputs: ["output-sky", "output-moon"] }]);
+    });
     expect(field.value).toBe(draft);
     expect(sendButton().disabled).toBe(false);
+    expect(gallery.getByRole("button", { name: "Agrandir « Illustration 1 »" })).toBe(first);
+    expect(gallery.getByRole("button", second).querySelector("img")?.src).toStartWith("blob:");
 
     await act(async () => {
       updateConversation(false, [
@@ -229,7 +246,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       const attachment = within(userMessage).getByRole("button", { name: `Agrandir « ${title} »` });
       expect(attachment.querySelector("img")?.src).toStartWith("blob:");
     }
-    expect(fetchImage).toHaveBeenCalledTimes(2);
+    expect(fetchImage).toHaveBeenCalledTimes(4);
   } finally {
     cleanup();
     fetchImage.mockRestore();

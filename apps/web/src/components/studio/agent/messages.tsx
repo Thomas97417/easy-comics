@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Check, ChevronUp, LoaderCircle, Sparkles, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { Button } from "@/components/ui/button";
-import { MessageAttachments } from "./message-attachments";
+import { GeneratedImages, MessageAttachments } from "./message-images";
 import { money, Storyboard } from "./storyboard";
 import { TurnActivity } from "./turn-activity";
 import type { Conversation, Turn } from "./types";
@@ -125,6 +125,7 @@ export function Messages({
                   Agent IA
                 </h3>
                 {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
+                <GeneratedImages draftKey={draftKey} outputs={turn.outputs} />
                 {hasActions && plan && (
                   <Storyboard
                     draftKey={draftKey}
