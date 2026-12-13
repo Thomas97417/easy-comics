@@ -1,6 +1,5 @@
-import type { BubbleAppearance } from "./bubbles/presets";
 import { layerBase } from "./model";
-import type { BubbleLayer, Comic, ComicPage, Geometry, ImageLayer, TextLayer, TextOptions } from "./model";
+import type { BubbleLayer, Comic, Geometry, ImageLayer, TextLayer, TextOptions } from "./model";
 
 type Bounds = Omit<Geometry, "rotation">;
 
@@ -31,9 +30,7 @@ function text(
   };
 }
 
-const messenger = image("le-messager", "Le messager", { x: 43, y: 614, width: 438, height: 426 });
-const sentinel = image("la-sentinelle", "La sentinelle", { x: 499, y: 614, width: 458, height: 426 });
-export const sampleDialogue: BubbleLayer = {
+const sampleDialogue: BubbleLayer = {
   ...text(
     "dialogue",
     "Dialogue",
@@ -59,8 +56,8 @@ export const sampleComic: Comic = {
       background: "#fff4df",
       layers: [
         image("la-ville-basse", "La ville basse", { x: 43, y: 223, width: 914, height: 373 }),
-        messenger,
-        sentinel,
+        image("le-messager", "Le messager", { x: 43, y: 614, width: 438, height: 426 }),
+        image("la-sentinelle", "La sentinelle", { x: 499, y: 614, width: 458, height: 426 }),
         image("le-signal", "Le signal", { x: 43, y: 1058, width: 914, height: 299 }),
         text(
           "chapter",
@@ -108,29 +105,3 @@ export const sampleComic: Comic = {
     },
   ],
 };
-
-export function customizeSample(dialogue: string, appearance: BubbleAppearance) {
-  const [page, ...rest] = sampleComic.pages;
-  const bubble: BubbleLayer = {
-    ...sampleDialogue,
-    ...appearance,
-    text: dialogue,
-    font: "comic-neue",
-    fontSize: 34,
-    width: 360,
-    height: 136,
-  };
-  const layers = page.layers.map((layer) => layer.id === bubble.id ? bubble : layer);
-  const comic: Comic = { ...sampleComic, pages: [{ ...page, layers }, ...rest] };
-
-  // Recadrer la bande centrale en gardant la bulle au même endroit que dans l’atelier.
-  const preview: ComicPage = {
-    ...page,
-    width: sentinel.x + sentinel.width - messenger.x,
-    height: messenger.height,
-    layers: [messenger, sentinel, bubble].map((layer) => ({
-      ...layer, x: layer.x - messenger.x, y: layer.y - messenger.y,
-    })),
-  };
-  return { comic, preview };
-}

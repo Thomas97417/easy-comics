@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export const comicWidth = "mx-auto w-full max-w-[90rem] px-5 sm:px-8 lg:px-[5.55vw] min-[1440px]:px-20";
+export const comicWidth = "mx-auto w-full max-w-[90rem] px-5 sm:px-8 lg:px-[min(5.55vw,5rem)]";
 export const comicHeadline = "comic-type print-title";
 export const comicButton = "h-10 gap-2 rounded-md px-4 text-sm font-semibold";
 

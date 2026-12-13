@@ -34,21 +34,13 @@ export function LandingPage() {
                 Créer ma BD
               </Button>
               <a href="#fonctionnalites" className={cn(buttonVariants({ variant: "outline" }), heroButton, "border-foreground dark:border-foreground")}>
-                Faire un essai
+                Voir les outils
                 <ArrowDown aria-hidden="true" className="size-[1.2em]" />
               </a>
             </div>
           </div>
         </div>
-        <div className="hero-art" aria-hidden="true">
-          <svg className="hero-bubble" viewBox="0 0 210 140" fill="white">
-            <path
-              d="M136 97C149 115 174 125 202 130Q166 113 160 81C193 38 148 2 88 6C38 8 1 32 5 66C9 105 78 120 136 97Z"
-              stroke="currentColor" strokeLinejoin="round" strokeWidth="2.5"
-            />
-            <text fill="currentColor" x="88" y="71" textAnchor="middle" transform="rotate(-6 88 57)">ET SI…</text>
-          </svg>
-        </div>
+        <div className="hero-art" aria-hidden="true" />
       </section>
       <LandingFeatures />
       <ReadingPicks />
