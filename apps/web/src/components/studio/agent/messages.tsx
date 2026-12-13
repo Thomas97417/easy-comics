@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Check, ChevronUp, LoaderCircle, Sparkles, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { Button } from "@/components/ui/button";
-import { MessageAttachments } from "./attachments";
+import { MessageAttachments } from "./message-attachments";
 import { money, Storyboard } from "./storyboard";
 import { TurnActivity } from "./turn-activity";
 import type { Conversation, Turn } from "./types";
@@ -109,23 +109,22 @@ export function Messages({
           const hasActions =
             !!plan?.commands.length && (current || turn.status === "applied" || turn.outputs.length > 0);
           return (
-            <li key={turn._id} className="space-y-3 px-4 py-4 text-[13px] leading-5 [overflow-wrap:anywhere]">
-              <div className="ml-3 space-y-1.5 rounded-md border bg-muted/60 px-3 py-2.5">
-                <p className="text-[11px] leading-4 font-semibold text-muted-foreground">Vous</p>
+            <li key={turn._id} className="space-y-4 px-4 py-4 text-[13px] leading-5 [overflow-wrap:anywhere]">
+              <article
+                aria-label="Votre message"
+                className="ml-auto w-fit max-w-[92%] space-y-1.5 rounded-lg rounded-tr-sm border border-brand/25 bg-accent/70 px-3 py-2.5"
+              >
+                <h3 className="text-[11px] leading-4 font-semibold text-accent-foreground">Vous</h3>
                 <p className="whitespace-pre-wrap">{turn.text}</p>
                 <MessageAttachments draftKey={draftKey} turn={turn} />
-              </div>
+              </article>
 
               <article aria-label="Réponse de l’agent" className="space-y-2.5">
-                {plan && (
-                  <>
-                    <h3 className="flex items-center gap-1.5 text-xs font-semibold">
-                      <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
-                      Agent IA
-                    </h3>
-                    <p className="whitespace-pre-wrap">{plan.message}</p>
-                  </>
-                )}
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold">
+                  <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
+                  Agent IA
+                </h3>
+                {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
                 {hasActions && plan && (
                   <Storyboard
                     draftKey={draftKey}

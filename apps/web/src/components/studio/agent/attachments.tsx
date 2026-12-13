@@ -12,8 +12,8 @@ import {
 import type { ComicPage } from "@/lib/comic/model";
 import { IconButton, StudioMenu } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
-import { SavedImage, Thumbnail } from "./thumbnail";
-import type { ComposerAttachment, Turn } from "./types";
+import { Thumbnail } from "./thumbnail";
+import type { ComposerAttachment } from "./types";
 
 export function AttachmentMenu({
   pages,
@@ -121,24 +121,5 @@ export function AttachmentList({
         </li>
       ))}
     </ul>
-  );
-}
-
-export function MessageAttachments({ draftKey, turn }: { draftKey: string; turn: Turn }) {
-  if (!turn.attachments.length) return null;
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {turn.attachments.map((file, index) => {
-        const page = turn.referencePages?.find((reference) => reference.file === file);
-        return page ? (
-          <div key={file} className="flex max-w-full items-center gap-2 rounded-md border bg-background/70 p-1 pr-2">
-            <SavedImage draftKey={draftKey} file={file} alt="" className="h-9 w-7 object-contain" />
-            <span className="truncate text-xs" title={page.name}>{page.name}</span>
-          </div>
-        ) : (
-          <SavedImage key={file} draftKey={draftKey} file={file} alt={`Pièce jointe ${index + 1}`} />
-        );
-      })}
-    </div>
   );
 }

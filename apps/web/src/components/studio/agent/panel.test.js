@@ -9,7 +9,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
-import { act, cleanup, fireEvent, render } from "@testing-library/react/pure";
+import { act, cleanup, fireEvent, render, within } from "@testing-library/react/pure";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
 
@@ -20,6 +20,7 @@ const env = {
 const previous = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
 Object.assign(process.env, env);
 const { default: AgentPanel } = await import("./panel");
+const agentFiles = await import("@/lib/comic/agent/files");
 for (const [key, value] of Object.entries(previous)) {
   if (value === undefined) delete process.env[key];
   else process.env[key] = value;
@@ -41,6 +42,9 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     Element: dom.window.Element,
     HTMLElement: dom.window.HTMLElement,
   });
+  const fetchImage = spyOn(agentFiles, "fetchImage").mockImplementation(async (draftKey, file) =>
+    new Blob([draftKey, file], { type: "image/jpeg" }),
+  );
   try {
     const root = createRootRoute();
     const routeTree = root.addChildren(
@@ -201,22 +205,34 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(field.value).toBe(draft);
     expect(sendButton().disabled).toBe(false);
 
-    updateConversation(false, [
-      {
-        _id: "turn",
-        status: "answered",
-        text: "Mon échange précédent",
-        attachments: [],
-        outputs: [],
-        spent: 0,
-        costKnown: true,
-      },
-    ]);
+    await act(async () => {
+      updateConversation(false, [
+        {
+          _id: "turn",
+          status: "answered",
+          text: "Mon échange précédent",
+          plan: JSON.stringify({ message: "Voici la suite.", commands: [] }),
+          attachments: ["reference-page", "reference-photo"],
+          referencePages: [{ file: "reference-page", name: "Page 1" }],
+          outputs: [],
+          spent: 0,
+          costKnown: true,
+        },
+      ]);
+    });
     expect(getByRole("button", connect)).toBeTruthy();
-    expect(getByText("Mon échange précédent")).toBeTruthy();
+    const userMessage = getByRole("article", { name: "Votre message" });
+    expect(within(userMessage).getByText("Mon échange précédent")).toBeTruthy();
+    expect(within(getByRole("article", { name: "Réponse de l’agent" })).getByText("Voici la suite.")).toBeTruthy();
     expect(queryByRole("textbox", message)).toBeNull();
+    for (const title of ["Page 1", "Image jointe 2"]) {
+      const attachment = within(userMessage).getByRole("button", { name: `Agrandir « ${title} »` });
+      expect(attachment.querySelector("img")?.src).toStartWith("blob:");
+    }
+    expect(fetchImage).toHaveBeenCalledTimes(2);
   } finally {
     cleanup();
+    fetchImage.mockRestore();
     dom.window.close();
     Object.assign(globalThis, previous);
   }

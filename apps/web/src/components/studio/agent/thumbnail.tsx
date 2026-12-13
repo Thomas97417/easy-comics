@@ -31,6 +31,22 @@ export function Thumbnail({
   );
 }
 
+export function useSavedImage(draftKey: string, file: FileId) {
+  const [result, setResult] = useState<{ draftKey: string; file: FileId; blob: Blob | null }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchImage(draftKey, file, controller.signal)
+      .catch(() => null)
+      .then((blob) => {
+        if (!controller.signal.aborted) setResult({ draftKey, file, blob });
+      });
+    return () => controller.abort();
+  }, [draftKey, file]);
+
+  const blob = result?.draftKey === draftKey && result.file === file ? result.blob : undefined;
+  return { url: useObjectUrl(blob ?? undefined), unavailable: blob === null };
+}
+
 export function SavedImage({
   draftKey,
   file,
@@ -42,16 +58,6 @@ export function SavedImage({
   alt: string;
   className?: string;
 }) {
-  const [blob, setBlob] = useState<Blob>();
-  useEffect(() => {
-    const controller = new AbortController();
-    setBlob(undefined);
-    void fetchImage(draftKey, file, controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted) setBlob(result);
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [draftKey, file]);
-  return <Thumbnail source={blob} alt={alt} className={className} />;
+  const { url } = useSavedImage(draftKey, file);
+  return <Thumbnail source={url} alt={alt} className={className} />;
 }
