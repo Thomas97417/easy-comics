@@ -8,6 +8,7 @@ import { StudioHeader } from "./studio-header";
 import type { StudioDialog } from "./studio-header";
 import { useImagePlacement } from "./use-image-placement";
 import { useLayerPanel } from "./use-layer-panel";
+import { useStudioReview } from "./use-studio-review";
 import { useStudioShortcuts } from "./use-studio-shortcuts";
 import { Workspace } from "./workspace";
 import type { StudioPanel } from "./workspace";
@@ -18,12 +19,11 @@ type Props = ComicProjectOptions & { openSeparateDraft?: (example: boolean) => v
 export function ComicStudio({ openSeparateDraft, conversation, ...options }: Props) {
   const editor = useComicEditor(options);
   const layerPanel = useLayerPanel(editor);
+  const preview = useStudioReview(editor);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
   const [panel, setPanel] = useState<StudioPanel | null>(conversation === undefined ? null : "properties");
   const [agent, setAgent] = useState(conversation !== undefined);
-  const [reviewing, setReviewing] = useState(false);
-  const [canvas, setCanvas] = useState<HTMLDivElement | null>(null);
   const [aspectPreference, setAspectPreference] = useState<boolean>();
   const [showMeasurements, setShowMeasurements] = useState(false);
   const [imageEditId, setImageEditId] = useState<string | null>(null);
@@ -65,7 +65,7 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
   }
 
   useStudioShortcuts(editor, setTool, {
-    blocked: dialog !== null || reviewing,
+    blocked: dialog !== null || !!preview.showing,
     layerActions: layerPanel.actions,
     imageAdjustment,
     toggleMeasurements,
@@ -85,6 +85,9 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
           layerPanel={layerPanel}
           open={panel === "layers"}
           onClose={closePanel}
+          review={preview.review}
+          pageId={preview.page.id}
+          onSelectPage={preview.selectPage}
           onSelectionChange={(keepOpen) => {
             setTool("select");
             if (!keepOpen) closePanel();
@@ -96,6 +99,8 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
             agent={agent}
             showProperties={() => setAgent(false)}
             editor={editor}
+            page={preview.page}
+            review={preview.showing}
             keepAspect={keepAspect}
             tool={tool}
             setTool={setTool}
@@ -107,14 +112,14 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
             onEditImage={editImage}
             onImport={chooseImages}
           />
-          <div ref={setCanvas} className="contents" />
         </div>
         <StudioSidebar
           key={editor.draftKey}
           agent={agent}
           onMode={setAgent}
-          canvas={canvas}
-          reviewing={setReviewing}
+          reviewing={!!preview.showing}
+          registerReview={preview.register}
+          reviewPageId={preview.showing ? preview.page.id : undefined}
           conversation={conversation}
           editor={editor}
           keepAspect={keepAspect}

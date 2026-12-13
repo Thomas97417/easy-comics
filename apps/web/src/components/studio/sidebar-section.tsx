@@ -13,10 +13,11 @@ type Props = {
   titleId: string;
   addLabel: string;
   addItems: ReactNode;
+  addDisabled?: boolean;
   children: ReactNode;
 };
 
-export function SidebarSection({ title, titleId, addLabel, addItems, children }: Props) {
+export function SidebarSection({ title, titleId, addLabel, addItems, addDisabled, children }: Props) {
   return (
     <Collapsible
       defaultOpen
@@ -34,7 +35,7 @@ export function SidebarSection({ title, titleId, addLabel, addItems, children }:
             {title}
           </CollapsibleTrigger>
         </h2>
-        <DropdownMenu>
+        <DropdownMenu disabled={addDisabled}>
           <DropdownMenuTrigger
             render={
               <IconButton label={addLabel} className="size-7 border border-border text-foreground">

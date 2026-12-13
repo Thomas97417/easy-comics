@@ -1,5 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
@@ -8,14 +7,15 @@ import { compose } from "@/lib/comic/agent/compose";
 import { drawingBlob } from "@/lib/comic/agent/files";
 import type { Comic } from "@/lib/comic/model";
 import { watchDraft } from "@/lib/comic/storage";
-import { Review } from "./review";
-import type { AgentProps, Turn } from "./types";
+import type { AgentProps, ProposalReview, Turn } from "./types";
 
 type Proposal = ReturnType<typeof compose> & { base: Comic; turn: Turn; changed: boolean };
 type ProposalAction = "inspect" | "apply";
 type Props = AgentProps & { selected?: boolean; claimCommit?: () => boolean };
 
-export function useProposal({ editor, canvas, closePanel, reviewing, visible, selected = true, claimCommit }: Props, active?: Turn) {
+export function useProposal({
+  editor, closePanel, registerReview, reviewPageId, visible, selected = true, claimCommit,
+}: Props, active?: Turn) {
   const finish = useMutation(api.agent.turns.finish);
   const project = useQuery(
     api.comicProjects.getMine,
@@ -26,12 +26,20 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible, se
   const cache = useRef<{ id: string; images: Map<string, Blob> } | null>(null);
   const requested = useRef<{ id: Turn["_id"]; action: ProposalAction } | null>(null);
   const [preview, setPreview] = useState<Proposal>();
+  const [view, setView] = useState<{ id: Turn["_id"]; visible: boolean }>();
   const [failure, setFailure] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const ready = active?.status === "ready" ? active._id : undefined;
   const { draftKey } = editor;
   const cloudChanged = !!editor.cloud && project?.revision !== editor.cloud.revision;
+  const available = !!ready && applied.current !== ready;
+  const prepared = available && preview && preview.base === editor.comic && preview.turn._id === ready
+    ? preview
+    : undefined;
+  const currentPreview = selected ? prepared : undefined;
+  const viewPreference = view && view.id === ready ? view.visible : undefined;
+  const showing = !!currentPreview && (viewPreference ?? visible);
 
   useEffect(
     () =>
@@ -42,29 +50,30 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible, se
     [draftKey],
   );
 
-  function commit(proposal: Proposal, notify = true) {
-    if (proposal.base !== editor.comic || applied.current === proposal.turn._id) return;
-    if (claimCommit && !claimCommit()) return;
+  function commit(proposal: Proposal, notify = true, pageId = proposal.pages[0].id) {
+    if (proposal.base !== editor.comic || applied.current === proposal.turn._id) return false;
+    if (claimCommit && !claimCommit()) return false;
     applied.current = proposal.turn._id;
     editor.change((current) => (current === proposal.base ? proposal.comic : current));
-    editor.selectPage(proposal.pages[0].id);
+    editor.selectPage(pageId);
     setPreview(undefined);
     origin.current = null;
     if (notify) toast.success("Proposition appliquée. Annuler rétablit la version précédente.");
     void finish({ id: proposal.turn._id, applied: true }).catch(() => {
       toast.error("Changements appliqués localement. Le fil n’a pas pu être actualisé.");
     });
+    return true;
   }
 
   const prepare = useEffectEvent(async (signal: AbortSignal, action?: ProposalAction) => {
-    if (!active?.plan) return;
+    if (!active?.plan || applied.current === active._id || (!action && prepared)) return;
     const original = origin.current;
     if (
-      !action &&
-      (!original ||
+      !action && !selected &&
+      (!active.settings.direct ||
+        !original ||
         original.requestId !== active.requestId ||
         original.comic !== editor.comic ||
-        (!visible && !active.settings.direct) ||
         document.visibilityState !== "visible")
     )
       return;
@@ -100,43 +109,35 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible, se
       cloudChanged;
     const proposal = { ...result, turn, base: editor.comic, changed };
     const automatic = !action && turn.settings.direct && document.visibilityState === "visible";
-    if (!changed && (action === "apply" || automatic)) {
-      commit(proposal, action === "apply" || visible);
-    } else if (selected && (action || (visible && !changed))) {
+    if (!changed && (action === "apply" || automatic) && commit(proposal, action === "apply" || visible)) return;
+    setPreview(proposal);
+    if (selected && action) {
+      setView({ id: turn._id, visible: true });
       closePanel();
-      setPreview(proposal);
     }
   });
 
   useEffect(() => {
     const request = requested.current;
     requested.current = null;
-    setPreview(undefined);
     setFailure(undefined);
     setLoading(false);
     if (!ready) {
       cache.current = null;
+      setPreview(undefined);
       return;
     }
     const controller = new AbortController();
     void prepare(controller.signal, request?.id === ready ? request.action : undefined);
     return () => controller.abort();
-  }, [ready, attempt, draftKey]);
+  }, [ready, attempt, draftKey, selected, editor.comic]);
 
   useEffect(() => {
-    if (!selected) setPreview(undefined);
-  }, [selected]);
-
-  const currentPreview = selected && preview && preview.base === editor.comic && ready === preview.turn._id
-    ? preview
-    : undefined;
-  const open = !!currentPreview;
-  useEffect(() => {
-    if (open) {
-      reviewing(true);
-      return () => reviewing(false);
+    if (ready && showing && viewPreference === undefined) {
+      setView({ id: ready, visible: true });
+      closePanel();
     }
-  }, [open, reviewing]);
+  }, [ready, showing, viewPreference, closePanel]);
 
   function request(action: ProposalAction) {
     if (!ready || loading || applied.current === ready) return;
@@ -144,28 +145,46 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible, se
     setAttempt((n) => n + 1);
   }
 
-  const apply = ready && applied.current !== ready ? () => {
-    if (currentPreview) commit(currentPreview);
-    else request("apply");
-  } : undefined;
+  function showPreview() {
+    if (!currentPreview) return request("inspect");
+    setView({ id: currentPreview.turn._id, visible: true });
+    closePanel();
+  }
+
+  function hidePreview() {
+    if (ready) setView({ id: ready, visible: false });
+  }
+
+  function apply(pageId = reviewPageId) {
+    if (!currentPreview) return request("apply");
+    if (showing || (!currentPreview.changed && !cloudChanged)) commit(currentPreview, true, pageId);
+    else showPreview();
+  }
+
+  const actions = useRef<Pick<ProposalReview, "apply" | "show" | "hide">>(null);
+  useLayoutEffect(() => {
+    actions.current = { apply, show: showPreview, hide: hidePreview };
+  });
+  useLayoutEffect(() => {
+    if (!currentPreview) return;
+    return registerReview?.({
+      id: currentPreview.turn._id,
+      base: currentPreview.base,
+      pages: currentPreview.pages,
+      visible: showing,
+      changed: currentPreview.changed || cloudChanged,
+      apply: (pageId) => actions.current?.apply(pageId),
+      show: () => actions.current?.show(),
+      hide: () => actions.current?.hide(),
+    });
+  }, [registerReview, currentPreview, showing, cloudChanged]);
+
   return {
     origin,
     loading,
     failure,
-    inspect: () => request("inspect"),
-    apply,
-    overlay:
-      currentPreview &&
-      canvas &&
-      apply &&
-      createPortal(
-        <Review
-          pages={currentPreview.pages}
-          changed={currentPreview.changed || cloudChanged}
-          apply={apply}
-          close={() => setPreview(undefined)}
-        />,
-        canvas,
-      ),
+    showing,
+    togglePreview: showing ? hidePreview : showPreview,
+    apply: available ? apply : undefined,
   };
 }

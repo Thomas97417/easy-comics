@@ -20,6 +20,7 @@ type Props = {
   primaryId?: string;
   scale: number;
   tool: CanvasTool;
+  readOnly?: boolean;
   keepAspect: boolean;
   showMeasurements: boolean;
   imageAdjustment?: ImageAdjustment;
@@ -38,6 +39,7 @@ export function ComicCanvas({
   primaryId,
   scale,
   tool,
+  readOnly,
   keepAspect,
   showMeasurements,
   imageAdjustment,
@@ -53,27 +55,29 @@ export function ComicCanvas({
   const [panning, setPanning] = useState(false);
   const [dropping, setDropping] = useState(false);
   const targets = useMemo(() => smartGuideTargets(page), [page]);
+  const canSelect = !readOnly && tool === "select";
   const gesture = useCanvasGesture(artboard, {
     targets,
     scale,
-    selection: tool === "select" ? selectedLayers : undefined,
+    selection: canSelect ? selectedLayers : undefined,
     keepAspect,
     adjustingImage: !!imageAdjustment,
     onCommit,
   });
 
-  const patches = new Map(gesture.draft?.edits.map(({ id, patch }) => [id, patch]));
-  const paintedLayers = gesture.draft
+  const draft = readOnly ? undefined : gesture.draft;
+  const patches = new Map(draft?.edits.map(({ id, patch }) => [id, patch]));
+  const paintedLayers = draft
     ? layers.map((item) => {
         const patch = patches.get(item.id);
         return patch ? { ...item, ...patch } : item;
       })
     : layers;
-  const paintedPage = gesture.draft ? { ...page, layers: paintedLayers } : page;
+  const paintedPage = draft ? { ...page, layers: paintedLayers } : page;
   const selectedIds = new Set(selectedLayers.map((item) => item.id));
   const selected = paintedLayers.filter((item) => selectedIds.has(item.id) && !item.hidden);
-  const snapGuides = gesture.draft?.guides ?? [];
-  const measurements = showMeasurements && tool === "select" && !imageAdjustment
+  const snapGuides = draft?.guides ?? [];
+  const measurements = showMeasurements && canSelect && !imageAdjustment
     ? measureSelection(selected, targets).filter(({ axis }) =>
         !snapGuides.some((guide) => guide.kind === "spacing" && guide.axis === axis),
       )
@@ -108,6 +112,7 @@ export function ComicCanvas({
   function handleDrop(event: DragEvent) {
     event.preventDefault();
     setDropping(false);
+    if (readOnly) return;
     const files = Array.from(event.dataTransfer.files);
     const rect = artboard.current?.getBoundingClientRect();
     if (!files.length || !rect) return;
@@ -134,6 +139,10 @@ export function ComicCanvas({
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
+        if (readOnly) {
+          event.dataTransfer.dropEffect = "none";
+          return;
+        }
         event.dataTransfer.dropEffect = "copy";
         setDropping(true);
       }}
@@ -149,7 +158,7 @@ export function ComicCanvas({
           className="studio-paper relative isolate touch-none"
           style={{ width: page.width * scale, height: page.height * scale }}
           onPointerDown={(event) => {
-            if (tool === "select" && event.button === 0) onSelect(null);
+            if (canSelect && event.button === 0) onSelect(null);
           }}
           onPointerMove={gesture.move}
           onPointerUp={(event) => gesture.finish(event, true)}
@@ -161,7 +170,7 @@ export function ComicCanvas({
             label={`Planche ${page.name}`}
             className="block size-full"
           />
-          {tool === "select" && (
+          {canSelect && (
             <CanvasLayerOverlay
               layers={layers}
               selection={selectedLayers}
@@ -176,7 +185,7 @@ export function ComicCanvas({
             />
           )}
           <CanvasGuides guides={[...snapGuides, ...measurements]} page={page} scale={scale} />
-          {!layers.length && tool === "select" && (
+          {!layers.length && canSelect && (
             <button
               type="button"
               className="absolute inset-0 m-auto flex h-fit w-fit max-w-[90%] flex-col items-center gap-2 rounded-xl border border-dashed bg-background/85 px-4 py-4 text-center text-xs font-medium text-muted-foreground hover:border-primary hover:text-primary"
@@ -186,7 +195,7 @@ export function ComicCanvas({
               Importer des images
             </button>
           )}
-          {dropping && (
+          {!readOnly && dropping && (
             <div className="pointer-events-none absolute inset-0 z-20 rounded-[2px] bg-primary/10 ring-2 ring-primary" />
           )}
         </div>

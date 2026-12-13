@@ -13,6 +13,7 @@ import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
+import { newPage } from "@/lib/comic/model";
 
 const env = {
   VITE_CONVEX_URL: "http://localhost:3210",
@@ -46,6 +47,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
   const fetchImage = spyOn(agentFiles, "fetchImage").mockImplementation(async (draftKey, file) =>
     new Blob([draftKey, file], { type: "image/jpeg" }),
   );
+  const drawingBlob = spyOn(agentFiles, "drawingBlob").mockImplementation(async () => new Blob(["illustration"]));
   const queryClient = new QueryClient();
   try {
     const root = createRootRoute();
@@ -61,7 +63,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       routeTree,
       history: createMemoryHistory({ initialEntries: ["/atelier"] }),
     });
-    const page = { id: "p1", name: "Page 1", width: 1000, height: 1400, layers: [] };
+    const page = newPage("Page 1");
     const editor = {
       ready: true,
       draftKey: "draft",
@@ -107,6 +109,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
           createElement(ConvexProviderWithAuth, { client, useAuth }, createElement(AgentPanel, {
             editor,
             visible: true,
+            closePanel: () => {},
             conversations: [{ title: "Conversation 1", working: false }],
             select: () => {},
           })),
@@ -186,13 +189,14 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       _id: "active",
       requestId: "request",
       status: "approval",
+      scope: { active: page.id, selection: [] },
       settings: defaultOptions,
       text: "Génère un ciel étoilé",
       plan: JSON.stringify({
         message: "Deux illustrations du ciel.",
         commands: [
-          { tool: "generateImage", pageId: "page", id: "sky", prompt: "Ciel étoilé" },
-          { tool: "generateImage", pageId: "page", id: "moon", prompt: "Clair de lune" },
+          { tool: "generateImage", pageId: page.id, id: "sky", prompt: "Ciel étoilé", bounds: { x: 0, y: 0, width: 300, height: 300 } },
+          { tool: "generateImage", pageId: page.id, id: "moon", prompt: "Clair de lune", bounds: { x: 300, y: 0, width: 300, height: 300 } },
         ],
       }),
       attachments: [],
@@ -243,7 +247,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       updateConversation(true, [{ ...active, status: "ready", outputs: ["output-sky", "output-moon"] }], active._id);
     });
     expect(within(reply).getByRole("button", apply).disabled).toBe(false);
-    expect(within(reply).getByRole("button", { name: "Voir sur le canevas" })).toBeTruthy();
+    fireEvent.click(within(reply).getByRole("button", { name: "Masquer les modifications" }));
+    fireEvent.click(within(reply).getByRole("button", { name: "Voir sur le canevas" }));
+    expect(within(reply).getByRole("button", { name: "Masquer les modifications" })).toBeTruthy();
+    expect(drawingBlob).toHaveBeenCalledTimes(2);
 
     await act(async () => {
       updateConversation(true, [{ ...active, status: "applied", outputs: ["output-sky", "output-moon"] }]);
@@ -289,6 +296,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     cleanup();
     queryClient.clear();
     fetchImage.mockRestore();
+    drawingBlob.mockRestore();
     dom.window.close();
     Object.assign(globalThis, previous);
   }

@@ -1,5 +1,5 @@
 import { useMutation } from "convex/react";
-import { Check, CircleAlert, Eye, LoaderCircle, RotateCw } from "lucide-react";
+import { Check, CircleAlert, Eye, EyeOff, LoaderCircle, RotateCw } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 import type { Turn } from "./types";
@@ -11,7 +11,7 @@ type Props = {
   busy: boolean;
   connected: boolean;
   run: (action: () => Promise<unknown>) => void;
-  proposal: Pick<ReturnType<typeof useProposal>, "loading" | "failure" | "inspect" | "apply">;
+  proposal: Pick<ReturnType<typeof useProposal>, "loading" | "failure" | "showing" | "togglePreview" | "apply">;
 };
 
 export function TurnActivity({ turn, imageCount, busy, connected, run, proposal }: Props) {
@@ -22,6 +22,7 @@ export function TurnActivity({ turn, imageCount, busy, connected, run, proposal 
   const ready = turn.status === "ready";
   const done = turn.outputs.length;
   const error = ready ? proposal.failure : failed ? turn.error : undefined;
+  const PreviewIcon = proposal.loading ? LoaderCircle : proposal.showing ? EyeOff : Eye;
   if (ready && !proposal.apply) return null;
 
   return (
@@ -84,7 +85,7 @@ export function TurnActivity({ turn, imageCount, busy, connected, run, proposal 
             variant="brand"
             className="rounded-md px-3 font-semibold"
             disabled={busy || proposal.loading}
-            onClick={proposal.apply}
+            onClick={() => proposal.apply?.()}
           >
             <Check aria-hidden="true" /> Appliquer
           </Button>
@@ -92,14 +93,10 @@ export function TurnActivity({ turn, imageCount, busy, connected, run, proposal 
             variant="secondary"
             className="rounded-md px-3 font-semibold"
             disabled={busy || proposal.loading}
-            onClick={proposal.inspect}
+            onClick={proposal.togglePreview}
           >
-            {proposal.loading ? (
-              <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
-            ) : (
-              <Eye aria-hidden="true" />
-            )}
-            {proposal.loading ? "Chargement…" : "Voir sur le canevas"}
+            <PreviewIcon aria-hidden="true" className={proposal.loading ? "motion-safe:animate-spin" : undefined} />
+            {proposal.loading ? "Chargement…" : proposal.showing ? "Masquer les modifications" : "Voir sur le canevas"}
           </Button>
         </div>
       )}

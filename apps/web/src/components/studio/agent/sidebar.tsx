@@ -7,7 +7,7 @@ import { IconButton } from "../studio-controls";
 import { useAgentPanelView } from "./agent-notifications";
 import { UnreadDot } from "./conversation-picker";
 import { AgentLoading } from "./loading";
-import type { ConversationKey } from "./types";
+import type { ConversationKey, RegisterReview } from "./types";
 import { useAgentConversations } from "./use-agent-conversations";
 
 const AgentPanel = lazy(() => import("./panel"));
@@ -29,12 +29,15 @@ type Props = ComponentProps<typeof PropertiesPanel> & {
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
-  canvas: HTMLDivElement | null;
-  reviewing: (active: boolean) => void;
+  reviewing?: boolean;
+  registerReview?: RegisterReview;
+  reviewPageId?: string;
   conversation?: string | null;
 };
 
-export function StudioSidebar({ agent, onMode, open, onOpen, onClose, canvas, reviewing, conversation, ...props }: Props) {
+export function StudioSidebar({
+  agent, onMode, open, onOpen, onClose, reviewing, registerReview, reviewPageId, conversation, ...props
+}: Props) {
   const [started, setStarted] = useState(agent);
   if (agent && !started) setStarted(true);
   const desktop = useSyncExternalStore(subscribeToDesktop, isDesktop, () => false);
@@ -92,15 +95,15 @@ export function StudioSidebar({ agent, onMode, open, onOpen, onClose, canvas, re
           <X />
         </IconButton>
       </div>
-      {!agent && <PropertiesPanel {...props} />}
+      {!agent && <div className="contents" inert={reviewing}><PropertiesPanel {...props} /></div>}
       {(agent || started) && (
         <div hidden={!agent} className={agent ? "flex min-h-0 flex-1 flex-col" : undefined}>
           <Suspense fallback={<AgentLoading />}>
             <AgentPanel
               editor={props.editor}
               visible={visible}
-              canvas={canvas}
-              reviewing={reviewing}
+              registerReview={registerReview}
+              reviewPageId={reviewPageId}
               closePanel={onClose}
               conversations={conversations}
               selected={selected}

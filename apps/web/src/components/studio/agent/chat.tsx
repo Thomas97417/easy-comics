@@ -158,7 +158,6 @@ export function Chat({ thread, connected, conversationKey, ...props }: ChatProps
           }
         />
       )}
-      {proposal.overlay}
     </TooltipProvider>
   );
 }
