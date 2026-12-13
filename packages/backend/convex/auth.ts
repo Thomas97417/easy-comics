@@ -54,6 +54,9 @@ function createAuth(ctx: GenericCtx<DataModel>) {
       },
       deleteUser: {
         enabled: true,
+        afterDelete: async (user) => {
+          await (ctx as ActionCtx).runMutation(internal.agent.keys.removeUser, { ownerId: user.id });
+        },
       },
     },
     socialProviders: {

@@ -49,6 +49,7 @@ export function ProjectList() {
   );
   const loading = status === "LoadingFirstPage";
   const single = results.length === 1;
+  const gallery = !single && layout === "grid";
   return (
     <section aria-labelledby="own-projects" className="@container/projects min-w-0 space-y-5">
       <SectionHeading id="own-projects" title="Mes projets" count={loading ? undefined : results.length} more={status !== "Exhausted"}>
@@ -60,7 +61,10 @@ export function ProjectList() {
       {loading ? <ComicLoading label="Chargement de vos projets…" /> : !results.length ? (
         <EmptyProjects visibility={visibility} onReset={() => setVisibility("all")} />
       ) : (
-        <ul className={cn("grid gap-5", !single && layout === "grid" && "@min-[33rem]:grid-cols-2 @min-[49rem]:grid-cols-3")}>
+        <ul className={cn(
+          "grid gap-4",
+          gallery && "@min-[30rem]/projects:grid-cols-2 @min-[49rem]/projects:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] @min-[49rem]/projects:gap-5",
+        )}>
           {results.map((project) => <ProjectCard key={project._id} project={project} layout={single ? "single" : layout} />)}
         </ul>
       )}

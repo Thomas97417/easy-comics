@@ -13,7 +13,7 @@ import type { ActionCtx } from "../_generated/server";
 import { authComponent } from "../auth";
 import { SITE_URL } from "../env";
 
-function headers() {
+export function headers() {
   return {
     "Access-Control-Allow-Origin": new URL(SITE_URL).origin,
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
@@ -24,11 +24,11 @@ function headers() {
   };
 }
 
-function json(body: object, status = 200) {
+export function json(body: object, status = 200) {
   return Response.json(body, { status, headers: headers() });
 }
 
-function fail(error: string, status: number) {
+export function fail(error: string, status: number) {
   return json({ error }, status);
 }
 

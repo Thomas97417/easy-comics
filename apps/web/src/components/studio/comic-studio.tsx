@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useComicEditor } from "@/hooks/use-comic-editor";
 import type { ComicProjectOptions } from "@/hooks/use-comic-project";
 import { LayersPanel } from "./layers-panel";
-import { PropertiesPanel } from "./properties-panel";
+import { StudioSidebar } from "./agent/sidebar";
 import { StudioDialogs } from "./studio-dialogs";
 import { StudioHeader } from "./studio-header";
 import type { StudioDialog } from "./studio-header";
@@ -21,6 +21,9 @@ export function ComicStudio({ openSeparateDraft, ...options }: Props) {
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
   const [panel, setPanel] = useState<StudioPanel | null>(null);
+  const [agent, setAgent] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [canvas, setCanvas] = useState<HTMLDivElement | null>(null);
   const [aspectPreference, setAspectPreference] = useState<boolean>();
   const [showMeasurements, setShowMeasurements] = useState(false);
   const [imageEditId, setImageEditId] = useState<string | null>(null);
@@ -29,11 +32,7 @@ export function ComicStudio({ openSeparateDraft, ...options }: Props) {
   const { layer } = editor;
   const keepAspect = aspectPreference ?? (layer?.kind !== "panel" && layer?.kind !== "image");
   const editingImage =
-    tool === "select" &&
-    layer?.kind === "image" &&
-    layer.id === imageEditId &&
-    !layer.locked &&
-    !layer.hidden
+    tool === "select" && layer?.kind === "image" && layer.id === imageEditId && !layer.locked && !layer.hidden
       ? layer
       : undefined;
   if (imageEditId && !editingImage) setImageEditId(null);
@@ -59,7 +58,7 @@ export function ComicStudio({ openSeparateDraft, ...options }: Props) {
   }
 
   useStudioShortcuts(editor, setTool, {
-    blocked: dialog !== null,
+    blocked: dialog !== null || reviewing,
     layerActions: layerPanel.actions,
     imageAdjustment,
     toggleMeasurements,
@@ -73,7 +72,7 @@ export function ComicStudio({ openSeparateDraft, ...options }: Props) {
   return (
     <div className="grid h-svh grid-rows-[52px_minmax(0,1fr)] overflow-hidden bg-background sm:grid-rows-[60px_minmax(0,1fr)]">
       <StudioHeader editor={editor} openDialog={setDialog} />
-      <div className="relative grid min-h-0 min-w-0 grid-cols-1 lg:grid-cols-[230px_minmax(0,1fr)_262px] xl:grid-cols-[248px_minmax(0,1fr)_280px]">
+      <div className="relative grid min-h-0 min-w-0 grid-cols-1 lg:grid-cols-[230px_minmax(0,1fr)_320px] xl:grid-cols-[248px_minmax(0,1fr)_360px]">
         <LayersPanel
           editor={editor}
           layerPanel={layerPanel}
@@ -85,20 +84,29 @@ export function ComicStudio({ openSeparateDraft, ...options }: Props) {
           }}
           onImport={() => chooseImages()}
         />
-        <Workspace
-          editor={editor}
-          keepAspect={keepAspect}
-          tool={tool}
-          setTool={setTool}
-          showMeasurements={showMeasurements}
-          toggleMeasurements={toggleMeasurements}
-          panel={panel}
-          togglePanel={(next) => setPanel(panel === next ? null : next)}
-          imageAdjustment={imageAdjustment}
-          onEditImage={editImage}
-          onImport={chooseImages}
-        />
-        <PropertiesPanel
+        <div className="relative grid min-h-0 min-w-0 grid-cols-1 grid-rows-1">
+          <Workspace
+            agent={agent}
+            showProperties={() => setAgent(false)}
+            editor={editor}
+            keepAspect={keepAspect}
+            tool={tool}
+            setTool={setTool}
+            showMeasurements={showMeasurements}
+            toggleMeasurements={toggleMeasurements}
+            panel={panel}
+            togglePanel={(next) => setPanel(panel === next ? null : next)}
+            imageAdjustment={imageAdjustment}
+            onEditImage={editImage}
+            onImport={chooseImages}
+          />
+          <div ref={setCanvas} className="contents" />
+        </div>
+        <StudioSidebar
+          agent={agent}
+          onMode={setAgent}
+          canvas={canvas}
+          reviewing={setReviewing}
           editor={editor}
           keepAspect={keepAspect}
           adjustingImage={!!imageAdjustment}

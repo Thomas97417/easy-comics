@@ -24,6 +24,20 @@ export function bubbleTailBase({ box, style, span, radius }: BubbleLayout) {
   };
 }
 
+export function bubbleTailSettings(layout: BubbleLayout) {
+  const { style, span, depth, tip, reach } = layout;
+  const { left, right } = bubbleTailBase(layout);
+  const percent = (value: number, dimension: number) => Number(((value / dimension) * 100).toFixed(1));
+  return {
+    tailShape: style.tailShape,
+    tailSide: style.tailSide,
+    tailPosition: percent((left + right) / 2, span),
+    tailWidth: percent(right - left, span),
+    tailTip: percent(tip.x, span),
+    tailReach: percent(reach, depth),
+  };
+}
+
 export function bubbleTailAnchors(outline: Point[], layout: BubbleLayout) {
   const base = bubbleTailBase(layout);
   const left = bottomIntersection(outline, base.left);

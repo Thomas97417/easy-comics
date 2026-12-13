@@ -198,6 +198,14 @@ export function layoutPanels(page: ComicPage, layout: Layout): PanelLayer[] {
   );
 }
 
+export function fillFrame(frame: ImageLayer | PanelLayer, source: Blob): ImageLayer {
+  return {
+    ...frame, kind: "image", source,
+    fit: frame.kind === "image" ? frame.fit : "cover",
+    imagePlacement: undefined,
+  };
+}
+
 export function newImage(
   page: ComicPage,
   file: File,

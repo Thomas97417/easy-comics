@@ -1,0 +1,148 @@
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useMutation, useQuery } from "convex/react";
+import { toast } from "sonner";
+import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { isImageCommand, planSchema } from "@my-better-t-app/backend/agent/commands";
+import { compose } from "@/lib/comic/agent/compose";
+import { drawingBlob } from "@/lib/comic/agent/files";
+import type { Comic } from "@/lib/comic/model";
+import { watchDraft } from "@/lib/comic/storage";
+import { Review } from "./review";
+import type { AgentProps, Turn } from "./types";
+
+type Proposal = ReturnType<typeof compose> & { base: Comic; turn: Turn; changed: boolean };
+
+export function useProposal({ editor, canvas, closePanel, reviewing, visible }: AgentProps, active?: Turn) {
+  const finish = useMutation(api.agent.turns.finish);
+  const project = useQuery(
+    api.comicProjects.getMine,
+    editor.cloud ? { projectId: editor.cloud.projectId } : "skip",
+  );
+  const origin = useRef<{ requestId: string; comic: Comic; revision?: number } | null>(null);
+  const applied = useRef<string | null>(null);
+  const cache = useRef<{ id: string; images: Map<string, Blob> } | null>(null);
+  const [preview, setPreview] = useState<Proposal>();
+  const [failure, setFailure] = useState<string>();
+  const [loading, setLoading] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const ready = active?.status === "ready" ? active._id : undefined;
+  const { draftKey } = editor;
+  const cloudChanged = !!editor.cloud && project?.revision !== editor.cloud.revision;
+
+  useEffect(
+    () =>
+      watchDraft(draftKey, () => {
+        origin.current = null;
+        setPreview((current) => current && { ...current, changed: true });
+      }),
+    [draftKey],
+  );
+
+  function commit(proposal: Proposal) {
+    if (proposal.base !== editor.comic || applied.current === proposal.turn._id) return;
+    applied.current = proposal.turn._id;
+    editor.change((current) => (current === proposal.base ? proposal.comic : current));
+    editor.selectPage(proposal.pages[0].id);
+    setPreview(undefined);
+    origin.current = null;
+    toast.success("Proposition appliquée. Annuler rétablit la version précédente.");
+    void finish({ id: proposal.turn._id, applied: true }).catch(() => {
+      toast.error("Changements appliqués localement. Le fil n’a pas pu être actualisé.");
+    });
+  }
+
+  const prepare = useEffectEvent(async (signal: AbortSignal, manual: boolean) => {
+    if (!active?.plan) return;
+    if (
+      !manual &&
+      (origin.current?.requestId !== active.requestId ||
+        origin.current.comic !== editor.comic ||
+        (!visible && !active.settings.direct) ||
+        document.visibilityState !== "visible")
+    )
+      return;
+    setLoading(true);
+    setFailure(undefined);
+    try {
+      const plan = planSchema.parse(JSON.parse(active.plan));
+      const images = cache.current?.id === active._id ? cache.current.images : new Map<string, Blob>();
+      cache.current = { id: active._id, images };
+      for (const [i, c] of plan.commands.filter(isImageCommand).entries()) {
+        signal.throwIfAborted();
+        if (images.has(c.id)) continue;
+        images.set(c.id, await drawingBlob(draftKey, active.outputs[i], signal));
+      }
+      if (!signal.aborted) show(active, images, manual);
+    } catch (error) {
+      if (!signal.aborted)
+        setFailure(error instanceof Error ? error.message : "Chargement de la proposition impossible.");
+    } finally {
+      if (!signal.aborted) setLoading(false);
+    }
+  });
+
+  const show = useEffectEvent((turn: Turn, images: Map<string, Blob>, manual: boolean) => {
+    if (turn._id !== ready || !turn.plan || applied.current === turn._id) return;
+    const result = compose(editor.comic, turn.scope, JSON.parse(turn.plan), images);
+    const original = origin.current;
+    const changed =
+      !original ||
+      original.requestId !== turn.requestId ||
+      original.comic !== editor.comic ||
+      original.revision !== editor.cloud?.revision ||
+      cloudChanged;
+    const proposal = { ...result, turn, base: editor.comic, changed };
+    if (!manual && turn.settings.direct && !changed && document.visibilityState === "visible") {
+      commit(proposal);
+    } else if (manual || (visible && !changed)) {
+      closePanel();
+      setPreview(proposal);
+    }
+  });
+
+  const manual = useRef(false);
+  useEffect(() => {
+    setPreview(undefined);
+    setFailure(undefined);
+    setLoading(false);
+    if (!ready) {
+      cache.current = null;
+      return;
+    }
+    const controller = new AbortController();
+    const requested = manual.current;
+    manual.current = false;
+    void prepare(controller.signal, requested);
+    return () => controller.abort();
+  }, [ready, attempt, draftKey]);
+
+  const open = !!preview && preview.base === editor.comic && ready === preview.turn._id;
+  useEffect(() => {
+    if (open) {
+      reviewing(true);
+      return () => reviewing(false);
+    }
+  }, [open, reviewing]);
+  return {
+    origin,
+    loading,
+    failure,
+    inspect: () => {
+      manual.current = true;
+      setAttempt((n) => n + 1);
+    },
+    overlay:
+      open &&
+      canvas &&
+      createPortal(
+        <Review
+          pages={preview.pages}
+          changed={preview.changed || cloudChanged}
+          apply={() => commit(preview)}
+          close={() => setPreview(undefined)}
+        />,
+        canvas,
+      ),
+  };
+}

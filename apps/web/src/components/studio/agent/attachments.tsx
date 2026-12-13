@@ -1,0 +1,111 @@
+import { useRef } from "react";
+import { Check, FileText, ImagePlus, Paperclip } from "lucide-react";
+import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
+import {
+  DropdownMenu,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { ComicPage } from "@/lib/comic/model";
+import { IconButton, StudioMenu } from "../studio-controls";
+import { ActionTooltip } from "./action-tooltip";
+import { ImageGallery, type ImageGalleryItem } from "./image-gallery";
+import type { ComposerAttachment } from "./types";
+
+export function AttachmentMenu({
+  pages,
+  attachments,
+  busy,
+  addImages,
+  addPage,
+}: {
+  pages: ComicPage[];
+  attachments: ComposerAttachment[];
+  busy?: boolean;
+  addImages: (files: File[]) => void;
+  addPage: (page: ComicPage) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const full = attachments.length >= maxAgentAttachments;
+  const disabled = busy || full;
+  const attachedPages = new Set(attachments.flatMap((item) => item.kind === "page" ? [item.page.id] : []));
+
+  return (
+    <>
+      <input
+        type="file"
+        multiple
+        ref={input}
+        hidden
+        accept="image/png,image/jpeg,image/webp"
+        onChange={(event) => {
+          const files = Array.from(event.target.files ?? []);
+          event.target.value = "";
+          addImages(files);
+        }}
+      />
+      <DropdownMenu modal={false}>
+        <ActionTooltip
+          description={full ? "Quatre pièces jointes au maximum" : "Joindre une image ou une page du projet"}
+          disabled={disabled}
+        >
+          <DropdownMenuTrigger
+            disabled={disabled}
+            render={<IconButton label="Ajouter une pièce jointe" title={undefined} />}
+          >
+            <Paperclip aria-hidden="true" />
+          </DropdownMenuTrigger>
+        </ActionTooltip>
+        <StudioMenu side="top" className="w-60 max-w-[calc(100vw-1rem)]">
+          <DropdownMenuItem onClick={() => input.current?.click()}>
+            <ImagePlus aria-hidden="true" /> Choisir des images…
+          </DropdownMenuItem>
+          <DropdownMenuSeparator className="mx-1 my-1" />
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-[11px]">Ajouter une page de référence</DropdownMenuLabel>
+            {pages.map((page) => (
+              <DropdownMenuItem
+                key={page.id}
+                disabled={attachedPages.has(page.id)}
+                onClick={() => addPage(page)}
+              >
+                <FileText aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate" title={page.name}>{page.name}</span>
+                {attachedPages.has(page.id) && <Check aria-hidden="true" />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        </StudioMenu>
+      </DropdownMenu>
+    </>
+  );
+}
+
+export function AttachmentList({
+  attachments,
+  busy,
+  remove,
+}: {
+  attachments: ComposerAttachment[];
+  busy?: boolean;
+  remove: (index: number) => void;
+}) {
+  const images = attachments.map<ImageGalleryItem>((item, index) => ({
+    id: item.kind === "page" ? `page:${item.page.id}` : `image:${index}`,
+    source: item,
+    title: item.kind === "page" ? item.page.name.trim() || "Planche" : item.file.name,
+    variant: item.kind === "page" ? "page" : "attachment",
+  }));
+  return (
+    <ImageGallery
+      images={images}
+      kind="attachments"
+      className="items-center gap-2 border-b px-2.5 py-2"
+      remove={remove}
+      busy={busy}
+    />
+  );
+}
