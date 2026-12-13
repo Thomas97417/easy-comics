@@ -4,32 +4,44 @@ import { buttonVariants } from "@/components/ui/button";
 import type { SavedProject } from "@/lib/comic/cloud";
 import { comicPages, formatComicDate } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
-import { creationButton, publishButton, readButton } from "./creation-ui";
+import type { CollectionLayout } from "../layout-toggle";
 import { ProjectCover } from "./project-cover";
 
-type Props = { project: SavedProject; layout: "single" | "grid" | "list" };
+type Props = { project: SavedProject; layout: CollectionLayout | "single" };
+
+const cardAction = cn(
+  "pointer-events-auto h-11 min-w-0 gap-1.5 rounded-md px-2 text-[13px] font-semibold",
+  "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none",
+);
 
 function ProjectActions({ project: { _id, title, publicationId }, layout }: Props) {
-  const size = cn(
-    "h-10 gap-1.5 px-2 text-[13px]",
-    layout === "single" && "@xl:h-11 @xl:gap-2 @xl:px-5 @xl:text-sm",
-    layout === "list" && "h-9 px-1 text-xs @xl:px-3",
-  );
   return (
     <div className={cn(
-      "mt-auto grid grid-cols-2 gap-2.5 pt-3.5",
-      layout === "single" && "@xl:mt-6 @xl:flex @xl:gap-3 @xl:pt-0",
-      layout === "list" && "pt-3 @xl:my-auto @xl:pt-0",
+      "grid grid-cols-2 gap-2",
+      layout === "single" && "@min-[30rem]/projects:w-68 @min-[30rem]/projects:gap-3",
+      layout === "list" && "@min-[36rem]/projects:w-56",
     )}>
-      <Link to="/atelier" search={{ projet: _id }} aria-label={`Modifier ${title}`} className={cn(buttonVariants({ variant: "outline" }), creationButton, size)}>
+      <Link
+        to="/atelier" search={{ projet: _id }} aria-label={`Modifier ${title}`}
+        className={cn(
+          buttonVariants({ variant: "outline" }), cardAction,
+          "border-white/35 bg-black/35 text-white hover:bg-white/15 hover:text-white dark:border-white/35 dark:hover:bg-white/15",
+        )}
+      >
         <PencilLine className="size-4" aria-hidden="true" /> Modifier
       </Link>
       {publicationId ? (
-        <Link to="/publications/$publicationId" params={{ publicationId }} aria-label={`Lire ${title}`} className={cn(readButton, size)}>
+        <Link
+          to="/publications/$publicationId" params={{ publicationId }} aria-label={`Lire ${title}`}
+          className={cn(buttonVariants({ variant: "secondary" }), cardAction, "bg-white text-brand-foreground hover:bg-white/85")}
+        >
           <BookOpen className="size-4" aria-hidden="true" /> Lire
         </Link>
       ) : (
-        <Link to="/mes-creations" search={{ publier: _id }} aria-label={`Publier ${title}`} className={cn(publishButton, size)}>
+        <Link
+          to="/mes-creations" search={{ publier: _id }} aria-label={`Publier ${title}`}
+          className={cn(buttonVariants({ variant: "brand" }), cardAction, "shadow-none")}
+        >
           <Send className="size-4" aria-hidden="true" /> Publier
         </Link>
       )}
@@ -44,46 +56,48 @@ export function ProjectCard({ project, layout }: Props) {
   const StatusIcon = publicationId ? Globe : LockKeyhole;
   return (
     <li className={cn(
-      "relative border grid min-w-0 grid-cols-1 grid-rows-[auto_1fr] overflow-hidden rounded-lg bg-card",
-      single && "@xl:grid-cols-[42%_minmax(0,1fr)] @xl:grid-rows-1",
-      list && "grid-cols-[24%_minmax(0,1fr)] grid-rows-1 @xl:grid-cols-[7rem_minmax(0,1fr)]",
+      "relative isolate flex min-w-0 flex-col justify-end overflow-hidden rounded-xl bg-black text-white",
+      "shadow-lg shadow-black/15 ring-1 ring-foreground/10 focus-within:ring-ring hover:ring-brand/60 motion-safe:transition-shadow",
+      layout === "grid" && "aspect-[3/4] min-h-80 max-h-136",
+      single && "min-h-[clamp(23rem,70cqw,30rem)]",
+      list && "min-h-60 @min-[36rem]/projects:min-h-50",
     )}>
-      <ProjectCover
-        project={project} compact={list}
-        className={cn(
-          "h-56 border-b",
-          layout === "grid" && "@min-[49rem]/projects:h-50",
-          single && "@xl:h-full @xl:min-h-80 @xl:border-r @xl:border-b-0 @xl/projects:[&>img]:max-h-68",
-          list && "h-full min-h-32 border-r border-b-0 @xl:min-h-28 [&>img]:max-h-24",
-        )}
-      />
-      <div className={cn(
-        "flex min-w-0 flex-col px-3.5 pt-3.5 pb-4",
-        single && "justify-center p-5 @xl:p-7 @2xl:p-8",
-        list && "justify-center p-3 pb-4 @xl:flex-row @xl:items-center @xl:gap-3 @xl:p-4",
+      <ProjectCover project={project} fullBleed className={cn(
+        "absolute inset-0 size-full",
+        single && "@min-[36rem]/projects:[&>img]:object-[center_30%]",
+        list && "[&>img]:object-[center_45%]",
+      )} />
+      <span className={cn(
+        "pointer-events-none absolute top-3.5 left-3.5 z-10 inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[10px] font-bold tracking-widest uppercase",
+        publicationId ? "border-brand bg-brand text-brand-foreground" : "border-white/25 bg-black/70 text-white backdrop-blur-md",
       )}>
-        <div className={cn("min-w-0", list && "@xl:flex-1")}>
-          <span className={cn(
-            "inline-flex items-center gap-1.5 rounded-sm border px-2 py-1 text-[10px] leading-none font-semibold tracking-wider uppercase",
-            layout === "grid" && "pointer-events-none absolute top-3 left-3",
-            publicationId ? "border-transparent bg-accent text-accent-foreground" : "bg-card text-muted-foreground",
-          )}>
-            <StatusIcon className="size-3" aria-hidden="true" />
-            {publicationId ? "Publié" : "Privé"}
-          </span>
-          <h3 title={title} className={cn(
-            "line-clamp-2 text-lg leading-tight font-bold tracking-tight wrap-anywhere",
-            single && "mt-2 line-clamp-3 text-2xl @xl:mt-3 @xl:text-[1.75rem]",
-            list && "mt-1 text-base",
+        <StatusIcon className="size-3" aria-hidden="true" />
+        {publicationId ? "Publié" : "Privé"}
+      </span>
+      <div className={cn(
+        "pointer-events-none relative isolate grid min-w-0 gap-3 p-4",
+        "before:absolute before:inset-x-0 before:-top-20 before:bottom-0 before:-z-10",
+        "before:bg-[linear-gradient(to_bottom,transparent,rgb(0_0_0/0.32)_2.5rem,rgb(0_0_0/0.76)_5rem,rgb(0_0_0/0.96))]",
+        single && "gap-4 p-5 @min-[30rem]/projects:p-7",
+        single && "@min-[42rem]/projects:before:mask-r-from-60%",
+        list && "@min-[36rem]/projects:grid-cols-[minmax(0,1fr)_auto] @min-[36rem]/projects:items-end",
+      )}>
+        <div className={cn("min-w-0", single && "@min-[42rem]/projects:max-w-[58%]")}>
+          <h3 className={cn(
+            "line-clamp-2 text-[1.375rem] leading-tight font-extrabold tracking-tight wrap-anywhere",
+            single && "text-3xl @min-[30rem]/projects:text-4xl",
+            list && "text-xl",
           )}>{title}</h3>
-          <div className={cn(
-            "mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground",
-            single && "text-[13px] @xl:mt-4 @xl:flex-col @xl:gap-2 @xl:text-sm",
-          )}>
-            <span className="inline-flex items-center gap-1.5"><Files aria-hidden="true" className="size-4" /> {comicPages(pageCount)}</span>
+          <div className={cn("mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-white/85", single && "mt-2 text-sm")}>
+            <span className="inline-flex items-center gap-1.5">
+              <Files aria-hidden="true" className="size-4 shrink-0" /> {comicPages(pageCount)}
+            </span>
             <time className="inline-flex items-center gap-1.5" dateTime={new Date(updatedAt).toISOString()}>
               <Clock3 className="size-4 shrink-0" aria-hidden="true" />
-              <span><span className={single ? "sr-only @xl:not-sr-only" : "sr-only"}>Modifié le </span>{formatComicDate(updatedAt, !single)}</span>
+              <span>
+                <span className={cn("sr-only", single && "@min-[30rem]/projects:not-sr-only")}>Modifié le </span>
+                {formatComicDate(updatedAt, !single)}
+              </span>
             </time>
           </div>
         </div>
