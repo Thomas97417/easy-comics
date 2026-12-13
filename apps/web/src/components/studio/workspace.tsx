@@ -57,7 +57,8 @@ export function Workspace({
     Math.min(1, (size.width - 68) / page.width, (size.height - 44) / page.height),
   );
   const scale = zoom ?? fit;
-  const canvasTool = review ? "pan" : tool;
+  const reviewing = review?.visible ?? false;
+  const canvasTool = reviewing ? "pan" : tool;
 
   useLayoutEffect(() => {
     const view = viewport.current;
@@ -101,10 +102,10 @@ export function Workspace({
         primaryId={layer?.id}
         scale={scale}
         tool={canvasTool}
-        readOnly={!!review}
+        readOnly={reviewing}
         keepAspect={keepAspect}
         showMeasurements={showMeasurements}
-        imageAdjustment={review ? undefined : imageAdjustment}
+        imageAdjustment={reviewing ? undefined : imageAdjustment}
         viewport={viewport}
         onSelect={(id, toggle) => {
           if (id && toggle) editor.selectEntry(id, true);
@@ -118,7 +119,7 @@ export function Workspace({
       <StudioToolbar
         editor={editor}
         tool={canvasTool}
-        readOnly={!!review}
+        readOnly={reviewing}
         setTool={setTool}
         showMeasurements={showMeasurements}
         toggleMeasurements={toggleMeasurements}

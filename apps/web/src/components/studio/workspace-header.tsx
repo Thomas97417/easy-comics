@@ -1,4 +1,4 @@
-import { BotMessageSquare, FileText, Layers3, SlidersHorizontal } from "lucide-react";
+import { BotMessageSquare, Eye, EyeOff, FileText, Layers3, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { ComicPage } from "@/lib/comic/model";
@@ -28,6 +28,8 @@ export function WorkspaceHeader({
   agent, showProperties, editor, page, review, panel, togglePanel, editableImage, imageAdjustment, onEditImage,
 }: Props) {
   const original = editor.page;
+  const reviewing = review?.visible ?? false;
+  const ReviewIcon = reviewing ? EyeOff : Eye;
   const pagesButton = (
     <IconButton label="Pages et calques" aria-controls="studio-layers" aria-expanded={panel === "layers"} className="lg:hidden" onClick={() => togglePanel("layers")}>
       <Layers3 aria-hidden="true" />
@@ -40,51 +42,74 @@ export function WorkspaceHeader({
   );
 
   return (
-    <div className="relative min-w-0">
-      <div
-        inert={!!review}
-        className={cn(
-          "flex min-h-12 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2 sm:min-h-[49px] sm:px-6",
-          review && "invisible",
-        )}
-      >
-        <div className="flex min-w-0 flex-1 items-center gap-1">
-          {pagesButton}
-          <Button
-            variant="ghost"
-            className="min-w-0 shrink cursor-pointer gap-2 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground"
-            onClick={() => {
-              editor.selectLayer(null);
-              showProperties();
-              if (!window.matchMedia("(min-width: 1024px)").matches && panel !== "properties")
-                togglePanel("properties");
-            }}
-          >
-            <FileText className="size-3.5" /> <span className="truncate">{original.name}</span>
-          </Button>
-        </div>
-        {editableImage && (
-          <ImageAdjustmentControls
-            key={editableImage.id}
-            layer={editableImage}
-            adjusting={!!imageAdjustment}
-            placement={imageAdjustment?.placement}
-            onToggle={() => onEditImage(imageAdjustment ? null : editableImage.id)}
-            onChange={(patch) => editor.updateLayer(editableImage.id, patch)}
-          />
-        )}
-        <div className="order-last flex w-full shrink-0 items-center justify-end gap-1 min-[520px]:order-none min-[520px]:w-auto">
-          {!imageAdjustment && (
-            <span className="inline-flex h-8 w-32 items-center justify-center rounded-[7px] border bg-background/80 px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums">
-              {original.width} × {original.height} px
-            </span>
+    <div
+      role={reviewing ? "group" : undefined}
+      aria-label={reviewing ? "Aperçu de la proposition" : undefined}
+      className={cn(
+        "relative min-w-0",
+        review && "flex items-center gap-0.5 px-2.5 sm:gap-1 sm:px-6",
+        reviewing && "z-10 bg-background shadow-[inset_0_-1px_var(--border)]",
+      )}
+    >
+      <div className="relative min-w-0 flex-1">
+        <div
+          inert={reviewing}
+          className={cn(
+            "flex min-h-12 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-2 sm:min-h-[49px]",
+            !review && "px-2.5 sm:px-6",
+            reviewing && "invisible",
           )}
-          <PageMarginField key={original.id} page={original} inline onChange={(margin) => editor.updatePage({ margin })} />
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            {pagesButton}
+            <Button
+              variant="ghost"
+              className="min-w-0 shrink cursor-pointer gap-2 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground"
+              onClick={() => {
+                editor.selectLayer(null);
+                showProperties();
+                if (!window.matchMedia("(min-width: 1024px)").matches && panel !== "properties")
+                  togglePanel("properties");
+              }}
+            >
+              <FileText className="size-3.5" /> <span className="truncate">{original.name}</span>
+            </Button>
+          </div>
+          {editableImage && (
+            <ImageAdjustmentControls
+              key={editableImage.id}
+              layer={editableImage}
+              adjusting={!!imageAdjustment}
+              placement={imageAdjustment?.placement}
+              onToggle={() => onEditImage(imageAdjustment ? null : editableImage.id)}
+              onChange={(patch) => editor.updateLayer(editableImage.id, patch)}
+            />
+          )}
+          <div className="order-last flex w-full shrink-0 items-center justify-end gap-1 min-[520px]:order-none min-[520px]:w-auto">
+            {!imageAdjustment && (
+              <span className="inline-flex h-8 w-32 items-center justify-center rounded-[7px] border bg-background/80 px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums">
+                {original.width} × {original.height} px
+              </span>
+            )}
+            <PageMarginField key={original.id} page={original} inline onChange={(margin) => editor.updatePage({ margin })} />
+          </div>
+          {!review && propertiesButton}
         </div>
-        {propertiesButton}
+        {/* Keep the editing header in flow so showing a proposal preserves the canvas viewport. */}
+        {review?.visible && <Review review={review} page={page} before={pagesButton} />}
       </div>
-      {/* Keep the editing header in flow so showing a proposal preserves the canvas viewport. */}
-      {review && <Review review={review} page={page} before={pagesButton} after={propertiesButton} />}
+      {review && (
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+          <IconButton
+            label={reviewing ? "Masquer les modifications" : "Voir sur le canevas"}
+            aria-expanded={reviewing}
+            onClick={reviewing ? review.hide : review.show}
+          >
+            <ReviewIcon aria-hidden="true" />
+          </IconButton>
+          {propertiesButton}
+        </div>
+      )}
     </div>
   );
 }

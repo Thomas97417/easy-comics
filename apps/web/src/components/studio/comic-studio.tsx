@@ -100,7 +100,7 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
             showProperties={() => setAgent(false)}
             editor={editor}
             page={preview.page}
-            review={preview.showing}
+            review={preview.review}
             keepAspect={keepAspect}
             tool={tool}
             setTool={setTool}

@@ -64,7 +64,7 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     return createElement("div", null,
       createElement(PagesPanel, { editor, pageId: preview.page.id, review: preview.review, onSelect: preview.selectPage, onClose: noop }),
       createElement(Workspace, {
-        agent: true, showProperties: noop, editor, page: preview.page, review: preview.showing,
+        agent: true, showProperties: noop, editor, page: preview.page, review: preview.review,
         keepAspect: false, tool: "select", setTool: noop, showMeasurements: false, toggleMeasurements: noop,
         panel: null, togglePanel: noop, onEditImage: noop, onImport: noop,
       }),
@@ -75,6 +75,8 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
 
   try {
     const { getByRole, queryByRole } = render(createElement(ConvexProvider, { client }, createElement(Studio)));
+    const workspace = within(getByRole("main", { name: "Canevas" }));
+    expect(workspace.queryByRole("button", { name: "Voir sur le canevas" })).toBeNull();
     const canvas = getByRole("img", { name: "Planche Ouverture" });
     const artboard = canvas.parentElement;
     const viewport = artboard.parentElement.parentElement;
@@ -91,16 +93,25 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     expect(pages().getByRole("button", { name: /Interlude.*calque/ })).toBeTruthy();
     expect(edited).toBe(comic);
 
-    fireEvent.click(getByRole("button", { name: "Masquer dans le fil" }));
+    const eye = workspace.getByRole("button", { name: "Masquer les modifications" });
+    fireEvent.click(eye);
     expect(queryByRole("group", { name: "Aperçu de la proposition" })).toBeNull();
+    expect(workspace.getByRole("button", { name: "Voir sur le canevas" })).toBe(eye);
     expect(getByRole("img", { name: "Planche Ouverture" })).toBe(canvas);
     expect([artboard.style.width, artboard.style.height, viewport.scrollTop]).toEqual([...size, 90]);
+    expect(workspace.getByRole("button", { name: "Sélection (V)" }).disabled).toBe(false);
+
+    fireEvent.click(eye);
+    expect(workspace.getByRole("button", { name: "Masquer les modifications" })).toBe(eye);
+    expect(getByRole("group", { name: "Aperçu de la proposition" })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Masquer dans le fil" }));
     fireEvent.click(pages().getByRole("button", { name: /La suite.*Nouvelle page/ }));
     expect(getByRole("img", { name: "Planche La suite" })).toBeTruthy();
     expect(edited).toBe(comic);
 
     await act(async () => fireEvent.click(within(getByRole("group", { name: "Aperçu de la proposition" })).getByRole("button", { name: "Appliquer" })));
     expect(queryByRole("group", { name: "Aperçu de la proposition" })).toBeNull();
+    expect(workspace.queryByRole("button", { name: "Voir sur le canevas" })).toBeNull();
     expect(getByRole("img", { name: "Planche La suite" })).toBeTruthy();
     expect(pages().queryByText("Nouvelle page")).toBeNull();
     expect(edited.pages).toHaveLength(3);

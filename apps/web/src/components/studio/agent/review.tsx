@@ -1,22 +1,16 @@
-import { Check, CircleAlert, EyeOff } from "lucide-react";
+import { Check, CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { ComicPage } from "@/lib/comic/model";
-import { IconButton } from "../studio-controls";
 import type { ProposalReview } from "./types";
 
-export function Review({ review, page, before, after }: {
+export function Review({ review, page, before }: {
   review: ProposalReview;
   page: ComicPage;
   before: ReactNode;
-  after: ReactNode;
 }) {
   return (
-    <div
-      role="group"
-      aria-label="Aperçu de la proposition"
-      className="absolute inset-0 z-10 flex min-w-0 items-center gap-1 border-b bg-background px-2.5 sm:gap-2 sm:px-6"
-    >
+    <div className="absolute inset-0 flex min-w-0 items-center gap-1 sm:gap-2">
       {before}
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-xs font-semibold text-foreground sm:text-sm">Aperçu de la proposition</h2>
@@ -34,15 +28,9 @@ export function Review({ review, page, before, after }: {
           )}
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-        <Button type="button" size="sm" variant="brand" className="rounded-md px-2 font-semibold sm:px-3" onClick={() => review.apply(page.id)}>
-          <Check aria-hidden="true" /> Appliquer
-        </Button>
-        <IconButton label="Masquer les modifications" onClick={review.hide}>
-          <EyeOff aria-hidden="true" />
-        </IconButton>
-        {after}
-      </div>
+      <Button type="button" size="sm" variant="brand" className="rounded-md px-2 font-semibold sm:px-3" onClick={() => review.apply(page.id)}>
+        <Check aria-hidden="true" /> Appliquer
+      </Button>
     </div>
   );
 }
