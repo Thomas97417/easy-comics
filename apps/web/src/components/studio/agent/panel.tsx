@@ -114,17 +114,7 @@ function Chat({ thread, connected, ...props }: AgentProps & { thread: Conversati
 
   return (
     <>
-      {connected ? (
-        <Options
-          draftKey={draftKey}
-          settings={thread.settings}
-          openCards={() => setCards(true)}
-          count={thread.cards.length}
-          active={!!active}
-        />
-      ) : (
-        <AgentSetup mode="reconnect" />
-      )}
+      {!connected && <AgentSetup mode="reconnect" />}
       {thread.turns.length > 0 && (
         <Messages
           draftKey={draftKey}
@@ -151,6 +141,15 @@ function Chat({ thread, connected, ...props }: AgentProps & { thread: Conversati
           revising={active?.status === "approval"}
           reuseAttachments={active?.status === "approval" && active.attachments.length > 0}
           submit={submit}
+          options={
+            <Options
+              draftKey={draftKey}
+              settings={thread.settings}
+              openCards={() => setCards(true)}
+              count={thread.cards.length}
+              disabled={!!active || busy}
+            />
+          }
         />
       )}
       {connected && cards && (

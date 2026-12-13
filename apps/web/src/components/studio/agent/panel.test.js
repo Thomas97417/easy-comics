@@ -112,6 +112,15 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     updateConversation(true);
     expect(getByRole("textbox", message).disabled).toBe(false);
     expect(queryByRole("button", connect)).toBeNull();
+    const composer = getByRole("form", { name: "Écrire à l’agent" });
+    const mode = getByRole("button", { name: "Mode d’application (Aperçu)" });
+    const references = getByRole("button", { name: "Références (personnages et style)" });
+    const models = getByRole("button", { name: "Modèles et réglages" });
+    for (const action of [mode, references, models]) {
+      expect(composer.contains(action)).toBe(true);
+      expect(action.textContent).toBe("");
+    }
+    expect(models.getAttribute("aria-haspopup")).toBe("menu");
 
     const active = {
       _id: "active",
@@ -134,6 +143,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     updateConversation(true, [{ ...active, status: "drawing" }], active._id);
     expect(queryByRole("textbox", message)).toBeNull();
     expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("1");
+    expect(getByRole("button", { name: "Références (personnages et style)" })).toBeTruthy();
 
     updateConversation(false, [
       {

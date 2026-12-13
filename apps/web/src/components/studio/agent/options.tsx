@@ -1,115 +1,144 @@
 import { useMutation } from "convex/react";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, ChevronRight, SlidersHorizontal } from "lucide-react";
+import { BookOpen, Eye, Link2, SlidersHorizontal, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { chatModels, imageModels, type AgentOptions } from "@my-better-t-app/backend/agent/commands";
-import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { ChoiceField } from "../inspector-fields";
-import { IconButton } from "../studio-controls";
+  DropdownMenu,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { IconButton, StudioMenu } from "../studio-controls";
 
-const choices = <T extends string>(models: Record<T, string>) =>
-  (Object.keys(models) as T[]).map((value) => ({ value, name: models[value] }));
-
-const modes = [
-  { value: "preview", name: "Aperçu" },
-  { value: "direct", name: "Direct" },
-] as const;
+function ModelChoices<T extends string>({
+  label,
+  models,
+  value,
+  disabled,
+  onSelect,
+}: {
+  label: string;
+  models: Record<T, string>;
+  value: T;
+  disabled: boolean;
+  onSelect: (model: T) => void;
+}) {
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-[11px]">{label}</DropdownMenuLabel>
+      <DropdownMenuRadioGroup value={value} onValueChange={onSelect} disabled={disabled}>
+        {(Object.keys(models) as T[]).map((model) => (
+          <DropdownMenuRadioItem key={model} value={model} closeOnClick>
+            {models[model]}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
+  );
+}
 
 export function Options({
   draftKey,
   settings,
   openCards,
   count,
-  active,
+  disabled,
 }: {
   draftKey: string;
   settings: AgentOptions;
   openCards: () => void;
   count: number;
-  active: boolean;
+  disabled: boolean;
 }) {
   const configure = useMutation(api.agent.studio.configure);
+  const ModeIcon = settings.direct ? Zap : Eye;
+  const modeName = settings.direct ? "Direct" : "Aperçu";
+
   function change(patch: Partial<AgentOptions>) {
     void configure({ draftKey, settings: { ...settings, ...patch } }).catch(() =>
       toast.error("Réglages indisponibles."),
     );
   }
+
   return (
-    <div className="flex shrink-0 items-center gap-1 border-b bg-card px-3 py-2">
-      <div className="flex w-22 shrink-0">
-        <ChoiceField
-          label="Mode d’application"
-          disabled={active}
-          value={settings.direct ? "direct" : "preview"}
-          onSelect={(mode) => change({ direct: mode === "direct" })}
-          options={modes}
-        />
-      </div>
-      <Button
-        type="button"
-        variant="ghost"
-        className="ml-auto min-w-0 shrink rounded-md px-2 text-muted-foreground"
-        title="Personnages et style"
+    <>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger
+          disabled={disabled}
+          render={<IconButton label={`Mode d’application (${modeName})`} />}
+        >
+          <ModeIcon aria-hidden="true" className={settings.direct ? "text-brand" : undefined} />
+        </DropdownMenuTrigger>
+        <StudioMenu side="top">
+          <DropdownMenuRadioGroup
+            aria-label="Mode d’application"
+            value={settings.direct ? "direct" : "preview"}
+            onValueChange={(mode) => change({ direct: mode === "direct" })}
+          >
+            <DropdownMenuRadioItem value="preview" closeOnClick>
+              <Eye aria-hidden="true" />
+              <span className="grid">
+                <span className="font-semibold">Aperçu</span>
+                <span className="text-[11px] text-muted-foreground">Vérifier puis appliquer</span>
+              </span>
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="direct" closeOnClick>
+              <Zap aria-hidden="true" />
+              <span className="grid">
+                <span className="font-semibold">Direct</span>
+                <span className="text-[11px] text-muted-foreground">Appliquer automatiquement</span>
+              </span>
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </StudioMenu>
+      </DropdownMenu>
+      <IconButton
+        label={count ? `Références (personnages et style) · ${count}` : "Références (personnages et style)"}
+        aria-haspopup="dialog"
+        className="relative"
         onClick={openCards}
       >
-        <BookOpen aria-hidden="true" className="size-3.5" />
-        <span className="truncate">Références</span>
-        {count > 0 && <span className="tabular-nums">{count}</span>}
-      </Button>
-      <Dialog>
-        <DialogTrigger render={<IconButton label="Modèles et réglages" className="shrink-0" />}>
+        <BookOpen aria-hidden="true" />
+        {count > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-brand ring-1 ring-background"
+          />
+        )}
+      </IconButton>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger render={<IconButton label="Modèles et réglages" />}>
           <SlidersHorizontal aria-hidden="true" />
-        </DialogTrigger>
-        <DialogContent className="max-h-[85dvh] gap-0 overflow-y-auto rounded-lg p-0 sm:max-w-sm">
-          <DialogHeader className="gap-1.5 border-b px-5 pt-4 pr-11 pb-4">
-            <DialogTitle className="comic-type section-title text-xl">Réglages de l’agent</DialogTitle>
-            <DialogDescription>
-              {settings.direct
-                ? "En mode Direct, les résultats s’appliquent si le projet est resté inchangé."
-                : "En mode Aperçu, vous examinez le résultat sur le canevas avant de l’appliquer."}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3 px-5 py-4">
-            <div className="grid gap-1">
-              <span className="font-medium">Modèle de conversation</span>
-              <ChoiceField
-                label="Modèle de conversation"
-                disabled={active}
-                value={settings.chatModel}
-                options={choices(chatModels)}
-                onSelect={(chatModel) => change({ chatModel })}
-              />
-            </div>
-            <div className="grid gap-1">
-              <span className="font-medium">Modèle d’illustration</span>
-              <ChoiceField
-                label="Modèle d’illustration"
-                disabled={active}
-                value={settings.imageModel}
-                options={choices(imageModels)}
-                onSelect={(imageModel) => change({ imageModel })}
-              />
-            </div>
-          </div>
-          <Link
-            to="/settings"
-            search={{ section: "security" }}
-            className="flex items-center justify-between gap-2 border-t px-5 py-3 font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
+        </DropdownMenuTrigger>
+        <StudioMenu side="top" align="center" className="min-w-58 max-w-[calc(100vw-1rem)]">
+          <ModelChoices
+            label="Modèle de conversation"
+            models={chatModels}
+            value={settings.chatModel}
+            disabled={disabled}
+            onSelect={(chatModel) => change({ chatModel })}
+          />
+          <DropdownMenuSeparator className="mx-1 my-1" />
+          <ModelChoices
+            label="Modèle d’illustration"
+            models={imageModels}
+            value={settings.imageModel}
+            disabled={disabled}
+            onSelect={(imageModel) => change({ imageModel })}
+          />
+          <DropdownMenuSeparator className="mx-1 my-1" />
+          <DropdownMenuItem render={<Link to="/settings" search={{ section: "security" }} />}>
+            <Link2 aria-hidden="true" />
             Gérer la connexion OpenRouter
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
-          </Link>
-        </DialogContent>
-      </Dialog>
-    </div>
+          </DropdownMenuItem>
+        </StudioMenu>
+      </DropdownMenu>
+    </>
   );
 }

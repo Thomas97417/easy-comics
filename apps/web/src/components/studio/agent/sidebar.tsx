@@ -1,4 +1,4 @@
-import { SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { BotMessageSquare, SlidersHorizontal, X } from "lucide-react";
 import { lazy, Suspense, useState, type ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -24,7 +24,7 @@ export function StudioSidebar({ agent, onMode, open, onClose, canvas, reviewing,
       id="studio-properties"
       aria-label={agent ? "Agent IA" : "Propriétés de la sélection"}
       className={cn(
-        "absolute inset-y-0 right-0 z-30 min-h-0 w-68 min-w-0 max-w-full flex-col border-l bg-background shadow-lg lg:static lg:z-auto lg:flex lg:w-auto lg:shadow-none",
+        "absolute inset-y-0 right-0 z-30 min-h-0 w-80 min-w-0 max-w-full flex-col border-l bg-background shadow-lg lg:static lg:z-auto lg:flex lg:w-auto lg:shadow-none",
         open ? "flex" : "hidden",
       )}
     >
@@ -35,7 +35,7 @@ export function StudioSidebar({ agent, onMode, open, onClose, canvas, reviewing,
           aria-label="Panneau de droite"
         >
           {([false, true] as const).map((mode) => {
-            const Icon = mode ? Sparkles : SlidersHorizontal;
+            const Icon = mode ? BotMessageSquare : SlidersHorizontal;
             return (
               <Button
                 type="button"

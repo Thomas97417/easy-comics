@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, ChevronDown, FileText, Info, LoaderCircle, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,9 +15,10 @@ type Props = Pick<AgentProps, "editor"> & {
   reuseAttachments?: boolean;
   busy?: boolean;
   submit: (text: string, files: File[]) => Promise<boolean>;
+  options: ReactNode;
 };
 
-export function Composer({ editor, empty, active, revising, reuseAttachments, busy, submit }: Props) {
+export function Composer({ editor, empty, active, revising, reuseAttachments, busy, submit, options }: Props) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const input = useRef<HTMLInputElement>(null);
@@ -27,7 +28,9 @@ export function Composer({ editor, empty, active, revising, reuseAttachments, bu
   const selection = selectedEntries.map((entry) => entry.name).join(", ");
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").length;
   const reusing = reuseAttachments && files.length === 0;
-  if (active && !revising) return null;
+  if (active && !revising) {
+    return <div className="flex shrink-0 items-center gap-0.5 border-t bg-card px-4 py-2">{options}</div>;
+  }
 
   function choose(prompt: string) {
     setText((current) => (current ? current + "\n" + prompt : prompt));
@@ -123,7 +126,7 @@ export function Composer({ editor, empty, active, revising, reuseAttachments, bu
               }
             }}
           />
-          <div className="flex items-center gap-1 px-1.5 pb-1.5">
+          <div className="flex items-center gap-0.5 px-1.5 pb-1.5">
             <input
               type="file"
               multiple
@@ -147,6 +150,7 @@ export function Composer({ editor, empty, active, revising, reuseAttachments, bu
             {!empty && !revising && (
               <PromptMenu hasSelection={!!selection} busy={busy} choose={choose} field={field} />
             )}
+            {options}
             <Button
               type="submit"
               size="sm"
@@ -161,7 +165,7 @@ export function Composer({ editor, empty, active, revising, reuseAttachments, bu
               ) : (
                 <ArrowUp aria-hidden="true" />
               )}
-              Envoyer
+              <span className="hidden min-[340px]:inline">Envoyer</span>
             </Button>
           </div>
         </div>

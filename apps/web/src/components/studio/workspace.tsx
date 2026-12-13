@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { FileText, Layers3, SlidersHorizontal, Sparkles } from "lucide-react";
+import { BotMessageSquare, FileText, Layers3, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { clamp } from "@/lib/comic/geometry";
@@ -127,7 +127,7 @@ export function Workspace({
           className="lg:hidden"
           onClick={() => togglePanel("properties")}
         >
-          {agent ? <Sparkles /> : <SlidersHorizontal />}
+          {agent ? <BotMessageSquare /> : <SlidersHorizontal />}
         </IconButton>
       </div>
       <ComicCanvas
