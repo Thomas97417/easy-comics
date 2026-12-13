@@ -1,0 +1,47 @@
+.discover-feature-art {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: var(--brand);
+  background-image:
+    radial-gradient(circle, rgb(45 18 12 / 25%) 1px, transparent 1.5px),
+    radial-gradient(ellipse at 60% 35%, #ffd1a0, var(--brand) 68%);
+  background-size: 7px 7px, 100% 100%;
+}
+
+.discover-feature-art--panorama > img {
+  position: absolute;
+  inset: 0;
+}
+
+.discover-feature-book {
+  position: absolute;
+  inset-block: 10%;
+  left: 50%;
+  aspect-ratio: 3 / 4;
+  border: 2px solid #2d1b14;
+  border-radius: 2px 6px 6px 2px;
+  background-color: #ffebd4;
+  box-shadow: 5px 4px 0 #ffebd4, 7px 6px 0 #2d1b14, 14px 14px 0 rgb(45 18 12 / 28%);
+  transform: translateX(-50%) rotate(-7deg);
+}
+
+@media (width >= 48rem) {
+  .discover-feature-art {
+    margin-inline-start: -1rem;
+    clip-path: polygon(8% 0, 100% 0, 100% 100%, 0 100%);
+  }
+
+  .discover-feature-art::after {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--brand);
+    clip-path: polygon(8% 0, calc(8% + 4px) 0, 4px 100%, 0 100%);
+    content: "";
+  }
+
+  .discover-feature-book {
+    left: 54%;
+  }
+}

@@ -1,76 +1,56 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { usePaginatedQuery } from "convex/react";
 import { BookOpen, Layers3 } from "lucide-react";
 import { useState } from "react";
-import { comicGrid, PublicationCard, SeriesCard, seriesGrid } from "@/components/comics/comic-cards";
-import { ComicCollectionPage, ComicEmpty, ComicLoading, ComicLoadMore, comicHeadline } from "@/components/comics/comic-layout";
-import { LayoutToggle, type CollectionLayout } from "@/components/comics/layout-toggle";
+import { ComicCollectionPage, comicHeadline } from "@/components/comics/comic-layout";
+import { DiscoverCatalog } from "@/components/comics/discover/discover-catalog";
+import type { CollectionLayout } from "@/components/comics/layout-toggle";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/decouvrir")({
   validateSearch: (search: Record<string, unknown>): { vue?: "series" } =>
     search.vue === "series" ? { vue: "series" } : {},
-  head: () => ({ meta: [{ title: "Catalogue — Trame" }] }),
+  head: () => ({ meta: [{ title: "Découvrir — Trame" }] }),
   component: DiscoverPage,
 });
 
 const tabs = [
-  { label: "Publications", vue: undefined },
-  { label: "Séries", vue: "series" },
+  { label: "Publications", icon: BookOpen, vue: undefined },
+  { label: "Séries", icon: Layers3, vue: "series" },
 ] as const;
 
 function DiscoverPage() {
   const { vue } = Route.useSearch();
   const [layout, setLayout] = useState<CollectionLayout>("grid");
   return (
-    <ComicCollectionPage className="pt-8 pb-14 sm:pt-12 sm:pb-20">
-      <h1 className={cn(comicHeadline, "text-[clamp(3.5rem,9vw,8rem)]")}>Catalogue<span className="text-brand">.</span></h1>
-      <div className="mt-5 mb-6 flex items-center justify-between gap-2 border-b sm:mt-8 sm:mb-8">
-        <nav aria-label="Explorer le catalogue" className="flex gap-5 sm:gap-9">
-          {tabs.map((tab) => (
+    <ComicCollectionPage className="pt-7 pb-14 sm:pt-11 sm:pb-20">
+      <header className="mb-6 flex flex-col gap-5 sm:mb-8 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 className={cn(comicHeadline, "text-[clamp(3rem,6.4vw,5.5rem)] leading-none")}>
+            Découvrir<span className="text-brand">.</span>
+          </h1>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-pretty text-muted-foreground sm:text-base">
+            Trouvez votre prochaine lecture parmi les BD de la communauté Trame.
+          </p>
+        </div>
+        <nav aria-label="Explorer le catalogue" className="flex shrink-0 gap-1 rounded-xl border bg-card p-1 sm:w-fit">
+          {tabs.map(({ label, icon: Icon, vue: tabView }) => (
             <Link
-              key={tab.label} to="/decouvrir" search={{ vue: tab.vue }} activeOptions={{ exact: true }}
+              key={label}
+              to="/decouvrir"
+              search={{ vue: tabView }}
+              activeOptions={{ exact: true }}
               className={cn(
-                "-mb-px inline-flex min-h-13 items-center border-b-2 text-sm font-semibold hover:text-foreground sm:text-base",
-                vue === tab.vue ? "border-brand" : "border-transparent text-muted-foreground",
+                "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold sm:px-5",
+                vue === tabView ? "bg-brand text-brand-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              {tab.label}
+              <Icon className="size-[17px] shrink-0" aria-hidden="true" />
+              {label}
             </Link>
           ))}
         </nav>
-        <LayoutToggle label="Affichage du catalogue" value={layout} onChange={setLayout} />
-      </div>
-      {vue === "series" ? <SeriesCatalog layout={layout} /> : <PublicationCatalog layout={layout} />}
+      </header>
+      <DiscoverCatalog series={vue === "series"} layout={layout} onLayoutChange={setLayout} />
     </ComicCollectionPage>
-  );
-}
-
-function PublicationCatalog({ layout }: { layout: CollectionLayout }) {
-  const { results, status, loadMore } = usePaginatedQuery(api.comicPublications.list, {}, { initialNumItems: 12 });
-  if (status === "LoadingFirstPage") return <ComicLoading label="Chargement des publications…" />;
-  if (!results.length) return <ComicEmpty icon={BookOpen} title="Aucune publication pour le moment" detail="Les BD de la communauté apparaîtront ici." />;
-  return (
-    <>
-      <section aria-label="Publications de la communauté" className={layout === "list" ? "divide-y" : comicGrid}>
-        {results.map((item) => <PublicationCard key={item._id} publication={item} layout={layout} />)}
-      </section>
-      <ComicLoadMore status={status} onMore={() => loadMore(12)} />
-    </>
-  );
-}
-
-function SeriesCatalog({ layout }: { layout: CollectionLayout }) {
-  const { results, status, loadMore } = usePaginatedQuery(api.comicSeries.list, {}, { initialNumItems: 12 });
-  if (status === "LoadingFirstPage") return <ComicLoading label="Chargement des séries…" />;
-  if (!results.length) return <ComicEmpty icon={Layers3} title="Aucune série pour le moment" detail="Les séries apparaissent dès la publication de leur premier chapitre." />;
-  return (
-    <>
-      <section aria-label="Séries de la communauté" className={layout === "list" ? "divide-y" : seriesGrid}>
-        {results.map((item) => <SeriesCard key={item._id} series={item} layout={layout} />)}
-      </section>
-      <ComicLoadMore status={status} onMore={() => loadMore(12)} />
-    </>
   );
 }
