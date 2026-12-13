@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import { ConvexProviderWithAuth } from "convex/react";
 import { getFunctionName } from "convex/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   RouterContextProvider,
   createMemoryHistory,
@@ -9,7 +10,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
-import { act, cleanup, fireEvent, render, within } from "@testing-library/react/pure";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
 
@@ -45,6 +46,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
   const fetchImage = spyOn(agentFiles, "fetchImage").mockImplementation(async (draftKey, file) =>
     new Blob([draftKey, file], { type: "image/jpeg" }),
   );
+  const queryClient = new QueryClient();
   try {
     const root = createRootRoute();
     const routeTree = root.addChildren(
@@ -99,7 +101,11 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       createElement(
         RouterContextProvider,
         { router },
-        createElement(ConvexProviderWithAuth, { client, useAuth }, createElement(AgentPanel, { editor })),
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(ConvexProviderWithAuth, { client, useAuth }, createElement(AgentPanel, { editor })),
+        ),
       );
     const { getByRole, queryByRole, getByText, rerender } = render(renderPanel());
     const message = { name: "Message à l’agent" };
@@ -208,7 +214,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const gallery = within(within(reply).getByRole("list", illustrations));
     const first = gallery.getByRole("button", { name: "Agrandir « Illustration 1 »" });
     const second = { name: "Agrandir « Illustration 2 »" };
-    expect(first.querySelector("img")?.src).toStartWith("blob:");
+    await waitFor(() => expect(first.querySelector("img")?.src).toStartWith("blob:"));
     expect(gallery.queryByRole("button", second)).toBeNull();
     expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("2");
     expect(getByRole("button", { name: "Références (personnages et style)" })).toBeTruthy();
@@ -220,7 +226,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(field.value).toBe(draft);
     expect(sendButton().disabled).toBe(false);
     expect(gallery.getByRole("button", { name: "Agrandir « Illustration 1 »" })).toBe(first);
-    expect(gallery.getByRole("button", second).querySelector("img")?.src).toStartWith("blob:");
+    await waitFor(() => expect(gallery.getByRole("button", second).querySelector("img")?.src).toStartWith("blob:"));
 
     await act(async () => {
       updateConversation(false, [
@@ -244,11 +250,12 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(queryByRole("textbox", message)).toBeNull();
     for (const title of ["Page 1", "Image jointe 2"]) {
       const attachment = within(userMessage).getByRole("button", { name: `Agrandir « ${title} »` });
-      expect(attachment.querySelector("img")?.src).toStartWith("blob:");
+      await waitFor(() => expect(attachment.querySelector("img")?.src).toStartWith("blob:"));
     }
     expect(fetchImage).toHaveBeenCalledTimes(4);
   } finally {
     cleanup();
+    queryClient.clear();
     fetchImage.mockRestore();
     dom.window.close();
     Object.assign(globalThis, previous);

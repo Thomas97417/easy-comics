@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ImageIcon } from "lucide-react";
 import { useObjectUrl } from "@/hooks/use-object-url";
 import { fetchImage, type FileId } from "@/lib/comic/agent/files";
@@ -32,20 +32,15 @@ export function Thumbnail({
 }
 
 export function useSavedImage(draftKey: string, file: FileId, enabled = true) {
-  const [result, setResult] = useState<{ draftKey: string; file: FileId; blob: Blob | null }>();
-  useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void fetchImage(draftKey, file, controller.signal)
-      .catch(() => null)
-      .then((blob) => {
-        if (!controller.signal.aborted) setResult({ draftKey, file, blob });
-      });
-    return () => controller.abort();
-  }, [draftKey, file, enabled]);
-
-  const blob = result?.draftKey === draftKey && result.file === file ? result.blob : undefined;
-  return { url: useObjectUrl(blob ?? undefined), unavailable: blob === null };
+  const { data, isError } = useQuery({
+    queryKey: ["agent-image", draftKey, file],
+    queryFn: ({ signal }) => fetchImage(draftKey, file, signal),
+    enabled,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+  return { url: useObjectUrl(data), unavailable: isError };
 }
 
 export function SavedImage({
