@@ -10,6 +10,8 @@ import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { canMoveLocation } from "@/lib/comic/layer-stack";
 import type { LayerGroup } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
+import type { LayerChange } from "./agent/proposal-layers";
+import { LayerLabel } from "./layer-label";
 import { SortableRow } from "./sortable-list";
 import { IconButton, MoveMenuItems, StudioMenu } from "./studio-controls";
 
@@ -20,6 +22,8 @@ type Props = {
   count: number;
   ancestors: LayerGroup[];
   indent: number;
+  readOnly: boolean;
+  change?: LayerChange;
   dropInside: boolean;
   expanded: boolean;
   onToggle: () => void;
@@ -33,13 +37,15 @@ export function LayerGroupRow({
   count,
   ancestors,
   indent,
+  readOnly,
+  change,
   dropInside,
   expanded,
   onToggle,
   onSelect,
 }: Props) {
-  const selected = editor.selectedEntryIds.has(group.id);
-  const movable = canMoveLocation({ entry: group, ancestors });
+  const selected = !readOnly && editor.selectedEntryIds.has(group.id);
+  const movable = !readOnly && canMoveLocation({ entry: group, ancestors });
   const FolderIcon = expanded ? FolderOpen : Folder;
 
   return (
@@ -50,6 +56,7 @@ export function LayerGroupRow({
       indent={indent}
       className={cn(
         "gap-x-px rounded-lg bg-muted/50 pr-1.5",
+        change && "bg-brand/5 ring-1 ring-brand/40 ring-inset",
         selected && "bg-accent/60",
         dropInside && "bg-accent ring-1 ring-inset ring-primary",
       )}
@@ -66,18 +73,17 @@ export function LayerGroupRow({
       <button
         type="button"
         aria-pressed={selected}
+        disabled={readOnly}
         onClick={onSelect}
         className={cn(
-          "flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-1 text-left text-xs font-semibold focus-visible:outline-2 focus-visible:outline-ring",
+          "flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-1 text-left text-xs font-semibold focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none",
           selected && "text-primary",
         )}
       >
         <FolderIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
-        <span className="truncate" title={group.name}>
-          {group.name}
-        </span>
+        <LayerLabel name={group.name} change={change} group />
       </button>
-      <DropdownMenu>
+      <DropdownMenu key={readOnly ? "preview" : "edit"} disabled={readOnly}>
         <DropdownMenuTrigger
           render={
             <IconButton label={`Actions · ${group.name}`} className="size-5">

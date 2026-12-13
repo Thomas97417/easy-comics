@@ -6,21 +6,22 @@ import { ConvexProviderWithAuth } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
-import { newPage } from "@/lib/comic/model";
+import { newPage, newPanel } from "@/lib/comic/model";
 
 function readyConversation(id, page, name, createdAt) {
   const conversationKey = crypto.randomUUID();
   const added = { id: "suite", name, width: 900, height: 1200 };
+  const layerId = page.layers[0].id;
   const commands = [
-    { tool: "addText", pageId: page.id, id: "texte", text: name, bounds: { x: 10, y: 10, width: 300, height: 100 } },
+    { tool: "updateLayer", pageId: page.id, id: layerId, patch: { fill: "#582535" } },
     { tool: "createPage", pageId: added.id, name, width: added.width, height: added.height },
   ];
   return {
     summary: { title: `Fil ${name}`, conversationKey, working: false,
-      proposal: { id, pageIds: [page.id], newPages: [added], createdAt } },
+      proposal: { id, pageIds: [page.id], newPages: [added], modifiedLayers: { pageId: page.id, ids: [layerId] }, createdAt } },
     turn: {
       _id: id, requestId: id, status: "ready", settings: defaultOptions, text: `Préparer ${name}`,
-      scope: { active: page.id, selection: [] }, outputs: [], attachments: [], spent: 0, costKnown: true,
+      scope: { active: page.id, selection: [layerId] }, outputs: [], attachments: [], spent: 0, costKnown: true,
       plan: JSON.stringify({ message: `Proposition ${name}`, commands }),
     },
   };
@@ -89,6 +90,8 @@ test("l’atelier affiche les propositions des fils jamais ouverts et prévisual
   const requests = spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(null));
   const first = newPage("Ouverture");
   const second = newPage("Interlude");
+  first.layers = [{ ...newPanel(first), name: "Case d’ouverture" }];
+  second.layers = [{ ...newPanel(second), name: "Case d’interlude" }];
   const initialDraft = { comic: { title: "Un voyage", pages: [first, second] }, draftKey: crypto.randomUUID() };
   const opening = readyConversation("first", first, "La suite", 1);
   const ending = readyConversation("second", second, "L’épilogue", 2);
@@ -111,6 +114,8 @@ test("l’atelier affiche les propositions des fils jamais ouverts et prévisual
     expect(pages.getByRole("button", { name: /Interlude.*À valider/ })).toBeTruthy();
     expect(pages.getByRole("button", { name: "La suite Nouvelle page" })).toBeTruthy();
     expect(pages.getByRole("button", { name: "L’épilogue Nouvelle page" })).toBeTruthy();
+    const layers = within(ui.getByRole("list", { name: "Calques" }));
+    expect(layers.getByRole("button", { name: "Case d’ouverture Modifications À valider" }).disabled).toBe(false);
     expect([...agent.histories]).toEqual([]);
     expect(canvas.queryByRole("group", { name: "Aperçu de la proposition" })).toBeNull();
 

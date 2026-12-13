@@ -18,6 +18,12 @@ type Props = {
 };
 
 export function SidebarSection({ title, titleId, addLabel, addItems, addDisabled, children }: Props) {
+  const addButton = (
+    <IconButton label={addLabel} disabled={addDisabled} className="size-7 border border-border text-foreground">
+      <Plus aria-hidden="true" className="size-3.5" />
+    </IconButton>
+  );
+
   return (
     <Collapsible
       defaultOpen
@@ -35,16 +41,12 @@ export function SidebarSection({ title, titleId, addLabel, addItems, addDisabled
             {title}
           </CollapsibleTrigger>
         </h2>
-        <DropdownMenu disabled={addDisabled}>
-          <DropdownMenuTrigger
-            render={
-              <IconButton label={addLabel} className="size-7 border border-border text-foreground">
-                <Plus aria-hidden="true" className="size-3.5" />
-              </IconButton>
-            }
-          />
-          <StudioMenu align="end">{addItems}</StudioMenu>
-        </DropdownMenu>
+        {addDisabled ? addButton : (
+          <DropdownMenu>
+            <DropdownMenuTrigger render={addButton} />
+            <StudioMenu align="end">{addItems}</StudioMenu>
+          </DropdownMenu>
+        )}
       </div>
       {/* Let the native scrollbar use the section's end padding. */}
       <CollapsibleContent

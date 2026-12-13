@@ -5,7 +5,7 @@ import { mutation, query } from "../_generated/server";
 import { authComponent } from "../auth";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
-import { contextSchema, defaultOptions, optionsSchema, planSchema } from "../../agent/commands";
+import { contextSchema, defaultOptions, isImageCommand, optionsSchema, planSchema } from "../../agent/commands";
 import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
 import { card, conversationArgs, settings } from "./tables";
 
@@ -32,7 +32,7 @@ export const recentCompletions = query({
   },
 });
 
-function proposalPages(turn: Doc<"agentTurns">) {
+function summarizeProposal(turn: Doc<"agentTurns">) {
   if (turn.status !== "ready" || !turn.plan) return;
   try {
     const { commands } = planSchema.parse(JSON.parse(turn.plan));
@@ -44,7 +44,21 @@ function proposalPages(turn: Doc<"agentTurns">) {
       pageIds.delete(id);
       return [{ id, name, width, height }];
     });
-    return { id: turn._id, pageIds: [...pageIds], newPages, createdAt: turn._creationTime };
+    const { active, layers } = contextSchema.parse(JSON.parse(turn.context));
+    const originalIds = new Set(layers.map(({ id }) => id));
+    const modifiedIds = new Set(commands.flatMap((command) => {
+      if (command.pageId !== active) return [];
+      if (command.tool === "groupLayers") return command.ids;
+      if (command.tool === "updateLayer" || isImageCommand(command)) return [command.id];
+      return [];
+    }).filter((id) => originalIds.has(id)));
+    return {
+      id: turn._id,
+      pageIds: [...pageIds],
+      newPages,
+      modifiedLayers: modifiedIds.size ? { pageId: active, ids: [...modifiedIds] } : undefined,
+      createdAt: turn._creationTime,
+    };
   } catch {
     // An unreadable historical plan should not prevent listing the other conversations.
     return undefined;
@@ -64,7 +78,7 @@ export const conversations = query({
         title: thread?.title ?? `Conversation ${index + 1}`,
         working: thread?.working ?? (turn?.status === "planning" || turn?.status === "drawing"),
         completion: thread?.completion,
-        proposal: turn ? proposalPages(turn) : undefined,
+        proposal: turn ? summarizeProposal(turn) : undefined,
       };
     }));
   },

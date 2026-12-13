@@ -59,11 +59,11 @@ export function ConversationPicker({
   }
 
   return (
-    <div className="flex shrink-0 items-center gap-1 border-b bg-card py-1 pe-3 ps-2 sm:pe-4 sm:ps-3">
+    <div className="flex shrink-0 items-start gap-1 border-b bg-card py-1 pe-3 ps-2 sm:pe-4 sm:ps-3">
       <div
         role="group"
         aria-label="Conversations de l’atelier"
-        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain p-1 [scrollbar-width:thin]"
+        className="studio-scroll-area flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain p-1 [scrollbar-gutter:auto]"
       >
         {conversations.map(({ conversationKey, title, working, completion }) => {
           const current = conversationKey === selected;
@@ -88,7 +88,7 @@ export function ConversationPicker({
       </div>
       <IconButton
         label="Nouvelle conversation"
-        className="size-8 shrink-0"
+        className="mt-0.5 size-8 shrink-0"
         aria-busy={creating}
         disabled={creating}
         onClick={() => void addConversation()}

@@ -1,6 +1,8 @@
 import { ImagePlus, X } from "lucide-react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import type { ComicPage } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
+import type { LayerChange } from "./agent/proposal-layers";
 import type { PendingPages, ProposalReview } from "./agent/types";
 import { LayerListSection } from "./layer-list-section";
 import { PagesPanel } from "./pages-panel";
@@ -12,7 +14,8 @@ type Props = {
   layerPanel: LayerPanel;
   review?: ProposalReview;
   pendingPages: PendingPages;
-  pageId: string;
+  page: ComicPage;
+  layerChanges: ReadonlyMap<string, LayerChange>;
   open: boolean;
   onClose: () => void;
   onSelectionChange: (keepOpen: boolean) => void;
@@ -20,7 +23,9 @@ type Props = {
   onImport: () => void;
 };
 
-export function LayersPanel({ editor, layerPanel, review, pendingPages, pageId, open, onClose, onSelectionChange, onSelectPage, onImport }: Props) {
+export function LayersPanel({
+  editor, layerPanel, review, pendingPages, page, layerChanges, open, onClose, onSelectionChange, onSelectPage, onImport,
+}: Props) {
   const readOnly = !!review?.visible;
   return (
     <aside
@@ -42,21 +47,22 @@ export function LayersPanel({ editor, layerPanel, review, pendingPages, pageId, 
           editor={editor}
           review={review}
           pendingPages={pendingPages}
-          pageId={pageId}
+          pageId={page.id}
           onClose={onClose}
           onSelect={(id) => {
             onClose();
             onSelectPage(id);
           }}
         />
-        <div className="contents" inert={readOnly}>
-          <LayerListSection
-            editor={editor}
-            layerPanel={layerPanel}
-            onImport={onImport}
-            onSelectionChange={onSelectionChange}
-          />
-        </div>
+        <LayerListSection
+          editor={editor}
+          page={page}
+          changes={layerChanges}
+          readOnly={readOnly}
+          layerPanel={layerPanel}
+          onImport={onImport}
+          onSelectionChange={onSelectionChange}
+        />
       </div>
       <div className="shrink-0 border-t px-3.5 py-[clamp(0.5rem,1.75svh,0.875rem)]">
         <button

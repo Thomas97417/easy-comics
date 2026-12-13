@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { listPendingPages, pendingProposals } from "./agent/pending-pages";
+import { proposalLayerChanges } from "./agent/proposal-layers";
 import type { PendingPages, PendingProposal, ProposalReview, RegisterReview, Turn } from "./agent/types";
 import type { useAgentConversations } from "./agent/use-agent-conversations";
 
@@ -32,6 +33,10 @@ export function useStudioReview(editor: ComicEditor, agent?: AgentConversations)
       showing.pages[0] ?? editor.page
     : editor.page;
   const realPage = pages.some(({ id }) => id === page.id);
+  const layerChanges = useMemo(
+    () => proposalLayerChanges(page, editor.comic, review, pending),
+    [page, editor.comic, review, pending],
+  );
 
   // Keep the corresponding original selected for comparison as soon as the preview is hidden.
   useLayoutEffect(() => {
@@ -77,5 +82,5 @@ export function useStudioReview(editor: ComicEditor, agent?: AgentConversations)
     openPending(target);
   } : review?.show;
 
-  return { review, showing, page, pendingPages, showReview, selectPage, register };
+  return { review, showing, page, pendingPages, layerChanges, showReview, selectPage, register };
 }

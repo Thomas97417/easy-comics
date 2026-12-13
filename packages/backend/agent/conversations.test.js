@@ -69,14 +69,20 @@ test("une ancienne confirmation de lecture préserve le résultat d’une nouvel
   await alice.mutation(agent.studio.createConversation, conversation);
   const list = async () => (await alice.query(agent.studio.conversations, { draftKey }))[1];
   const page = { id: "suite", name: "La suite", width: 900, height: 1200 };
+  const bounds = { x: 0, y: 0, width: 200, height: 300 };
+  const target = { id: "image-p1", kind: "panel", name: "Quai", locked: false, bounds };
   provider({ message: "Voici le découpage.", commands: [
     { tool: "createPage", pageId: page.id, name: page.name, width: page.width, height: page.height },
     ...["p1", page.id].map((pageId) => ({
       tool: "generateImage", pageId, id: `image-${pageId}`, prompt: "Un quai",
-      bounds: { x: 0, y: 0, width: 200, height: 300 },
+      bounds,
     })),
   ] });
-  const id = await alice.mutation(agent.turns.send, { ...sendArgs, ...conversation });
+  const id = await alice.mutation(agent.turns.send, {
+    ...sendArgs,
+    ...conversation,
+    context: JSON.stringify({ ...JSON.parse(sendArgs.context), layers: [target], selection: [target.id] }),
+  });
   await queued.shift()();
   const approval = (await list()).completion;
   expect(approval).toMatchObject({ status: "approval", unread: true });
@@ -90,7 +96,7 @@ test("une ancienne confirmation de lecture préserve le résultat d’une nouvel
   expect(ready).toMatchObject({ status: "ready", unread: true });
   expect(ready.id).not.toBe(approval.id);
   const proposal = (await list()).proposal;
-  expect(proposal).toMatchObject({ id, pageIds: ["p1"], newPages: [page] });
+  expect(proposal).toMatchObject({ id, pageIds: ["p1"], newPages: [page], modifiedLayers: { pageId: "p1", ids: [target.id] } });
   expect((await bob.query(agent.studio.conversations, { draftKey })).every(({ proposal }) => !proposal)).toBe(true);
   await alice.mutation(agent.studio.markCompletionRead, { ...conversation, completionId: approval.id });
   await bob.mutation(agent.studio.markCompletionRead, { ...conversation, completionId: ready.id });

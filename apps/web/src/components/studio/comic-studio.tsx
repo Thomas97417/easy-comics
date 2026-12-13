@@ -99,7 +99,8 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
           onClose={closePanel}
           review={preview.review}
           pendingPages={preview.pendingPages}
-          pageId={preview.page.id}
+          page={preview.page}
+          layerChanges={preview.layerChanges}
           onSelectPage={preview.selectPage}
           onSelectionChange={(keepOpen) => {
             setTool("select");
