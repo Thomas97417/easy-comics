@@ -1,48 +1,49 @@
-import { Link } from "@tanstack/react-router";
-import { BookOpen, PencilLine } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { ArrowDown, PencilLine } from "lucide-react";
 import { comicWidth } from "@/components/comics/comic-layout";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { LandingFeatures } from "./landing-features";
 import { ReadingPicks } from "./reading-picks";
 import "./landing.css";
 
-const heroButton = cn(buttonVariants(), "ink-button h-12 gap-2 px-4 text-sm max-[355px]:px-2.5 max-[355px]:text-[13px] lg:h-[3.25rem] lg:gap-2.5 lg:px-6 lg:text-base");
+const heroButton = "h-12 gap-2 rounded-md px-4 text-sm font-semibold max-[360px]:px-3 max-[360px]:text-[13px] lg:h-[3.25rem] lg:gap-2.5 lg:px-6 lg:text-[15px]";
 
 export function LandingPage() {
+  const navigate = useNavigate();
+
   return (
     <main>
-      <section className="landing-hero" aria-labelledby="landing-title">
-        <div className={cn(comicWidth, "relative")}>
+      <section className="landing-hero print-panel" aria-labelledby="landing-title">
+        <div className={comicWidth}>
           <div className="hero-copy">
-            <h1 id="landing-title" className="hero-title comic-type">
+            <p className="hero-kicker">BD <span>/</span> Manga <span>/</span> Comics</p>
+            <h1 id="landing-title" className="hero-title comic-type print-title">
               Créez vos BD,<br />
-              <span className="comic-outline">partagez-les&nbsp;!</span>
-              <svg aria-hidden="true" viewBox="0 0 46 56" fill="currentColor">
-                <path d="M1 22 17 0l8 6L1 22Zm6 8 35-12 3 10-38 2Zm0 8 29 7-5 10L7 38Z" />
-              </svg>
+              case par case<span className="text-brand">.</span>
             </h1>
-            <p className="mt-5 max-w-[28em] text-[0.975rem] leading-[1.55] font-medium sm:text-[1.0625rem] xl:text-lg">
-              Transformez vos images en BD dans l’atelier en ligne. Ajoutez vos bulles, publiez vos histoires et découvrez celles de la communauté.
+            <p className="hero-description">
+              Importez vos dessins, ajoutez des bulles et exportez vos planches en PDF, même sans compte.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3 sm:mt-7 sm:gap-4">
-              <Link to="/atelier" className={cn(heroButton, "bg-(--site-red) text-white [a]:hover:bg-[#c21f1d]")}>
-                <PencilLine aria-hidden="true" className="size-[1.2em]" strokeWidth={2.5} />
+            <div className="mt-6 flex flex-wrap gap-3 lg:mt-8 lg:gap-4">
+              <Button
+                type="button" variant="brand" className={heroButton}
+                onClick={() => void navigate({ to: "/atelier", search: { brouillon: crypto.randomUUID() } })}
+              >
+                <PencilLine aria-hidden="true" className="size-[1.2em]" />
                 Créer ma BD
-              </Link>
-              <Link to="/decouvrir" className={cn(heroButton, "bg-white text-(--site-ink) [a]:hover:bg-[#fff8e6]")}>
-                <BookOpen aria-hidden="true" className="size-[1.2em]" strokeWidth={2.5} />
-                Lire des BD
-              </Link>
+              </Button>
+              <a href="#fonctionnalites" className={cn(buttonVariants({ variant: "outline" }), heroButton, "border-foreground dark:border-foreground")}>
+                Voir les outils
+                <ArrowDown aria-hidden="true" className="size-[1.2em]" />
+              </a>
             </div>
           </div>
         </div>
-        <div className="hero-art">
-          <img src="/comic/hero.webp" alt="" width={1536} height={1024} fetchPriority="high" />
-        </div>
+        <div className="hero-art" aria-hidden="true" />
       </section>
-      <ReadingPicks />
       <LandingFeatures />
+      <ReadingPicks />
     </main>
   );
 }

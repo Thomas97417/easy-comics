@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import "@fontsource-variable/inter";
 import "@fontsource/barlow-condensed/latin-900-italic.css";
 import "@/lib/comic/fonts.css";
+import "../index.css";
 
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import {
@@ -24,7 +25,6 @@ import Header from "../components/header";
 import SiteFooter from "../components/site-footer";
 import ErrorBoundary from "../components/error-boundary";
 import NotFound from "../components/not-found";
-import appCss from "../index.css?url";
 import { ThemeProvider } from "@/components/theme-provider";
 
 const getAuth = createServerFn({ method: "GET" }).handler(async () => {
@@ -53,15 +53,10 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
         content: "width=device-width, initial-scale=1",
       },
       {
-        title: "Easy Comics",
+        title: "Trame",
       },
     ],
-    links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
-    ],
+    links: [{ rel: "icon", type: "image/svg+xml", href: "/trame.svg" }],
   }),
 
   shellComponent: RootDocument,
@@ -94,15 +89,14 @@ function RootDocument({ children }: { children: ReactNode }) {
   const { isSettings, convexQueryClient, token } = useRouteContext({ from: Route.id });
 
   return (
-    <html lang="fr" suppressHydrationWarning>
+    <html lang="fr" className="dark" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
       <body className={isStudio ? "studio-theme" : "site-theme"}>
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
-          forcedTheme={isStudio ? "light" : undefined}
+          defaultTheme="dark"
           disableTransitionOnChange
           storageKey="vite-ui-theme"
         >
@@ -116,7 +110,7 @@ function RootDocument({ children }: { children: ReactNode }) {
             )}
           </ConvexBetterAuthProvider>
           <Toaster richColors />
-          {isSettings && <TanStackRouterDevtools position="bottom-left" />}
+          {import.meta.env.DEV && isSettings && <TanStackRouterDevtools position="bottom-left" />}
           <Scripts />
         </ThemeProvider>
       </body>

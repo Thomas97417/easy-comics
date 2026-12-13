@@ -17,8 +17,13 @@ const storeName = "drafts";
 export const currentDraftKey = "current";
 let connection: Promise<IDBDatabase> | undefined;
 
+export function draftStorageKey(draftKey: string) {
+  return `draft:${draftKey}`;
+}
+
 function database() {
   connection ??= new Promise<IDBDatabase>((resolve, reject) => {
+    // Garder le nom d’origine pour retrouver les brouillons créés avant le passage à Trame.
     const request = indexedDB.open("easy-comics", 1);
     request.onupgradeneeded = () => request.result.createObjectStore(storeName);
     request.onerror = () => reject(request.error);

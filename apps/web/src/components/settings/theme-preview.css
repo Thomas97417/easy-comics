@@ -1,69 +1,47 @@
 .settings-theme-option {
-  border: 1.5px solid var(--input);
+  border: 1px solid var(--input);
   background-color: var(--background);
 }
 
-.settings-theme-option:hover {
+.settings-theme-option:hover,
+.settings-theme-option[data-selected="true"] {
   border-color: var(--primary);
 }
 
 .settings-theme-option[data-selected="true"] {
-  border-color: var(--primary);
-  background-color: var(--muted);
-  box-shadow: 2px 2px 0 var(--primary);
+  outline: 1px solid var(--primary);
 }
 
 .settings-theme-preview {
-  --preview-background: #fffcf4;
-  --preview-paper: #fff7e6;
-  --preview-ink: var(--site-ink);
-  --preview-panel: var(--site-yellow);
-  --preview-dots: var(--site-red);
-
+  --preview-paper: #fff;
+  --preview-ink: #141413;
   position: relative;
-  isolation: isolate;
   aspect-ratio: 1.65;
-  background: var(--preview-background);
+  background: #f4f4f2;
 }
 
 .settings-theme-preview[data-preview-theme="dark"] {
-  --preview-background: #1d1c21;
-  --preview-paper: #463158;
-  --preview-ink: #fffcf4;
-  --preview-panel: var(--site-yellow);
-  --preview-dots: #f8bd46;
+  --preview-paper: #1d1d1c;
+  --preview-ink: #faf9f7;
+  background: #121211;
 }
 
 .settings-theme-preview[data-preview-theme="system"] {
-  --preview-background: linear-gradient(128deg, #fffcf4 51%, #1d1c21 51%);
-}
-
-.settings-theme-preview::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background-image: radial-gradient(circle, var(--preview-dots) 1px, transparent 1.25px);
-  background-size: 6px 6px;
-  opacity: 0.7;
-  mask-image: radial-gradient(ellipse 75% 100% at 0% 100%, #000, transparent);
-  content: "";
+  background: linear-gradient(125deg, #f4f4f2 50%, #121211 50%);
 }
 
 .settings-preview-sheet {
-  width: 52%;
+  width: 65%;
   aspect-ratio: 1.6;
-  rotate: -7deg;
-  border: 1.5px solid var(--preview-ink);
-  padding: clamp(2px, 0.8vw, 8px);
-  background-color: var(--preview-paper);
-  box-shadow: 2px 2px 0 var(--preview-ink);
+  padding: clamp(4px, 0.8vw, 10px);
+  background: var(--preview-paper);
+  box-shadow: 0 1px 5px #0001;
 }
 
 .settings-preview-sheet span {
-  border: 1px solid var(--preview-ink);
-  background-color: var(--preview-panel);
+  background: var(--preview-ink);
 }
 
 .settings-preview-sheet span:last-child {
-  background-color: #f3b77b;
+  background: var(--brand);
 }

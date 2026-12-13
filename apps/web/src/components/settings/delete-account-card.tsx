@@ -40,7 +40,7 @@ export default function DeleteAccountCard() {
 
   return (
     <SettingsPanel className="settings-danger">
-      <SettingsRow title="Supprimer le compte" description="Fermez définitivement votre compte Easy Comics.">
+      <SettingsRow title="Supprimer le compte" description="Fermez définitivement votre compte Trame.">
         <AlertDialog>
           <AlertDialogTrigger render={<Button type="button" variant="destructive" className={settingsAction} />}>
             <Trash2 aria-hidden="true" className="size-4" />
@@ -53,7 +53,7 @@ export default function DeleteAccountCard() {
               </AlertDialogMedia>
               <AlertDialogTitle>Supprimer votre compte ?</AlertDialogTitle>
               <AlertDialogDescription>
-                La suppression de votre compte Easy Comics est définitive.
+                La suppression de votre compte Trame est définitive.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

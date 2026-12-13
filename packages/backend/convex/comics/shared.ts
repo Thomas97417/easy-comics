@@ -10,7 +10,7 @@ export async function requireComicUser(ctx: QueryCtx) {
 }
 
 export function authorName(name: string) {
-  return name.trim().slice(0, 120) || "Membre Easy Comics";
+  return name.trim().slice(0, 120) || "Membre Trame";
 }
 
 export async function ensureCreator(ctx: MutationCtx, userId: string, userName: string) {
@@ -43,7 +43,7 @@ export async function publicationCard(ctx: QueryCtx, publication: Doc<"publicati
     genre: publication.genre,
     description: publication.description,
     publishedAt: publication._creationTime,
-    creator: { _id: publication.creatorId, name: creator?.name ?? "Membre Easy Comics" },
+    creator: { _id: publication.creatorId, name: creator?.name ?? "Membre Trame" },
     series: series ? { _id: series._id, title: series.title, chapter: publication.chapter } : null,
     cover,
     pageCount: publication.pages.length,

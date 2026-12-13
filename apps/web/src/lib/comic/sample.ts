@@ -1,5 +1,5 @@
 import { layerBase } from "./model";
-import type { Comic, Geometry, ImageLayer, TextLayer, TextOptions } from "./model";
+import type { BubbleLayer, Comic, Geometry, ImageLayer, TextLayer, TextOptions } from "./model";
 
 type Bounds = Omit<Geometry, "rotation">;
 
@@ -30,7 +30,20 @@ function text(
   };
 }
 
-export const sampleLayerId = "le-messager";
+const sampleDialogue: BubbleLayer = {
+  ...text(
+    "dialogue",
+    "Dialogue",
+    "Tu l’as entendu ?",
+    { x: 532, y: 636, width: 306, height: 103 },
+    { color: "#191820", font: "body", fontSize: 27 },
+  ),
+  kind: "bubble",
+  align: "center",
+  fill: "#fffbf2",
+  border: 4,
+};
+export const sampleLayerId = sampleDialogue.id;
 
 export const sampleComic: Comic = {
   title: "La Cité d’Apex",
@@ -43,7 +56,7 @@ export const sampleComic: Comic = {
       background: "#fff4df",
       layers: [
         image("la-ville-basse", "La ville basse", { x: 43, y: 223, width: 914, height: 373 }),
-        image(sampleLayerId, "Le messager", { x: 43, y: 614, width: 438, height: 426 }),
+        image("le-messager", "Le messager", { x: 43, y: 614, width: 438, height: 426 }),
         image("la-sentinelle", "La sentinelle", { x: 499, y: 614, width: 458, height: 426 }),
         image("le-signal", "Le signal", { x: 43, y: 1058, width: 914, height: 299 }),
         text(
@@ -70,24 +83,7 @@ export const sampleComic: Comic = {
           },
           { color: "#191820", font: "display", fontSize: 140 },
         ),
-        {
-          ...text(
-            "dialogue",
-            "Dialogue",
-            "Tu l’as entendu ?",
-            {
-              x: 532,
-              y: 636,
-              width: 306,
-              height: 103,
-            },
-            { color: "#191820", font: "body", fontSize: 27 },
-          ),
-          kind: "bubble",
-          align: "center",
-          fill: "#fffbf2",
-          border: 4,
-        },
+        sampleDialogue,
         {
           ...text(
             "place",

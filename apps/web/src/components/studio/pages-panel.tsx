@@ -96,7 +96,7 @@ function PageRow({
           <ComicSurface
             page={page}
             previewWidth={92}
-            className="max-h-full max-w-full border border-foreground/10 shadow-[0_1px_3px_#1c133c20]"
+            className="max-h-full max-w-full border border-foreground/10 shadow-xs"
           />
         </span>
         <span className="min-w-0">

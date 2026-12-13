@@ -4,11 +4,11 @@ import { LandingPage } from "@/components/landing/landing-page";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Easy Comics — Créez, publiez et lisez des BD" },
+      { title: "Trame — Atelier de création de BD, mangas et comics" },
       {
         name: "description",
         content:
-          "Transformez vos images en bande dessinée dans l’atelier en ligne. Publiez vos planches, découvrez les dernières BD et suivez les séries de la communauté.",
+          "Importez vos dessins, composez vos planches et ajoutez vos bulles dans l’atelier de Trame. Exportez votre BD ou partagez-la avec la communauté.",
       },
     ],
   }),

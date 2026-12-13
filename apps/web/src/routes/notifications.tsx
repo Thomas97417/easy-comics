@@ -12,7 +12,7 @@ export const Route = createFileRoute("/notifications")({
   beforeLoad: ({ context, location }) => {
     if (!context.isAuthenticated) throw redirect({ to: "/sign-in", search: { retour: location.href } });
   },
-  head: () => ({ meta: [{ title: "Notifications — Easy Comics" }] }),
+  head: () => ({ meta: [{ title: "Notifications — Trame" }] }),
   component: NotificationsPage,
 });
 
@@ -28,9 +28,9 @@ function NotificationsPage() {
       <ComicPageIntro title="Notifications" />
       <div className={cn(comicWidth, "py-7 sm:py-9")}>
         {status === "LoadingFirstPage" ? <ComicLoading label="Chargement des notifications…" /> : results.length ? (
-          <ul className="mx-auto max-w-3xl divide-y overflow-hidden rounded-xl border bg-card">
+          <ul className="max-w-4xl divide-y overflow-hidden rounded-lg border bg-card">
             {results.map((item) => (
-              <li key={item._id} className={cn("flex items-center gap-2 pr-2 sm:gap-4 sm:pr-4", !item.read && "bg-muted/55")}>
+              <li key={item._id} className={cn("flex items-center gap-2 pr-2 sm:gap-4 sm:pr-4", !item.read && "bg-accent/50")}>
                 <Link
                   to="/publications/$publicationId" params={{ publicationId: item.publicationId }}
                   onClick={() => { if (!item.read) markAsRead(item._id); }}

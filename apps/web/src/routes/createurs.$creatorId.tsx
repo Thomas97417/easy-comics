@@ -8,7 +8,7 @@ import { FollowCreator } from "@/components/comics/community-actions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/createurs/$creatorId")({
-  head: () => ({ meta: [{ title: "Profil créateur — Easy Comics" }] }),
+  head: () => ({ meta: [{ title: "Profil créateur — Trame" }] }),
   component: CreatorPage,
 });
 
@@ -20,8 +20,8 @@ function CreatorPage() {
   return (
     <main>
       <ComicPageIntro title={creator.name} actions={<FollowCreator creatorId={creator._id} viewer={creator.viewer} />} />
-      <section aria-labelledby="creator-publications" className={cn(comicWidth, "space-y-5 py-7 sm:py-9")}>
-        <h2 id="creator-publications" className="text-xl font-extrabold">Publications</h2>
+      <section aria-labelledby="creator-publications" className={cn(comicWidth, "space-y-6 py-8 sm:py-12")}>
+        <h2 id="creator-publications" className="comic-type section-title text-3xl sm:text-4xl">Publications</h2>
         <CreatorPublications creatorId={creator._id} />
       </section>
     </main>

@@ -54,7 +54,7 @@ export function StudioToolbar({
       <div
         role="group"
         aria-label="Outils du canevas"
-        className="studio-toolbar flex max-w-full items-center gap-px overflow-x-auto rounded-xl border bg-background p-1.5 sm:gap-0.5"
+        className="studio-toolbar flex max-w-full items-center gap-px overflow-x-auto rounded-lg border bg-background [&_button[aria-pressed=true]]:bg-secondary [&_button[aria-pressed=true]]:text-secondary-foreground p-1.5 sm:gap-0.5"
       >
         <IconButton
           label="Annuler"
