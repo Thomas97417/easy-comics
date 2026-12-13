@@ -11,7 +11,7 @@ export class ProviderError extends Error {}
 async function request(path: string, key: string, body: object) {
   const response = await fetch(root + path, {
     method: "POST",
-    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Title": "Easy Comics" },
+    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Title": "Trame" },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(220_000),
   });

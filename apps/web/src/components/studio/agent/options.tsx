@@ -44,7 +44,7 @@ export function Options({
     );
   }
   return (
-    <div className="flex shrink-0 items-center gap-1 border-b px-3 py-2">
+    <div className="flex shrink-0 items-center gap-1 border-b bg-card px-3 py-2">
       <div className="flex w-22 shrink-0">
         <ChoiceField
           label="Mode d’application"
@@ -57,7 +57,7 @@ export function Options({
       <Button
         type="button"
         variant="ghost"
-        className="ml-auto min-w-0 shrink cursor-pointer rounded-lg px-2 text-muted-foreground"
+        className="ml-auto min-w-0 shrink rounded-md px-2 text-muted-foreground"
         title="Personnages et style"
         onClick={openCards}
       >
@@ -69,9 +69,9 @@ export function Options({
         <DialogTrigger render={<IconButton label="Modèles et réglages" className="shrink-0" />}>
           <SlidersHorizontal aria-hidden="true" />
         </DialogTrigger>
-        <DialogContent className="studio-theme max-h-[85dvh] gap-0 overflow-y-auto rounded-xl p-0 sm:max-w-sm">
+        <DialogContent className="max-h-[85dvh] gap-0 overflow-y-auto rounded-lg p-0 sm:max-w-sm">
           <DialogHeader className="gap-1.5 border-b px-5 pt-4 pr-11 pb-4">
-            <DialogTitle className="text-base font-semibold">Réglages de l’agent</DialogTitle>
+            <DialogTitle className="comic-type section-title text-xl">Réglages de l’agent</DialogTitle>
             <DialogDescription>
               {settings.direct
                 ? "En mode Direct, les résultats s’appliquent si le projet est resté inchangé."

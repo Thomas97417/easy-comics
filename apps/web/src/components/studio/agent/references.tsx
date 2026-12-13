@@ -51,7 +51,7 @@ function RemoveReference({ card, draftKey }: { card: Card; draftKey: string }) {
       >
         <Trash2 aria-hidden="true" />
       </AlertDialogTrigger>
-      <AlertDialogContent className="studio-theme max-w-[calc(100%-2rem)] sm:max-w-sm">
+      <AlertDialogContent className="max-w-[calc(100%-2rem)] rounded-lg sm:max-w-sm">
         <AlertDialogHeader className="place-items-start text-left">
           <AlertDialogTitle>Supprimer cette fiche ?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -95,9 +95,9 @@ export function References({ draftKey, cards, selection, close }: Props) {
         if (!open) close();
       }}
     >
-      <DialogContent className="studio-theme max-h-[85dvh] gap-0 overflow-y-auto rounded-xl p-0 sm:max-w-md">
+      <DialogContent className="max-h-[85dvh] gap-0 overflow-y-auto rounded-lg p-0 sm:max-w-md">
         <DialogHeader className="gap-1.5 border-b px-5 pt-4 pr-11 pb-4">
-          <DialogTitle className="text-base font-semibold">
+          <DialogTitle className="comic-type section-title text-xl">
             {editing === "new" ? "Nouvelle fiche" : editing ? "Modifier la fiche" : "Personnages et style"}
           </DialogTitle>
           <DialogDescription>
@@ -123,13 +123,13 @@ export function References({ draftKey, cards, selection, close }: Props) {
                     <li key={card._id} className="flex items-center gap-1 py-2">
                       <button
                         type="button"
-                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg p-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                        className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                         onClick={() => setEditing(card)}
                       >
                         {card.image ? (
                           <SavedImage draftKey={draftKey} file={card.image} alt="" className="size-10" />
                         ) : (
-                          <span className="grid size-10 shrink-0 place-items-center rounded-lg border bg-muted/55 text-muted-foreground">
+                          <span className="grid size-10 shrink-0 place-items-center rounded-md border bg-muted text-muted-foreground">
                             <Icon aria-hidden="true" className="size-4" />
                           </span>
                         )}
@@ -158,7 +158,8 @@ export function References({ draftKey, cards, selection, close }: Props) {
             <DialogFooter className="flex-row items-center justify-between border-t px-5 py-3 sm:justify-between">
               <span className="text-xs text-muted-foreground tabular-nums">{cards.length} / 8 fiches</span>
               <Button
-                className="cursor-pointer rounded-md"
+                variant="secondary"
+                className="rounded-md font-semibold"
                 disabled={cards.length >= 8}
                 onClick={() => setEditing("new")}
               >

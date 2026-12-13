@@ -41,10 +41,12 @@ export function Storyboard({
   const model = imageModels[turn.settings.imageModel as keyof typeof imageModels];
 
   return (
-    <section className="overflow-hidden rounded-lg border bg-background">
+    <section className="overflow-hidden rounded-md border bg-card">
       <div className="flex items-start justify-between gap-2 px-3 py-2.5">
         <div className="min-w-0 space-y-0.5">
-          <h4 className="text-xs leading-5 font-semibold">{count ? "Découpage" : "Actions sur le projet"}</h4>
+          <h4 className="comic-type section-title text-base">
+            {count ? "Découpage" : "Actions sur le projet"}
+          </h4>
           <p className="text-[11px] leading-4 text-muted-foreground">
             {pageLabel}
             {count > 0 && " · " + pictures}
@@ -89,19 +91,20 @@ export function Storyboard({
         />
       </details>
       {pending && (
-        <div className="space-y-2.5 border-t px-3 py-2.5">
+        <div className="space-y-2.5 border-t bg-muted/40 px-3 pt-2.5 pb-3">
           <div className="space-y-0.5">
             <div className="flex flex-wrap justify-between gap-x-2 text-[11px] leading-4">
               <span className="text-muted-foreground">Estimation</span>
-              <span className="font-semibold tabular-nums">
+              <span className="font-mono font-semibold tabular-nums">
                 {turn.imagePrice !== undefined ? "≈ " + money(turn.imagePrice * count) : "Coût variable"}
               </span>
             </div>
             <p className="text-[11px] leading-4 text-muted-foreground">{model} · hors chat</p>
           </div>
           <Button
+            variant="brand"
             disabled={busy}
-            className="w-full cursor-pointer rounded-md"
+            className="w-full rounded-md font-semibold disabled:shadow-none"
             onClick={() =>
               run(async () => {
                 const edits = Object.entries(changes).map(([index, value]) => ({

@@ -1,5 +1,6 @@
 import { SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { lazy, Suspense, useState, type ComponentProps } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PropertiesPanel } from "../properties-panel";
 import { IconButton } from "../studio-controls";
@@ -36,22 +37,20 @@ export function StudioSidebar({ agent, onMode, open, onClose, canvas, reviewing,
           {([false, true] as const).map((mode) => {
             const Icon = mode ? Sparkles : SlidersHorizontal;
             return (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 key={String(mode)}
                 aria-pressed={agent === mode}
                 onClick={() => {
                   if (mode) setStarted(true);
                   onMode(mode);
                 }}
-                className="relative flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-muted-foreground transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-transparent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:text-foreground aria-pressed:after:bg-primary"
+                className="h-full border-0 border-b-2 border-transparent px-0 text-[13px] font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:ring-0 aria-pressed:border-brand aria-pressed:text-foreground dark:hover:bg-transparent"
               >
-                <Icon
-                  aria-hidden="true"
-                  className={cn("size-3.5 shrink-0", mode === agent && "text-primary")}
-                />
+                <Icon aria-hidden="true" className="size-3.5" />
                 {mode ? "Agent IA" : "Propriétés"}
-              </button>
+              </Button>
             );
           })}
         </div>

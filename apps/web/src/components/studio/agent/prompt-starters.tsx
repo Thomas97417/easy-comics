@@ -22,8 +22,8 @@ type Props = {
 export function PromptStarters({ hasSelection, busy, choose }: Props) {
   return (
     <section className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5">
-      <h2 className="text-sm font-semibold">Nouvelle conversation</h2>
-      <p className="mt-1.5 text-[13px] leading-5 text-muted-foreground">
+      <h2 className="comic-type section-title text-xl">Nouvelle demande</h2>
+      <p className="mt-2 text-[13px] leading-5 text-pretty text-muted-foreground">
         Décrivez une scène ou partez d’un exemple. Pour une retouche, sélectionnez un calque sur le canevas.
       </p>
       <ul className="mt-4 divide-y border-y">
@@ -33,7 +33,7 @@ export function PromptStarters({ hasSelection, busy, choose }: Props) {
               type="button"
               disabled={busy || (needsSelection && !hasSelection)}
               onClick={() => choose(prompt)}
-              className="group flex min-h-10 w-full cursor-pointer items-center gap-2.5 px-1 text-left text-[13px] font-medium hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:text-muted-foreground disabled:opacity-65 disabled:hover:bg-transparent"
+              className="group flex min-h-10 w-full items-center gap-2.5 px-1.5 text-left text-[13px] font-semibold enabled:hover:bg-accent enabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:text-muted-foreground disabled:opacity-65"
             >
               <Icon
                 aria-hidden="true"
@@ -71,7 +71,6 @@ export function PromptMenu({
       <StudioMenu
         align="start"
         side="top"
-        className="studio-theme"
         finalFocus={() => (focusField.current ? (field.current ?? true) : true)}
       >
         {starters.map(({ icon: Icon, label, prompt, needsSelection }) => (

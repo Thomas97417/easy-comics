@@ -26,8 +26,11 @@ export function TurnActivity({ turn, imageCount, busy, connected, run, proposal 
   return (
     <div className="space-y-2.5">
       {working && (
-        <div role="status" className="space-y-2 rounded-lg border bg-muted/45 px-3 py-2.5">
-          <div className="flex items-center gap-2 text-xs font-medium">
+        <div
+          role="status"
+          className="space-y-2 rounded-md border border-l-2 border-l-brand bg-card px-3 py-2.5"
+        >
+          <div className="flex items-center gap-2 text-xs font-semibold">
             <LoaderCircle
               aria-hidden="true"
               className="size-3.5 shrink-0 text-primary motion-safe:animate-spin"
@@ -38,7 +41,7 @@ export function TurnActivity({ turn, imageCount, busy, connected, run, proposal 
             <>
               <progress
                 aria-label="Progression des illustrations"
-                className="block h-1 w-full appearance-none overflow-hidden rounded-full bg-muted accent-primary [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-primary"
+                className="block h-1 w-full appearance-none overflow-hidden rounded-full bg-border accent-brand [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-brand"
                 value={done}
                 max={imageCount}
               />
@@ -50,7 +53,10 @@ export function TurnActivity({ turn, imageCount, busy, connected, run, proposal 
         </div>
       )}
       {error && (
-        <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5">
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/25 border-l-2 border-l-destructive bg-destructive/5 px-3 py-2.5"
+        >
           <div className="flex items-start gap-2">
             <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-destructive" />
             <div className="space-y-1">
@@ -73,7 +79,8 @@ export function TurnActivity({ turn, imageCount, busy, connected, run, proposal 
       )}
       {ready && (
         <Button
-          className="w-full cursor-pointer justify-start rounded-lg px-3"
+          variant="secondary"
+          className="w-full justify-start rounded-md px-3 font-semibold"
           aria-busy={proposal.loading}
           disabled={busy || proposal.loading}
           onClick={proposal.inspect}
@@ -89,7 +96,7 @@ export function TurnActivity({ turn, imageCount, busy, connected, run, proposal 
       {failed && (
         <Button
           variant="outline"
-          className="w-full cursor-pointer justify-start rounded-lg px-3"
+          className="w-full justify-start rounded-md px-3 font-semibold"
           disabled={busy || !connected}
           onClick={() => run(() => resume({ id: turn._id }))}
         >

@@ -91,9 +91,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const message = { name: "Message à l’agent" };
     const connect = { name: "Connecter OpenRouter" };
 
-    expect(getByRole("link", { name: "Se connecter à Easy Comics" }).getAttribute("href")).toContain(
-      "/sign-in",
-    );
+    expect(getByRole("link", { name: "Se connecter à Trame" }).getAttribute("href")).toContain("/sign-in");
     expect(queryByRole("textbox", message)).toBeNull();
 
     isAuthenticated = true;

@@ -97,7 +97,7 @@ export function ReferenceForm({
             Image de référence <span className="font-normal text-muted-foreground">· facultative</span>
           </p>
           {(source || image) && (
-            <div className="flex w-fit items-center gap-2 rounded-lg border bg-muted/45 p-1.5">
+            <div className="flex w-fit items-center gap-2 rounded-md border bg-muted/45 p-1.5">
               {source ? (
                 <Thumbnail source={source} alt="Référence" />
               ) : (
@@ -161,7 +161,8 @@ export function ReferenceForm({
         </Button>
         <Button
           type="submit"
-          className="cursor-pointer rounded-md"
+          variant="secondary"
+          className="rounded-md font-semibold"
           disabled={!name.trim() || busy}
           aria-busy={busy}
         >

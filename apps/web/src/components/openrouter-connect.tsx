@@ -9,10 +9,10 @@ import { Button } from "./ui/button";
 
 export function OpenRouterConnect({
   className,
-  variant,
+  variant = "secondary",
 }: {
   className?: string;
-  variant?: "default" | "outline";
+  variant?: "brand" | "outline" | "secondary";
 }) {
   const begin = useAction(api.agent.oauth.begin);
   const [busy, setBusy] = useState(false);
@@ -37,7 +37,7 @@ export function OpenRouterConnect({
   return (
     <Button
       variant={variant}
-      className={cn("h-9 cursor-pointer rounded-lg", className)}
+      className={cn("h-9 rounded-md font-semibold disabled:shadow-none", className)}
       aria-busy={busy}
       disabled={busy}
       onClick={connect}

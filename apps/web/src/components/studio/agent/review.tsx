@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, ChevronLeft, ChevronRight, CircleAlert, Eye, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ComicPage } from "@/lib/comic/model";
 import { ComicSurface } from "../comic-surface";
@@ -26,17 +26,14 @@ export function Review({
     >
       <header className="shrink-0 border-b bg-background">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Eye aria-hidden="true" className="size-4 shrink-0 text-primary" />
-            <div className="min-w-0">
-              <h2 className="text-[13px] leading-5 font-semibold">Aperçu de la proposition</h2>
-              <p className="truncate text-[11px] leading-4 text-muted-foreground" title={page.name}>
-                {page.name}
-              </p>
-            </div>
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="comic-type section-title text-lg">Aperçu de la proposition</h2>
+            <p className="truncate pl-2.5 text-xs leading-4 text-muted-foreground" title={page.name}>
+              {page.name}
+            </p>
           </div>
           <div className="ml-auto flex items-center gap-1">
-            <Button className="cursor-pointer rounded-md px-3" onClick={apply}>
+            <Button variant="brand" className="rounded-md px-3 font-semibold" onClick={apply}>
               <Check aria-hidden="true" /> Appliquer
             </Button>
             <IconButton label="Fermer l’aperçu" onClick={close}>

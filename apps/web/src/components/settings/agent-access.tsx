@@ -12,7 +12,7 @@ export function AgentAccess() {
     <SettingsPanel>
       <SettingsRow
         title="Agent IA · OpenRouter"
-        description="Le chat et les illustrations utilisent vos crédits OpenRouter. Déconnecter ce service supprime la clé enregistrée dans Easy Comics et interrompt les prochaines générations."
+        description="Le chat et les illustrations utilisent vos crédits OpenRouter. Déconnecter ce service supprime la clé enregistrée dans Trame et interrompt les prochaines générations."
       >
         {!connection ? (
           <p role="status">Chargement…</p>
@@ -42,7 +42,7 @@ export function AgentAccess() {
             </a>
           </div>
         ) : (
-          <OpenRouterConnect />
+          <OpenRouterConnect className={settingsAction} />
         )}
       </SettingsRow>
     </SettingsPanel>

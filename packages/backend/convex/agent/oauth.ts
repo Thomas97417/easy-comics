@@ -25,7 +25,7 @@ export const begin = action({
       code_challenge_method: "S256",
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
       state,
-      key_label: "Easy Comics",
+      key_label: "Trame",
     }).toString();
     return url.href;
   },

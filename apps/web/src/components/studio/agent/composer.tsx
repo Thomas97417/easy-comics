@@ -47,7 +47,7 @@ export function Composer({ editor, empty, active, revising, reuseAttachments, bu
       )}
       <form
         aria-label={revising ? "Réviser le découpage" : "Écrire à l’agent"}
-        className="studio-scroll-area z-10 max-h-[60%] shrink-0 overflow-y-auto overscroll-contain border-t bg-background px-4 py-3"
+        className="studio-scroll-area z-10 max-h-[60%] shrink-0 overflow-y-auto overscroll-contain border-t bg-card px-4 py-3"
         onSubmit={async (event) => {
           event.preventDefault();
           if (busy || !text.trim()) return;
@@ -83,7 +83,7 @@ export function Composer({ editor, empty, active, revising, reuseAttachments, bu
             </>
           )}
         </div>
-        <div className="rounded-lg border border-input bg-background focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/40">
+        <div className="rounded-md border border-input bg-background focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/40">
           {files.length > 0 && (
             <ul aria-label="Pièces jointes" className="flex flex-wrap gap-2 border-b px-2.5 py-2">
               {files.map((file, index) => (
@@ -150,7 +150,8 @@ export function Composer({ editor, empty, active, revising, reuseAttachments, bu
             <Button
               type="submit"
               size="sm"
-              className="ml-auto cursor-pointer rounded-md disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+              variant="secondary"
+              className="ml-auto rounded-md font-semibold disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
               aria-label="Envoyer"
               aria-busy={busy}
               disabled={busy || !text.trim()}
