@@ -28,6 +28,7 @@ type Props = {
   panel: StudioPanel | null;
   togglePanel: (panel: StudioPanel) => void;
   imageAdjustment?: ImageAdjustment;
+  onSelectLayer: (id: string | null, toggle?: boolean) => void;
   onEditImage: (id: string | null) => void;
   onImport: (layerId?: string) => void;
 };
@@ -48,6 +49,7 @@ export function Workspace({
   panel,
   togglePanel,
   imageAdjustment,
+  onSelectLayer,
   onEditImage,
   onImport,
 }: Props) {
@@ -121,10 +123,7 @@ export function Workspace({
         showMeasurements={showMeasurements}
         imageAdjustment={readOnly ? undefined : imageAdjustment}
         viewport={viewport}
-        onSelect={(id, toggle) => {
-          if (id && toggle) editor.selectEntry(id, true);
-          else editor.selectLayer(id);
-        }}
+        onSelect={onSelectLayer}
         onEditImage={onEditImage}
         onCommit={editor.updateLayers}
         onDropImages={(files, target) => void editor.importImages(files, target)}

@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
   ChevronDown,
-  CircleCheck,
   Download,
   Eye,
   FileImage,
@@ -14,7 +13,6 @@ import {
   LoaderCircle,
   Pencil,
   Send,
-  TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLink } from "@/components/brand-link";
@@ -30,6 +28,7 @@ import type { ExportFormat } from "@/lib/comic/export";
 import { authClient } from "@/lib/auth-client";
 import { StudioCloudSave } from "./studio-cloud-save";
 import { StudioMenu } from "./studio-controls";
+import { StudioSaveStatus } from "./studio-save-status";
 
 export type StudioDialog = "rename" | "new" | "sample" | "preview" | "shortcuts";
 
@@ -38,33 +37,6 @@ const formats = [
   { format: "jpg", name: "Image JPEG", scope: "Page active", Icon: FileImage },
   { format: "pdf", name: "Document PDF", scope: "Toutes les pages", Icon: FileText },
 ] as const;
-
-const statuses = {
-  saving: {
-    Icon: LoaderCircle,
-    label: "Enregistrement…",
-    detail: "Enregistrement sur cet appareil",
-    className: "animate-spin",
-  },
-  saved: {
-    Icon: CircleCheck,
-    label: "Brouillon local",
-    detail: "Enregistré sur cet appareil",
-    className: "text-[#338469] dark:text-emerald-400",
-  },
-  cloud: {
-    Icon: CircleCheck,
-    label: "Enregistré dans Mes créations",
-    detail: "Enregistré dans Mes créations",
-    className: "text-[#338469] dark:text-emerald-400",
-  },
-  failed: {
-    Icon: TriangleAlert,
-    label: "Sauvegarde indisponible",
-    detail: "Le navigateur n’a pas pu enregistrer ce projet",
-    className: "text-destructive",
-  },
-};
 
 export function StudioHeader({
   editor,
@@ -77,7 +49,6 @@ export function StudioHeader({
   const { data: session } = authClient.useSession();
   const ownerId = session?.user.id;
   const cloudProject = editor.cloud?.ownerId === ownerId ? editor.cloud : undefined;
-  const status = statuses[cloudProject && editor.isCloudCurrent ? "cloud" : editor.saveStatus];
 
   async function download(format: ExportFormat) {
     setExporting(true);
@@ -141,14 +112,10 @@ export function StudioHeader({
         </DropdownMenu>
       </div>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <span
-          title={status.detail}
-          role="status"
-          className="mr-0.5 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground sm:mr-2"
-        >
-          <status.Icon className={`size-3.5 ${status.className}`} />{" "}
-          <span className="sr-only md:not-sr-only">{status.label}</span>
-        </span>
+        <StudioSaveStatus
+          key={editor.draftKey}
+          status={cloudProject && editor.isCloudCurrent ? "cloud" : editor.saveStatus}
+        />
         <Button
           type="button"
           variant="outline"

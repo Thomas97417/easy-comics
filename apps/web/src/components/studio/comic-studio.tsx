@@ -10,6 +10,7 @@ import { useImagePlacement } from "./use-image-placement";
 import { useLayerPanel } from "./use-layer-panel";
 import { useStudioReview } from "./use-studio-review";
 import { useStudioShortcuts } from "./use-studio-shortcuts";
+import { useStudioTextDraft } from "./use-studio-text-draft";
 import { Workspace } from "./workspace";
 import type { StudioPanel } from "./workspace";
 import type { CanvasTool } from "./comic-canvas";
@@ -39,6 +40,7 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
   const preview = useStudioReview(project, agentConversations);
   const { editor, readOnly } = preview;
   const layerPanel = useLayerPanel(editor);
+  const textDraft = useStudioTextDraft(editor, preview.page, !agent && !readOnly);
   const fileInput = useRef<HTMLInputElement>(null);
   const importLayer = useRef<string | undefined>(undefined);
   const { layer } = editor;
@@ -116,7 +118,7 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
             agent={agent}
             showProperties={() => setAgent(false)}
             editor={editor}
-            page={preview.page}
+            page={textDraft.canvasPage}
             readOnly={readOnly}
             review={preview.review}
             showReview={preview.showReview}
@@ -128,6 +130,12 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
             panel={panel}
             togglePanel={(next) => setPanel(panel === next ? null : next)}
             imageAdjustment={imageAdjustment}
+            onSelectLayer={(id, toggle) => {
+              // A canvas selection can unmount the text field on pointerdown, before blur.
+              textDraft.commit();
+              if (id && toggle) editor.selectEntry(id, true);
+              else editor.selectLayer(id);
+            }}
             onEditImage={editImage}
             onImport={chooseImages}
           />
@@ -143,6 +151,7 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
           editor={editor}
           keepAspect={keepAspect}
           adjustingImage={!!imageAdjustment}
+          textDraft={textDraft.field}
           onToggleAspect={() => setAspectPreference(!keepAspect)}
           onEditImage={editImage}
           open={panel === "properties"}
