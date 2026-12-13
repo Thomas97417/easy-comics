@@ -4,8 +4,10 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PropertiesPanel } from "../properties-panel";
 import { IconButton } from "../studio-controls";
+import { useAgentPanelView } from "./agent-notifications";
 import { UnreadDot } from "./conversation-picker";
 import { AgentLoading } from "./loading";
+import type { ConversationKey } from "./types";
 import { useAgentConversations } from "./use-agent-conversations";
 
 const AgentPanel = lazy(() => import("./panel"));
@@ -29,22 +31,25 @@ type Props = ComponentProps<typeof PropertiesPanel> & {
   onClose: () => void;
   canvas: HTMLDivElement | null;
   reviewing: (active: boolean) => void;
+  conversation?: string | null;
 };
 
-export function StudioSidebar({ agent, onMode, open, onOpen, onClose, canvas, reviewing, ...props }: Props) {
-  const [started, setStarted] = useState(false);
+export function StudioSidebar({ agent, onMode, open, onOpen, onClose, canvas, reviewing, conversation, ...props }: Props) {
+  const [started, setStarted] = useState(agent);
+  if (agent && !started) setStarted(true);
   const desktop = useSyncExternalStore(subscribeToDesktop, isDesktop, () => false);
   const visible = agent && (open || desktop);
+  const { draftKey, ready } = props.editor;
   const { conversations, selected, select, unread } = useAgentConversations(
-    props.editor.draftKey,
-    props.editor.ready,
-    visible,
-    () => {
-      setStarted(true);
-      onMode(true);
-      onOpen();
-    },
+    draftKey, ready, visible, conversation,
   );
+  useAgentPanelView(ready ? { draftKey, selected, visible, openConversation } : undefined);
+
+  function openConversation(key: ConversationKey) {
+    select(key);
+    onMode(true);
+    onOpen();
+  }
 
   return (
     <aside
@@ -69,10 +74,7 @@ export function StudioSidebar({ agent, onMode, open, onOpen, onClose, canvas, re
                 variant="ghost"
                 key={String(mode)}
                 aria-pressed={agent === mode}
-                onClick={() => {
-                  if (mode) setStarted(true);
-                  onMode(mode);
-                }}
+                onClick={() => onMode(mode)}
                 className="h-full border-0 border-b-2 border-transparent px-0 text-[13px] font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:ring-0 aria-pressed:border-brand aria-pressed:text-foreground dark:hover:bg-transparent"
               >
                 <Icon aria-hidden="true" className="size-3.5" />

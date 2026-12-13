@@ -16,10 +16,24 @@ type Completion = NonNullable<Doc<"agentThreads">["completion"]>;
 async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, status: Completion["status"]) {
   const thread = await findThread(ctx, turn);
   if (thread?.active !== turn._id) return;
+  const at = Date.now();
+  const notificationId = status === "approval" || status === "ready"
+    ? await ctx.db.insert("comicNotifications", {
+        recipientId: turn.ownerId,
+        publishedAt: at,
+        read: false,
+        agent: {
+          draftKey: turn.draftKey,
+          conversationKey: turn.conversationKey,
+          status,
+          title: thread.title ?? "Conversation de l’atelier",
+        },
+      })
+    : undefined;
   await ctx.db.patch(thread._id, {
     active: status === "answered" ? undefined : turn._id,
     working: false,
-    completion: { id: `${turn._id}:${turn.step}`, status, unread: true },
+    completion: { id: `${turn._id}:${turn.step}`, status, unread: true, at, notificationId },
   });
 }
 

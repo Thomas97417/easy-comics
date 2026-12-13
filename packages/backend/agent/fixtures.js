@@ -40,6 +40,7 @@ export async function setup() {
   process.env.AGENT_ENCRYPTION_KEY = "x".repeat(32);
   const t = convexTest(schema, {
     "./_generated/api.js": () => import("../convex/_generated/api"),
+    "./comicNotifications.ts": () => import("../convex/comicNotifications"),
     "./comicProjects.ts": () => import("../convex/comicProjects"),
     "./auth.ts": () => import("../convex/auth"),
     "./agent/turns.ts": () => import("../convex/agent/turns"),

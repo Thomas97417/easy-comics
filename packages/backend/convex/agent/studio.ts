@@ -1,10 +1,35 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../_generated/server";
+import { authComponent } from "../auth";
+import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { contextSchema, defaultOptions, optionsSchema } from "../../agent/commands";
 import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
 import { card, conversationArgs, settings } from "./tables";
+
+export const recentCompletions = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    if (!user) return null;
+    const threads = await ctx.db.query("agentThreads")
+      .withIndex("by_owner_and_completion", (q) => q.eq("ownerId", user._id).gt("completion.at", 0))
+      .order("desc")
+      .take(32);
+    return {
+      ownerId: user._id,
+      items: threads.flatMap(({ completion, draftKey, conversationKey, title }) => completion ? [{
+        id: completion.id,
+        status: completion.status,
+        unread: completion.unread,
+        draftKey,
+        conversationKey,
+        title: title ?? "Conversation de l’atelier",
+      }] : []),
+    };
+  },
+});
 
 export const conversations = query({
   args: { draftKey: v.string() },
@@ -44,6 +69,7 @@ export const markCompletionRead = mutation({
     const thread = await findThread(ctx, { ...(await identity(ctx, draftKey)), conversationKey });
     if (thread?.completion?.id === completionId && thread.completion.unread) {
       await ctx.db.patch(thread._id, { completion: { ...thread.completion, unread: false } });
+      await markNotificationRead(ctx, thread.ownerId, thread.completion.notificationId);
     }
   },
 });

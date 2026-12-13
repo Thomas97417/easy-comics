@@ -23,6 +23,12 @@ async function findOwnedProject(ctx: QueryCtx, rawId: string, ownerId: string) {
   return project && project.ownerId === ownerId ? project : null;
 }
 
+function findProjectByDraft(ctx: QueryCtx, ownerId: string, draftKey: string) {
+  return ctx.db.query("comicProjects")
+    .withIndex("by_owner_and_draft", (q) => q.eq("ownerId", ownerId).eq("draftKey", draftKey))
+    .unique();
+}
+
 export const listMine = query({
   args: {
     paginationOpts: paginationOptsValidator,
@@ -53,6 +59,15 @@ export const getMine = query({
   },
 });
 
+export const getMineByDraft = query({
+  args: { draftKey: v.string() },
+  handler: async (ctx, { draftKey }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    const project = user && await findProjectByDraft(ctx, user._id, draftKey);
+    return project ? project._id : null;
+  },
+});
+
 export const getOwned = internalQuery({
   args: { ownerId: v.string(), projectId: v.string() },
   handler: (ctx, { projectId, ownerId }) => findOwnedProject(ctx, projectId, ownerId),
@@ -69,9 +84,7 @@ export const store = internalMutation({
   },
   handler: async (ctx, args) => {
     const { ownerId, draftKey, original, revision, title, pageCount } = args;
-    const project = await ctx.db.query("comicProjects")
-      .withIndex("by_owner_and_draft", (q) => q.eq("ownerId", ownerId).eq("draftKey", draftKey))
-      .unique();
+    const project = await findProjectByDraft(ctx, ownerId, draftKey);
 
     if (project) {
       const [current, upload] = await Promise.all([

@@ -48,10 +48,13 @@ export const agentTables = {
       id: v.string(),
       status: v.union(v.literal("approval"), v.literal("ready"), v.literal("answered"), v.literal("failed")),
       unread: v.boolean(),
+      at: v.optional(v.number()),
+      notificationId: v.optional(v.id("comicNotifications")),
     })),
   })
     .index("by_draft", ["ownerId", "draftKey"])
-    .index("by_conversation", ["ownerId", "draftKey", "conversationKey"]),
+    .index("by_conversation", ["ownerId", "draftKey", "conversationKey"])
+    .index("by_owner_and_completion", ["ownerId", "completion.at"]),
   agentCards: defineTable({ ...scope, ...card }).index("by_draft", ["ownerId", "draftKey"]),
   agentFiles: defineTable({ ...scope, storage: v.id("_storage"), pending: v.optional(v.boolean()) }).index(
     "by_owner",

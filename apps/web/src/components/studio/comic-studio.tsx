@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useComicEditor } from "@/hooks/use-comic-editor";
 import type { ComicProjectOptions } from "@/hooks/use-comic-project";
 import { LayersPanel } from "./layers-panel";
@@ -13,15 +13,15 @@ import { Workspace } from "./workspace";
 import type { StudioPanel } from "./workspace";
 import type { CanvasTool } from "./comic-canvas";
 
-type Props = ComicProjectOptions & { openSeparateDraft?: (example: boolean) => void };
+type Props = ComicProjectOptions & { openSeparateDraft?: (example: boolean) => void; conversation?: string | null };
 
-export function ComicStudio({ openSeparateDraft, ...options }: Props) {
+export function ComicStudio({ openSeparateDraft, conversation, ...options }: Props) {
   const editor = useComicEditor(options);
   const layerPanel = useLayerPanel(editor);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
-  const [panel, setPanel] = useState<StudioPanel | null>(null);
-  const [agent, setAgent] = useState(false);
+  const [panel, setPanel] = useState<StudioPanel | null>(conversation === undefined ? null : "properties");
+  const [agent, setAgent] = useState(conversation !== undefined);
   const [reviewing, setReviewing] = useState(false);
   const [canvas, setCanvas] = useState<HTMLDivElement | null>(null);
   const [aspectPreference, setAspectPreference] = useState<boolean>();
@@ -38,6 +38,13 @@ export function ComicStudio({ openSeparateDraft, ...options }: Props) {
   if (imageEditId && !editingImage) setImageEditId(null);
   const placement = useImagePlacement(editingImage);
   const imageAdjustment = editingImage ? { layer: editingImage, placement } : undefined;
+
+  useEffect(() => {
+    if (conversation !== undefined) {
+      setAgent(true);
+      setPanel("properties");
+    }
+  }, [conversation]);
 
   function chooseImages(layerId?: string) {
     const input = fileInput.current;
@@ -108,6 +115,7 @@ export function ComicStudio({ openSeparateDraft, ...options }: Props) {
           onMode={setAgent}
           canvas={canvas}
           reviewing={setReviewing}
+          conversation={conversation}
           editor={editor}
           keepAspect={keepAspect}
           adjustingImage={!!imageAdjustment}

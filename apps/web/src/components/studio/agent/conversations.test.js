@@ -1,15 +1,18 @@
 import { expect, spyOn, test } from "bun:test";
 import { ConvexProviderWithAuth } from "convex/react";
 import { getFunctionName } from "convex/server";
-import { RouterContextProvider, createMemoryHistory, createRootRoute, createRouter } from "@tanstack/react-router";
+import { Link, RouterContextProvider, createMemoryHistory, createRootRoute, createRoute, createRouter, useLocation } from "@tanstack/react-router";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
 import { JSDOM } from "jsdom";
 import { createElement, useState } from "react";
 import { toast } from "sonner";
+import { mainConversation } from "@/lib/comic/agent/notifications";
 import { newPage } from "@/lib/comic/model";
+import { notificationLink } from "@/lib/comic/notifications";
+import { AgentNotifications } from "./agent-notifications";
 
-function mockConversations() {
+function mockConversations(draftKey) {
   const listeners = new Set();
   const turns = new Map();
   const read = [];
@@ -28,6 +31,12 @@ function mockConversations() {
           case "auth:getCurrentUser": return { _id: "creator" };
           case "agent/keys:connection": return { connected: true };
           case "agent/studio:conversations": return summaries;
+          case "agent/studio:recentCompletions": return {
+            ownerId: "creator",
+            items: summaries.flatMap(({ conversationKey, title, completion }) => completion ? [{
+              ...completion, draftKey, conversationKey, title,
+            }] : []),
+          };
           case "agent/studio:get": return { settings: defaultOptions, cards: [], active: turn?.status === "planning" ? turn._id : undefined };
           case "agent/studio:messages": return { page: turn ? [turn] : [], isDone: true, continueCursor: "" };
         }
@@ -93,24 +102,48 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
   const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, globals);
   const notifications = spyOn(toast, "info").mockImplementation(() => "toast");
-  const agent = mockConversations();
+  const draftKey = crypto.randomUUID();
+  const agent = mockConversations(draftKey);
   const page = newPage("Page 1");
   const editor = {
-    ready: true, draftKey: crypto.randomUUID(), selectedEntries: [], selectedEntryIds: new Set(), selectedLayers: [],
+    ready: true, draftKey, selectedEntries: [], selectedEntryIds: new Set(), selectedLayers: [],
     page, comic: { title: "Test", pages: [page] },
   };
-  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory({ initialEntries: ["/atelier"] }) });
+  const root = createRootRoute();
+  const routeTree = root.addChildren(["/atelier", "/decouvrir"].map((path) => createRoute({
+    path,
+    getParentRoute: () => root,
+  })));
+  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ["/atelier"] }) });
   const auth = { isAuthenticated: true, isLoading: false, fetchAccessToken: async () => "test" };
 
-  function Sidebar() {
-    const [agent, onMode] = useState(false);
+  function Sidebar({ conversation }) {
+    const [agent, onMode] = useState(conversation !== undefined);
     const [open, setOpen] = useState(true);
-    return createElement(StudioSidebar, { editor, agent, onMode, open, onOpen: () => setOpen(true), onClose: () => setOpen(false) });
+    return createElement(StudioSidebar, {
+      editor, agent, onMode, open, conversation, onOpen: () => setOpen(true), onClose: () => setOpen(false),
+    });
+  }
+
+  function CurrentPage() {
+    const { pathname, search } = useLocation();
+    if (pathname === "/decouvrir") {
+      const link = notificationLink({ kind: "agent", draftKey });
+      return createElement("section", null,
+        createElement("h1", null, "Découvrir"),
+        createElement(Link, link, "Découpage à valider"),
+      );
+    }
+    const conversation = search.conversation === mainConversation ? null : search.conversation;
+    return createElement(Sidebar, { conversation });
   }
 
   try {
+    await router.load();
     const ui = render(createElement(RouterContextProvider, { router },
-      createElement(ConvexProviderWithAuth, { client: agent.client, useAuth: () => auth }, createElement(Sidebar)),
+      createElement(ConvexProviderWithAuth, { client: agent.client, useAuth: () => auth },
+        createElement(AgentNotifications, null, createElement(CurrentPage)),
+      ),
     ));
     const field = () => ui.getByRole("textbox", { name: "Message à l’agent" });
     function typeMessage(text) {
@@ -139,7 +172,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     const [main, second] = agent.keys();
     act(() => agent.finish(main, "Le décor est prêt."));
     expect(notifications).toHaveBeenCalledTimes(1);
-    expect(notifications.mock.calls[0][1].description).toBe("Préparer le décor");
+    expect(notifications.mock.calls[0][1]).toMatchObject({ description: "Préparer le décor", position: "bottom-left" });
     const unreadConversation = ui.getByRole("button", { name: /Préparer le décor.*Nouveau résultat/ });
     fireEvent.click(unreadConversation);
     await waitFor(() => expect(field().value).toBe("Brouillon du décor"));
@@ -162,6 +195,25 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(agent.read).toEqual([main, second, second]);
     expect(notifications).toHaveBeenCalledTimes(2);
     expect(ui.getByRole("button", { name: "Agents IA" })).toBeTruthy();
+
+    await send("Préparer la chute");
+    await act(async () => router.navigate({ to: "/decouvrir" }));
+    expect(ui.getByRole("heading", { name: "Découvrir" })).toBeTruthy();
+    act(() => agent.finish(second, "La chute est prête."));
+    expect(notifications).toHaveBeenCalledTimes(3);
+    const toast = notifications.mock.calls[2][1];
+    expect(toast.position).toBe("bottom-left");
+    await act(async () => toast.action.onClick());
+    expect(router.state.location.pathname).toBe("/atelier");
+    expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: second });
+    const answer = await ui.findByRole("article", { name: "Réponse de l’agent" });
+    expect(within(answer).getByText("La chute est prête.")).toBeTruthy();
+    expect(agent.read).toEqual([main, second, second, second]);
+
+    await act(async () => router.navigate({ to: "/decouvrir" }));
+    await act(async () => fireEvent.click(ui.getByRole("link", { name: "Découpage à valider" })));
+    expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: mainConversation });
+    expect(within(await ui.findByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
   } finally {
     cleanup();
     notifications.mockRestore();

@@ -1,7 +1,8 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalMutation, mutation, query } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { requireComicUser } from "./comics/shared";
 
@@ -68,6 +69,10 @@ export const listMine = query({
       .order("desc")
       .paginate(paginationOpts);
     const page = await Promise.all(result.page.map(async (notification) => {
+      const { _id, publishedAt, read } = notification;
+      if ("agent" in notification) {
+        return { kind: "agent" as const, _id, publishedAt, read, ...notification.agent };
+      }
       const publication = await ctx.db.get(notification.publicationId);
       if (!publication) return null;
       const [creator, series] = await Promise.all([
@@ -75,27 +80,33 @@ export const listMine = query({
         publication.seriesId ? ctx.db.get(publication.seriesId) : null,
       ]);
       return {
-        _id: notification._id,
+        kind: "publication" as const,
+        _id,
         publicationId: publication._id,
         title: publication.title,
         creatorName: creator?.name ?? "Membre Trame",
         seriesTitle: series?.title,
         chapter: publication.chapter,
-        publishedAt: notification.publishedAt,
-        read: notification.read,
+        publishedAt,
+        read,
       };
     }));
     return { ...result, page: page.filter((entry) => entry !== null) };
   },
 });
 
+export async function markNotificationRead(ctx: MutationCtx, ownerId: string, id?: Id<"comicNotifications">) {
+  if (!id) return;
+  const notification = await ctx.db.get(id);
+  if (notification?.recipientId === ownerId && !notification.read) {
+    await ctx.db.patch(id, { read: true });
+  }
+}
+
 export const markRead = mutation({
   args: { notificationId: v.id("comicNotifications") },
   handler: async (ctx, { notificationId }) => {
     const user = await requireComicUser(ctx);
-    const notification = await ctx.db.get(notificationId);
-    if (notification?.recipientId === user._id && !notification.read) {
-      await ctx.db.patch(notificationId, { read: true });
-    }
+    await markNotificationRead(ctx, user._id, notificationId);
   },
 });

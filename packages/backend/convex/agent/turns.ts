@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import { mutation, type MutationCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
+import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { contextSchema, maxAgentAttachments, planSchema } from "../../agent/commands";
 import { revisePlan, validatePlan } from "../../agent/validate";
@@ -50,6 +51,7 @@ export const send = mutation({
         referencePages = previous.referencePages;
       }
       await ctx.db.patch(revisionOf, { status: "dismissed" });
+      await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
     }
     if (!(await keyFor(ctx, scope.ownerId))?.sealed)
       throw new ConvexError("Connectez votre compte OpenRouter.");
@@ -124,6 +126,7 @@ export const approve = mutation({
     if (!checked.drawings.length) throw new ConvexError("Aucune illustration à générer.");
     await ctx.db.patch(id, { plan: JSON.stringify(checked.plan), status: "drawing", step: turn.step + 1 });
     await ctx.db.patch(thread._id, { working: true });
+    await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
     await schedule(ctx, id, turn.step + 1);
   },
 });
@@ -151,5 +154,6 @@ export const finish = mutation({
     if (applied && turn.status !== "ready") throw new ConvexError("Résultat indisponible.");
     await ctx.db.patch(id, { status: applied ? "applied" : "dismissed", running: false });
     await ctx.db.patch(thread._id, { active: undefined, working: false });
+    await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
   },
 });
