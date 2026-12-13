@@ -16,16 +16,16 @@ export function SectionHeading({ id, title, count, more, children }: {
   children?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-10 items-center gap-3">
+    <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
       <h2 id={id} className="comic-type section-title scroll-mt-6 text-[clamp(1.5rem,5vw,2rem)]">
         {title}
       </h2>
-      {count !== undefined && (
-        <span className="font-mono text-sm font-bold text-muted-foreground">
-          {count}{more && "+"}
-        </span>
-      )}
-      {children && <div className="ml-auto">{children}</div>}
+      <span role="status" className="min-w-[4ch] font-mono text-sm font-bold text-muted-foreground">
+        {count !== undefined && (
+          <><span className="sr-only">{title} </span>{count}{more && "+"}</>
+        )}
+      </span>
+      {children}
     </div>
   );
 }

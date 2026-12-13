@@ -1,5 +1,6 @@
 import { LayoutGrid, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const layouts = [
   { id: "grid", icon: LayoutGrid, label: "Afficher en grille" },
@@ -18,10 +19,10 @@ export function LayoutToggle({ value, label, onChange }: {
       {layouts.map(({ id, icon: Icon, label }) => (
         <Button
           key={id}
-          type="button" variant="ghost" size="icon"
+          type="button" variant={value === id ? "secondary" : "ghost"} size="icon"
           title={label} aria-label={label} aria-pressed={value === id}
           onClick={() => onChange(id)}
-          className="size-9 rounded-md text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
+          className={cn("size-9 rounded-md", value !== id && "text-muted-foreground")}
         >
           <Icon className="size-[17px]" aria-hidden="true" />
         </Button>
