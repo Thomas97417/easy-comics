@@ -1,6 +1,6 @@
 import { bubbleLayout } from "@/lib/comic/bubbles/layout";
 import type { BubbleStyle } from "@/lib/comic/bubbles/style";
-import { bubbleTailBase } from "@/lib/comic/bubbles/tail-base";
+import { bubbleTailSettings } from "@/lib/comic/bubbles/tail-base";
 import type { BubbleLayer } from "@/lib/comic/model";
 import { ChoiceField, NumberField } from "../inspector-fields";
 
@@ -40,23 +40,15 @@ type Props = {
 };
 
 export function BubbleTailFields({ layer, onChange }: Props) {
-  const layout = bubbleLayout(layer);
-  const { style, span, depth, tip, reach } = layout;
-  const hasTail = style.tailShape !== "none";
-  const { left, right } = bubbleTailBase(layout);
-  const values = {
-    tailPosition: ((left + right) / (2 * span)) * 100,
-    tailWidth: ((right - left) / span) * 100,
-    tailTip: (tip.x / span) * 100,
-    tailReach: (reach / depth) * 100,
-  };
+  const values = bubbleTailSettings(bubbleLayout(layer));
+  const hasTail = values.tailShape !== "none";
   return (
     <section className="space-y-2.5 border-b px-4 py-4">
       <h3 className="text-[13px] font-semibold">Queue</h3>
       <div className="grid grid-cols-2 gap-2">
         <ChoiceField
           label="Forme de la queue"
-          value={style.tailShape}
+          value={values.tailShape}
           options={tailShapes}
           onSelect={(tailShape) => onChange({ tailShape })}
           disabled={layer.locked}
@@ -64,7 +56,7 @@ export function BubbleTailFields({ layer, onChange }: Props) {
         {hasTail && (
           <ChoiceField
             label="Côté de la queue"
-            value={style.tailSide}
+            value={values.tailSide}
             options={tailSides}
             onSelect={(tailSide) => onChange({ tailSide })}
             disabled={layer.locked}
@@ -82,7 +74,7 @@ export function BubbleTailFields({ layer, onChange }: Props) {
                   suffix="%"
                   min={min}
                   max={max}
-                  value={Number(values[key].toFixed(1))}
+                  value={values[key]}
                   onCommit={(value) => onChange({ [key]: value })}
                   disabled={layer.locked}
                 />

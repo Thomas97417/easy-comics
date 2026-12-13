@@ -4,7 +4,7 @@ import { bubblePresets } from "@/lib/comic/bubbles/presets";
 import type { BubblePresetId } from "@/lib/comic/bubbles/presets";
 import { loadImage } from "@/lib/comic/images";
 import { copyLayerEntry, mapLayers } from "@/lib/comic/layer-stack";
-import { layoutPanels, newImage, newPage, newPanel, newText } from "@/lib/comic/model";
+import { fillFrame, layoutPanels, newImage, newPage, newPanel, newText } from "@/lib/comic/model";
 import type { ComicPage, Layout } from "@/lib/comic/model";
 import { moveById, renumberPages } from "@/lib/comic/order";
 import type { MoveTarget } from "@/lib/comic/order";
@@ -108,13 +108,7 @@ export function useComicEditor(options?: ComicProjectOptions) {
             frame.locked ||
             (frame.kind !== "image" && frame.kind !== "panel")
           ) return frame;
-          return {
-            ...frame,
-            kind: "image",
-            source: images[0].file,
-            fit: frame.kind === "image" ? frame.fit : "cover",
-            imagePlacement: undefined,
-          };
+          return fillFrame(frame, images[0].file);
         });
         return next === current.layers ? current : { ...current, layers: next };
       });

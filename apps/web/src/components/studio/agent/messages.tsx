@@ -1,0 +1,157 @@
+import { useEffect, useRef } from "react";
+import { Check, ChevronUp, LoaderCircle, Sparkles, X } from "lucide-react";
+import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
+import { Button } from "@/components/ui/button";
+import { GeneratedImages, MessageAttachments } from "./message-images";
+import { money, Storyboard } from "./storyboard";
+import { TurnActivity } from "./turn-activity";
+import type { Conversation, Turn } from "./types";
+import type { useProposal } from "./use-proposal";
+
+type Props = {
+  draftKey: string;
+  active?: Turn;
+  turns: Conversation["turns"];
+  loadEarlier?: () => void;
+  loadingEarlier: boolean;
+  visible: boolean;
+  hidden: boolean;
+  busy: boolean;
+  run: (action: () => Promise<unknown>) => void;
+  check: (plan: AgentPlan) => void;
+  proposal: ReturnType<typeof useProposal>;
+  connected: boolean;
+};
+
+function TurnSummary({ turn }: { turn: Turn }) {
+  const completed = turn.status === "applied" || turn.status === "dismissed";
+  const hasCosts = turn.spent > 0 || !turn.costKnown;
+  const Icon = turn.status === "applied" ? Check : X;
+  if (!completed && !hasCosts) return null;
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] leading-4 text-muted-foreground">
+      {completed && (
+        <span className="inline-flex items-center gap-1">
+          <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+          {turn.status === "applied" ? "Appliquée au projet" : "Proposition écartée"}
+        </span>
+      )}
+      {hasCosts && (
+        <span className="tabular-nums">
+          {turn.costKnown ? "Coût" : "Coût partiel"} · {money(turn.spent)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function Messages({
+  draftKey,
+  active,
+  turns,
+  loadEarlier,
+  loadingEarlier,
+  visible,
+  hidden,
+  busy,
+  run,
+  check,
+  proposal,
+  connected,
+}: Props) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const keepLatestInView = useRef(true);
+  const latest = turns.at(-1)?._id;
+
+  useEffect(() => {
+    keepLatestInView.current = true;
+  }, [latest, visible]);
+
+  useEffect(() => {
+    const scroll = viewport.current;
+    if (visible && !hidden && scroll && keepLatestInView.current) scroll.scrollTop = scroll.scrollHeight;
+  }, [visible, hidden, latest, active?.status, active?.outputs.length]);
+
+  return (
+    <div
+      ref={viewport}
+      hidden={hidden}
+      className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:auto]"
+      onScroll={(event) => {
+        const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+        keepLatestInView.current = scrollHeight - scrollTop - clientHeight < 72;
+      }}
+    >
+      {(loadEarlier || loadingEarlier) && (
+        <div className="border-b px-4 py-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2 cursor-pointer rounded-md px-2 text-muted-foreground"
+            disabled={loadingEarlier}
+            onClick={loadEarlier}
+          >
+            {loadingEarlier ? (
+              <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
+            ) : (
+              <ChevronUp aria-hidden="true" />
+            )}
+            {loadingEarlier ? "Chargement…" : "Afficher les échanges précédents"}
+          </Button>
+        </div>
+      )}
+      <ol aria-label="Conversation avec l’agent" className="divide-y">
+        {turns.map((turn) => {
+          const plan: AgentPlan | undefined = turn.plan ? JSON.parse(turn.plan) : undefined;
+          const current = turn._id === active?._id;
+          const count = plan?.commands.filter(isImageCommand).length ?? 0;
+          const hasActions =
+            !!plan?.commands.length && (current || turn.status === "applied" || turn.outputs.length > 0);
+          return (
+            <li key={turn._id} className="space-y-4 px-4 py-4 text-[13px] leading-5 [overflow-wrap:anywhere]">
+              <article
+                aria-label="Votre message"
+                className="ml-auto w-fit max-w-[92%] space-y-1.5 rounded-lg rounded-tr-sm border border-brand/25 bg-accent/70 px-3 py-2.5"
+              >
+                <h3 className="text-[11px] leading-4 font-semibold text-accent-foreground">Vous</h3>
+                <p className="whitespace-pre-wrap">{turn.text}</p>
+                <MessageAttachments draftKey={draftKey} turn={turn} />
+              </article>
+
+              <article aria-label="Réponse de l’agent" className="space-y-2.5">
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold">
+                  <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
+                  Agent IA
+                </h3>
+                {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
+                <GeneratedImages draftKey={draftKey} outputs={turn.outputs} />
+                {hasActions && plan && (
+                  <Storyboard
+                    draftKey={draftKey}
+                    turn={turn}
+                    plan={plan}
+                    check={check}
+                    run={run}
+                    busy={busy || !connected}
+                  />
+                )}
+                <TurnSummary turn={turn} />
+                {current && (
+                  <TurnActivity
+                    turn={turn}
+                    imageCount={count}
+                    busy={busy}
+                    connected={connected}
+                    run={run}
+                    proposal={proposal}
+                  />
+                )}
+              </article>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}

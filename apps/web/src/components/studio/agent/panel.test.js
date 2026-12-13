@@ -1,0 +1,281 @@
+import { expect, spyOn, test } from "bun:test";
+import { ConvexProviderWithAuth } from "convex/react";
+import { getFunctionName } from "convex/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  RouterContextProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
+import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
+import { JSDOM } from "jsdom";
+import { createElement } from "react";
+
+const env = {
+  VITE_CONVEX_URL: "http://localhost:3210",
+  VITE_CONVEX_SITE_URL: "http://localhost:3211",
+};
+const previous = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
+Object.assign(process.env, env);
+const { default: AgentPanel } = await import("./panel");
+const agentFiles = await import("@/lib/comic/agent/files");
+for (const [key, value] of Object.entries(previous)) {
+  if (value === undefined) delete process.env[key];
+  else process.env[key] = value;
+}
+
+test("le champ de message suit la connexion à OpenRouter et l’état de la demande", async () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "http://localhost:3001/atelier",
+  });
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    Element: globalThis.Element,
+    HTMLElement: globalThis.HTMLElement,
+  };
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    Element: dom.window.Element,
+    HTMLElement: dom.window.HTMLElement,
+  });
+  const fetchImage = spyOn(agentFiles, "fetchImage").mockImplementation(async (draftKey, file) =>
+    new Blob([draftKey, file], { type: "image/jpeg" }),
+  );
+  const queryClient = new QueryClient();
+  try {
+    const root = createRootRoute();
+    const routeTree = root.addChildren(
+      ["/atelier", "/sign-in"].map((path) =>
+        createRoute({
+          path,
+          getParentRoute: () => root,
+        }),
+      ),
+    );
+    const router = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: ["/atelier"] }),
+    });
+    const page = { id: "p1", name: "Page 1", width: 1000, height: 1400, layers: [] };
+    const editor = {
+      ready: true,
+      draftKey: "draft",
+      selectedEntries: [],
+      selectedEntryIds: new Set(),
+      selectedLayers: [],
+      page,
+      comic: { title: "Test", pages: [page] },
+    };
+    const responses = {
+      "auth:getCurrentUser": { _id: "creator" },
+      "agent/keys:connection": { connected: false },
+      "agent/studio:get": { settings: defaultOptions, cards: [] },
+      "agent/studio:messages": { page: [], isDone: true, continueCursor: "" },
+    };
+    const listeners = new Set();
+    const client = {
+      setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
+      clearAuth: () => {},
+      mutation: async (mutation, args) => {
+        expect(getFunctionName(mutation)).toBe("agent/studio:configure");
+        responses["agent/studio:get"] = { ...responses["agent/studio:get"], settings: args.settings };
+        for (const listener of listeners) listener();
+      },
+      watchQuery: (query) => ({
+        localQueryResult: () => responses[getFunctionName(query)],
+        onUpdate: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      }),
+    };
+    let isAuthenticated = false;
+    const fetchAccessToken = async () => "test";
+    const useAuth = () => ({ isAuthenticated, isLoading: false, fetchAccessToken });
+    const renderPanel = () =>
+      createElement(
+        RouterContextProvider,
+        { router },
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(ConvexProviderWithAuth, { client, useAuth }, createElement(AgentPanel, { editor })),
+        ),
+      );
+    const { getByRole, queryByRole, getByText, rerender } = render(renderPanel());
+    const message = { name: "Message à l’agent" };
+    const connect = { name: "Connecter OpenRouter" };
+
+    expect(getByRole("link", { name: "Se connecter à Trame" }).getAttribute("href")).toContain("/sign-in");
+    expect(queryByRole("textbox", message)).toBeNull();
+
+    isAuthenticated = true;
+    rerender(renderPanel());
+    expect(getByRole("button", connect)).toBeTruthy();
+    expect(queryByRole("textbox", message)).toBeNull();
+    expect(queryByRole("button", { name: "Modèles et réglages" })).toBeNull();
+
+    function updateConversation(connected, page = [], active) {
+      act(() => {
+        responses["agent/keys:connection"] = { connected };
+        responses["agent/studio:get"] = { ...responses["agent/studio:get"], active };
+        responses["agent/studio:messages"] = { ...responses["agent/studio:messages"], page };
+        for (const listener of listeners) listener();
+      });
+    }
+
+    updateConversation(true);
+    expect(getByRole("textbox", message).disabled).toBe(false);
+    expect(queryByRole("button", connect)).toBeNull();
+    const composer = getByRole("form", { name: "Écrire à l’agent" });
+    const attachments = getByRole("button", { name: "Ajouter une pièce jointe" });
+    const mode = getByRole("switch", { name: "Application directe" });
+    const references = getByRole("button", { name: "Références (personnages et style)" });
+    const models = getByRole("button", { name: "Modèles et réglages" });
+    for (const action of [attachments, mode, references, models]) {
+      expect(composer.contains(action)).toBe(true);
+      expect(action.textContent).toBe("");
+    }
+    expect(models.getAttribute("aria-haspopup")).toBe("menu");
+    expect(mode.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(mode);
+    expect(mode.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(mode);
+    expect(mode.getAttribute("aria-checked")).toBe("false");
+
+    const focus = spyOn(getByRole("textbox", message), "focus").mockImplementation(() => {});
+    fireEvent.click(getByRole("button", { name: "Créer une planche" }));
+    focus.mockRestore();
+    const draft = getByRole("textbox", message).value;
+    expect(draft).toContain("Crée une planche");
+
+    const sketch = new File(["croquis"], "croquis.png", { type: "image/png" });
+    fireEvent.change(composer.querySelector('input[type="file"]'), { target: { files: [sketch] } });
+    const draftAttachments = within(composer).getByRole("list", { name: "Pièces jointes" });
+    const previewSketch = within(draftAttachments).getByRole("button", { name: "Agrandir « croquis.png »" });
+    expect(previewSketch.type).toBe("button");
+    expect(previewSketch.querySelector("img")?.src).toStartWith("blob:");
+    expect(fetchImage).not.toHaveBeenCalled();
+    fireEvent.click(within(draftAttachments).getByRole("button", { name: "Retirer croquis.png" }));
+    expect(within(composer).queryByRole("list", { name: "Pièces jointes" })).toBeNull();
+    expect(getByRole("textbox", message).value).toBe(draft);
+
+    fireEvent.click(references);
+    expect(references.getAttribute("aria-expanded")).toBe("true");
+    expect(getByRole("region", { name: "Personnages et style" }).id).toBe(references.getAttribute("aria-controls"));
+    expect(queryByRole("dialog")).toBeNull();
+    fireEvent.click(getByRole("button", { name: "Ajouter une fiche" }));
+    expect(getByRole("region", { name: "Nouvelle fiche" })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Annuler" }));
+    fireEvent.click(getByRole("button", { name: "Retour à la conversation" }));
+    expect(references.getAttribute("aria-expanded")).toBe("false");
+    expect(dom.window.document.activeElement).toBe(references);
+    expect(getByRole("textbox", message).value).toBe(draft);
+
+    const active = {
+      _id: "active",
+      status: "approval",
+      settings: defaultOptions,
+      text: "Génère un ciel étoilé",
+      plan: JSON.stringify({
+        message: "Deux illustrations du ciel.",
+        commands: [
+          { tool: "generateImage", pageId: "page", id: "sky", prompt: "Ciel étoilé" },
+          { tool: "generateImage", pageId: "page", id: "moon", prompt: "Clair de lune" },
+        ],
+      }),
+      attachments: [],
+      outputs: [],
+      spent: 0,
+      costKnown: true,
+    };
+    updateConversation(true, [active], active._id);
+    const field = getByRole("textbox", message);
+    const sendButton = () => getByRole("button", { name: "Envoyer" });
+    const illustrations = { name: "Illustrations générées" };
+    expect(field.disabled).toBe(false);
+    expect(sendButton().disabled).toBe(false);
+    expect(getByRole("button", { name: "Valider et générer 2 images" })).toBeTruthy();
+    expect(queryByRole("list", illustrations)).toBeNull();
+
+    updateConversation(true, [{ ...active, status: "planning", plan: undefined }], active._id);
+    expect(getByRole("textbox", message)).toBe(field);
+    expect(field.disabled).toBe(false);
+    expect(sendButton().disabled).toBe(true);
+
+    await act(async () => {
+      updateConversation(true, [{ ...active, status: "drawing", outputs: ["output-sky"] }], active._id);
+    });
+    expect(getByRole("textbox", message)).toBe(field);
+    expect(field.disabled).toBe(false);
+    expect(field.readOnly).toBe(false);
+    expect(field.value).toBe(draft);
+    expect(sendButton().disabled).toBe(true);
+    const mutation = spyOn(client, "mutation");
+    await act(async () => {
+      fireEvent.submit(composer);
+    });
+    expect(mutation).not.toHaveBeenCalled();
+    mutation.mockRestore();
+    const reply = getByRole("article", { name: "Réponse de l’agent" });
+    const gallery = within(within(reply).getByRole("list", illustrations));
+    const first = gallery.getByRole("button", { name: "Agrandir « Illustration 1 »" });
+    const second = { name: "Agrandir « Illustration 2 »" };
+    await waitFor(() => expect(first.querySelector("img")?.src).toStartWith("blob:"));
+    expect(gallery.queryByRole("button", second)).toBeNull();
+    expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("2");
+    expect(getByRole("button", { name: "Références (personnages et style)" })).toBeTruthy();
+    expect(getByRole("switch", { name: "Application directe" }).disabled).toBe(true);
+
+    await act(async () => {
+      updateConversation(true, [{ ...active, status: "applied", outputs: ["output-sky", "output-moon"] }]);
+    });
+    expect(field.value).toBe(draft);
+    expect(sendButton().disabled).toBe(false);
+    expect(gallery.getByRole("button", { name: "Agrandir « Illustration 1 »" })).toBe(first);
+    await waitFor(() => expect(gallery.getByRole("button", second).querySelector("img")?.src).toStartWith("blob:"));
+
+    await act(async () => {
+      updateConversation(false, [
+        {
+          _id: "turn",
+          status: "answered",
+          text: "Mon échange précédent",
+          plan: JSON.stringify({ message: "Voici la suite.", commands: [] }),
+          attachments: ["reference-page", "reference-photo", "other-page"],
+          referencePages: [{ file: "other-page", name: "Page 2" }, { file: "reference-page", name: "Page 1" }],
+          outputs: [],
+          spent: 0,
+          costKnown: true,
+        },
+      ]);
+    });
+    expect(getByRole("button", connect)).toBeTruthy();
+    const userMessage = getByRole("article", { name: "Votre message" });
+    expect(within(userMessage).getByText("Mon échange précédent")).toBeTruthy();
+    expect(within(getByRole("article", { name: "Réponse de l’agent" })).getByText("Voici la suite.")).toBeTruthy();
+    expect(queryByRole("textbox", message)).toBeNull();
+    const sentAttachments = within(userMessage).getByRole("list", { name: "Pièces jointes" });
+    const attachmentButtons = within(sentAttachments).getAllByRole("button");
+    expect(attachmentButtons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Agrandir « Page 1 »",
+      "Agrandir « Image jointe 2 »",
+      "Agrandir « Page 2 »",
+    ]);
+    for (const attachment of attachmentButtons) {
+      await waitFor(() => expect(attachment.querySelector("img")?.src).toStartWith("blob:"));
+    }
+    expect(fetchImage).toHaveBeenCalledTimes(5);
+  } finally {
+    cleanup();
+    queryClient.clear();
+    fetchImage.mockRestore();
+    dom.window.close();
+    Object.assign(globalThis, previous);
+  }
+});

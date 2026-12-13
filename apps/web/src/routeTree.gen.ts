@@ -19,6 +19,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SeriesSeriesIdRouteImport } from './routes/series.$seriesId'
 import { Route as PublicationsPublicationIdRouteImport } from './routes/publications.$publicationId'
 import { Route as CreateursCreatorIdRouteImport } from './routes/createurs.$creatorId'
+import { Route as ApiOpenrouterRouteImport } from './routes/api/openrouter'
 import { Route as AuthVerifyEmailRouteImport } from './routes/_auth/verify-email'
 import { Route as AuthSignUpRouteImport } from './routes/_auth/sign-up'
 import { Route as AuthSignInRouteImport } from './routes/_auth/sign-in'
@@ -76,6 +77,11 @@ const CreateursCreatorIdRoute = CreateursCreatorIdRouteImport.update({
   path: '/createurs/$creatorId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOpenrouterRoute = ApiOpenrouterRouteImport.update({
+  id: '/api/openrouter',
+  path: '/api/openrouter',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
   id: '/verify-email',
   path: '/verify-email',
@@ -119,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof AuthSignInRoute
   '/sign-up': typeof AuthSignUpRoute
   '/verify-email': typeof AuthVerifyEmailRoute
+  '/api/openrouter': typeof ApiOpenrouterRoute
   '/createurs/$creatorId': typeof CreateursCreatorIdRoute
   '/publications/$publicationId': typeof PublicationsPublicationIdRoute
   '/series/$seriesId': typeof SeriesSeriesIdRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof AuthSignInRoute
   '/sign-up': typeof AuthSignUpRoute
   '/verify-email': typeof AuthVerifyEmailRoute
+  '/api/openrouter': typeof ApiOpenrouterRoute
   '/createurs/$creatorId': typeof CreateursCreatorIdRoute
   '/publications/$publicationId': typeof PublicationsPublicationIdRoute
   '/series/$seriesId': typeof SeriesSeriesIdRoute
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   '/_auth/sign-in': typeof AuthSignInRoute
   '/_auth/sign-up': typeof AuthSignUpRoute
   '/_auth/verify-email': typeof AuthVerifyEmailRoute
+  '/api/openrouter': typeof ApiOpenrouterRoute
   '/createurs/$creatorId': typeof CreateursCreatorIdRoute
   '/publications/$publicationId': typeof PublicationsPublicationIdRoute
   '/series/$seriesId': typeof SeriesSeriesIdRoute
@@ -174,6 +183,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/verify-email'
+    | '/api/openrouter'
     | '/createurs/$creatorId'
     | '/publications/$publicationId'
     | '/series/$seriesId'
@@ -191,6 +201,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/verify-email'
+    | '/api/openrouter'
     | '/createurs/$creatorId'
     | '/publications/$publicationId'
     | '/series/$seriesId'
@@ -209,6 +220,7 @@ export interface FileRouteTypes {
     | '/_auth/sign-in'
     | '/_auth/sign-up'
     | '/_auth/verify-email'
+    | '/api/openrouter'
     | '/createurs/$creatorId'
     | '/publications/$publicationId'
     | '/series/$seriesId'
@@ -223,6 +235,7 @@ export interface RootRouteChildren {
   MesCreationsRoute: typeof MesCreationsRoute
   NotificationsRoute: typeof NotificationsRoute
   SettingsRoute: typeof SettingsRoute
+  ApiOpenrouterRoute: typeof ApiOpenrouterRoute
   CreateursCreatorIdRoute: typeof CreateursCreatorIdRoute
   PublicationsPublicationIdRoute: typeof PublicationsPublicationIdRoute
   SeriesSeriesIdRoute: typeof SeriesSeriesIdRoute
@@ -301,6 +314,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CreateursCreatorIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/openrouter': {
+      id: '/api/openrouter'
+      path: '/api/openrouter'
+      fullPath: '/api/openrouter'
+      preLoaderRoute: typeof ApiOpenrouterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_auth/verify-email': {
       id: '/_auth/verify-email'
       path: '/verify-email'
@@ -372,6 +392,7 @@ const rootRouteChildren: RootRouteChildren = {
   MesCreationsRoute: MesCreationsRoute,
   NotificationsRoute: NotificationsRoute,
   SettingsRoute: SettingsRoute,
+  ApiOpenrouterRoute: ApiOpenrouterRoute,
   CreateursCreatorIdRoute: CreateursCreatorIdRoute,
   PublicationsPublicationIdRoute: PublicationsPublicationIdRoute,
   SeriesSeriesIdRoute: SeriesSeriesIdRoute,

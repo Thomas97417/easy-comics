@@ -4,6 +4,7 @@ import { ChevronRight, Monitor, ShieldCheck, UserRound } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { AppearancePanel } from "./appearance-panel";
+import { AgentAccess } from "./agent-access";
 import ChangePasswordCard from "./change-password-card";
 import DeleteAccountCard from "./delete-account-card";
 import ProfileImageCard from "./profile-image-card";
@@ -83,6 +84,7 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
             </div>
             <div hidden={section !== "security"} className="space-y-5 sm:space-y-6">
               <ChangePasswordCard />
+              {section === "security" && <AgentAccess />}
               {section === "security" && <SessionsCard />}
             </div>
           </>
