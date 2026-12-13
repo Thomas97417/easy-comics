@@ -80,7 +80,8 @@ export function provider(plan = sample, failAt) {
     }
     const body = JSON.parse(options.body);
     if (url.endsWith("/chat/completions")) {
-      expect(body.response_format.json_schema.schema.properties.commands).toBeDefined();
+      expect(body.response_format).toEqual({ type: "json_object" });
+      expect(body.messages[0].content).toContain('"updateLayer"');
       return Response.json({
         choices: [{ message: { content: JSON.stringify(plan) } }],
         usage: { cost: 0.01 },

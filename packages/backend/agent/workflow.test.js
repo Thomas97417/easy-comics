@@ -6,6 +6,48 @@ import { agent, draftKey, messageArgs, sendArgs, restoreMocks, setup, provider }
 
 afterEach(restoreMocks);
 
+test("reprend la modification d’une bulle après un refus du fournisseur", async () => {
+  const { alice, state, queued } = await setup();
+  const rejected = spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    Response.json({ error: { code: 400 } }, { status: 400 }),
+  );
+  const context = {
+    ...JSON.parse(sendArgs.context),
+    selection: ["bulle"],
+    layers: [{ id: "bulle", name: "Dialogue", kind: "bubble", locked: false }],
+  };
+  const id = await alice.mutation(agent.turns.send, {
+    ...sendArgs,
+    context: JSON.stringify(context),
+    text: "Transforme la bulle sélectionnée en bulle de pensée et déplace-la.",
+  });
+  await queued.shift()();
+  expect((await state()).turns[0]).toMatchObject({
+    status: "failed",
+    error: expect.stringContaining("400"),
+  });
+  rejected.mockRestore();
+
+  const plan = {
+    message: "La bulle de pensée exprime la peur du personnage.",
+    commands: [
+      {
+        tool: "updateLayer",
+        pageId: "p1",
+        id: "bulle",
+        patch: { preset: "thought", text: "Pourvu qu’il ne me voie pas…", x: 220, y: 180 },
+      },
+    ],
+  };
+  const drawings = provider(plan);
+  await alice.mutation(agent.turns.resume, { id });
+  await queued.shift()();
+  const turn = (await state()).turns[0];
+  expect(turn).toMatchObject({ status: "ready", outputs: [], spent: 0.01 });
+  expect(JSON.parse(turn.plan)).toEqual(plan);
+  expect(drawings).toEqual([]);
+});
+
 test("découpage obligatoire en mode direct, double soumission et reprise après crédits insuffisants", async () => {
   const { alice, state, queued, timeouts } = await setup();
   const calls = provider(undefined, 2);

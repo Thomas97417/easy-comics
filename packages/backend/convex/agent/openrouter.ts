@@ -1,7 +1,7 @@
 "use node";
 import { z } from "zod";
 import type { Doc } from "../_generated/dataModel";
-import { contextSchema, planSchema } from "../../agent/commands";
+import { contextSchema } from "../../agent/commands";
 import { validatePlan, type Drawing } from "../../agent/validate";
 import { instructions } from "./prompt";
 
@@ -26,6 +26,8 @@ async function request(path: string, key: string, body: object) {
       throw new ProviderError("Limite OpenRouter atteinte. Réessayez dans quelques instants.");
     if (Number(code) === 403)
       throw new ProviderError("Demande refusée par le fournisseur. Vérifiez le contenu et vos paramètres.");
+    if (Number(code) === 400)
+      throw new ProviderError("OpenRouter a refusé le format de la requête (400).");
     throw new ProviderError("Le fournisseur n’a pas traité la demande (" + code + ").");
   }
   const value = result.usage?.cost;
@@ -54,20 +56,6 @@ export async function pricePerImage(model: string) {
   }
 }
 
-const schema = z.toJSONSchema(planSchema, {
-  target: "draft-7",
-  override({ jsonSchema }) {
-    if (jsonSchema.const !== undefined) {
-      jsonSchema.enum = [jsonSchema.const];
-      delete jsonSchema.const;
-    }
-    if (jsonSchema.oneOf) {
-      jsonSchema.anyOf = jsonSchema.oneOf;
-      delete jsonSchema.oneOf;
-    }
-  },
-});
-delete schema.$schema;
 type Turn = Doc<"agentTurns">;
 export type Reference = { label: string; url: string };
 
@@ -76,7 +64,8 @@ export async function planRequest(key: string, turn: Turn, history: unknown, ref
   const { result, cost } = await request("/chat/completions", key, {
     model: turn.settings.chatModel,
     max_tokens: 16000,
-    response_format: { type: "json_schema", json_schema: { name: "comic_plan", schema } },
+    // Gemini can reject complex output schemas. The prompt describes the plan and validatePlan checks it.
+    response_format: { type: "json_object" },
     messages: [
       { role: "system", content: instructions },
       {
