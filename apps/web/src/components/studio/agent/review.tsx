@@ -28,7 +28,13 @@ export function Review({ review, page, before }: {
           )}
         </div>
       </div>
-      <Button type="button" size="sm" variant="brand" className="rounded-md px-2 font-semibold sm:px-3" onClick={() => review.apply(page.id)}>
+      <Button
+        type="button"
+        size="sm"
+        variant="brand"
+        className="me-[3px] mb-[3px] h-[calc(--spacing(8)-3px)] rounded-md px-2 font-semibold sm:px-3"
+        onClick={() => review.apply(page.id)}
+      >
         <Check aria-hidden="true" /> Appliquer
       </Button>
     </div>
