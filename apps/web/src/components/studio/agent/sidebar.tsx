@@ -1,28 +1,55 @@
 import { BotMessageSquare, SlidersHorizontal, X } from "lucide-react";
-import { lazy, Suspense, useState, type ComponentProps } from "react";
+import { lazy, Suspense, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PropertiesPanel } from "../properties-panel";
 import { IconButton } from "../studio-controls";
+import { UnreadDot } from "./conversation-picker";
 import { AgentLoading } from "./loading";
+import { useAgentConversations } from "./use-agent-conversations";
 
 const AgentPanel = lazy(() => import("./panel"));
+const desktopQuery = "(min-width: 1024px)";
+
+function subscribeToDesktop(change: () => void) {
+  const media = window.matchMedia?.(desktopQuery);
+  media?.addEventListener("change", change);
+  return () => media?.removeEventListener("change", change);
+}
+
+function isDesktop() {
+  return window.matchMedia?.(desktopQuery).matches ?? false;
+}
 
 type Props = ComponentProps<typeof PropertiesPanel> & {
   agent: boolean;
   onMode: (agent: boolean) => void;
   open: boolean;
+  onOpen: () => void;
   onClose: () => void;
   canvas: HTMLDivElement | null;
   reviewing: (active: boolean) => void;
 };
 
-export function StudioSidebar({ agent, onMode, open, onClose, canvas, reviewing, ...props }: Props) {
+export function StudioSidebar({ agent, onMode, open, onOpen, onClose, canvas, reviewing, ...props }: Props) {
   const [started, setStarted] = useState(false);
+  const desktop = useSyncExternalStore(subscribeToDesktop, isDesktop, () => false);
+  const visible = agent && (open || desktop);
+  const { conversations, selected, select, unread } = useAgentConversations(
+    props.editor.draftKey,
+    props.editor.ready,
+    visible,
+    () => {
+      setStarted(true);
+      onMode(true);
+      onOpen();
+    },
+  );
+
   return (
     <aside
       id="studio-properties"
-      aria-label={agent ? "Agent IA" : "Propriétés de la sélection"}
+      aria-label={agent ? "Agents IA" : "Propriétés de la sélection"}
       className={cn(
         "absolute inset-y-0 right-0 z-30 min-h-0 w-80 min-w-0 max-w-full flex-col border-l bg-background shadow-lg lg:static lg:z-auto lg:flex lg:w-auto lg:shadow-none",
         open ? "flex" : "hidden",
@@ -49,7 +76,8 @@ export function StudioSidebar({ agent, onMode, open, onClose, canvas, reviewing,
                 className="h-full border-0 border-b-2 border-transparent px-0 text-[13px] font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:ring-0 aria-pressed:border-brand aria-pressed:text-foreground dark:hover:bg-transparent"
               >
                 <Icon aria-hidden="true" className="size-3.5" />
-                {mode ? "Agent IA" : "Propriétés"}
+                {mode ? "Agents IA" : "Propriétés"}
+                {mode && unread && <UnreadDot />}
               </Button>
             );
           })}
@@ -64,18 +92,17 @@ export function StudioSidebar({ agent, onMode, open, onClose, canvas, reviewing,
       </div>
       {!agent && <PropertiesPanel {...props} />}
       {(agent || started) && (
-        <div className={cn("min-h-0 flex-1 flex-col", agent ? "flex" : "hidden")}>
+        <div hidden={!agent} className={agent ? "flex min-h-0 flex-1 flex-col" : undefined}>
           <Suspense fallback={<AgentLoading />}>
             <AgentPanel
-              key={props.editor.draftKey}
               editor={props.editor}
-              visible={
-                agent &&
-                (open || (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches))
-              }
+              visible={visible}
               canvas={canvas}
               reviewing={reviewing}
               closePanel={onClose}
+              conversations={conversations}
+              selected={selected}
+              select={select}
             />
           </Suspense>
         </div>

@@ -103,6 +103,7 @@ export function ComicStudio({ openSeparateDraft, ...options }: Props) {
           <div ref={setCanvas} className="contents" />
         </div>
         <StudioSidebar
+          key={editor.draftKey}
           agent={agent}
           onMode={setAgent}
           canvas={canvas}
@@ -113,6 +114,7 @@ export function ComicStudio({ openSeparateDraft, ...options }: Props) {
           onToggleAspect={() => setAspectPreference(!keepAspect)}
           onEditImage={editImage}
           open={panel === "properties"}
+          onOpen={() => setPanel("properties")}
           onClose={closePanel}
           onImport={chooseImages}
         />

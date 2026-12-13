@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { internalMutation } from "../_generated/server";
+import { internalMutation, type MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { validatePlan } from "../../agent/validate";
@@ -7,18 +7,35 @@ import { findThread, historyFor, keyFor } from "./access";
 import { schedule } from "./turns";
 
 const ticket = { id: v.id("agentTurns"), step: v.number() };
-function current(turn: Doc<"agentTurns"> | null, step: number) {
-  return turn && turn.step === step && (turn.status === "planning" || turn.status === "drawing");
+function current(turn: Doc<"agentTurns"> | null, step: number): turn is Doc<"agentTurns"> {
+  return !!turn && turn.step === step && (turn.status === "planning" || turn.status === "drawing");
+}
+
+type Completion = NonNullable<Doc<"agentThreads">["completion"]>;
+
+async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, status: Completion["status"]) {
+  const thread = await findThread(ctx, turn);
+  if (thread?.active !== turn._id) return;
+  await ctx.db.patch(thread._id, {
+    active: status === "answered" ? undefined : turn._id,
+    working: false,
+    completion: { id: `${turn._id}:${turn.step}`, status, unread: true },
+  });
+}
+
+async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string) {
+  await ctx.db.patch(turn._id, { status: "failed", running: false, error });
+  await reportCompletion(ctx, turn, "failed");
 }
 
 export const take = internalMutation({
   args: ticket,
   handler: async (ctx, { id, step }) => {
     const turn = await ctx.db.get(id);
-    if (!turn || !current(turn, step) || turn.running) return null;
+    if (!current(turn, step) || turn.running) return null;
     const key = await keyFor(ctx, turn.ownerId);
     if (!key?.sealed) {
-      await ctx.db.patch(id, { status: "failed", error: "Reconnectez votre compte OpenRouter." });
+      await failTurn(ctx, turn, "Reconnectez votre compte OpenRouter.");
       return null;
     }
     const previous = turn.status === "planning" ? await historyFor(ctx, turn).take(7) : [];
@@ -39,7 +56,7 @@ export const fail = internalMutation({
   args: { ...ticket, error: v.string() },
   handler: async (ctx, { id, step, error }) => {
     const turn = await ctx.db.get(id);
-    if (current(turn, step)) await ctx.db.patch(id, { status: "failed", running: false, error });
+    if (current(turn, step)) await failTurn(ctx, turn, error);
   },
 });
 
@@ -53,7 +70,7 @@ export const complete = internalMutation({
   },
   handler: async (ctx, { id, step, cost, imagePrice, plan, storage }): Promise<boolean> => {
     const turn = await ctx.db.get(id);
-    if (!turn || !current(turn, step) || !turn.running) return false;
+    if (!current(turn, step) || !turn.running) return false;
     const totals = {
       spent: turn.spent + (cost ?? 0),
       costKnown: turn.costKnown && cost !== undefined,
@@ -63,11 +80,8 @@ export const complete = internalMutation({
       const parsed = planSchema.parse(JSON.parse(plan));
       const { drawings } = validatePlan(parsed, contextSchema.parse(JSON.parse(turn.context)));
       const status = drawings.length ? "approval" : parsed.commands.length ? "ready" : "answered";
-      if (status === "answered") {
-        const thread = await findThread(ctx, turn);
-        if (thread?.active === id) await ctx.db.patch(thread._id, { active: undefined });
-      }
       await ctx.db.patch(id, { ...totals, plan, status, imagePrice });
+      await reportCompletion(ctx, turn, status);
       return true;
     }
     if (turn.status !== "drawing" || !storage || !turn.plan) return false;
@@ -80,7 +94,8 @@ export const complete = internalMutation({
     const outputs = [...turn.outputs, file];
     const done = outputs.length === drawings.length;
     await ctx.db.patch(id, { ...totals, outputs, status: done ? "ready" : "drawing", step: step + 1 });
-    if (!done) await schedule(ctx, id, step + 1);
+    if (done) await reportCompletion(ctx, turn, "ready");
+    else await schedule(ctx, id, step + 1);
     return true;
   },
 });

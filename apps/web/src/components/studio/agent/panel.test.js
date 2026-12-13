@@ -104,7 +104,12 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
         createElement(
           QueryClientProvider,
           { client: queryClient },
-          createElement(ConvexProviderWithAuth, { client, useAuth }, createElement(AgentPanel, { editor })),
+          createElement(ConvexProviderWithAuth, { client, useAuth }, createElement(AgentPanel, {
+            editor,
+            visible: true,
+            conversations: [{ title: "Conversation 1", working: false }],
+            select: () => {},
+          })),
         ),
       );
     const { getByRole, queryByRole, getByText, rerender } = render(renderPanel());

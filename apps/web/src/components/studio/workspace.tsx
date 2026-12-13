@@ -121,7 +121,7 @@ export function Workspace({
           <PageMarginField key={page.id} page={page} inline onChange={(margin) => editor.updatePage({ margin })} />
         </div>
         <IconButton
-          label={agent ? "Agent IA" : "Propriétés"}
+          label={agent ? "Agents IA" : "Propriétés"}
           aria-controls="studio-properties"
           aria-expanded={panel === "properties"}
           className="lg:hidden"

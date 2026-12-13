@@ -4,6 +4,8 @@ import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { ComicPage } from "@/lib/comic/model";
 
 export type Turn = FunctionReturnType<typeof api.agent.studio.messages>["page"][number];
+export type ConversationSummary = FunctionReturnType<typeof api.agent.studio.conversations>[number];
+export type ConversationKey = ConversationSummary["conversationKey"];
 export type Conversation = FunctionReturnType<typeof api.agent.studio.get> & {
   turns: Turn[];
   loadEarlier?: () => void;

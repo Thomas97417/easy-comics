@@ -4,24 +4,34 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { requireComicUser } from "../comics/shared";
 import { defaultOptions } from "../../agent/commands";
 
+export const isUuid = (value: string) => /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
+
 export async function identity(ctx: QueryCtx, draftKey: string) {
   const user = await requireComicUser(ctx);
-  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(draftKey))
-    throw new ConvexError("Brouillon invalide.");
+  if (!isUuid(draftKey)) throw new ConvexError("Brouillon invalide.");
   return { ownerId: user._id as string, draftKey };
 }
 
 type Scope = { ownerId: string; draftKey: string };
+// The main conversation uses the missing key so existing threads and turns keep their history.
+type ConversationScope = Scope & { conversationKey?: string };
 export function keyFor(ctx: QueryCtx, ownerId: string) {
   return ctx.db
     .query("agentKeys")
     .withIndex("by_owner", (q) => q.eq("ownerId", ownerId))
     .unique();
 }
-export function findThread(ctx: QueryCtx, { ownerId, draftKey }: Scope) {
+export function threadsFor(ctx: QueryCtx, { ownerId, draftKey }: Scope) {
   return ctx.db
     .query("agentThreads")
-    .withIndex("by_draft", (q) => q.eq("ownerId", ownerId).eq("draftKey", draftKey))
+    .withIndex("by_draft", (q) => q.eq("ownerId", ownerId).eq("draftKey", draftKey));
+}
+export function findThread(ctx: QueryCtx, { ownerId, draftKey, conversationKey }: ConversationScope) {
+  return ctx.db
+    .query("agentThreads")
+    .withIndex("by_conversation", (q) =>
+      q.eq("ownerId", ownerId).eq("draftKey", draftKey).eq("conversationKey", conversationKey),
+    )
     .unique();
 }
 export function cardsFor(ctx: QueryCtx, { ownerId, draftKey }: Scope) {
@@ -30,15 +40,18 @@ export function cardsFor(ctx: QueryCtx, { ownerId, draftKey }: Scope) {
     .withIndex("by_draft", (q) => q.eq("ownerId", ownerId).eq("draftKey", draftKey))
     .collect();
 }
-export function historyFor(ctx: QueryCtx, { ownerId, draftKey }: Scope) {
+export function historyFor(ctx: QueryCtx, { ownerId, draftKey, conversationKey }: ConversationScope) {
   return ctx.db
     .query("agentTurns")
-    .withIndex("by_draft", (q) => q.eq("ownerId", ownerId).eq("draftKey", draftKey))
+    .withIndex("by_draft", (q) =>
+      q.eq("ownerId", ownerId).eq("draftKey", draftKey).eq("conversationKey", conversationKey),
+    )
     .order("desc");
 }
-export async function threadFor(ctx: MutationCtx, scope: Scope) {
+export async function threadFor(ctx: MutationCtx, scope: ConversationScope) {
   const thread = await findThread(ctx, scope);
   if (thread) return thread;
+  if (scope.conversationKey !== undefined) throw new ConvexError("Conversation introuvable.");
   const id = await ctx.db.insert("agentThreads", { ...scope, settings: defaultOptions });
   return (await ctx.db.get(id))!;
 }

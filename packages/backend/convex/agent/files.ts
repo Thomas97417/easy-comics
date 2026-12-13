@@ -4,6 +4,7 @@ import type { Id } from "../_generated/dataModel";
 import { httpAction, internalMutation, internalQuery } from "../_generated/server";
 import { authComponent } from "../auth";
 import { headers, fail, json } from "../comics/httpFiles";
+import { isUuid } from "./access";
 import { scope } from "./tables";
 
 export const store = internalMutation({
@@ -40,8 +41,7 @@ export const serve = httpAction(async (ctx, request) => {
   if (!user) return fail("Connectez-vous pour continuer.", 401);
   const params = new URL(request.url).searchParams;
   const draftKey = params.get("draftKey") ?? "";
-  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(draftKey))
-    return fail("Brouillon invalide.", 400);
+  if (!isUuid(draftKey)) return fail("Brouillon invalide.", 400);
   const ownerId = user._id;
   if (request.method === "GET") {
     const storage = await ctx.runQuery(internal.agent.files.lookup, {

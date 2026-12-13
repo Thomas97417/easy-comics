@@ -3,14 +3,59 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import { comicText } from "../comics/shared";
 import { contextSchema, defaultOptions, optionsSchema } from "../../agent/commands";
-import { cardsFor, findThread, historyFor, identity, owned, threadFor } from "./access";
-import { card, settings } from "./tables";
+import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
+import { card, conversationArgs, settings } from "./tables";
 
-export const get = query({
+export const conversations = query({
   args: { draftKey: v.string() },
   handler: async (ctx, { draftKey }) => {
+    const threads = await threadsFor(ctx, await identity(ctx, draftKey)).collect();
+    const main = threads.find((thread) => thread.conversationKey === undefined);
+    const additional = threads.filter((thread) => thread.conversationKey !== undefined);
+    return Promise.all([main, ...additional].map(async (thread, index) => {
+      let working = thread?.working ?? false;
+      if (thread?.active && thread.working === undefined) {
+        const status = (await ctx.db.get(thread.active))?.status;
+        working = status === "planning" || status === "drawing";
+      }
+      return {
+        conversationKey: thread?.conversationKey,
+        title: thread?.title ?? `Conversation ${index + 1}`,
+        working,
+        completion: thread?.completion,
+      };
+    }));
+  },
+});
+
+export const createConversation = mutation({
+  args: { draftKey: v.string(), conversationKey: v.string() },
+  handler: async (ctx, { draftKey, conversationKey }) => {
+    const scope = { ...(await identity(ctx, draftKey)), conversationKey };
+    if (!isUuid(conversationKey)) throw new ConvexError("Conversation invalide.");
+    if (await findThread(ctx, scope)) return;
+    await ctx.db.insert("agentThreads", { ...scope, settings: defaultOptions });
+  },
+});
+
+export const markCompletionRead = mutation({
+  args: { ...conversationArgs, completionId: v.string() },
+  handler: async (ctx, { draftKey, conversationKey, completionId }) => {
+    const thread = await findThread(ctx, { ...(await identity(ctx, draftKey)), conversationKey });
+    if (thread?.completion?.id === completionId && thread.completion.unread) {
+      await ctx.db.patch(thread._id, { completion: { ...thread.completion, unread: false } });
+    }
+  },
+});
+
+export const get = query({
+  args: conversationArgs,
+  handler: async (ctx, { draftKey, conversationKey }) => {
     const scope = await identity(ctx, draftKey);
-    const [thread, cards] = await Promise.all([findThread(ctx, scope), cardsFor(ctx, scope)]);
+    const [thread, cards] = await Promise.all([
+      findThread(ctx, { ...scope, conversationKey }),
+      cardsFor(ctx, scope),
+    ]);
     return {
       settings: optionsSchema.parse(thread?.settings ?? defaultOptions),
       cards,
@@ -20,9 +65,9 @@ export const get = query({
 });
 
 export const messages = query({
-  args: { draftKey: v.string(), paginationOpts: paginationOptsValidator },
-  handler: async (ctx, { draftKey, paginationOpts }) => {
-    const scope = await identity(ctx, draftKey);
+  args: { ...conversationArgs, paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { draftKey, conversationKey, paginationOpts }) => {
+    const scope = { ...(await identity(ctx, draftKey)), conversationKey };
     const result = await historyFor(ctx, scope).paginate(paginationOpts);
     return {
       ...result,
@@ -68,10 +113,10 @@ export const messages = query({
 });
 
 export const configure = mutation({
-  args: { draftKey: v.string(), settings },
-  handler: async (ctx, args) => {
-    const thread = await threadFor(ctx, await identity(ctx, args.draftKey));
-    await ctx.db.patch(thread._id, { settings: optionsSchema.parse(args.settings) });
+  args: { ...conversationArgs, settings },
+  handler: async (ctx, { draftKey, conversationKey, settings }) => {
+    const thread = await threadFor(ctx, { ...(await identity(ctx, draftKey)), conversationKey });
+    await ctx.db.patch(thread._id, { settings: optionsSchema.parse(settings) });
   },
 });
 

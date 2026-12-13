@@ -12,8 +12,9 @@ import { Review } from "./review";
 import type { AgentProps, Turn } from "./types";
 
 type Proposal = ReturnType<typeof compose> & { base: Comic; turn: Turn; changed: boolean };
+type Props = AgentProps & { selected?: boolean; claimCommit?: () => boolean };
 
-export function useProposal({ editor, canvas, closePanel, reviewing, visible }: AgentProps, active?: Turn) {
+export function useProposal({ editor, canvas, closePanel, reviewing, visible, selected = true, claimCommit }: Props, active?: Turn) {
   const finish = useMutation(api.agent.turns.finish);
   const project = useQuery(
     api.comicProjects.getMine,
@@ -39,14 +40,15 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible }: 
     [draftKey],
   );
 
-  function commit(proposal: Proposal) {
+  function commit(proposal: Proposal, notify = true) {
     if (proposal.base !== editor.comic || applied.current === proposal.turn._id) return;
+    if (claimCommit && !claimCommit()) return;
     applied.current = proposal.turn._id;
     editor.change((current) => (current === proposal.base ? proposal.comic : current));
     editor.selectPage(proposal.pages[0].id);
     setPreview(undefined);
     origin.current = null;
-    toast.success("Proposition appliquée. Annuler rétablit la version précédente.");
+    if (notify) toast.success("Proposition appliquée. Annuler rétablit la version précédente.");
     void finish({ id: proposal.turn._id, applied: true }).catch(() => {
       toast.error("Changements appliqués localement. Le fil n’a pas pu être actualisé.");
     });
@@ -94,8 +96,8 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible }: 
       cloudChanged;
     const proposal = { ...result, turn, base: editor.comic, changed };
     if (!manual && turn.settings.direct && !changed && document.visibilityState === "visible") {
-      commit(proposal);
-    } else if (manual || (visible && !changed)) {
+      commit(proposal, visible);
+    } else if (selected && (manual || (visible && !changed))) {
       closePanel();
       setPreview(proposal);
     }
@@ -117,7 +119,11 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible }: 
     return () => controller.abort();
   }, [ready, attempt, draftKey]);
 
-  const open = !!preview && preview.base === editor.comic && ready === preview.turn._id;
+  useEffect(() => {
+    if (!selected) setPreview(undefined);
+  }, [selected]);
+
+  const open = selected && !!preview && preview.base === editor.comic && ready === preview.turn._id;
   useEffect(() => {
     if (open) {
       reviewing(true);
