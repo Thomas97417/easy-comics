@@ -8,7 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { compose } from "@/lib/comic/agent/compose";
 import { readProject } from "@/lib/comic/agent/project";
-import { uploadReference } from "@/lib/comic/agent/files";
+import { uploadPageReference, uploadReference } from "@/lib/comic/agent/files";
 import { Composer } from "./composer";
 import { AgentLoading } from "./loading";
 import { Messages } from "./messages";
@@ -16,7 +16,7 @@ import { Options } from "./options";
 import { References } from "./references";
 import { AgentSetup } from "./setup";
 import { useProposal } from "./use-proposal";
-import type { AgentProps, Conversation } from "./types";
+import type { AgentProps, ComposerAttachment, Conversation } from "./types";
 
 export default function AgentPanel(props: AgentProps) {
   const { editor } = props;
@@ -96,12 +96,21 @@ function Chat({ thread, connected, ...props }: AgentProps & { thread: Conversati
       setBusy(false);
     }
   }
-  async function submit(text: string, files: File[]) {
+  async function submit(text: string, attachments: ComposerAttachment[]) {
     const ok = await run(async () => {
       const requestId = crypto.randomUUID();
       const context = contextSchema.parse(readProject(comic, page, editor.selectedEntryIds));
       proposal.origin.current = { requestId, comic, revision: editor.cloud?.revision };
-      const attachments = await Promise.all(files.map((file) => uploadReference(draftKey, file)));
+      const uploaded = await Promise.all(
+        attachments.map(async (item) => {
+          if (item.kind === "image") return { file: await uploadReference(draftKey, item.file) };
+          return {
+            file: await uploadPageReference(draftKey, item.page),
+            pageName: item.page.name.trim().slice(0, 200) || "Planche",
+          };
+        }),
+      );
+      const referencePages = uploaded.flatMap(({ file, pageName }) => pageName ? [{ file, name: pageName }] : []);
       const sources = await Promise.all(
         selectedImages.map(async (layer) => ({
           layerId: layer.id,
@@ -113,7 +122,8 @@ function Chat({ thread, connected, ...props }: AgentProps & { thread: Conversati
         requestId,
         text,
         context: JSON.stringify(context),
-        attachments,
+        attachments: uploaded.map(({ file }) => file),
+        referencePages: referencePages.length ? referencePages : undefined,
         sources,
         revisionOf: active?.status === "approval" ? active._id : undefined,
       });

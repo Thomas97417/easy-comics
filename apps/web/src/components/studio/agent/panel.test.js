@@ -55,12 +55,14 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       routeTree,
       history: createMemoryHistory({ initialEntries: ["/atelier"] }),
     });
+    const page = { id: "p1", name: "Page 1" };
     const editor = {
       ready: true,
       draftKey: "draft",
       selectedEntries: [],
       selectedLayers: [],
-      page: { name: "Page 1" },
+      page,
+      comic: { pages: [page] },
     };
     const responses = {
       "auth:getCurrentUser": { _id: "creator" },
@@ -120,10 +122,11 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(getByRole("textbox", message).disabled).toBe(false);
     expect(queryByRole("button", connect)).toBeNull();
     const composer = getByRole("form", { name: "Écrire à l’agent" });
+    const attachments = getByRole("button", { name: "Ajouter une pièce jointe" });
     const mode = getByRole("switch", { name: "Application directe" });
     const references = getByRole("button", { name: "Références (personnages et style)" });
     const models = getByRole("button", { name: "Modèles et réglages" });
-    for (const action of [mode, references, models]) {
+    for (const action of [attachments, mode, references, models]) {
       expect(composer.contains(action)).toBe(true);
       expect(action.textContent).toBe("");
     }

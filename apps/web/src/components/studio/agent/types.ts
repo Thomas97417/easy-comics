@@ -1,6 +1,7 @@
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import type { ComicPage } from "@/lib/comic/model";
 
 export type Turn = FunctionReturnType<typeof api.agent.studio.messages>["page"][number];
 export type Conversation = FunctionReturnType<typeof api.agent.studio.get> & {
@@ -9,6 +10,7 @@ export type Conversation = FunctionReturnType<typeof api.agent.studio.get> & {
   loadingEarlier: boolean;
 };
 export type Card = Conversation["cards"][number];
+export type ComposerAttachment = { kind: "image"; file: File } | { kind: "page"; page: ComicPage };
 
 export type AgentProps = {
   editor: ComicEditor;

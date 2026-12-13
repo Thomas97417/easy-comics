@@ -17,7 +17,11 @@ async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: stri
   for (const card of turn.cards) {
     if (card.image) inputs.push({ fileId: card.image, label: card.name });
   }
-  for (const fileId of turn.attachments) inputs.push({ fileId, label: "Pièce jointe" });
+  const pageNames = new Map(turn.referencePages?.map(({ file, name }) => [file, name]));
+  for (const fileId of turn.attachments) {
+    const page = pageNames.get(fileId);
+    inputs.push({ fileId, label: page ? `Page de référence · ${page}` : "Pièce jointe" });
+  }
   return Promise.all(
     inputs.map(async ({ fileId, label }): Promise<Reference> => {
       const storage = await ctx.runQuery(internal.agent.files.lookup, {

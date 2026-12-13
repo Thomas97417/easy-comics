@@ -3,7 +3,7 @@ import { internal } from "../_generated/api";
 import { mutation, type MutationCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { comicText } from "../comics/shared";
-import { contextSchema, planSchema } from "../../agent/commands";
+import { contextSchema, maxAgentAttachments, planSchema } from "../../agent/commands";
 import { revisePlan, validatePlan } from "../../agent/validate";
 import { activeFor, cardsFor, identity, keyFor, owned, threadFor } from "./access";
 import { references } from "./tables";
@@ -29,7 +29,7 @@ export const send = mutation({
   },
   handler: async (
     ctx,
-    { draftKey, requestId, text, context, attachments, sources, revisionOf },
+    { draftKey, requestId, text, context, attachments, referencePages, sources, revisionOf },
   ): Promise<Id<"agentTurns">> => {
     const scope = await identity(ctx, draftKey);
     const prior = await ctx.db
@@ -44,7 +44,10 @@ export const send = mutation({
     if (revisionOf) {
       const previous = await ctx.db.get(revisionOf);
       if (previous?.status !== "approval") throw new ConvexError("Découpage déjà validé.");
-      if (!attachments.length) attachments = previous.attachments;
+      if (!attachments.length) {
+        attachments = previous.attachments;
+        referencePages = previous.referencePages;
+      }
       await ctx.db.patch(revisionOf, { status: "dismissed" });
     }
     if (!(await keyFor(ctx, scope.ownerId))?.sealed)
@@ -53,10 +56,14 @@ export const send = mutation({
       context.length > 100_000 ||
       requestId.length > 64 ||
       !requestId ||
-      attachments.length > 4 ||
+      attachments.length > maxAgentAttachments ||
+      (referencePages?.length ?? 0) > attachments.length ||
       sources.length > 4
     )
       throw new ConvexError("Demande trop volumineuse.");
+    const pageFiles = referencePages?.map(({ file }) => file) ?? [];
+    if (new Set(pageFiles).size !== pageFiles.length || pageFiles.some((file) => !attachments.includes(file)))
+      throw new ConvexError("Les pages de référence doivent être jointes à la demande.");
     const data = contextSchema.parse(JSON.parse(context));
     if (
       sources.some(
@@ -81,6 +88,10 @@ export const send = mutation({
       text: comicText(text, 6000, "La demande", true),
       context: JSON.stringify(data),
       attachments,
+      referencePages: referencePages?.map(({ file, name }) => ({
+        file,
+        name: comicText(name, 200, "Le nom de la page", true),
+      })),
       sources,
       cards,
       status: "planning",

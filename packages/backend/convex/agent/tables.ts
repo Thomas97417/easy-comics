@@ -15,6 +15,7 @@ export const card = {
 };
 export const references = {
   attachments: v.array(v.id("agentFiles")),
+  referencePages: v.optional(v.array(v.object({ file: v.id("agentFiles"), name: v.string() }))),
   sources: v.array(v.object({ layerId: v.string(), file: v.id("agentFiles") })),
 };
 export const status = v.union(

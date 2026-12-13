@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const maxAgentAttachments = 4;
+
 export const chatModels = {
   "google/gemini-3.5-flash": "Gemini 3.5 Flash",
   "google/gemini-3.1-flash-lite": "Gemini 3.1 Flash Lite",

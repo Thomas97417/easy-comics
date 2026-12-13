@@ -1,13 +1,15 @@
 import { useId, useRef, useState, type ReactNode } from "react";
-import { ArrowUp, ChevronDown, FileText, Info, LoaderCircle, Paperclip, X } from "lucide-react";
+import { ArrowUp, ChevronDown, FileText, Info, LoaderCircle, X } from "lucide-react";
 import { toast } from "sonner";
+import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import type { ComicPage } from "@/lib/comic/model";
 import { IconButton } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
+import { AttachmentList, AttachmentMenu } from "./attachments";
 import { PromptMenu, PromptStarters } from "./prompt-starters";
-import { Thumbnail } from "./thumbnail";
-import type { AgentProps } from "./types";
+import type { AgentProps, ComposerAttachment } from "./types";
 
 type Props = Pick<AgentProps, "editor"> & {
   empty: boolean;
@@ -16,7 +18,7 @@ type Props = Pick<AgentProps, "editor"> & {
   revising?: boolean;
   reuseAttachments?: boolean;
   busy?: boolean;
-  submit: (text: string, files: File[]) => Promise<boolean>;
+  submit: (text: string, attachments: ComposerAttachment[]) => Promise<boolean>;
   options: ReactNode;
 };
 
@@ -32,15 +34,13 @@ export function Composer({
   options,
 }: Props) {
   const [text, setText] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
-  const input = useRef<HTMLInputElement>(null);
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const field = useRef<HTMLTextAreaElement>(null);
   const contextId = useId();
   const { selectedEntries, selectedLayers, page } = editor;
   const selection = selectedEntries.map((entry) => entry.name).join(", ");
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").length;
-  const reusing = reuseAttachments && files.length === 0;
-  const attachDisabled = busy || files.length >= 4;
+  const reusing = reuseAttachments && attachments.length === 0;
   const sendDisabled = busy || !text.trim();
   if (active && !revising) {
     return <div className="flex shrink-0 items-center gap-0.5 border-t bg-card px-4 py-2">{options}</div>;
@@ -48,6 +48,27 @@ export function Composer({
 
   function choose(prompt: string) {
     setText((current) => (current ? current + "\n" + prompt : prompt));
+  }
+
+  function addImages(files: File[]) {
+    if (attachments.length + files.length > maxAgentAttachments) {
+      toast.error("Quatre pièces jointes maximum.");
+      return;
+    }
+    const images = files.map((file) => ({ kind: "image" as const, file }));
+    setAttachments((current) => [...current, ...images].slice(0, maxAgentAttachments));
+  }
+
+  function addPage(page: ComicPage) {
+    setAttachments((current) => {
+      if (current.length >= maxAgentAttachments || current.some((item) => item.kind === "page" && item.page.id === page.id))
+        return current;
+      return [...current, { kind: "page", page }];
+    });
+  }
+
+  function removeAttachment(index: number) {
+    setAttachments((current) => current.filter((_, position) => position !== index));
   }
 
   return (
@@ -69,9 +90,9 @@ export function Composer({
           event.preventDefault();
           if (busy || !text.trim()) return;
           try {
-            if (!(await submit(text.trim(), files))) return;
+            if (!(await submit(text.trim(), attachments))) return;
             setText("");
-            setFiles([]);
+            setAttachments([]);
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Erreur lors de l’envoi.");
           }
@@ -101,22 +122,7 @@ export function Composer({
           )}
         </div>
         <div className="rounded-md border border-input bg-background focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/40">
-          {files.length > 0 && (
-            <ul aria-label="Pièces jointes" className="flex flex-wrap gap-2 border-b px-2.5 py-2">
-              {files.map((file, index) => (
-                <li key={index} className="relative">
-                  <Thumbnail source={file} alt={file.name} />
-                  <IconButton
-                    label={"Retirer " + file.name}
-                    className="absolute -end-1 -top-1 size-6 border bg-background"
-                    onClick={() => setFiles(files.filter((_, position) => position !== index))}
-                  >
-                    <X aria-hidden="true" className="size-3.5" />
-                  </IconButton>
-                </li>
-              ))}
-            </ul>
-          )}
+          <AttachmentList attachments={attachments} busy={busy} remove={removeAttachment} />
           {reusing && (
             <p className="px-2.5 pt-2 text-[11px] leading-4 text-muted-foreground">
               Les pièces jointes du découpage précédent seront réutilisées.
@@ -141,32 +147,13 @@ export function Composer({
             }}
           />
           <div className="flex items-center gap-0.5 px-1.5 pb-1.5">
-            <input
-              type="file"
-              multiple
-              ref={input}
-              hidden
-              accept="image/png,image/jpeg,image/webp"
-              onChange={(event) => {
-                const next = files.concat(Array.from(event.target.files ?? []));
-                event.target.value = "";
-                if (next.length > 4) return void toast.error("Quatre pièces jointes maximum.");
-                setFiles(next);
-              }}
+            <AttachmentMenu
+              pages={editor.comic.pages}
+              attachments={attachments}
+              busy={busy}
+              addImages={addImages}
+              addPage={addPage}
             />
-            <ActionTooltip
-              description={files.length >= 4 ? "Quatre images jointes au maximum" : "Joindre des images"}
-              disabled={attachDisabled}
-            >
-              <IconButton
-                label="Joindre des images"
-                title={undefined}
-                disabled={attachDisabled}
-                onClick={() => input.current?.click()}
-              >
-                <Paperclip aria-hidden="true" />
-              </IconButton>
-            </ActionTooltip>
             {!empty && !revising && (
               <PromptMenu hasSelection={!!selection} busy={busy} choose={choose} field={field} />
             )}

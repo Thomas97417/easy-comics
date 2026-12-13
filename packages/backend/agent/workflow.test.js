@@ -147,6 +147,62 @@ test("réviser un découpage ne lance pas ses illustrations et invalide l’anci
   expect((await state()).turns[1].attachments).toEqual([attachment]);
 });
 
+test("une page jointe reste nommée dans le scénario et la génération après révision", async () => {
+  const { t, alice, queued, state } = await setup();
+  const image = "data:image/jpeg;base64," + Buffer.from("planche").toString("base64");
+  const storePage = (ownerId) => t.run(async (ctx) =>
+    ctx.db.insert("agentFiles", {
+      draftKey,
+      ownerId,
+      storage: await ctx.storage.store(new Blob(["planche"], { type: "image/jpeg" })),
+    }),
+  );
+  const file = await storePage("alice");
+  const foreign = await storePage("bob");
+  await expect(alice.mutation(agent.turns.send, {
+    ...sendArgs,
+    attachments: [foreign],
+    referencePages: [{ file: foreign, name: "Page 1" }],
+  })).rejects.toThrow("introuvable");
+
+  const draws = provider({
+    message: "La suite dans une nouvelle planche.",
+    commands: [
+      { tool: "createPage", pageId: "p2", name: "Page 2", width: 1000, height: 1400 },
+      {
+        tool: "generateImage", pageId: "p2", id: "case1", prompt: "Aya inspecte le quai.",
+        bounds: { x: 45, y: 45, width: 910, height: 400 },
+      },
+    ],
+  });
+  const referencePages = [{ file, name: "Page 1" }];
+  const id = await alice.mutation(agent.turns.send, { ...sendArgs, attachments: [file], referencePages });
+  await queued.shift()();
+  const revised = await alice.mutation(agent.turns.send, {
+    ...sendArgs, requestId: crypto.randomUUID(), revisionOf: id, text: "Reprends la suite de la page 1.",
+  });
+  await queued.shift()();
+  expect((await state()).turns[1]).toMatchObject({ status: "approval", attachments: [file], referencePages });
+  expect(draws).toHaveLength(0);
+
+  const requestsTo = (path) => globalThis.fetch.mock.calls
+    .filter(([url]) => url.endsWith(path))
+    .map(([, options]) => JSON.parse(options.body));
+  const plans = requestsTo("/chat/completions");
+  expect(plans).toHaveLength(2);
+  for (const plan of plans) {
+    expect(plan.messages[1].content.slice(-2)).toEqual([
+      { type: "text", text: "Page de référence · Page 1" },
+      { type: "image_url", image_url: { url: image } },
+    ]);
+  }
+  await alice.mutation(agent.turns.approve, { id: revised, changes: [] });
+  await queued.shift()();
+  expect(requestsTo("/images")[0].input_references).toEqual([{ type: "image_url", image_url: { url: image } }]);
+  expect(draws[0]).toContain("Page de référence · Page 1");
+  expect((await state()).turns[1].status).toBe("ready");
+});
+
 test("les images sources et fiches sont reprises pour la seule retouche confirmée", async () => {
   const { t, alice, queued, state } = await setup();
   const file = await t.run(async (ctx) =>

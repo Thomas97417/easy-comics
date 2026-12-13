@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Check, ChevronUp, LoaderCircle, Sparkles, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { Button } from "@/components/ui/button";
-import { SavedImage } from "./thumbnail";
+import { MessageAttachments } from "./attachments";
 import { money, Storyboard } from "./storyboard";
 import { TurnActivity } from "./turn-activity";
 import type { Conversation, Turn } from "./types";
@@ -113,18 +113,7 @@ export function Messages({
               <div className="ml-3 space-y-1.5 rounded-md border bg-muted/60 px-3 py-2.5">
                 <p className="text-[11px] leading-4 font-semibold text-muted-foreground">Vous</p>
                 <p className="whitespace-pre-wrap">{turn.text}</p>
-                {!!turn.attachments.length && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {turn.attachments.map((file, index) => (
-                      <SavedImage
-                        key={file}
-                        draftKey={draftKey}
-                        file={file}
-                        alt={"Pièce jointe " + (index + 1)}
-                      />
-                    ))}
-                  </div>
-                )}
+                <MessageAttachments draftKey={draftKey} turn={turn} />
               </div>
 
               <article aria-label="Réponse de l’agent" className="space-y-2.5">

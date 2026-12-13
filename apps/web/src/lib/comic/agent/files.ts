@@ -1,8 +1,11 @@
 import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { request } from "../cloud";
 import { loadImage } from "../images";
+import type { ComicPage } from "../model";
 
 export type FileId = Id<"agentFiles">;
+
+const maxReferenceBytes = 1024 * 1024;
 
 async function resized(source: Blob | string, maxSide: number, quality: number) {
   const img = await loadImage(source);
@@ -24,12 +27,24 @@ async function resized(source: Blob | string, maxSide: number, quality: number) 
   });
 }
 
-export async function uploadReference(draftKey: string, source: Blob | string): Promise<FileId> {
-  const image = await resized(source, 1200, 0.87);
-  const body = image.size > 1024 * 1024 ? await resized(source, 960, 0.78) : image;
+async function uploadJpeg(draftKey: string, body: Blob): Promise<FileId> {
   const response = await request("/comics/agent", { draftKey }, { method: "POST", body });
   return (await response.json()).id;
 }
+
+export async function uploadReference(draftKey: string, source: Blob | string): Promise<FileId> {
+  const image = await resized(source, 1200, 0.87);
+  return uploadJpeg(draftKey, image.size > maxReferenceBytes ? await resized(source, 960, 0.78) : image);
+}
+
+export async function uploadPageReference(draftKey: string, page: ComicPage): Promise<FileId> {
+  const { pageImage } = await import("../export");
+  const image = await pageImage(page, "image/jpeg", { maxSide: 1200, quality: 0.87 }).catch((cause) => {
+    throw new Error(`Impossible de préparer la page « ${page.name} » comme référence.`, { cause });
+  });
+  return uploadJpeg(draftKey, image.size > maxReferenceBytes ? await resized(image, 960, 0.78) : image);
+}
+
 export async function fetchImage(draftKey: string, fileId: FileId, signal?: AbortSignal) {
   const response = await request("/comics/agent", { draftKey, fileId }, { signal });
   return response.blob();
