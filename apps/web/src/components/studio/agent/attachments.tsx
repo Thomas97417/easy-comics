@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Check, FileText, ImagePlus, Paperclip, X } from "lucide-react";
+import { Check, FileText, ImagePlus, Paperclip } from "lucide-react";
 import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
 import {
   DropdownMenu,
@@ -12,7 +12,7 @@ import {
 import type { ComicPage } from "@/lib/comic/model";
 import { IconButton, StudioMenu } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
-import { Thumbnail } from "./thumbnail";
+import { ImageGallery, type ImageGalleryItem } from "./image-gallery";
 import type { ComposerAttachment } from "./types";
 
 export function AttachmentMenu({
@@ -93,33 +93,19 @@ export function AttachmentList({
   busy?: boolean;
   remove: (index: number) => void;
 }) {
-  if (!attachments.length) return null;
+  const images = attachments.map<ImageGalleryItem>((item, index) => ({
+    id: item.kind === "page" ? `page:${item.page.id}` : `image:${index}`,
+    source: item,
+    title: item.kind === "page" ? item.page.name.trim() || "Planche" : item.file.name,
+    variant: item.kind === "page" ? "page" : "attachment",
+  }));
   return (
-    <ul aria-label="Pièces jointes" className="flex flex-wrap items-center gap-2 border-b px-2.5 py-2">
-      {attachments.map((item, index) => item.kind === "page" ? (
-        <li
-          key={`page:${item.page.id}`}
-          className="flex max-w-full items-center gap-1.5 rounded-md border bg-muted/50 py-0.5 pl-2 pr-0.5"
-        >
-          <FileText aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 truncate text-xs" title={item.page.name}>{item.page.name}</span>
-          <IconButton label={`Retirer la page « ${item.page.name} »`} className="size-6" disabled={busy} onClick={() => remove(index)}>
-            <X aria-hidden="true" className="size-3.5" />
-          </IconButton>
-        </li>
-      ) : (
-        <li key={`image:${index}`} className="relative">
-          <Thumbnail source={item.file} alt={item.file.name} />
-          <IconButton
-            label={`Retirer ${item.file.name}`}
-            className="absolute -end-1 -top-1 size-6 border bg-background"
-            disabled={busy}
-            onClick={() => remove(index)}
-          >
-            <X aria-hidden="true" className="size-3.5" />
-          </IconButton>
-        </li>
-      ))}
-    </ul>
+    <ImageGallery
+      images={images}
+      kind="attachments"
+      className="items-center gap-2 border-b px-2.5 py-2"
+      remove={remove}
+      busy={busy}
+    />
   );
 }

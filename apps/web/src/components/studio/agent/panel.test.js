@@ -153,6 +153,18 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     focus.mockRestore();
     const draft = getByRole("textbox", message).value;
     expect(draft).toContain("Crée une planche");
+
+    const sketch = new File(["croquis"], "croquis.png", { type: "image/png" });
+    fireEvent.change(composer.querySelector('input[type="file"]'), { target: { files: [sketch] } });
+    const draftAttachments = within(composer).getByRole("list", { name: "Pièces jointes" });
+    const previewSketch = within(draftAttachments).getByRole("button", { name: "Agrandir « croquis.png »" });
+    expect(previewSketch.type).toBe("button");
+    expect(previewSketch.querySelector("img")?.src).toStartWith("blob:");
+    expect(fetchImage).not.toHaveBeenCalled();
+    fireEvent.click(within(draftAttachments).getByRole("button", { name: "Retirer croquis.png" }));
+    expect(within(composer).queryByRole("list", { name: "Pièces jointes" })).toBeNull();
+    expect(getByRole("textbox", message).value).toBe(draft);
+
     fireEvent.click(references);
     expect(references.getAttribute("aria-expanded")).toBe("true");
     expect(getByRole("region", { name: "Personnages et style" }).id).toBe(references.getAttribute("aria-controls"));

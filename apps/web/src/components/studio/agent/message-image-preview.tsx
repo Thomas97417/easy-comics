@@ -1,22 +1,35 @@
 import { ChevronLeft, ChevronRight, ImageOff, LoaderCircle } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useObjectUrl } from "@/hooks/use-object-url";
 import type { FileId } from "@/lib/comic/agent/files";
 import { cn } from "@/lib/utils";
+import { ComicSurface } from "../comic-surface";
 import { IconButton } from "../studio-controls";
 import { useSavedImage } from "./thumbnail";
+import type { ComposerAttachment } from "./types";
 
-type ImageProps = { draftKey: string; file: FileId; title: string };
+export type ImageGalleryKind = "attachments" | "illustrations";
+export type ImagePreviewSource = ComposerAttachment | { kind: "saved"; draftKey: string; file: FileId };
 type Navigation = {
   index: number;
   count: number;
-  kind: "attachments" | "illustrations";
+  kind: ImageGalleryKind;
   move: (direction: -1 | 1) => void;
 };
 const navigationButton = "size-10 border text-foreground aria-disabled:cursor-default aria-disabled:opacity-40";
+const previewMedia = "block h-auto w-auto max-w-full object-contain";
 
-function PreviewImage({ draftKey, file, title }: ImageProps) {
-  const { url, unavailable } = useSavedImage(draftKey, file);
+function PreviewPicture({
+  source,
+  title,
+  unavailable,
+}: {
+  source?: string | Blob;
+  title: string;
+  unavailable?: boolean;
+}) {
+  const url = useObjectUrl(source);
   const [brokenUrl, setBrokenUrl] = useState<string>();
   const failed = unavailable || (!!url && brokenUrl === url);
 
@@ -26,7 +39,7 @@ function PreviewImage({ draftKey, file, title }: ImageProps) {
         src={url}
         alt={title}
         decoding="async"
-        className="block h-auto w-auto max-w-full object-contain"
+        className={previewMedia}
         onError={() => setBrokenUrl(url)}
       />
     );
@@ -43,7 +56,27 @@ function PreviewImage({ draftKey, file, title }: ImageProps) {
   );
 }
 
-export function MessageImagePreview({ navigation, ...image }: ImageProps & { navigation?: Navigation }) {
+function SavedPreviewPicture({ draftKey, file, title }: { draftKey: string; file: FileId; title: string }) {
+  const { url, unavailable } = useSavedImage(draftKey, file);
+  return <PreviewPicture source={url} title={title} unavailable={unavailable} />;
+}
+
+function PreviewMedia({ source, title }: { source: ImagePreviewSource; title: string }) {
+  if (source.kind === "page")
+    return <ComicSurface page={source.page} label={title} className={previewMedia} />;
+  if (source.kind === "image") return <PreviewPicture source={source.file} title={title} />;
+  return <SavedPreviewPicture draftKey={source.draftKey} file={source.file} title={title} />;
+}
+
+export function MessageImagePreview({
+  source,
+  title,
+  navigation,
+}: {
+  source: ImagePreviewSource;
+  title: string;
+  navigation?: Navigation;
+}) {
   const attachments = navigation?.kind === "attachments";
   const itemLabel = attachments ? "Pièce jointe" : "Illustration";
 
@@ -67,15 +100,17 @@ export function MessageImagePreview({ navigation, ...image }: ImageProps & { nav
       onKeyDownCapture={navigate}
     >
       <DialogTitle className="truncate border-b px-4 py-3.5 pr-14 text-sm font-semibold">
-        {image.title}
+        {title}
       </DialogTitle>
       <div
         className={cn(
           "flex items-center justify-center bg-surround p-3 sm:p-4",
-          navigation ? "min-h-0 overflow-hidden [&>img]:max-h-full" : "min-h-32 [&>img]:max-h-[calc(94dvh-5.5rem)]",
+          navigation
+            ? "min-h-0 overflow-hidden *:max-h-full"
+            : "min-h-32 *:max-h-[calc(94dvh-5.5rem)]",
         )}
       >
-        <PreviewImage {...image} />
+        <PreviewMedia source={source} title={title} />
       </div>
       {navigation && (
         <nav

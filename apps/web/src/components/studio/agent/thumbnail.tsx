@@ -48,12 +48,14 @@ export function SavedImage({
   file,
   alt,
   className,
+  enabled,
 }: {
   draftKey: string;
   file: FileId;
   alt: string;
   className?: string;
+  enabled?: boolean;
 }) {
-  const { url } = useSavedImage(draftKey, file);
+  const { url } = useSavedImage(draftKey, file, enabled);
   return <Thumbnail source={url} alt={alt} className={className} />;
 }
