@@ -2,13 +2,15 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { usePaginatedQuery } from "convex/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { comicGrid, PublicationCard, SeriesCard, seriesGrid } from "../comic-cards";
+import { PublicationCard, SeriesCard, seriesGrid } from "../comic-cards";
 import { ComicLoadMore } from "../comic-layout";
 import { LayoutToggle, type CollectionLayout } from "../layout-toggle";
+import { publicationPortraitFrame } from "../publication-portrait";
 import { DiscoverFeature, DiscoverFeatureLoading } from "./discover-feature";
 
 const pageSize = 12;
 const initialPage = { initialNumItems: pageSize + 1 };
+const publicationGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-5 sm:gap-y-8";
 
 export function DiscoverCatalog({ series, layout, onLayoutChange }: {
   series: boolean;
@@ -20,10 +22,10 @@ export function DiscoverCatalog({ series, layout, onLayoutChange }: {
   const { results, status, loadMore } = series ? seriesCatalog : publications;
   const [featured, ...entries] = results;
   const loading = status === "LoadingFirstPage";
-  const listing = layout === "list" ? "grid gap-3" : cn(
-    series ? cn(seriesGrid, "lg:grid-cols-4") : comicGrid,
-    "items-stretch gap-3 sm:gap-x-5 sm:gap-y-6",
-  );
+  const portrait = !series && layout === "grid";
+  const listing = layout === "list" ? "grid gap-3" : series
+    ? cn(seriesGrid, "items-stretch gap-3 sm:gap-x-5 sm:gap-y-6 lg:grid-cols-4")
+    : publicationGrid;
 
   return (
     <>
@@ -41,10 +43,11 @@ export function DiscoverCatalog({ series, layout, onLayoutChange }: {
             )}
           </div>
           <div className={listing}>
-            {loading ? Array.from({ length: 4 }, (_, index) => (
-              <div key={index} aria-hidden="true" className="overflow-hidden rounded-xl border bg-card">
-                <Skeleton className={cn("motion-reduce:animate-none", layout === "list" ? "h-28" : series ? "aspect-[3/4]" : "aspect-[16/10]")} />
-                {layout === "grid" && <Skeleton className="m-4 h-4 w-2/3 rounded-sm motion-reduce:animate-none" />}
+            {loading ? Array.from({ length: portrait ? 7 : 4 }, (_, index) => (
+              <div key={index} aria-hidden="true" className={cn(!portrait && "overflow-hidden rounded-xl border bg-card")}>
+                <Skeleton className={cn("motion-reduce:animate-none", portrait ? publicationPortraitFrame : layout === "list" ? "h-28" : "aspect-[3/4]")} />
+                {layout === "grid" && <Skeleton className={cn("h-4 w-2/3 rounded-sm motion-reduce:animate-none", portrait ? "mx-auto mt-2" : "m-4")} />}
+                {portrait && <Skeleton className="mx-auto mt-1.5 h-2.5 w-1/4 rounded-sm motion-reduce:animate-none" />}
               </div>
             )) : entries.map((item) => (
               "chapterCount" in item

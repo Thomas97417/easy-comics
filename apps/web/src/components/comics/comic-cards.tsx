@@ -5,6 +5,7 @@ import { ArrowUpRight, BookOpen, Heart, Layers3, MessageCircle } from "lucide-re
 import { comicChapters, comicPages } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import type { CollectionLayout } from "./layout-toggle";
+import { PublicationPortrait } from "./publication-portrait";
 
 type PublicationCardData = FunctionReturnType<typeof api.comicPublications.list>["page"][number];
 type SeriesCardData = FunctionReturnType<typeof api.comicSeries.list>["page"][number];
@@ -87,9 +88,22 @@ function CardContent({ item, layout = "grid", variant }: CardOptions & { item: C
 }
 
 export function PublicationCard({ publication, ...options }: CardOptions & { publication: PublicationCardData }) {
+  const portrait = options.variant === "discover" && options.layout !== "list";
+  const chapter = publication.series?.chapter;
+
   return (
-    <Link to="/publications/$publicationId" params={{ publicationId: publication._id }} className={cn(cardStyle, options.variant === "discover" && discoverCardStyle)}>
-      <CardContent item={publication} {...options} />
+    <Link
+      to="/publications/$publicationId"
+      params={{ publicationId: publication._id }}
+      className={cn(cardStyle, portrait ? "rounded-xl" : options.variant === "discover" && discoverCardStyle)}
+    >
+      {portrait ? (
+        <PublicationPortrait
+          cover={publication.cover}
+          title={publication.title}
+          detail={chapter === undefined ? comicPages(publication.pageCount) : `Chapitre ${chapter}`}
+        />
+      ) : <CardContent item={publication} {...options} />}
     </Link>
   );
 }
