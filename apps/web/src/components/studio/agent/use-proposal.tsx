@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { isImageCommand, planSchema } from "@my-better-t-app/backend/agent/commands";
@@ -8,6 +8,7 @@ import { drawingBlob } from "@/lib/comic/agent/files";
 import type { Comic } from "@/lib/comic/model";
 import { watchDraft } from "@/lib/comic/storage";
 import type { AgentProps, ProposalReview, Turn } from "./types";
+import { useFinishTurn } from "./use-finish-turn";
 
 type Proposal = ReturnType<typeof compose> & { base: Comic; turn: Turn; changed: boolean };
 type ProposalAction = "inspect" | "apply";
@@ -16,7 +17,7 @@ type Props = AgentProps & { selected?: boolean; claimCommit?: () => boolean };
 export function useProposal({
   editor, closePanel, registerReview, reviewPageId, visible, selected = true, claimCommit,
 }: Props, active?: Turn) {
-  const finish = useMutation(api.agent.turns.finish);
+  const finish = useFinishTurn();
   const project = useQuery(
     api.comicProjects.getMine,
     editor.cloud ? { projectId: editor.cloud.projectId } : "skip",
@@ -171,6 +172,7 @@ export function useProposal({
       id: currentPreview.turn._id,
       base: currentPreview.base,
       pages: currentPreview.pages,
+      pageIds: currentPreview.pageIds,
       visible: showing,
       changed: currentPreview.changed || cloudChanged,
       apply: (pageId) => actions.current?.apply(pageId),

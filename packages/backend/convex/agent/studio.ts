@@ -1,10 +1,11 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
+import type { Doc } from "../_generated/dataModel";
 import { mutation, query } from "../_generated/server";
 import { authComponent } from "../auth";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
-import { contextSchema, defaultOptions, optionsSchema } from "../../agent/commands";
+import { contextSchema, defaultOptions, optionsSchema, planSchema } from "../../agent/commands";
 import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
 import { card, conversationArgs, settings } from "./tables";
 
@@ -31,6 +32,25 @@ export const recentCompletions = query({
   },
 });
 
+function proposalPages(turn: Doc<"agentTurns">) {
+  if (turn.status !== "ready" || !turn.plan) return;
+  try {
+    const { commands } = planSchema.parse(JSON.parse(turn.plan));
+    if (!commands.length) return;
+    const pageIds = new Set(commands.map(({ pageId }) => pageId));
+    const newPages = commands.flatMap((command) => {
+      if (command.tool !== "createPage") return [];
+      const { pageId: id, name, width, height } = command;
+      pageIds.delete(id);
+      return [{ id, name, width, height }];
+    });
+    return { id: turn._id, pageIds: [...pageIds], newPages, createdAt: turn._creationTime };
+  } catch {
+    // An unreadable historical plan should not prevent listing the other conversations.
+    return undefined;
+  }
+}
+
 export const conversations = query({
   args: { draftKey: v.string() },
   handler: async (ctx, { draftKey }) => {
@@ -38,16 +58,13 @@ export const conversations = query({
     const main = threads.find((thread) => thread.conversationKey === undefined);
     const additional = threads.filter((thread) => thread.conversationKey !== undefined);
     return Promise.all([main, ...additional].map(async (thread, index) => {
-      let working = thread?.working ?? false;
-      if (thread?.active && thread.working === undefined) {
-        const status = (await ctx.db.get(thread.active))?.status;
-        working = status === "planning" || status === "drawing";
-      }
+      const turn = thread?.active && !thread.working ? await ctx.db.get(thread.active) : undefined;
       return {
         conversationKey: thread?.conversationKey,
         title: thread?.title ?? `Conversation ${index + 1}`,
-        working,
+        working: thread?.working ?? (turn?.status === "planning" || turn?.status === "drawing"),
         completion: thread?.completion,
+        proposal: turn ? proposalPages(turn) : undefined,
       };
     }));
   },

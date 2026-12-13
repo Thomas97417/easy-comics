@@ -17,6 +17,7 @@ type Props = {
   editor: ComicEditor;
   page: ComicPage;
   review?: ProposalReview;
+  showReview?: () => void;
   keepAspect: boolean;
   tool: CanvasTool;
   setTool: (tool: CanvasTool) => void;
@@ -35,6 +36,7 @@ export function Workspace({
   editor,
   page,
   review,
+  showReview,
   keepAspect,
   tool,
   setTool,
@@ -88,6 +90,7 @@ export function Workspace({
         editor={editor}
         page={page}
         review={review}
+        showReview={showReview}
         panel={panel}
         togglePanel={togglePanel}
         editableImage={editableImage}

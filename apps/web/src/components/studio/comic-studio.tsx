@@ -3,6 +3,7 @@ import { useComicEditor } from "@/hooks/use-comic-editor";
 import type { ComicProjectOptions } from "@/hooks/use-comic-project";
 import { LayersPanel } from "./layers-panel";
 import { StudioSidebar } from "./agent/sidebar";
+import { useAgentConversations } from "./agent/use-agent-conversations";
 import { StudioDialogs } from "./studio-dialogs";
 import { StudioHeader } from "./studio-header";
 import type { StudioDialog } from "./studio-header";
@@ -19,7 +20,6 @@ type Props = ComicProjectOptions & { openSeparateDraft?: (example: boolean) => v
 export function ComicStudio({ openSeparateDraft, conversation, ...options }: Props) {
   const editor = useComicEditor(options);
   const layerPanel = useLayerPanel(editor);
-  const preview = useStudioReview(editor);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
   const [panel, setPanel] = useState<StudioPanel | null>(conversation === undefined ? null : "properties");
@@ -27,6 +27,18 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
   const [aspectPreference, setAspectPreference] = useState<boolean>();
   const [showMeasurements, setShowMeasurements] = useState(false);
   const [imageEditId, setImageEditId] = useState<string | null>(null);
+  const agentConversations = useAgentConversations({
+    draftKey: editor.draftKey,
+    ready: editor.ready,
+    agent,
+    open: panel === "properties",
+    focus: conversation,
+    onOpen: () => {
+      setAgent(true);
+      setPanel("properties");
+    },
+  });
+  const preview = useStudioReview(editor, agentConversations);
   const fileInput = useRef<HTMLInputElement>(null);
   const importLayer = useRef<string | undefined>(undefined);
   const { layer } = editor;
@@ -86,6 +98,7 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
           open={panel === "layers"}
           onClose={closePanel}
           review={preview.review}
+          pendingPages={preview.pendingPages}
           pageId={preview.page.id}
           onSelectPage={preview.selectPage}
           onSelectionChange={(keepOpen) => {
@@ -101,6 +114,7 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
             editor={editor}
             page={preview.page}
             review={preview.review}
+            showReview={preview.showReview}
             keepAspect={keepAspect}
             tool={tool}
             setTool={setTool}
@@ -120,14 +134,13 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
           reviewing={!!preview.showing}
           registerReview={preview.register}
           reviewPageId={preview.showing ? preview.page.id : undefined}
-          conversation={conversation}
+          agentConversations={agentConversations}
           editor={editor}
           keepAspect={keepAspect}
           adjustingImage={!!imageAdjustment}
           onToggleAspect={() => setAspectPreference(!keepAspect)}
           onEditImage={editImage}
           open={panel === "properties"}
-          onOpen={() => setPanel("properties")}
           onClose={closePanel}
           onImport={chooseImages}
         />

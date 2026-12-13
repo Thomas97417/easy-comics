@@ -1,7 +1,7 @@
 import { ImagePlus, X } from "lucide-react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { cn } from "@/lib/utils";
-import type { ProposalReview } from "./agent/types";
+import type { PendingPages, ProposalReview } from "./agent/types";
 import { LayerListSection } from "./layer-list-section";
 import { PagesPanel } from "./pages-panel";
 import { IconButton } from "./studio-controls";
@@ -11,6 +11,7 @@ type Props = {
   editor: ComicEditor;
   layerPanel: LayerPanel;
   review?: ProposalReview;
+  pendingPages: PendingPages;
   pageId: string;
   open: boolean;
   onClose: () => void;
@@ -19,7 +20,7 @@ type Props = {
   onImport: () => void;
 };
 
-export function LayersPanel({ editor, layerPanel, review, pageId, open, onClose, onSelectionChange, onSelectPage, onImport }: Props) {
+export function LayersPanel({ editor, layerPanel, review, pendingPages, pageId, open, onClose, onSelectionChange, onSelectPage, onImport }: Props) {
   const readOnly = !!review?.visible;
   return (
     <aside
@@ -40,11 +41,12 @@ export function LayersPanel({ editor, layerPanel, review, pageId, open, onClose,
         <PagesPanel
           editor={editor}
           review={review}
+          pendingPages={pendingPages}
           pageId={pageId}
           onClose={onClose}
           onSelect={(id) => {
-            onSelectPage(id);
             onClose();
+            onSelectPage(id);
           }}
         />
         <div className="contents" inert={readOnly}>

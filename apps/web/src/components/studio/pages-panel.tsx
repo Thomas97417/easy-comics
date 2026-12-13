@@ -9,7 +9,7 @@ import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { layouts } from "@/lib/comic/model";
 import type { ComicPage } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
-import type { ProposalReview } from "./agent/types";
+import type { PendingPages, ProposalReview } from "./agent/types";
 import { PageListButton, type PageChange } from "./page-list-button";
 import { SidebarSection } from "./sidebar-section";
 import { SortableList, SortableRow } from "./sortable-list";
@@ -19,15 +19,16 @@ type Props = {
   editor: ComicEditor;
   pageId: string;
   review?: ProposalReview;
+  pendingPages?: PendingPages;
   onSelect: (id: string) => void;
   onClose: () => void;
 };
 
-export function PagesPanel({ editor, pageId, review, onSelect, onClose }: Props) {
+export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onClose }: Props) {
   const { pages } = editor.comic;
   const proposed = new Map(review?.pages.map((page) => [page.id, page]));
   const existing = new Set(pages.map(({ id }) => id));
-  const newPages = review?.pages.filter(({ id }) => !existing.has(id)) ?? [];
+  const newPages = [...(review?.pages.filter(({ id }) => !existing.has(id)) ?? []), ...(pendingPages?.added ?? [])];
   const readOnly = !!review?.visible;
   return (
     <SidebarSection
@@ -72,6 +73,7 @@ export function PagesPanel({ editor, pageId, review, onSelect, onClose }: Props)
             key={page.id}
             page={page}
             proposed={proposed.get(page.id)}
+            pending={pendingPages?.modified.has(page.id)}
             current={page.id === pageId}
             editor={editor}
             index={index}
@@ -102,6 +104,7 @@ function pageRowClasses(current: boolean, change?: PageChange) {
 function PageRow({
   page,
   proposed,
+  pending,
   current,
   editor,
   index,
@@ -110,6 +113,7 @@ function PageRow({
 }: {
   page: ComicPage;
   proposed?: ComicPage;
+  pending?: boolean;
   current: boolean;
   editor: ComicEditor;
   index: number;
@@ -117,7 +121,7 @@ function PageRow({
   onSelect: Props["onSelect"];
 }) {
   const pageCount = editor.comic.pages.length;
-  const change = proposed ? "modified" : undefined;
+  const change = proposed || pending ? "modified" : undefined;
 
   return (
     <SortableRow

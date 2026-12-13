@@ -68,11 +68,19 @@ test("une ancienne confirmation de lecture préserve le résultat d’une nouvel
   const conversation = { draftKey, conversationKey: crypto.randomUUID() };
   await alice.mutation(agent.studio.createConversation, conversation);
   const list = async () => (await alice.query(agent.studio.conversations, { draftKey }))[1];
-  provider();
+  const page = { id: "suite", name: "La suite", width: 900, height: 1200 };
+  provider({ message: "Voici le découpage.", commands: [
+    { tool: "createPage", pageId: page.id, name: page.name, width: page.width, height: page.height },
+    ...["p1", page.id].map((pageId) => ({
+      tool: "generateImage", pageId, id: `image-${pageId}`, prompt: "Un quai",
+      bounds: { x: 0, y: 0, width: 200, height: 300 },
+    })),
+  ] });
   const id = await alice.mutation(agent.turns.send, { ...sendArgs, ...conversation });
   await queued.shift()();
   const approval = (await list()).completion;
   expect(approval).toMatchObject({ status: "approval", unread: true });
+  expect((await list()).proposal).toBeUndefined();
 
   await alice.mutation(agent.turns.approve, { id, changes: [] });
   await queued.shift()();
@@ -81,10 +89,16 @@ test("une ancienne confirmation de lecture préserve le résultat d’une nouvel
   const ready = (await list()).completion;
   expect(ready).toMatchObject({ status: "ready", unread: true });
   expect(ready.id).not.toBe(approval.id);
+  const proposal = (await list()).proposal;
+  expect(proposal).toMatchObject({ id, pageIds: ["p1"], newPages: [page] });
+  expect((await bob.query(agent.studio.conversations, { draftKey })).every(({ proposal }) => !proposal)).toBe(true);
   await alice.mutation(agent.studio.markCompletionRead, { ...conversation, completionId: approval.id });
   await bob.mutation(agent.studio.markCompletionRead, { ...conversation, completionId: ready.id });
   await t.mutation(internal.agent.steps.fail, { id, step: 0, error: "Délai dépassé" });
   expect((await list()).completion).toEqual(ready);
   await alice.mutation(agent.studio.markCompletionRead, { ...conversation, completionId: ready.id });
   expect((await list()).completion).toMatchObject({ id: ready.id, unread: false });
+  expect((await list()).proposal).toEqual(proposal);
+  await alice.mutation(agent.turns.finish, { id, applied: true });
+  expect((await list()).proposal).toBeUndefined();
 });

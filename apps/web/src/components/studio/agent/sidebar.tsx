@@ -1,58 +1,33 @@
 import { BotMessageSquare, SlidersHorizontal, X } from "lucide-react";
-import { lazy, Suspense, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { lazy, Suspense, useState, type ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PropertiesPanel } from "../properties-panel";
 import { IconButton } from "../studio-controls";
-import { useAgentPanelView } from "./agent-notifications";
 import { UnreadDot } from "./conversation-picker";
 import { AgentLoading } from "./loading";
-import type { ConversationKey, RegisterReview } from "./types";
-import { useAgentConversations } from "./use-agent-conversations";
+import type { RegisterReview } from "./types";
+import type { useAgentConversations } from "./use-agent-conversations";
 
 const AgentPanel = lazy(() => import("./panel"));
-const desktopQuery = "(min-width: 1024px)";
-
-function subscribeToDesktop(change: () => void) {
-  const media = window.matchMedia?.(desktopQuery);
-  media?.addEventListener("change", change);
-  return () => media?.removeEventListener("change", change);
-}
-
-function isDesktop() {
-  return window.matchMedia?.(desktopQuery).matches ?? false;
-}
 
 type Props = ComponentProps<typeof PropertiesPanel> & {
   agent: boolean;
   onMode: (agent: boolean) => void;
   open: boolean;
-  onOpen: () => void;
   onClose: () => void;
   reviewing?: boolean;
   registerReview?: RegisterReview;
   reviewPageId?: string;
-  conversation?: string | null;
+  agentConversations: ReturnType<typeof useAgentConversations>;
 };
 
 export function StudioSidebar({
-  agent, onMode, open, onOpen, onClose, reviewing, registerReview, reviewPageId, conversation, ...props
+  agent, onMode, open, onClose, reviewing, registerReview, reviewPageId, agentConversations, ...props
 }: Props) {
   const [started, setStarted] = useState(agent);
   if (agent && !started) setStarted(true);
-  const desktop = useSyncExternalStore(subscribeToDesktop, isDesktop, () => false);
-  const visible = agent && (open || desktop);
-  const { draftKey, ready } = props.editor;
-  const { conversations, selected, select, unread } = useAgentConversations(
-    draftKey, ready, visible, conversation,
-  );
-  useAgentPanelView(ready ? { draftKey, selected, visible, openConversation } : undefined);
-
-  function openConversation(key: ConversationKey) {
-    select(key);
-    onMode(true);
-    onOpen();
-  }
+  const { conversations, selected, select, unread, visible } = agentConversations;
 
   return (
     <aside

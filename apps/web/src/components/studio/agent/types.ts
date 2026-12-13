@@ -6,6 +6,8 @@ import type { Comic, ComicPage } from "@/lib/comic/model";
 export type Turn = FunctionReturnType<typeof api.agent.studio.messages>["page"][number];
 export type ConversationSummary = FunctionReturnType<typeof api.agent.studio.conversations>[number];
 export type ConversationKey = ConversationSummary["conversationKey"];
+export type PendingProposal = NonNullable<ConversationSummary["proposal"]> & { conversationKey: ConversationKey };
+export type PendingPages = { modified: ReadonlySet<string>; added: ComicPage[] };
 export type Conversation = FunctionReturnType<typeof api.agent.studio.get> & {
   turns: Turn[];
   loadEarlier?: () => void;
@@ -18,6 +20,7 @@ export type ProposalReview = {
   id: Turn["_id"];
   base: Comic;
   pages: ComicPage[];
+  pageIds: ReadonlyMap<string, string>;
   visible: boolean;
   changed: boolean;
   apply: (pageId?: string) => void;

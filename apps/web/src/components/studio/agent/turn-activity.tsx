@@ -3,6 +3,7 @@ import { Check, CircleAlert, Eye, EyeOff, LoaderCircle, RotateCw } from "lucide-
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 import type { Turn } from "./types";
+import { useFinishTurn } from "./use-finish-turn";
 import type { useProposal } from "./use-proposal";
 
 type Props = {
@@ -16,7 +17,7 @@ type Props = {
 
 export function TurnActivity({ turn, imageCount, busy, connected, run, proposal }: Props) {
   const resume = useMutation(api.agent.turns.resume);
-  const finish = useMutation(api.agent.turns.finish);
+  const finish = useFinishTurn();
   const working = turn.status === "planning" || turn.status === "drawing";
   const failed = turn.status === "failed";
   const ready = turn.status === "ready";

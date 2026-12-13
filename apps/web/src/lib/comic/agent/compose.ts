@@ -128,5 +128,9 @@ export function compose(
   };
   // Enforce the exact manifest and binary size constraints before touching undo history.
   encodeComicFile(result);
-  return { comic: result, pages: result.pages.filter((p) => touched.some((t) => p.id === t.id)) };
+  return {
+    comic: result,
+    pages: result.pages.filter((p) => touched.some((t) => p.id === t.id)),
+    pageIds: new Map([...pages].map(([id, page]) => [id, page.id])),
+  };
 }

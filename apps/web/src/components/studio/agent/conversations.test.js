@@ -11,6 +11,7 @@ import { mainConversation } from "@/lib/comic/agent/notifications";
 import { newPage } from "@/lib/comic/model";
 import { notificationLink } from "@/lib/comic/notifications";
 import { AgentNotifications } from "./agent-notifications";
+import { useAgentConversations } from "./use-agent-conversations";
 
 function mockConversations(draftKey) {
   const listeners = new Set();
@@ -120,8 +121,15 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
   function Sidebar({ conversation }) {
     const [agent, onMode] = useState(conversation !== undefined);
     const [open, setOpen] = useState(true);
+    const agentConversations = useAgentConversations({
+      draftKey, ready: true, agent, open, focus: conversation,
+      onOpen: () => {
+        onMode(true);
+        setOpen(true);
+      },
+    });
     return createElement(StudioSidebar, {
-      editor, agent, onMode, open, conversation, onOpen: () => setOpen(true), onClose: () => setOpen(false),
+      editor, agent, onMode, open, agentConversations, onClose: () => setOpen(false),
     });
   }
 
