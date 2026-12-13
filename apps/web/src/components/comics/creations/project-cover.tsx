@@ -28,9 +28,9 @@ function SavedPages({ project }: { project: SavedProject }) {
   return data ? <PagePreview pages={data.pages} /> : <ComicLoading label="Chargement des planches…" />;
 }
 
-type CoverProps = { project: SavedProject; className?: string; compact?: boolean; disabled?: boolean };
+type CoverProps = { project: SavedProject; className?: string; fullBleed?: boolean; disabled?: boolean };
 
-export function ProjectCover({ project, className, compact, disabled }: CoverProps) {
+export function ProjectCover({ project, className, fullBleed, disabled }: CoverProps) {
   const ref = useRef<HTMLButtonElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -56,6 +56,7 @@ export function ProjectCover({ project, className, compact, disabled }: CoverPro
     retry: false,
   });
   const image = useObjectUrl(data);
+  const previewLabel = `Aperçu de ${project.title}`;
 
   return (
     <Dialog>
@@ -63,23 +64,40 @@ export function ProjectCover({ project, className, compact, disabled }: CoverPro
         ref={ref}
         disabled={disabled}
         className={cn(
-          "relative bg-muted group/cover @container/cover flex cursor-zoom-in items-center justify-center overflow-hidden p-4 focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-ring",
-          compact && "p-2", className,
+          "group/cover @container/cover relative flex cursor-zoom-in items-center justify-center overflow-hidden focus-visible:outline-3 focus-visible:-outline-offset-4",
+          fullBleed
+            ? "bg-[#211e1c] bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--brand)_20%,#211e1c),transparent_70%)] text-white/80 focus-visible:outline-white"
+            : "bg-muted p-4 text-muted-foreground focus-visible:outline-ring",
+          className,
         )}
-        aria-label={`Aperçu de ${project.title}`}
+        aria-label={previewLabel}
+        title={fullBleed ? previewLabel : undefined}
       >
         {image ? (
           <img
-            alt="" src={image} draggable={false}
-            className="max-h-full max-w-full shadow-md ring-1 ring-foreground/5 motion-safe:transition-transform motion-safe:group-hover/cover:scale-[1.04]"
+            alt="" src={image} draggable={false} decoding="async"
+            className={cn(
+              "motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/cover:scale-[1.035]",
+              fullBleed ? "absolute inset-0 size-full origin-top object-cover object-top" : "max-h-full max-w-full shadow-md ring-1 ring-foreground/5",
+            )}
           />
         ) : isError ? (
-          <span className="grid justify-items-center gap-2 text-xs font-medium text-muted-foreground">
+          <span className={cn("grid justify-items-center gap-2 text-xs font-medium", fullBleed && "absolute inset-x-0 top-[27%]")}>
             <ImageOff className="size-5" aria-hidden="true" />
             <span className="hidden @min-[10rem]/cover:inline">Miniature indisponible</span>
           </span>
-        ) : <Skeleton className="aspect-[5/7] h-full max-w-full rounded-sm bg-card/60" />}
-        <span aria-hidden="true" className="absolute right-2.5 bottom-2.5 hidden size-8 place-items-center rounded-md border bg-card text-foreground transition-colors group-hover/cover:bg-secondary group-hover/cover:text-secondary-foreground @min-[10rem]/cover:grid">
+        ) : (
+          <Skeleton className={cn(
+            "motion-reduce:animate-none",
+            fullBleed ? "absolute inset-0 bg-white/10" : "aspect-[5/7] h-full max-w-full rounded-sm bg-card/60",
+          )} />
+        )}
+        <span aria-hidden="true" className={cn(
+          "absolute grid place-items-center rounded-md border motion-safe:transition-colors",
+          fullBleed
+            ? "top-3.5 right-3.5 size-11 border-white/30 bg-black/65 text-white backdrop-blur-md group-hover/cover:bg-white group-hover/cover:text-brand-foreground group-focus-visible/cover:bg-white group-focus-visible/cover:text-brand-foreground"
+            : "right-2.5 bottom-2.5 hidden size-8 bg-card text-foreground group-hover/cover:bg-secondary group-hover/cover:text-secondary-foreground @min-[10rem]/cover:grid",
+        )}>
           <Maximize2 className="size-4" />
         </span>
       </DialogTrigger>
