@@ -28,6 +28,7 @@ export function SidebarSection({ title, titleId, addLabel, addItems, addDisabled
     <Collapsible
       defaultOpen
       render={<section />}
+      id={`${titleId}-section`}
       aria-labelledby={titleId}
       className="flex min-h-0 flex-none flex-col px-3.5 data-open:flex-1"
     >

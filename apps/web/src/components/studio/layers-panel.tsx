@@ -7,6 +7,7 @@ import type { PendingPages, ProposalReview } from "./agent/types";
 import { LayerListSection } from "./layer-list-section";
 import { PagesPanel } from "./pages-panel";
 import { IconButton } from "./studio-controls";
+import { StudioSectionSplit } from "./studio-section-split";
 import type { LayerPanel } from "./use-layer-panel";
 
 type Props = {
@@ -42,7 +43,7 @@ export function LayersPanel({
           <X />
         </IconButton>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col divide-y">
+      <StudioSectionSplit pages={
         <PagesPanel
           editor={editor}
           review={review}
@@ -54,6 +55,7 @@ export function LayersPanel({
             onSelectPage(id);
           }}
         />
+      }>
         <LayerListSection
           editor={editor}
           page={page}
@@ -63,7 +65,7 @@ export function LayersPanel({
           onImport={onImport}
           onSelectionChange={onSelectionChange}
         />
-      </div>
+      </StudioSectionSplit>
       <div className="shrink-0 border-t px-3.5 py-[clamp(0.5rem,1.75svh,0.875rem)]">
         <button
           type="button"
