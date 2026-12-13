@@ -12,6 +12,7 @@ import { Review } from "./review";
 import type { AgentProps, Turn } from "./types";
 
 type Proposal = ReturnType<typeof compose> & { base: Comic; turn: Turn; changed: boolean };
+type ProposalAction = "inspect" | "apply";
 type Props = AgentProps & { selected?: boolean; claimCommit?: () => boolean };
 
 export function useProposal({ editor, canvas, closePanel, reviewing, visible, selected = true, claimCommit }: Props, active?: Turn) {
@@ -23,6 +24,7 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible, se
   const origin = useRef<{ requestId: string; comic: Comic; revision?: number } | null>(null);
   const applied = useRef<string | null>(null);
   const cache = useRef<{ id: string; images: Map<string, Blob> } | null>(null);
+  const requested = useRef<{ id: Turn["_id"]; action: ProposalAction } | null>(null);
   const [preview, setPreview] = useState<Proposal>();
   const [failure, setFailure] = useState<string>();
   const [loading, setLoading] = useState(false);
@@ -54,12 +56,14 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible, se
     });
   }
 
-  const prepare = useEffectEvent(async (signal: AbortSignal, manual: boolean) => {
+  const prepare = useEffectEvent(async (signal: AbortSignal, action?: ProposalAction) => {
     if (!active?.plan) return;
+    const original = origin.current;
     if (
-      !manual &&
-      (origin.current?.requestId !== active.requestId ||
-        origin.current.comic !== editor.comic ||
+      !action &&
+      (!original ||
+        original.requestId !== active.requestId ||
+        original.comic !== editor.comic ||
         (!visible && !active.settings.direct) ||
         document.visibilityState !== "visible")
     )
@@ -75,7 +79,7 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible, se
         if (images.has(c.id)) continue;
         images.set(c.id, await drawingBlob(draftKey, active.outputs[i], signal));
       }
-      if (!signal.aborted) show(active, images, manual);
+      if (!signal.aborted) show(active, images, action);
     } catch (error) {
       if (!signal.aborted)
         setFailure(error instanceof Error ? error.message : "Chargement de la proposition impossible.");
@@ -84,7 +88,7 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible, se
     }
   });
 
-  const show = useEffectEvent((turn: Turn, images: Map<string, Blob>, manual: boolean) => {
+  const show = useEffectEvent((turn: Turn, images: Map<string, Blob>, action?: ProposalAction) => {
     if (turn._id !== ready || !turn.plan || applied.current === turn._id) return;
     const result = compose(editor.comic, turn.scope, JSON.parse(turn.plan), images);
     const original = origin.current;
@@ -95,16 +99,18 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible, se
       original.revision !== editor.cloud?.revision ||
       cloudChanged;
     const proposal = { ...result, turn, base: editor.comic, changed };
-    if (!manual && turn.settings.direct && !changed && document.visibilityState === "visible") {
-      commit(proposal, visible);
-    } else if (selected && (manual || (visible && !changed))) {
+    const automatic = !action && turn.settings.direct && document.visibilityState === "visible";
+    if (!changed && (action === "apply" || automatic)) {
+      commit(proposal, action === "apply" || visible);
+    } else if (selected && (action || (visible && !changed))) {
       closePanel();
       setPreview(proposal);
     }
   });
 
-  const manual = useRef(false);
   useEffect(() => {
+    const request = requested.current;
+    requested.current = null;
     setPreview(undefined);
     setFailure(undefined);
     setLoading(false);
@@ -113,9 +119,7 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible, se
       return;
     }
     const controller = new AbortController();
-    const requested = manual.current;
-    manual.current = false;
-    void prepare(controller.signal, requested);
+    void prepare(controller.signal, request?.id === ready ? request.action : undefined);
     return () => controller.abort();
   }, [ready, attempt, draftKey]);
 
@@ -123,29 +127,42 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible, se
     if (!selected) setPreview(undefined);
   }, [selected]);
 
-  const open = selected && !!preview && preview.base === editor.comic && ready === preview.turn._id;
+  const currentPreview = selected && preview && preview.base === editor.comic && ready === preview.turn._id
+    ? preview
+    : undefined;
+  const open = !!currentPreview;
   useEffect(() => {
     if (open) {
       reviewing(true);
       return () => reviewing(false);
     }
   }, [open, reviewing]);
+
+  function request(action: ProposalAction) {
+    if (!ready || loading || applied.current === ready) return;
+    requested.current = { id: ready, action };
+    setAttempt((n) => n + 1);
+  }
+
+  const apply = ready && applied.current !== ready ? () => {
+    if (currentPreview) commit(currentPreview);
+    else request("apply");
+  } : undefined;
   return {
     origin,
     loading,
     failure,
-    inspect: () => {
-      manual.current = true;
-      setAttempt((n) => n + 1);
-    },
+    inspect: () => request("inspect"),
+    apply,
     overlay:
-      open &&
+      currentPreview &&
       canvas &&
+      apply &&
       createPortal(
         <Review
-          pages={preview.pages}
-          changed={preview.changed || cloudChanged}
-          apply={() => commit(preview)}
+          pages={currentPreview.pages}
+          changed={currentPreview.changed || cloudChanged}
+          apply={apply}
           close={() => setPreview(undefined)}
         />,
         canvas,

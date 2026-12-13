@@ -184,6 +184,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
 
     const active = {
       _id: "active",
+      requestId: "request",
       status: "approval",
       settings: defaultOptions,
       text: "Génère un ciel étoilé",
@@ -236,10 +237,18 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("2");
     expect(getByRole("button", { name: "Références (personnages et style)" })).toBeTruthy();
     expect(getByRole("switch", { name: "Application directe" }).disabled).toBe(true);
+    const apply = { name: "Appliquer" };
+    expect(within(reply).queryByRole("button", apply)).toBeNull();
+    await act(async () => {
+      updateConversation(true, [{ ...active, status: "ready", outputs: ["output-sky", "output-moon"] }], active._id);
+    });
+    expect(within(reply).getByRole("button", apply).disabled).toBe(false);
+    expect(within(reply).getByRole("button", { name: "Voir sur le canevas" })).toBeTruthy();
 
     await act(async () => {
       updateConversation(true, [{ ...active, status: "applied", outputs: ["output-sky", "output-moon"] }]);
     });
+    expect(within(reply).queryByRole("button", apply)).toBeNull();
     expect(field.value).toBe(draft);
     expect(sendButton().disabled).toBe(false);
     expect(gallery.getByRole("button", { name: "Agrandir « Illustration 1 »" })).toBe(first);
