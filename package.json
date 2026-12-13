@@ -11,6 +11,8 @@
       "zod": "^4.1.13",
       "typescript": "^5",
       "convex": "^1.31.2",
+      "react": "19.2.4",
+      "react-dom": "19.2.4",
       "better-auth": "1.4.9",
       "@convex-dev/better-auth": "^0.10.9"
     }

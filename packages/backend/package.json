@@ -18,8 +18,8 @@
     "better-auth": "catalog:",
     "convex": "catalog:",
     "dotenv": "catalog:",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "react-email": "^5.2.9",
     "resend": "^6.9.2",
     "zod": "catalog:"
