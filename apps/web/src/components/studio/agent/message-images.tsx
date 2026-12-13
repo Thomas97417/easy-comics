@@ -8,19 +8,19 @@ import { MessageImagePreview } from "./message-image-preview";
 import { Thumbnail, useSavedImage } from "./thumbnail";
 import type { Turn } from "./types";
 
+type MessageImage = {
+  file: FileId;
+  title: string;
+  variant: "attachment" | "page" | "illustration";
+};
+
 function MessageImageTrigger({
   draftKey,
   file,
   title,
   variant,
   select,
-}: {
-  draftKey: string;
-  file: FileId;
-  title: string;
-  variant: "attachment" | "page" | "illustration";
-  select?: () => void;
-}) {
+}: MessageImage & { draftKey: string; select: () => void }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [shouldLoad, setShouldLoad] = useState(false);
   const { url } = useSavedImage(draftKey, file, shouldLoad);
@@ -79,45 +79,37 @@ function MessageImageTrigger({
   );
 }
 
-export function MessageAttachments({ draftKey, turn }: { draftKey: string; turn: Turn }) {
-  if (!turn.attachments.length) return null;
-
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {turn.attachments.map((file, index) => {
-        const page = turn.referencePages?.find((reference) => reference.file === file);
-        const title = page?.name ?? `Image jointe ${index + 1}`;
-        return (
-          <Dialog key={file}>
-            <MessageImageTrigger draftKey={draftKey} file={file} title={title} variant={page ? "page" : "attachment"} />
-            <MessageImagePreview draftKey={draftKey} file={file} title={title} />
-          </Dialog>
-        );
-      })}
-    </div>
-  );
-}
-
-export function GeneratedImages({ draftKey, outputs }: { draftKey: string; outputs: Turn["outputs"] }) {
+function MessageImageGallery({
+  draftKey,
+  images,
+  kind,
+}: {
+  draftKey: string;
+  images: MessageImage[];
+  kind: "attachments" | "illustrations";
+}) {
   const [selected, setSelected] = useState(0);
-  if (!outputs.length) return null;
+  if (!images.length) return null;
 
-  const last = outputs.length - 1;
+  const last = images.length - 1;
   const index = Math.min(selected, last);
+  const illustrations = kind === "illustrations";
+  const { file, title } = images[index];
   function move(direction: -1 | 1) {
     setSelected((current) => clamp(Math.min(current, last) + direction, 0, last));
   }
 
   return (
     <Dialog>
-      <ul aria-label="Illustrations générées" className="grid grid-cols-2 gap-2">
-        {outputs.map((file, position) => (
-          <li key={file} className="min-w-0">
+      <ul
+        aria-label={illustrations ? "Illustrations générées" : "Pièces jointes"}
+        className={illustrations ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-1.5"}
+      >
+        {images.map((image, position) => (
+          <li key={`${image.file}:${position}`} className="min-w-0 max-w-full">
             <MessageImageTrigger
+              {...image}
               draftKey={draftKey}
-              file={file}
-              title={`Illustration ${position + 1}`}
-              variant="illustration"
               select={() => setSelected(position)}
             />
           </li>
@@ -125,10 +117,31 @@ export function GeneratedImages({ draftKey, outputs }: { draftKey: string; outpu
       </ul>
       <MessageImagePreview
         draftKey={draftKey}
-        file={outputs[index]}
-        title={`Illustration ${index + 1}`}
-        navigation={last > 0 ? { index, count: outputs.length, move } : undefined}
+        file={file}
+        title={title}
+        navigation={last > 0 ? { index, count: images.length, kind, move } : undefined}
       />
     </Dialog>
   );
+}
+
+export function MessageAttachments({ draftKey, turn }: { draftKey: string; turn: Turn }) {
+  const images = turn.attachments.map<MessageImage>((file, index) => {
+    const page = turn.referencePages?.find((reference) => reference.file === file);
+    return {
+      file,
+      title: page?.name ?? `Image jointe ${index + 1}`,
+      variant: page ? "page" : "attachment",
+    };
+  });
+  return <MessageImageGallery draftKey={draftKey} images={images} kind="attachments" />;
+}
+
+export function GeneratedImages({ draftKey, outputs }: { draftKey: string; outputs: Turn["outputs"] }) {
+  const images = outputs.map<MessageImage>((file, index) => ({
+    file,
+    title: `Illustration ${index + 1}`,
+    variant: "illustration",
+  }));
+  return <MessageImageGallery draftKey={draftKey} images={images} kind="illustrations" />;
 }

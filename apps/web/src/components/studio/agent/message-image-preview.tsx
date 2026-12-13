@@ -7,7 +7,12 @@ import { IconButton } from "../studio-controls";
 import { useSavedImage } from "./thumbnail";
 
 type ImageProps = { draftKey: string; file: FileId; title: string };
-type Navigation = { index: number; count: number; move: (direction: -1 | 1) => void };
+type Navigation = {
+  index: number;
+  count: number;
+  kind: "attachments" | "illustrations";
+  move: (direction: -1 | 1) => void;
+};
 const navigationButton = "size-10 border text-foreground aria-disabled:cursor-default aria-disabled:opacity-40";
 
 function PreviewImage({ draftKey, file, title }: ImageProps) {
@@ -39,6 +44,9 @@ function PreviewImage({ draftKey, file, title }: ImageProps) {
 }
 
 export function MessageImagePreview({ navigation, ...image }: ImageProps & { navigation?: Navigation }) {
+  const attachments = navigation?.kind === "attachments";
+  const itemLabel = attachments ? "Pièce jointe" : "Illustration";
+
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     if (
       !navigation || event.defaultPrevented || event.nativeEvent.isComposing ||
@@ -70,9 +78,12 @@ export function MessageImagePreview({ navigation, ...image }: ImageProps & { nav
         <PreviewImage {...image} />
       </div>
       {navigation && (
-        <nav aria-label="Parcourir les illustrations" className="flex items-center justify-center gap-4 border-t px-3 py-1.5">
+        <nav
+          aria-label={attachments ? "Parcourir les pièces jointes" : "Parcourir les illustrations"}
+          className="flex items-center justify-center gap-4 border-t px-3 py-1.5"
+        >
           <IconButton
-            label="Illustration précédente"
+            label={itemLabel + " précédente"}
             aria-keyshortcuts="ArrowLeft"
             className={navigationButton}
             disabled={navigation.index === 0}
@@ -85,7 +96,7 @@ export function MessageImagePreview({ navigation, ...image }: ImageProps & { nav
             {navigation.index + 1} sur {navigation.count}
           </span>
           <IconButton
-            label="Illustration suivante"
+            label={itemLabel + " suivante"}
             aria-keyshortcuts="ArrowRight"
             className={navigationButton}
             disabled={navigation.index === navigation.count - 1}
