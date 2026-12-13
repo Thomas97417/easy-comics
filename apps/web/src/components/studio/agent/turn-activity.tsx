@@ -91,7 +91,7 @@ export function TurnActivity({ turn, imageCount, busy, connected, run, proposal 
           </Button>
           <Button
             variant="secondary"
-            className="rounded-md px-3 font-semibold"
+            className="h-[calc(--spacing(8)+3px)] rounded-md px-3 font-semibold"
             disabled={busy || proposal.loading}
             onClick={proposal.togglePreview}
           >
