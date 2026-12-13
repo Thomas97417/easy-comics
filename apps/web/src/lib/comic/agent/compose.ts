@@ -1,6 +1,8 @@
 import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { validatePlan } from "@my-better-t-app/backend/agent/validate";
 import { bubblePresets } from "../bubbles/presets";
+import { bubbleStyleOf } from "../bubbles/style";
+import { aimBubbleTail } from "../bubbles/tail-edit";
 import { groupLayers } from "../layer-groups";
 import { layerLocation, mapLayers } from "../layer-stack";
 import { fillFrame, layoutPanels, newPage, newPanel, newText } from "../model";
@@ -90,8 +92,16 @@ export function compose(
         break;
       }
       case "updateLayer": {
-        const { preset, ...patch } = c.patch;
-        update(c.id, (layer) => ({ ...layer, ...(preset && appearance(preset)), ...patch }));
+        const { preset, bubbleTail, ...patch } = c.patch;
+        update(c.id, (layer) => {
+          const updated = { ...layer, ...(preset && appearance(preset)), ...patch };
+          if (!bubbleTail || updated.kind !== "bubble") return updated;
+          const { target, ...settings } = bubbleTail;
+          const bubble = { ...updated, bubbleStyle: { ...bubbleStyleOf(updated), ...settings } };
+          if (!target) return bubble;
+          const point = { x: page.width * (target.x / 100), y: page.height * (target.y / 100) };
+          return { ...bubble, bubbleStyle: aimBubbleTail(bubble, point, settings) };
+        });
         break;
       }
       case "groupLayers": {

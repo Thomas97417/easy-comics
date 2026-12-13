@@ -1,13 +1,17 @@
 import type { AgentContext } from "@my-better-t-app/backend/agent/commands";
+import { bubbleLayout } from "../bubbles/layout";
+import { bubbleTailSettings } from "../bubbles/tail-base";
 import { layerLocations, selectedLayerEntries } from "../layer-stack";
 import type { Comic, ComicPage } from "../model";
 
 export function readProject(comic: Comic, page: ComicPage, selected: ReadonlySet<string>): AgentContext {
-  const selection = layerLocations(selectedLayerEntries(page.layers, selected)).map(({ entry }) => entry.id);
+  const selection = new Set(
+    layerLocations(selectedLayerEntries(page.layers, selected)).map(({ entry }) => entry.id),
+  );
   return {
     title: comic.title.slice(0, 200),
     active: page.id,
-    selection,
+    selection: [...selection],
     pages: comic.pages.map(({ id, name, width, height }) => ({
       id,
       name: name.slice(0, 200),
@@ -23,13 +27,18 @@ export function readProject(comic: Comic, page: ComicPage, selected: ReadonlySet
         locked: entry.locked || ancestors.some((a) => a.locked),
       };
       if (entry.kind === "group") return base;
-      const { x, y, width, height, rotation, hidden } = entry;
+      const { x, y, width, height, rotation, hidden, flipX, flipY } = entry;
       return {
         ...base,
         bounds: { x, y, width, height },
         rotation,
         hidden,
+        ...(flipX && { flipX }),
+        ...(flipY && { flipY }),
         ...("text" in entry && { text: entry.text.slice(0, 1200), fontSize: entry.fontSize }),
+        ...(entry.kind === "bubble" && selection.has(entry.id) && {
+          bubbleTail: bubbleTailSettings(bubbleLayout(entry)),
+        }),
       };
     }),
   };

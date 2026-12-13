@@ -196,9 +196,22 @@ test("une page jointe reste nommée dans le scénario et la génération après 
       { type: "image_url", image_url: { url: image } },
     ]);
   }
+  globalThis.fetch.mockResolvedValueOnce(Response.json({ error: { code: 400 } }, { status: 400 }));
   await alice.mutation(agent.turns.approve, { id: revised, changes: [] });
   await queued.shift()();
-  expect(requestsTo("/images")[0].input_references).toEqual([{ type: "image_url", image_url: { url: image } }]);
+  expect((await state()).turns[1]).toMatchObject({ status: "failed", outputs: [], spent: 0.01 });
+
+  await alice.mutation(agent.turns.resume, { id: revised });
+  await queued.shift()();
+  const imageRequests = requestsTo("/images");
+  expect(imageRequests).toHaveLength(2);
+  expect(imageRequests[1]).toMatchObject({
+    model: "bytedance-seed/seedream-4.5",
+    resolution: "2K",
+    aspect_ratio: "21:9",
+    input_references: [{ type: "image_url", image_url: { url: image } }],
+  });
+  expect(requestsTo("/chat/completions")).toHaveLength(2);
   expect(draws[0]).toContain("Page de référence · Page 1");
   expect((await state()).turns[1].status).toBe("ready");
 });

@@ -45,6 +45,7 @@ function description(command: AgentCommand) {
       [
         patch.name && "Renommer en " + patch.name,
         patch.preset && bubblePresets.find((item) => item.id === patch.preset)?.name,
+        patch.bubbleTail && "Queue de bulle",
         (patch.x !== undefined || patch.y !== undefined) && "Position",
         (patch.width !== undefined || patch.height !== undefined) && "Dimensions",
         (patch.imagePlacement || patch.fit) && "Cadrage",

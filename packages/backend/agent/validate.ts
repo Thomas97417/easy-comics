@@ -88,9 +88,14 @@ export function validatePlan(value: unknown, context: AgentContext) {
       for (const key of Object.keys(c.patch)) {
         if (["text", "font", "fontSize", "align", "color"].includes(key))
           ensure(t.kind === "text" || t.kind === "bubble");
-        if (key === "preset") ensure(t.kind === "bubble");
+        if (key === "preset" || key === "bubbleTail") ensure(t.kind === "bubble");
         if (key === "fit" || key === "imagePlacement") ensure(t.kind === "image");
         if (key === "radius") ensure(t.kind === "panel" || t.kind === "image");
+      }
+      const tail = c.patch.bubbleTail;
+      if (tail) {
+        ensure(Object.keys(tail).length);
+        ensure(!tail.target || tail.tailShape !== "none", "Choisissez une queue visible pour désigner une cible.");
       }
       t.width = c.patch.width ?? t.width;
       t.height = c.patch.height ?? t.height;

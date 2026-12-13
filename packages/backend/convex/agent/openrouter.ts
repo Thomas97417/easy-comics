@@ -122,10 +122,12 @@ function closestRatio(aspect: number) {
 }
 
 export async function draw(key: string, turn: Turn, drawing: Drawing, references: Reference[]) {
+  const model = turn.settings.imageModel;
   const { result, cost } = await request("/images", key, {
-    model: turn.settings.imageModel,
+    model,
     n: 1,
-    resolution: "1K",
+    // Seedream 4.5 requires at least its 2K tier in the provider API.
+    resolution: model === "bytedance-seed/seedream-4.5" ? "2K" : "1K",
     aspect_ratio: closestRatio(drawing.aspect),
     prompt: [
       "Une seule illustration de bande dessinée, sans cadre, texte, bulles ni lettrage.",

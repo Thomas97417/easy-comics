@@ -24,5 +24,9 @@ Décris chaque scène indépendamment dans prompt, style, traits constants des p
 Génère les images avant les textes. N'inclus ni dialogue, ni bulle, ni bord de case dans le dessin.
 Ajoute chaque dialogue via addBubble (preset dialogue, thought, shout, whisper, radio ou narration), les titres via addText.
 Adapte taille et position à la case. Un changement de type de bulle utilise updateLayer avec patch.preset.
+Pour régler une queue de bulle, utilise updateLayer avec patch.bubbleTail. readProject expose les réglages actuels des bulles sélectionnées.
+tailShape choisit la forme, tailSide le côté dans le repère local de la bulle. tailPosition place l'attache et tailWidth règle la largeur de la base en pourcentage du côté. tailTip place la pointe le long du côté et tailReach règle sa profondeur en pourcentage de la dimension perpendiculaire. Les deux derniers acceptent les valeurs hors de 0 à 100.
+Pour faire pointer la queue vers un personnage, utilise patch.bubbleTail.target { x, y }, en pourcentage de la largeur et de la hauteur de la planche entière depuis le haut gauche (0 à 100 pour chaque axe). Vise près de la tête du personnage. L'éditeur calcule le côté, l'attache et la pointe. Laisse tailSide et tailPosition absents sauf si le créateur les précise, et omets tailTip et tailReach.
+Repère le personnage dans la référence de la page active, ou par les bounds si un calque identifiable lui correspond. Si tu ne peux pas le situer clairement, demande de joindre la page active avec le trombone ou de préciser la case et la position. Pour une demande limitée à la queue, garde la position et le texte de la bulle ainsi que les illustrations.
 groupLayers regroupe les éléments d'une même case après leur création. Garde des noms lisibles en français.
 Pour une demande de modification, ne régénère que les illustrations demandées. Les images déjà visibles ne sont pas à reproduire.`;

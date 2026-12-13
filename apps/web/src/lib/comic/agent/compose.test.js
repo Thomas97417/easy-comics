@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
+import { contextSchema } from "@my-better-t-app/backend/agent/commands";
+import { bubbleLayout, bubblePointOnLayer } from "../bubbles/layout";
+import { classicBubbleStyle } from "../bubbles/style";
+import { rotate } from "../geometry";
 import { newPage, newText } from "../model";
 import { compose } from "./compose";
+import { readProject } from "./project";
 
 function plan(commands) {
   return { message: "Proposition", commands };
@@ -8,21 +13,73 @@ function plan(commands) {
 
 test("refuse les commandes hors sélection, les parents verrouillés et les commandes étrangères", () => {
   const page = newPage("Page 1");
+  const bubble = newText(page, "bubble");
   const text = newText(page, "text");
-  page.layers = [{ kind: "group", id: "parent", locked: false, name: "Groupe", layers: [text] }];
-  const apply = (selection, patch = { text: "Salut" }) =>
+  page.layers = [{ kind: "group", id: "parent", locked: false, name: "Groupe", layers: [bubble] }, text];
+  const tail = { tailShape: "curved", target: { x: 10, y: 30 } };
+  const apply = (selection, patch = { bubbleTail: tail }, id = bubble.id) =>
     compose(
       { title: "Test", pages: [page] },
       { active: page.id, selection },
-      plan([{ tool: "updateLayer", id: text.id, pageId: page.id, patch }]),
+      plan([{ tool: "updateLayer", id, pageId: page.id, patch }]),
       new Map(),
     );
   expect(() => apply([])).toThrow("Sélectionnez");
-  expect(() => apply([text.id], { locked: false })).toThrow();
-  expect(() => apply([text.id], { source: "https://example.com" })).toThrow();
+  expect(() => apply([bubble.id], { locked: false })).toThrow();
+  expect(() => apply([bubble.id], { source: "https://example.com" })).toThrow();
+  expect(() => apply([text.id], { bubbleTail: tail }, text.id)).toThrow("Découpage");
+  expect(() => apply([bubble.id], { bubbleTail: { target: { x: 101, y: 20 } } })).toThrow();
+  expect(() => apply([bubble.id], { bubbleTail: { tailShape: "none", target: tail.target } })).toThrow(
+    "queue visible",
+  );
   page.layers[0].locked = true;
-  expect(() => apply([text.id])).toThrow("verrous");
-  expect(() => apply(["parent", text.id])).toThrow("verrous");
+  expect(() => apply([bubble.id])).toThrow("verrous");
+  expect(() => apply(["parent", bubble.id])).toThrow("verrous");
+});
+
+test("les six réglages de queue sont éditables et visibles dans le contexte de la bulle", () => {
+  const page = newPage("Page 1");
+  const style = { ...classicBubbleStyle, shape: "oval", tailLength: 24 };
+  const bubble = { ...newText(page, "bubble"), bubbleStyle: style };
+  page.layers = [bubble];
+  const comic = { title: "Test", pages: [page] };
+  const bubbleTail = {
+    tailShape: "lightning", tailSide: "left", tailPosition: 42, tailWidth: 18, tailTip: -25, tailReach: 65,
+  };
+  const { comic: result } = compose(
+    comic,
+    { active: page.id, selection: [bubble.id] },
+    plan([{ tool: "updateLayer", id: bubble.id, pageId: page.id, patch: { bubbleTail } }]),
+    new Map(),
+  );
+  const updated = result.pages[0].layers[0];
+  expect(updated).toEqual({ ...bubble, bubbleStyle: { ...style, ...bubbleTail } });
+  const context = contextSchema.parse(readProject(result, result.pages[0], new Set([bubble.id])));
+  expect(context.layers[0].bubbleTail).toEqual(bubbleTail);
+});
+
+test("la pointe atteint un point de la planche après le déplacement et la symétrie de la bulle", () => {
+  const page = newPage("Page 1", { width: 1000, height: 1400 });
+  const bubble = newText(page, "bubble");
+  page.layers = [bubble];
+  const patch = {
+    x: 280, y: 360, width: 240, height: 120, rotation: 90, flipX: true, flipY: true,
+    preset: "thought",
+    bubbleTail: { target: { x: 48, y: 42 }, tailWidth: 17 },
+  };
+  const { pages } = compose(
+    { title: "Test", pages: [page] },
+    { active: page.id, selection: [bubble.id] },
+    plan([{ tool: "updateLayer", id: bubble.id, pageId: page.id, patch }]),
+    new Map(),
+  );
+  const updated = pages[0].layers[0];
+  expect(updated.bubbleStyle).toMatchObject({ shape: "cloud", tailShape: "dots", tailSide: "left", tailWidth: 17 });
+  const { tip, transform } = bubbleLayout(updated);
+  const point = bubblePointOnLayer(tip, transform);
+  const offset = rotate({ x: updated.width / 2 - point.x, y: updated.height / 2 - point.y }, updated.rotation);
+  expect(updated.x + updated.width / 2 + offset.x).toBeCloseTo(480);
+  expect(updated.y + updated.height / 2 + offset.y).toBeCloseTo(588);
 });
 
 test("les limites s’appliquent aussi à une proposition prévisualisée", () => {

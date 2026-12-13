@@ -123,7 +123,10 @@ test("deux planches depuis un brouillon, une retouche, édition manuelle, histor
       composed.comic,
       [
         { tool: "editImage", pageId: first.id, id, prompt: "Gros plan" },
-        { tool: "updateLayer", pageId: first.id, id: bubble.id, patch: { preset: "thought" } },
+        {
+          tool: "updateLayer", pageId: first.id, id: bubble.id,
+          patch: { preset: "thought", bubbleTail: { target: { x: 55, y: 56 } } },
+        },
       ],
       [id, bubble.id],
       [{ layerId: id, file: composed.outputs[1] }],
@@ -133,6 +136,7 @@ test("deux planches depuis un brouillon, une retouche, édition manuelle, histor
     act(() => result.current.change(() => edited.comic));
     expect(result.current.layers[0]).toBe(layers[0]);
     expect(result.current.layers[3].bubbleStyle.shape).toBe("cloud");
+    expect(result.current.layers[3].bubbleStyle.tailReach).toBeGreaterThan(0);
     expect(edited.comic.pages[1]).toBe(composed.comic.pages[1]);
     act(() => result.current.updateLayer(bubble.id, { x: 200 }));
     expect(result.current.layers[3].x).toBe(200);
@@ -168,6 +172,7 @@ test("deux planches depuis un brouillon, une retouche, édition manuelle, histor
     );
     expect(flattenLayers(saved.pages[1].layers)).toHaveLength(6);
     expect(savedLayers[3].x).toBe(200);
+    expect(savedLayers[3].bubbleStyle).toEqual(result.current.layers[3].bubbleStyle);
     expect(result.current.draftKey).toBe(draftKey);
   } finally {
     restoreMocks();

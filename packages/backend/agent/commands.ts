@@ -32,6 +32,18 @@ const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const name = z.string().trim().min(1).max(100);
 const bounds = z.strictObject({ x: coordinate, y: coordinate, width: dimension, height: dimension });
 const preset = z.enum(["dialogue", "thought", "shout", "whisper", "radio", "narration"]);
+const percent = z.number().min(0).max(100);
+const bubbleTail = z.strictObject({
+  tailShape: z.enum(["pointed", "curved", "lightning", "dots", "none"]),
+  tailSide: z.enum(["bottom", "left", "top", "right"]),
+  tailPosition: percent,
+  tailWidth: percent.min(4),
+  tailTip: z.number(),
+  tailReach: z.number(),
+});
+const bubbleTailPatch = bubbleTail.partial().extend({
+  target: z.strictObject({ x: percent, y: percent }).optional(),
+});
 const text = z.string().trim().min(1).max(1200);
 const lettering = {
   fontSize: z.number().min(6).max(500).optional(),
@@ -59,6 +71,7 @@ const patch = z.strictObject({
   name: name.optional(),
   text: text.optional(),
   preset: preset.optional(),
+  bubbleTail: bubbleTailPatch.optional(),
   fill: z.union([color, z.literal("transparent")]).optional(),
   border: z.number().min(0).max(100).optional(),
   borderColor: color.optional(),
@@ -122,7 +135,10 @@ export const contextSchema = z.strictObject({
         bounds: bounds.optional(),
         hidden: z.boolean().optional(),
         rotation: z.number().optional(),
+        flipX: z.boolean().optional(),
+        flipY: z.boolean().optional(),
         fontSize: z.number().optional(),
+        bubbleTail: bubbleTail.optional(),
       }),
     )
     .max(600),
