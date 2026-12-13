@@ -63,7 +63,7 @@ export function ProjectCover({ project, className, compact, disabled }: CoverPro
         ref={ref}
         disabled={disabled}
         className={cn(
-          "creation-screen group/cover @container/cover flex cursor-zoom-in items-center justify-center overflow-hidden p-4 focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-ring",
+          "relative bg-muted group/cover @container/cover flex cursor-zoom-in items-center justify-center overflow-hidden p-4 focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-ring",
           compact && "p-2", className,
         )}
         aria-label={`Aperçu de ${project.title}`}
@@ -71,19 +71,15 @@ export function ProjectCover({ project, className, compact, disabled }: CoverPro
         {image ? (
           <img
             alt="" src={image} draggable={false}
-            className={cn(
-              "max-h-full max-w-full rotate-[var(--cover-tilt,-3deg)] rounded-[2px] border-[1.5px] border-(--site-ink) shadow-[3px_4px_0_var(--site-ink)]",
-              "motion-safe:transition-transform motion-safe:group-hover/cover:rotate-0 motion-safe:group-hover/cover:scale-[1.04]",
-              compact && "shadow-[1px_2px_0_var(--site-ink)]",
-            )}
+            className="max-h-full max-w-full shadow-md ring-1 ring-foreground/5 motion-safe:transition-transform motion-safe:group-hover/cover:scale-[1.04]"
           />
         ) : isError ? (
           <span className="grid justify-items-center gap-2 text-xs font-medium text-muted-foreground">
             <ImageOff className="size-5" aria-hidden="true" />
             <span className="hidden @min-[10rem]/cover:inline">Miniature indisponible</span>
           </span>
-        ) : <Skeleton className="aspect-[5/7] h-full max-w-full -rotate-3 rounded-sm bg-card/60" />}
-        <span aria-hidden="true" className="absolute right-2.5 bottom-2.5 hidden size-8 place-items-center rounded-md border-2 border-(--site-ink) bg-white text-(--site-ink) shadow-[1px_2px_0_var(--site-ink)] transition-colors group-hover/cover:bg-(--site-yellow) @min-[10rem]/cover:grid">
+        ) : <Skeleton className="aspect-[5/7] h-full max-w-full rounded-sm bg-card/60" />}
+        <span aria-hidden="true" className="absolute right-2.5 bottom-2.5 hidden size-8 place-items-center rounded-md border bg-card text-foreground transition-colors group-hover/cover:bg-secondary group-hover/cover:text-secondary-foreground @min-[10rem]/cover:grid">
           <Maximize2 className="size-4" />
         </span>
       </DialogTrigger>

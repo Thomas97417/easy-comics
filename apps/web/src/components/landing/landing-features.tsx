@@ -1,52 +1,54 @@
-import { ArrowRight, Images, MessagesSquare, Send } from "lucide-react";
-import { Link } from "@tanstack/react-router";
 import { comicWidth } from "@/components/comics/comic-layout";
-import { buttonVariants } from "@/components/ui/button";
+import { bubblePresets } from "@/lib/comic/bubbles/presets";
+import { comicFonts } from "@/lib/comic/fonts";
 import { cn } from "@/lib/utils";
 
-const steps = [
+const features = [
   {
-    title: "Importez vos images",
-    description: "Ouvrez l’atelier sans compte. Dans le menu du projet, choisissez « Nouveau projet », puis glissez vos dessins ou vos photos sur la page.",
-    Icon: Images,
-    color: "[--panel-color:var(--site-yellow)]",
+    image: "cases",
+    alt: "Une case de manga entourée de poignées de redimensionnement",
+    title: "Cases et cadrage",
+    description: "Choisissez une grille, ajustez les marges et recadrez chaque dessin.",
   },
   {
-    title: "Composez vos planches",
-    description: "Cadrez vos images, organisez vos cases et ajoutez des bulles. Votre brouillon s’enregistre automatiquement sur cet appareil.",
-    Icon: MessagesSquare,
-    color: "[--panel-color:var(--site-blue)]",
+    image: "bulles",
+    alt: "Une bulle de dialogue « Et si… » et un éclat « BAM ! »",
+    title: "Bulles et lettrage",
+    description: `Personnalisez vos dialogues avec ${bubblePresets.length} modèles de bulles et ${Object.keys(comicFonts).length} polices.`,
   },
   {
-    title: "Publiez votre histoire",
-    description: "Exportez votre BD en image ou en PDF. Pour la partager ici, connectez-vous, enregistrez le projet et cliquez sur « Publier » dans Mes créations.",
-    Icon: Send,
-    color: "[--panel-color:var(--site-coral)]",
+    image: "calques",
+    alt: "Une carpe koï, une vague et un paysage sur trois calques superposés",
+    title: "Images et calques",
+    description: "Superposez vos images, groupez les calques et réglez leur opacité.",
+  },
+  {
+    image: "publication",
+    alt: "Un avion en papier s’envole d’une pile de planches terminées",
+    title: "Export et partage",
+    description: "Exportez en PNG, JPEG ou PDF et publiez votre série sur Trame.",
   },
 ];
 
 export function LandingFeatures() {
   return (
-    <section id="fonctionnalites" aria-labelledby="features-title" className="border-t-[3px] border-(--site-ink) bg-muted/60">
-      <div className={cn(comicWidth, "flex flex-col items-center gap-7 py-10 sm:gap-9 sm:py-14")}>
-        <h2 id="features-title" className="comic-type text-4xl sm:text-5xl">Comment ça marche&nbsp;?</h2>
-        <ol className="grid gap-5 md:grid-cols-3">
-          {steps.map(({ title, description, Icon, color }, index) => (
-            <li key={title} className="overflow-hidden rounded-lg border-2 border-(--site-ink) bg-card shadow-[4px_4px_var(--site-shadow)]">
-              <div aria-hidden="true" className={cn("steps-panel flex h-20 items-center justify-between border-b-2 border-(--site-ink) px-5", color)}>
-                <span className="comic-type -rotate-3 text-5xl">0{index + 1}</span>
-                <Icon className="size-12 rotate-6 fill-white" />
-              </div>
-              <div className="p-5">
-                <h3 className="comic-type text-2xl sm:text-[1.75rem]">{title}</h3>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
-              </div>
+    <section id="fonctionnalites" aria-labelledby="features-title" className="border-b bg-muted/40">
+      <div className={cn(comicWidth, "py-8 sm:py-11")}>
+        <h2 id="features-title" className="comic-type section-title mb-5 text-3xl sm:mb-7 sm:text-[2.4rem]">
+          Les outils de l’atelier
+        </h2>
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-7 sm:gap-x-6 lg:grid-cols-4 lg:gap-x-5 xl:gap-x-6">
+          {features.map(({ image, alt, title, description }) => (
+            <li key={image}>
+              <img
+                src={`/comic/atelier/${image}.webp`} alt={alt} width={768} height={512}
+                loading="lazy" decoding="async" className="block h-auto w-full rounded-md shadow-[3px_4px_0_#000]"
+              />
+              <h3 className="mt-4 text-base font-bold tracking-tight max-[360px]:text-[15px] sm:mt-5 sm:text-lg xl:text-xl">{title}</h3>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-pretty text-muted-foreground sm:text-sm">{description}</p>
             </li>
           ))}
-        </ol>
-        <Link to="/atelier" className={cn(buttonVariants(), "ink-button h-12 gap-3 bg-(--site-red) px-5 text-base text-white [a]:hover:bg-[#c21f1d]")}>
-          Ouvrir l’atelier <ArrowRight className="size-5" aria-hidden="true" />
-        </Link>
+        </ul>
       </div>
     </section>
   );

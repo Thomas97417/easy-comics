@@ -1,6 +1,5 @@
 import { useForm } from "@tanstack/react-form";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LogIn } from "lucide-react";
 import { toast } from "sonner";
 import z from "zod";
 import { authClient } from "@/lib/auth-client";
@@ -38,7 +37,7 @@ export function SignInForm({ returnTo }: { returnTo?: string }) {
 
   return (
     <div className="space-y-5">
-      <AuthIntro Icon={LogIn} title="Connexion" />
+      <AuthIntro title="Connexion" />
       <AuthForm onSubmit={form.handleSubmit}>
         <form.Field name="email">
           {(field) => (

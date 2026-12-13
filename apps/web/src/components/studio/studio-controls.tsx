@@ -16,7 +16,7 @@ export function IconButton({ label, className, ...props }: IconButtonProps) {
       title={label}
       aria-label={label}
       className={cn(
-        "cursor-pointer rounded-[7px] text-muted-foreground hover:bg-accent hover:text-primary aria-pressed:bg-accent aria-pressed:text-primary",
+        "cursor-pointer rounded-md text-muted-foreground hover:bg-accent hover:text-primary aria-pressed:bg-accent aria-pressed:text-primary",
         className,
       )}
       {...props}
@@ -29,7 +29,7 @@ export function StudioMenu({ className, ...props }: ComponentProps<typeof Dropdo
     <DropdownMenuContent
       sideOffset={7}
       className={cn(
-        "w-max min-w-40 rounded-xl p-1.5 shadow-lg [&_[role^=menuitem]]:cursor-pointer [&_[role^=menuitem]]:rounded-md",
+        "w-max min-w-40 rounded-lg p-1.5 shadow-lg [&_[role^=menuitem]]:cursor-pointer [&_[role^=menuitem]]:rounded-md",
         className,
       )}
       {...props}

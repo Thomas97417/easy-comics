@@ -82,7 +82,7 @@ export default function ProfileImageCard({ image }: { image: string | undefined 
       >
         <span
           className={cn(
-            "grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border-2 border-[var(--site-ink)] bg-muted text-accent-foreground shadow-[2px_2px_0_var(--site-ink)] sm:size-16",
+            "grid size-14 shrink-0 place-items-center overflow-hidden rounded-full border bg-muted text-accent-foreground sm:size-16",
             isDragging && "border-primary",
           )}
         >

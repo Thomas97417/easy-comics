@@ -1,13 +1,13 @@
-# TOMA Stack
+# Trame
 
-Application TypeScript avec React, TanStack Start et Convex.
+Atelier de création et de lecture de BD, mangas et comics avec React, TanStack Start et Convex.
 
-Le boilerplate inclut l’authentification Better Auth, la vérification d’email et la réinitialisation du mot de passe via Resend, les connexions Google et GitHub, ainsi que le stockage de fichiers avec Cloudflare R2. L’interface utilise Tailwind CSS et shadcn/ui. Le monorepo utilise Bun et Turborepo.
+L’application inclut l’authentification Better Auth, la vérification d’email et la réinitialisation du mot de passe via Resend, les connexions Google et GitHub, ainsi que le stockage de fichiers avec Cloudflare R2. L’interface utilise Tailwind CSS et shadcn/ui. Le monorepo utilise Bun et Turborepo.
 
 ## Prérequis
 
 - Bun : le projet déclare la version `1.3.0` dans `package.json`.
-- Un compte Convex pour créer le backend de Clik.
+- Un compte Convex pour créer le backend de Trame.
 - Un compte Resend et une adresse d’expédition configurée pour tester l’inscription par email.
 - OpenSSL pour générer le secret d’authentification avec la commande ci-dessous.
 
@@ -22,7 +22,7 @@ bun install
 bun run dev:setup
 ```
 
-Suivre les instructions pour se connecter à Convex et créer un **nouveau projet pour Clik**. Le fichier `packages/backend/.env.local` contient ensuite la configuration du déploiement utilisé par la CLI Convex, notamment `CONVEX_DEPLOYMENT`.
+Suivre les instructions pour se connecter à Convex et créer un **nouveau projet pour Trame**. Le fichier `packages/backend/.env.local` contient ensuite la configuration du déploiement utilisé par la CLI Convex, notamment `CONVEX_DEPLOYMENT`.
 
 ### 2. Configurer les URL du frontend
 
@@ -62,14 +62,14 @@ Les exemples utilisent `bunx --bun` pour exécuter la CLI avec Bun.
 
 ### 4. Configurer les emails sur Convex
 
-La vérification d’email est activée dans ce boilerplate. **Resend doit être configuré pour terminer une inscription par email**, ainsi que pour réinitialiser un mot de passe.
+La vérification d’email est activée dans Trame. **Resend doit être configuré pour terminer une inscription par email**, ainsi que pour réinitialiser un mot de passe.
 
 Dans les paramètres du déploiement Convex de développement, ajouter :
 
 | Variable         | Valeur à renseigner                                                             |
 | ---------------- | ------------------------------------------------------------------------------- |
-| `RESEND_API_KEY` | La clé API du compte Resend utilisé par Clik                                    |
-| `EMAIL_FROM`     | L’expéditeur configuré dans Resend, par exemple `Clik <bonjour@ton-domaine.fr>` |
+| `RESEND_API_KEY` | La clé API du compte Resend utilisé par Trame                                    |
+| `EMAIL_FROM`     | L’expéditeur configuré dans Resend, par exemple `Trame <bonjour@ton-domaine.fr>` |
 
 Ces variables peuvent aussi être définies avec `bunx --bun convex env set NOM_VARIABLE 'valeur'`, depuis `packages/backend`.
 
@@ -155,7 +155,7 @@ bunx --bun tsc --project packages/backend/convex/tsconfig.json --noEmit
 ## Structure du projet
 
 ```text
-clik/
+trame/
 ├── apps/web/             # Frontend React + TanStack Start
 ├── packages/backend/    # Fonctions, authentification et schéma Convex
 ├── packages/config/     # Configuration TypeScript partagée

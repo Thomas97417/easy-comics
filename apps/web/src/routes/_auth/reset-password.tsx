@@ -7,8 +7,8 @@ export const Route = createFileRoute("/_auth/reset-password")({
   }),
   head: () => ({
     meta: [
-      { title: "Réinitialiser le mot de passe — Easy Comics" },
-      { name: "description", content: "Choisissez un nouveau mot de passe pour votre compte Easy Comics." },
+      { title: "Réinitialiser le mot de passe — Trame" },
+      { name: "description", content: "Choisissez un nouveau mot de passe pour votre compte Trame." },
     ],
   }),
   component: ResetPasswordPage,

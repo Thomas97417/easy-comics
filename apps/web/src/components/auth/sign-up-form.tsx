@@ -1,6 +1,5 @@
 import { useForm } from "@tanstack/react-form";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { UserRoundPlus } from "lucide-react";
 import { toast } from "sonner";
 import z from "zod";
 import { authClient } from "@/lib/auth-client";
@@ -37,7 +36,7 @@ export function SignUpForm({ returnTo }: { returnTo?: string }) {
 
   return (
     <div className="space-y-5">
-      <AuthIntro Icon={UserRoundPlus} title="Créer un compte" />
+      <AuthIntro title="Créer un compte" />
       <AuthForm onSubmit={form.handleSubmit}>
         <form.Field name="name">
           {(field) => (

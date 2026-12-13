@@ -51,20 +51,22 @@ function CommentForm({ publicationId }: { publicationId: Id<"publications"> }) {
 export function PublicationComments({ publicationId, count }: { publicationId: Id<"publications">; count: number }) {
   const { results, status, loadMore } = usePaginatedQuery(api.comicInteractions.listComments, { publicationId }, { initialNumItems: 12 });
   return (
-    <section id="commentaires" aria-labelledby="publication-comments" className="space-y-5 rounded-2xl border bg-card p-4 sm:p-6">
-      <h2 id="publication-comments" className="flex items-center gap-2 text-xl font-extrabold">
+    <section id="commentaires" aria-labelledby="publication-comments" className="space-y-5 border-t py-6">
+      <h2 id="publication-comments" className="flex items-center gap-2 text-xl font-bold">
         <MessageCircle className="size-5 text-primary" aria-hidden="true" /> Commentaires <span className="text-sm text-muted-foreground">({count})</span>
       </h2>
       <CommentForm publicationId={publicationId} />
       {status === "LoadingFirstPage" ? <ComicLoading label="Chargement des commentaires…" /> : results.length ? (
-        <ul className="divide-y border-t">
+        <ul className="space-y-5">
           {results.map((comment) => (
-            <li key={comment._id} className="space-y-1.5 py-4">
+            <li key={comment._id} className="space-y-3">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <p className="text-sm font-bold wrap-break-word">{comment.authorName}</p>
+                <p className="text-sm font-bold wrap-anywhere">{comment.authorName}</p>
                 <time dateTime={new Date(comment._creationTime).toISOString()} className="text-xs text-muted-foreground">{formatComicDate(comment._creationTime)}</time>
               </div>
-              <p className="text-sm leading-6 wrap-break-word whitespace-pre-wrap">{comment.body}</p>
+              <p className="relative w-fit max-w-full rounded-xl bg-muted px-4 py-2.5 text-sm leading-6 wrap-anywhere whitespace-pre-wrap before:absolute before:bottom-full before:left-4 before:border-r-[11px] before:border-b-8 before:border-r-transparent before:border-b-muted">
+                {comment.body}
+              </p>
             </li>
           ))}
         </ul>
