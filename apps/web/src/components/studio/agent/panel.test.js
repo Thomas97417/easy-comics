@@ -25,7 +25,7 @@ for (const [key, value] of Object.entries(previous)) {
   else process.env[key] = value;
 }
 
-test("le champ de message suit la connexion à OpenRouter et l’état de la demande", () => {
+test("le champ de message suit la connexion à OpenRouter et l’état de la demande", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost:3001/atelier",
   });
@@ -55,14 +55,15 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       routeTree,
       history: createMemoryHistory({ initialEntries: ["/atelier"] }),
     });
-    const page = { id: "p1", name: "Page 1" };
+    const page = { id: "p1", name: "Page 1", width: 1000, height: 1400, layers: [] };
     const editor = {
       ready: true,
       draftKey: "draft",
       selectedEntries: [],
+      selectedEntryIds: new Set(),
       selectedLayers: [],
       page,
-      comic: { pages: [page] },
+      comic: { title: "Test", pages: [page] },
     };
     const responses = {
       "auth:getCurrentUser": { _id: "creator" },
@@ -169,14 +170,36 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       costKnown: true,
     };
     updateConversation(true, [active], active._id);
-    expect(getByRole("textbox", message).disabled).toBe(false);
+    const field = getByRole("textbox", message);
+    const sendButton = () => getByRole("button", { name: "Envoyer" });
+    expect(field.disabled).toBe(false);
+    expect(sendButton().disabled).toBe(false);
     expect(getByRole("button", { name: "Valider et générer 1 image" })).toBeTruthy();
 
+    updateConversation(true, [{ ...active, status: "planning", plan: undefined }], active._id);
+    expect(getByRole("textbox", message)).toBe(field);
+    expect(field.disabled).toBe(false);
+    expect(sendButton().disabled).toBe(true);
+
     updateConversation(true, [{ ...active, status: "drawing" }], active._id);
-    expect(queryByRole("textbox", message)).toBeNull();
+    expect(getByRole("textbox", message)).toBe(field);
+    expect(field.disabled).toBe(false);
+    expect(field.readOnly).toBe(false);
+    expect(field.value).toBe(draft);
+    expect(sendButton().disabled).toBe(true);
+    const mutation = spyOn(client, "mutation");
+    await act(async () => {
+      fireEvent.submit(composer);
+    });
+    expect(mutation).not.toHaveBeenCalled();
+    mutation.mockRestore();
     expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("1");
     expect(getByRole("button", { name: "Références (personnages et style)" })).toBeTruthy();
     expect(getByRole("switch", { name: "Application directe" }).disabled).toBe(true);
+
+    updateConversation(true, [{ ...active, status: "applied" }]);
+    expect(field.value).toBe(draft);
+    expect(sendButton().disabled).toBe(false);
 
     updateConversation(false, [
       {

@@ -168,7 +168,7 @@ function Chat({ thread, connected, ...props }: AgentProps & { thread: Conversati
           empty={thread.turns.length === 0}
           referencesOpen={showReferences}
           busy={busy}
-          active={!!active}
+          active={!!thread.active}
           revising={active?.status === "approval"}
           reuseAttachments={active?.status === "approval" && active.attachments.length > 0}
           submit={submit}

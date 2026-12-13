@@ -41,10 +41,7 @@ export function Composer({
   const selection = selectedEntries.map((entry) => entry.name).join(", ");
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").length;
   const reusing = reuseAttachments && attachments.length === 0;
-  const sendDisabled = busy || !text.trim();
-  if (active && !revising) {
-    return <div className="flex shrink-0 items-center gap-0.5 border-t bg-card px-4 py-2">{options}</div>;
-  }
+  const sendDisabled = busy || (active && !revising) || !text.trim();
 
   function choose(prompt: string) {
     setText((current) => (current ? current + "\n" + prompt : prompt));
@@ -88,10 +85,10 @@ export function Composer({
         className="studio-scroll-area z-10 max-h-[60%] shrink-0 overflow-y-auto overscroll-contain border-t bg-card px-4 py-3"
         onSubmit={async (event) => {
           event.preventDefault();
-          if (busy || !text.trim()) return;
+          if (sendDisabled) return;
           try {
             if (!(await submit(text.trim(), attachments))) return;
-            setText("");
+            setText((current) => (current === text ? "" : current));
             setAttachments([]);
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Erreur lors de l’envoi.");
@@ -137,12 +134,11 @@ export function Composer({
             value={text}
             onChange={(event) => setText(event.target.value)}
             maxLength={6000}
-            disabled={busy}
             className="block field-sizing-content max-h-28 min-h-14 resize-none rounded-none border-0 px-2.5 py-2 text-[13px] leading-5 focus-visible:ring-0"
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
-                event.currentTarget.form?.requestSubmit();
+                if (!sendDisabled) event.currentTarget.form?.requestSubmit();
               }
             }}
           />
