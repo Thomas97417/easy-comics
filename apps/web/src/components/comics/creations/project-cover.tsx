@@ -1,32 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { ImageOff, Maximize2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useObjectUrl } from "@/hooks/use-object-url";
-import { loadComicDraft, type SavedProject } from "@/lib/comic/cloud";
+import type { SavedProject } from "@/lib/comic/cloud";
 import { loadThumbnail } from "@/lib/comic/thumbnail";
 import { cn } from "@/lib/utils";
-import { ComicLoading } from "../comic-layout";
-import { PagePreview, PreviewDialog } from "../page-preview";
-
-function SavedPages({ project }: { project: SavedProject }) {
-  const { data, isError, refetch } = useQuery({
-    queryKey: ["project-preview", project.ownerId, project._id, project.revision],
-    queryFn: ({ signal }) => loadComicDraft(project, signal),
-    staleTime: Infinity,
-    gcTime: 0,
-    retry: false,
-  });
-  if (isError) return (
-    <div className="grid place-content-center justify-items-center gap-3 p-5 text-sm">
-      <p role="alert">Impossible d’ouvrir les planches.</p>
-      <Button className="rounded-lg" onClick={() => void refetch()}>Réessayer</Button>
-    </div>
-  );
-  return data ? <PagePreview pages={data.pages} /> : <ComicLoading label="Chargement des planches…" />;
-}
+import { ProjectPreviewDialog } from "./project-preview-dialog";
 
 type CoverProps = { project: SavedProject; className?: string; fullBleed?: boolean; disabled?: boolean };
 const coverLayout = "@container/cover relative flex items-center justify-center overflow-hidden";
@@ -110,9 +91,7 @@ export function ProjectCover({ project, className, fullBleed, disabled }: CoverP
           <Maximize2 className="size-4" />
         </span>
       </DialogTrigger>
-      <PreviewDialog title={project.title}>
-        <SavedPages key={project.revision} project={project} />
-      </PreviewDialog>
+      <ProjectPreviewDialog project={project} />
     </Dialog>
   );
 }
