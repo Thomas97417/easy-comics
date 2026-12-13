@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { clamp } from "@/lib/comic/geometry";
+import { flattenLayers } from "@/lib/comic/layer-stack";
 import type { ComicPage } from "@/lib/comic/model";
 import type { ProposalReview } from "./agent/types";
 import { ComicCanvas } from "./comic-canvas";
@@ -16,6 +17,7 @@ type Props = {
   showProperties: () => void;
   editor: ComicEditor;
   page: ComicPage;
+  readOnly: boolean;
   review?: ProposalReview;
   showReview?: () => void;
   keepAspect: boolean;
@@ -35,6 +37,7 @@ export function Workspace({
   showProperties,
   editor,
   page,
+  readOnly,
   review,
   showReview,
   keepAspect,
@@ -59,8 +62,15 @@ export function Workspace({
     Math.min(1, (size.width - 68) / page.width, (size.height - 44) / page.height),
   );
   const scale = zoom ?? fit;
-  const reviewing = review?.visible ?? false;
-  const canvasTool = reviewing ? "pan" : tool;
+  const canvasTool = readOnly ? "pan" : tool;
+  const layers = useMemo(() => page === editor.page ? editor.layers : flattenLayers(page.layers), [page, editor.page, editor.layers]);
+  const protectedLayerIds = useMemo(() => {
+    if (layers === editor.layers) return editor.protectedLayerIds;
+    const originals = new Set(editor.layers.map(({ id }) => id));
+    const ids = new Set(editor.protectedLayerIds);
+    for (const { id } of layers) if (!originals.has(id)) ids.add(id);
+    return ids;
+  }, [layers, editor.layers, editor.protectedLayerIds]);
 
   useLayoutEffect(() => {
     const view = viewport.current;
@@ -100,15 +110,16 @@ export function Workspace({
       <ComicCanvas
         key={page.id}
         page={page}
-        layers={editor.layers}
+        layers={layers}
+        protectedLayerIds={protectedLayerIds}
         selectedLayers={editor.selectedLayers}
         primaryId={layer?.id}
         scale={scale}
         tool={canvasTool}
-        readOnly={reviewing}
+        readOnly={readOnly}
         keepAspect={keepAspect}
         showMeasurements={showMeasurements}
-        imageAdjustment={reviewing ? undefined : imageAdjustment}
+        imageAdjustment={readOnly ? undefined : imageAdjustment}
         viewport={viewport}
         onSelect={(id, toggle) => {
           if (id && toggle) editor.selectEntry(id, true);
@@ -122,7 +133,7 @@ export function Workspace({
       <StudioToolbar
         editor={editor}
         tool={canvasTool}
-        readOnly={reviewing}
+        readOnly={readOnly}
         setTool={setTool}
         showMeasurements={showMeasurements}
         toggleMeasurements={toggleMeasurements}

@@ -108,6 +108,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
   const page = newPage("Page 1");
   const editor = {
     ready: true, draftKey, selectedEntries: [], selectedEntryIds: new Set(), selectedLayers: [],
+    isPageProtected: () => false,
     page, comic: { title: "Test", pages: [page] },
   };
   const root = createRootRoute();

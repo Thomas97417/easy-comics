@@ -16,6 +16,7 @@ export type CanvasTool = "select" | "pan";
 type Props = {
   page: ComicPage;
   layers: Layer[];
+  protectedLayerIds: ReadonlySet<string>;
   selectedLayers: Layer[];
   primaryId?: string;
   scale: number;
@@ -35,6 +36,7 @@ type Props = {
 export function ComicCanvas({
   page,
   layers,
+  protectedLayerIds,
   selectedLayers,
   primaryId,
   scale,
@@ -173,6 +175,7 @@ export function ComicCanvas({
           {canSelect && (
             <CanvasLayerOverlay
               layers={layers}
+              protectedLayerIds={protectedLayerIds}
               selection={selectedLayers}
               selected={selected}
               primaryId={primaryId}

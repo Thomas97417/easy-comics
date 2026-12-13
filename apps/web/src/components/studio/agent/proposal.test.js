@@ -18,7 +18,7 @@ for (const [key, value] of Object.entries(previous)) {
   else process.env[key] = value;
 }
 
-for (const scenario of ["direct", "aperçu", "conversation", "édition concurrente", "réouverture", "autre onglet"]) {
+for (const scenario of ["direct", "aperçu", "conversation", "édition concurrente", "application concurrente", "réouverture", "autre onglet"]) {
   test("proposition sur le canevas · " + scenario, async () => {
     const dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
     let channel;
@@ -42,7 +42,7 @@ for (const scenario of ["direct", "aperçu", "conversation", "édition concurren
       requestId: "req",
       scope: { active: page.id, selection: [] },
       status: "ready",
-      settings: { direct: scenario !== "aperçu" && scenario !== "conversation" },
+      settings: { direct: !["aperçu", "conversation", "application concurrente"].includes(scenario) },
       plan: JSON.stringify({
         message: "Titre",
         commands: [
@@ -92,6 +92,15 @@ for (const scenario of ["direct", "aperçu", "conversation", "édition concurren
         expect(review.visible).toBe(false);
         await act(async () => result.current.proposal.apply());
         expect(review).toBeUndefined();
+      } else if (scenario === "application concurrente") {
+        act(() => {
+          result.current.editor.addPanel();
+          result.current.proposal.apply();
+        });
+        expect(mutations).toHaveLength(0);
+        expect(result.current.editor.layers.map(({ kind }) => kind)).toEqual(["panel"]);
+        expect(review.visible).toBe(true);
+        await act(async () => result.current.proposal.apply());
       } else if (scenario !== "direct") {
         expect(review).toMatchObject({ visible: true, changed: scenario !== "aperçu" });
         const { apply, pages } = review;
@@ -107,7 +116,7 @@ for (const scenario of ["direct", "aperçu", "conversation", "édition concurren
       }
       expect(mutations).toEqual([{ id: "turn", applied: true }]);
       expect(result.current.editor.layers.at(-1).text).toBe("Paris");
-      if (scenario === "édition concurrente") expect(result.current.editor.layers[0].kind).toBe("panel");
+      if (scenario.endsWith("concurrente")) expect(result.current.editor.layers[0].kind).toBe("panel");
     } finally {
       cleanup();
       dom.window.close();

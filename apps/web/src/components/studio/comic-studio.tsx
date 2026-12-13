@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useComicEditor } from "@/hooks/use-comic-editor";
-import type { ComicProjectOptions } from "@/hooks/use-comic-project";
+import { useComicProject, type ComicProjectOptions } from "@/hooks/use-comic-project";
 import { LayersPanel } from "./layers-panel";
 import { StudioSidebar } from "./agent/sidebar";
 import { useAgentConversations } from "./agent/use-agent-conversations";
@@ -18,8 +17,7 @@ import type { CanvasTool } from "./comic-canvas";
 type Props = ComicProjectOptions & { openSeparateDraft?: (example: boolean) => void; conversation?: string | null };
 
 export function ComicStudio({ openSeparateDraft, conversation, ...options }: Props) {
-  const editor = useComicEditor(options);
-  const layerPanel = useLayerPanel(editor);
+  const project = useComicProject(options);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
   const [panel, setPanel] = useState<StudioPanel | null>(conversation === undefined ? null : "properties");
@@ -28,8 +26,8 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
   const [showMeasurements, setShowMeasurements] = useState(false);
   const [imageEditId, setImageEditId] = useState<string | null>(null);
   const agentConversations = useAgentConversations({
-    draftKey: editor.draftKey,
-    ready: editor.ready,
+    draftKey: project.draftKey,
+    ready: project.ready,
     agent,
     open: panel === "properties",
     focus: conversation,
@@ -38,13 +36,15 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
       setPanel("properties");
     },
   });
-  const preview = useStudioReview(editor, agentConversations);
+  const preview = useStudioReview(project, agentConversations);
+  const { editor, readOnly } = preview;
+  const layerPanel = useLayerPanel(editor);
   const fileInput = useRef<HTMLInputElement>(null);
   const importLayer = useRef<string | undefined>(undefined);
   const { layer } = editor;
   const keepAspect = aspectPreference ?? (layer?.kind !== "panel" && layer?.kind !== "image");
   const editingImage =
-    tool === "select" && layer?.kind === "image" && layer.id === imageEditId && !layer.locked && !layer.hidden
+    !readOnly && tool === "select" && layer?.kind === "image" && layer.id === imageEditId && !layer.locked && !layer.hidden
       ? layer
       : undefined;
   if (imageEditId && !editingImage) setImageEditId(null);
@@ -59,6 +59,7 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
   }, [conversation]);
 
   function chooseImages(layerId?: string) {
+    if (readOnly || (layerId && editor.protectedLayerIds.has(layerId))) return;
     const input = fileInput.current;
     if (!input) return;
     importLayer.current = layerId;
@@ -77,7 +78,8 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
   }
 
   useStudioShortcuts(editor, setTool, {
-    blocked: dialog !== null || !!preview.showing,
+    blocked: dialog !== null,
+    readOnly,
     layerActions: layerPanel.actions,
     imageAdjustment,
     toggleMeasurements,
@@ -100,6 +102,7 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
           review={preview.review}
           pendingPages={preview.pendingPages}
           page={preview.page}
+          readOnly={readOnly}
           layerChanges={preview.layerChanges}
           onSelectPage={preview.selectPage}
           onSelectionChange={(keepOpen) => {
@@ -114,6 +117,7 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
             showProperties={() => setAgent(false)}
             editor={editor}
             page={preview.page}
+            readOnly={readOnly}
             review={preview.review}
             showReview={preview.showReview}
             keepAspect={keepAspect}
@@ -132,7 +136,7 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
           key={editor.draftKey}
           agent={agent}
           onMode={setAgent}
-          reviewing={!!preview.showing}
+          readOnly={readOnly}
           registerReview={preview.register}
           reviewPageId={preview.showing ? preview.page.id : undefined}
           agentConversations={agentConversations}

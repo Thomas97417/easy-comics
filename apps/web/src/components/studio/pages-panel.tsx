@@ -29,13 +29,12 @@ export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onC
   const proposed = new Map(review?.pages.map((page) => [page.id, page]));
   const existing = new Set(pages.map(({ id }) => id));
   const newPages = [...(review?.pages.filter(({ id }) => !existing.has(id)) ?? []), ...(pendingPages?.added ?? [])];
-  const readOnly = !!review?.visible;
+  const showing = !!review?.visible;
   return (
     <SidebarSection
       title="Pages"
       titleId="pages-title"
       addLabel="Ajouter une page"
-      addDisabled={readOnly}
       addItems={
         <>
           <DropdownMenuItem
@@ -65,7 +64,6 @@ export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onC
         labelledBy="pages-title"
         className="studio-scroll-area min-h-0 space-y-1.5 overflow-y-auto"
         items={pages}
-        disabled={readOnly}
         onMove={editor.movePage}
       >
         {pages.map((page, index) => (
@@ -77,7 +75,7 @@ export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onC
             current={page.id === pageId}
             editor={editor}
             index={index}
-            readOnly={readOnly}
+            showing={showing}
             onSelect={onSelect}
           />
         ))}
@@ -108,7 +106,7 @@ function PageRow({
   current,
   editor,
   index,
-  readOnly,
+  showing,
   onSelect,
 }: {
   page: ComicPage;
@@ -117,7 +115,7 @@ function PageRow({
   current: boolean;
   editor: ComicEditor;
   index: number;
-  readOnly: boolean;
+  showing: boolean;
   onSelect: Props["onSelect"];
 }) {
   const pageCount = editor.comic.pages.length;
@@ -128,10 +126,9 @@ function PageRow({
       id={page.id}
       name={page.name}
       className={pageRowClasses(current, change)}
-      disabled={readOnly}
     >
-      <PageListButton page={readOnly ? proposed ?? page : page} current={current} change={change} onSelect={onSelect} />
-      <DropdownMenu disabled={readOnly}>
+      <PageListButton page={showing ? proposed ?? page : page} current={current} change={change} onSelect={onSelect} />
+      <DropdownMenu>
         <DropdownMenuTrigger
           render={
             <IconButton label={`Actions · ${page.name}`} className="size-6">
@@ -151,7 +148,7 @@ function PageRow({
           />
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            disabled={pageCount <= 1}
+            disabled={pageCount <= 1 || editor.isPageProtected(page.id)}
             variant="destructive"
             onClick={() => editor.removePage(page.id)}
           >

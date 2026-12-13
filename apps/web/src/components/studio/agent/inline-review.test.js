@@ -4,7 +4,7 @@ import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
 import { ConvexProvider } from "convex/react";
 import { JSDOM } from "jsdom";
 import { createElement, useState } from "react";
-import { useComicEditor } from "@/hooks/use-comic-editor";
+import { useComicProject } from "@/hooks/use-comic-project";
 import { newPage, newPanel, newText } from "@/lib/comic/model";
 import { LayersPanel } from "../layers-panel";
 import { useLayerPanel } from "../use-layer-panel";
@@ -57,25 +57,28 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
   const client = { mutation: async (_, args) => mutations.push(args) };
   const noop = () => {};
   let edited;
+  let editing;
 
   function Studio() {
     const [active, setActive] = useState();
-    const editor = useComicEditor({ initialDraft });
+    const project = useComicProject({ initialDraft });
+    const preview = useStudioReview(project);
+    const { editor, readOnly } = preview;
     const layerPanel = useLayerPanel(editor);
     edited = editor.comic;
-    const preview = useStudioReview(editor);
+    editing = editor;
     const proposal = useProposal({
       editor, visible: true, registerReview: preview.register, closePanel: noop,
       reviewPageId: preview.showing ? preview.page.id : undefined,
     }, active);
     return createElement("div", null,
       createElement(LayersPanel, {
-        editor, layerPanel, page: preview.page, layerChanges: preview.layerChanges, review: preview.review,
+        editor, layerPanel, page: preview.page, readOnly, layerChanges: preview.layerChanges, review: preview.review,
         pendingPages: preview.pendingPages, open: true, onSelectPage: preview.selectPage, onClose: noop,
         onSelectionChange: noop, onImport: noop,
       }),
       createElement(Workspace, {
-        agent: true, showProperties: noop, editor, page: preview.page, review: preview.review,
+        agent: true, showProperties: noop, editor, page: preview.page, readOnly, review: preview.review,
         keepAspect: false, tool: "select", setTool: noop, showMeasurements: false, toggleMeasurements: noop,
         panel: null, togglePanel: noop, onEditImage: noop, onImport: noop,
       }),
@@ -102,22 +105,32 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     expect([artboard.style.width, artboard.style.height, viewport.scrollTop]).toEqual([...size, 90]);
     expect(pages().getByRole("button", { name: /Ouverture.*Modifications À valider/ }).getAttribute("aria-current")).toBe("page");
     expect(pages().getByRole("button", { name: /Interlude.*calque/ })).toBeTruthy();
+    const newPageButton = pages().getByRole("button", { name: /La suite.*Nouvelle page/ });
     const layerList = getByRole("list", { name: "Calques" });
     const layers = () => within(getByRole("list", { name: "Calques" }));
     expect(layerList.closest("[inert]")).toBeNull();
     expect(layerList.tabIndex).toBe(0);
     expect(layers().getByRole("button", { name: "Légende revue Modifications À valider" }).disabled).toBe(true);
     expect(layers().getByRole("button", { name: "Texte Nouveau calque" })).toBeTruthy();
-    expect(layers().getByRole("button", { name: "Case témoin" })).toBeTruthy();
-    const addLayer = getByRole("button", { name: "Ajouter un calque" });
-    expect(addLayer.disabled).toBe(true);
-    fireEvent.click(addLayer);
-    expect(queryByRole("menu")).toBeNull();
+    const freeLayer = layers().getByRole("button", { name: "Case témoin" });
+    expect(freeLayer.disabled).toBe(false);
+    expect(getByRole("button", { name: "Ajouter un calque" }).disabled).toBe(false);
     fireEvent.click(layers().getByRole("button", { name: "Replier · Scène" }));
     expect(layers().queryByText("Légende revue")).toBeNull();
     expect(layers().getByRole("button", { name: "Scène Modifications À valider" })).toBeTruthy();
     fireEvent.click(layers().getByRole("button", { name: "Déplier · Scène" }));
     expect(edited).toBe(comic);
+    fireEvent.click(layers().getByRole("button", { name: "Case témoin" }));
+    expect(editing.layer.id).toBe(frame.id);
+    act(() => {
+      editing.updateLayer(caption.id, { name: "Conflit" });
+      editing.removePage(original.id);
+      editing.updateLayer(frame.id, { name: "Case retouchée" });
+    });
+    expect(layers().getByRole("button", { name: "Case retouchée" }).disabled).toBe(false);
+    expect(pages().getByRole("button", { name: /La suite.*Nouvelle page/ })).toBe(newPageButton);
+    expect(edited.pages[0].layers[0].layers[0]).toBe(caption);
+    expect(getByRole("group", { name: "Aperçu de la proposition" })).toBeTruthy();
 
     const eye = workspace.getByRole("button", { name: "Masquer les modifications" });
     fireEvent.click(eye);
@@ -127,18 +140,31 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     expect([artboard.style.width, artboard.style.height, viewport.scrollTop]).toEqual([...size, 90]);
     expect(workspace.getByRole("button", { name: "Sélection (V)" }).disabled).toBe(false);
     expect(getByRole("list", { name: "Calques" })).toBe(layerList);
-    expect(layers().getByRole("button", { name: "Légende Modifications À valider" }).disabled).toBe(false);
+    expect(layers().getByRole("button", { name: "Légende Modifications À valider" }).disabled).toBe(true);
     expect(layers().queryByText("Nouveau calque")).toBeNull();
 
     fireEvent.click(eye);
     expect(workspace.getByRole("button", { name: "Masquer les modifications" })).toBe(eye);
     expect(getByRole("group", { name: "Aperçu de la proposition" })).toBeTruthy();
+    fireEvent.click(pages().getByRole("button", { name: /Interlude.*calque/ }));
+    const addText = workspace.getByRole("button", { name: "Ajouter un texte" });
+    expect(getByRole("img", { name: "Planche Interlude" })).toBeTruthy();
+    expect(addText.disabled).toBe(false);
+    fireEvent.click(addText);
+    expect(editing.page.layers).toHaveLength(1);
+    fireEvent.click(workspace.getByRole("button", { name: "Annuler" }));
+    expect(editing.page.layers).toHaveLength(0);
+    fireEvent.click(workspace.getByRole("button", { name: "Rétablir" }));
+    expect(editing.page.layers).toHaveLength(1);
+    expect(edited.pages).toHaveLength(2);
+
     fireEvent.click(getByRole("button", { name: "Masquer dans le fil" }));
     fireEvent.click(pages().getByRole("button", { name: /La suite.*Nouvelle page/ }));
     expect(getByRole("img", { name: "Planche La suite" })).toBeTruthy();
     expect(layers().getByRole("button", { name: "Texte Nouveau calque" })).toBeTruthy();
     expect(layers().queryByText("Scène")).toBeNull();
-    expect(edited).toBe(comic);
+    expect(workspace.getByRole("button", { name: "Ajouter un texte" }).disabled).toBe(true);
+    expect(edited.pages).toHaveLength(2);
 
     await act(async () => fireEvent.click(within(getByRole("group", { name: "Aperçu de la proposition" })).getByRole("button", { name: "Appliquer" })));
     expect(queryByRole("group", { name: "Aperçu de la proposition" })).toBeNull();
@@ -147,6 +173,8 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     expect(pages().queryByText("Nouvelle page")).toBeNull();
     expect(layers().getByRole("button", { name: "Texte" }).disabled).toBe(false);
     expect(edited.pages).toHaveLength(3);
+    expect(edited.pages[0].layers[0].layers.map(({ name }) => name)).toEqual(["Légende revue", "Case retouchée"]);
+    expect(edited.pages[1].layers[0].kind).toBe("text");
     expect(mutations).toEqual([{ id: "turn", applied: true }]);
   } finally {
     cleanup();

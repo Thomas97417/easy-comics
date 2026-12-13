@@ -54,17 +54,18 @@ export function LayerTree({ editor, layers, changes, readOnly, layerPanel, onSel
         <ul
           ref={list}
           aria-labelledby="layers-title"
-          tabIndex={readOnly ? 0 : undefined}
+          tabIndex={0}
           className="studio-scroll-area flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&>li]:shrink-0"
         >
           {rows.map(({ entry, ancestors, index, count }) => {
+            const change = changes.get(entry.id);
             const props = {
               editor,
               index,
               count,
               ancestors,
-              readOnly,
-              change: changes.get(entry.id),
+              readOnly: readOnly || change === "new" || editor.protectedLayerIds.has(entry.id),
+              change,
               indent: layerIndent(ancestors.length),
               onSelect: (event: MouseEvent<HTMLButtonElement>) => select(entry.id, event),
             };

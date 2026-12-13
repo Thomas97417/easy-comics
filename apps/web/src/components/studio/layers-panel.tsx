@@ -15,6 +15,7 @@ type Props = {
   review?: ProposalReview;
   pendingPages: PendingPages;
   page: ComicPage;
+  readOnly: boolean;
   layerChanges: ReadonlyMap<string, LayerChange>;
   open: boolean;
   onClose: () => void;
@@ -24,9 +25,8 @@ type Props = {
 };
 
 export function LayersPanel({
-  editor, layerPanel, review, pendingPages, page, layerChanges, open, onClose, onSelectionChange, onSelectPage, onImport,
+  editor, layerPanel, review, pendingPages, page, layerChanges, readOnly, open, onClose, onSelectionChange, onSelectPage, onImport,
 }: Props) {
-  const readOnly = !!review?.visible;
   return (
     <aside
       id="studio-layers"

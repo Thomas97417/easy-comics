@@ -8,6 +8,7 @@ const formats = pageFormats.map(({ name }) => ({ value: name, name }));
 
 export function PageProperties({ editor }: { editor: ComicEditor }) {
   const { page, updatePage } = editor;
+  const dimensionsProtected = editor.isPageProtected(page.id);
   const selectedFormat = pageFormats.find(
     ({ width, height }) => width === page.width && height === page.height,
   );
@@ -37,6 +38,7 @@ export function PageProperties({ editor }: { editor: ComicEditor }) {
           label="Format de la page"
           value={selectedFormat?.name ?? ""}
           options={formats}
+          disabled={dimensionsProtected}
           onSelect={(name) => {
             const format = pageFormats.find((option) => option.name === name);
             if (format && format !== selectedFormat)
@@ -50,6 +52,7 @@ export function PageProperties({ editor }: { editor: ComicEditor }) {
             value={page.width}
             min={200}
             max={4000}
+            disabled={dimensionsProtected}
             onCommit={(width) => {
               if (page.width !== width) updatePage({ width });
             }}
@@ -60,6 +63,7 @@ export function PageProperties({ editor }: { editor: ComicEditor }) {
             value={page.height}
             min={200}
             max={4000}
+            disabled={dimensionsProtected}
             onCommit={(height) => {
               if (page.height !== height) updatePage({ height });
             }}

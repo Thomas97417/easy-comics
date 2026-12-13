@@ -1,8 +1,29 @@
 import { layerLocations } from "@/lib/comic/layer-stack";
 import type { Comic, ComicPage } from "@/lib/comic/model";
+import type { EditProtection } from "@/lib/comic/protected-edits";
 import type { PendingProposal, ProposalReview } from "./types";
 
 export type LayerChange = "modified" | "new";
+
+export function proposalEditProtection(proposals: PendingProposal[], review?: ProposalReview): EditProtection {
+  const protection = new Map<string, Set<string>>();
+  function protect(pageId: string, ids: Iterable<string> = []) {
+    const targets = protection.get(pageId) ?? new Set<string>();
+    for (const id of ids) targets.add(id);
+    protection.set(pageId, targets);
+  }
+
+  for (const { pageIds, modifiedLayers } of proposals) {
+    for (const id of pageIds) protect(id);
+    if (modifiedLayers) protect(modifiedLayers.pageId, modifiedLayers.ids);
+  }
+  if (review) {
+    const existing = new Set(review.base.pages.map(({ id }) => id));
+    for (const { id } of review.pages) if (existing.has(id)) protect(id);
+    if (review.modifiedLayers.ids.size) protect(review.modifiedLayers.pageId, review.modifiedLayers.ids);
+  }
+  return protection;
+}
 
 export function proposalLayerChanges(
   page: ComicPage,

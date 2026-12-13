@@ -16,14 +16,14 @@ type Props = ComponentProps<typeof PropertiesPanel> & {
   onMode: (agent: boolean) => void;
   open: boolean;
   onClose: () => void;
-  reviewing?: boolean;
+  readOnly?: boolean;
   registerReview?: RegisterReview;
   reviewPageId?: string;
   agentConversations: ReturnType<typeof useAgentConversations>;
 };
 
 export function StudioSidebar({
-  agent, onMode, open, onClose, reviewing, registerReview, reviewPageId, agentConversations, ...props
+  agent, onMode, open, onClose, readOnly, registerReview, reviewPageId, agentConversations, ...props
 }: Props) {
   const [started, setStarted] = useState(agent);
   if (agent && !started) setStarted(true);
@@ -70,7 +70,9 @@ export function StudioSidebar({
           <X />
         </IconButton>
       </div>
-      {!agent && <div className="contents" inert={reviewing}><PropertiesPanel {...props} /></div>}
+      {!agent && (readOnly ? (
+        <p className="px-4 py-3 text-xs text-muted-foreground">Appliquez la proposition pour modifier cette page.</p>
+      ) : <PropertiesPanel {...props} />)}
       {(agent || started) && (
         <div hidden={!agent} className={agent ? "flex min-h-0 flex-1 flex-col" : undefined}>
           <Suspense fallback={<AgentLoading />}>

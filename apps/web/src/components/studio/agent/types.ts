@@ -21,6 +21,7 @@ export type ProposalReview = {
   base: Comic;
   pages: ComicPage[];
   pageIds: ReadonlyMap<string, string>;
+  modifiedLayers: { pageId: string; ids: ReadonlySet<string> };
   visible: boolean;
   changed: boolean;
   apply: (pageId?: string) => void;

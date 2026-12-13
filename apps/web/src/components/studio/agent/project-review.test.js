@@ -115,7 +115,7 @@ test("l’atelier affiche les propositions des fils jamais ouverts et prévisual
     expect(pages.getByRole("button", { name: "La suite Nouvelle page" })).toBeTruthy();
     expect(pages.getByRole("button", { name: "L’épilogue Nouvelle page" })).toBeTruthy();
     const layers = within(ui.getByRole("list", { name: "Calques" }));
-    expect(layers.getByRole("button", { name: "Case d’ouverture Modifications À valider" }).disabled).toBe(false);
+    expect(layers.getByRole("button", { name: "Case d’ouverture Modifications À valider" }).disabled).toBe(true);
     expect([...agent.histories]).toEqual([]);
     expect(canvas.queryByRole("group", { name: "Aperçu de la proposition" })).toBeNull();
 
