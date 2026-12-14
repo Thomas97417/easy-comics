@@ -22,6 +22,7 @@ export default defineSchema({
   creators: defineTable({
     userId: v.string(),
     name: v.string(),
+    bio: v.optional(v.string()),
   }).index("by_user", ["userId"]),
   series: defineTable({
     ownerId: v.string(),
@@ -64,7 +65,16 @@ export default defineSchema({
   comicViewCounts: defineTable({
     targetId: v.union(v.id("publications"), v.id("series")),
     count: v.number(),
+    weeklyCount: v.optional(v.number()),
   }).index("by_target", ["targetId"]),
+  creatorViewCounts: defineTable({
+    creatorId: v.id("creators"),
+    count: v.number(),
+    weeklyCount: v.number(),
+  })
+    .index("by_creator", ["creatorId"])
+    .index("by_count", ["count"])
+    .index("by_weekly_count", ["weeklyCount"]),
   recentChapterViews: defineTable({
     publicationId: v.id("publications"),
     visitorKey: v.string(),

@@ -1,0 +1,16 @@
+.creator-art::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -12% -6%;
+  background: radial-gradient(circle, var(--brand) 1.4px, transparent 1.6px) 0 0 / 7px 7px;
+  mask-image: radial-gradient(ellipse, black 44%, transparent 76%);
+}
+
+.creator-art > a:first-child:not(:only-child) {
+  margin-block: 4% -1%;
+}
+
+.creator-art > a:last-child:not(:only-child) {
+  margin-block: -1% 4%;
+}

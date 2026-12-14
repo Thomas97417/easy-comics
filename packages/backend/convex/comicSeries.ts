@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
 import { mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
-import { comicText, creatorRelationship, publicationCard, requireComicUser, seriesCard, seriesLike } from "./comics/shared";
+import { comicText, creatorRelationship, publicationCard, publicCreatorSeries, requireComicUser, seriesCard, seriesLike } from "./comics/shared";
 import { getViewCounter } from "./comics/views";
 import { publicChapterCount, publicSeriesChapters } from "./comics/visibility";
 
@@ -59,10 +59,7 @@ export const list = query({
 export const listByCreator = query({
   args: { creatorId: v.id("creators"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { creatorId, paginationOpts }) => {
-    const result = await ctx.db.query("series")
-      .withIndex("by_creator_and_last_publication", (q) => q.eq("creatorId", creatorId).gt("lastPublishedAt", undefined))
-      .order("desc")
-      .paginate(paginationOpts);
+    const result = await publicCreatorSeries(ctx, creatorId).paginate(paginationOpts);
     return { ...result, page: await Promise.all(result.page.map((entry) => seriesCard(ctx, entry))) };
   },
 });

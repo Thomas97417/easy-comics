@@ -41,6 +41,7 @@ const getAuth = createServerFn({ method: "GET" }).handler(async () => {
 const routesWithOverlayScrollbars = new Set([
   "/",
   "/decouvrir",
+  "/createurs/$creatorId",
   "/mes-creations",
   "/series/$seriesId",
   "/publications/$publicationId",

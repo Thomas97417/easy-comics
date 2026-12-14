@@ -19,12 +19,14 @@ type Props = {
   onClick: () => Promise<unknown>;
   count?: number;
   className?: string;
+  featured?: boolean;
 };
 
-function CommunityAction({ label, active, icon: Icon, onClick, count, className }: Props) {
+function CommunityAction({ label, active, icon: Icon, onClick, count, className, featured }: Props) {
   const [pending, setPending] = useState(false);
   const { isAuthenticated, isLoading } = useConvexAuth();
   const returnTo = useLocation({ select: (location) => location.href });
+  const variant = active ? "default" : featured ? "brand" : "outline";
   const text = (
     <>
       <Icon aria-hidden="true" className={cn("size-4", active && Icon === Heart && "fill-current")} />
@@ -33,14 +35,14 @@ function CommunityAction({ label, active, icon: Icon, onClick, count, className 
   );
   if (!isLoading && !isAuthenticated) {
     return (
-      <Link to="/sign-in" search={{ retour: returnTo }} className={cn(buttonVariants({ variant: "outline" }), actionStyle, className)} title="Connectez-vous pour interagir">
+      <Link to="/sign-in" search={{ retour: returnTo }} className={cn(buttonVariants({ variant }), actionStyle, className)} title="Connectez-vous pour interagir">
         {text}
       </Link>
     );
   }
   return (
     <Button
-      type="button" aria-pressed={active} disabled={pending || isLoading} variant={active ? "default" : "outline"}
+      type="button" aria-pressed={active} disabled={pending || isLoading} variant={variant}
       className={cn(actionStyle, className)}
       onClick={async () => {
         setPending(true);
@@ -78,9 +80,10 @@ export function SeriesLike({ seriesId, liked, count, className }: {
   );
 }
 
-export function FollowCreator({ creatorId, viewer }: {
+export function FollowCreator({ creatorId, viewer, featured }: {
   creatorId: Id<"creators">;
   viewer: { following: boolean; own: boolean } | null;
+  featured?: boolean;
 }) {
   const follow = useMutation(api.comicInteractions.follow);
   if (viewer?.own) return null;
@@ -89,6 +92,7 @@ export function FollowCreator({ creatorId, viewer }: {
     <CommunityAction
       label={following ? "Abonné" : "S’abonner"}
       active={following}
+      featured={featured}
       icon={following ? UserRoundCheck : UserRoundPlus}
       onClick={() => follow({ creatorId, following: !following })}
     />
