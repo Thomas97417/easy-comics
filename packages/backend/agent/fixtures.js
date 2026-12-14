@@ -1,8 +1,7 @@
 import { expect, mock, spyOn } from "bun:test";
-import { convexTest } from "convex-test";
+import { createConvexTest } from "../testing/convex";
 import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
-import schema from "../convex/schema";
 import { seal } from "../convex/agent/vault";
 
 export const agent = api.agent;
@@ -38,8 +37,7 @@ export function restoreMocks() {
 
 export async function setup() {
   process.env.AGENT_ENCRYPTION_KEY = "x".repeat(32);
-  const t = convexTest(schema, {
-    "./_generated/api.js": () => import("../convex/_generated/api"),
+  const t = createConvexTest({
     "./comicNotifications.ts": () => import("../convex/comicNotifications"),
     "./comicProjects.ts": () => import("../convex/comicProjects"),
     "./auth.ts": () => import("../convex/auth"),

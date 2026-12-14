@@ -1,6 +1,7 @@
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { maxComicFileSize, maxPublicationPageSize } from "@my-better-t-app/backend/comic-file";
+import { isRateLimitError, rateLimitNotice } from "@my-better-t-app/backend/rate-limit";
 import { env } from "@my-better-t-app/env/web";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
@@ -17,6 +18,8 @@ export class ComicRequestError extends Error {
 }
 
 export function comicActionMessage(error: unknown, fallback: string) {
+  if (isRateLimitError(error)) return rateLimitNotice(error.data.retryAfter).message;
+  if (error instanceof ComicRequestError) return error.message;
   return error instanceof ConvexError && typeof error.data === "string" ? error.data : fallback;
 }
 

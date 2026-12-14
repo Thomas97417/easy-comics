@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { maxCreatorBioLength } from "../comic-file";
 import { mutation, query } from "./_generated/server";
 import { comicText, publicCreatorSeries, requireComicUser, seriesCover } from "./comics/shared";
+import { rateLimiter } from "./rateLimits";
 
 export const updateBio = mutation({
   args: { bio: v.string() },
@@ -10,6 +11,7 @@ export const updateBio = mutation({
     const user = await requireComicUser(ctx);
     const profile = await ctx.db.query("creators").withIndex("by_user", (q) => q.eq("userId", user._id)).unique();
     if (!profile) throw new ConvexError("Profil introuvable.");
+    await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
     await ctx.db.patch(profile._id, { bio: comicText(bio, maxCreatorBioLength, "La bio") || undefined });
   },
 });

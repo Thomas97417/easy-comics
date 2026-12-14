@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { loadComicDraft, type SavedProject } from "@/lib/comic/cloud";
+import { comicActionMessage, loadComicDraft, type SavedProject } from "@/lib/comic/cloud";
 import { ComicLoading } from "../comic-layout";
 import { PagePreview, PreviewDialog } from "../page-preview";
 
 function SavedPages({ project }: { project: SavedProject }) {
-  const { data, isError, refetch } = useQuery({
+  const { data, isError, error, refetch } = useQuery({
     queryKey: ["project-preview", project.ownerId, project._id, project.revision],
     queryFn: ({ signal }) => loadComicDraft(project, signal),
     staleTime: Infinity,
@@ -16,7 +16,7 @@ function SavedPages({ project }: { project: SavedProject }) {
   if (isError) {
     return (
       <div className="grid place-content-center justify-items-center gap-3 p-5 text-sm">
-        <p role="alert">Impossible d’ouvrir les planches.</p>
+        <p role="alert">{comicActionMessage(error, "Impossible d’ouvrir les planches.")}</p>
         <Button className="rounded-lg" onClick={() => void refetch()}>Réessayer</Button>
       </div>
     );

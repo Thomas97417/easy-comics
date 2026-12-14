@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test";
-import { convexTest } from "convex-test";
+import { createConvexTest } from "../testing/convex";
 import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
-import schema from "../convex/schema";
 import { setChapterPublished } from "../convex/comics/visibility";
 
 const day = 24 * 60 * 60 * 1000;
@@ -22,8 +21,7 @@ afterEach(() => {
 });
 
 function setup() {
-  const t = convexTest(schema, {
-    "./_generated/api.js": () => import("../convex/_generated/api"),
+  const t = createConvexTest({
     "./comicCreators.ts": () => import("../convex/comicCreators"),
     "./comicInteractions.ts": () => import("../convex/comicInteractions"),
     "./comicPublications.ts": () => import("../convex/comicPublications"),

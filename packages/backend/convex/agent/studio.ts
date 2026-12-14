@@ -5,6 +5,7 @@ import { mutation, query } from "../_generated/server";
 import { authComponent } from "../auth";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
+import { rateLimiter } from "../rateLimits";
 import { contextSchema, defaultOptions, isImageCommand, optionsSchema, planSchema } from "../../agent/commands";
 import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
 import { card, conversationArgs, settings } from "./tables";
@@ -90,6 +91,7 @@ export const createConversation = mutation({
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
     if (!isUuid(conversationKey)) throw new ConvexError("Conversation invalide.");
     if (await findThread(ctx, scope)) return;
+    await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
     await ctx.db.insert("agentThreads", { ...scope, settings: defaultOptions });
   },
 });
@@ -173,6 +175,7 @@ export const configure = mutation({
   args: { ...conversationArgs, settings },
   handler: async (ctx, { draftKey, conversationKey, settings }) => {
     const thread = await threadFor(ctx, { ...(await identity(ctx, draftKey)), conversationKey });
+    await rateLimiter.limit(ctx, "agentEdit", { key: thread.ownerId, throws: true });
     await ctx.db.patch(thread._id, { settings: optionsSchema.parse(settings) });
   },
 });
@@ -181,6 +184,7 @@ export const saveCard = mutation({
   args: { draftKey: v.string(), id: v.optional(v.id("agentCards")), ...card },
   handler: async (ctx, { draftKey, id, name, description, kind, image }) => {
     const scope = await identity(ctx, draftKey);
+    await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
     if (image) await owned(ctx, scope, image);
     const data = {
       ...scope,

@@ -12,6 +12,8 @@ import { httpAction } from "../_generated/server";
 import type { ActionCtx } from "../_generated/server";
 import { authComponent } from "../auth";
 import { SITE_URL } from "../env";
+import { rateLimitNotice } from "../../rate-limit";
+import { rateLimiter, type FileOperation } from "../rateLimits";
 
 export function headers() {
   return {
@@ -30,6 +32,16 @@ export function json(body: object, status = 200) {
 
 export function fail(error: string, status: number) {
   return json({ error }, status);
+}
+
+export async function limitFileRequest(ctx: ActionCtx, name: FileOperation, userId: string) {
+  const status = await rateLimiter.limit(ctx, name, { key: userId });
+  if (status.ok) return;
+  const { seconds, message } = rateLimitNotice(status.retryAfter);
+  const response = fail(message, 429);
+  response.headers.set("Retry-After", String(seconds));
+  response.headers.set("Access-Control-Expose-Headers", "Retry-After");
+  return response;
 }
 
 function revisionParam(url: URL, minimum: number) {
@@ -58,6 +70,8 @@ export const downloadComicDraft = httpAction(async (ctx, request) => {
   });
   if (!project) return fail("Projet introuvable.", 404);
   if (revisionParam(url, 1) !== project.revision) return fail("La version enregistrée a changé. Réessayez.", 409);
+  const limited = await limitFileRequest(ctx, "downloadDraft", user._id);
+  if (limited) return limited;
   const file = await ctx.storage.get(project.original);
   if (!file) return fail("La version enregistrée n’est plus disponible. Réessayez.", 409);
   return new Response(file, { headers: { ...headers(), "Content-Type": comicFileType } });
@@ -75,6 +89,8 @@ export const uploadComicDraft = httpAction(async (ctx, request) => {
   if (hasOversizedBody(request)) return fail("Le projet dépasse 80 Mio.", 413);
   if (request.headers.get("content-type") !== comicFileType) return fail("Format de projet invalide.", 400);
 
+  const limited = await limitFileRequest(ctx, "saveDraft", user._id);
+  if (limited) return limited;
   const file = await request.blob();
   if (file.size > maxComicFileSize) return fail("Le projet dépasse 80 Mio.", 413);
   const archive = await inspectComicFile(file).catch(() => null);
@@ -118,6 +134,8 @@ export const publishComic = httpAction(async (ctx, request) => {
   if (revision !== project.revision) return fail("Le projet a été modifié. Rouvrez la fenêtre de publication.", 409);
   if (hasOversizedBody(request)) return fail("Les planches dépassent 80 Mio.", 413);
 
+  const limited = await limitFileRequest(ctx, "publish", user._id);
+  if (limited) return limited;
   const form = await request.formData().catch(() => null);
   if (!form) return fail("Fichier de publication invalide.", 400);
   const rawDescription = form.get("description");

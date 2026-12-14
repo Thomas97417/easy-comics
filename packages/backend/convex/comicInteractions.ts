@@ -4,6 +4,7 @@ import { maxCommentLength } from "../comic-file";
 import { mutation, query } from "./_generated/server";
 import { authorName, comicText, creatorRelationship, publicationLike, requireComicUser, seriesLike } from "./comics/shared";
 import { publicChapterCount } from "./comics/visibility";
+import { rateLimiter } from "./rateLimits";
 
 export const likePublication = mutation({
   args: { publicationId: v.id("publications"), liked: v.boolean() },
@@ -13,6 +14,7 @@ export const likePublication = mutation({
     if (!publication || publication.isPrivate) throw new ConvexError("Cette publication est introuvable.");
     const existing = await publicationLike(ctx, publicationId, user._id);
     if (Boolean(existing) === liked) return;
+    await rateLimiter.limit(ctx, "reaction", { key: user._id, throws: true });
     if (existing) await ctx.db.delete(existing._id);
     else await ctx.db.insert("publicationLikes", { publicationId, userId: user._id });
     await ctx.db.patch(publicationId, { likeCount: publication.likeCount + (liked ? 1 : -1) });
@@ -27,6 +29,7 @@ export const likeSeries = mutation({
     if (!series || !publicChapterCount(series)) throw new ConvexError("Cette série est introuvable.");
     const existing = await seriesLike(ctx, seriesId, user._id);
     if (Boolean(existing) === liked) return;
+    await rateLimiter.limit(ctx, "reaction", { key: user._id, throws: true });
     if (existing) await ctx.db.delete(existing._id);
     else await ctx.db.insert("seriesLikes", { seriesId, userId: user._id });
     await ctx.db.patch(seriesId, { likeCount: series.likeCount + (liked ? 1 : -1) });
@@ -42,6 +45,7 @@ export const follow = mutation({
     if (creator.userId === user._id) throw new ConvexError("Vous ne pouvez pas vous abonner à votre propre profil.");
     const existing = await creatorRelationship(ctx, creatorId, user._id);
     if (Boolean(existing) === following) return;
+    await rateLimiter.limit(ctx, "reaction", { key: user._id, throws: true });
     if (existing) await ctx.db.delete(existing._id);
     else await ctx.db.insert("creatorFollows", { creatorId, userId: user._id });
   },
@@ -67,6 +71,7 @@ export const comment = mutation({
     const user = await requireComicUser(ctx);
     const publication = await ctx.db.get(publicationId);
     if (!publication || publication.isPrivate) throw new ConvexError("Cette publication est introuvable.");
+    await rateLimiter.limit(ctx, "comment", { key: user._id, throws: true });
     await ctx.db.insert("comments", {
       publicationId,
       body: comicText(body, maxCommentLength, "Le commentaire", true),

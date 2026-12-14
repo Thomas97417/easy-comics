@@ -1,9 +1,28 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
+import { rateLimiter } from "../convex/rateLimits";
 import { defaultOptions } from "./commands";
 import { agent, draftKey, messageArgs, provider, restoreMocks, sendArgs, setup } from "./fixtures";
 
 afterEach(restoreMocks);
+
+test("l’agent limite les nouveaux appels sur tous les brouillons sans bloquer une demande déjà reçue", async () => {
+  const { t, alice, queued, state } = await setup();
+  const calls = provider();
+  await t.run((ctx) => rateLimiter.limit(ctx, "agentRequest", {
+    key: "alice", count: rateLimiter.limits.agentRequest.capacity - 1,
+  }));
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  expect(await alice.mutation(agent.turns.send, sendArgs)).toBe(id);
+  await expect(alice.mutation(agent.turns.send, { ...sendArgs, draftKey: crypto.randomUUID() }))
+    .rejects.toThrow("RateLimited");
+  expect(queued).toHaveLength(1);
+  await queued.shift()();
+  await expect(alice.mutation(agent.turns.approve, { id, changes: [] })).rejects.toThrow("RateLimited");
+  expect((await state()).turns[0].status).toBe("approval");
+  expect(queued).toHaveLength(0);
+  expect(calls).toHaveLength(0);
+});
 
 test("deux conversations traitent leurs demandes et conservent leurs historiques indépendamment", async () => {
   const { alice, bob, t, queued } = await setup();
