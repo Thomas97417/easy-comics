@@ -1,27 +1,32 @@
+import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { ChevronLeft, ChevronRight, ImageOff, Maximize2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { comicButton } from "./comic-layout";
+import { useChapterView } from "./use-chapter-view";
 
 type ReaderImage = { src: string; alt: string; width?: number; height?: number };
 
 type ReaderProps = {
+  publicationId: Id<"publications">;
   title: string;
   pages: (string | ReaderImage | null)[];
   actions?: ReactNode;
 };
 
-export function ComicReader({ title, pages, actions }: ReaderProps) {
+export function ComicReader({ publicationId, title, pages, actions }: ReaderProps) {
   const [index, setIndex] = useState(0);
   const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
+  const trackView = useChapterView(publicationId);
   const page = pages[index];
   const image: ReaderImage | null = typeof page === "string" ? { src: page, alt: `${title}, page ${index + 1}` } : page;
   const available = image && !failedImages.has(image.src);
   const art = available ? (
     <img
       key={image.src}
+      ref={trackView}
       {...image}
       decoding="async"
       className="block h-auto max-w-full object-contain shadow-md"

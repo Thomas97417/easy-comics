@@ -17,11 +17,14 @@ type CardOptions = { layout?: CollectionLayout; variant?: "default" | "discover"
 export const comicGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-8 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4";
 export const seriesGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-5";
 const cardStyle = "group block min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4";
-const discoverCardStyle = "h-full overflow-hidden rounded-xl border bg-card hover:border-primary/45 motion-safe:transition-colors";
+const discoverCardFrame = "h-full overflow-hidden rounded-xl border bg-card";
+const discoverCardStyle = cn(discoverCardFrame, "hover:border-primary/45 motion-safe:transition-colors");
 
 function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptions & { item: ComicCardData; linkToSeries?: boolean }) {
-  const { cover, title, creator, likeCount, description } = item;
+  const { cover, creator, likeCount, description } = item;
   const isSeries = "chapterCount" in item;
+  const recentChapter = linkToSeries && !isSeries ? item : null;
+  const title = recentChapter?.series?.title ?? item.title;
   const length = isSeries ? comicChapters(item.chapterCount) : comicPages(item.pageCount);
   const list = layout === "list";
   const discover = variant === "discover";
@@ -40,7 +43,8 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
         "relative grid shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-muted-foreground ring-1 ring-foreground/5",
         isSeries ? "aspect-[3/4]" : "aspect-[16/10]",
         list && (isSeries ? "w-20 sm:w-24" : "w-24 sm:w-44"),
-        !list && !discover && "group-hover:shadow-[4px_4px_0_var(--brand)] group-focus-visible:shadow-[4px_4px_0_var(--brand)] motion-safe:transition-[translate,box-shadow] motion-safe:duration-200 motion-safe:group-hover:-translate-y-1",
+        !list && !discover && "motion-safe:transition-[translate,box-shadow] motion-safe:duration-200 motion-safe:group-hover:-translate-y-1",
+        !list && !discover && !recentChapter && "group-hover:shadow-[4px_4px_0_var(--brand)] group-focus-visible:shadow-[4px_4px_0_var(--brand)]",
         discover && "bg-accent text-accent-foreground",
         discover && !list && "rounded-none border-b ring-0",
       )}>
@@ -54,13 +58,13 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
         )}
       </div>
       <div className={cn("min-w-0 flex-1 space-y-1.5", discover && !list && "flex flex-col gap-1.5 space-y-0 p-2.5 sm:p-4")}>
-        {linkToSeries && !isSeries ? (
-          <p className="flex items-baseline gap-1 text-xs font-semibold text-primary">
-            <ChapterNumberLink chapter={item} className="relative z-20 shrink-0" />
-            {series && series.title !== title && <span className="truncate">· {series.title}</span>}
-          </p>
-        ) : context && <p className="line-clamp-1 text-xs font-semibold wrap-anywhere text-primary">{context}</p>}
+        {!recentChapter && context && <p className="line-clamp-1 text-xs font-semibold wrap-anywhere text-primary">{context}</p>}
         <h3 className="line-clamp-2 text-base leading-tight font-bold tracking-tight wrap-anywhere group-hover:text-primary sm:text-lg">{title}</h3>
+        {recentChapter && (
+          <p className="text-xs font-semibold text-muted-foreground">
+            <ChapterNumberLink chapter={recentChapter} className="relative z-20 hover:text-primary focus-visible:text-primary" />
+          </p>
+        )}
         {discover && creator && <p className="truncate text-xs leading-5 text-muted-foreground sm:text-[13px]">Par {creator.name}</p>}
         {(list || discover) && description?.trim() && (
           <p className={cn("line-clamp-2 max-w-3xl text-[13px] leading-5 wrap-anywhere text-muted-foreground sm:text-sm", list && "sm:leading-6")}>
@@ -110,7 +114,7 @@ export function RecentChapterCard({ chapter, ...options }: CardOptions & { chapt
   if (discover && options.layout !== "list") return <PublicationPortrait chapter={chapter} />;
 
   return (
-    <div className={cn("group relative isolate min-w-0", discover && discoverCardStyle)}>
+    <div className={cn("group relative isolate min-w-0", discover && discoverCardFrame)}>
       <ChapterSeriesLink chapter={chapter} className="absolute inset-0 z-10 rounded-xl focus-visible:-outline-offset-2" />
       <CardContent item={chapter} {...options} linkToSeries />
     </div>

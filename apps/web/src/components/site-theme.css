@@ -62,6 +62,17 @@
   transform: scaleX(1);
 }
 
+.os-scrollbar.site-scrollbar {
+  z-index: 20;
+  --os-size: 0.75rem;
+  --os-padding-perpendicular: 0.1875rem;
+  --os-padding-axis: 0.1875rem;
+  --os-handle-border-radius: 9999px;
+  --os-handle-bg: var(--input);
+  --os-handle-bg-hover: color-mix(in srgb, var(--input) 70%, var(--muted-foreground));
+  --os-handle-bg-active: color-mix(in srgb, var(--input) 50%, var(--muted-foreground));
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .site-nav-link::after {
     transition: transform 160ms ease;

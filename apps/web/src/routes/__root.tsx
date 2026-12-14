@@ -1,6 +1,8 @@
 import type { ConvexQueryClient } from "@convex-dev/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { OverlayScrollbars } from "overlayscrollbars";
+import "overlayscrollbars/overlayscrollbars.scriptingenabled.css";
 import "@fontsource-variable/inter";
 import "@fontsource/barlow-condensed/latin-900-italic.css";
 import "@/lib/comic/fonts.css";
@@ -32,12 +34,21 @@ const getAuth = createServerFn({ method: "GET" }).handler(async () => {
   return await getToken();
 });
 
+const routesWithOverlayScrollbars = new Set([
+  "/",
+  "/decouvrir",
+  "/mes-creations",
+  "/series/$seriesId",
+  "/publications/$publicationId",
+]);
+
 export interface RouterAppContext {
   queryClient: QueryClient;
   convexQueryClient: ConvexQueryClient;
 }
 
 interface RootLoadContext {
+  hasOverlayScrollbars: boolean;
   isSettings: boolean;
   isAuthenticated: boolean;
   token: string | undefined;
@@ -74,6 +85,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       context.convexQueryClient.serverHttpClient?.setAuth(token);
     }
     return {
+      hasOverlayScrollbars: routeId !== undefined && routesWithOverlayScrollbars.has(routeId),
       isSettings,
       isAuthenticated: !!token,
       token,
@@ -87,14 +99,29 @@ function RootDocument({ children }: { children: ReactNode }) {
   const isStudio = useLocation({
     select: ({ pathname }) => pathname.replace(/\/+$/, "").toLowerCase() === "/atelier",
   });
-  const { isSettings, convexQueryClient, token } = useRouteContext({ from: Route.id });
+  const { hasOverlayScrollbars, isSettings, convexQueryClient, token } = useRouteContext({ from: Route.id });
+  const initializeScrollbars = hasOverlayScrollbars ? "" : undefined;
+
+  useEffect(() => {
+    if (!hasOverlayScrollbars) return;
+    const scrollbars = OverlayScrollbars(document.body, {
+      scrollbars: {
+        theme: "site-scrollbar",
+        clickScroll: "instant",
+        autoHide: "scroll",
+        autoHideDelay: 1200,
+        autoHideSuspend: true,
+      },
+    });
+    return () => scrollbars.destroy();
+  }, [hasOverlayScrollbars]);
 
   return (
-    <html lang="fr" className="dark" suppressHydrationWarning>
+    <html lang="fr" className="dark" data-overlayscrollbars-initialize={initializeScrollbars} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
-      <body className={isStudio ? "studio-theme" : "site-theme"}>
+      <body className={isStudio ? "studio-theme" : "site-theme"} data-overlayscrollbars-initialize={initializeScrollbars}>
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"

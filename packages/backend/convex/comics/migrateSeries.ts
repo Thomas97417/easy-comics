@@ -1,6 +1,7 @@
 import { ConvexError } from "convex/values";
 import { internalMutation } from "../_generated/server";
 import { createSeriesForFirstChapter } from "./shared";
+import { getViewCounter } from "./views";
 
 const batchSize = 32;
 
@@ -23,6 +24,8 @@ export const linkStandaloneChapters = internalMutation({
         coverIsPrivate: isPrivate, privateChapterCount: isPrivate ? 1 : undefined,
         lastPublishedAt: isPrivate ? undefined : _creationTime,
       });
+      const views = await getViewCounter(ctx, _id);
+      if (views) await ctx.db.insert("comicViewCounts", { targetId: seriesId, count: views.count });
       await ctx.db.patch(_id, { seriesId, chapter: 1 });
     }
 

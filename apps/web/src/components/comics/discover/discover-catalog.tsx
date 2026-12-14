@@ -18,7 +18,7 @@ export function DiscoverCatalog({ series, layout, onLayoutChange }: {
   layout: CollectionLayout;
   onLayoutChange: (layout: CollectionLayout) => void;
 }) {
-  const recentChapters = usePaginatedQuery(api.comicPublications.list, series ? "skip" : {}, initialPage);
+  const recentChapters = usePaginatedQuery(api.comicPublications.latestBySeries, series ? "skip" : {}, initialPage);
   const seriesCatalog = usePaginatedQuery(api.comicSeries.list, series ? {} : "skip", initialPage);
   const { results, status, loadMore } = series ? seriesCatalog : recentChapters;
   const loading = status === "LoadingFirstPage";
@@ -54,7 +54,7 @@ export function DiscoverCatalog({ series, layout, onLayoutChange }: {
             )) : results.map((item) => (
               "chapterCount" in item
                 ? <SeriesCard key={item._id} series={item} layout={layout} variant="discover" />
-                : <RecentChapterCard key={item._id} chapter={item} layout={layout} variant="discover" />
+                : <RecentChapterCard key={item.series?._id ?? item._id} chapter={item} layout={layout} variant="discover" />
             ))}
           </div>
           <ComicLoadMore status={status} onMore={() => loadMore(pageSize)} />
