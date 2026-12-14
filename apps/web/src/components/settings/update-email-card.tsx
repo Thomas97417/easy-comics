@@ -48,13 +48,12 @@ export default function UpdateEmailCard({ email }: { email: string }) {
             type="email"
             autoComplete="email"
             disabled={isLoading || isSocialOnly}
-            hint={isSocialOnly
-              ? "Cette adresse est gérée par votre fournisseur de connexion."
-              : "Adresse utilisée pour vous connecter à Trame."}
+            hint={isSocialOnly ? "Cette adresse est gérée par votre fournisseur de connexion." : undefined}
             value={field.state.value}
             errors={field.state.meta.errors}
             onBlur={field.handleBlur}
             onChange={(event) => field.handleChange(event.currentTarget.value)}
+            hideLabel
             required
           />
         )}

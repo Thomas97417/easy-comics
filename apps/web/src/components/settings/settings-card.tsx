@@ -39,6 +39,22 @@ export function SettingsCard({ title, description, icon: Icon, children }: {
   );
 }
 
+export function SettingsRow({ title, description, children }: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid items-start gap-3 px-4 py-4 sm:px-6 sm:py-5 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] md:gap-6">
+      <div className="space-y-1.5">
+        <h2 className="comic-type print-title text-lg">{title}</h2>
+        <p className="max-w-[35ch] text-sm leading-5 text-muted-foreground">{description}</p>
+      </div>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
 export function SettingsSave({
   busy,
   disabled,

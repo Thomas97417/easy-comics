@@ -35,11 +35,11 @@ export default function UpdateNameCard({ name }: { name: string }) {
             name={field.name}
             label="Nom affiché"
             autoComplete="name"
-            hint="Ce nom apparaît dans votre menu de compte."
             value={field.state.value}
             errors={field.state.meta.errors}
             onBlur={field.handleBlur}
             onChange={(event) => field.handleChange(event.currentTarget.value)}
+            hideLabel
             required
           />
         )}
