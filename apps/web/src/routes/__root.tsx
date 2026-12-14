@@ -18,10 +18,12 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { getSessionCookie } from "better-auth/cookies";
 
 import { Toaster } from "@/components/ui/sonner";
 import { AgentNotifications } from "@/components/studio/agent/agent-notifications";
-import { authClient } from "@/lib/auth-client";
+import { authClient, isKnownGuest } from "@/lib/auth-client";
 import { getToken } from "@/lib/auth-server";
 
 import Header from "../components/header";
@@ -31,7 +33,9 @@ import NotFound from "../components/not-found";
 import { ThemeProvider } from "@/components/theme-provider";
 
 const getAuth = createServerFn({ method: "GET" }).handler(async () => {
-  return await getToken();
+  const request = getRequest();
+  if (!getSessionCookie(request) && !request.headers.has("authorization")) return;
+  return getToken();
 });
 
 const routesWithOverlayScrollbars = new Set([
@@ -76,9 +80,10 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
     const isNotFound = matches.some((match) => match.globalNotFound);
     const routeId = isNotFound ? undefined : matches.at(-1)?.routeId;
     const isSettings = routeId === "/settings";
+    const isAuthPage = matches.some((match) => match.routeId === "/_auth");
     const needsToken = !isNotFound && (
       isSettings || routeId === "/mes-creations" || routeId === "/notifications" ||
-      matches.some((match) => match.routeId === "/_auth")
+      (isAuthPage && !isKnownGuest())
     );
     const token = needsToken ? await getAuth() : undefined;
     if (token) {
