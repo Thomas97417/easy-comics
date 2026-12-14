@@ -2,26 +2,25 @@ import { useEffect, useId, useState } from "react";
 import { useAction, useMutation } from "convex/react";
 import { ArrowUpRight, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
-import { formatProviderKeyPreview, type ProviderKeyPreview } from "@my-better-t-app/backend/agent/key-preview";
+import { needsProviderKeyPreview, type ProviderKeyPreview } from "@my-better-t-app/backend/agent/key-preview";
 import { providerNames, type DirectProvider } from "@my-better-t-app/backend/agent/models";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { ProviderKeyInput } from "@/components/provider-key-input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
+import { ProviderKeyInput } from "./provider-key-input";
 
 const keyPages = {
   gemini: "https://aistudio.google.com/apikey",
   openai: "https://platform.openai.com/api-keys",
 };
 
-export function ProviderKeyForm({ provider, connected, savedPreview, actionClassName, compact = false }: {
+export function ProviderKeyForm({ provider, connected, savedPreview, showSavedKeyInInput }: {
   provider: DirectProvider;
   connected: boolean;
   savedPreview?: ProviderKeyPreview | null;
-  actionClassName?: string;
-  compact?: boolean;
+  showSavedKeyInInput: boolean;
 }) {
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState<"save" | "remove" | null>(null);
@@ -30,30 +29,12 @@ export function ProviderKeyForm({ provider, connected, savedPreview, actionClass
   const disconnect = useMutation(api.agent.keys.disconnectDirect);
   const name = providerNames[provider];
   const inputId = useId();
-  const actionClass = cn("cursor-pointer rounded-md font-semibold", actionClassName);
 
   useEffect(() => {
-    if (connected && savedPreview === undefined) {
+    if (connected && needsProviderKeyPreview(savedPreview)) {
       void ensurePreview({ provider }).catch(() => undefined);
     }
   }, [connected, ensurePreview, provider, savedPreview]);
-
-  const keyLink = (
-    <a
-      className={compact ? "inline-flex min-h-6 items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground hover:underline" : "underline"}
-      href={keyPages[provider]}
-      target="_blank"
-      rel="noreferrer"
-    >
-      {compact ? (
-        <>
-          {connected ? "Gérer mes clés" : "Obtenir une clé"}
-          <span className="sr-only"> {name}</span>
-          <ArrowUpRight aria-hidden="true" className="size-3" />
-        </>
-      ) : `Gérer les clés ${name}`}
-    </a>
-  );
 
   async function remove() {
     setBusy("remove");
@@ -87,30 +68,39 @@ export function ProviderKeyForm({ provider, connected, savedPreview, actionClass
         }
       }}
     >
-      <div className={compact ? "flex flex-wrap items-center justify-between gap-x-3 gap-y-1" : undefined}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <Label htmlFor={inputId} className="font-semibold">
-          {compact ? <>Clé API<span className="sr-only"> {name}</span></> : `Clé API ${name}`}
+          Clé API<span className="sr-only"> {name}</span>
         </Label>
-        {compact && keyLink}
+        <a
+          className="inline-flex min-h-6 items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground hover:underline"
+          href={keyPages[provider]}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {connected ? "Gérer mes clés" : "Obtenir une clé"}
+          <span className="sr-only"> {name}</span>
+          <ArrowUpRight aria-hidden="true" className="size-3" />
+        </a>
       </div>
       <ProviderKeyInput
         provider={provider}
         id={inputId}
         value={apiKey}
+        savedPreview={connected && showSavedKeyInInput ? savedPreview : undefined}
         onChange={setApiKey}
         disabled={!!busy}
-        placeholder={compact ? "Collez votre clé API" : undefined}
-        className={compact ? "rounded-md bg-background" : undefined}
+        placeholder="Collez votre clé API"
+        className="rounded-md bg-background"
       />
       <div className="flex flex-wrap gap-2">
         <Button
           type="submit"
-          variant={compact ? "default" : "secondary"}
-          className={cn(actionClass, compact && [
-            "border-[var(--panel-ink)] bg-[var(--panel-paper)] text-foreground",
+          className={cn(
+            "rounded-md border-[var(--panel-ink)] bg-[var(--panel-paper)] font-semibold text-foreground",
             "hover:bg-[color-mix(in_srgb,var(--panel-paper),var(--foreground)_8%)]",
             "disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100",
-          ])}
+          )}
           disabled={!!busy || !apiKey.trim()}
           aria-busy={busy === "save"}
         >
@@ -120,27 +110,16 @@ export function ProviderKeyForm({ provider, connected, savedPreview, actionClass
         {connected && (
           <Button
             type="button"
-            className={cn(actionClass, compact && "text-muted-foreground hover:text-destructive")}
-            variant={compact ? "ghost" : "outline"}
-            aria-label={compact ? `Supprimer la clé ${name}` : undefined}
+            className="rounded-md font-semibold text-muted-foreground hover:text-destructive"
+            variant="ghost"
+            aria-label={`Supprimer la clé ${name}`}
             disabled={!!busy}
             onClick={remove}
           >
-            Supprimer la clé{!compact && ` ${name}`}
+            Supprimer la clé
           </Button>
         )}
       </div>
-      {!compact && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {connected && (
-            <span role="status" className="inline-flex flex-wrap items-baseline gap-x-2">
-              Clé enregistrée
-              {savedPreview && <code className="font-mono text-foreground">{formatProviderKeyPreview(savedPreview)}</code>}
-            </span>
-          )}
-          {keyLink}
-        </p>
-      )}
     </form>
   );
 }

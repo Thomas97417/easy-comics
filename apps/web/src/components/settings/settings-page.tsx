@@ -22,7 +22,7 @@ const sections = {
   },
   security: {
     label: "Sécurité",
-    description: "Gérez votre mot de passe et les appareils connectés à votre compte.",
+    description: "Gérez vos connexions IA, votre mot de passe et vos appareils connectés.",
     Icon: ShieldCheck,
   },
   appearance: {
@@ -82,10 +82,15 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
               </SettingsPanel>
               {section === "profile" && <DeleteAccountCard />}
             </div>
-            <div hidden={section !== "security"} className="space-y-5 sm:space-y-6">
-              <ChangePasswordCard />
+            <div hidden={section !== "security"} className="space-y-6 sm:space-y-8">
               {section === "security" && <AgentAccess />}
-              {section === "security" && <SessionsCard />}
+              <section aria-labelledby="security-account-title" className="space-y-3">
+                <h2 id="security-account-title" className="section-title comic-type text-2xl">Accès au compte</h2>
+                <div className="grid items-start gap-4 pe-0.5 md:grid-cols-2">
+                  <ChangePasswordCard />
+                  {section === "security" && <SessionsCard />}
+                </div>
+              </section>
             </div>
           </>
         ) : section !== "appearance" && (

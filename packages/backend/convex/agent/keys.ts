@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { needsProviderKeyPreview } from "../../agent/key-preview";
 import { internal } from "../_generated/api";
 import { internalMutation, internalQuery, mutation, query } from "../_generated/server";
 import { requireComicUser } from "../comics/shared";
@@ -53,7 +54,7 @@ export const directKeyWithoutPreview = internalQuery({
   handler: async (ctx, { provider }) => {
     const user = await requireComicUser(ctx);
     const key = await directKeyFor(ctx, user._id, provider);
-    if (!key || key.preview !== undefined) return null;
+    if (!key || !needsProviderKeyPreview(key.preview)) return null;
     return { id: key._id, ownerId: key.ownerId, sealed: key.sealed };
   },
 });
@@ -64,7 +65,7 @@ export const storeDirectPreview = internalMutation({
     const user = await requireComicUser(ctx);
     const key = await ctx.db.get(id);
     // The key may have been replaced or removed while the action decrypted it.
-    if (!key || key.ownerId !== user._id || key.sealed !== sealed || key.preview !== undefined) return;
+    if (!key || key.ownerId !== user._id || key.sealed !== sealed || !needsProviderKeyPreview(key.preview)) return;
     await ctx.db.patch(id, { preview });
   },
 });

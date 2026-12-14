@@ -43,9 +43,9 @@ export function SessionListItem({ agent, updatedAt, current, revoking, disabled,
     : <LogOut aria-hidden="true" className="size-4" />;
 
   return (
-    <li className="flex min-w-0 items-center justify-between gap-2 rounded-xl border bg-background p-2.5 sm:gap-3 sm:px-3">
+    <li className="flex min-w-0 items-center justify-between gap-2 rounded-md border bg-background p-2.5 sm:gap-3 sm:px-3">
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg border bg-muted text-accent-foreground">
+        <span className="grid size-9 shrink-0 place-items-center rounded-md border bg-muted text-accent-foreground">
           <Device aria-hidden="true" className="size-4" />
         </span>
         <div className="min-w-0">

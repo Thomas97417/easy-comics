@@ -2,10 +2,10 @@ import { useId } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
+import { directProviders, ProviderPanelContent, providerPanelAction } from "@/components/agent-access/provider-panel";
 import { OpenRouterConnect } from "@/components/openrouter-connect";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { directProviders, ProviderPanelContent, providerPanelAction } from "./provider-panel";
 import type { OpenConnections } from "./types";
 
 export function AgentSetup({ mode, provider = "openrouter", canChooseModel = false, openConnections }: {

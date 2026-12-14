@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { LoaderCircle, LogOut } from "lucide-react";
+import { LoaderCircle, LogOut, Monitor } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import { SecurityCard } from "./security-card";
 import { SessionListItem } from "./session-list-item";
-import { SettingsPanel, settingsAction } from "./settings-card";
+import { settingsAction } from "./settings-card";
 
 const sessionsQueryKey = ["sessions"];
 
@@ -70,24 +71,7 @@ export default function SessionsCard() {
   }
 
   return (
-    <SettingsPanel className="space-y-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h2 className="text-base font-extrabold tracking-tight">Sessions actives</h2>
-          <p className="text-sm leading-5 text-muted-foreground">Appareils ayant accès à votre compte.</p>
-        </div>
-        <Button
-          type="button"
-          variant="destructive"
-          disabled={!currentSessionId || !hasOtherSessions || busy}
-          onClick={() => void revokeOtherSessions()}
-          className={cn(settingsAction, "max-w-full whitespace-normal")}
-        >
-          {revokingOthers ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <LogOut aria-hidden="true" className="size-4" />}
-          {revokingOthers ? "Déconnexion…" : "Déconnecter les autres appareils"}
-        </Button>
-      </div>
-
+    <SecurityCard title="Sessions actives" description="Appareils ayant accès à votre compte." icon={Monitor}>
       {isPending ? (
         <div className="space-y-2" role="status">
           <span className="sr-only">Chargement des sessions…</span>
@@ -118,6 +102,18 @@ export default function SessionsCard() {
       ) : (
         <p className="text-sm text-muted-foreground">Aucune session active.</p>
       )}
-    </SettingsPanel>
+      {currentSessionId && hasOtherSessions && (
+        <Button
+          type="button"
+          variant="destructive"
+          disabled={busy}
+          onClick={() => void revokeOtherSessions()}
+          className={cn(settingsAction, "max-w-full whitespace-normal")}
+        >
+          {revokingOthers ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <LogOut aria-hidden="true" className="size-4" />}
+          {revokingOthers ? "Déconnexion…" : "Déconnecter les autres appareils"}
+        </Button>
+      )}
+    </SecurityCard>
   );
 }

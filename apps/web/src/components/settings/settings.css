@@ -2,6 +2,11 @@
   border: 1px solid var(--border);
 }
 
+.settings-security-card {
+  border-color: color-mix(in srgb, var(--foreground) 38%, var(--border));
+  box-shadow: 2px 2px color-mix(in srgb, var(--foreground) 30%, var(--border));
+}
+
 .settings-nav-link {
   color: var(--muted-foreground);
 }

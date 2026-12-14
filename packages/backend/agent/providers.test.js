@@ -19,7 +19,7 @@ test("les clés directes appartiennent à un compte et à un fournisseur", async
   const save = agent.providerKeys.save;
   await expect(t.action(save, { provider: "gemini", apiKey: "clé-inconnue" })).rejects.toThrow("Connectez-vous");
   await expect(alice.action(save, { provider: "gemini", apiKey: "two keys" })).rejects.toThrow("clé API valide");
-  const geminiPreview = { prefix: "AQ.", suffix: "A9F2" };
+  const geminiPreview = { prefix: "AQ.", suffix: "A9F2", maskedLength: "test-gemini-".length };
   const openaiKey = "sk-proj-test-openai-X7B2";
   await alice.action(save, { provider: "gemini", apiKey: "AQ.test-gemini-A9F2" });
   await bob.action(save, { provider: "openai", apiKey: ` ${openaiKey} ` });
@@ -27,7 +27,9 @@ test("les clés directes appartiennent à un compte et à un fournisseur", async
     connected: true, gemini: true, keyPreviews: { gemini: geminiPreview },
   });
   expect(await bob.query(agent.keys.connection, {})).toEqual({
-    connected: false, openai: true, keyPreviews: { openai: { prefix: "sk-proj-", suffix: "X7B2" } },
+    connected: false,
+    openai: true,
+    keyPreviews: { openai: { prefix: "sk-proj-", suffix: "X7B2", maskedLength: "test-openai-".length } },
   });
   expect((await bob.query(agent.studio.get, { draftKey })).settings).toEqual(defaultOptionsByProvider.openai);
   const entry = await t.run((ctx) => ctx.db.query("agentProviderKeys")
@@ -38,7 +40,9 @@ test("les clés directes appartiennent à un compte et à un fournisseur", async
   expect(() => unseal("alice", entry.sealed, "openai")).toThrow();
 
   await bob.action(save, { provider: "openai", apiKey: "sk-proj-test-replacement-Q5K8" });
-  expect((await bob.query(agent.keys.connection, {})).keyPreviews).toEqual({ openai: { prefix: "sk-proj-", suffix: "Q5K8" } });
+  expect((await bob.query(agent.keys.connection, {})).keyPreviews).toEqual({
+    openai: { prefix: "sk-proj-", suffix: "Q5K8", maskedLength: "test-replacement-".length },
+  });
 
   await alice.mutation(agent.keys.disconnect, {});
   await bob.mutation(agent.keys.disconnectDirect, { provider: "gemini" });
@@ -62,18 +66,20 @@ test("l’aperçu d’une ancienne clé appartient à son propriétaire et suit 
   expect(await bob.query(agent.keys.connection, {})).toEqual({ connected: false });
 
   await alice.action(agent.providerKeys.ensurePreview, args);
-  const oldPreview = { prefix: "AIza", suffix: "L6D3" };
+  const oldPreview = { prefix: "AIza", suffix: "L6D3", maskedLength: "ancienne-cle-".length };
   expect(await readPreview()).toEqual(oldPreview);
   expect((await t.run((ctx) => ctx.db.get(id))).sealed).toBe(sealed);
 
+  const partialPreview = { prefix: "", suffix: "C1Z8" };
   await alice.mutation(internal.agent.keys.storeDirect, {
     ...args,
-    sealed: seal("alice", "AQ.nouvelle-cle-C1Z8", args.provider),
+    sealed: seal("alice", "valeur-fictive-C1Z8", args.provider),
+    preview: partialPreview,
   });
   await alice.mutation(internal.agent.keys.storeDirectPreview, { id, sealed, preview: oldPreview });
-  expect(await readPreview()).toBeUndefined();
+  expect(await readPreview()).toEqual(partialPreview);
   await alice.action(agent.providerKeys.ensurePreview, args);
-  expect(await readPreview()).toEqual({ prefix: "AQ.", suffix: "C1Z8" });
+  expect(await readPreview()).toEqual({ ...partialPreview, maskedLength: "valeur-fictive-".length });
 
   await alice.mutation(agent.keys.disconnectDirect, args);
   expect(await alice.query(agent.keys.connection, {})).toEqual({ connected: true });
