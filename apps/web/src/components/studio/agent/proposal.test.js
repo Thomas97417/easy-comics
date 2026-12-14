@@ -18,7 +18,7 @@ for (const [key, value] of Object.entries(previous)) {
   else process.env[key] = value;
 }
 
-for (const scenario of ["direct", "aperçu", "édition concurrente", "réouverture", "autre onglet"]) {
+for (const scenario of ["direct", "aperçu", "conversation", "édition concurrente", "application concurrente", "réouverture", "autre onglet"]) {
   test("proposition sur le canevas · " + scenario, async () => {
     const dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
     let channel;
@@ -42,7 +42,7 @@ for (const scenario of ["direct", "aperçu", "édition concurrente", "réouvertu
       requestId: "req",
       scope: { active: page.id, selection: [] },
       status: "ready",
-      settings: { direct: scenario !== "aperçu" },
+      settings: { direct: !["aperçu", "conversation", "application concurrente"].includes(scenario) },
       plan: JSON.stringify({
         message: "Titre",
         commands: [
@@ -56,15 +56,25 @@ for (const scenario of ["direct", "aperçu", "édition concurrente", "réouvertu
         ],
       }),
     };
-    const props = { canvas: document.body, visible: true, closePanel: () => {}, reviewing: () => {} };
+    let review;
+    const props = {
+      closePanel: () => {},
+      registerReview: (next) => {
+        review = next;
+        return () => { if (review === next) review = undefined; };
+      },
+    };
     try {
       const { result, rerender } = renderHook(
-        (active) => {
+        ({ active, visible }) => {
           const editor = useComicEditor({ initialDraft });
-          const proposal = useProposal({ ...props, editor }, active);
+          const proposal = useProposal({ ...props, editor, visible }, active);
           return { proposal, editor };
         },
-        { wrapper: ({ children }) => createElement(ConvexProvider, { client }, children) },
+        {
+          initialProps: { active: undefined, visible: scenario !== "conversation" },
+          wrapper: ({ children }) => createElement(ConvexProvider, { client }, children),
+        },
       );
       await act(async () => {});
       if (scenario !== "réouverture") result.current.proposal.origin.current = { requestId: "req", comic };
@@ -73,24 +83,40 @@ for (const scenario of ["direct", "aperçu", "édition concurrente", "réouvertu
         act(() =>
           channel.dispatchEvent(new dom.window.MessageEvent("message", { data: initialDraft.draftKey })),
         );
-      await act(async () => rerender(turn));
+      await act(async () => rerender({ active: turn, visible: scenario !== "conversation" }));
       if (scenario !== "direct") {
         expect(mutations).toHaveLength(0);
         expect(result.current.editor.layers.some((l) => l.kind === "text")).toBe(false);
-        if (scenario !== "aperçu") {
-          expect(result.current.proposal.overlay).toBeFalsy();
-          await act(async () => result.current.proposal.inspect());
-        }
-        const { apply, changed } = result.current.proposal.overlay.children.props;
-        expect(changed).toBe(scenario !== "aperçu");
+      }
+      if (scenario === "conversation") {
+        expect(review.visible).toBe(false);
+        await act(async () => result.current.proposal.apply());
+        expect(review).toBeUndefined();
+      } else if (scenario === "application concurrente") {
         act(() => {
-          apply();
+          result.current.editor.addPanel();
+          result.current.proposal.apply();
+        });
+        expect(mutations).toHaveLength(0);
+        expect(result.current.editor.layers.map(({ kind }) => kind)).toEqual(["panel"]);
+        expect(review.visible).toBe(true);
+        await act(async () => result.current.proposal.apply());
+      } else if (scenario !== "direct") {
+        expect(review).toMatchObject({ visible: true, changed: scenario !== "aperçu" });
+        const { apply, pages } = review;
+        act(() => result.current.proposal.togglePreview());
+        expect(review.visible).toBe(false);
+        act(() => result.current.proposal.togglePreview());
+        expect(review.visible).toBe(true);
+        expect(review.pages).toBe(pages);
+        act(() => {
+          result.current.proposal.apply();
           apply();
         });
       }
       expect(mutations).toEqual([{ id: "turn", applied: true }]);
       expect(result.current.editor.layers.at(-1).text).toBe("Paris");
-      if (scenario === "édition concurrente") expect(result.current.editor.layers[0].kind).toBe("panel");
+      if (scenario.endsWith("concurrente")) expect(result.current.editor.layers[0].kind).toBe("panel");
     } finally {
       cleanup();
       dom.window.close();

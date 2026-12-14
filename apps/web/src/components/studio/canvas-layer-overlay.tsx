@@ -8,6 +8,7 @@ import type { ImageAdjustment } from "./use-image-placement";
 
 type OverlayProps = {
   layers: Layer[];
+  protectedLayerIds: ReadonlySet<string>;
   selection: Layer[];
   selected: Layer[];
   primaryId?: string;
@@ -20,7 +21,7 @@ type OverlayProps = {
 };
 
 export function CanvasLayerOverlay({
-  layers,
+  layers, protectedLayerIds,
   selection,
   selected,
   primaryId,
@@ -40,21 +41,24 @@ export function CanvasLayerOverlay({
         {layers.filter((layer) => !layer.hidden).map((layer) => {
           const adjustment = imageAdjustment?.layer.id === layer.id ? imageAdjustment : undefined;
           const inSelection = selectedIds.has(layer.id);
-          const movable = !layer.locked && (!inSelection || canMoveSelection);
+          const protectedByProposal = protectedLayerIds.has(layer.id);
+          const movable = !protectedByProposal && !layer.locked && (!inSelection || canMoveSelection);
           return (
             <div
               key={layer.id}
               data-layer-id={layer.id}
-              data-frame-id={layer.kind === "panel" && !layer.locked ? layer.id : undefined}
+              data-frame-id={layer.kind === "panel" && !layer.locked && !protectedByProposal ? layer.id : undefined}
               className={cn(
                 "absolute touch-none",
                 movable && "cursor-move",
+                protectedByProposal && "cursor-not-allowed",
                 adjustment && "z-10",
               )}
               style={layerPosition(layer, scale)}
               onPointerDown={(event) => {
                 if (event.button !== 0 || !event.isPrimary) return;
                 event.stopPropagation();
+                if (protectedByProposal) return;
                 if (event.shiftKey) {
                   onSelect(layer.id, true);
                   return;
@@ -67,7 +71,7 @@ export function CanvasLayerOverlay({
                 }
               }}
               onDoubleClick={() => {
-                if (layer.locked || selection.length > 1) return;
+                if (protectedByProposal || layer.locked || selection.length > 1) return;
                 if (layer.kind === "panel") onImport(layer.id);
                 if (layer.kind === "image") onEditImage(layer.id);
               }}

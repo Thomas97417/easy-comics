@@ -10,6 +10,7 @@ import {
 } from "@/lib/comic/storage";
 
 type Draft = Pick<LocalComicDraft, "comic" | "draftKey">;
+type HistoryGuard = (current: Draft, next: Draft) => boolean;
 type History = { current: Draft; past: Draft[]; future: Draft[] };
 type CloudSaves = Record<string, { reference: CloudRevision; comic?: Comic }>;
 
@@ -18,8 +19,7 @@ export type ComicProjectOptions = { storageKey?: string; initialDraft?: LocalCom
 type Action =
   | { type: "change"; update: (comic: Comic) => Comic }
   | { type: "replace" | "restore"; draft: Draft }
-  | { type: "undo" }
-  | { type: "redo" };
+  | { type: "undo" | "redo"; allow?: HistoryGuard };
 
 function addToHistory({ current, past }: History, draft: Draft): History {
   return { current: draft, past: [...past.slice(-49), current], future: [] };
@@ -36,12 +36,12 @@ function updateHistory(history: History, action: Action): History {
       return addToHistory(history, action.draft);
     case "undo": {
       const previous = past.at(-1);
-      if (!previous) return history;
+      if (!previous || action.allow?.(current, previous) === false) return history;
       return { current: previous, past: past.slice(0, -1), future: [current, ...future] };
     }
     case "redo": {
       const [next, ...remaining] = future;
-      if (!next) return history;
+      if (!next || action.allow?.(current, next) === false) return history;
       return { current: next, past: [...past, current], future: remaining };
     }
     case "restore":
@@ -132,9 +132,13 @@ export function useComicProject({ storageKey = currentDraftKey, initialDraft }: 
     change: (update: (comic: Comic) => Comic) => dispatch({ type: "change", update }),
     replace: (replacement: Comic) =>
       dispatch({ type: "replace", draft: { comic: replacement, draftKey: crypto.randomUUID() } }),
-    undo: () => dispatch({ type: "undo" }),
-    redo: () => dispatch({ type: "redo" }),
-    canUndo: history.past.length > 0,
-    canRedo: history.future.length > 0,
+    undo: (allow?: HistoryGuard) => dispatch({ type: "undo", allow }),
+    redo: (allow?: HistoryGuard) => dispatch({ type: "redo", allow }),
+    previousDraft: history.past.at(-1),
+    nextDraft: history.future[0],
+    hasSnapshot: (snapshot: Comic) => comic === snapshot ||
+      history.past.some(({ comic }) => comic === snapshot) || history.future.some(({ comic }) => comic === snapshot),
   } as const;
 }
+
+export type ComicProject = ReturnType<typeof useComicProject>;

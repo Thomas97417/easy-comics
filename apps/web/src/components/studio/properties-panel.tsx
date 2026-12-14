@@ -6,7 +6,7 @@ import type { LayerUpdate } from "@/lib/comic/model";
 import { AppearanceFields } from "./appearance-fields";
 import { BubbleFields } from "./bubbles/bubble-fields";
 import { BubblePresetGallery } from "./bubbles/bubble-preset-gallery";
-import { TextField } from "./inspector-fields";
+import { TextField, type TextFieldDraft } from "./inspector-fields";
 import { LayerLockButton } from "./layer-lock-button";
 import { LayerThumbnail } from "./layer-thumbnail";
 import { PageProperties } from "./page-properties";
@@ -17,6 +17,7 @@ type Props = {
   editor: ComicEditor;
   keepAspect: boolean;
   adjustingImage: boolean;
+  textDraft?: TextFieldDraft;
   onToggleAspect: () => void;
   onEditImage: (id: string | null) => void;
   onImport: (id: string) => void;
@@ -26,6 +27,7 @@ export function PropertiesPanel({
   editor,
   keepAspect,
   adjustingImage,
+  textDraft,
   onToggleAspect,
   onEditImage,
   onImport,
@@ -93,7 +95,7 @@ export function PropertiesPanel({
           </div>
           {layer.kind === "bubble" && <BubblePresetGallery layer={layer} onChange={onChange} />}
           {(layer.kind === "text" || layer.kind === "bubble") && (
-            <TextAppearance layer={layer} onChange={onChange} />
+            <TextAppearance layer={layer} draft={textDraft} onChange={onChange} />
           )}
           {layer.kind === "bubble" && <BubbleFields layer={layer} onChange={onChange} />}
           <TransformFields

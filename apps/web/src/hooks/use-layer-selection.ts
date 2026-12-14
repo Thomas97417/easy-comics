@@ -9,14 +9,14 @@ function selectionFor(pageId: string, id: string | null): Selection {
   return { pageId, ids: id ? [id] : [] };
 }
 
-export function useLayerSelection(page: ComicPage, layers: Layer[]) {
+export function useLayerSelection(page: ComicPage, layers: Layer[], protectedIds: ReadonlySet<string>) {
   const [selection, setSelection] = useState(() =>
     selectionFor(sampleComic.pages[0].id, sampleLayerId),
   );
   const active = selection.pageId === page.id ? selection : null;
   const selectedEntries = useMemo(
-    () => selectedLayerEntries(page.layers, new Set(active?.ids)),
-    [page.layers, active],
+    () => selectedLayerEntries(page.layers, new Set(active?.ids.filter((id) => !protectedIds.has(id)))),
+    [page.layers, active, protectedIds],
   );
   const selectedEntryIds = useMemo(
     () => new Set(layerLocations(selectedEntries).map(({ entry }) => entry.id)),
@@ -29,14 +29,16 @@ export function useLayerSelection(page: ComicPage, layers: Layer[]) {
   const single = selectedEntries.length === 1 ? selectedEntries[0] : undefined;
 
   function selectLayer(id: string | null, pageId = page.id) {
+    if (id && pageId === page.id && protectedIds.has(id)) return;
     setSelection(selectionFor(pageId, id));
   }
 
   function selectEntries(ids: string[]) {
-    setSelection({ pageId: page.id, ids });
+    setSelection({ pageId: page.id, ids: ids.filter((id) => !protectedIds.has(id)) });
   }
 
   function selectEntry(id: string, toggle: boolean) {
+    if (protectedIds.has(id)) return;
     if (!toggle) {
       selectEntries([id]);
       return;
@@ -44,7 +46,7 @@ export function useLayerSelection(page: ComicPage, layers: Layer[]) {
     const location = layerLocation(page.layers, id);
     if (!location) return;
     setSelection((previous) => {
-      const current = previous.pageId === page.id ? previous.ids : [];
+      const current = previous.pageId === page.id ? previous.ids.filter((id) => !protectedIds.has(id)) : [];
       const roots = selectedLayerEntries(page.layers, new Set(current));
       const ids = new Set(layerLocations(roots).map(({ entry }) => entry.id));
       if (ids.has(id)) {

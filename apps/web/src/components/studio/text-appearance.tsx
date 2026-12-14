@@ -10,7 +10,7 @@ import { comicFonts, textFont } from "@/lib/comic/fonts";
 import type { ComicFont } from "@/lib/comic/fonts";
 import type { LayerUpdate, TextLayer } from "@/lib/comic/model";
 import { shouldFitText } from "@/lib/comic/paint-text";
-import { ChoiceField, ColorField, NumberField, TextField } from "./inspector-fields";
+import { ChoiceField, ColorField, NumberField, TextField, type TextFieldDraft } from "./inspector-fields";
 import { IconButton } from "./studio-controls";
 import { TextStrokeFields } from "./text-stroke-fields";
 
@@ -32,9 +32,9 @@ const verticalAlignments = [
   { value: "bottom", label: "Texte en bas", Icon: AlignEndHorizontal },
 ] as const;
 
-type Props = { layer: TextLayer; onChange: (patch: LayerUpdate) => void };
+type Props = { layer: TextLayer; draft?: TextFieldDraft; onChange: (patch: LayerUpdate) => void };
 
-export function TextAppearance({ layer, onChange }: Props) {
+export function TextAppearance({ layer, draft, onChange }: Props) {
   const verticalAlign = layer.verticalAlign ?? "center";
   return (
     <section className="space-y-2.5 border-b px-4 py-4">
@@ -42,6 +42,7 @@ export function TextAppearance({ layer, onChange }: Props) {
       <TextField
         label="Contenu du texte"
         value={layer.text}
+        draft={draft}
         editable={!layer.locked}
         multiline
         onCommit={(text) => onChange({ text })}

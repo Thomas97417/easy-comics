@@ -9,6 +9,8 @@ import {
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { Layer, LayerGroup } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
+import type { LayerChange } from "./agent/proposal-layers";
+import { LayerLabel } from "./layer-label";
 import { LayerThumbnail } from "./layer-thumbnail";
 import { SortableRow } from "./sortable-list";
 import { IconButton, MoveMenuItems, StudioMenu } from "./studio-controls";
@@ -20,6 +22,8 @@ export function LayerRow({
   count,
   ancestors,
   indent,
+  readOnly,
+  change,
   onSelect,
 }: {
   item: Layer;
@@ -28,10 +32,12 @@ export function LayerRow({
   count: number;
   ancestors: LayerGroup[];
   indent: number;
+  readOnly: boolean;
+  change?: LayerChange;
   onSelect: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const current = editor.selectedEntryIds.has(item.id);
-  const locked = item.locked || ancestors.some((group) => group.locked);
+  const current = !readOnly && editor.selectedEntryIds.has(item.id);
+  const locked = readOnly || item.locked || ancestors.some((group) => group.locked);
   const EyeIcon = item.hidden ? EyeOff : Eye;
   return (
     <SortableRow
@@ -41,23 +47,23 @@ export function LayerRow({
       indent={indent}
       className={cn(
         "group gap-px rounded-lg pr-0.5 hover:bg-muted/80",
+        change && "bg-brand/5 ring-1 ring-brand/40 ring-inset",
         current && "bg-accent hover:bg-accent",
       )}
     >
       <button
         type="button"
         aria-pressed={current}
+        disabled={readOnly}
         onClick={onSelect}
         className={cn(
-          "flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg pl-1 text-left text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring",
+          "flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg pl-1 text-left text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none",
           current && "text-primary",
           item.hidden && "opacity-55",
         )}
       >
         <LayerThumbnail layer={item} className="size-5" />
-        <span className="min-w-0 flex-1 truncate" title={item.name}>
-          {item.name}
-        </span>
+        <LayerLabel name={item.name} change={change} />
       </button>
       <IconButton
         label={item.hidden ? `Afficher ${item.name}` : `Masquer ${item.name}`}
@@ -68,7 +74,7 @@ export function LayerRow({
       >
         <EyeIcon />
       </IconButton>
-      <DropdownMenu>
+      <DropdownMenu key={readOnly ? "preview" : "edit"} disabled={readOnly}>
         <DropdownMenuTrigger
           render={
             <IconButton label={`Actions · ${item.name}`} className="size-5">

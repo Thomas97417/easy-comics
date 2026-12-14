@@ -14,6 +14,7 @@ export type LocalComicDraft = {
 };
 
 const storeName = "drafts";
+const draftIndex = "by_draft_key";
 export const currentDraftKey = "current";
 let connection: Promise<IDBDatabase> | undefined;
 
@@ -24,8 +25,13 @@ export function draftStorageKey(draftKey: string) {
 function database() {
   connection ??= new Promise<IDBDatabase>((resolve, reject) => {
     // Garder le nom d’origine pour retrouver les brouillons créés avant le passage à Trame.
-    const request = indexedDB.open("easy-comics", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(storeName);
+    const request = indexedDB.open("easy-comics", 2);
+    request.onupgradeneeded = (event) => {
+      const store = event.oldVersion === 0
+        ? request.result.createObjectStore(storeName)
+        : request.transaction!.objectStore(storeName);
+      store.createIndex(draftIndex, "draftKey");
+    };
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;
@@ -62,6 +68,22 @@ export async function readDraft(key: string) {
   const stored = await readEntry<LocalComicDraft | Comic>(key);
   if (!stored) return;
   return "comic" in stored ? stored : { comic: stored, draftKey: crypto.randomUUID() };
+}
+
+export async function findLocalDraft(draftKey: string) {
+  const db = await database();
+  const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
+    const request = db.transaction(storeName).objectStore(storeName).index(draftIndex).getAllKeys(draftKey);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+  });
+  const exact = draftStorageKey(draftKey);
+  const storageKey = keys.includes(exact) ? exact : keys.find((key): key is string =>
+    typeof key === "string" && (key === currentDraftKey || key.startsWith("draft:")),
+  );
+  if (!storageKey) return;
+  const draft = await readDraft(storageKey);
+  if (draft?.draftKey === draftKey) return { storageKey, draft };
 }
 
 // A single channel per tab receives only writes originating in other tabs.

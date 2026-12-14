@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton, StudioMenu } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
+import type { ConversationKey } from "./types";
 
 function ModelChoices<T extends string>({
   label,
@@ -48,6 +49,7 @@ function ModelChoices<T extends string>({
 
 export function Options({
   draftKey,
+  conversationKey,
   settings,
   toggleReferences,
   referencesId,
@@ -57,6 +59,7 @@ export function Options({
   disabled,
 }: {
   draftKey: string;
+  conversationKey: ConversationKey;
   settings: AgentOptions;
   toggleReferences: () => void;
   referencesId: string;
@@ -66,14 +69,14 @@ export function Options({
   disabled: boolean;
 }) {
   const configure = useMutation(api.agent.studio.configure).withOptimisticUpdate((store, args) => {
-    const query = { draftKey: args.draftKey };
+    const query = { draftKey: args.draftKey, conversationKey: args.conversationKey };
     const studio = store.getQuery(api.agent.studio.get, query);
     if (studio) store.setQuery(api.agent.studio.get, query, { ...studio, settings: optionsSchema.parse(args.settings) });
   });
   const { direct } = settings;
 
   function change(patch: Partial<AgentOptions>) {
-    void configure({ draftKey, settings: { ...settings, ...patch } }).catch(() =>
+    void configure({ draftKey, conversationKey, settings: { ...settings, ...patch } }).catch(() =>
       toast.error("Réglages indisponibles."),
     );
   }

@@ -167,12 +167,15 @@ export function ChoiceField<T extends string>({
   );
 }
 
+export type TextFieldDraft = { value: string | null; onChange: (value: string | null) => void };
+
 export function TextField({
   label,
   value,
   editable = true,
   multiline,
   className,
+  draft: controlledDraft,
   onCommit,
 }: {
   label: string;
@@ -180,9 +183,12 @@ export function TextField({
   editable?: boolean;
   multiline?: boolean;
   className?: string;
+  draft?: TextFieldDraft;
   onCommit: (value: string) => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
+  const [localDraft, setLocalDraft] = useState<string | null>(null);
+  const draft = controlledDraft ? controlledDraft.value : localDraft;
+  const setDraft = controlledDraft?.onChange ?? setLocalDraft;
   const attributes = {
     "aria-label": label,
     disabled: !editable,

@@ -25,6 +25,7 @@ type ListProps = {
   items: { id: string; name: string }[];
   onMove: (id: string, targetId: string) => void;
   className: string;
+  disabled?: boolean;
   children: ReactNode;
 };
 
@@ -42,7 +43,7 @@ export function useListSensors(coordinateGetter: KeyboardCoordinateGetter) {
   );
 }
 
-export function SortableList({ labelledBy, items, onMove, className, children }: ListProps) {
+export function SortableList({ labelledBy, items, onMove, className, disabled, children }: ListProps) {
   const list = useRef<HTMLUListElement>(null);
   const keyboardCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
     if (event.code !== "ArrowUp" && event.code !== "ArrowDown") return;
@@ -99,6 +100,7 @@ export function SortableList({ labelledBy, items, onMove, className, children }:
       accessibility={{ announcements, screenReaderInstructions }}
       onDragEnd={({ active, over }) => {
         if (
+          !disabled &&
           typeof active.id === "string" &&
           typeof over?.id === "string" &&
           active.id !== over.id
@@ -110,7 +112,7 @@ export function SortableList({ labelledBy, items, onMove, className, children }:
       <SortableContext
         items={items}
         strategy={verticalListSortingStrategy}
-        disabled={items.length < 2}
+        disabled={disabled || items.length < 2}
       >
         <ul ref={list} aria-labelledby={labelledBy} className={className}>
           {children}

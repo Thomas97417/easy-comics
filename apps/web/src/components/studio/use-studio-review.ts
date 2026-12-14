@@ -1,0 +1,91 @@
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { useComicDraftEditor } from "@/hooks/use-comic-editor";
+import type { ComicProject } from "@/hooks/use-comic-project";
+import { listPendingPages, pendingProposals } from "./agent/pending-pages";
+import { proposalEditProtection, proposalLayerChanges } from "./agent/proposal-layers";
+import type { PendingPages, PendingProposal, ProposalReview, RegisterReview, Turn } from "./agent/types";
+import type { useAgentConversations } from "./agent/use-agent-conversations";
+
+type AgentConversations = Pick<ReturnType<typeof useAgentConversations>, "conversations" | "openConversation" | "selected">;
+
+export function useStudioReview(project: ComicProject, agent?: AgentConversations) {
+  const { comic, draftKey } = project;
+  const [registered, setRegistered] = useState<{ draftKey: string; review: ProposalReview }>();
+  const [selection, setSelection] = useState<{ reviewId: Turn["_id"]; pageId?: string; anchorPageId?: string }>();
+  const [opening, setOpening] = useState<Turn["_id"]>();
+  const register = useCallback<RegisterReview>((review) => {
+    const entry = { draftKey, review };
+    setRegistered(entry);
+    return () => setRegistered((current) => current === entry ? undefined : current);
+  }, [draftKey]);
+
+  const review = registered?.draftKey === draftKey ? registered.review : undefined;
+  const showing = review?.visible ? review : undefined;
+  const conversations = agent?.conversations;
+  const pending = useMemo(() => pendingProposals(conversations), [conversations]);
+  const protection = useMemo(() => proposalEditProtection(pending, review), [pending, review]);
+  const editor = useComicDraftEditor(project, protection);
+  const { modified, added } = useMemo(() => listPendingPages(pending, review), [pending, review]);
+  const pendingPages: PendingPages = { modified, added: [...added.values()].map(({ page }) => page) };
+  const requested = pending.find(({ id, conversationKey }) => id === opening && conversationKey === agent?.selected);
+  const choice = selection?.reviewId === showing?.id ? selection : undefined;
+  const requestedPageId = choice?.anchorPageId === editor.page.id ? choice.pageId : undefined;
+  const selectedId = requestedPageId ? showing?.pageIds.get(requestedPageId) ?? requestedPageId : editor.page.id;
+  const pages = comic.pages;
+  const page = showing
+    ? showing.pages.find(({ id }) => id === selectedId) ?? (choice ? editor.page : showing.pages[0]) ?? editor.page
+    : editor.page;
+  const realPage = pages.some(({ id }) => id === page.id);
+  const layerChanges = useMemo(
+    () => proposalLayerChanges(page, comic, review, pending),
+    [page, comic, review, pending],
+  );
+
+  // Keep the corresponding original selected for comparison as soon as the preview is hidden.
+  useLayoutEffect(() => {
+    if (!showing || !realPage) return;
+    if (!choice) setSelection({ reviewId: showing.id });
+    if (page.id !== editor.page.id) editor.selectPage(page.id);
+  }, [showing, realPage, choice, page.id, editor.page.id, editor.selectPage]);
+
+  useLayoutEffect(() => {
+    if (!opening) return;
+    if (!requested) setOpening(undefined);
+    else if (review?.id === opening) {
+      setOpening(undefined);
+      if (!review.visible) review.show();
+    }
+  }, [opening, requested, review]);
+
+  function openPending(proposal: PendingProposal) {
+    setOpening(proposal.id);
+    agent?.openConversation(proposal.conversationKey);
+  }
+
+  function selectPage(id: string) {
+    if (pages.some((page) => page.id === id)) {
+      editor.selectPage(id);
+      setSelection(showing && { reviewId: showing.id });
+    } else if (review?.pages.some((page) => page.id === id)) {
+      setSelection({ reviewId: review.id, pageId: id, anchorPageId: editor.page.id });
+      if (!showing) review.show();
+    } else {
+      const entry = added.get(id);
+      if (entry) {
+        setSelection({ reviewId: entry.proposal.id, pageId: entry.planPageId, anchorPageId: editor.page.id });
+        openPending(entry.proposal);
+      }
+    }
+  }
+
+  const selectedProposal = pending.find(({ conversationKey }) => conversationKey === agent?.selected);
+  const pageProposals = pending.filter(({ pageIds }) => pageIds.includes(editor.page.id));
+  const target = pageProposals.find((proposal) => proposal === selectedProposal) ??
+    pageProposals[0] ?? (review ? undefined : selectedProposal ?? pending[0]);
+  const showReview = target && target.id !== review?.id ? () => {
+    setSelection(undefined);
+    openPending(target);
+  } : review?.show;
+
+  return { editor, review, showing, page, pendingPages, layerChanges, showReview, selectPage, register, readOnly: !realPage };
+}

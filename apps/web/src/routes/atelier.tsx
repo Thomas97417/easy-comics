@@ -1,21 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { AgentProjectStudio } from "@/components/studio/agent-project-studio";
 import { ComicStudio } from "@/components/studio/comic-studio";
 import { SavedComicStudio } from "@/components/studio/saved-comic-studio";
+import { mainConversation } from "@/lib/comic/agent/notifications";
 import { newPage } from "@/lib/comic/model";
 import { sampleComic } from "@/lib/comic/sample";
 import { draftStorageKey } from "@/lib/comic/storage";
+
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export const Route = createFileRoute("/atelier")({
   validateSearch: (search: Record<string, unknown>): {
     projet?: string;
     brouillon?: string;
     exemple?: boolean;
+    conversation?: string;
   } => ({
     projet: typeof search.projet === "string" && search.projet.length <= 64 ? search.projet : undefined,
-    brouillon: typeof search.brouillon === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(search.brouillon)
-      ? search.brouillon : undefined,
+    brouillon: typeof search.brouillon === "string" && uuid.test(search.brouillon) ? search.brouillon : undefined,
     exemple: search.exemple === true ? true : undefined,
+    conversation: typeof search.conversation === "string" &&
+      (search.conversation === mainConversation || uuid.test(search.conversation)) ? search.conversation : undefined,
   }),
   head: () => ({
     meta: [
@@ -31,8 +37,12 @@ export const Route = createFileRoute("/atelier")({
 });
 
 function Atelier() {
-  const { projet, brouillon, exemple } = Route.useSearch();
-  if (projet) return <SavedComicStudio key={projet} projectId={projet} />;
+  const { projet, brouillon, exemple, conversation } = Route.useSearch();
+  const selected = conversation === mainConversation ? null : conversation;
+  if (projet) return <SavedComicStudio key={projet} projectId={projet} conversation={selected} />;
+  if (brouillon && selected !== undefined) {
+    return <AgentProjectStudio key={brouillon} draftKey={brouillon} conversation={selected} />;
+  }
   if (brouillon) return <NewDraft key={brouillon} draftKey={brouillon} example={exemple} />;
   return <ComicStudio />;
 }

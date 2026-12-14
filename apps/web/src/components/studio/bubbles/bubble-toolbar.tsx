@@ -5,13 +5,13 @@ import type { BubblePresetId } from "@/lib/comic/bubbles/presets";
 import { IconButton, StudioMenu } from "../studio-controls";
 import { BubblePreview } from "./bubble-preview";
 
-export function BubbleToolbar({ onAdd }: { onAdd: (preset?: BubblePresetId) => void }) {
+export function BubbleToolbar({ onAdd, disabled }: { onAdd: (preset?: BubblePresetId) => void; disabled?: boolean }) {
   return (
     <div className="flex shrink-0 items-center">
-      <IconButton label="Ajouter une bulle" className="size-7 sm:size-8" onClick={() => onAdd()}>
+      <IconButton label="Ajouter une bulle" className="size-7 sm:size-8" disabled={disabled} onClick={() => onAdd()}>
         <MessageSquare />
       </IconButton>
-      <DropdownMenu>
+      <DropdownMenu disabled={disabled}>
         <DropdownMenuTrigger
           render={
             <IconButton label="Choisir un modèle de bulle" className="h-7 w-5 sm:h-8">

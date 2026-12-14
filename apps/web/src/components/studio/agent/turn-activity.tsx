@@ -1,8 +1,9 @@
 import { useMutation } from "convex/react";
-import { CircleAlert, Eye, LoaderCircle, RotateCw } from "lucide-react";
+import { Check, CircleAlert, Eye, EyeOff, LoaderCircle, RotateCw } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 import type { Turn } from "./types";
+import { useFinishTurn } from "./use-finish-turn";
 import type { useProposal } from "./use-proposal";
 
 type Props = {
@@ -11,17 +12,19 @@ type Props = {
   busy: boolean;
   connected: boolean;
   run: (action: () => Promise<unknown>) => void;
-  proposal: Pick<ReturnType<typeof useProposal>, "loading" | "failure" | "inspect">;
+  proposal: Pick<ReturnType<typeof useProposal>, "loading" | "failure" | "showing" | "togglePreview" | "apply">;
 };
 
 export function TurnActivity({ turn, imageCount, busy, connected, run, proposal }: Props) {
   const resume = useMutation(api.agent.turns.resume);
-  const finish = useMutation(api.agent.turns.finish);
+  const finish = useFinishTurn();
   const working = turn.status === "planning" || turn.status === "drawing";
   const failed = turn.status === "failed";
   const ready = turn.status === "ready";
   const done = turn.outputs.length;
   const error = ready ? proposal.failure : failed ? turn.error : undefined;
+  const PreviewIcon = proposal.loading ? LoaderCircle : proposal.showing ? EyeOff : Eye;
+  if (ready && !proposal.apply) return null;
 
   return (
     <div className="space-y-2.5">
@@ -78,20 +81,25 @@ export function TurnActivity({ turn, imageCount, busy, connected, run, proposal 
         </div>
       )}
       {ready && (
-        <Button
-          variant="secondary"
-          className="w-full justify-start rounded-md px-3 font-semibold"
-          aria-busy={proposal.loading}
-          disabled={busy || proposal.loading}
-          onClick={proposal.inspect}
-        >
-          {proposal.loading ? (
-            <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
-          ) : (
-            <Eye aria-hidden="true" />
-          )}
-          {proposal.loading ? "Chargement de l’aperçu…" : "Voir sur le canevas"}
-        </Button>
+        <div className="flex flex-wrap gap-2" aria-busy={proposal.loading}>
+          <Button
+            variant="brand"
+            className="rounded-md px-3 font-semibold"
+            disabled={busy || proposal.loading}
+            onClick={() => proposal.apply?.()}
+          >
+            <Check aria-hidden="true" /> Appliquer
+          </Button>
+          <Button
+            variant="secondary"
+            className="h-[calc(--spacing(8)+3px)] rounded-md px-3 font-semibold"
+            disabled={busy || proposal.loading}
+            onClick={proposal.togglePreview}
+          >
+            <PreviewIcon aria-hidden="true" className={proposal.loading ? "motion-safe:animate-spin" : undefined} />
+            {proposal.loading ? "Chargement…" : proposal.showing ? "Masquer les modifications" : "Voir sur le canevas"}
+          </Button>
+        </div>
       )}
       {failed && (
         <Button
@@ -108,7 +116,7 @@ export function TurnActivity({ turn, imageCount, busy, connected, run, proposal 
         className="-ml-2 cursor-pointer rounded-md px-2 text-muted-foreground"
         variant="ghost"
         size="sm"
-        disabled={busy}
+        disabled={busy || proposal.loading}
         onClick={() => run(() => finish({ id: turn._id, applied: false }))}
       >
         {working ? "Arrêter après cet appel" : "Écarter la proposition"}

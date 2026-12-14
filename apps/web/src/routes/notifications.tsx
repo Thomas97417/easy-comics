@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { ComicEmpty, ComicLoading, ComicLoadMore, ComicPageIntro, comicButton, comicWidth } from "@/components/comics/comic-layout";
 import { NotificationSummary } from "@/components/comics/notification-summary";
 import { useMarkNotificationRead } from "@/hooks/use-mark-notification-read";
+import { notificationLink } from "@/lib/comic/notifications";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/notifications")({
@@ -32,7 +33,7 @@ function NotificationsPage() {
             {results.map((item) => (
               <li key={item._id} className={cn("flex items-center gap-2 pr-2 sm:gap-4 sm:pr-4", !item.read && "bg-accent/50")}>
                 <Link
-                  to="/publications/$publicationId" params={{ publicationId: item.publicationId }}
+                  {...notificationLink(item)}
                   onClick={() => { if (!item.read) markAsRead(item._id); }}
                   className="flex min-w-0 flex-1 items-start gap-3 p-3.5 focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
                 >
@@ -50,7 +51,7 @@ function NotificationsPage() {
         ) : (
           <ComicEmpty
             icon={Bell} title="Aucune notification"
-            detail="Les nouveautés des créateurs que vous suivez et les chapitres des séries que vous aimez arriveront ici."
+            detail="Retrouvez ici les validations de l’atelier et les nouveautés des créateurs et des séries que vous suivez."
             action={<Link to="/decouvrir" className={cn(buttonVariants(), comicButton)}>Découvrir les BD</Link>}
           />
         )}

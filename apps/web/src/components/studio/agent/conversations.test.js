@@ -1,0 +1,236 @@
+import { expect, spyOn, test } from "bun:test";
+import { ConvexProviderWithAuth } from "convex/react";
+import { getFunctionName } from "convex/server";
+import { Link, RouterContextProvider, createMemoryHistory, createRootRoute, createRoute, createRouter, useLocation } from "@tanstack/react-router";
+import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
+import { JSDOM } from "jsdom";
+import { createElement, useState } from "react";
+import { toast } from "sonner";
+import { mainConversation } from "@/lib/comic/agent/notifications";
+import { newPage } from "@/lib/comic/model";
+import { notificationLink } from "@/lib/comic/notifications";
+import { AgentNotifications } from "./agent-notifications";
+import { useAgentConversations } from "./use-agent-conversations";
+
+function mockConversations(draftKey) {
+  const listeners = new Set();
+  const turns = new Map();
+  const read = [];
+  let summaries = [{ title: "Conversation 1", working: false }];
+  function update(conversationKey, update) {
+    summaries = summaries.map((summary) => summary.conversationKey === conversationKey ? { ...summary, ...update } : summary);
+  }
+  const publish = () => listeners.forEach((listen) => listen());
+  const client = {
+    setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
+    clearAuth: () => {},
+    watchQuery: (query, { conversationKey }) => ({
+      localQueryResult: () => {
+        const turn = turns.get(conversationKey);
+        switch (getFunctionName(query)) {
+          case "auth:getCurrentUser": return { _id: "creator" };
+          case "agent/keys:connection": return { connected: true };
+          case "agent/studio:conversations": return summaries;
+          case "agent/studio:recentCompletions": return {
+            ownerId: "creator",
+            items: summaries.flatMap(({ conversationKey, title, completion }) => completion ? [{
+              ...completion, draftKey, conversationKey, title,
+            }] : []),
+          };
+          case "agent/studio:get": return { settings: defaultOptions, cards: [], active: turn?.status === "planning" ? turn._id : undefined };
+          case "agent/studio:messages": return { page: turn ? [turn] : [], isDone: true, continueCursor: "" };
+        }
+      },
+      onUpdate: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    }),
+    mutation: async (mutation, { conversationKey, requestId, text, completionId }) => {
+      switch (getFunctionName(mutation)) {
+        case "agent/studio:createConversation":
+          summaries = [...summaries, { conversationKey, title: "Conversation 2", working: false }];
+          break;
+        case "agent/turns:send":
+          turns.set(conversationKey, {
+            _id: requestId, requestId, text, status: "planning", settings: defaultOptions,
+            attachments: [], outputs: [], spent: 0, costKnown: true,
+          });
+          update(conversationKey, { title: text, working: true });
+          break;
+        case "agent/studio:markCompletionRead": {
+          const { completion } = summaries.find((summary) => summary.conversationKey === conversationKey);
+          expect(completion.id).toBe(completionId);
+          read.push(conversationKey);
+          update(conversationKey, { completion: { ...completion, unread: false } });
+          break;
+        }
+      }
+      publish();
+    },
+  };
+  return {
+    client,
+    read,
+    keys: () => summaries.map(({ conversationKey }) => conversationKey),
+    finish(conversationKey, message) {
+      const turn = turns.get(conversationKey);
+      turns.set(conversationKey, { ...turn, status: "answered", plan: JSON.stringify({ message, commands: [] }) });
+      update(conversationKey, { working: false, completion: { id: turn._id, status: "answered", unread: true } });
+      publish();
+    },
+  };
+}
+
+test("l’atelier garde les conversations actives et signale les réponses reçues hors du fil", async () => {
+  const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
+  const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, env);
+  const { StudioSidebar } = await import("./sidebar");
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "http://localhost:3001/atelier", pretendToBeVisual: true,
+  });
+  // React DOM is imported before JSDOM and uses its change-event fallback.
+  dom.window.HTMLElement.prototype.attachEvent = () => {};
+  dom.window.HTMLElement.prototype.detachEvent = () => {};
+  const globals = {
+    window: dom.window, document: dom.window.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement,
+    Node: dom.window.Node, getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+  };
+  const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, globals);
+  const notifications = spyOn(toast, "info").mockImplementation(() => "toast");
+  const draftKey = crypto.randomUUID();
+  const agent = mockConversations(draftKey);
+  const page = newPage("Page 1");
+  const editor = {
+    ready: true, draftKey, selectedEntries: [], selectedEntryIds: new Set(), selectedLayers: [],
+    isPageProtected: () => false,
+    page, comic: { title: "Test", pages: [page] },
+  };
+  const root = createRootRoute();
+  const routeTree = root.addChildren(["/atelier", "/decouvrir"].map((path) => createRoute({
+    path,
+    getParentRoute: () => root,
+  })));
+  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ["/atelier"] }) });
+  const auth = { isAuthenticated: true, isLoading: false, fetchAccessToken: async () => "test" };
+
+  function Sidebar({ conversation }) {
+    const [agent, onMode] = useState(conversation !== undefined);
+    const [open, setOpen] = useState(true);
+    const agentConversations = useAgentConversations({
+      draftKey, ready: true, agent, open, focus: conversation,
+      onOpen: () => {
+        onMode(true);
+        setOpen(true);
+      },
+    });
+    return createElement(StudioSidebar, {
+      editor, agent, onMode, open, agentConversations, onClose: () => setOpen(false),
+    });
+  }
+
+  function CurrentPage() {
+    const { pathname, search } = useLocation();
+    if (pathname === "/decouvrir") {
+      const link = notificationLink({ kind: "agent", draftKey });
+      return createElement("section", null,
+        createElement("h1", null, "Découvrir"),
+        createElement(Link, link, "Découpage à valider"),
+      );
+    }
+    const conversation = search.conversation === mainConversation ? null : search.conversation;
+    return createElement(Sidebar, { conversation });
+  }
+
+  try {
+    await router.load();
+    const ui = render(createElement(RouterContextProvider, { router },
+      createElement(ConvexProviderWithAuth, { client: agent.client, useAuth: () => auth },
+        createElement(AgentNotifications, null, createElement(CurrentPage)),
+      ),
+    ));
+    const field = () => ui.getByRole("textbox", { name: "Message à l’agent" });
+    function typeMessage(text) {
+      const input = field();
+      fireEvent.focusIn(input);
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.keyUp(input, { key: "End" });
+    }
+    async function send(text) {
+      typeMessage(text);
+      expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(false);
+      await act(async () => fireEvent.submit(ui.getByRole("form", { name: "Écrire à l’agent" })));
+    }
+
+    fireEvent.click(ui.getByRole("button", { name: "Agents IA" }));
+    await ui.findByRole("textbox", { name: "Message à l’agent" });
+    await send("Préparer le décor");
+    typeMessage("Brouillon du décor");
+    expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(true);
+
+    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Nouvelle conversation" })));
+    expect(field().value).toBe("");
+    await send("Écrire le dialogue");
+    expect(within(ui.getByRole("article", { name: "Votre message" })).getByText("Écrire le dialogue")).toBeTruthy();
+
+    const [main, second] = agent.keys();
+    act(() => agent.finish(main, "Le décor est prêt."));
+    expect(notifications).toHaveBeenCalledTimes(1);
+    expect(notifications.mock.calls[0][1]).toMatchObject({ description: "Préparer le décor", position: "bottom-left" });
+    const unreadConversation = ui.getByRole("button", { name: /Préparer le décor.*Nouveau résultat/ });
+    fireEvent.click(unreadConversation);
+    await waitFor(() => expect(field().value).toBe("Brouillon du décor"));
+    expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
+    expect(agent.read).toEqual([main]);
+
+    fireEvent.click(ui.getByRole("button", { name: /Écrire le dialogue.*En cours/ }));
+    fireEvent.click(ui.getByRole("button", { name: "Propriétés" }));
+    act(() => agent.finish(second, "Le dialogue est prêt."));
+    expect(ui.getByRole("button", { name: "Agents IA Nouveau résultat" })).toBeTruthy();
+    expect(notifications).toHaveBeenCalledTimes(2);
+    expect(agent.read).toEqual([main]);
+    fireEvent.click(ui.getByRole("button", { name: "Fermer le panneau de droite" }));
+    act(() => notifications.mock.calls[1][1].action.onClick());
+    expect(ui.getByRole("complementary", { name: "Agents IA" }).classList.contains("flex")).toBe(true);
+    expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le dialogue est prêt.")).toBeTruthy();
+
+    await send("Réviser le dialogue");
+    act(() => agent.finish(second, "Le dialogue est révisé."));
+    expect(agent.read).toEqual([main, second, second]);
+    expect(notifications).toHaveBeenCalledTimes(2);
+    expect(ui.getByRole("button", { name: "Agents IA" })).toBeTruthy();
+
+    await send("Préparer la chute");
+    await act(async () => router.navigate({ to: "/decouvrir" }));
+    expect(ui.getByRole("heading", { name: "Découvrir" })).toBeTruthy();
+    act(() => agent.finish(second, "La chute est prête."));
+    expect(notifications).toHaveBeenCalledTimes(3);
+    const toast = notifications.mock.calls[2][1];
+    expect(toast.position).toBe("bottom-left");
+    await act(async () => toast.action.onClick());
+    expect(router.state.location.pathname).toBe("/atelier");
+    expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: second });
+    const answer = await ui.findByRole("article", { name: "Réponse de l’agent" });
+    expect(within(answer).getByText("La chute est prête.")).toBeTruthy();
+    expect(agent.read).toEqual([main, second, second, second]);
+
+    await act(async () => router.navigate({ to: "/decouvrir" }));
+    await act(async () => fireEvent.click(ui.getByRole("link", { name: "Découpage à valider" })));
+    expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: mainConversation });
+    expect(within(await ui.findByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
+  } finally {
+    cleanup();
+    notifications.mockRestore();
+    dom.window.close();
+    Object.assign(globalThis, previous);
+    for (const [key, value] of Object.entries(previousEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});

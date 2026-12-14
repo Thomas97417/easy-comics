@@ -6,18 +6,30 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import { flattenLayers } from "@/lib/comic/layer-stack";
 import { layouts } from "@/lib/comic/model";
 import type { ComicPage } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
-import { ComicSurface } from "./comic-surface";
+import type { PendingPages, ProposalReview } from "./agent/types";
+import { PageListButton, type PageChange } from "./page-list-button";
 import { SidebarSection } from "./sidebar-section";
 import { SortableList, SortableRow } from "./sortable-list";
 import { IconButton, MoveMenuItems, StudioMenu } from "./studio-controls";
 
-type Props = { editor: ComicEditor; onSelect: (id: string) => void; onClose: () => void };
+type Props = {
+  editor: ComicEditor;
+  pageId: string;
+  review?: ProposalReview;
+  pendingPages?: PendingPages;
+  onSelect: (id: string) => void;
+  onClose: () => void;
+};
 
-export function PagesPanel({ editor, onSelect, onClose }: Props) {
+export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onClose }: Props) {
+  const { pages } = editor.comic;
+  const proposed = new Map(review?.pages.map((page) => [page.id, page]));
+  const existing = new Set(pages.map(({ id }) => id));
+  const newPages = [...(review?.pages.filter(({ id }) => !existing.has(id)) ?? []), ...(pendingPages?.added ?? [])];
+  const showing = !!review?.visible;
   return (
     <SidebarSection
       title="Pages"
@@ -51,63 +63,71 @@ export function PagesPanel({ editor, onSelect, onClose }: Props) {
       <SortableList
         labelledBy="pages-title"
         className="studio-scroll-area min-h-0 space-y-1.5 overflow-y-auto"
-        items={editor.comic.pages}
+        items={pages}
         onMove={editor.movePage}
       >
-        {editor.comic.pages.map((page, index) => (
-          <PageRow key={page.id} page={page} editor={editor} index={index} onSelect={onSelect} />
+        {pages.map((page, index) => (
+          <PageRow
+            key={page.id}
+            page={page}
+            proposed={proposed.get(page.id)}
+            pending={pendingPages?.modified.has(page.id)}
+            current={page.id === pageId}
+            editor={editor}
+            index={index}
+            showing={showing}
+            onSelect={onSelect}
+          />
+        ))}
+        {newPages.map((page) => (
+          <li key={page.id} className={cn("flex", pageRowClasses(page.id === pageId, "new"))}>
+            <PageListButton page={page} current={page.id === pageId} change="new" onSelect={onSelect} />
+          </li>
         ))}
       </SortableList>
     </SidebarSection>
   );
 }
 
+function pageRowClasses(current: boolean, change?: PageChange) {
+  return cn(
+    "rounded-[10px] border border-transparent pr-1.5 hover:bg-muted/70",
+    current && "border-primary/18 bg-accent/65 hover:bg-accent/65",
+    change === "modified" && "border-brand/30 bg-brand/5",
+    change === "new" && "border-dashed border-brand/55 bg-brand/10",
+    current && change && "bg-accent/65 ring-1 ring-brand/45 ring-inset",
+  );
+}
+
 function PageRow({
   page,
+  proposed,
+  pending,
+  current,
   editor,
   index,
+  showing,
   onSelect,
 }: {
   page: ComicPage;
+  proposed?: ComicPage;
+  pending?: boolean;
+  current: boolean;
   editor: ComicEditor;
   index: number;
+  showing: boolean;
   onSelect: Props["onSelect"];
 }) {
-  const current = page.id === editor.page.id;
   const pageCount = editor.comic.pages.length;
-  const layerCount = flattenLayers(page.layers).length;
+  const change = proposed || pending ? "modified" : undefined;
 
   return (
     <SortableRow
       id={page.id}
       name={page.name}
-      className={cn(
-        "rounded-[10px] border border-transparent pr-1.5 hover:bg-muted/70",
-        current && "border-primary/18 bg-accent/65 hover:bg-accent/65",
-      )}
+      className={pageRowClasses(current, change)}
     >
-      <button
-        type="button"
-        aria-current={current ? "page" : undefined}
-        onClick={() => onSelect(page.id)}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[9px] px-2 py-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        <span className="flex h-[54px] w-[41px] shrink-0 items-center justify-center">
-          <ComicSurface
-            page={page}
-            previewWidth={92}
-            className="max-h-full max-w-full border border-foreground/10 shadow-xs"
-          />
-        </span>
-        <span className="min-w-0">
-          <span className={cn("block truncate text-xs font-semibold", current && "text-primary")}>
-            {page.name}
-          </span>
-          <span className="mt-1 block text-[11px] text-muted-foreground">
-            {layerCount} {layerCount === 1 ? "calque" : "calques"}
-          </span>
-        </span>
-      </button>
+      <PageListButton page={showing ? proposed ?? page : page} current={current} change={change} onSelect={onSelect} />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -128,7 +148,7 @@ function PageRow({
           />
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            disabled={pageCount <= 1}
+            disabled={pageCount <= 1 || editor.isPageProtected(page.id)}
             variant="destructive"
             onClick={() => editor.removePage(page.id)}
           >

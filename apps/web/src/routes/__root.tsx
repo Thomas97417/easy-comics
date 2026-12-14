@@ -18,6 +18,7 @@ import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { createServerFn } from "@tanstack/react-start";
 
 import { Toaster } from "@/components/ui/sonner";
+import { AgentNotifications } from "@/components/studio/agent/agent-notifications";
 import { authClient } from "@/lib/auth-client";
 import { getToken } from "@/lib/auth-server";
 
@@ -101,15 +102,17 @@ function RootDocument({ children }: { children: ReactNode }) {
           storageKey="vite-ui-theme"
         >
           <ConvexBetterAuthProvider client={convexQueryClient.convexClient} authClient={authClient} initialToken={token}>
-            {isStudio ? children : (
-              <div className="grid min-h-svh grid-rows-[auto_1fr_auto]">
-                <Header />
-                <div className="flex min-w-0 flex-col">{children}</div>
-                <SiteFooter />
-              </div>
-            )}
+            <AgentNotifications>
+              {isStudio ? children : (
+                <div className="grid min-h-svh grid-rows-[auto_1fr_auto]">
+                  <Header />
+                  <div className="flex min-w-0 flex-col">{children}</div>
+                  <SiteFooter />
+                </div>
+              )}
+            </AgentNotifications>
           </ConvexBetterAuthProvider>
-          <Toaster richColors />
+          <Toaster richColors position={isStudio ? "bottom-left" : "bottom-right"} />
           {import.meta.env.DEV && isSettings && <TanStackRouterDevtools position="bottom-left" />}
           <Scripts />
         </ThemeProvider>

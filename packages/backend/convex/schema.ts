@@ -2,6 +2,8 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { agentTables } from "./agent/tables";
 
+const notificationFields = { recipientId: v.string(), publishedAt: v.number(), read: v.boolean() };
+
 export default defineSchema({
   ...agentTables,
   comicProjects: defineTable({
@@ -71,12 +73,18 @@ export default defineSchema({
     authorName: v.string(),
     body: v.string(),
   }).index("by_publication", ["publicationId"]),
-  comicNotifications: defineTable({
-    recipientId: v.string(),
-    publicationId: v.id("publications"),
-    publishedAt: v.number(),
-    read: v.boolean(),
-  })
+  comicNotifications: defineTable(v.union(
+    v.object({ ...notificationFields, publicationId: v.id("publications") }),
+    v.object({
+      ...notificationFields,
+      agent: v.object({
+        draftKey: v.string(),
+        conversationKey: v.optional(v.string()),
+        status: v.union(v.literal("approval"), v.literal("ready")),
+        title: v.string(),
+      }),
+    }),
+  ))
     .index("by_recipient_and_publication", ["recipientId", "publicationId"])
     .index("by_recipient_and_date", ["recipientId", "publishedAt"])
     .index("by_recipient_and_read", ["recipientId", "read"]),

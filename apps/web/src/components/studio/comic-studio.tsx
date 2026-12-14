@@ -1,45 +1,68 @@
-import { useRef, useState } from "react";
-import { useComicEditor } from "@/hooks/use-comic-editor";
-import type { ComicProjectOptions } from "@/hooks/use-comic-project";
+import { useEffect, useRef, useState } from "react";
+import { useComicProject, type ComicProjectOptions } from "@/hooks/use-comic-project";
 import { LayersPanel } from "./layers-panel";
 import { StudioSidebar } from "./agent/sidebar";
+import { useAgentConversations } from "./agent/use-agent-conversations";
 import { StudioDialogs } from "./studio-dialogs";
 import { StudioHeader } from "./studio-header";
 import type { StudioDialog } from "./studio-header";
+import { StudioLayout } from "./studio-layout";
 import { useImagePlacement } from "./use-image-placement";
 import { useLayerPanel } from "./use-layer-panel";
+import { useStudioReview } from "./use-studio-review";
 import { useStudioShortcuts } from "./use-studio-shortcuts";
+import { useStudioTextDraft } from "./use-studio-text-draft";
 import { Workspace } from "./workspace";
 import type { StudioPanel } from "./workspace";
 import type { CanvasTool } from "./comic-canvas";
 
-type Props = ComicProjectOptions & { openSeparateDraft?: (example: boolean) => void };
+type Props = ComicProjectOptions & { openSeparateDraft?: (example: boolean) => void; conversation?: string | null };
 
-export function ComicStudio({ openSeparateDraft, ...options }: Props) {
-  const editor = useComicEditor(options);
-  const layerPanel = useLayerPanel(editor);
+export function ComicStudio({ openSeparateDraft, conversation, ...options }: Props) {
+  const project = useComicProject(options);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
-  const [panel, setPanel] = useState<StudioPanel | null>(null);
-  const [agent, setAgent] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
-  const [canvas, setCanvas] = useState<HTMLDivElement | null>(null);
+  const [panel, setPanel] = useState<StudioPanel | null>(conversation === undefined ? null : "properties");
+  const [agent, setAgent] = useState(conversation !== undefined);
   const [aspectPreference, setAspectPreference] = useState<boolean>();
   const [showMeasurements, setShowMeasurements] = useState(false);
   const [imageEditId, setImageEditId] = useState<string | null>(null);
+  const agentConversations = useAgentConversations({
+    draftKey: project.draftKey,
+    ready: project.ready,
+    agent,
+    open: panel === "properties",
+    focus: conversation,
+    onOpen: () => {
+      setAgent(true);
+      setPanel("properties");
+    },
+  });
+  const preview = useStudioReview(project, agentConversations);
+  const { editor, readOnly } = preview;
+  const layerPanel = useLayerPanel(editor);
+  const textDraft = useStudioTextDraft(editor, preview.page, !agent && !readOnly);
   const fileInput = useRef<HTMLInputElement>(null);
   const importLayer = useRef<string | undefined>(undefined);
   const { layer } = editor;
   const keepAspect = aspectPreference ?? (layer?.kind !== "panel" && layer?.kind !== "image");
   const editingImage =
-    tool === "select" && layer?.kind === "image" && layer.id === imageEditId && !layer.locked && !layer.hidden
+    !readOnly && tool === "select" && layer?.kind === "image" && layer.id === imageEditId && !layer.locked && !layer.hidden
       ? layer
       : undefined;
   if (imageEditId && !editingImage) setImageEditId(null);
   const placement = useImagePlacement(editingImage);
   const imageAdjustment = editingImage ? { layer: editingImage, placement } : undefined;
 
+  useEffect(() => {
+    if (conversation !== undefined) {
+      setAgent(true);
+      setPanel("properties");
+    }
+  }, [conversation]);
+
   function chooseImages(layerId?: string) {
+    if (readOnly || (layerId && editor.protectedLayerIds.has(layerId))) return;
     const input = fileInput.current;
     if (!input) return;
     importLayer.current = layerId;
@@ -58,7 +81,8 @@ export function ComicStudio({ openSeparateDraft, ...options }: Props) {
   }
 
   useStudioShortcuts(editor, setTool, {
-    blocked: dialog !== null || reviewing,
+    blocked: dialog !== null,
+    readOnly,
     layerActions: layerPanel.actions,
     imageAdjustment,
     toggleMeasurements,
@@ -72,59 +96,74 @@ export function ComicStudio({ openSeparateDraft, ...options }: Props) {
   return (
     <div className="grid h-svh grid-rows-[52px_minmax(0,1fr)] overflow-hidden bg-background sm:grid-rows-[60px_minmax(0,1fr)]">
       <StudioHeader editor={editor} openDialog={setDialog} />
-      <div className="relative grid min-h-0 min-w-0 grid-cols-1 lg:grid-cols-[230px_minmax(0,1fr)_320px] xl:grid-cols-[248px_minmax(0,1fr)_360px]">
-        <LayersPanel
-          editor={editor}
-          layerPanel={layerPanel}
-          open={panel === "layers"}
-          onClose={closePanel}
-          onSelectionChange={(keepOpen) => {
-            setTool("select");
-            if (!keepOpen) closePanel();
-          }}
-          onImport={() => chooseImages()}
-        />
-        <div className="relative grid min-h-0 min-w-0 grid-cols-1 grid-rows-1">
-          <Workspace
-            agent={agent}
-            showProperties={() => setAgent(false)}
+      <StudioLayout
+        left={(
+          <LayersPanel
             editor={editor}
-            keepAspect={keepAspect}
-            tool={tool}
-            setTool={setTool}
-            showMeasurements={showMeasurements}
-            toggleMeasurements={toggleMeasurements}
-            panel={panel}
-            togglePanel={(next) => setPanel(panel === next ? null : next)}
-            imageAdjustment={imageAdjustment}
-            onEditImage={editImage}
-            onImport={chooseImages}
-          />
-          <div ref={setCanvas} className="contents" />
-        </div>
-        <StudioSidebar
-          agent={agent}
-          onMode={setAgent}
-          canvas={canvas}
-          reviewing={setReviewing}
-          editor={editor}
-          keepAspect={keepAspect}
-          adjustingImage={!!imageAdjustment}
-          onToggleAspect={() => setAspectPreference(!keepAspect)}
-          onEditImage={editImage}
-          open={panel === "properties"}
-          onClose={closePanel}
-          onImport={chooseImages}
-        />
-        {panel && (
-          <button
-            type="button"
-            aria-label="Fermer le panneau"
-            className="absolute inset-0 z-20 bg-foreground/15 lg:hidden"
-            onClick={closePanel}
+            layerPanel={layerPanel}
+            open={panel === "layers"}
+            onClose={closePanel}
+            review={preview.review}
+            pendingPages={preview.pendingPages}
+            page={preview.page}
+            readOnly={readOnly}
+            layerChanges={preview.layerChanges}
+            onSelectPage={preview.selectPage}
+            onSelectionChange={(keepOpen) => {
+              setTool("select");
+              if (!keepOpen) closePanel();
+            }}
+            onImport={() => chooseImages()}
           />
         )}
-      </div>
+        right={(
+          <StudioSidebar
+            key={editor.draftKey}
+            agent={agent}
+            onMode={setAgent}
+            readOnly={readOnly}
+            registerReview={preview.register}
+            reviewPageId={preview.showing ? preview.page.id : undefined}
+            agentConversations={agentConversations}
+            editor={editor}
+            keepAspect={keepAspect}
+            adjustingImage={!!imageAdjustment}
+            textDraft={textDraft.field}
+            onToggleAspect={() => setAspectPreference(!keepAspect)}
+            onEditImage={editImage}
+            open={panel === "properties"}
+            onClose={closePanel}
+            onImport={chooseImages}
+          />
+        )}
+        closePanel={panel ? closePanel : undefined}
+      >
+        <Workspace
+          agent={agent}
+          showProperties={() => setAgent(false)}
+          editor={editor}
+          page={textDraft.canvasPage}
+          readOnly={readOnly}
+          review={preview.review}
+          showReview={preview.showReview}
+          keepAspect={keepAspect}
+          tool={tool}
+          setTool={setTool}
+          showMeasurements={showMeasurements}
+          toggleMeasurements={toggleMeasurements}
+          panel={panel}
+          togglePanel={(next) => setPanel(panel === next ? null : next)}
+          imageAdjustment={imageAdjustment}
+          onSelectLayer={(id, toggle) => {
+            // A canvas selection can unmount the text field on pointerdown, before blur.
+            textDraft.commit();
+            if (id && toggle) editor.selectEntry(id, true);
+            else editor.selectLayer(id);
+          }}
+          onEditImage={editImage}
+          onImport={chooseImages}
+        />
+      </StudioLayout>
       <input
         ref={fileInput}
         type="file"

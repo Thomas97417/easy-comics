@@ -16,6 +16,7 @@ const directions = {
 type Options = {
   dismiss: () => void;
   blocked: boolean;
+  readOnly: boolean;
   layerActions: LayerActions;
   imageAdjustment?: ImageAdjustment;
   toggleMeasurements: () => void;
@@ -24,11 +25,12 @@ type Options = {
 export function useStudioShortcuts(
   editor: ComicEditor,
   setTool: (tool: CanvasTool) => void,
-  { dismiss, blocked, imageAdjustment, layerActions, toggleMeasurements }: Options,
+  { dismiss, blocked, readOnly, imageAdjustment, layerActions, toggleMeasurements }: Options,
 ) {
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
     if (
       blocked ||
+      readOnly ||
       event.defaultPrevented ||
       event.isComposing ||
       (event.target instanceof HTMLElement &&
