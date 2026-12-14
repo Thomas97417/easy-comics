@@ -1,6 +1,6 @@
 const comicDate = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" });
 const shortComicDate = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "Europe/Paris" });
-const comicNumber = new Intl.NumberFormat("fr-FR");
+export const comicNumber = new Intl.NumberFormat("fr-FR");
 
 export function formatComicDate(timestamp: number, short = false) {
   return (short ? shortComicDate : comicDate).format(timestamp);

@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { changeCreatorVisibility } from "./views";
 
 export function publicChapterCount(series: Doc<"series">) {
   return series.chapterCount - (series.privateChapterCount ?? 0);
@@ -11,6 +12,7 @@ export function publicSeriesChapters(ctx: QueryCtx, seriesId: Id<"series">) {
 }
 
 export async function setChapterPublished(ctx: MutationCtx, chapter: Doc<"publications">, published: boolean) {
+  await changeCreatorVisibility(ctx, chapter, published);
   const isPrivate = published ? undefined : true;
   await ctx.db.patch(chapter._id, { isPrivate });
 

@@ -6,6 +6,7 @@ export const maxPublicationPageSize = 5 * 1024 * 1024;
 export const maxComicTitleLength = 120;
 export const maxSynopsisLength = 600;
 export const maxCommentLength = 2000;
+export const maxCreatorBioLength = 280;
 
 export type ComicAsset = { size: number; type: string };
 

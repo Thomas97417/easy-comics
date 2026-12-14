@@ -1,14 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BookOpen, Layers3 } from "lucide-react";
+import { BookOpen, Layers3, Trophy } from "lucide-react";
 import { useState } from "react";
 import { ComicCollectionPage, comicHeadline } from "@/components/comics/comic-layout";
+import { CreatorRanking } from "@/components/comics/creators/creator-ranking";
 import { DiscoverCatalog } from "@/components/comics/discover/discover-catalog";
 import type { CollectionLayout } from "@/components/comics/layout-toggle";
 import { cn } from "@/lib/utils";
 
+type DiscoverSearch = { vue?: "series" | "createurs"; periode?: "global" };
+
 export const Route = createFileRoute("/decouvrir")({
-  validateSearch: (search: Record<string, unknown>): { vue?: "series" } =>
-    search.vue === "series" ? { vue: "series" } : {},
+  validateSearch: (search: Record<string, unknown>): DiscoverSearch => {
+    if (search.vue === "createurs") return search.periode === "global"
+      ? { vue: "createurs", periode: "global" } : { vue: "createurs" };
+    return search.vue === "series" ? { vue: "series" } : {};
+  },
   head: () => ({ meta: [{ title: "Découvrir — Trame" }] }),
   component: DiscoverPage,
 });
@@ -16,38 +22,43 @@ export const Route = createFileRoute("/decouvrir")({
 const tabs = [
   { label: "Derniers chapitres", icon: BookOpen, vue: undefined },
   { label: "Séries", icon: Layers3, vue: "series" },
+  { label: "Créateurs", icon: Trophy, vue: "createurs" },
 ] as const;
 
 function DiscoverPage() {
-  const { vue } = Route.useSearch();
+  const { vue, periode } = Route.useSearch();
   const [layout, setLayout] = useState<CollectionLayout>("grid");
   return (
     <ComicCollectionPage className="pt-7 pb-14 sm:pt-11 sm:pb-20">
-      <header className="mb-6 flex flex-col gap-5 sm:mb-8 md:flex-row md:items-end md:justify-between">
+      <header className="mb-6 flex flex-col gap-5 sm:mb-8 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className={cn(comicHeadline, "text-[clamp(3rem,6.4vw,5.5rem)] leading-none")}>
             Découvrir<span className="text-brand">.</span>
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-pretty text-muted-foreground sm:text-base">
-            Trouvez votre prochaine lecture parmi les BD de la communauté Trame.
+            {vue === "createurs" ? "Découvrez les créateurs dont les chapitres sont les plus lus sur Trame."
+              : "Trouvez votre prochaine lecture parmi les BD de la communauté Trame."}
           </p>
         </div>
-        <nav aria-label="Explorer le catalogue" className="flex shrink-0 gap-5 border-b sm:gap-7">
+        <nav aria-label="Explorer le catalogue" className="flex shrink-0 justify-between gap-2 border-b sm:justify-start sm:gap-7">
           {tabs.map(({ label, icon: Icon, vue: tabView }) => (
             <Link
               key={label}
               to="/decouvrir"
-              search={{ vue: tabView }}
+              search={tabView === "createurs" ? { vue: tabView, periode } : { vue: tabView }}
               activeOptions={{ exact: true, includeSearch: true }}
-              className="-mb-px flex min-h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-0.5 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-brand aria-[current=page]:text-primary motion-safe:transition-colors"
+              className="-mb-px flex min-h-11 items-center gap-1.5 border-b-2 border-transparent px-0.5 text-[13px] font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-brand aria-[current=page]:text-primary motion-safe:transition-colors sm:gap-2 sm:text-sm"
             >
-              <Icon className="size-4 shrink-0" aria-hidden="true" />
-              {label}
+              <Icon className="hidden size-4 shrink-0 min-[360px]:block" aria-hidden="true" />
+              <span className={!tabView ? "max-[450px]:hidden" : undefined}>{label}</span>
+              {!tabView && <span className="min-[450px]:hidden">Chapitres</span>}
             </Link>
           ))}
         </nav>
       </header>
-      <DiscoverCatalog series={vue === "series"} layout={layout} onLayoutChange={setLayout} />
+      {vue === "createurs"
+        ? <CreatorRanking period={periode === "global" ? "all" : "week"} />
+        : <DiscoverCatalog series={vue === "series"} layout={layout} onLayoutChange={setLayout} />}
     </ComicCollectionPage>
   );
 }

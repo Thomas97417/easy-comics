@@ -2,8 +2,8 @@ import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
-import { creatorRelationship, publicationCard, publicationLike } from "./comics/shared";
-import { getViewCounter } from "./comics/views";
+import { creatorRelationship, publicationCard, publicationLike, publicCreatorSeries } from "./comics/shared";
+import { getCreatorViews, getViewCounter } from "./comics/views";
 import { publicSeriesChapters } from "./comics/visibility";
 
 function publicPublications(ctx: QueryCtx) {
@@ -94,12 +94,30 @@ export const creator = query({
     const id = ctx.db.normalizeId("creators", creatorId);
     const profile = id && await ctx.db.get(id);
     if (!profile) return null;
-    const viewer = await authComponent.safeGetAuthUser(ctx);
-    const following = viewer && await creatorRelationship(ctx, profile._id, viewer._id);
+    const [viewer, views, followers, series, chapters] = await Promise.all([
+      authComponent.safeGetAuthUser(ctx),
+      getCreatorViews(ctx, profile._id),
+      ctx.db.query("creatorFollows").withIndex("by_creator", (q) => q.eq("creatorId", profile._id)).collect(),
+      publicCreatorSeries(ctx, profile._id).collect(),
+      ctx.db.query("publications")
+        .withIndex("by_creator_and_visibility", (q) => q.eq("creatorId", profile._id).eq("isPrivate", undefined))
+        .collect(),
+    ]);
     return {
       _id: profile._id,
       name: profile.name,
-      viewer: viewer ? { following: !!following, own: viewer._id === profile.userId } : null,
+      bio: profile.bio,
+      firstPublishedAt: chapters[0]?._creationTime,
+      seriesCount: series.length,
+      chapterCount: chapters.length,
+      genres: [...new Set(series.flatMap(({ genre }) => genre ? [genre] : []))],
+      followerCount: followers.length,
+      viewCount: views?.count ?? 0,
+      weeklyViewCount: views?.weeklyCount ?? 0,
+      viewer: viewer ? {
+        following: followers.some(({ userId }) => userId === viewer._id),
+        own: viewer._id === profile.userId,
+      } : null,
     };
   },
 });

@@ -9,10 +9,10 @@ import type { CollectionLayout } from "./layout-toggle";
 import { PublicationPortrait } from "./publication-portrait";
 
 export type PublicationCardData = FunctionReturnType<typeof api.comicPublications.list>["page"][number];
-type SeriesCardData = FunctionReturnType<typeof api.comicSeries.list>["page"][number];
+export type SeriesCardData = FunctionReturnType<typeof api.comicSeries.list>["page"][number];
 export type ComicCardData = PublicationCardData | SeriesCardData;
 
-type CardOptions = { layout?: CollectionLayout; variant?: "default" | "discover" };
+type CardOptions = { layout?: CollectionLayout; variant?: "default" | "discover" | "creator" };
 
 export const comicGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-8 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4";
 export const seriesGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-5";
@@ -28,9 +28,10 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
   const length = isSeries ? comicChapters(item.chapterCount) : comicPages(item.pageCount);
   const list = layout === "list";
   const discover = variant === "discover";
+  const showGenre = discover || variant === "creator";
   const series = isSeries ? null : item.series;
   const chapter = series?.chapter === undefined ? null : `Ch. ${series.chapter}`;
-  const context = series ? (chapter ? `${series.title} · ${chapter}` : series.title) : discover ? item.genre : null;
+  const context = series ? (chapter ? `${series.title} · ${chapter}` : series.title) : showGenre ? item.genre : null;
   const CoverIcon = discover && isSeries ? Layers3 : BookOpen;
 
   return (
@@ -42,6 +43,7 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
       <div className={cn(
         "relative grid shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-muted-foreground ring-1 ring-foreground/5",
         isSeries ? "aspect-[3/4]" : "aspect-[16/10]",
+        variant === "creator" && !list && "aspect-[4/5] rounded-xl",
         list && (isSeries ? "w-20 sm:w-24" : "w-24 sm:w-44"),
         !list && !discover && "motion-safe:transition-[translate,box-shadow] motion-safe:duration-200 motion-safe:group-hover:-translate-y-1",
         !list && !discover && !recentChapter && "group-hover:shadow-[4px_4px_0_var(--brand)] group-focus-visible:shadow-[4px_4px_0_var(--brand)]",
@@ -77,7 +79,7 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
           discover && !list && "mt-auto border-t pt-2",
         )}>
           <span className="inline-flex min-w-0 items-center gap-1.5">
-            {!discover && creator && <><span className="truncate">{creator.name}</span><span aria-hidden="true">·</span></>}
+            {!showGenre && creator && <><span className="truncate">{creator.name}</span><span aria-hidden="true">·</span></>}
             <span className="shrink-0">{length}</span>
           </span>
           <span className="inline-flex items-center gap-2">
