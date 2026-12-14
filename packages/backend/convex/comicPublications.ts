@@ -1,17 +1,34 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { creatorRelationship, publicationCard, publicationLike } from "./comics/shared";
+import { getViewCounter } from "./comics/views";
+import { publicSeriesChapters } from "./comics/visibility";
+
+function publicPublications(ctx: QueryCtx) {
+  return ctx.db.query("publications").withIndex("by_visibility", (q) => q.eq("isPrivate", undefined)).order("desc");
+}
 
 export const list = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
-    const result = await ctx.db.query("publications")
-      .withIndex("by_visibility", (q) => q.eq("isPrivate", undefined))
-      .order("desc")
-      .paginate(paginationOpts);
+    const result = await publicPublications(ctx).paginate(paginationOpts);
     return { ...result, page: await Promise.all(result.page.map((entry) => publicationCard(ctx, entry))) };
+  },
+});
+
+export const latestBySeries = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const result = await publicPublications(ctx).paginate(paginationOpts);
+    const seriesIds = new Set(result.page.flatMap(({ seriesId }) => seriesId ? [seriesId] : []));
+    const latestIds = new Set(await Promise.all(Array.from(seriesIds, async (seriesId) => {
+      const chapter = await publicSeriesChapters(ctx, seriesId).order("desc").first();
+      return chapter?._id;
+    })));
+    const chapters = result.page.filter(({ _id, seriesId }) => !seriesId || latestIds.has(_id));
+    return { ...result, page: await Promise.all(chapters.map((chapter) => publicationCard(ctx, chapter))) };
   },
 });
 
@@ -34,7 +51,7 @@ export const get = query({
       ? await ctx.db.get(id)
       : await ctx.db.query("publications").withIndex("by_slug", (q) => q.eq("slug", publicationId)).unique();
     if (!publication || publication.isPrivate) return null;
-    const [viewer, creator, card, pages] = await Promise.all([
+    const [viewer, creator, card, pages, views] = await Promise.all([
       authComponent.safeGetAuthUser(ctx),
       ctx.db.get(publication.creatorId),
       publicationCard(ctx, publication),
@@ -43,6 +60,7 @@ export const get = query({
         const info = publication.pageInfo?.[index];
         return src && info ? { src, ...info } : src;
       })),
+      getViewCounter(ctx, publication._id),
     ]);
     const { seriesId, chapter } = publication;
     const [previous, next, like, follow] = await Promise.all([
@@ -62,6 +80,7 @@ export const get = query({
     return {
       ...card,
       pages,
+      viewCount: views?.count ?? 0,
       previousChapter: previous ? { _id: previous._id, title: previous.title } : null,
       nextChapter: next ? { _id: next._id, title: next.title } : null,
       viewer: viewer ? { liked: !!like, following: !!follow, own: viewer._id === creator?.userId } : null,

@@ -32,19 +32,16 @@ function DiscoverPage() {
             Trouvez votre prochaine lecture parmi les BD de la communauté Trame.
           </p>
         </div>
-        <nav aria-label="Explorer le catalogue" className="flex shrink-0 gap-1 rounded-xl border bg-card p-1 sm:w-fit">
+        <nav aria-label="Explorer le catalogue" className="flex shrink-0 gap-5 border-b sm:gap-7">
           {tabs.map(({ label, icon: Icon, vue: tabView }) => (
             <Link
               key={label}
               to="/decouvrir"
               search={{ vue: tabView }}
-              activeOptions={{ exact: true }}
-              className={cn(
-                "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold sm:px-5",
-                vue === tabView ? "bg-brand text-brand-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
+              activeOptions={{ exact: true, includeSearch: true }}
+              className="-mb-px flex min-h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-0.5 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-brand aria-[current=page]:text-primary motion-safe:transition-colors"
             >
-              <Icon className="size-[17px] shrink-0" aria-hidden="true" />
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
               {label}
             </Link>
           ))}

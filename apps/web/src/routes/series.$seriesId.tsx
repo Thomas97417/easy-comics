@@ -8,7 +8,7 @@ import { comicGrid, PublicationCard } from "@/components/comics/comic-cards";
 import { ComicLoading, ComicLoadMore, ComicMissing, comicHeadline, comicWidth } from "@/components/comics/comic-layout";
 import { FollowCreator, SeriesLike } from "@/components/comics/community-actions";
 import { buttonVariants } from "@/components/ui/button";
-import { comicChapters } from "@/lib/comic/format";
+import { comicChapters, formatComicViews } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 
 const seriesQuery = (seriesId: string) => convexQuery(api.comicSeries.get, { seriesId });
@@ -44,7 +44,9 @@ function SeriesPage() {
             <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm wrap-anywhere text-muted-foreground">
               {creator && <>Par <Link to="/createurs/$creatorId" params={{ creatorId: creator._id }} className="font-bold text-foreground hover:underline">{creator.name}</Link> <span aria-hidden="true">·</span></>}
               {genre && <>{genre} <span aria-hidden="true">·</span></>}
-              {comicChapters(series.chapterCount)}
+              <span>{comicChapters(series.chapterCount)}</span>
+              <span aria-hidden="true">·</span>
+              <span>{formatComicViews(series.viewCount)}</span>
             </p>
             {series.description && <p className="max-w-2xl text-sm leading-6 wrap-break-word whitespace-pre-wrap sm:text-base">{series.description}</p>}
             <div className="flex flex-wrap items-center gap-3 pt-2">

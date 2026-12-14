@@ -7,7 +7,7 @@ import { ComicMissing, comicHeadline, comicWidth } from "@/components/comics/com
 import { ComicReader } from "@/components/comics/comic-reader";
 import { FollowCreator, PublicationLike } from "@/components/comics/community-actions";
 import { PublicationComments } from "@/components/comics/publication-comments";
-import { formatComicDate } from "@/lib/comic/format";
+import { formatComicDate, formatComicViews } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 
 const publicationQuery = (publicationId: string) => convexQuery(api.comicPublications.get, { publicationId });
@@ -44,13 +44,15 @@ function PublicationPage() {
             <span aria-hidden="true">·</span>
             {genre && <>{genre} <span aria-hidden="true">·</span></>}
             <time dateTime={new Date(publishedAt).toISOString()}>{formatComicDate(publishedAt)}</time>
+            <span aria-hidden="true">·</span>
+            <span>{formatComicViews(publication.viewCount)}</span>
           </p>
           {description && <p className="max-w-2xl text-sm leading-6 wrap-break-word whitespace-pre-wrap text-muted-foreground sm:text-base">{description}</p>}
         </div>
       </div>
       <div key={_id} className="mx-auto max-w-[57rem] space-y-5">
         <ComicReader
-          title={title} pages={publication.pages}
+          publicationId={_id} title={title} pages={publication.pages}
           actions={
             <>
               <PublicationLike publicationId={_id} liked={!!viewer?.liked} count={publication.likeCount} />
