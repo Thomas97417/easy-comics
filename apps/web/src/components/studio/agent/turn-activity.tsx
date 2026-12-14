@@ -1,9 +1,10 @@
 import { useMutation } from "convex/react";
-import { Link } from "@tanstack/react-router";
 import { Check, CircleAlert, Eye, EyeOff, LoaderCircle, RotateCw } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
-import type { Turn } from "./types";
+import { ConnectProvider } from "./connections";
+import type { OpenConnections, Turn } from "./types";
 import { useFinishTurn } from "./use-finish-turn";
 import type { useProposal } from "./use-proposal";
 
@@ -11,16 +12,19 @@ type Props = {
   turn: Turn;
   imageCount: number;
   busy: boolean;
-  connected: boolean;
+  connections: ProviderConnections;
+  openConnections: OpenConnections;
   run: (action: () => Promise<unknown>) => void;
   proposal: Pick<ReturnType<typeof useProposal>, "loading" | "failure" | "showing" | "togglePreview" | "apply">;
 };
 
-export function TurnActivity({ turn, imageCount, busy, connected, run, proposal }: Props) {
+export function TurnActivity({ turn, imageCount, busy, connections, openConnections, run, proposal }: Props) {
   const resume = useMutation(api.agent.turns.resume);
   const finish = useFinishTurn();
   const working = turn.status === "planning" || turn.status === "drawing";
   const failed = turn.status === "failed";
+  const provider = providerForModel(turn.plan ? turn.settings.imageModel : turn.settings.chatModel);
+  const connected = connections[provider];
   const ready = turn.status === "ready";
   const done = turn.outputs.length;
   const error = ready ? proposal.failure : failed ? turn.error : undefined;
@@ -113,10 +117,10 @@ export function TurnActivity({ turn, imageCount, busy, connected, run, proposal 
           {imageCount ? "Reprendre la génération" : "Réessayer"}
         </Button>
       )}
-      {failed && !connected && (
-        <Link to="/settings" search={{ section: "security" }} className="block text-xs font-medium text-primary underline">
+      {failed && (!connected || provider !== "openrouter") && (
+        <ConnectProvider provider={provider} openConnections={openConnections}>
           Gérer les connexions IA
-        </Link>
+        </ConnectProvider>
       )}
       <Button
         className="-ml-2 cursor-pointer rounded-md px-2 text-muted-foreground"

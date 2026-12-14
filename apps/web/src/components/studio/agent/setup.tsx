@@ -2,13 +2,15 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
 import { OpenRouterConnect } from "@/components/openrouter-connect";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { OpenConnections } from "./types";
 
-export function AgentSetup({ mode, provider = "openrouter", canChooseModel = false }: {
+export function AgentSetup({ mode, provider = "openrouter", canChooseModel = false, openConnections }: {
   mode: "sign-in" | "connect" | "reconnect";
   provider?: AgentProvider;
   canChooseModel?: boolean;
+  openConnections?: OpenConnections;
 }) {
   const returnTo = useLocation({ select: (location) => location.href });
   const signIn = mode === "sign-in";
@@ -47,14 +49,15 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
             variant={reconnect ? "outline" : "brand"}
           />
         ) : null}
-        {!signIn && (
-          <Link
-            to="/settings"
-            search={{ section: "security" }}
-            className={buttonVariants({ variant: openrouter ? "outline" : "brand" })}
+        {!signIn && openConnections && (
+          <Button
+            type="button"
+            variant={openrouter ? "outline" : "brand"}
+            className="cursor-pointer rounded-md font-semibold"
+            onClick={() => openConnections(openrouter ? undefined : provider)}
           >
             {openrouter ? "Configurer Gemini ou OpenAI" : `Configurer ${providerNames[provider]}`}
-          </Link>
+          </Button>
         )}
       </div>
       {canChooseModel && (

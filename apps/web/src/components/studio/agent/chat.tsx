@@ -16,16 +16,17 @@ import { Options } from "./options";
 import { References } from "./references";
 import { AgentSetup } from "./setup";
 import { useProposal } from "./use-proposal";
-import type { AgentProps, ComposerAttachment, Conversation, ConversationKey } from "./types";
+import type { AgentProps, ComposerAttachment, Conversation, ConversationKey, OpenConnections } from "./types";
 
 export type ChatProps = AgentProps & {
   conversationKey: ConversationKey;
   selected: boolean;
   claimCommit: () => boolean;
   connections: ProviderConnections;
+  openConnections: OpenConnections;
 };
 
-export function Chat({ thread, connections, conversationKey, ...props }: ChatProps & { thread: Conversation }) {
+export function Chat({ thread, connections, conversationKey, openConnections, ...props }: ChatProps & { thread: Conversation }) {
   const { editor, visible } = props;
   const { draftKey, comic, page, selectedLayers } = editor;
   const [referencesOpen, setReferencesOpen] = useState(false);
@@ -114,6 +115,7 @@ export function Chat({ thread, connections, conversationKey, ...props }: ChatPro
           mode={connected || thread.turns.length ? "reconnect" : "connect"}
           provider={chatProvider}
           canChooseModel={connected && !active}
+          openConnections={openConnections}
         />
       )}
       {thread.turns.length > 0 && (
@@ -127,6 +129,7 @@ export function Chat({ thread, connections, conversationKey, ...props }: ChatPro
           hidden={showReferences}
           busy={busy}
           connections={connections}
+          openConnections={openConnections}
           run={run}
           proposal={proposal}
           check={(plan) => {
@@ -161,6 +164,7 @@ export function Chat({ thread, connections, conversationKey, ...props }: ChatPro
               conversationKey={conversationKey}
               settings={thread.settings}
               connections={connections}
+              openConnections={openConnections}
               toggleReferences={() => setReferencesOpen((open) => !open)}
               referencesId={referencesId}
               referencesOpen={showReferences}

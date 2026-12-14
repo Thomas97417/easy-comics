@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from "convex/react";
+import { providerNames } from "@my-better-t-app/backend/agent/models";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { OpenRouterConnect } from "@/components/openrouter-connect";
-import { ProviderKeyRow } from "./provider-key-row";
+import { ProviderKeyForm } from "@/components/provider-key-form";
 import { SettingsPanel, SettingsRow, settingsAction } from "./settings-card";
 
 export function AgentAccess() {
@@ -46,12 +47,15 @@ export function AgentAccess() {
           <OpenRouterConnect className={settingsAction} />
         )}
       </SettingsRow>
-      {connection && (
-        <>
-          <ProviderKeyRow provider="gemini" connected={!!connection.gemini} />
-          <ProviderKeyRow provider="openai" connected={!!connection.openai} />
-        </>
-      )}
+      {connection && (["gemini", "openai"] as const).map((provider) => (
+        <SettingsRow
+          key={provider}
+          title={providerNames[provider]}
+          description="Les appels directs sont facturés sur le compte API associé à votre clé."
+        >
+          <ProviderKeyForm provider={provider} connected={!!connection[provider]} actionClassName={settingsAction} />
+        </SettingsRow>
+      ))}
     </SettingsPanel>
   );
 }

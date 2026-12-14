@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react";
 import { Check, ChevronUp, LoaderCircle, Sparkles, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
-import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { GeneratedImages, MessageAttachments } from "./message-images";
 import { money, Storyboard } from "./storyboard";
 import { TurnActivity } from "./turn-activity";
-import type { Conversation, Turn } from "./types";
+import type { Conversation, OpenConnections, Turn } from "./types";
 import type { useProposal } from "./use-proposal";
 
 type Props = {
@@ -22,6 +22,7 @@ type Props = {
   check: (plan: AgentPlan) => void;
   proposal: ReturnType<typeof useProposal>;
   connections: ProviderConnections;
+  openConnections: OpenConnections;
 };
 
 function TurnSummary({ turn }: { turn: Turn }) {
@@ -62,6 +63,7 @@ export function Messages({
   check,
   proposal,
   connections,
+  openConnections,
 }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const keepLatestInView = useRef(true);
@@ -137,7 +139,8 @@ export function Messages({
                     check={check}
                     run={run}
                     busy={busy}
-                    connected={connections[providerForModel(turn.settings.imageModel)]}
+                    connections={connections}
+                    openConnections={openConnections}
                   />
                 )}
                 <TurnSummary turn={turn} />
@@ -146,7 +149,8 @@ export function Messages({
                     turn={turn}
                     imageCount={count}
                     busy={busy}
-                    connected={connections[providerForModel(turn.plan ? turn.settings.imageModel : turn.settings.chatModel)]}
+                    connections={connections}
+                    openConnections={openConnections}
                     run={run}
                     proposal={proposal}
                   />

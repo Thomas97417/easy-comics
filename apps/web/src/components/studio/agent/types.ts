@@ -1,5 +1,6 @@
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
+import type { DirectProvider } from "@my-better-t-app/backend/agent/models";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { Comic, ComicPage } from "@/lib/comic/model";
 
@@ -15,6 +16,7 @@ export type Conversation = FunctionReturnType<typeof api.agent.studio.get> & {
 };
 export type Card = Conversation["cards"][number];
 export type ComposerAttachment = { kind: "image"; file: File } | { kind: "page"; page: ComicPage };
+export type OpenConnections = (provider?: DirectProvider) => void;
 
 export type ProposalReview = {
   id: Turn["_id"];

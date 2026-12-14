@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useConvexAuth, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import type { DirectProvider, ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Chat, type ChatProps } from "./chat";
+import { AgentConnections } from "./connections";
 import { ConversationPicker } from "./conversation-picker";
 import { AgentLoading } from "./loading";
 import { AgentSetup } from "./setup";
-import type { AgentProps, ConversationKey, ConversationSummary } from "./types";
+import type { AgentProps, ConversationKey, ConversationSummary, OpenConnections } from "./types";
 
 type Props = AgentProps & {
   conversations: ConversationSummary[] | undefined;
@@ -34,6 +35,23 @@ function Chats({ conversations, selected, select, connections, ...props }: Props
   // Keep each visited composer and its pending uploads mounted while switching conversations.
   const [visited, setVisited] = useState<ConversationKey[]>([selected]);
   if (!visited.includes(selected)) setVisited((keys) => [...keys, selected]);
+  const [connectionView, setConnectionView] = useState<DirectProvider | "all" | null>(null);
+  const managingConnections = props.visible && connectionView !== null;
+  const conversationArea = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+
+  const openConnections: OpenConnections = (provider) => {
+    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setConnectionView(provider ?? "all");
+  };
+
+  useLayoutEffect(() => {
+    if (connectionView || !returnFocus.current) return;
+    const previous = returnFocus.current;
+    returnFocus.current = null;
+    const area = conversationArea.current;
+    if (props.visible) (area?.contains(previous) ? previous : area)?.focus({ preventScroll: true });
+  }, [connectionView, props.visible]);
 
   // Only one proposal can claim the current editor snapshot, even if two agents finish together.
   const applying = useRef(false);
@@ -49,28 +67,43 @@ function Chats({ conversations, selected, select, connections, ...props }: Props
 
   return (
     <>
-      <ConversationPicker
-        draftKey={props.editor.draftKey}
-        conversations={conversations}
-        selected={selected}
-        visible={props.visible}
-        select={select}
-      />
-      {visited.map((key) => {
-        const current = selected === key;
-        return (
-          <div key={key ?? "main"} hidden={!current} className={current ? "flex min-h-0 flex-1 flex-col" : undefined}>
-            <ConversationChat
-              {...props}
-              visible={props.visible && current}
-              conversationKey={key}
-              selected={current}
-              claimCommit={claimCommit}
-              connections={connections}
-            />
-          </div>
-        );
-      })}
+      <div
+        ref={conversationArea}
+        hidden={managingConnections}
+        tabIndex={-1}
+        className={managingConnections ? undefined : "flex min-h-0 flex-1 flex-col outline-none"}
+      >
+        <ConversationPicker
+          draftKey={props.editor.draftKey}
+          conversations={conversations}
+          selected={selected}
+          visible={props.visible && !managingConnections}
+          select={select}
+        />
+        {visited.map((key) => {
+          const current = selected === key;
+          return (
+            <div key={key ?? "main"} hidden={!current} className={current ? "flex min-h-0 flex-1 flex-col" : undefined}>
+              <ConversationChat
+                {...props}
+                visible={props.visible && current && !managingConnections}
+                conversationKey={key}
+                selected={current}
+                claimCommit={claimCommit}
+                connections={connections}
+                openConnections={openConnections}
+              />
+            </div>
+          );
+        })}
+      </div>
+      {managingConnections && (
+        <AgentConnections
+          connections={connections}
+          provider={connectionView === "all" ? undefined : connectionView}
+          close={() => setConnectionView(null)}
+        />
+      )}
     </>
   );
 }

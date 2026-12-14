@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { useMutation } from "convex/react";
 import { Check, ChevronDown, PencilLine } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
-import { imageModels, providerNames } from "@my-better-t-app/backend/agent/models";
+import { imageModels, providerNames, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { revisePlan } from "@my-better-t-app/backend/agent/validate";
 import { Button } from "@/components/ui/button";
+import { ConnectProvider } from "./connections";
 import { StoryboardSteps } from "./storyboard-steps";
-import type { Turn } from "./types";
+import type { OpenConnections, Turn } from "./types";
 
 export function money(cost: number) {
   return Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(
@@ -23,7 +23,8 @@ export function Storyboard({
   check,
   run,
   busy,
-  connected,
+  connections,
+  openConnections,
 }: {
   draftKey: string;
   turn: Turn;
@@ -31,7 +32,8 @@ export function Storyboard({
   check: (plan: AgentPlan) => void;
   run: (fn: () => Promise<unknown>) => void;
   busy: boolean;
-  connected: boolean;
+  connections: ProviderConnections;
+  openConnections: OpenConnections;
 }) {
   const pending = turn.status === "approval";
   const [changes, setChanges] = useState<Record<number, string>>({});
@@ -43,6 +45,8 @@ export function Storyboard({
   const pageLabel = pages + (pages === 1 ? " planche" : " planches");
   const pictures = count + (count === 1 ? " illustration" : " illustrations");
   const model = imageModels[turn.settings.imageModel as keyof typeof imageModels];
+  const provider = model?.provider ?? "openrouter";
+  const connected = connections[provider];
 
   return (
     <section className="overflow-hidden rounded-md border bg-card">
@@ -108,9 +112,9 @@ export function Storyboard({
             </p>
           </div>
           {!connected && (
-            <Link to="/settings" search={{ section: "security" }} className="block text-xs font-medium text-primary underline">
+            <ConnectProvider provider={provider} openConnections={openConnections}>
               Connecter le fournisseur d’illustrations
-            </Link>
+            </ConnectProvider>
           )}
           <Button
             variant="brand"

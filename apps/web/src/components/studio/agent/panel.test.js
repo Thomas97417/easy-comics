@@ -33,6 +33,14 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost:3001/atelier",
   });
+  // React DOM is imported before JSDOM and uses its change-event fallback.
+  dom.window.HTMLElement.prototype.attachEvent = () => {};
+  dom.window.HTMLElement.prototype.detachEvent = () => {};
+  function typeText(input, value) {
+    fireEvent.focusIn(input);
+    fireEvent.change(input, { target: { value } });
+    fireEvent.keyUp(input, { key: "End" });
+  }
   const previous = {
     window: globalThis.window,
     document: globalThis.document,
@@ -81,9 +89,16 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       "agent/studio:messages": { page: [], isDone: true, continueCursor: "" },
     };
     const listeners = new Set();
+    const savedKeys = [];
     const client = {
       setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
       clearAuth: () => {},
+      action: async (action, args) => {
+        expect(getFunctionName(action)).toBe("agent/providerKeys:save");
+        savedKeys.push(args);
+        responses["agent/keys:connection"] = { ...responses["agent/keys:connection"], [args.provider]: true };
+        for (const listener of listeners) listener();
+      },
       mutation: async (mutation, args) => {
         expect(getFunctionName(mutation)).toBe("agent/studio:configure");
         responses["agent/studio:get"] = { ...responses["agent/studio:get"], settings: args.settings };
@@ -116,7 +131,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
           })),
         ),
       );
-    const { getByRole, queryByRole, getByText, rerender } = render(renderPanel());
+    const { getByRole, queryByRole, getByLabelText, getByText, rerender } = render(renderPanel());
     const message = { name: "Message à l’agent" };
     const connect = { name: "Connecter OpenRouter" };
 
@@ -128,6 +143,15 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(getByRole("button", connect)).toBeTruthy();
     expect(queryByRole("textbox", message)).toBeNull();
     expect(queryByRole("button", { name: "Modèles et réglages" })).toBeNull();
+    const configureKeys = getByRole("button", { name: "Configurer Gemini ou OpenAI" });
+    configureKeys.focus();
+    fireEvent.click(configureKeys);
+    expect(getByLabelText("Clé API Google Gemini").type).toBe("password");
+    expect(getByLabelText("Clé API OpenAI").type).toBe("password");
+    expect(router.state.location.pathname).toBe("/atelier");
+    fireEvent.keyDown(getByRole("heading", { name: "Connexions IA" }), { key: "Escape" });
+    expect(queryByRole("region", { name: "Connexions IA" })).toBeNull();
+    expect(dom.window.document.activeElement).toBe(configureKeys);
 
     function updateConversation(connected, page = [], active, direct = {}) {
       act(() => {
@@ -302,10 +326,26 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(getByText("Chat facturé via Google Gemini")).toBeTruthy();
     const approve = { name: "Valider et générer 2 images" };
     expect(getByRole("button", approve).disabled).toBe(true);
-    expect(getByRole("link", { name: "Connecter le fournisseur d’illustrations" }).getAttribute("href")).toContain("/settings");
+    const revision = getByRole("textbox", message);
+    typeText(revision, "Rends le ciel plus sombre");
+    fireEvent.click(getByRole("button", { name: "Connecter le fournisseur d’illustrations" }));
+    expect(queryByRole("textbox", message)).toBeNull();
+    const providerForms = within(getByRole("region", { name: "Connexions IA" }));
+    const openai = providerForms.getByRole("form", { name: "OpenAI" });
+    expect(providerForms.getAllByRole("form")[0]).toBe(openai);
+    const key = within(openai).getByLabelText("Clé API OpenAI");
+    typeText(key, "test-openai-key");
+    expect(within(openai).getByRole("button", { name: "Enregistrer la clé" }).disabled).toBe(false);
+    await act(async () => fireEvent.submit(openai));
+    expect(savedKeys).toEqual([{ provider: "openai", apiKey: "test-openai-key" }]);
+    expect(key.value).toBe("");
+    expect(within(openai).getByRole("status").textContent).toBe("Clé enregistrée");
 
-    updateConversation(false, [{ ...active, settings }], active._id, { gemini: true, openai: true });
+    fireEvent.click(getByRole("button", { name: "Retour à la conversation" }));
+    expect(getByRole("textbox", message)).toBe(revision);
+    expect(revision.value).toBe("Rends le ciel plus sombre");
     expect(getByRole("button", approve).disabled).toBe(false);
+    expect(router.state.location.pathname).toBe("/atelier");
   } finally {
     cleanup();
     queryClient.clear();

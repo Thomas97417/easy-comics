@@ -1,6 +1,5 @@
 import type { Ref } from "react";
 import { useMutation } from "convex/react";
-import { Link } from "@tanstack/react-router";
 import { BookOpen, Link2, SlidersHorizontal, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
@@ -21,7 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton, StudioMenu } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
-import type { ConversationKey } from "./types";
+import type { ConversationKey, OpenConnections } from "./types";
 
 function ModelChoices<T extends string>({
   label,
@@ -65,6 +64,7 @@ export function Options({
   conversationKey,
   settings,
   connections,
+  openConnections,
   toggleReferences,
   referencesId,
   referencesOpen,
@@ -76,6 +76,7 @@ export function Options({
   conversationKey: ConversationKey;
   settings: AgentOptions;
   connections: ProviderConnections;
+  openConnections: OpenConnections;
   toggleReferences: () => void;
   referencesId: string;
   referencesOpen: boolean;
@@ -176,7 +177,7 @@ export function Options({
             onSelect={(imageModel) => change({ imageModel })}
           />
           <DropdownMenuSeparator className="mx-1 my-1" />
-          <DropdownMenuItem render={<Link to="/settings" search={{ section: "security" }} />}>
+          <DropdownMenuItem onClick={() => openConnections()}>
             <Link2 aria-hidden="true" />
             Gérer les connexions IA
           </DropdownMenuItem>
