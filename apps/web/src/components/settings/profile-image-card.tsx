@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useMutation, useQuery } from "convex/react";
-import { ImagePlus, LoaderCircle, UserRound } from "lucide-react";
+import { Image, ImagePlus, LoaderCircle, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
-import { SettingsRow, settingsAction } from "./settings-card";
+import { SettingsCard, settingsAction } from "./settings-card";
 
 const maxImageSize = 5 * 1024 * 1024;
 
@@ -62,7 +62,11 @@ export default function ProfileImageCard({ image }: { image: string | undefined 
   }
 
   return (
-    <SettingsRow title="Photo de profil" description="Choisissez une image de 5 Mio maximum ou déposez-la sur l’aperçu.">
+    <SettingsCard
+      title="Photo de profil"
+      description="Choisissez une image de 5 Mio maximum ou déposez-la dans la zone ci-dessous."
+      icon={Image}
+    >
       <button
         type="button"
         disabled={isUploading}
@@ -78,17 +82,20 @@ export default function ProfileImageCard({ image }: { image: string | undefined 
           const file = event.dataTransfer.files[0];
           if (file) void uploadPhoto(file);
         }}
-        className="group flex max-w-full items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:gap-4"
+        className={cn(
+          "group flex w-full flex-col items-center gap-4 rounded-sm border border-dashed border-input bg-background px-2 py-6 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait",
+          isDragging && "border-primary bg-accent",
+        )}
       >
         <span
           className={cn(
-            "grid size-14 shrink-0 place-items-center overflow-hidden rounded-full border bg-muted text-accent-foreground sm:size-16",
+            "grid size-20 shrink-0 place-items-center overflow-hidden rounded-full border bg-muted text-muted-foreground",
             isDragging && "border-primary",
           )}
         >
           {imageUrl ? <img src={imageUrl} alt="" className="size-full object-cover" /> : <UserRound aria-hidden="true" className="size-7" />}
         </span>
-        <span className={cn(settingsAction, "inline-flex items-center border border-input bg-background group-hover:bg-muted")}>
+        <span className={cn(settingsAction, "inline-flex items-center border border-input bg-card group-hover:bg-muted")}>
           {isUploading ? <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin" /> : <ImagePlus aria-hidden="true" className="size-4 shrink-0" />}
           {isUploading ? "Envoi de la photo…" : "Changer la photo"}
         </span>
@@ -104,6 +111,6 @@ export default function ProfileImageCard({ image }: { image: string | undefined 
           if (file) void uploadPhoto(file);
         }}
       />
-    </SettingsRow>
+    </SettingsCard>
   );
 }

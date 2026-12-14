@@ -2,7 +2,7 @@
   border: 1px solid var(--border);
 }
 
-.settings-security-card {
+.settings-framed-card {
   border-color: color-mix(in srgb, var(--foreground) 38%, var(--border));
   box-shadow: 2px 2px color-mix(in srgb, var(--foreground) 30%, var(--border));
 }

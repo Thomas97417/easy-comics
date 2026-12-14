@@ -7,9 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
-import { SecurityCard } from "./security-card";
 import { SessionListItem } from "./session-list-item";
-import { settingsAction } from "./settings-card";
+import { SettingsCard, settingsAction } from "./settings-card";
 
 const sessionsQueryKey = ["sessions"];
 
@@ -71,7 +70,7 @@ export default function SessionsCard() {
   }
 
   return (
-    <SecurityCard title="Sessions actives" description="Appareils ayant accès à votre compte." icon={Monitor}>
+    <SettingsCard title="Sessions actives" description="Appareils ayant accès à votre compte." icon={Monitor}>
       {isPending ? (
         <div className="space-y-2" role="status">
           <span className="sr-only">Chargement des sessions…</span>
@@ -114,6 +113,6 @@ export default function SessionsCard() {
           {revokingOthers ? "Déconnexion…" : "Déconnecter les autres appareils"}
         </Button>
       )}
-    </SecurityCard>
+    </SettingsCard>
   );
 }

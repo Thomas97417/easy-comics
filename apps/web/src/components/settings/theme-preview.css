@@ -1,15 +1,10 @@
-.settings-theme-option {
-  border: 1px solid var(--input);
-  background-color: var(--background);
-}
-
 .settings-theme-option:hover,
 .settings-theme-option[data-selected="true"] {
   border-color: var(--primary);
 }
 
 .settings-theme-option[data-selected="true"] {
-  outline: 1px solid var(--primary);
+  box-shadow: 0 0 0 1px var(--primary), 2px 2px var(--primary);
 }
 
 .settings-theme-preview {

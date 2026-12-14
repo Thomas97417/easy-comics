@@ -6,12 +6,9 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { AppearancePanel } from "./appearance-panel";
 import { AgentAccess } from "./agent-access";
 import ChangePasswordCard from "./change-password-card";
-import DeleteAccountCard from "./delete-account-card";
-import ProfileImageCard from "./profile-image-card";
+import { ProfilePanel } from "./profile-panel";
 import SessionsCard from "./sessions-card";
 import { SettingsPanel } from "./settings-card";
-import UpdateEmailCard from "./update-email-card";
-import UpdateNameCard from "./update-name-card";
 import "./settings.css";
 
 const sections = {
@@ -74,14 +71,12 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
 
         {user ? (
           <>
-            <div hidden={section !== "profile"} className="space-y-5 sm:space-y-6">
-              <SettingsPanel className="divide-y divide-border">
-                <ProfileImageCard image={user.image ?? undefined} />
-                <UpdateNameCard key={user.name} name={user.name} />
-                <UpdateEmailCard key={user.email} email={user.email} />
-              </SettingsPanel>
-              {section === "profile" && <DeleteAccountCard />}
-            </div>
+            <ProfilePanel
+              active={section === "profile"}
+              image={user.image ?? undefined}
+              name={user.name}
+              email={user.email}
+            />
             <div hidden={section !== "security"} className="space-y-6 sm:space-y-8">
               {section === "security" && <AgentAccess />}
               <section aria-labelledby="security-account-title" className="space-y-3">

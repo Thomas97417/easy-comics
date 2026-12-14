@@ -5,8 +5,7 @@ import z from "zod";
 import { AuthForm } from "@/components/auth/auth-card-content";
 import { AuthField } from "@/components/auth/auth-field";
 import { authClient } from "@/lib/auth-client";
-import { SecurityCard } from "./security-card";
-import { SettingsSave } from "./settings-card";
+import { SettingsCard, SettingsSave } from "./settings-card";
 
 export default function ChangePasswordCard() {
   const form = useForm({
@@ -43,7 +42,7 @@ export default function ChangePasswordCard() {
   });
 
   return (
-    <SecurityCard
+    <SettingsCard
       title="Mot de passe"
       description="Modifier le mot de passe ferme les autres sessions."
       icon={KeyRound}
@@ -107,6 +106,6 @@ export default function ChangePasswordCard() {
           )}
         </form.Subscribe>
       </AuthForm>
-    </SecurityCard>
+    </SettingsCard>
   );
 }
