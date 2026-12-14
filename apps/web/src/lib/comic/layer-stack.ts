@@ -2,14 +2,16 @@ import type { Layer, LayerEntry, LayerGroup } from "./model";
 
 export type LayerLocation = { entry: LayerEntry; ancestors: LayerGroup[] };
 
-export function layerLocations(
-  entries: LayerEntry[],
-  ancestors: LayerGroup[] = [],
-): LayerLocation[] {
-  return entries.flatMap((entry) => [
-    { entry, ancestors },
-    ...(entry.kind === "group" ? layerLocations(entry.layers, [...ancestors, entry]) : []),
-  ]);
+export function layerLocations(entries: LayerEntry[], ancestors: LayerGroup[] = []): LayerLocation[] {
+  const locations: LayerLocation[] = [];
+  function visit(stack: LayerEntry[], ancestors: LayerGroup[]) {
+    for (const entry of stack) {
+      locations.push({ entry, ancestors });
+      if (entry.kind === "group") visit(entry.layers, [...ancestors, entry]);
+    }
+  }
+  visit(entries, ancestors);
+  return locations;
 }
 
 export function layerLocation(
@@ -37,10 +39,15 @@ export function selectedLayerEntries(
 }
 
 export function flattenLayers(entries: LayerEntry[], inheritedLock = false): Layer[] {
-  return entries.flatMap((entry) => {
-    if (entry.kind === "group") return flattenLayers(entry.layers, inheritedLock || entry.locked);
-    return [inheritedLock && !entry.locked ? { ...entry, locked: true } : entry];
-  });
+  const layers: Layer[] = [];
+  function visit(stack: LayerEntry[], locked: boolean) {
+    for (const entry of stack) {
+      if (entry.kind === "group") visit(entry.layers, locked || entry.locked);
+      else layers.push(locked && !entry.locked ? { ...entry, locked: true } : entry);
+    }
+  }
+  visit(entries, inheritedLock);
+  return layers;
 }
 
 function replaceEntries(entries: LayerEntry[], replace: (entry: LayerEntry) => LayerEntry[]) {
@@ -119,6 +126,7 @@ export function canMoveLocation({ entry, ancestors }: LayerLocation) {
 }
 
 export function movableLayerLocations(entries: LayerEntry[], ids: ReadonlySet<string>) {
+  if (!ids.size) return [];
   const locations = layerLocations(entries).filter(({ entry }) => ids.has(entry.id));
   return locations.length === ids.size &&
     locations.every(

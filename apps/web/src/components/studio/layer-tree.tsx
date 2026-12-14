@@ -4,6 +4,7 @@ import type { SortingStrategy } from "@dnd-kit/sortable";
 import { useCallback, useMemo } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { useEventCallback } from "@/hooks/use-event-callback";
+import { indexLayers } from "@/lib/comic/layer-index";
 import type { LayerEntry } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import type { LayerChange } from "./agent/proposal-layers";
@@ -29,8 +30,12 @@ function LayerListEnd({ enabled }: { enabled: boolean }) {
 
 export function LayerTree({ editor, layers, changes, readOnly, layerPanel, onSelectionChange }: Props) {
   const { collapsed, toggleGroup } = layerPanel;
-  const { list, rows, previewIndex, dragging, destination, dragProps } = useLayerTreeDrag(
-    layers,
+  const tree = useMemo(
+    () => layers === editor.layerIndex.entries ? editor.layerIndex : indexLayers(layers),
+    [layers, editor.layerIndex],
+  );
+  const { viewport, rows, previewIndex, dragging, destination, dragProps } = useLayerTreeDrag(
+    tree,
     layerPanel,
     readOnly ? undefined : editor.dropLayer,
   );
@@ -64,16 +69,24 @@ export function LayerTree({ editor, layers, changes, readOnly, layerPanel, onSel
         disabled={readOnly || rows.length < 2}
       >
         <ul
-          ref={list}
+          ref={viewport.list}
+          onScroll={(event) => viewport.setScrollTop(event.currentTarget.scrollTop)}
+          onFocusCapture={(event) => viewport.setFocusId(event.target.closest("li")?.dataset.sortableId ?? null)}
+          onBlurCapture={() => viewport.setFocusId(null)}
           aria-labelledby="layers-title"
           tabIndex={0}
-          className="studio-scroll-area flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&>li]:shrink-0"
+          className="studio-scroll-area flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-2 [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&>li]:shrink-0"
         >
-          {rows.map(({ entry, ancestors, index, count }) => {
+          {viewport.items.map((row, slot) => {
+            if (typeof row === "number") {
+              return <li key={`spacer-${slot}`} aria-hidden="true" style={{ height: `${row}rem` }} />;
+            }
+            const { entry, ancestors, index, count } = row;
             const change = changes.get(entry.id);
             const props = {
               index,
               count,
+              listSize: rows.length,
               selected: editor.selectedEntryIds.has(entry.id),
               readOnly: readOnly || change === "new" || editor.protectedLayerIds.has(entry.id),
               change,
@@ -86,7 +99,8 @@ export function LayerTree({ editor, layers, changes, readOnly, layerPanel, onSel
                 key={entry.id}
                 {...props}
                 {...groupActions}
-                ancestors={ancestors}
+                nested={ancestors.length > 0}
+                immovable={tree.immovable.has(entry.id)}
                 group={entry}
                 expanded={!collapsed.has(entry.id) && dragging?.id !== entry.id}
                 dropInside={!destination?.sibling && destination?.parentId === entry.id}
@@ -97,7 +111,7 @@ export function LayerTree({ editor, layers, changes, readOnly, layerPanel, onSel
                 {...props}
                 {...layerActions}
                 item={entry}
-                inheritedLock={ancestors.some((group) => group.locked)}
+                inheritedLock={tree.inheritedLocks.has(entry.id)}
               />
             );
           })}

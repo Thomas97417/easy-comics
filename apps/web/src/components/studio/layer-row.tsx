@@ -24,6 +24,7 @@ export const LayerRow = memo(function LayerRow({
   removeLayer,
   index,
   count,
+  listSize,
   inheritedLock,
   indent,
   readOnly,
@@ -34,6 +35,7 @@ export const LayerRow = memo(function LayerRow({
   selected: boolean;
   index: number;
   count: number;
+  listSize: number;
   inheritedLock: boolean;
   indent: number;
   readOnly: boolean;
@@ -47,6 +49,7 @@ export const LayerRow = memo(function LayerRow({
     <SortableRow
       id={item.id}
       name={item.name}
+      listSize={listSize}
       disabled={locked}
       indent={indent}
       className={cn(

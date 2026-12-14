@@ -7,7 +7,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import { canMoveLocation } from "@/lib/comic/layer-stack";
 import type { LayerGroup } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import type { LayerChange } from "./agent/proposal-layers";
@@ -20,7 +19,9 @@ type Props = Pick<ComicEditor, "moveLayer" | "moveLayerOut" | "ungroup"> & {
   selected: boolean;
   index: number;
   count: number;
-  ancestors: LayerGroup[];
+  listSize: number;
+  nested: boolean;
+  immovable: boolean;
   indent: number;
   readOnly: boolean;
   change?: LayerChange;
@@ -38,7 +39,9 @@ export const LayerGroupRow = memo(function LayerGroupRow({
   ungroup,
   index,
   count,
-  ancestors,
+  listSize,
+  nested,
+  immovable,
   indent,
   readOnly,
   change,
@@ -48,13 +51,14 @@ export const LayerGroupRow = memo(function LayerGroupRow({
   onSelect,
 }: Props) {
   const current = !readOnly && selected;
-  const movable = !readOnly && canMoveLocation({ entry: group, ancestors });
+  const movable = !readOnly && !immovable;
   const FolderIcon = expanded ? FolderOpen : Folder;
 
   return (
     <SortableRow
       id={group.id}
       name={group.name}
+      listSize={listSize}
       disabled={!movable}
       indent={indent}
       className={cn(
@@ -101,7 +105,7 @@ export const LayerGroupRow = memo(function LayerGroupRow({
             disabled={!movable}
             onMove={(step) => moveLayer(group.id, step === -1 ? 1 : -1)}
           />
-          {ancestors.length > 0 && (
+          {nested && (
             <DropdownMenuItem disabled={!movable} onClick={() => moveLayerOut(group.id)}>
               <IndentDecrease /> Sortir du groupe
             </DropdownMenuItem>
