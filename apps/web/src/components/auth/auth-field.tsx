@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import PasswordInput from "@/components/ui/password-input";
@@ -12,14 +12,14 @@ type AuthFieldProps = Omit<ComponentProps<"input">, "children" | "className"> & 
   label: string;
   errors: readonly ({ message?: string } | undefined)[];
   hint?: string;
-  labelAction?: ReactNode;
   hideLabel?: boolean;
 };
 
-export function AuthField({ id, label, errors, hint, labelAction, hideLabel, type = "text", ...props }: AuthFieldProps) {
+export function AuthField({ id, label, errors, hint, hideLabel, type = "text", ...props }: AuthFieldProps) {
   const messages = errors.flatMap((error) => error?.message ? [error.message] : []);
   const hasErrors = messages.length > 0;
   const inputProps = {
+    placeholder: hideLabel ? label : undefined,
     ...props,
     id,
     "aria-invalid": hasErrors || undefined,
@@ -28,10 +28,9 @@ export function AuthField({ id, label, errors, hint, labelAction, hideLabel, typ
 
   return (
     <div className="space-y-1.5">
-      <div className={cn("flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1", hideLabel && "sr-only")}>
-        <Label htmlFor={id} className="text-sm font-semibold leading-5">{label}</Label>
-        {labelAction}
-      </div>
+      <Label htmlFor={id} className={cn("text-sm font-semibold leading-5", hideLabel && "sr-only")}>
+        {label}
+      </Label>
       {type === "password" ? (
         <PasswordInput
           {...inputProps}

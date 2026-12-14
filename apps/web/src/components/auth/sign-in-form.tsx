@@ -3,10 +3,11 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import z from "zod";
 import { authClient } from "@/lib/auth-client";
-import { cn } from "@/lib/utils";
 import { AuthForm, AuthIntro, AuthSubmit, authTextLink } from "./auth-card-content";
 import { AuthField } from "./auth-field";
 import { AuthProviders } from "./auth-providers";
+
+const helpLink = "underline-offset-4 hover:text-primary hover:underline";
 
 export function SignInForm({ returnTo }: { returnTo?: string }) {
   const navigate = useNavigate();
@@ -38,6 +39,7 @@ export function SignInForm({ returnTo }: { returnTo?: string }) {
   return (
     <div className="space-y-5">
       <AuthIntro title="Connexion" />
+      <AuthProviders returnTo={returnTo} />
       <AuthForm onSubmit={form.handleSubmit}>
         <form.Field name="email">
           {(field) => (
@@ -45,9 +47,9 @@ export function SignInForm({ returnTo }: { returnTo?: string }) {
               id={field.name}
               name={field.name}
               label="Adresse e-mail"
+              hideLabel
               type="email"
               autoComplete="username"
-              placeholder="vous@exemple.fr"
               value={field.state.value}
               errors={field.state.meta.errors}
               onBlur={field.handleBlur}
@@ -62,11 +64,7 @@ export function SignInForm({ returnTo }: { returnTo?: string }) {
               id={field.name}
               name={field.name}
               label="Mot de passe"
-              labelAction={
-                <Link to="/forgot-password" className={cn(authTextLink, "text-xs")}>
-                  Mot de passe oublié ?
-                </Link>
-              }
+              hideLabel
               type="password"
               autoComplete="current-password"
               value={field.state.value}
@@ -83,11 +81,15 @@ export function SignInForm({ returnTo }: { returnTo?: string }) {
         </form.Subscribe>
       </AuthForm>
 
-      <AuthProviders returnTo={returnTo} />
-
-      <div className="flex flex-wrap justify-between gap-x-4 gap-y-2 border-t pt-4 text-sm">
-        <Link to="/sign-up" search={{ retour: returnTo }} className={authTextLink}>Créer un compte</Link>
-        <Link to="/verify-email" className={authTextLink}>Vérifier mon adresse e-mail</Link>
+      <div className="space-y-4 text-center text-sm text-muted-foreground">
+        <nav aria-label="Aide à la connexion" className="flex flex-wrap justify-center gap-x-4 gap-y-2">
+          <Link to="/forgot-password" className={helpLink}>Mot de passe oublié ?</Link>
+          <Link to="/verify-email" className={helpLink}>Vérifier mon adresse e-mail</Link>
+        </nav>
+        <p>
+          Pas encore de compte ?{" "}
+          <Link to="/sign-up" search={{ retour: returnTo }} className={authTextLink}>Créer un compte</Link>
+        </p>
       </div>
     </div>
   );
