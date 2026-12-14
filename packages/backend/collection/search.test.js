@@ -1,17 +1,24 @@
-import { expect, test } from "bun:test";
-import { api } from "../convex/_generated/api";
+import { afterEach, beforeEach, expect, jest, test } from "bun:test";
+import { api, internal } from "../convex/_generated/api";
+import { ensureCreator } from "../convex/comics/shared";
 import { setChapterPublished } from "../convex/comics/visibility";
 import { createConvexTest } from "../testing/convex";
 
-async function setup() {
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => {
+  jest.clearAllTimers();
+  jest.useRealTimers();
+});
+
+async function setup({ title = "Le Dernier Dragon", name = "Camille Lenoir" } = {}) {
   const t = createConvexTest({ "./comicSearch.ts": () => import("../convex/comicSearch") });
   const ids = await t.run(async (ctx) => {
     const ownerId = "author";
-    const creatorId = await ctx.db.insert("creators", { userId: ownerId, name: "Camille Lenoir" });
+    const creatorId = await ctx.db.insert("creators", { userId: ownerId, name });
     const series = { ownerId, description: "", likeCount: 0 };
     await ctx.db.insert("series", { ...series, title: "Dragon en préparation", chapterCount: 0 });
     const seriesId = await ctx.db.insert("series", {
-      ...series, creatorId, title: "Le Dernier Dragon", chapterCount: 2, lastPublishedAt: Date.now(),
+      ...series, creatorId, title, chapterCount: 2, lastPublishedAt: Date.now(),
     });
     const page = await ctx.storage.store(new Blob(["page"]));
     const chapter = (number, title) => ctx.db.insert("publications", {
@@ -21,10 +28,29 @@ async function setup() {
     const second = await chapter(2, "Les écailles du dragon");
     return { creatorId, seriesId, first, second };
   });
+  const backfill = async () => {
+    for (const table of ["series", "publications", "creators"]) {
+      await t.mutation(internal.comicSearch.backfill, { table });
+    }
+  };
+  await backfill();
   const search = (text) => t.query(api.comicSearch.suggestions, { text });
   const publish = (id, value) => t.run(async (ctx) => setChapterPublished(ctx, await ctx.db.get(id), value));
-  return { ...ids, search, publish };
+  return { ...ids, t, backfill, search, publish };
 }
+
+test("la recherche ignore les accents et conserve l’orthographe des œuvres et des profils existants", async () => {
+  const { t, backfill, search, creatorId, seriesId, second } = await setup({ title: "Néon Rush", name: "Éloïse Cœur" });
+  await backfill();
+  for (const text of ["neon", "NÉON", "ne\u0301on", "Neon ru"]) {
+    expect((await search(text)).series).toEqual([{ _id: seriesId, title: "Néon Rush", creator: "Éloïse Cœur" }]);
+  }
+  expect((await search("ecailles")).chapters).toMatchObject([{ _id: second, title: "Les écailles du dragon" }]);
+  expect((await search("eloise coeur")).creators).toMatchObject([{ _id: creatorId, name: "Éloïse Cœur" }]);
+  await t.run((ctx) => ensureCreator(ctx, "author", "André"));
+  expect((await search("eloise")).creators).toEqual([]);
+  expect((await search("andre")).creators).toMatchObject([{ _id: creatorId, name: "André" }]);
+});
 
 test("les suggestions distinguent les titres, le chapitre dans sa série et le nom du créateur", async () => {
   const { search, creatorId, seriesId, second } = await setup();

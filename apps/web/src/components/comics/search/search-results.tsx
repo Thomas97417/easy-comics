@@ -34,7 +34,6 @@ export function searchGroups({ series, chapters, creators }: Suggestions) {
 }
 
 const messages = {
-  idle: "Saisissez un titre de série, de chapitre ou un nom de créateur.",
   pending: "Recherche en cours…",
   error: "Recherche indisponible. Réessayez dans un instant.",
   success: "Aucun résultat pour cette recherche.",

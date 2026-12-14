@@ -4,7 +4,7 @@ import { comicFileType } from "../../comic-file";
 import type { Id } from "../_generated/dataModel";
 import { internalMutation, type QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
-import { createSeriesForFirstChapter, ensureCreator } from "./shared";
+import { createSeriesForFirstChapter, ensureCreator, normalizeSearchText } from "./shared";
 
 const owner = { ownerId: v.string(), expectedName: v.string() };
 
@@ -52,6 +52,7 @@ export const publish = internalMutation({
     for (const { chapters, ...album } of series) {
       const seriesId = await ctx.db.insert("series", {
         ...album, ownerId, creatorId, cover: files[`${album.slug}.webp`],
+        searchText: normalizeSearchText(album.title),
         chapterCount: chapters.length, likeCount: 0, lastPublishedAt: Date.now(),
       });
       seriesIds.set(album.slug, seriesId);
@@ -64,6 +65,7 @@ export const publish = internalMutation({
       if (!seriesId) throw new ConvexError(`La série du chapitre ${slug} est introuvable.`);
       const publicationId = await ctx.db.insert("publications", {
         creatorId, slug, title, genre, description: "", seriesId, chapter: chapter ?? 1,
+        searchText: normalizeSearchText(title),
         pages: [files[`${slug}.webp`]], pageInfo: [{ ...pageSize, alt: transcript }],
         cover, likeCount: 0, commentCount: 0,
       });

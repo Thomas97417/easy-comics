@@ -1,57 +1,73 @@
 import { v } from "convex/values";
 import { maxComicTitleLength } from "../comic-file";
-import { query } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { internalMutation, query } from "./_generated/server";
+import { normalizeSearchText } from "./comics/shared";
 import { publicChapterCount } from "./comics/visibility";
 
 const groupSize = 4;
 const candidateLimit = 12;
 
-function words(value: string) {
-  return value.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-}
-
-function foldAccents(value: string) {
-  return value.normalize("NFD").replace(/\p{M}/gu, "");
-}
+export const backfill = internalMutation({
+  args: {
+    table: v.optional(v.union(v.literal("series"), v.literal("publications"), v.literal("creators"))),
+    cursor: v.optional(v.string()),
+  },
+  handler: async (ctx, { table = "series", cursor }) => {
+    const result = await ctx.db.query(table).paginate({ cursor: cursor ?? null, numItems: 32 });
+    for (const entry of result.page) {
+      const searchText = normalizeSearchText("name" in entry ? entry.name : entry.title);
+      if (entry.searchText !== searchText) await ctx.db.patch(entry._id, { searchText });
+    }
+    if (!result.isDone) {
+      await ctx.scheduler.runAfter(0, internal.comicSearch.backfill, { table, cursor: result.continueCursor });
+    } else if (table !== "creators") {
+      await ctx.scheduler.runAfter(0, internal.comicSearch.backfill, {
+        table: table === "series" ? "publications" : "creators",
+      });
+    }
+  },
+});
 
 export const suggestions = query({
   args: { text: v.string() },
   handler: async (ctx, { text }) => {
+    const normalized = normalizeSearchText(text.slice(0, maxComicTitleLength));
+    if (!normalized) return { series: [], chapters: [], creators: [] };
     // Convex accepte au plus 16 termes par recherche.
-    const terms = words(text.slice(0, maxComicTitleLength)).slice(0, 16);
-    if (!terms.length) return { series: [], chapters: [], creators: [] };
-    const search = terms.join(" ");
-    const prefixes = terms.map(foldAccents);
+    const prefixes = normalized.split(" ", 16);
+    const search = prefixes.join(" ");
+
     // L’index classe aussi les résultats qui ne contiennent qu’un seul des mots.
-    function matches(value: string) {
-      const tokens = words(value).map(foldAccents);
+    function matches({ searchText }: { searchText?: string }) {
+      const tokens = searchText?.split(" ") ?? [];
       return prefixes.every((prefix) => tokens.some((word) => word.startsWith(prefix)));
     }
 
     const [series, chapters, creators] = await Promise.all([
       ctx.db.query("series")
-        .withSearchIndex("search_title", (q) => q.search("title", search))
+        .withSearchIndex("search_text", (q) => q.search("searchText", search))
         .filter((q) => q.neq(q.field("lastPublishedAt"), undefined))
         .take(candidateLimit),
       ctx.db.query("publications")
-        .withSearchIndex("search_title", (q) => q.search("title", search).eq("isPrivate", undefined))
+        .withSearchIndex("search_text", (q) => q.search("searchText", search).eq("isPrivate", undefined))
         .take(candidateLimit),
       ctx.db.query("creators")
-        .withSearchIndex("search_name", (q) => q.search("name", search))
+        .withSearchIndex("search_text", (q) => q.search("searchText", search))
         .take(candidateLimit),
     ]);
 
-    const visibleSeries = series.filter((entry) => entry.creatorId && publicChapterCount(entry) > 0 && matches(entry.title));
+    const visibleSeries = series.filter((entry) => entry.creatorId && publicChapterCount(entry) > 0 && matches(entry));
     const [albums, publications, profiles] = await Promise.all([
       Promise.all(visibleSeries.slice(0, groupSize).map(async ({ _id, title, creatorId }) => {
         const creator = creatorId && await ctx.db.get(creatorId);
         return { _id, title, creator: creator?.name };
       })),
-      Promise.all(chapters.filter((entry) => matches(entry.title)).slice(0, groupSize).map(async ({ _id, title, seriesId, chapter }) => {
+      Promise.all(chapters.filter(matches).slice(0, groupSize).map(async ({ _id, title, seriesId, chapter }) => {
         const parent = seriesId && await ctx.db.get(seriesId);
         return { _id, title, chapter, series: parent?.title };
       })),
-      Promise.all(creators.filter((entry) => matches(entry.name)).map(async ({ _id, name }) => {
+      Promise.all(creators.filter(matches).map(async ({ _id, name }) => {
         const latest = await ctx.db.query("publications")
           .withIndex("by_creator_and_visibility", (q) => q.eq("creatorId", _id).eq("isPrivate", undefined))
           .order("desc").first();

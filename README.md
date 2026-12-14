@@ -162,6 +162,16 @@ bunx --bun convex run comics/migrateSeries:linkStandaloneChapters
 
 Relancer la commande tant que `hasMore` vaut `true`. Chaque passage traite jusqu’à 32 BD et conserve leurs dates, leurs liens et leurs interactions.
 
+## Activer la recherche sans accents sur un catalogue existant
+
+Après la mise à jour des fonctions Convex, lancer une fois cette commande depuis `packages/backend` sur chaque déploiement qui contient déjà des séries, des chapitres ou des créateurs.
+
+```bash
+bunx --bun convex run comicSearch:backfill
+```
+
+La commande remplit le champ `searchText` par lots de 32, sans changer les titres ni les noms affichés. Elle peut être relancée. Les nouvelles publications et les imports renseignent ce champ automatiquement.
+
 ## Initialiser le classement des créateurs
 
 Sur un déploiement qui possède déjà des compteurs de vues, lancer une fois cette commande depuis `packages/backend` après la mise à jour des fonctions Convex.

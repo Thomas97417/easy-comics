@@ -17,7 +17,7 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
   const [open, setOpen] = useState(false);
   const [debounced, setDebounced] = useState("");
   const text = value.trim();
-  const visible = !!mobile || open;
+  const visible = !!text && (!!mobile || open);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(text), 200);
@@ -26,13 +26,13 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
 
   const result = useQuery({
     query: api.comicSearch.suggestions,
-    args: visible && text && text === debounced ? { text } : "skip",
+    args: visible && text === debounced ? { text } : "skip",
   });
   const groups = result.status === "success" ? searchGroups(result.data) : [];
-  const results = (
+  const results = visible && (
     <SearchResults
       groups={groups}
-      status={text ? result.status : "idle"}
+      status={result.status}
       onSelect={() => {
         setOpen(false);
         setValue("");
@@ -43,8 +43,12 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
 
   return (
     <Autocomplete.Root
-      inline={!!mobile} items={groups} filteredItems={groups} autoHighlight="always" openOnInputClick
-      value={value} onValueChange={setValue} open={visible}
+      inline={!!mobile} items={groups} filteredItems={groups} autoHighlight="always" openOnInputClick={!!text}
+      value={value} open={visible}
+      onValueChange={(next) => {
+        setValue(next);
+        setOpen(!!next.trim());
+      }}
       onOpenChange={(next, details) => {
         if (!next && details.event instanceof KeyboardEvent && details.event.key === "Enter") return;
         setOpen(next);

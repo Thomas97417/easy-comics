@@ -19,6 +19,7 @@ async function setup() {
     "./comicNotifications.ts": () => import("../convex/comicNotifications"),
     "./comicProjects.ts": () => import("../convex/comicProjects"),
     "./comicPublications.ts": () => import("../convex/comicPublications"),
+    "./comicSearch.ts": () => import("../convex/comicSearch"),
     "./comicSeries.ts": () => import("../convex/comicSeries"),
   });
   const author = { _id: owner.ownerId, name: owner.expectedName };
@@ -47,6 +48,8 @@ test("l’import vérifie le compte, crée les projets et ne duplique pas la col
   await expect(t.mutation(collection.publish, { ...owner, files: {} })).rejects.toThrow("Fichier invalide");
   const result = await t.mutation(collection.publish, { ...owner, files });
   expect(result).toMatchObject({ imported: true, series: 9, publications: 14 });
+  expect((await t.query(api.comicSearch.suggestions, { text: "neon" })).series).toMatchObject([{ title: "Néon Rush" }]);
+  expect((await t.query(api.comicSearch.suggestions, { text: "eclair" })).chapters).toMatchObject([{ title: "Livraison éclair" }]);
   expect(await t.mutation(collection.prepare, owner)).toEqual({ imported: true, uploads: [] });
   expect(await t.mutation(collection.publish, { ...owner, files })).toEqual({ imported: false });
   const projects = await thomas.query(api.comicProjects.listMine, { paginationOpts });

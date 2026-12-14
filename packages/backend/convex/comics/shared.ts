@@ -14,13 +14,20 @@ export function authorName(name: string) {
   return name.trim().slice(0, 120) || "Membre Trame";
 }
 
+export function normalizeSearchText(value: string) {
+  return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
+    .replace(/œ/g, "oe").replace(/æ/g, "ae")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
 export async function ensureCreator(ctx: MutationCtx, userId: string, userName: string) {
   const creator = await ctx.db.query("creators")
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .unique();
   const name = authorName(userName);
-  if (!creator) return ctx.db.insert("creators", { userId, name });
-  if (creator.name !== name) await ctx.db.patch(creator._id, { name });
+  const searchText = normalizeSearchText(name);
+  if (!creator) return ctx.db.insert("creators", { userId, name, searchText });
+  if (creator.name !== name || creator.searchText !== searchText) await ctx.db.patch(creator._id, { name, searchText });
   return creator._id;
 }
 
@@ -39,7 +46,7 @@ type FirstChapterSeries = Pick<Doc<"series">,
 };
 
 export function createSeriesForFirstChapter(ctx: MutationCtx, series: FirstChapterSeries) {
-  return ctx.db.insert("series", { ...series, chapterCount: 1, likeCount: 0 });
+  return ctx.db.insert("series", { ...series, searchText: normalizeSearchText(series.title), chapterCount: 1, likeCount: 0 });
 }
 
 export async function publicationCard(ctx: QueryCtx, publication: Doc<"publications">) {

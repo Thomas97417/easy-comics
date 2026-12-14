@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { maxComicTitleLength } from "../../comic-file";
 import { internal } from "../_generated/api";
 import { internalMutation } from "../_generated/server";
-import { chapterSeries, createSeriesForFirstChapter, ensureCreator } from "./shared";
+import { chapterSeries, createSeriesForFirstChapter, ensureCreator, normalizeSearchText } from "./shared";
 
 export const publish = internalMutation({
   args: {
@@ -40,6 +40,7 @@ export const publish = internalMutation({
     const chapter = (series?.chapterCount ?? 0) + 1;
     const publicationId = await ctx.db.insert("publications", {
       creatorId, title: project.title, description: args.description,
+      searchText: normalizeSearchText(project.title),
       seriesId, chapter, pages: args.pages, likeCount: 0, commentCount: 0,
     });
     await ctx.db.patch(project._id, { publicationId });
