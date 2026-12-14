@@ -24,18 +24,15 @@ function GoogleIcon({ className }: { className?: string }) {
 
 export function AuthProviders({ returnTo = "/" }: { returnTo?: string }) {
   return (
-    <div className="space-y-3">
-      <p className="flex items-center gap-3 text-xs font-medium text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
-        Ou continuer avec
-      </p>
-      <div className="grid grid-cols-2 gap-3">
+    <div className="space-y-5">
+      <div className="grid gap-3">
         <Button
           type="button"
           variant="outline"
           className={providerButton}
           onClick={() => authClient.signIn.social({ provider: "github", callbackURL: returnTo })}
         >
-          <GitHubIcon className="size-4" /> GitHub
+          <GitHubIcon className="size-4" /> Continuer avec GitHub
         </Button>
         <Button
           type="button"
@@ -43,9 +40,12 @@ export function AuthProviders({ returnTo = "/" }: { returnTo?: string }) {
           className={providerButton}
           onClick={() => authClient.signIn.social({ provider: "google", callbackURL: returnTo })}
         >
-          <GoogleIcon className="size-4" /> Google
+          <GoogleIcon className="size-4" /> Continuer avec Google
         </Button>
       </div>
+      <p className="flex items-center gap-3 text-xs font-medium text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+        ou
+      </p>
     </div>
   );
 }
