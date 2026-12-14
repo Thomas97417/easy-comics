@@ -17,7 +17,6 @@ import {
 import { useProfileImage } from "@/hooks/use-profile-image";
 import { authClient } from "@/lib/auth-client";
 
-import { Button } from "./ui/button";
 import "./user-menu.css";
 
 const actionClassName = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 text-sm font-medium";
@@ -53,16 +52,13 @@ export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Menu du compte de ${displayName}`}
-        render={
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="size-10 rounded-full sm:size-11"
-          />
-        }
+        className="group grid size-10 place-items-center hover:opacity-80 focus-visible:outline-none sm:size-11"
       >
-        <ProfileAvatar name={name.trim() || email} src={imageUrl} className="size-7 text-sm sm:size-8" />
+        <ProfileAvatar
+          name={name.trim() || email}
+          src={imageUrl}
+          className="size-7 text-sm group-focus-visible:outline-2 group-focus-visible:-outline-offset-2 group-focus-visible:outline-ring sm:size-8"
+        />
       </DropdownMenuTrigger>
       <AccountMenuContent className="w-72">
         <DropdownMenuGroup>
