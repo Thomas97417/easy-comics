@@ -6,10 +6,11 @@ import { RecentChapterCard, SeriesCard, seriesGrid } from "../comic-cards";
 import { ComicLoadMore } from "../comic-layout";
 import { LayoutToggle, type CollectionLayout } from "../layout-toggle";
 import { publicationPortraitFrame } from "../publication-portrait";
-import { DiscoverFeature, DiscoverFeatureLoading } from "./discover-feature";
+import { DiscoverFeatureLoading } from "./discover-feature";
+import { DiscoverFeatureCarousel } from "./discover-feature-carousel";
 
 const pageSize = 12;
-const initialPage = { initialNumItems: pageSize + 1 };
+const initialPage = { initialNumItems: pageSize };
 const chapterGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-5 sm:gap-y-8";
 
 export function DiscoverCatalog({ series, layout, onLayoutChange }: {
@@ -20,7 +21,6 @@ export function DiscoverCatalog({ series, layout, onLayoutChange }: {
   const recentChapters = usePaginatedQuery(api.comicPublications.list, series ? "skip" : {}, initialPage);
   const seriesCatalog = usePaginatedQuery(api.comicSeries.list, series ? {} : "skip", initialPage);
   const { results, status, loadMore } = series ? seriesCatalog : recentChapters;
-  const [featured, ...entries] = results;
   const loading = status === "LoadingFirstPage";
   const portrait = !series && layout === "grid";
   const listing = layout === "list" ? "grid gap-3" : series
@@ -29,8 +29,10 @@ export function DiscoverCatalog({ series, layout, onLayoutChange }: {
 
   return (
     <>
-      {loading ? <DiscoverFeatureLoading series={series} /> : <DiscoverFeature item={featured} series={series} />}
-      {(entries.length > 0 || status !== "Exhausted") && (
+      {loading ? <DiscoverFeatureLoading series={series} /> : (
+        <DiscoverFeatureCarousel key={series ? "series" : "chapters"} items={results.slice(0, 3)} series={series} />
+      )}
+      {(results.length > 0 || status !== "Exhausted") && (
         <section aria-labelledby="discover-list-title" aria-busy={loading} className="mt-8 sm:mt-11">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-5">
             <h2 id="discover-list-title" className="comic-type section-title text-[clamp(1.5rem,3.8vw,2.65rem)]">
@@ -49,7 +51,7 @@ export function DiscoverCatalog({ series, layout, onLayoutChange }: {
                 {layout === "grid" && <Skeleton className={cn("h-4 w-2/3 rounded-sm motion-reduce:animate-none", portrait ? "mx-auto mt-2" : "m-4")} />}
                 {portrait && <Skeleton className="mx-auto mt-1.5 h-2.5 w-1/4 rounded-sm motion-reduce:animate-none" />}
               </div>
-            )) : entries.map((item) => (
+            )) : results.map((item) => (
               "chapterCount" in item
                 ? <SeriesCard key={item._id} series={item} layout={layout} variant="discover" />
                 : <RecentChapterCard key={item._id} chapter={item} layout={layout} variant="discover" />
