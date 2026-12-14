@@ -49,10 +49,15 @@ export function createSeriesForFirstChapter(ctx: MutationCtx, series: FirstChapt
   return ctx.db.insert("series", { ...series, searchText: normalizeSearchText(series.title), chapterCount: 1, likeCount: 0 });
 }
 
+export function publicationCover(ctx: QueryCtx, publication: Doc<"publications">) {
+  const cover = publication.cover ?? publication.pages[0];
+  return cover ? ctx.storage.getUrl(cover) : null;
+}
+
 export async function publicationCard(ctx: QueryCtx, publication: Doc<"publications">) {
   const [creator, cover, series] = await Promise.all([
     ctx.db.get(publication.creatorId),
-    ctx.storage.getUrl(publication.cover ?? publication.pages[0]),
+    publicationCover(ctx, publication),
     publication.seriesId ? ctx.db.get(publication.seriesId) : null,
   ]);
   return {
@@ -77,12 +82,9 @@ export function publicCreatorSeries(ctx: QueryCtx, creatorId: Id<"creators">) {
 }
 
 export async function seriesCover(ctx: QueryCtx, series: Doc<"series">) {
-  let coverId = series.cover;
-  if (series.coverIsPrivate) {
-    const chapter = await publicSeriesChapters(ctx, series._id).first();
-    coverId = chapter?.cover ?? chapter?.pages[0];
-  }
-  return coverId ? ctx.storage.getUrl(coverId) : null;
+  if (!series.coverIsPrivate) return series.cover ? ctx.storage.getUrl(series.cover) : null;
+  const chapter = await publicSeriesChapters(ctx, series._id).first();
+  return chapter ? publicationCover(ctx, chapter) : null;
 }
 
 export async function seriesCard(ctx: QueryCtx, series: Doc<"series">) {

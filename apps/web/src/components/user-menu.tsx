@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { AccountMenuContent } from "@/components/account-menu-content";
+import { ProfileAvatar } from "@/components/thumbnail";
 import {
   DropdownMenu,
   DropdownMenuGroup,
@@ -24,7 +25,6 @@ const actionClassName = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 text-sm f
 export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
   const { data: session } = authClient.useSession();
   const imageUrl = useProfileImage(session?.user.image);
-  const [failedImage, setFailedImage] = useState<string>();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -32,7 +32,6 @@ export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
 
   const { name, email } = session.user;
   const displayName = name.trim() || "Mon compte";
-  const initial = Array.from(name.trim() || email)[0]?.toLocaleUpperCase("fr") ?? "?";
 
   async function signOut() {
     setSigningOut(true);
@@ -63,11 +62,7 @@ export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
           />
         }
       >
-        <span aria-hidden="true" className="grid size-7 place-items-center overflow-hidden rounded-full bg-secondary text-sm font-semibold text-secondary-foreground sm:size-8">
-          {imageUrl && imageUrl !== failedImage
-            ? <img src={imageUrl} alt="" className="size-full object-cover" onError={() => setFailedImage(imageUrl)} />
-            : initial}
-        </span>
+        <ProfileAvatar name={name.trim() || email} src={imageUrl} className="size-7 text-sm sm:size-8" />
       </DropdownMenuTrigger>
       <AccountMenuContent className="w-72">
         <DropdownMenuGroup>
