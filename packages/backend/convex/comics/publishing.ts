@@ -1,7 +1,8 @@
 import { v } from "convex/values";
+import { maxComicTitleLength } from "../../comic-file";
 import { internal } from "../_generated/api";
 import { internalMutation } from "../_generated/server";
-import { chapterSeries, ensureCreator } from "./shared";
+import { chapterSeries, createSeriesForFirstChapter, ensureCreator } from "./shared";
 
 export const publish = internalMutation({
   args: {
@@ -11,6 +12,7 @@ export const publish = internalMutation({
     revision: v.number(),
     description: v.string(),
     seriesId: v.optional(v.string()),
+    seriesTitle: v.optional(v.string()),
     pages: v.array(v.id("_storage")),
   },
   handler: async (ctx, args) => {
@@ -23,21 +25,29 @@ export const publish = internalMutation({
     if (project.pageCount !== args.pages.length) return { error: "Des pages sont manquantes.", status: 400 };
     const series = args.seriesId ? await chapterSeries(ctx, args.seriesId, args.ownerId) : null;
     if (args.seriesId && !series) return { error: "Choisissez une de vos séries.", status: 404 };
+    const seriesTitle = (args.seriesTitle ?? project.title).trim();
+    if (!series && (!seriesTitle || seriesTitle.length > maxComicTitleLength)) {
+      return { error: `Le titre de la série doit contenir de 1 à ${maxComicTitleLength} caractères.`, status: 400 };
+    }
 
     const creatorId = await ensureCreator(ctx, args.ownerId, args.name);
-
-    const chapter = series ? series.chapterCount + 1 : undefined;
+    const lastPublishedAt = Date.now();
+    const seriesId = series?._id ?? await createSeriesForFirstChapter(ctx, {
+      ownerId: args.ownerId, creatorId, title: seriesTitle, description: args.description,
+      cover: args.pages[0], lastPublishedAt,
+    });
+    const chapter = (series?.chapterCount ?? 0) + 1;
     const publicationId = await ctx.db.insert("publications", {
       creatorId, title: project.title, description: args.description,
-      seriesId: series?._id, chapter, pages: args.pages, likeCount: 0, commentCount: 0,
+      seriesId, chapter, pages: args.pages, likeCount: 0, commentCount: 0,
     });
     await ctx.db.patch(project._id, { publicationId });
-    if (series && chapter !== undefined) {
+    if (series) {
       await ctx.db.patch(series._id, {
         chapterCount: chapter,
         creatorId,
         cover: series.cover ?? args.pages[0],
-        lastPublishedAt: Date.now(),
+        lastPublishedAt,
       });
       await ctx.scheduler.runAfter(0, internal.comicNotifications.deliver, { publicationId, source: "series", cursor: null });
     }

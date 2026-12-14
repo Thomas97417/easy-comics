@@ -24,18 +24,18 @@ export const Route = createFileRoute("/publications/$publicationId")({
 function PublicationPage() {
   const { publicationId } = Route.useParams();
   const { data: publication } = useSuspenseQuery(publicationQuery(publicationId));
-  if (!publication) return <ComicMissing title="Publication introuvable" />;
+  if (!publication) return <ComicMissing title="Chapitre introuvable" />;
   const { _id, title, series, creator, genre, publishedAt, description, viewer, previousChapter, nextChapter } = publication;
   return (
     <main className={cn(comicWidth, "space-y-6 py-6 sm:space-y-8 sm:py-9")}>
       <div className="mx-auto max-w-[57rem] space-y-5">
         <Link to="/decouvrir" className="inline-flex items-center gap-2 text-sm font-semibold hover:text-primary">
-          <ArrowLeft className="size-4" aria-hidden="true" /> Catalogue
+          <ArrowLeft className="size-4" aria-hidden="true" /> Découvrir
         </Link>
         <div className="space-y-4">
           {series && (
             <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="inline-flex max-w-full items-center gap-2 pb-2 text-sm font-bold wrap-anywhere text-primary hover:underline">
-              <BookOpen className="size-4 shrink-0" aria-hidden="true" /> {series.title} · Chapitre {series.chapter}
+              <BookOpen className="size-4 shrink-0" aria-hidden="true" /> {series.title} · Chapitre {series.chapter ?? 1}
             </Link>
           )}
           <h1 className={cn(comicHeadline, "text-[clamp(2.5rem,6vw,4.5rem)] wrap-anywhere")}>{title}</h1>

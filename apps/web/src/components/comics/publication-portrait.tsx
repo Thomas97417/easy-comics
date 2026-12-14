@@ -21,7 +21,7 @@ export function PublicationPortrait({ cover, title, detail }: { cover: string | 
         <h3 className="line-clamp-2 text-sm leading-tight font-medium text-balance wrap-anywhere group-hover:text-primary sm:text-[15px]">
           {title}
         </h3>
-        <p className="text-xs leading-5 text-muted-foreground">{detail}</p>
+        <p className="truncate text-xs leading-5 text-muted-foreground" title={detail}>{detail}</p>
       </div>
     </>
   );

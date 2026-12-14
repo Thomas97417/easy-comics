@@ -14,9 +14,7 @@
       "react": "19.2.4",
       "react-dom": "19.2.4",
       "better-auth": "1.4.9",
-      "@convex-dev/better-auth": "^0.10.9",
-      "react": "19.2.4",
-      "react-dom": "19.2.4"
+      "@convex-dev/better-auth": "^0.10.9"
     }
   },
   "type": "module",

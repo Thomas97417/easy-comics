@@ -47,16 +47,19 @@ test("l’import vérifie le compte, crée les projets et ne duplique pas la col
   await expect(t.mutation(collection.publish, { ...owner, ownerId: "unknown", files })).rejects.toThrow("compte");
   await expect(t.mutation(collection.publish, { ...owner, files: {} })).rejects.toThrow("Fichier invalide");
   const result = await t.mutation(collection.publish, { ...owner, files });
-  expect(result).toMatchObject({ imported: true, series: 5, publications: 14 });
+  expect(result).toMatchObject({ imported: true, series: 9, publications: 14 });
   expect(await t.mutation(collection.prepare, owner)).toEqual({ imported: true, uploads: [] });
   expect(await t.mutation(collection.publish, { ...owner, files })).toEqual({ imported: false });
   const projects = await thomas.query(api.comicProjects.listMine, { paginationOpts });
   const works = await t.query(api.comicPublications.listByCreator, { creatorId: result.creatorId, paginationOpts });
   expect(projects.page).toHaveLength(14);
   expect(projects.page.map((p) => p.publicationId).sort()).toEqual(works.page.map((p) => p._id).sort());
+  expect(works.page.every((chapter) => chapter.series?.chapter)).toBe(true);
   const { page: albums } = await thomas.query(api.comicSeries.listMine, { paginationOpts });
-  expect(albums).toHaveLength(5);
+  expect(albums).toHaveLength(9);
   expect(albums.every((album) => album.cover)).toBe(true);
+  const { page: authorSeries } = await t.query(api.comicSeries.listByCreator, { creatorId: result.creatorId, paginationOpts });
+  expect(authorSeries.find(({ title }) => title === "La graine de Mars")).toMatchObject({ chapterCount: 1 });
   expect((await t.query(api.comicSeries.listMine, { paginationOpts })).page).toHaveLength(0);
 });
 

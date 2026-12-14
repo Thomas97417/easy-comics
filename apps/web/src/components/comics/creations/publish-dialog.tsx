@@ -9,23 +9,23 @@ import { comicPages } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ComicDialogContent } from "../comic-dialog";
 import { ComicLoading } from "../comic-layout";
+import { ChapterSeriesPicker } from "./chapter-series-picker";
 import { creationButton, publishButton, readButton } from "./creation-ui";
 import { ProjectCover } from "./project-cover";
-import { PublicationFormat } from "./publication-format";
-import { SeriesForm, type NewSeries } from "./series-form";
+import type { NewSeries } from "./series-form";
 import { SynopsisField } from "./synopsis-field";
 
 export function PublishDialog({ project, onClose }: { project: SavedProject | null | undefined; onClose: () => void }) {
   const navigate = useNavigate();
-  const [chapter, setChapter] = useState(false);
   const [series, setSeries] = useState<NewSeries>();
+  const [enteredSeriesTitle, setSeriesTitle] = useState<string>();
   const [description, setDescription] = useState("");
-  const [creating, setCreating] = useState(false);
   const [preparing, setPreparing] = useState<number>();
   const [error, setError] = useState<string>();
   const busy = preparing !== undefined;
   const publicationId = project?.publicationId;
-  const canPublish = !busy && (!chapter || !!series);
+  const seriesTitle = enteredSeriesTitle ?? project?.title ?? "";
+  const canPublish = !busy && (!!series || !!seriesTitle.trim());
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,9 +33,9 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
     setPreparing(0);
     setError(undefined);
     try {
-      const options = { description, seriesId: chapter ? series?._id : undefined };
+      const options = series ? { description, seriesId: series._id } : { description, seriesTitle };
       const { publicationId } = await publishSavedComic(project, options, setPreparing);
-      toast.success(chapter ? "Chapitre publié." : "BD publiée.");
+      toast.success("Chapitre publié.");
       await navigate({ to: "/publications/$publicationId", params: { publicationId } });
     } catch (failure) {
       setError(failure instanceof ComicRequestError ? failure.message : "La publication a échoué. Vérifiez que toutes les images du projet s’affichent, puis réessayez.");
@@ -44,20 +44,10 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
     }
   }
 
-  if (creating) return (
-    <SeriesForm
-      onCancel={() => setCreating(false)}
-      onCreated={(created) => {
-        setSeries(created);
-        setCreating(false);
-      }}
-    />
-  );
-
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
       <ComicDialogContent
-        title={publicationId ? "Publication en ligne" : "Publier la BD"}
+        title={publicationId ? "Chapitre en ligne" : "Publier un chapitre"}
         className={cn(project && !publicationId && "sm:max-w-[min(46rem,calc(100%-2rem))]")} busy={busy}
       >
         {project === undefined ? <ComicLoading label="Chargement du projet…" /> : !project ? (
@@ -65,7 +55,7 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
         ) : publicationId ? (
           <div className="space-y-5 p-6">
             <DialogDescription className="text-sm wrap-anywhere">{project.title} · {comicPages(project.pageCount)}</DialogDescription>
-            <Link to="/publications/$publicationId" params={{ publicationId }} className={readButton}>Lire la publication</Link>
+            <Link to="/publications/$publicationId" params={{ publicationId }} className={readButton}>Lire le chapitre</Link>
           </div>
         ) : (
           <form onSubmit={submit} className="grid min-w-0 sm:grid-cols-[36%_minmax(0,1fr)]">
@@ -79,9 +69,8 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
               </div>
             </div>
             <div className="min-w-0 space-y-4 p-4 sm:space-y-5 sm:p-6">
-              <PublicationFormat
-                chapter={chapter} onChange={setChapter} series={series} onSelect={setSeries}
-                onCreate={() => setCreating(true)} disabled={busy}
+              <ChapterSeriesPicker
+                series={series} onSelect={setSeries} title={seriesTitle} onTitleChange={setSeriesTitle} disabled={busy}
               />
               <SynopsisField value={description} onChange={setDescription} disabled={busy} />
               <DialogDescription className="flex gap-2 text-[13px] leading-5">
@@ -98,7 +87,7 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
               <DialogFooter className="gap-3 min-[375px]:flex-row min-[375px]:justify-end">
                 <Button type="button" variant="outline" className={creationButton} disabled={busy} onClick={onClose}>Annuler</Button>
                 <Button type="submit" className={publishButton} disabled={!canPublish}>
-                  <Send className="size-4" aria-hidden="true" /> {chapter ? "Publier le chapitre" : "Publier la BD"}
+                  <Send className="size-4" aria-hidden="true" /> Publier le chapitre
                 </Button>
               </DialogFooter>
             </div>

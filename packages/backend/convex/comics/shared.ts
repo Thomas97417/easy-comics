@@ -31,6 +31,15 @@ export function comicText(value: string, maximum: number, label: string, require
   return text;
 }
 
+type FirstChapterSeries = Pick<Doc<"series">, "ownerId" | "title" | "description" | "slug" | "genre" | "cover"> & {
+  creatorId: Id<"creators">;
+  lastPublishedAt: number;
+};
+
+export function createSeriesForFirstChapter(ctx: MutationCtx, series: FirstChapterSeries) {
+  return ctx.db.insert("series", { ...series, chapterCount: 1, likeCount: 0 });
+}
+
 export async function publicationCard(ctx: QueryCtx, publication: Doc<"publications">) {
   const [creator, cover, series] = await Promise.all([
     ctx.db.get(publication.creatorId),

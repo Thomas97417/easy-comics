@@ -11,8 +11,7 @@ import UserMenu from "./user-menu";
 const links = [
   { label: "Accueil", to: "/" },
   { label: "Mes créations", to: "/mes-creations" },
-  { label: "Publications", to: "/decouvrir", search: { vue: undefined } },
-  { label: "Séries", to: "/decouvrir", search: { vue: "series" } },
+  { label: "Découvrir", to: "/decouvrir" },
 ] as const;
 
 function MobileNavigation() {
@@ -27,7 +26,7 @@ function MobileNavigation() {
       <DropdownMenuContent align="end" className="w-52 rounded-lg border p-1.5 shadow-lg">
         {links.map(({ label, ...props }) => (
           <DropdownMenuItem
-            key={label} render={<Link {...props} activeOptions={{ exact: true }} />}
+            key={label} render={<Link {...props} activeOptions={{ exact: true, includeSearch: false }} />}
             className="min-h-11 cursor-pointer rounded-sm px-3 text-sm font-medium aria-[current=page]:bg-accent aria-[current=page]:text-primary"
           >
             {label}
@@ -46,7 +45,7 @@ export default function Header() {
         <ul className="mx-auto hidden items-center gap-6 lg:flex xl:gap-10">
           {links.map(({ label, ...props }) => (
             <li key={label}>
-              <Link {...props} activeOptions={{ exact: true }} className="site-nav-link">{label}</Link>
+              <Link {...props} activeOptions={{ exact: true, includeSearch: false }} className="site-nav-link">{label}</Link>
             </li>
           ))}
         </ul>

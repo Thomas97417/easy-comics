@@ -141,6 +141,16 @@ Le serveur chiffre les clés OpenRouter avec AES-256-GCM et une clé dérivée p
 
 Les tests de l’agent se lancent avec `bun test` à la racine. Ils simulent OpenRouter sans utiliser de crédits.
 
+## Rattacher les anciennes BD aux séries
+
+Après la mise à jour des fonctions Convex sur un déploiement qui contient des BD indépendantes, lancer cette commande depuis `packages/backend`.
+
+```bash
+bunx --bun convex run comics/migrateSeries:linkStandaloneChapters
+```
+
+Relancer la commande tant que `hasMore` vaut `true`. Chaque passage traite jusqu’à 32 BD et conserve leurs dates, leurs liens et leurs interactions.
+
 ## Dépannage
 
 ### « A provided trusted origin is invalid »

@@ -89,7 +89,8 @@ function CardContent({ item, layout = "grid", variant }: CardOptions & { item: C
 
 export function PublicationCard({ publication, ...options }: CardOptions & { publication: PublicationCardData }) {
   const portrait = options.variant === "discover" && options.layout !== "list";
-  const chapter = publication.series?.chapter;
+  const { series, title } = publication;
+  const chapterLabel = `Chapitre ${series?.chapter ?? 1}`;
 
   return (
     <Link
@@ -100,8 +101,8 @@ export function PublicationCard({ publication, ...options }: CardOptions & { pub
       {portrait ? (
         <PublicationPortrait
           cover={publication.cover}
-          title={publication.title}
-          detail={chapter === undefined ? comicPages(publication.pageCount) : `Chapitre ${chapter}`}
+          title={title}
+          detail={series && series.title !== title ? `${chapterLabel} · ${series.title}` : chapterLabel}
         />
       ) : <CardContent item={publication} {...options} />}
     </Link>

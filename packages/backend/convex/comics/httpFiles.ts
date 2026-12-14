@@ -123,6 +123,8 @@ export const publishComic = httpAction(async (ctx, request) => {
   const description = typeof rawDescription === "string" ? rawDescription.trim() : "";
   if (description.length > maxSynopsisLength) return fail("Le résumé dépasse 600 caractères.", 400);
   const seriesId = form.get("seriesId");
+  const seriesTitle = form.get("seriesTitle");
+  if (seriesTitle !== null && typeof seriesTitle !== "string") return fail("Le titre de la série est invalide.", 400);
   const pages = form.getAll("page");
   if (pages.length !== project.pageCount || !(await Promise.all(pages.map(isPublicationImage))).every(Boolean)) {
     return fail("Envoyez une image JPEG de 5 Mio maximum pour chaque page.", 400);
@@ -137,6 +139,7 @@ export const publishComic = httpAction(async (ctx, request) => {
     const result = await ctx.runMutation(internal.comics.publishing.publish, {
       ownerId: user._id, name: user.name, projectId: project._id, revision, description,
       seriesId: typeof seriesId === "string" && seriesId ? seriesId : undefined,
+      seriesTitle: seriesTitle ?? undefined,
       pages: uploaded,
     });
     if (result.error) return fail(result.error, result.status);

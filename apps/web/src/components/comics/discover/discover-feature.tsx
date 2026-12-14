@@ -46,12 +46,12 @@ export function DiscoverFeature({ item, series }: { item: ComicCardData | undefi
   if (!item) {
     return (
       <FeaturePanel series={series} illustrated>
-        <h2 className={featureTitle}>{series ? "Aucune série pour le moment" : "Aucune publication pour le moment"}</h2>
+        <h2 className={featureTitle}>{series ? "Aucune série pour le moment" : "Aucun chapitre pour le moment"}</h2>
         <p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground sm:text-base">
-          {series ? "Les séries apparaissent ici dès la publication de leur premier chapitre." : "Retrouvez ici les prochaines BD publiées par la communauté."}
+          {series ? "Les séries apparaissent ici dès la publication de leur premier chapitre." : "Retrouvez ici les prochains chapitres publiés par la communauté."}
         </p>
         <Link to="/decouvrir" search={{ vue: series ? undefined : "series" }} className={featureAction}>
-          {series ? "Voir les publications" : "Voir les séries"} <ArrowRight className="size-4" aria-hidden="true" />
+          {series ? "Voir les derniers chapitres" : "Voir les séries"} <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       </FeaturePanel>
     );
@@ -63,12 +63,12 @@ export function DiscoverFeature({ item, series }: { item: ComicCardData | undefi
   return (
     <FeaturePanel series={isSeries} cover={item.cover}>
       <p className="mb-2.5 flex items-center gap-2 font-mono text-xs font-bold tracking-wider text-accent-foreground uppercase sm:mb-3">
-        <Sparkles className="size-4" aria-hidden="true" /> À la une
+        <Sparkles className="size-4" aria-hidden="true" /> {isSeries ? "À la une" : "Dernier chapitre"}
       </p>
       <h2 className={cn(featureTitle, "line-clamp-2")}>{item.title}</h2>
-      {chapterSeries && (
+      {!isSeries && (
         <p className="mt-2 line-clamp-1 text-sm font-semibold wrap-anywhere text-accent-foreground">
-          {chapterSeries.title}{chapterSeries.chapter === undefined ? "" : ` · Chapitre ${chapterSeries.chapter}`}
+          {chapterSeries && chapterSeries.title !== item.title && `${chapterSeries.title} · `}Chapitre {chapterSeries?.chapter ?? 1}
         </p>
       )}
       <p className="mt-3 flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-medium wrap-anywhere text-accent-foreground">
@@ -87,7 +87,7 @@ export function DiscoverFeature({ item, series }: { item: ComicCardData | undefi
         </Link>
       ) : (
         <Link to="/publications/$publicationId" params={{ publicationId: item._id }} className={featureAction}>
-          {chapterSeries ? "Lire le chapitre" : "Lire la BD"} <ArrowRight className="size-4" aria-hidden="true" />
+          Lire le chapitre <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       )}
     </FeaturePanel>
@@ -98,7 +98,7 @@ export function DiscoverFeatureLoading({ series }: { series: boolean }) {
   return (
     <FeaturePanel series={series} illustrated>
       <div role="status" className="w-full space-y-3">
-        <span className="sr-only">{series ? "Chargement des séries…" : "Chargement des publications…"}</span>
+        <span className="sr-only">{series ? "Chargement des séries…" : "Chargement des chapitres…"}</span>
         <Skeleton aria-hidden="true" className="h-4 w-24 rounded-sm bg-primary/15 motion-reduce:animate-none" />
         <Skeleton aria-hidden="true" className="h-11 w-4/5 rounded-sm bg-primary/15 motion-reduce:animate-none sm:h-14" />
         <Skeleton aria-hidden="true" className="h-4 w-3/5 rounded-sm bg-primary/15 motion-reduce:animate-none" />

@@ -36,13 +36,15 @@ export default defineSchema({
   })
     .index("by_owner", ["ownerId"])
     .index("by_slug", ["slug"])
-    .index("by_last_publication", ["lastPublishedAt"]),
+    .index("by_last_publication", ["lastPublishedAt"])
+    .index("by_creator_and_last_publication", ["creatorId", "lastPublishedAt"]),
   publications: defineTable({
     creatorId: v.id("creators"),
     slug: v.optional(v.string()),
     genre: v.optional(v.string()),
     title: v.string(),
     description: v.string(),
+    // Les déploiements existants peuvent encore contenir des chapitres à rattacher.
     seriesId: v.optional(v.id("series")),
     chapter: v.optional(v.number()),
     pages: v.array(v.id("_storage")),

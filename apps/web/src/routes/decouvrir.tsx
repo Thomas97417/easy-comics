@@ -14,7 +14,7 @@ export const Route = createFileRoute("/decouvrir")({
 });
 
 const tabs = [
-  { label: "Publications", icon: BookOpen, vue: undefined },
+  { label: "Derniers chapitres", icon: BookOpen, vue: undefined },
   { label: "Séries", icon: Layers3, vue: "series" },
 ] as const;
 
