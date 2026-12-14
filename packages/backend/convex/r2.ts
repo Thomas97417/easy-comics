@@ -2,6 +2,7 @@ import { R2 } from "@convex-dev/r2";
 import { components } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
 import { mutation, type MutationCtx } from "./_generated/server";
+import { isOwnedAvatar } from "./comics/avatarSync";
 import { requireComicUser } from "./comics/shared";
 import { rateLimiter } from "./rateLimits";
 
@@ -42,7 +43,7 @@ export const generateAvatarUploadUrl = mutation({
   handler: async (ctx) => {
     const user = await requireUploader(ctx);
     // Delete the old avatar from R2 if it exists
-    if (user.image && user.image.startsWith("avatars/")) {
+    if (user.image && isOwnedAvatar(user._id, user.image)) {
       await r2.deleteObject(ctx, user.image);
     }
     const key = `avatars/${user._id}/${crypto.randomUUID()}`;

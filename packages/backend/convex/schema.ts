@@ -23,21 +23,27 @@ export default defineSchema({
     userId: v.string(),
     name: v.string(),
     searchText: v.optional(v.string()),
+    isSearchable: v.optional(v.boolean()),
+    latestPublicChapterTitle: v.optional(v.string()),
+    // null indique un profil sans photo, undefined une miniature à préparer.
+    searchAvatar: v.optional(v.union(v.id("_storage"), v.null())),
     bio: v.optional(v.string()),
   })
     .index("by_user", ["userId"])
-    .searchIndex("search_text", { searchField: "searchText" }),
+    .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
   series: defineTable({
     ownerId: v.string(),
     slug: v.optional(v.string()),
     genre: v.optional(v.string()),
     title: v.string(),
     searchText: v.optional(v.string()),
+    isSearchable: v.optional(v.boolean()),
     description: v.string(),
     chapterCount: v.number(),
     privateChapterCount: v.optional(v.number()),
     likeCount: v.number(),
     cover: v.optional(v.id("_storage")),
+    searchThumbnail: v.optional(v.id("_storage")),
     coverIsPrivate: v.optional(v.literal(true)),
     creatorId: v.optional(v.id("creators")),
     lastPublishedAt: v.optional(v.number()),
@@ -46,7 +52,7 @@ export default defineSchema({
     .index("by_slug", ["slug"])
     .index("by_last_publication", ["lastPublishedAt"])
     .index("by_creator_and_last_publication", ["creatorId", "lastPublishedAt"])
-    .searchIndex("search_text", { searchField: "searchText" }),
+    .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
   publications: defineTable({
     creatorId: v.id("creators"),
     slug: v.optional(v.string()),
@@ -60,6 +66,7 @@ export default defineSchema({
     isPrivate: v.optional(v.literal(true)),
     pages: v.array(v.id("_storage")),
     cover: v.optional(v.id("_storage")),
+    searchThumbnail: v.optional(v.id("_storage")),
     pageInfo: v.optional(v.array(v.object({ alt: v.string(), width: v.number(), height: v.number() }))),
     likeCount: v.number(),
     commentCount: v.number(),

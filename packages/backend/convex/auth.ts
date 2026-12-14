@@ -1,4 +1,4 @@
-import { createClient, type GenericCtx } from "@convex-dev/better-auth";
+import { createClient, type AuthFunctions, type GenericCtx } from "@convex-dev/better-auth";
 import { convex } from "@convex-dev/better-auth/plugins";
 import { requireActionCtx } from "@convex-dev/better-auth/utils";
 import { betterAuth } from "better-auth";
@@ -11,6 +11,8 @@ import type { DataModel } from "./_generated/dataModel";
 import { components, internal } from "./_generated/api";
 import { query } from "./_generated/server";
 import authConfig from "./auth.config";
+import { syncAvatar } from "./comics/avatarSync";
+import { creatorByUser, syncCreatorProfile } from "./comics/creatorProfile";
 import { isLimitedAuthPath, rateLimiter } from "./rateLimits";
 import {
   SITE_URL,
@@ -22,7 +24,21 @@ import {
   BETTER_AUTH_URL,
 } from "./env";
 
-export const authComponent = createClient<DataModel>(components.betterAuth);
+const authFunctions: AuthFunctions = internal.auth;
+export const authComponent = createClient<DataModel>(components.betterAuth, {
+  authFunctions,
+  triggers: {
+    user: {
+      onUpdate: syncCreatorProfile,
+      onDelete: async (ctx, user) => {
+        const creator = await creatorByUser(ctx, user._id);
+        if (creator) await syncAvatar(ctx, creator, null);
+      },
+    },
+  },
+});
+
+export const { onUpdate, onDelete } = authComponent.triggersApi();
 
 function limitAuthRequests(ctx: GenericCtx<DataModel>) {
   return createAuthMiddleware(async ({ path, body, context }) => {

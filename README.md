@@ -162,7 +162,7 @@ bunx --bun convex run comics/migrateSeries:linkStandaloneChapters
 
 Relancer la commande tant que `hasMore` vaut `true`. Chaque passage traite jusqu’à 32 BD et conserve leurs dates, leurs liens et leurs interactions.
 
-## Activer la recherche sans accents sur un catalogue existant
+## Indexer les titres, les noms et la visibilité pour la recherche
 
 Après la mise à jour des fonctions Convex, lancer une fois cette commande depuis `packages/backend` sur chaque déploiement qui contient déjà des séries, des chapitres ou des créateurs.
 
@@ -170,7 +170,37 @@ Après la mise à jour des fonctions Convex, lancer une fois cette commande depu
 bunx --bun convex run comicSearch:backfill
 ```
 
-La commande remplit le champ `searchText` par lots de 32, sans changer les titres ni les noms affichés. Elle peut être relancée. Les nouvelles publications et les imports renseignent ce champ automatiquement.
+Si les titres des chapitres sont déjà indexés pour la recherche sans accents, cette variante limite la reprise aux séries et aux créateurs.
+
+```bash
+bunx --bun convex run comicSearch:backfill '{"skipPublications":true}'
+```
+
+La reprise se poursuit automatiquement par lots de 32 et peut être relancée. Elle normalise les titres et les noms dans `searchText` et initialise `isSearchable`. Les séries et les créateurs existants apparaissent dans la recherche à mesure que leurs lots sont traités.
+
+Une série ou un créateur doit avoir au moins un chapitre public pour figurer dans les résultats. Les publications, les imports et les changements de visibilité actualisent les index et le titre du dernier chapitre public du créateur dans la même transaction.
+
+Lorsqu’un créateur modifie son nom dans les paramètres de son compte, Better Auth synchronise le nom public et sa forme normalisée dans la même transaction. Le changement s’applique sans nouvelle publication et conserve les liens vers le profil.
+
+## Générer les miniatures de recherche
+
+Convex génère les miniatures WebP en arrière-plan à la publication et à l’import. Une série et un chapitre qui partagent la même couverture utilisent le même fichier. Le catalogue et le lecteur conservent les originaux.
+
+Pour un catalogue existant, après la mise à jour des fonctions Convex, lancer depuis `packages/backend` sur le déploiement concerné.
+
+```bash
+bunx --bun convex run comics/thumbnailWorker:backfill
+```
+
+Le premier lot lance automatiquement les suivants, par groupes de 16 chapitres puis de 16 séries. La commande peut être relancée pour traiter les images manquantes. La recherche utilise la couverture d’origine en attendant sa miniature.
+
+Les avatars de recherche sont des WebP carrés de 112 pixels. Ils sont générés à la première publication et à chaque changement de photo, à partir des envois sur Trame ou des photos Google et GitHub. Les autres URL de profil restent affichées directement par le navigateur. Les profils sans photo gardent leur initiale.
+
+Pour les créateurs déjà inscrits, lancer également depuis `packages/backend` la commande suivante. Elle traite les profils par lots de 16 et ignore ceux qui ont déjà une miniature.
+
+```bash
+bunx --bun convex run comics/avatars:backfill
+```
 
 ## Initialiser le classement des créateurs
 

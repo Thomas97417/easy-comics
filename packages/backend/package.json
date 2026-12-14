@@ -5,6 +5,7 @@
   "license": "ISC",
   "author": "",
   "scripts": {
+    "postinstall": "bun scripts/link-sharp.ts",
     "dev": "convex dev",
     "dev:setup": "convex dev --configure --until-success"
   },
@@ -25,6 +26,7 @@
     "react-dom": "catalog:",
     "react-email": "^5.2.9",
     "resend": "^6.9.2",
+    "sharp": "0.35.5",
     "zod": "catalog:"
   },
   "devDependencies": {

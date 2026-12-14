@@ -23,6 +23,7 @@ export const create = mutation({
     const id = await ctx.db.insert("series", {
       ...entry,
       searchText: normalizeSearchText(entry.title),
+      isSearchable: false,
       ownerId: user._id,
       chapterCount: 0,
       likeCount: 0,

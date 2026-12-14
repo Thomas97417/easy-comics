@@ -89,6 +89,33 @@ test("la recherche suit le retrait et la remise en ligne des chapitres", async (
   expect((await search("camille")).creators).toHaveLength(1);
 });
 
+test("les profils et séries privés ne prennent aucune place parmi les suggestions", async () => {
+  const t = createConvexTest({ "./comicSearch.ts": () => import("../convex/comicSearch") });
+  await t.run(async (ctx) => {
+    // Davantage de résultats masqués que de candidats retenus par la recherche.
+    for (let i = 0; i <= 16; i++) {
+      const ownerId = `artist-${i}`;
+      const name = `Plume ${i}`;
+      const creatorId = await ctx.db.insert("creators", { userId: ownerId, name, searchAvatar: null });
+      const seriesId = await ctx.db.insert("series", {
+        ownerId, creatorId, title: name, description: "", chapterCount: 1, likeCount: 0,
+        lastPublishedAt: Date.now(),
+      });
+      await ctx.db.insert("publications", {
+        seriesId, creatorId, title: "Envol", searchText: "envol", chapter: 1,
+        isPrivate: i < 16 ? true : undefined, pages: [], description: "", likeCount: 0, commentCount: 0,
+      });
+    }
+  });
+  await t.mutation(internal.comicSearch.backfill, { skipPublications: true });
+  const next = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").unique());
+  expect(next.args).toEqual([{ table: "creators" }]);
+  await t.mutation(internal.comicSearch.backfill, next.args[0]);
+  const results = await t.query(api.comicSearch.suggestions, { text: "plume" });
+  expect(results.series.map((series) => series.title)).toEqual(["Plume 16"]);
+  expect(results.creators.map((creator) => creator.name)).toEqual(["Plume 16"]);
+});
+
 test("les profils affichent la photo distante ou l’avatar stocké par le créateur", async () => {
   const { search } = await setup();
   const user = spyOn(authComponent, "getAnyUserById");

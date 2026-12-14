@@ -4,7 +4,10 @@ import { comicFileType } from "../../comic-file";
 import type { Id } from "../_generated/dataModel";
 import { internalMutation, type QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
+import { creatorByUser } from "./creatorProfile";
 import { createSeriesForFirstChapter, ensureCreator, normalizeSearchText } from "./shared";
+import { scheduleThumbnail } from "./thumbnails";
+import { syncCreatorSearch } from "./visibility";
 
 const owner = { ownerId: v.string(), expectedName: v.string() };
 
@@ -12,7 +15,7 @@ const owner = { ownerId: v.string(), expectedName: v.string() };
 async function checkCollection(ctx: QueryCtx, ownerId: string, expectedName: string) {
   const user = await authComponent.getAnyUserById(ctx, ownerId);
   if (!user || user.name !== expectedName) throw new ConvexError("Le compte ne correspond pas à l’auteur attendu.");
-  const creator = await ctx.db.query("creators").withIndex("by_user", (q) => q.eq("userId", ownerId)).unique();
+  const creator = await creatorByUser(ctx, ownerId);
   const albums = await Promise.all(series.map(({ slug }) =>
     ctx.db.query("series").withIndex("by_slug", (q) => q.eq("slug", slug)).unique(),
   ));
@@ -50,11 +53,14 @@ export const publish = internalMutation({
     const creatorId = await ensureCreator(ctx, ownerId, expectedName);
     const seriesIds = new Map<string, Id<"series">>();
     for (const { chapters, ...album } of series) {
+      const cover = files[`${album.slug}.webp`];
       const seriesId = await ctx.db.insert("series", {
-        ...album, ownerId, creatorId, cover: files[`${album.slug}.webp`],
+        ...album, ownerId, creatorId, cover,
         searchText: normalizeSearchText(album.title),
+        isSearchable: chapters.length > 0,
         chapterCount: chapters.length, likeCount: 0, lastPublishedAt: Date.now(),
       });
+      await scheduleThumbnail(ctx, seriesId, cover);
       seriesIds.set(album.slug, seriesId);
     }
     for (const { slug, title, genre, transcript, seriesSlug, chapter } of publications) {
@@ -69,11 +75,13 @@ export const publish = internalMutation({
         pages: [files[`${slug}.webp`]], pageInfo: [{ ...pageSize, alt: transcript }],
         cover, likeCount: 0, commentCount: 0,
       });
+      await scheduleThumbnail(ctx, publicationId, cover);
       await ctx.db.insert("comicProjects", {
         ownerId, draftKey: crypto.randomUUID(), title, publicationId,
         pageCount: 1, original: files[`${slug}.comic`], revision: 1, updatedAt: Date.now(),
       });
     }
+    await syncCreatorSearch(ctx, creatorId);
     const firstChapterSeries = publications.filter((publication) => !publication.seriesSlug).length;
     return { imported: true, creatorId, series: seriesIds.size + firstChapterSeries, publications: publications.length };
   },

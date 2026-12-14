@@ -1,23 +1,25 @@
 import { v } from "convex/values";
 import { maxComicTitleLength } from "../comic-file";
 import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import { internalMutation, query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
+import { isOwnedAvatar } from "./comics/avatarSync";
 import { normalizeSearchText, publicationCover, seriesCard } from "./comics/shared";
-import { publicChapterCount } from "./comics/visibility";
+import { creatorSearchFields, publicChapterCount, publicSeriesChapters } from "./comics/visibility";
 import { r2 } from "./r2";
 
 const groupSize = 4;
 const candidateLimit = 12;
 
-async function creatorAvatar(ctx: QueryCtx, userId: string) {
+async function creatorAvatar(ctx: QueryCtx, { userId, searchAvatar }: Doc<"creators">) {
+  if (searchAvatar !== undefined) return searchAvatar ? ctx.storage.getUrl(searchAvatar) : null;
+  // Pendant la génération et pour les anciens profils, conserver la photo d’origine.
   const image = (await authComponent.getAnyUserById(ctx, userId))?.image;
   if (!image) return null;
   if (/^https?:\/\//i.test(image)) return image;
 
-  // Ne signer que les avatars déposés dans le dossier du créateur.
-  const prefix = `avatars/${userId}/`;
-  if (!image.startsWith(prefix) || !/^[\w-]+$/.test(image.slice(prefix.length))) return null;
+  if (!isOwnedAvatar(userId, image)) return null;
   return (await r2.getMetadata(ctx, image))?.url ?? null;
 }
 
@@ -25,18 +27,33 @@ export const backfill = internalMutation({
   args: {
     table: v.optional(v.union(v.literal("series"), v.literal("publications"), v.literal("creators"))),
     cursor: v.optional(v.string()),
+    skipPublications: v.optional(v.boolean()),
   },
-  handler: async (ctx, { table = "series", cursor }) => {
+  handler: async (ctx, { table = "series", cursor, skipPublications }) => {
     const result = await ctx.db.query(table).paginate({ cursor: cursor ?? null, numItems: 32 });
     for (const entry of result.page) {
       const searchText = normalizeSearchText("name" in entry ? entry.name : entry.title);
-      if (entry.searchText !== searchText) await ctx.db.patch(entry._id, { searchText });
+      if ("name" in entry) {
+        const fields = await creatorSearchFields(ctx, entry._id);
+        if (entry.searchText !== searchText || entry.isSearchable !== fields.isSearchable ||
+          entry.latestPublicChapterTitle !== fields.latestPublicChapterTitle) {
+          await ctx.db.patch(entry._id, { searchText, ...fields });
+        }
+      } else if ("chapterCount" in entry) {
+        const isSearchable = !!entry.creatorId && entry.lastPublishedAt !== undefined && publicChapterCount(entry) > 0
+          && !!(await publicSeriesChapters(ctx, entry._id).first());
+        if (entry.searchText !== searchText || entry.isSearchable !== isSearchable) {
+          await ctx.db.patch(entry._id, { searchText, isSearchable });
+        }
+      } else if (entry.searchText !== searchText) {
+        await ctx.db.patch(entry._id, { searchText });
+      }
     }
     if (!result.isDone) {
-      await ctx.scheduler.runAfter(0, internal.comicSearch.backfill, { table, cursor: result.continueCursor });
+      await ctx.scheduler.runAfter(0, internal.comicSearch.backfill, { table, cursor: result.continueCursor, skipPublications });
     } else if (table !== "creators") {
       await ctx.scheduler.runAfter(0, internal.comicSearch.backfill, {
-        table: table === "series" ? "publications" : "creators",
+        table: table === "series" && !skipPublications ? "publications" : "creators",
       });
     }
   },
@@ -59,46 +76,34 @@ export const suggestions = query({
 
     const [series, chapters, creators] = await Promise.all([
       ctx.db.query("series")
-        .withSearchIndex("search_text", (q) => q.search("searchText", search))
-        .filter((q) => q.neq(q.field("lastPublishedAt"), undefined))
+        .withSearchIndex("search_text", (q) => q.search("searchText", search).eq("isSearchable", true))
         .take(candidateLimit),
       ctx.db.query("publications")
         .withSearchIndex("search_text", (q) => q.search("searchText", search).eq("isPrivate", undefined))
         .take(candidateLimit),
       ctx.db.query("creators")
-        .withSearchIndex("search_text", (q) => q.search("searchText", search))
+        .withSearchIndex("search_text", (q) => q.search("searchText", search).eq("isSearchable", true))
         .take(candidateLimit),
     ]);
 
-    const visibleSeries = series.filter((entry) => entry.creatorId && publicChapterCount(entry) > 0 && matches(entry));
     const [albums, publications, profiles] = await Promise.all([
-      Promise.all(visibleSeries.slice(0, groupSize).map(async (entry) => {
-        const { _id, title, creator, cover } = await seriesCard(ctx, entry);
+      Promise.all(series.filter(matches).slice(0, groupSize).map(async (entry) => {
+        const { _id, title, creator, cover } = await seriesCard(ctx, entry, "search");
         return { _id, title, creator: creator?.name, cover };
       })),
       Promise.all(chapters.filter(matches).slice(0, groupSize).map(async (entry) => {
         const { _id, title, seriesId, chapter } = entry;
         const [parent, cover] = await Promise.all([
           seriesId && ctx.db.get(seriesId),
-          publicationCover(ctx, entry),
+          publicationCover(ctx, entry, "search"),
         ]);
         return { _id, title, chapter, series: parent?.title, cover };
       })),
-      Promise.all(creators.filter(matches).map(async ({ _id, name, userId }) => {
-        const latest = await ctx.db.query("publications")
-          .withIndex("by_creator_and_visibility", (q) => q.eq("creatorId", _id).eq("isPrivate", undefined))
-          .order("desc").first();
-        return latest ? { _id, name, userId, chapter: latest.title } : null;
-      })),
-    ]);
-    const visibleProfiles = profiles.filter((entry) => entry !== null).slice(0, groupSize);
-    return {
-      series: albums,
-      chapters: publications,
-      creators: await Promise.all(visibleProfiles.map(async ({ userId, ...profile }) => ({
-        ...profile,
-        avatar: await creatorAvatar(ctx, userId).catch(() => null),
+      Promise.all(creators.filter(matches).slice(0, groupSize).map(async (creator) => ({
+        _id: creator._id, name: creator.name, chapter: creator.latestPublicChapterTitle,
+        avatar: await creatorAvatar(ctx, creator).catch(() => null),
       }))),
-    };
+    ]);
+    return { series: albums, chapters: publications, creators: profiles };
   },
 });
