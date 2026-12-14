@@ -17,7 +17,8 @@ type CardOptions = { layout?: CollectionLayout; variant?: "default" | "discover"
 export const comicGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-8 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4";
 export const seriesGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-5";
 const cardStyle = "group block min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4";
-const discoverCardStyle = "h-full overflow-hidden rounded-xl border bg-card hover:border-primary/45 motion-safe:transition-colors";
+const discoverCardFrame = "h-full overflow-hidden rounded-xl border bg-card";
+const discoverCardStyle = cn(discoverCardFrame, "hover:border-primary/45 motion-safe:transition-colors");
 
 function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptions & { item: ComicCardData; linkToSeries?: boolean }) {
   const { cover, creator, likeCount, description } = item;
@@ -42,7 +43,8 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
         "relative grid shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-muted-foreground ring-1 ring-foreground/5",
         isSeries ? "aspect-[3/4]" : "aspect-[16/10]",
         list && (isSeries ? "w-20 sm:w-24" : "w-24 sm:w-44"),
-        !list && !discover && "group-hover:shadow-[4px_4px_0_var(--brand)] group-focus-visible:shadow-[4px_4px_0_var(--brand)] motion-safe:transition-[translate,box-shadow] motion-safe:duration-200 motion-safe:group-hover:-translate-y-1",
+        !list && !discover && "motion-safe:transition-[translate,box-shadow] motion-safe:duration-200 motion-safe:group-hover:-translate-y-1",
+        !list && !discover && !recentChapter && "group-hover:shadow-[4px_4px_0_var(--brand)] group-focus-visible:shadow-[4px_4px_0_var(--brand)]",
         discover && "bg-accent text-accent-foreground",
         discover && !list && "rounded-none border-b ring-0",
       )}>
@@ -59,8 +61,8 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
         {!recentChapter && context && <p className="line-clamp-1 text-xs font-semibold wrap-anywhere text-primary">{context}</p>}
         <h3 className="line-clamp-2 text-base leading-tight font-bold tracking-tight wrap-anywhere group-hover:text-primary sm:text-lg">{title}</h3>
         {recentChapter && (
-          <p className="text-xs font-semibold text-primary">
-            <ChapterNumberLink chapter={recentChapter} className="relative z-20" />
+          <p className="text-xs font-semibold text-muted-foreground">
+            <ChapterNumberLink chapter={recentChapter} className="relative z-20 hover:text-primary focus-visible:text-primary" />
           </p>
         )}
         {discover && creator && <p className="truncate text-xs leading-5 text-muted-foreground sm:text-[13px]">Par {creator.name}</p>}
@@ -112,7 +114,7 @@ export function RecentChapterCard({ chapter, ...options }: CardOptions & { chapt
   if (discover && options.layout !== "list") return <PublicationPortrait chapter={chapter} />;
 
   return (
-    <div className={cn("group relative isolate min-w-0", discover && discoverCardStyle)}>
+    <div className={cn("group relative isolate min-w-0", discover && discoverCardFrame)}>
       <ChapterSeriesLink chapter={chapter} className="absolute inset-0 z-10 rounded-xl focus-visible:-outline-offset-2" />
       <CardContent item={chapter} {...options} linkToSeries />
     </div>
