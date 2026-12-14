@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { BrandLink } from "./brand-link";
 import { comicWidth } from "./comics/comic-layout";
 import { NotificationMenu } from "./comics/notification-menu";
+import { HeaderSearch } from "./comics/search/header-search";
 import { Button, buttonVariants } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import UserMenu from "./user-menu";
@@ -40,16 +41,20 @@ function MobileNavigation() {
 export default function Header() {
   return (
     <header id="haut-de-page" tabIndex={-1} className="border-b bg-background">
-      <nav aria-label="Navigation principale" className={cn(comicWidth, "flex min-h-16 items-center gap-1 px-3 sm:min-h-20 sm:gap-2")}>
+      <nav
+        aria-label="Navigation principale"
+        className={cn(comicWidth, "flex min-h-16 items-center gap-1 px-3 max-[360px]:[&_.brand-name]:hidden sm:min-h-20 sm:gap-3 lg:gap-5 xl:gap-8")}
+      >
         <BrandLink />
-        <ul className="mx-auto hidden items-center gap-6 lg:flex xl:gap-10">
+        <ul className="ml-auto hidden shrink-0 items-center gap-6 lg:flex xl:gap-8">
           {links.map(({ label, ...props }) => (
             <li key={label}>
               <Link {...props} activeOptions={{ exact: true, includeSearch: false }} className="site-nav-link">{label}</Link>
             </li>
           ))}
         </ul>
-        <div className="ml-auto flex items-center gap-1 sm:gap-4 lg:ml-0 lg:gap-3 xl:gap-6">
+        <HeaderSearch />
+        <div className="flex shrink-0 items-center gap-1 sm:gap-3 xl:gap-5">
           <NotificationMenu />
           <UserMenu guest={
             <Link
@@ -66,10 +71,10 @@ export default function Header() {
             aria-label="Ouvrir l’atelier"
             className={cn(buttonVariants({ variant: "brand" }), "mb-[3px] h-auto gap-2 self-stretch rounded-md px-2.5 text-sm font-semibold sm:px-5")}
           >
-            <span className="hidden min-[370px]:inline sm:hidden">Atelier</span>
+            <span className="hidden min-[420px]:inline sm:hidden">Atelier</span>
             <span className="hidden sm:inline">Ouvrir l’atelier</span>
-            <ArrowUpRight aria-hidden="true" className="hidden size-[18px] min-[370px]:block" />
-            <PencilLine aria-hidden="true" className="size-[18px] min-[370px]:hidden" />
+            <ArrowUpRight aria-hidden="true" className="hidden size-[18px] min-[420px]:block" />
+            <PencilLine aria-hidden="true" className="size-[18px] min-[420px]:hidden" />
           </Link>
           <MobileNavigation />
         </div>

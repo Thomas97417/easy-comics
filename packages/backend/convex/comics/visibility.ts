@@ -11,10 +11,23 @@ export function publicSeriesChapters(ctx: QueryCtx, seriesId: Id<"series">) {
     .withIndex("by_series_and_visibility_and_chapter", (q) => q.eq("seriesId", seriesId).eq("isPrivate", undefined));
 }
 
+// Le dernier chapitre est déterminé sur l’ensemble des séries du créateur.
+export async function creatorSearchFields(ctx: QueryCtx, creatorId: Id<"creators">) {
+  const latest = await ctx.db.query("publications")
+    .withIndex("by_creator_and_visibility", (q) => q.eq("creatorId", creatorId).eq("isPrivate", undefined))
+    .order("desc").first();
+  return { isSearchable: !!latest, latestPublicChapterTitle: latest?.title };
+}
+
+export async function syncCreatorSearch(ctx: MutationCtx, creatorId: Id<"creators">) {
+  await ctx.db.patch(creatorId, await creatorSearchFields(ctx, creatorId));
+}
+
 export async function setChapterPublished(ctx: MutationCtx, chapter: Doc<"publications">, published: boolean) {
   await changeCreatorVisibility(ctx, chapter, published);
   const isPrivate = published ? undefined : true;
   await ctx.db.patch(chapter._id, { isPrivate });
+  await syncCreatorSearch(ctx, chapter.creatorId);
 
   const series = chapter.seriesId && await ctx.db.get(chapter.seriesId);
   if (!series) return;
@@ -28,5 +41,6 @@ export async function setChapterPublished(ctx: MutationCtx, chapter: Doc<"public
     privateChapterCount: privateChapterCount || undefined,
     coverIsPrivate: chapterSuppliesCover ? isPrivate : series.coverIsPrivate,
     lastPublishedAt: latest?._creationTime,
+    isSearchable: !!series.creatorId && !!latest,
   });
 }

@@ -3,7 +3,9 @@ import { maxComicTitleLength } from "../../comic-file";
 import { internal } from "../_generated/api";
 import { internalMutation } from "../_generated/server";
 import { recordCreations } from "../comicCreations";
-import { chapterSeries, createSeriesForFirstChapter, ensureCreator } from "./shared";
+import { chapterSeries, createSeriesForFirstChapter, ensureCreator, normalizeSearchText } from "./shared";
+import { scheduleThumbnail } from "./thumbnails";
+import { syncCreatorSearch } from "./visibility";
 
 export const publish = internalMutation({
   args: {
@@ -41,14 +43,18 @@ export const publish = internalMutation({
     const chapter = (series?.chapterCount ?? 0) + 1;
     const publicationId = await ctx.db.insert("publications", {
       creatorId, title: project.title, description: args.description,
+      searchText: normalizeSearchText(project.title),
       seriesId, chapter, pages: args.pages, likeCount: 0, commentCount: 0,
     });
+    await syncCreatorSearch(ctx, creatorId);
     await ctx.db.patch(project._id, { publicationId });
     await recordCreations(ctx, args.ownerId, project.counted ? 1 : 0);
+    await scheduleThumbnail(ctx, publicationId, args.pages[0]);
     if (series) {
       await ctx.db.patch(series._id, {
         chapterCount: chapter,
         creatorId,
+        isSearchable: true,
         cover: series.cover ?? args.pages[0],
         lastPublishedAt,
       });

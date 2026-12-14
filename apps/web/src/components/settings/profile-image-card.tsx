@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { ImagePlus, LoaderCircle, UserRound } from "lucide-react";
 import { toast } from "sonner";
+import { useProfileImage } from "@/hooks/use-profile-image";
 import { authClient } from "@/lib/auth-client";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
@@ -19,9 +20,8 @@ export default function ProfileImageCard({ image }: { image: string | undefined 
   const [isDragging, setIsDragging] = useState(false);
   const [preview, setPreview] = useState<string>();
 
-  const remoteImage = image?.startsWith("https://") || image?.startsWith("http://") ? image : undefined;
-  const metadata = useQuery(api.r2.getMetadata, image && !remoteImage ? { key: image } : "skip");
-  const imageUrl = preview ?? remoteImage ?? metadata?.url;
+  const profileImage = useProfileImage(image);
+  const imageUrl = preview ?? profileImage;
 
   useEffect(() => {
     if (preview) return () => URL.revokeObjectURL(preview);

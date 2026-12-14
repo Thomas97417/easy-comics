@@ -32,19 +32,29 @@ export default defineSchema({
   creators: defineTable({
     userId: v.string(),
     name: v.string(),
+    searchText: v.optional(v.string()),
+    isSearchable: v.optional(v.boolean()),
+    latestPublicChapterTitle: v.optional(v.string()),
+    // null indique un profil sans photo, undefined une miniature à préparer.
+    searchAvatar: v.optional(v.union(v.id("_storage"), v.null())),
     bio: v.optional(v.string()),
-  }).index("by_user", ["userId"]),
+  })
+    .index("by_user", ["userId"])
+    .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
   series: defineTable({
     ownerId: v.string(),
     counted: v.optional(v.literal(true)),
     slug: v.optional(v.string()),
     genre: v.optional(v.string()),
     title: v.string(),
+    searchText: v.optional(v.string()),
+    isSearchable: v.optional(v.boolean()),
     description: v.string(),
     chapterCount: v.number(),
     privateChapterCount: v.optional(v.number()),
     likeCount: v.number(),
     cover: v.optional(v.id("_storage")),
+    searchThumbnail: v.optional(v.id("_storage")),
     coverIsPrivate: v.optional(v.literal(true)),
     creatorId: v.optional(v.id("creators")),
     lastPublishedAt: v.optional(v.number()),
@@ -53,12 +63,14 @@ export default defineSchema({
     .index("by_owner_and_counted", ["ownerId", "counted"])
     .index("by_slug", ["slug"])
     .index("by_last_publication", ["lastPublishedAt"])
-    .index("by_creator_and_last_publication", ["creatorId", "lastPublishedAt"]),
+    .index("by_creator_and_last_publication", ["creatorId", "lastPublishedAt"])
+    .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
   publications: defineTable({
     creatorId: v.id("creators"),
     slug: v.optional(v.string()),
     genre: v.optional(v.string()),
     title: v.string(),
+    searchText: v.optional(v.string()),
     description: v.string(),
     // Les déploiements existants peuvent encore contenir des chapitres à rattacher.
     seriesId: v.optional(v.id("series")),
@@ -66,6 +78,7 @@ export default defineSchema({
     isPrivate: v.optional(v.literal(true)),
     pages: v.array(v.id("_storage")),
     cover: v.optional(v.id("_storage")),
+    searchThumbnail: v.optional(v.id("_storage")),
     pageInfo: v.optional(v.array(v.object({ alt: v.string(), width: v.number(), height: v.number() }))),
     likeCount: v.number(),
     commentCount: v.number(),
@@ -73,7 +86,8 @@ export default defineSchema({
     .index("by_visibility", ["isPrivate"])
     .index("by_creator_and_visibility", ["creatorId", "isPrivate"])
     .index("by_slug", ["slug"])
-    .index("by_series_and_visibility_and_chapter", ["seriesId", "isPrivate", "chapter"]),
+    .index("by_series_and_visibility_and_chapter", ["seriesId", "isPrivate", "chapter"])
+    .searchIndex("search_text", { searchField: "searchText", filterFields: ["isPrivate"] }),
   comicViewCounts: defineTable({
     targetId: v.union(v.id("publications"), v.id("series")),
     count: v.number(),
