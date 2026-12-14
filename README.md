@@ -73,6 +73,8 @@ Dans les paramètres du déploiement Convex de développement, ajouter :
 
 Ces variables peuvent aussi être définies avec `bunx --bun convex env set NOM_VARIABLE 'valeur'`, depuis `packages/backend`.
 
+Les e-mails chargent les illustrations de `apps/web/public/email/` depuis `SITE_URL`. Si cette URL pointe vers `localhost`, les messageries externes ne peuvent pas afficher les illustrations. Le texte et le bouton restent visibles.
+
 ### 5. Lancer l’application
 
 Depuis la racine du dépôt :
