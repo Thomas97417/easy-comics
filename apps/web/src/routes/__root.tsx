@@ -23,7 +23,7 @@ import { getSessionCookie } from "better-auth/cookies";
 
 import { Toaster } from "@/components/ui/sonner";
 import { AgentNotifications } from "@/components/studio/agent/agent-notifications";
-import { authClient, isKnownGuest } from "@/lib/auth-client";
+import { authClient, clientRouteAuth } from "@/lib/auth-client";
 import { getToken } from "@/lib/auth-server";
 
 import Header from "../components/header";
@@ -83,18 +83,24 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
     const routeId = isNotFound ? undefined : matches.at(-1)?.routeId;
     const isSettings = routeId === "/settings";
     const isAuthPage = matches.some((match) => match.routeId === "/_auth");
-    const needsToken = !isNotFound && (
-      isSettings || routeId === "/mes-creations" || routeId === "/notifications" ||
-      (isAuthPage && !isKnownGuest())
+    const needsAuth = !isNotFound && (
+      isSettings || routeId === "/mes-creations" || routeId === "/notifications" || isAuthPage
     );
-    const token = needsToken ? await getAuth() : undefined;
-    if (token) {
-      context.convexQueryClient.serverHttpClient?.setAuth(token);
+    let token: string | undefined;
+    let isAuthenticated = false;
+    if (needsAuth) {
+      if (import.meta.env.SSR) {
+        token = await getAuth();
+        if (token) context.convexQueryClient.serverHttpClient?.setAuth(token);
+        isAuthenticated = !!token;
+      } else {
+        isAuthenticated = await clientRouteAuth(context.queryClient, async () => !!(await getAuth()));
+      }
     }
     return {
       hasOverlayScrollbars: routeId !== undefined && routesWithOverlayScrollbars.has(routeId),
       isSettings,
-      isAuthenticated: !!token,
+      isAuthenticated,
       token,
     };
   },

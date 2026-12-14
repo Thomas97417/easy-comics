@@ -47,6 +47,7 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
               <li key={id}>
                 <Link
                   to="/settings"
+                  preload={false}
                   search={id === "profile" ? {} : { section: id }}
                   activeOptions={{ exact: true, includeSearch: true }}
                   aria-current={section === id ? "page" : undefined}

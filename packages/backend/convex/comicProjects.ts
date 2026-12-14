@@ -1,8 +1,11 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
+import { hasJpegSignature, maxThumbnailSize } from "../comic-file";
+import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
+import { action, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
+import { recordCreations } from "./comicCreations";
 import { requireComicUser } from "./comics/shared";
 import { setChapterPublished } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
@@ -14,6 +17,7 @@ function projectSummary(project: Doc<"comicProjects">) {
     title: project.title,
     pageCount: project.pageCount,
     revision: project.revision,
+    hasThumbnail: !!project.thumbnail,
     updatedAt: project.updatedAt,
     publicationId: project.publicationId,
     publicationIsPrivate: project.publicationIsPrivate,
@@ -69,6 +73,7 @@ export const setPublished = mutation({
     await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
     await setChapterPublished(ctx, publication, published);
     await ctx.db.patch(projectId, { publicationIsPrivate: published ? undefined : true });
+    await recordCreations(ctx, user._id, project.counted ? (published ? 1 : -1) : 0);
   },
 });
 
@@ -95,6 +100,37 @@ export const getOwned = internalQuery({
   handler: (ctx, { projectId, ownerId }) => findOwnedProject(ctx, projectId, ownerId),
 });
 
+const thumbnailRef = { projectId: v.id("comicProjects"), revision: v.number() };
+
+export const saveThumbnail = mutation({
+  args: { ...thumbnailRef, image: v.bytes() },
+  handler: async (ctx, { projectId, revision, image }) => {
+    const user = await requireComicUser(ctx);
+    const project = await findOwnedProject(ctx, projectId, user._id);
+    if (!project) throw new ConvexError("Projet introuvable.");
+    // Deux appareils peuvent générer la même miniature, ou enregistrer une nouvelle version entre-temps.
+    if (project.revision !== revision || project.thumbnail) return;
+    if (image.byteLength > maxThumbnailSize || !hasJpegSignature(new Uint8Array(image))) {
+      throw new ConvexError("Miniature JPEG invalide ou trop volumineuse.");
+    }
+    const thumbnail = await ctx.storage.store(new Blob([image], { type: "image/jpeg" }));
+    await ctx.db.patch(projectId, { thumbnail });
+  },
+});
+
+// Le contenu des brouillons reste privé, sans URL de stockage partageable.
+export const getThumbnail = action({
+  args: thumbnailRef,
+  handler: async (ctx, { projectId, revision }): Promise<ArrayBuffer | null> => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    if (!user) return null;
+    const project = await ctx.runQuery(internal.comicProjects.getOwned, { projectId, ownerId: user._id });
+    if (!project?.thumbnail || project.revision !== revision) return null;
+    const image = await ctx.storage.get(project.thumbnail);
+    return image ? image.arrayBuffer() : null;
+  },
+});
+
 export const store = internalMutation({
   args: {
     ownerId: v.string(),
@@ -119,13 +155,15 @@ export const store = internalMutation({
     }
 
     if (revision !== (project?.revision ?? 0)) return null;
-    const updates = { title, pageCount, original, revision: revision + 1, updatedAt: Date.now() };
+    const updates = { title, pageCount, original, revision: revision + 1, updatedAt: Date.now(), thumbnail: undefined };
     if (project) {
       await ctx.db.patch(project._id, updates);
       await ctx.storage.delete(project.original);
+      if (project.thumbnail) await ctx.storage.delete(project.thumbnail);
       return { project: projectSummary({ ...project, ...updates }), usedUpload: true };
     }
     const projectId = await ctx.db.insert("comicProjects", { ownerId, draftKey, ...updates });
+    await recordCreations(ctx, ownerId);
     const created = (await ctx.db.get(projectId))!;
     return { project: projectSummary(created), usedUpload: true };
   },

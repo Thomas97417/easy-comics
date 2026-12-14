@@ -4,6 +4,7 @@ import { comicFileType } from "../../comic-file";
 import type { Id } from "../_generated/dataModel";
 import { internalMutation, type QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
+import { recordCreations } from "../comicCreations";
 import { createSeriesForFirstChapter, ensureCreator } from "./shared";
 
 const owner = { ownerId: v.string(), expectedName: v.string() };
@@ -72,6 +73,7 @@ export const publish = internalMutation({
         pageCount: 1, original: files[`${slug}.comic`], revision: 1, updatedAt: Date.now(),
       });
     }
+    await recordCreations(ctx, ownerId);
     const firstChapterSeries = publications.filter((publication) => !publication.seriesSlug).length;
     return { imported: true, creatorId, series: seriesIds.size + firstChapterSeries, publications: publications.length };
   },
