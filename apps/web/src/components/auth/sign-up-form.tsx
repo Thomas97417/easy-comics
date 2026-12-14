@@ -37,13 +37,15 @@ export function SignUpForm({ returnTo }: { returnTo?: string }) {
   return (
     <div className="space-y-5">
       <AuthIntro title="Créer un compte" />
+      <AuthProviders returnTo={returnTo} />
       <AuthForm onSubmit={form.handleSubmit}>
         <form.Field name="name">
           {(field) => (
             <AuthField
               id={field.name}
               name={field.name}
-              label="Nom"
+              label="Nom affiché"
+              hideLabel
               autoComplete="name"
               value={field.state.value}
               errors={field.state.meta.errors}
@@ -59,9 +61,9 @@ export function SignUpForm({ returnTo }: { returnTo?: string }) {
               id={field.name}
               name={field.name}
               label="Adresse e-mail"
+              hideLabel
               type="email"
               autoComplete="email"
-              placeholder="vous@exemple.fr"
               value={field.state.value}
               errors={field.state.meta.errors}
               onBlur={field.handleBlur}
@@ -76,6 +78,7 @@ export function SignUpForm({ returnTo }: { returnTo?: string }) {
               id={field.name}
               name={field.name}
               label="Mot de passe"
+              hideLabel
               hint={passwordRequirements}
               type="password"
               autoComplete="new-password"
@@ -93,10 +96,9 @@ export function SignUpForm({ returnTo }: { returnTo?: string }) {
         </form.Subscribe>
       </AuthForm>
 
-      <AuthProviders returnTo={returnTo} />
-
-      <p className="border-t pt-4 text-sm text-muted-foreground">
-        Déjà un compte ? <Link to="/sign-in" search={{ retour: returnTo }} className={authTextLink}>Se connecter</Link>
+      <p className="text-center text-sm text-muted-foreground">
+        Vous avez déjà un compte ?{" "}
+        <Link to="/sign-in" search={{ retour: returnTo }} className={authTextLink}>Se connecter</Link>
       </p>
     </div>
   );
