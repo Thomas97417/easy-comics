@@ -6,6 +6,10 @@ import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig(({ mode }) => ({
   plugins: [tsconfigPaths(), tailwindcss(), tanstackStart(), viteReact()],
+  optimizeDeps: {
+    // Ce point d’entrée Convex est détecté après le premier scan de Vite.
+    include: ["convex/browser"],
+  },
   server: {
     port: 3001,
     // L’atelier peut être ouvert sur une autre adresse locale que le SITE_URL de Convex.
