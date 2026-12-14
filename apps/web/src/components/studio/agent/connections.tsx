@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Info } from "lucide-react";
 import type { AgentProvider, DirectProvider, ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { ProviderKeyForm } from "@/components/provider-key-form";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { IconButton } from "../studio-controls";
+import { directProviders, ProviderRowContent, providerRowClass } from "./provider-row";
 import type { OpenConnections } from "./types";
 
 export function AgentConnections({ connections, provider, close }: {
@@ -14,7 +15,7 @@ export function AgentConnections({ connections, provider, close }: {
 }) {
   const titleId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const providers: DirectProvider[] = provider === "openai" ? ["openai", "gemini"] : ["gemini", "openai"];
+  const [expanded, setExpanded] = useState<DirectProvider | undefined>(provider);
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -38,20 +39,43 @@ export function AgentConnections({ connections, provider, close }: {
           Connexions IA
         </h2>
       </header>
-      <div className="studio-scroll-area min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
-        <p className="text-[13px] leading-5 text-pretty text-muted-foreground">
-          Les appels Gemini et OpenAI sont facturés sur le compte API associé à votre clé.
+      <div className="studio-scroll-area min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">
+        <p className="flex items-start gap-2 text-xs leading-5 text-pretty text-muted-foreground">
+          <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          <span>Gemini et OpenAI facturent les appels sur le compte associé à votre clé API.</span>
         </p>
-        <div className="divide-y rounded-md border bg-card">
-          {providers.map((name) => (
-            <div className="p-3" key={name}>
-              <ProviderKeyForm provider={name} connected={connections[name]} />
-            </div>
-          ))}
-        </div>
-        <Link to="/settings" search={{ section: "security" }} className="text-xs font-medium text-primary underline">
-          Gérer OpenRouter dans les paramètres
-        </Link>
+        <ul className="divide-y rounded-lg border bg-card">
+          {directProviders.map((name) => {
+            const formId = `${titleId}-${name}`;
+            const open = expanded === name;
+            return (
+              <li key={name}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className={providerRowClass}
+                  aria-expanded={open}
+                  aria-controls={formId}
+                  onClick={() => setExpanded(open ? undefined : name)}
+                >
+                  <ProviderRowContent provider={name} detail={connections[name] ? "Clé enregistrée" : "À connecter"} />
+                </Button>
+                <div id={formId} hidden={!open} className="border-t p-3">
+                  <ProviderKeyForm provider={name} connected={connections[name]} compact />
+                </div>
+              </li>
+            );
+          })}
+          <li>
+            <Link
+              to="/settings"
+              search={{ section: "security" }}
+              className={buttonVariants({ variant: "ghost", className: providerRowClass })}
+            >
+              <ProviderRowContent provider="openrouter" detail="Gérer dans les paramètres" />
+            </Link>
+          </li>
+        </ul>
       </div>
     </section>
   );

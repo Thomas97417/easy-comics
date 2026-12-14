@@ -4,6 +4,7 @@ import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agen
 import { OpenRouterConnect } from "@/components/openrouter-connect";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { directProviders, ProviderRowContent, providerRowClass } from "./provider-row";
 import type { OpenConnections } from "./types";
 
 export function AgentSetup({ mode, provider = "openrouter", canChooseModel = false, openConnections }: {
@@ -16,6 +17,7 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
   const signIn = mode === "sign-in";
   const reconnect = mode === "reconnect";
   const openrouter = provider === "openrouter";
+  const providers = openrouter ? directProviders : [provider];
   return (
     <section
       className={cn("min-h-0 overflow-y-auto px-4", reconnect ? "border-b bg-card py-3" : "flex-1 py-5")}
@@ -27,7 +29,7 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
         <p className="mt-2.5 text-[13px] leading-5 text-pretty text-muted-foreground">
           {signIn
             ? "Connectez-vous à Trame pour utiliser l’agent dans l’atelier."
-            : "Associez OpenRouter ou utilisez votre clé API Gemini ou OpenAI pour facturer les appels sur votre compte."}
+            : "Chaque fournisseur facture les appels sur votre compte."}
         </p>
       )}
       <div className={cn("grid gap-2", reconnect ? "mt-2" : "mt-4")}>
@@ -50,14 +52,20 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
           />
         ) : null}
         {!signIn && openConnections && (
-          <Button
-            type="button"
-            variant={openrouter ? "outline" : "brand"}
-            className="cursor-pointer rounded-md font-semibold"
-            onClick={() => openConnections(openrouter ? undefined : provider)}
-          >
-            {openrouter ? "Configurer Gemini ou OpenAI" : `Configurer ${providerNames[provider]}`}
-          </Button>
+          <ul className="divide-y rounded-lg border bg-card">
+            {providers.map((name) => (
+              <li key={name}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className={providerRowClass}
+                  onClick={() => openConnections(name)}
+                >
+                  <ProviderRowContent provider={name} detail={openrouter ? undefined : "Configurer la clé API"} />
+                </Button>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
       {canChooseModel && (

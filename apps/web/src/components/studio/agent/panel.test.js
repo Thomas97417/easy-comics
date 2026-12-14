@@ -131,7 +131,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
           })),
         ),
       );
-    const { getByRole, queryByRole, getByLabelText, getByText, rerender } = render(renderPanel());
+    const { getByRole, queryByRole, getByText, rerender } = render(renderPanel());
     const message = { name: "Message à l’agent" };
     const connect = { name: "Connecter OpenRouter" };
 
@@ -143,11 +143,21 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(getByRole("button", connect)).toBeTruthy();
     expect(queryByRole("textbox", message)).toBeNull();
     expect(queryByRole("button", { name: "Modèles et réglages" })).toBeNull();
-    const configureKeys = getByRole("button", { name: "Configurer Gemini ou OpenAI" });
+    const configureKeys = getByRole("button", { name: "Google Gemini" });
+    expect(getByRole("button", { name: "OpenAI" })).toBeTruthy();
     configureKeys.focus();
     fireEvent.click(configureKeys);
-    expect(getByLabelText("Clé API Google Gemini").type).toBe("password");
-    expect(getByLabelText("Clé API OpenAI").type).toBe("password");
+    const connectionView = within(getByRole("region", { name: "Connexions IA" }));
+    const geminiForm = connectionView.getByRole("form", { name: "Google Gemini" });
+    expect(within(geminiForm).getByLabelText("Clé API Google Gemini").type).toBe("password");
+    expect(connectionView.getAllByRole("form")).toHaveLength(1);
+    const openaiRow = connectionView.getByRole("button", { name: "OpenAI À connecter" });
+    fireEvent.click(openaiRow);
+    const openaiForm = connectionView.getByRole("form", { name: "OpenAI" });
+    expect(within(openaiForm).getByLabelText("Clé API OpenAI").type).toBe("password");
+    expect(connectionView.getAllByRole("form")).toHaveLength(1);
+    fireEvent.click(openaiRow);
+    expect(connectionView.queryAllByRole("form")).toHaveLength(0);
     expect(router.state.location.pathname).toBe("/atelier");
     fireEvent.keyDown(getByRole("heading", { name: "Connexions IA" }), { key: "Escape" });
     expect(queryByRole("region", { name: "Connexions IA" })).toBeNull();
@@ -332,14 +342,14 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(queryByRole("textbox", message)).toBeNull();
     const providerForms = within(getByRole("region", { name: "Connexions IA" }));
     const openai = providerForms.getByRole("form", { name: "OpenAI" });
-    expect(providerForms.getAllByRole("form")[0]).toBe(openai);
+    expect(providerForms.getAllByRole("form")).toHaveLength(1);
     const key = within(openai).getByLabelText("Clé API OpenAI");
     typeText(key, "test-openai-key");
     expect(within(openai).getByRole("button", { name: "Enregistrer la clé" }).disabled).toBe(false);
     await act(async () => fireEvent.submit(openai));
     expect(savedKeys).toEqual([{ provider: "openai", apiKey: "test-openai-key" }]);
     expect(key.value).toBe("");
-    expect(within(openai).getByRole("status").textContent).toBe("Clé enregistrée");
+    expect(providerForms.getByRole("button", { name: "OpenAI Clé enregistrée" }).getAttribute("aria-expanded")).toBe("true");
 
     fireEvent.click(getByRole("button", { name: "Retour à la conversation" }));
     expect(getByRole("textbox", message)).toBe(revision);
