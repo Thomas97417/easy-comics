@@ -1,5 +1,5 @@
 import { useMutation } from "convex/react";
-import { Check, CircleAlert, Eye, EyeOff, LoaderCircle, RotateCw } from "lucide-react";
+import { Check, CircleAlert, Eye, EyeOff, LoaderCircle, RotateCw, Square, X } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
   const done = turn.outputs.length;
   const error = ready ? proposal.failure : failed ? turn.error : undefined;
   const PreviewIcon = proposal.loading ? LoaderCircle : proposal.showing ? EyeOff : Eye;
+  const DismissIcon = working ? Square : X;
   if (ready && !proposal.apply) return null;
 
   return (
@@ -124,13 +125,14 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
           </ConnectProvider>
         )}
         <Button
-          className="h-auto min-h-7 cursor-pointer rounded-md px-0 text-left whitespace-normal text-muted-foreground"
+          className="h-auto min-h-8 max-w-full cursor-pointer justify-start gap-1.5 rounded-md border-border bg-muted/40 px-3 py-1.5 text-left leading-4 whitespace-normal text-muted-foreground dark:hover:bg-muted"
           variant="ghost"
           size="sm"
           disabled={busy || proposal.loading}
           onClick={() => run(() => finish({ id: turn._id, applied: false }))}
         >
-          {working ? "Arrêter après cet appel" : "Écarter la proposition"}
+          <DismissIcon aria-hidden="true" />
+          <span>{working ? "Arrêter après cet appel" : "Écarter la proposition"}</span>
         </Button>
       </div>
     </div>
