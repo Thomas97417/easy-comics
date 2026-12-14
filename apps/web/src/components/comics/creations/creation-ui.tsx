@@ -16,11 +16,11 @@ export function SectionHeading({ id, title, count, children }: {
 }) {
   return (
     <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-end gap-2.5">
         <h2 id={id} className="comic-type section-title scroll-mt-6 text-[clamp(1.5rem,5vw,2rem)]">
           {title}
         </h2>
-        <span role="status" className="mt-0.5 min-w-[2ch] font-mono text-sm leading-none font-bold text-muted-foreground">
+        <span role="status" className="min-w-[2ch] font-mono text-sm leading-none font-bold text-muted-foreground">
           {count !== undefined && <><span className="sr-only">{title} </span>{count}</>}
         </span>
       </div>
