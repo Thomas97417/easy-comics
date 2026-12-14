@@ -1,0 +1,47 @@
+import { Files } from "lucide-react";
+import type { ReactNode, RefObject } from "react";
+import { Button } from "@/components/ui/button";
+import { DialogClose, DialogFooter } from "@/components/ui/dialog";
+import type { SavedProject } from "@/lib/comic/cloud";
+import { comicPages } from "@/lib/comic/format";
+import { cn } from "@/lib/utils";
+import { creationButton, publishButton } from "./creation-ui";
+import { ProjectCover } from "./project-cover";
+
+export const chapterDialogWidth = "sm:max-w-[min(46rem,calc(100%-2rem))]";
+export const chapterDialogSubmit = cn(publishButton, "mr-[3px] mb-[3px]");
+
+export function ChapterDialogLayout({ project, busy, children }: { project: SavedProject; busy: boolean; children: ReactNode }) {
+  return (
+    <div className="grid min-w-0 sm:grid-cols-[36%_minmax(0,1fr)]">
+      <div className="flex items-center border-b bg-muted/50 sm:flex-col sm:justify-center sm:border-r sm:border-b-0">
+        <ProjectCover project={project} disabled={busy} className="h-26 w-24 shrink-0 p-2.5 sm:h-72 sm:w-full sm:flex-1 sm:p-6 sm:[&>img]:max-h-62" />
+        <div className="min-w-0 p-4 sm:w-full sm:border-t sm:py-5 sm:text-center">
+          <h3 title={project.title} className="line-clamp-3 text-base leading-tight font-extrabold tracking-tight wrap-anywhere sm:text-xl">{project.title}</h3>
+          <p className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
+            <Files aria-hidden="true" className="size-4" /> {comicPages(project.pageCount)}
+          </p>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-4 p-4 sm:gap-5 sm:p-6">{children}</div>
+    </div>
+  );
+}
+
+export function ChapterDialogActions({ busy, cancelRef, children }: {
+  busy: boolean;
+  cancelRef?: RefObject<HTMLButtonElement | null>;
+  children: ReactNode;
+}) {
+  return (
+    <DialogFooter className="mt-auto gap-3 min-[375px]:flex-row min-[375px]:items-start min-[375px]:justify-end">
+      <DialogClose
+        ref={cancelRef} disabled={busy}
+        render={<Button type="button" variant="outline" className={cn(creationButton, "h-[calc(2.5rem_+_3px)]")} />}
+      >
+        Annuler
+      </DialogClose>
+      {children}
+    </DialogFooter>
+  );
+}

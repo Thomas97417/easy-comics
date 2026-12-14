@@ -51,12 +51,12 @@ function SeriesPage() {
               {firstChapter && (
                 <Link
                   to="/publications/$publicationId" params={{ publicationId: firstChapter._id }}
-                  className={cn(buttonVariants({ variant: "brand" }), "h-11 gap-2 rounded-md px-4 text-sm font-semibold")}
+                  className={cn(buttonVariants({ variant: "brand" }), "mb-[3px] h-11 gap-2 rounded-md px-4 text-sm font-semibold")}
                 >
-                  <BookOpen aria-hidden="true" /> Lire le premier chapitre
+                  <BookOpen aria-hidden="true" /> {series.chapterCount === 1 ? "Lire le chapitre" : "Lire le premier chapitre"}
                 </Link>
               )}
-              <SeriesLike seriesId={series._id} liked={!!series.viewer?.liked} count={series.likeCount} />
+              <SeriesLike seriesId={series._id} liked={!!series.viewer?.liked} count={series.likeCount} className="h-[calc(2.75rem_+_3px)]" />
               {creator && <FollowCreator creatorId={creator._id} viewer={series.viewer} />}
             </div>
           </div>

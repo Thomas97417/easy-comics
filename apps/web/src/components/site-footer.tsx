@@ -8,8 +8,7 @@ import { comicWidth } from "./comics/comic-layout";
 const links = [
   { label: "Atelier", to: "/atelier" },
   { label: "Mes créations", to: "/mes-creations" },
-  { label: "Publications", to: "/decouvrir", search: { vue: undefined } },
-  { label: "Séries", to: "/decouvrir", search: { vue: "series" } },
+  { label: "Découvrir", to: "/decouvrir" },
   { label: "Notifications", to: "/notifications" },
 ] as const;
 
@@ -20,7 +19,7 @@ export default function SiteFooter() {
         <div><BrandLink /></div>
         <nav aria-label="Navigation de pied de page" className="col-span-2 grid grid-cols-2 gap-x-6 text-sm font-medium sm:flex sm:flex-wrap sm:gap-x-8 lg:col-span-1 lg:justify-center">
           {links.map(({ label, ...props }) => (
-            <Link key={label} {...props} activeOptions={{ exact: true }} className="flex min-h-11 items-center hover:text-brand">{label}</Link>
+            <Link key={label} {...props} activeOptions={{ exact: true, includeSearch: false }} className="flex min-h-11 items-center hover:text-brand">{label}</Link>
           ))}
         </nav>
         <div className="col-start-2 row-start-1 flex items-center gap-2 sm:gap-4 lg:col-start-3">

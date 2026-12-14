@@ -11,7 +11,7 @@ import { ComicEmpty, ComicLoading, ComicLoadMore } from "../comic-layout";
 import { publishButton, SectionHeading } from "./creation-ui";
 import { SeriesForm } from "./series-form";
 
-export function MySeries() {
+export function MySeries({ count }: { count?: number }) {
   const { isAuthenticated } = useConvexAuth();
   const { results, status, loadMore } = usePaginatedQuery(api.comicSeries.listMine,
     isAuthenticated ? {} : "skip", { initialNumItems: 12 });
@@ -28,7 +28,7 @@ export function MySeries() {
 
   return (
     <section aria-labelledby="own-series" className="min-w-0 space-y-5">
-      <SectionHeading id="own-series" title="Mes séries" count={loading ? undefined : results.length} more={status !== "Exhausted"} />
+      <SectionHeading id="own-series" title="Mes séries" count={count} />
       {loading ? <ComicLoading label="Chargement de vos séries…" /> : results.length ? (
         <div className="overflow-hidden rounded-lg border bg-card">
           <ul className="divide-y">
@@ -41,7 +41,7 @@ export function MySeries() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <h3 title={series.title} className="text-base leading-tight font-bold tracking-tight wrap-anywhere">
-                    {series.chapterCount ? (
+                    {series.publishedChapterCount ? (
                       <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="flex items-center gap-2 after:absolute after:inset-0">
                         <span className="line-clamp-2 min-w-0 flex-1">{series.title}</span><ChevronRight className="size-5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
                       </Link>

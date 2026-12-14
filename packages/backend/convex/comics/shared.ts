@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
+import { publicChapterCount, publicSeriesChapters } from "./visibility";
 
 export async function requireComicUser(ctx: QueryCtx) {
   const user = await authComponent.safeGetAuthUser(ctx);
@@ -31,6 +32,16 @@ export function comicText(value: string, maximum: number, label: string, require
   return text;
 }
 
+type FirstChapterSeries = Pick<Doc<"series">,
+  "ownerId" | "title" | "description" | "slug" | "genre" | "cover" | "coverIsPrivate" | "privateChapterCount" | "lastPublishedAt"
+> & {
+  creatorId: Id<"creators">;
+};
+
+export function createSeriesForFirstChapter(ctx: MutationCtx, series: FirstChapterSeries) {
+  return ctx.db.insert("series", { ...series, chapterCount: 1, likeCount: 0 });
+}
+
 export async function publicationCard(ctx: QueryCtx, publication: Doc<"publications">) {
   const [creator, cover, series] = await Promise.all([
     ctx.db.get(publication.creatorId),
@@ -53,16 +64,21 @@ export async function publicationCard(ctx: QueryCtx, publication: Doc<"publicati
 }
 
 export async function seriesCard(ctx: QueryCtx, series: Doc<"series">) {
+  let coverId = series.cover;
+  if (series.coverIsPrivate) {
+    const chapter = await publicSeriesChapters(ctx, series._id).first();
+    coverId = chapter?.cover ?? chapter?.pages[0];
+  }
   const [creator, cover] = await Promise.all([
     series.creatorId ? ctx.db.get(series.creatorId) : null,
-    series.cover ? ctx.storage.getUrl(series.cover) : null,
+    coverId ? ctx.storage.getUrl(coverId) : null,
   ]);
   return {
     _id: series._id,
     title: series.title,
     genre: series.genre,
     description: series.description,
-    chapterCount: series.chapterCount,
+    chapterCount: publicChapterCount(series),
     likeCount: series.likeCount,
     creator: creator ? { _id: creator._id, name: creator.name } : null,
     cover,

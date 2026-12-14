@@ -53,7 +53,7 @@ export async function loadComicDraft(project: Pick<SavedProject, "_id" | "revisi
 
 export async function publishSavedComic(
   project: SavedProject,
-  options: { seriesId?: Id<"series">; description: string },
+  options: { seriesId?: Id<"series">; seriesTitle?: string; description: string },
   onProgress: (completed: number) => void,
 ): Promise<{ publicationId: Id<"publications"> }> {
   const comic = await loadComicDraft(project);
@@ -61,6 +61,7 @@ export async function publishSavedComic(
   const form = new FormData();
   form.set("description", options.description);
   if (options.seriesId) form.set("seriesId", options.seriesId);
+  if (options.seriesTitle !== undefined) form.set("seriesTitle", options.seriesTitle);
   let size = 0;
   for (const [index, page] of comic.pages.entries()) {
     const image = await pageImage(page, "image/jpeg", { maxSide: 2400, quality: 0.92 });

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
@@ -8,12 +8,14 @@ type Props = {
   children: ReactNode;
   className?: string;
   busy?: boolean;
+  initialFocus?: ComponentProps<typeof DialogContent>["initialFocus"];
 };
 
-export function ComicDialogContent({ title, description, children, className, busy }: Props) {
+export function ComicDialogContent({ title, description, children, className, busy, initialFocus }: Props) {
   return (
     <DialogContent
       showCloseButton={!busy}
+      initialFocus={initialFocus}
       className={cn(
         "max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] gap-0 overflow-y-auto overscroll-contain rounded-lg border p-0 shadow-xl ring-0 sm:max-w-md",
         "[&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:size-9",

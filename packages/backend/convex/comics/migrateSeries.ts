@@ -1,0 +1,31 @@
+import { ConvexError } from "convex/values";
+import { internalMutation } from "../_generated/server";
+import { createSeriesForFirstChapter } from "./shared";
+
+const batchSize = 32;
+
+export const linkStandaloneChapters = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const pending = await ctx.db.query("publications")
+      .withIndex("by_series_and_visibility_and_chapter", (q) => q.eq("seriesId", undefined))
+      .take(batchSize + 1);
+    const batch = pending.slice(0, batchSize);
+
+    for (const publication of batch) {
+      const { _id, _creationTime, creatorId, title, description, genre, slug, cover, pages, isPrivate } = publication;
+      const creator = await ctx.db.get(creatorId);
+      if (!creator) throw new ConvexError(`Auteur introuvable pour la publication ${_id}.`);
+      const conflictingSlug = slug && await ctx.db.query("series").withIndex("by_slug", (q) => q.eq("slug", slug)).first();
+      const seriesId = await createSeriesForFirstChapter(ctx, {
+        ownerId: creator.userId, creatorId, title, description, genre,
+        slug: conflictingSlug ? undefined : slug, cover: cover ?? pages[0],
+        coverIsPrivate: isPrivate, privateChapterCount: isPrivate ? 1 : undefined,
+        lastPublishedAt: isPrivate ? undefined : _creationTime,
+      });
+      await ctx.db.patch(_id, { seriesId, chapter: 1 });
+    }
+
+    return { linked: batch.length, hasMore: pending.length > batchSize };
+  },
+});

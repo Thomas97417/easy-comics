@@ -113,6 +113,7 @@ export const publishComic = httpAction(async (ctx, request) => {
     ownerId: user._id,
   });
   if (!project) return fail("Projet introuvable.", 404);
+  if (project.publicationIsPrivate) return fail("Remettez ce chapitre en ligne depuis Mes créations.", 409);
   if (project.publicationId) return json({ publicationId: project.publicationId });
   if (revision !== project.revision) return fail("Le projet a été modifié. Rouvrez la fenêtre de publication.", 409);
   if (hasOversizedBody(request)) return fail("Les planches dépassent 80 Mio.", 413);
@@ -123,6 +124,8 @@ export const publishComic = httpAction(async (ctx, request) => {
   const description = typeof rawDescription === "string" ? rawDescription.trim() : "";
   if (description.length > maxSynopsisLength) return fail("Le résumé dépasse 600 caractères.", 400);
   const seriesId = form.get("seriesId");
+  const seriesTitle = form.get("seriesTitle");
+  if (seriesTitle !== null && typeof seriesTitle !== "string") return fail("Le titre de la série est invalide.", 400);
   const pages = form.getAll("page");
   if (pages.length !== project.pageCount || !(await Promise.all(pages.map(isPublicationImage))).every(Boolean)) {
     return fail("Envoyez une image JPEG de 5 Mio maximum pour chaque page.", 400);
@@ -137,6 +140,7 @@ export const publishComic = httpAction(async (ctx, request) => {
     const result = await ctx.runMutation(internal.comics.publishing.publish, {
       ownerId: user._id, name: user.name, projectId: project._id, revision, description,
       seriesId: typeof seriesId === "string" && seriesId ? seriesId : undefined,
+      seriesTitle: seriesTitle ?? undefined,
       pages: uploaded,
     });
     if (result.error) return fail(result.error, result.status);

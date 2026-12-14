@@ -16,6 +16,7 @@ async function setup() {
   const t = convexTest(schema, {
     "./_generated/api.js": () => import("../convex/_generated/api"),
     "./comics/importCollection.ts": () => import("../convex/comics/importCollection"),
+    "./comicCreations.ts": () => import("../convex/comicCreations"),
     "./comicInteractions.ts": () => import("../convex/comicInteractions"),
     "./comicNotifications.ts": () => import("../convex/comicNotifications"),
     "./comicProjects.ts": () => import("../convex/comicProjects"),
@@ -47,20 +48,23 @@ test("l’import vérifie le compte, crée les projets et ne duplique pas la col
   await expect(t.mutation(collection.publish, { ...owner, ownerId: "unknown", files })).rejects.toThrow("compte");
   await expect(t.mutation(collection.publish, { ...owner, files: {} })).rejects.toThrow("Fichier invalide");
   const result = await t.mutation(collection.publish, { ...owner, files });
-  expect(result).toMatchObject({ imported: true, series: 5, publications: 14 });
+  expect(result).toMatchObject({ imported: true, series: 9, publications: 14 });
   expect(await t.mutation(collection.prepare, owner)).toEqual({ imported: true, uploads: [] });
   expect(await t.mutation(collection.publish, { ...owner, files })).toEqual({ imported: false });
   const projects = await thomas.query(api.comicProjects.listMine, { paginationOpts });
   const works = await t.query(api.comicPublications.listByCreator, { creatorId: result.creatorId, paginationOpts });
   expect(projects.page).toHaveLength(14);
   expect(projects.page.map((p) => p.publicationId).sort()).toEqual(works.page.map((p) => p._id).sort());
+  expect(works.page.every((chapter) => chapter.series?.chapter)).toBe(true);
   const { page: albums } = await thomas.query(api.comicSeries.listMine, { paginationOpts });
-  expect(albums).toHaveLength(5);
+  expect(albums).toHaveLength(9);
   expect(albums.every((album) => album.cover)).toBe(true);
+  const { page: authorSeries } = await t.query(api.comicSeries.listByCreator, { creatorId: result.creatorId, paginationOpts });
+  expect(authorSeries.find(({ title }) => title === "La graine de Mars")).toMatchObject({ chapterCount: 1 });
   expect((await t.query(api.comicSeries.listMine, { paginationOpts })).page).toHaveLength(0);
 });
 
-test("Mes projets filtre par visibilité avant de paginer la collection", async () => {
+test("Mes créations compte les collections entières et filtre les projets avant pagination", async () => {
   const { t, files, thomas } = await setup();
   await t.mutation(collection.publish, { ...owner, files });
   const draft = await t.run((ctx) => ctx.db.insert("comicProjects", {
@@ -84,6 +88,20 @@ test("Mes projets filtre par visibilité avant de paginer la collection", async 
   const more = await list("public", published.continueCursor);
   expect([...published.page, ...more.page]).toEqual([...first.page, ...last.page.slice(0, -1)]);
   expect(more.isDone).toBe(true);
+
+  for (const title of ["L’aube", "Le matin", "Le soir", "La nuit"]) {
+    await thomas.mutation(api.comicSeries.create, { title, description: "" });
+  }
+  const firstSeries = await thomas.query(api.comicSeries.listMine, { paginationOpts: { cursor: null, numItems: 12 } });
+  expect(firstSeries.page).toHaveLength(12);
+  expect(firstSeries.isDone).toBe(false);
+  expect(await thomas.query(api.comicCreations.countMine, {})).toEqual({
+    projects: { all: 15, public: 14, private: 1 }, series: 13,
+  });
+  expect(await t.withIdentity({ subject: "reader" }).query(api.comicCreations.countMine, {})).toEqual({
+    projects: { all: 0, public: 0, private: 0 }, series: 0,
+  });
+  expect(await t.query(api.comicCreations.countMine, {})).toBeNull();
 });
 
 test("un lecteur peut aimer, commenter et recevoir le chapitre suivant d’une série importée", async () => {

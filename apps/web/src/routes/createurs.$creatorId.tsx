@@ -2,8 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { usePaginatedQuery, useQuery } from "convex/react";
-import { comicGrid, PublicationCard } from "@/components/comics/comic-cards";
-import { ComicLoading, ComicLoadMore, ComicMissing, ComicPageIntro, comicWidth } from "@/components/comics/comic-layout";
+import { Layers3 } from "lucide-react";
+import { SeriesCard, seriesGrid } from "@/components/comics/comic-cards";
+import { ComicEmpty, ComicLoading, ComicLoadMore, ComicMissing, ComicPageIntro, comicWidth } from "@/components/comics/comic-layout";
 import { FollowCreator } from "@/components/comics/community-actions";
 import { cn } from "@/lib/utils";
 
@@ -20,20 +21,21 @@ function CreatorPage() {
   return (
     <main>
       <ComicPageIntro title={creator.name} actions={<FollowCreator creatorId={creator._id} viewer={creator.viewer} />} />
-      <section aria-labelledby="creator-publications" className={cn(comicWidth, "space-y-6 py-8 sm:py-12")}>
-        <h2 id="creator-publications" className="comic-type section-title text-3xl sm:text-4xl">Publications</h2>
-        <CreatorPublications creatorId={creator._id} />
+      <section aria-labelledby="creator-series" className={cn(comicWidth, "space-y-6 py-8 sm:py-12")}>
+        <h2 id="creator-series" className="comic-type section-title text-3xl sm:text-4xl">Séries</h2>
+        <CreatorSeries creatorId={creator._id} />
       </section>
     </main>
   );
 }
 
-function CreatorPublications({ creatorId }: { creatorId: Id<"creators"> }) {
-  const { results, status, loadMore } = usePaginatedQuery(api.comicPublications.listByCreator, { creatorId }, { initialNumItems: 12 });
-  if (status === "LoadingFirstPage") return <ComicLoading label="Chargement des publications…" />;
+function CreatorSeries({ creatorId }: { creatorId: Id<"creators"> }) {
+  const { results, status, loadMore } = usePaginatedQuery(api.comicSeries.listByCreator, { creatorId }, { initialNumItems: 12 });
+  if (status === "LoadingFirstPage") return <ComicLoading label="Chargement des séries…" />;
+  if (!results.length) return <ComicEmpty icon={Layers3} title="Aucune série publiée" />;
   return (
     <>
-      <div className={comicGrid}>{results.map((publication) => <PublicationCard key={publication._id} publication={publication} />)}</div>
+      <div className={seriesGrid}>{results.map((series) => <SeriesCard key={series._id} series={series} />)}</div>
       <ComicLoadMore status={status} onMore={() => loadMore(12)} />
     </>
   );

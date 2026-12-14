@@ -4,7 +4,7 @@ import { comicFileType } from "../../comic-file";
 import type { Id } from "../_generated/dataModel";
 import { internalMutation, type QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
-import { ensureCreator } from "./shared";
+import { createSeriesForFirstChapter, ensureCreator } from "./shared";
 
 const owner = { ownerId: v.string(), expectedName: v.string() };
 
@@ -57,17 +57,22 @@ export const publish = internalMutation({
       seriesIds.set(album.slug, seriesId);
     }
     for (const { slug, title, genre, transcript, seriesSlug, chapter } of publications) {
+      const cover = files[`${slug}-apercu.webp`];
+      const seriesId = seriesSlug ? seriesIds.get(seriesSlug) : await createSeriesForFirstChapter(ctx, {
+        ownerId, creatorId, slug, title, genre, description: "", cover, lastPublishedAt: Date.now(),
+      });
+      if (!seriesId) throw new ConvexError(`La série du chapitre ${slug} est introuvable.`);
       const publicationId = await ctx.db.insert("publications", {
-        creatorId, slug, title, genre, description: "",
-        seriesId: seriesSlug ? seriesIds.get(seriesSlug) : undefined, chapter,
+        creatorId, slug, title, genre, description: "", seriesId, chapter: chapter ?? 1,
         pages: [files[`${slug}.webp`]], pageInfo: [{ ...pageSize, alt: transcript }],
-        cover: files[`${slug}-apercu.webp`], likeCount: 0, commentCount: 0,
+        cover, likeCount: 0, commentCount: 0,
       });
       await ctx.db.insert("comicProjects", {
         ownerId, draftKey: crypto.randomUUID(), title, publicationId,
         pageCount: 1, original: files[`${slug}.comic`], revision: 1, updatedAt: Date.now(),
       });
     }
-    return { imported: true, creatorId, series: series.length, publications: publications.length };
+    const firstChapterSeries = publications.filter((publication) => !publication.seriesSlug).length;
+    return { imported: true, creatorId, series: seriesIds.size + firstChapterSeries, publications: publications.length };
   },
 });
