@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-export function useResizeMeasurement<T>(measure: (element: HTMLDivElement) => T, initial: T) {
-  const ref = useRef<HTMLDivElement>(null);
+export function useResizeMeasurement<T, E extends HTMLElement = HTMLDivElement>(measure: (element: E) => T, initial: T) {
+  const ref = useRef<E>(null);
   const [size, setSize] = useState(initial);
 
   useLayoutEffect(() => {

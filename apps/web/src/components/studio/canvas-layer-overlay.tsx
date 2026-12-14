@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { imageSelectionBounds } from "@/lib/comic/image-placement";
 import type { Layer } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
@@ -20,65 +21,11 @@ type OverlayProps = {
   onImport: (id: string) => void;
 };
 
-export function CanvasLayerOverlay({
-  layers, protectedLayerIds,
-  selection,
-  selected,
-  primaryId,
-  scale,
-  imageAdjustment,
-  startGesture,
-  onSelect,
-  onEditImage,
-  onImport,
-}: OverlayProps) {
-  const selectedIds = new Set(selection.map((layer) => layer.id));
-  const canMoveSelection = selection.every((layer) => !layer.locked);
-
+export function CanvasLayerOverlay({ selected, primaryId, ...targets }: OverlayProps) {
+  const { scale, imageAdjustment, startGesture } = targets;
   return (
     <>
-      <div className="absolute inset-0 overflow-hidden">
-        {layers.filter((layer) => !layer.hidden).map((layer) => {
-          const adjustment = imageAdjustment?.layer.id === layer.id ? imageAdjustment : undefined;
-          const inSelection = selectedIds.has(layer.id);
-          const protectedByProposal = protectedLayerIds.has(layer.id);
-          const movable = !protectedByProposal && !layer.locked && (!inSelection || canMoveSelection);
-          return (
-            <div
-              key={layer.id}
-              data-layer-id={layer.id}
-              data-frame-id={layer.kind === "panel" && !layer.locked && !protectedByProposal ? layer.id : undefined}
-              className={cn(
-                "absolute touch-none",
-                movable && "cursor-move",
-                protectedByProposal && "cursor-not-allowed",
-                adjustment && "z-10",
-              )}
-              style={layerPosition(layer, scale)}
-              onPointerDown={(event) => {
-                if (event.button !== 0 || !event.isPrimary) return;
-                event.stopPropagation();
-                if (protectedByProposal) return;
-                if (event.shiftKey) {
-                  onSelect(layer.id, true);
-                  return;
-                }
-                if (!inSelection) onSelect(layer.id);
-                if (!adjustment) {
-                  startGesture(event, layer, { kind: "move" }, inSelection ? selection : [layer]);
-                } else if (adjustment.placement) {
-                  startGesture(event, layer, { kind: "move-image", placement: adjustment.placement });
-                }
-              }}
-              onDoubleClick={() => {
-                if (protectedByProposal || layer.locked || selection.length > 1) return;
-                if (layer.kind === "panel") onImport(layer.id);
-                if (layer.kind === "image") onEditImage(layer.id);
-              }}
-            />
-          );
-        })}
-      </div>
+      <LayerTargets {...targets} />
       {selected.map((layer) =>
         layer.id === primaryId ? (
           <CanvasSelection
@@ -95,6 +42,65 @@ export function CanvasLayerOverlay({
     </>
   );
 }
+
+const LayerTargets = memo(function LayerTargets({
+  layers, protectedLayerIds,
+  selection,
+  scale,
+  imageAdjustment,
+  startGesture,
+  onSelect,
+  onEditImage,
+  onImport,
+}: Omit<OverlayProps, "selected" | "primaryId">) {
+  const selectedIds = new Set(selection.map((layer) => layer.id));
+  const canMoveSelection = selection.every((layer) => !layer.locked);
+
+  return (
+    <div className="absolute inset-0 overflow-hidden">
+      {layers.filter((layer) => !layer.hidden).map((layer) => {
+        const adjustment = imageAdjustment?.layer.id === layer.id ? imageAdjustment : undefined;
+        const inSelection = selectedIds.has(layer.id);
+        const protectedByProposal = protectedLayerIds.has(layer.id);
+        const movable = !protectedByProposal && !layer.locked && (!inSelection || canMoveSelection);
+        return (
+          <div
+            key={layer.id}
+            data-layer-id={layer.id}
+            data-frame-id={layer.kind === "panel" && !layer.locked && !protectedByProposal ? layer.id : undefined}
+            className={cn(
+              "absolute touch-none",
+              movable && "cursor-move",
+              protectedByProposal && "cursor-not-allowed",
+              adjustment && "z-10",
+            )}
+            style={layerPosition(layer, scale)}
+            onPointerDown={(event) => {
+              if (event.button !== 0 || !event.isPrimary) return;
+              event.stopPropagation();
+              if (protectedByProposal) return;
+              if (event.shiftKey) {
+                onSelect(layer.id, true);
+                return;
+              }
+              if (!inSelection) onSelect(layer.id);
+              if (!adjustment) {
+                startGesture(event, layer, { kind: "move" }, inSelection ? selection : [layer]);
+              } else if (adjustment.placement) {
+                startGesture(event, layer, { kind: "move-image", placement: adjustment.placement });
+              }
+            }}
+            onDoubleClick={() => {
+              if (protectedByProposal || layer.locked || selection.length > 1) return;
+              if (layer.kind === "panel") onImport(layer.id);
+              if (layer.kind === "image") onEditImage(layer.id);
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+});
 
 type SelectionProps = Pick<OverlayProps, "scale" | "startGesture" | "imageAdjustment"> & {
   layer: Layer;

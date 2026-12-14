@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { layerLocation, layerLocations, selectedLayerEntries } from "@/lib/comic/layer-stack";
-import type { ComicPage, Layer } from "@/lib/comic/model";
+import { indexedSelection, type LayerIndex } from "@/lib/comic/layer-index";
+import type { ComicPage } from "@/lib/comic/model";
 import { sampleComic, sampleLayerId } from "@/lib/comic/sample";
 
 type Selection = { pageId: string; ids: string[] };
@@ -9,22 +9,18 @@ function selectionFor(pageId: string, id: string | null): Selection {
   return { pageId, ids: id ? [id] : [] };
 }
 
-export function useLayerSelection(page: ComicPage, layers: Layer[], protectedIds: ReadonlySet<string>) {
+export function useLayerSelection(page: ComicPage, index: LayerIndex, protectedIds: ReadonlySet<string>) {
   const [selection, setSelection] = useState(() =>
     selectionFor(sampleComic.pages[0].id, sampleLayerId),
   );
   const active = selection.pageId === page.id ? selection : null;
-  const selectedEntries = useMemo(
-    () => selectedLayerEntries(page.layers, new Set(active?.ids.filter((id) => !protectedIds.has(id)))),
-    [page.layers, active, protectedIds],
-  );
-  const selectedEntryIds = useMemo(
-    () => new Set(layerLocations(selectedEntries).map(({ entry }) => entry.id)),
-    [selectedEntries],
+  const { selectedEntries, selectedEntryIds } = useMemo(
+    () => indexedSelection(index, new Set(active?.ids.filter((id) => !protectedIds.has(id)))),
+    [index, active, protectedIds],
   );
   const selectedLayers = useMemo(
-    () => layers.filter((layer) => selectedEntryIds.has(layer.id)),
-    [layers, selectedEntryIds],
+    () => index.layers.filter((layer) => selectedEntryIds.has(layer.id)),
+    [index, selectedEntryIds],
   );
   const single = selectedEntries.length === 1 ? selectedEntries[0] : undefined;
 
@@ -43,21 +39,25 @@ export function useLayerSelection(page: ComicPage, layers: Layer[], protectedIds
       selectEntries([id]);
       return;
     }
-    const location = layerLocation(page.layers, id);
+    const location = index.byId.get(id);
     if (!location) return;
     setSelection((previous) => {
       const current = previous.pageId === page.id ? previous.ids.filter((id) => !protectedIds.has(id)) : [];
-      const roots = selectedLayerEntries(page.layers, new Set(current));
-      const ids = new Set(layerLocations(roots).map(({ entry }) => entry.id));
+      const { selectedEntryIds: ids } = indexedSelection(index, new Set(current));
       if (ids.has(id)) {
-        layerLocations([location.entry]).forEach(({ entry }) => ids.delete(entry.id));
+        ids.delete(id);
+        if (location.entry.kind === "group") {
+          for (const { entry, ancestors } of index.locations) {
+            if (ancestors.includes(location.entry)) ids.delete(entry.id);
+          }
+        }
         location.ancestors.forEach((ancestor) => ids.delete(ancestor.id));
       } else {
         ids.add(id);
       }
       return {
         pageId: page.id,
-        ids: selectedLayerEntries(page.layers, ids).map((entry) => entry.id),
+        ids: indexedSelection(index, ids).selectedEntries.map((entry) => entry.id),
       };
     });
   }

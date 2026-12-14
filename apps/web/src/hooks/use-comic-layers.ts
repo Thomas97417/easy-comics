@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { duplicateEntries } from "@/lib/comic/layer-duplicates";
 import { groupLayers, ungroupLayers } from "@/lib/comic/layer-groups";
+import { indexLayers } from "@/lib/comic/layer-index";
 import { dropLayerEntry, moveLayerEntry } from "@/lib/comic/layer-move";
 import type { LayerDestination } from "@/lib/comic/layer-move";
 import {
@@ -27,16 +28,20 @@ import { useLayerSelection } from "./use-layer-selection";
 type ChangePage = (update: (page: ComicPage) => ComicPage) => void;
 
 export function useComicLayers(page: ComicPage, changePage: ChangePage, protectedIds: ReadonlySet<string>) {
-  const layers = useMemo(() => flattenLayers(page.layers), [page.layers]);
-  const selection = useLayerSelection(page, layers, protectedIds);
+  const layerIndex = useMemo(() => indexLayers(page.layers), [page.layers]);
+  const selection = useLayerSelection(page, layerIndex, protectedIds);
   const { selectedEntries, selectLayer, selectEntries } = selection;
-  const selectionIds = new Set(selectedEntries.map(({ id }) => id));
-  const groupIds = new Set(
-    selectedEntries.filter((entry) => entry.kind === "group").map(({ id }) => id),
-  );
-  const canEditSelection = movableLayerLocations(page.layers, selectionIds).length > 0;
+  const { selectionIds, groupIds, canEditSelection, canUngroup } = useMemo(() => {
+    const groups = selectedEntries.filter((entry) => entry.kind === "group");
+    const movable = (entry: LayerEntry) => !layerIndex.immovable.has(entry.id);
+    return {
+      selectionIds: new Set(selectedEntries.map(({ id }) => id)),
+      groupIds: new Set(groups.map(({ id }) => id)),
+      canEditSelection: selectedEntries.length > 0 && selectedEntries.every(movable),
+      canUngroup: groups.length > 0 && groups.every(movable),
+    };
+  }, [selectedEntries, layerIndex]);
   const canGroup = selectedEntries.length >= 2 && canEditSelection;
-  const canUngroup = movableLayerLocations(page.layers, groupIds).length > 0;
 
   function changeStack(update: (entries: LayerEntry[]) => LayerEntry[]) {
     changePage((current) => {
@@ -48,7 +53,8 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage, protecte
   function editLayers(ids: ReadonlySet<string>, update: (layer: Layer) => Layer) {
     if (!ids.size) return;
     changeStack((entries) => {
-      const targets = flattenLayers(entries).filter((layer) => ids.has(layer.id));
+      const layers = entries === layerIndex.entries ? layerIndex.layers : flattenLayers(entries);
+      const targets = layers.filter((layer) => ids.has(layer.id));
       if (targets.length !== ids.size || targets.some((layer) => layer.locked)) return entries;
       return mapLayers(entries, (layer) => (ids.has(layer.id) ? update(layer) : layer));
     });
@@ -105,7 +111,7 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage, protecte
       return dropLayerEntry(entries, id, {
         parentId: source.ancestors.at(-2)?.id ?? null,
         sibling: { id: parent.id, side: "below" },
-      });
+      }, layerIndex);
     });
   }
 
@@ -114,7 +120,7 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage, protecte
     const group: Omit<LayerGroup, "layers"> = {
       kind: "group",
       id: crypto.randomUUID(),
-      name: `Groupe ${layerLocations(page.layers).filter(({ entry }) => entry.kind === "group").length + 1}`,
+      name: `Groupe ${layerIndex.groupIds.length + 1}`,
       locked: false,
     };
     changeStack((entries) => groupLayers(entries, selectionIds, group));
@@ -146,7 +152,8 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage, protecte
 
   return {
     ...selection,
-    layers,
+    layers: layerIndex.layers,
+    layerIndex,
     canEditSelection,
     canGroup,
     canUngroup,
@@ -162,7 +169,7 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage, protecte
     moveLayer: (id: string, target: MoveTarget) =>
       changeStack((entries) => protectedIds.has(id) ? entries : moveLayerEntry(entries, id, target)),
     dropLayer: (id: string, destination: LayerDestination) =>
-      changeStack((entries) => protectedIds.has(id) ? entries : dropLayerEntry(entries, id, destination)),
+      changeStack((entries) => protectedIds.has(id) ? entries : dropLayerEntry(entries, id, destination, layerIndex)),
     moveLayerOut,
     groupSelection,
     renameGroup,

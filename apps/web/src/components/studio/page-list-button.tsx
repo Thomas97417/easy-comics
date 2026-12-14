@@ -1,9 +1,41 @@
+import { useEffect, useRef, useState } from "react";
 import type { ComicPage } from "@/lib/comic/model";
 import { flattenLayers } from "@/lib/comic/layer-stack";
 import { cn } from "@/lib/utils";
 import { ComicSurface } from "./comic-surface";
 
 export type PageChange = "new" | "modified";
+
+function PageThumbnail({ page }: { page: ComicPage }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setVisible(true);
+      observer.disconnect();
+    }, { root: element.closest("ul"), rootMargin: "100px 0px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <span ref={ref} className="flex h-[54px] w-[41px] shrink-0 items-center justify-center">
+      {visible && (
+        <ComicSurface
+          page={page}
+          previewWidth={92}
+          className="max-h-full max-w-full border border-foreground/10 shadow-xs"
+        />
+      )}
+    </span>
+  );
+}
 
 export function PageListButton({ page, current, change, onSelect }: {
   page: ComicPage;
@@ -20,13 +52,7 @@ export function PageListButton({ page, current, change, onSelect }: {
       onClick={() => onSelect(page.id)}
       className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[9px] px-2 py-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
     >
-      <span className="flex h-[54px] w-[41px] shrink-0 items-center justify-center">
-        <ComicSurface
-          page={page}
-          previewWidth={92}
-          className="max-h-full max-w-full border border-foreground/10 shadow-xs"
-        />
-      </span>
+      <PageThumbnail page={page} />
       <span className="min-w-0">
         <span className={cn("block truncate text-xs font-semibold", current && "text-primary")}>
           {page.name}

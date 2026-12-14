@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { clamp } from "@/lib/comic/geometry";
 import { StudioMenu } from "./studio-controls";
+import { useDraftText, type TextFieldDraft } from "./use-studio-text-draft";
 
 type NumberProps = {
   label: string;
@@ -167,7 +168,7 @@ export function ChoiceField<T extends string>({
   );
 }
 
-export type TextFieldDraft = { value: string | null; onChange: (value: string | null) => void };
+export type { TextFieldDraft } from "./use-studio-text-draft";
 
 export function TextField({
   label,
@@ -187,7 +188,8 @@ export function TextField({
   onCommit: (value: string) => void;
 }) {
   const [localDraft, setLocalDraft] = useState<string | null>(null);
-  const draft = controlledDraft ? controlledDraft.value : localDraft;
+  const sharedDraft = useDraftText(controlledDraft);
+  const draft = controlledDraft ? sharedDraft : localDraft;
   const setDraft = controlledDraft?.onChange ?? setLocalDraft;
   const attributes = {
     "aria-label": label,
