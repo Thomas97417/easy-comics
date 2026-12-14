@@ -12,12 +12,11 @@ type Props = {
   keyPreviews?: ProviderKeyPreviews;
   initialProvider?: DirectProvider;
   multiple?: boolean;
-  showSavedKeyInInput?: boolean;
   className?: string;
 };
 
 export function ProviderKeyPanels({
-  connections, keyPreviews, initialProvider, multiple = false, showSavedKeyInInput = false, className,
+  connections, keyPreviews, initialProvider, multiple = false, className,
 }: Props) {
   const id = useId();
   const [expanded, setExpanded] = useState<DirectProvider[]>(initialProvider ? [initialProvider] : []);
@@ -37,7 +36,7 @@ export function ProviderKeyPanels({
         const connected = connections[provider];
         const savedPreview = keyPreviews?.[provider];
         const status = connected ? "Clé enregistrée" : "À connecter";
-        const showPreviewInHeader = connected && savedPreview && !(open && showSavedKeyInInput);
+        const showPreviewInHeader = connected && savedPreview && !open;
 
         return (
           <li key={provider} className="agent-provider-frame min-w-0" data-provider={provider}>
@@ -64,7 +63,6 @@ export function ProviderKeyPanels({
                 provider={provider}
                 connected={connected}
                 savedPreview={savedPreview}
-                showSavedKeyInInput={showSavedKeyInInput}
               />
             </div>
           </li>

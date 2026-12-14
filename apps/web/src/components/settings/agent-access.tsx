@@ -67,7 +67,6 @@ export function AgentAccess() {
             connections={{ gemini: !!connection.gemini, openai: !!connection.openai }}
             keyPreviews={connection.keyPreviews}
             multiple
-            showSavedKeyInInput
             className="gap-3 sm:grid-cols-2"
           />
           <OpenRouterAccess connected={connection.connected} keyHash={connection.keyHash} />

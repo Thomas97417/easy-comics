@@ -3,21 +3,24 @@ import { getProviderKeyPreview, type ProviderKeyPreview } from "@my-better-t-app
 import type { DirectProvider } from "@my-better-t-app/backend/agent/models";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { ProviderKeyPreviewText } from "./provider-key-preview";
+import { providerKeyPreviewParts, ProviderKeyPreviewText } from "./provider-key-preview";
 
-export function ProviderKeyInput({ provider, id, value, savedPreview, onChange, disabled, placeholder, className }: {
+export function ProviderKeyInput({ provider, id, value, savedPreview, onChange, disabled, autoFocus, placeholder, className }: {
   provider: DirectProvider;
   id: string;
   value: string;
   savedPreview?: ProviderKeyPreview | null;
   onChange: (value: string) => void;
   disabled: boolean;
+  autoFocus?: boolean;
   placeholder?: string;
   className?: string;
 }) {
   const [editing, setEditing] = useState(false);
-  const storedPreview = value ? null : savedPreview;
-  const preview = (!editing || disabled ? getProviderKeyPreview(value, provider) : null) ?? storedPreview;
+  // Lay out the placeholder so the suffix stays visible when the mask is wider than the input.
+  const placeholderPreview = value ? null : savedPreview;
+  const enteredPreview = !editing || disabled ? getProviderKeyPreview(value, provider) : null;
+  const preview = enteredPreview ?? placeholderPreview;
   const previewId = `${id}-preview`;
 
   return (
@@ -35,13 +38,15 @@ export function ProviderKeyInput({ provider, id, value, savedPreview, onChange, 
         spellCheck={false}
         maxLength={512}
         disabled={disabled}
+        autoFocus={autoFocus}
         required
-        placeholder={storedPreview ? undefined : placeholder}
-        aria-describedby={storedPreview ? previewId : undefined}
+        placeholder={savedPreview ? providerKeyPreviewParts(savedPreview).join("") : placeholder}
+        aria-describedby={placeholderPreview ? previewId : undefined}
         className={cn(
           "h-9 text-sm",
           className,
-          preview && "text-transparent caret-transparent",
+          savedPreview && "placeholder:text-transparent",
+          enteredPreview && "text-transparent caret-transparent",
         )}
       />
       {preview && (
@@ -49,6 +54,7 @@ export function ProviderKeyInput({ provider, id, value, savedPreview, onChange, 
           aria-hidden="true"
           className={cn(
             "pointer-events-none absolute inset-x-2.5 inset-y-0 flex items-center overflow-hidden text-sm md:text-xs",
+            placeholderPreview && "text-muted-foreground italic",
             disabled && "opacity-50",
           )}
         >
@@ -56,7 +62,7 @@ export function ProviderKeyInput({ provider, id, value, savedPreview, onChange, 
         </div>
       )}
       <span id={previewId} role="status" className="sr-only">
-        {storedPreview && "Clé enregistrée. "}
+        {placeholderPreview && "Clé enregistrée. "}
         {preview && (preview.prefix
           ? `Préfixe « ${preview.prefix} », derniers caractères « ${preview.suffix} ».`
           : `Derniers caractères « ${preview.suffix} ».`)}
