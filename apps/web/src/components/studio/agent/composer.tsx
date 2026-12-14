@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, ChevronDown, FileText, Info, LoaderCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
+import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { ComicPage } from "@/lib/comic/model";
@@ -15,6 +16,8 @@ type Props = Pick<AgentProps, "editor"> & {
   empty: boolean;
   referencesOpen: boolean;
   active?: boolean;
+  chatProvider: AgentProvider;
+  needsConnection: boolean;
   revising?: boolean;
   reuseAttachments?: boolean;
   busy?: boolean;
@@ -27,6 +30,8 @@ export function Composer({
   empty,
   referencesOpen,
   active,
+  chatProvider,
+  needsConnection,
   revising,
   reuseAttachments,
   busy,
@@ -41,7 +46,7 @@ export function Composer({
   const selection = selectedEntries.map((entry) => entry.name).join(", ");
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").length;
   const reusing = reuseAttachments && attachments.length === 0;
-  const sendDisabled = busy || (active && !revising) || !text.trim();
+  const sendDisabled = needsConnection || busy || (active && !revising) || !text.trim();
 
   function choose(prompt: string) {
     setText((current) => (current ? current + "\n" + prompt : prompt));
@@ -179,7 +184,7 @@ export function Composer({
         <details className="group mt-2 text-[11px] leading-4 text-muted-foreground">
           <summary className="flex cursor-pointer items-center gap-1.5 rounded-sm hover:text-foreground [&::-webkit-details-marker]:hidden">
             <Info aria-hidden="true" className="size-3.5 shrink-0" />
-            Chat facturé via OpenRouter
+            Chat facturé via {providerNames[chatProvider]}
             <ChevronDown aria-hidden="true" className="ml-auto size-3.5 shrink-0 group-open:rotate-180" />
           </summary>
           <p className="pt-1.5">

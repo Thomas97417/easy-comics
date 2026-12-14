@@ -18,6 +18,9 @@
     }
   },
   "type": "module",
+  "overrides": {
+    "@tanstack/openai-base": "1.2.0"
+  },
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",

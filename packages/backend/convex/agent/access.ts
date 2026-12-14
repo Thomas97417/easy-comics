@@ -1,8 +1,9 @@
 import { ConvexError } from "convex/values";
+import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
 import { requireComicUser } from "../comics/shared";
-import { defaultOptions } from "../../agent/commands";
+import { initialOptions } from "./credentials";
 
 export const isUuid = (value: string) => /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
 
@@ -12,15 +13,15 @@ export async function identity(ctx: QueryCtx, draftKey: string) {
   return { ownerId: user._id as string, draftKey };
 }
 
+export async function authenticatedOwner(ctx: ActionCtx): Promise<string> {
+  const user = await ctx.runQuery(api.auth.getCurrentUser, {});
+  if (!user) throw new ConvexError("Connectez-vous pour continuer.");
+  return user._id;
+}
+
 type Scope = { ownerId: string; draftKey: string };
 // The main conversation uses the missing key so existing threads and turns keep their history.
 type ConversationScope = Scope & { conversationKey?: string };
-export function keyFor(ctx: QueryCtx, ownerId: string) {
-  return ctx.db
-    .query("agentKeys")
-    .withIndex("by_owner", (q) => q.eq("ownerId", ownerId))
-    .unique();
-}
 export function threadsFor(ctx: QueryCtx, { ownerId, draftKey }: Scope) {
   return ctx.db
     .query("agentThreads")
@@ -52,7 +53,7 @@ export async function threadFor(ctx: MutationCtx, scope: ConversationScope) {
   const thread = await findThread(ctx, scope);
   if (thread) return thread;
   if (scope.conversationKey !== undefined) throw new ConvexError("Conversation introuvable.");
-  const id = await ctx.db.insert("agentThreads", { ...scope, settings: defaultOptions });
+  const id = await ctx.db.insert("agentThreads", { ...scope, settings: await initialOptions(ctx, scope.ownerId) });
   return (await ctx.db.get(id))!;
 }
 export async function owned(ctx: MutationCtx, scope: Scope, id: Id<"agentFiles"> | Id<"agentCards">) {

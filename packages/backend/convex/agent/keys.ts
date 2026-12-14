@@ -2,14 +2,20 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalMutation, mutation, query } from "../_generated/server";
 import { requireComicUser } from "../comics/shared";
-import { keyFor } from "./access";
+import { directKeyFor, directKeysFor, openRouterKeyFor, providerAccess } from "./credentials";
+import { directProvider } from "./tables";
 
 export const connection = query({
   args: {},
   handler: async (ctx) => {
     const user = await requireComicUser(ctx);
-    const key = await keyFor(ctx, user._id);
-    return { connected: !!key?.sealed, keyHash: key?.keyHash };
+    const { connections, keyHash } = await providerAccess(ctx, user._id);
+    return {
+      connected: connections.openrouter,
+      keyHash,
+      gemini: connections.gemini || undefined,
+      openai: connections.openai || undefined,
+    };
   },
 });
 
@@ -17,8 +23,27 @@ export const disconnect = mutation({
   args: {},
   handler: async (ctx) => {
     const user = await requireComicUser(ctx);
-    const key = await keyFor(ctx, user._id);
+    const key = await openRouterKeyFor(ctx, user._id);
     if (key) await ctx.db.delete(key._id);
+  },
+});
+
+export const disconnectDirect = mutation({
+  args: { provider: directProvider },
+  handler: async (ctx, { provider }) => {
+    const user = await requireComicUser(ctx);
+    const key = await directKeyFor(ctx, user._id, provider);
+    if (key) await ctx.db.delete(key._id);
+  },
+});
+
+export const storeDirect = internalMutation({
+  args: { provider: directProvider, sealed: v.string() },
+  handler: async (ctx, { provider, sealed }) => {
+    const user = await requireComicUser(ctx);
+    const existing = await directKeyFor(ctx, user._id, provider);
+    if (existing) await ctx.db.patch(existing._id, { sealed });
+    else await ctx.db.insert("agentProviderKeys", { ownerId: user._id, provider, sealed });
   },
 });
 
@@ -26,8 +51,9 @@ export const disconnect = mutation({
 export const removeUser = internalMutation({
   args: { ownerId: v.string() },
   handler: async (ctx, { ownerId }): Promise<void> => {
-    const key = await keyFor(ctx, ownerId);
+    const key = await openRouterKeyFor(ctx, ownerId);
     if (key) await ctx.db.delete(key._id);
+    for (const direct of await directKeysFor(ctx, ownerId).collect()) await ctx.db.delete(direct._id);
     for (const table of ["agentTurns", "agentCards", "agentThreads"] as const) {
       const batch = await ctx.db
         .query(table)
@@ -62,7 +88,7 @@ export const removeUser = internalMutation({
 export const start = internalMutation({
   args: { ownerId: v.string(), state: v.string(), verifier: v.string() },
   handler: async (ctx, { ownerId, state, verifier }) => {
-    const key = await keyFor(ctx, ownerId);
+    const key = await openRouterKeyFor(ctx, ownerId);
     const pending = { state, verifier, expires: Date.now() + 600_000 };
     if (key) await ctx.db.patch(key._id, { pending });
     else await ctx.db.insert("agentKeys", { ownerId, pending });
@@ -72,7 +98,7 @@ export const start = internalMutation({
 export const consume = internalMutation({
   args: { ownerId: v.string(), state: v.string() },
   handler: async (ctx, { ownerId, state }) => {
-    const key = await keyFor(ctx, ownerId);
+    const key = await openRouterKeyFor(ctx, ownerId);
     if (!key?.pending || key.pending.state !== state || key.pending.expires <= Date.now()) {
       throw new ConvexError("Connexion expirée ou déjà utilisée.");
     }

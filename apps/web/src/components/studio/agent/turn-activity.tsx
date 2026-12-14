@@ -1,4 +1,5 @@
 import { useMutation } from "convex/react";
+import { Link } from "@tanstack/react-router";
 import { Check, CircleAlert, Eye, EyeOff, LoaderCircle, RotateCw } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Button } from "@/components/ui/button";
@@ -111,6 +112,11 @@ export function TurnActivity({ turn, imageCount, busy, connected, run, proposal 
           <RotateCw aria-hidden="true" className="text-primary" />
           {imageCount ? "Reprendre la génération" : "Réessayer"}
         </Button>
+      )}
+      {failed && !connected && (
+        <Link to="/settings" search={{ section: "security" }} className="block text-xs font-medium text-primary underline">
+          Gérer les connexions IA
+        </Link>
       )}
       <Button
         className="-ml-2 cursor-pointer rounded-md px-2 text-muted-foreground"

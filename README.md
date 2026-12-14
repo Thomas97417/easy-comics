@@ -123,7 +123,7 @@ R2_SECRET_ACCESS_KEY
 
 ### Agent IA de l’atelier
 
-L’agent utilise les crédits OpenRouter de chaque créateur. Configurer `SITE_URL` sur Convex avec l’origine exacte de l’application, en HTTPS en production. La [connexion OAuth PKCE](https://openrouter.ai/docs/guides/overview/auth/oauth) revient sur `/api/openrouter` à cette adresse.
+L’agent utilise le compte API de chaque créateur. Convex appelle Google Gemini et OpenAI directement avec TanStack AI. La [connexion OAuth PKCE d’OpenRouter](https://openrouter.ai/docs/guides/overview/auth/oauth) revient sur `/api/openrouter`. Pour OpenRouter, configurer `SITE_URL` sur Convex avec l’origine exacte de l’application, en HTTPS en production.
 
 Avant la première connexion, il est recommandé de définir un secret dédié dans le déploiement Convex. Depuis `packages/backend`, exécuter une seule fois
 
@@ -131,15 +131,15 @@ Avant la première connexion, il est recommandé de définir un secret dédié d
 bunx --bun convex env set AGENT_ENCRYPTION_KEY "$(openssl rand -base64 32)"
 ```
 
-Le serveur chiffre les clés OpenRouter avec AES-256-GCM et une clé dérivée par compte. À défaut de secret dédié, il utilise `BETTER_AUTH_SECRET`. Conserver le secret utilisé (32 caractères minimum) côté serveur. Un changement impose de reconnecter OpenRouter.
+Le serveur chiffre les clés avec AES-256-GCM et une clé dérivée par compte et fournisseur. À défaut de secret dédié, il utilise `BETTER_AUTH_SECRET`. Conserver le secret utilisé (32 caractères minimum) côté serveur. Un changement impose de reconnecter les fournisseurs.
 
-1. Démarrer avec `bun run dev`, se connecter à Trame puis choisir **Atelier → Agent IA → Connecter OpenRouter**. Autoriser la fenêtre de connexion. **Paramètres → Sécurité** permet de supprimer la clé enregistrée dans Trame et d’accéder à sa révocation chez OpenRouter.
+1. Démarrer avec `bun run dev`, puis se connecter à Trame. Dans **Paramètres → Sécurité**, associer OpenRouter ou enregistrer une clé [Google AI Studio](https://aistudio.google.com/apikey) ou [OpenAI](https://platform.openai.com/api-keys). Les clés peuvent être remplacées ou supprimées au même endroit. Dans **Atelier → Agent IA → Modèles et réglages**, choisir le modèle de conversation et le modèle d’illustration.
 2. À l’envoi, le modèle reçoit le message, les échanges récents, la liste des pages, les calques de la page active, la sélection, jusqu’à huit fiches de personnages et de style, quatre pièces jointes et les quatre premières images sélectionnées en taille réduite. Les illustrations utilisent les fiches et les pièces jointes, ainsi que l’image source pour chaque retouche.
-3. Vérifier le découpage et le nombre d’images avant de confirmer, y compris en mode **Direct**. Le chat est facturé séparément. Chaque demande peut concerner quatre planches et seize illustrations au maximum. Les [tarifs des images](https://openrouter.ai/docs/guides/overview/multimodal/image-generation) sont estimés quand un prix fixe est disponible.
+3. Vérifier le découpage, le fournisseur et le nombre d’images avant de confirmer, y compris en mode **Direct**. Le chat est facturé séparément. Chaque demande peut concerner quatre planches et seize illustrations au maximum. Le détail affiche une estimation quand le tarif par image est connu. Les appels directs s’affichent à coût variable et leur montant figure dans la facturation du fournisseur.
 4. Convex poursuit la génération après fermeture de l’onglet. **Reprendre** conserve les illustrations terminées. Après une interruption réseau, vérifier la facturation avant de relancer un appel sans réponse.
 5. La conversation privée suit le brouillon lors du premier enregistrement. Après réouverture ou modification du projet, examiner la proposition sur le canevas. L’application crée une seule entrée dans l’historique. Enregistrer manuellement pour synchroniser les calques et les images avec le projet en ligne (100 pages et 80 Mio maximum).
 
-Les tests de l’agent se lancent avec `bun test` à la racine. Ils simulent OpenRouter sans utiliser de crédits.
+Les tests de l’agent se lancent avec `bun test` à la racine. Ils simulent les trois fournisseurs sans utiliser de crédits.
 
 ## Rattacher les anciennes BD aux séries
 

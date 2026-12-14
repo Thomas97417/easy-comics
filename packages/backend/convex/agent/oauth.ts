@@ -1,21 +1,16 @@
 "use node";
 import { createHash, randomBytes } from "node:crypto";
 import { ConvexError, v } from "convex/values";
-import { api, internal } from "../_generated/api";
-import { action, type ActionCtx } from "../_generated/server";
+import { internal } from "../_generated/api";
+import { action } from "../_generated/server";
 import { SITE_URL } from "../env";
+import { authenticatedOwner } from "./access";
 import { seal, unseal } from "./vault";
-
-async function owner(ctx: ActionCtx): Promise<string> {
-  const user = await ctx.runQuery(api.auth.getCurrentUser, {});
-  if (!user) throw new ConvexError("Connectez-vous pour continuer.");
-  return user._id;
-}
 
 export const begin = action({
   args: {},
   handler: async (ctx): Promise<string> => {
-    const ownerId = await owner(ctx);
+    const ownerId = await authenticatedOwner(ctx);
     const verifier = randomBytes(48).toString("base64url");
     const state = randomBytes(32).toString("base64url");
     await ctx.runMutation(internal.agent.keys.start, { ownerId, state, verifier: seal(ownerId, verifier) });
@@ -34,7 +29,7 @@ export const begin = action({
 export const finish = action({
   args: { state: v.string(), code: v.string() },
   handler: async (ctx, { state, code }): Promise<void> => {
-    const ownerId = await owner(ctx);
+    const ownerId = await authenticatedOwner(ctx);
     if (!code || code.length > 2048) throw new ConvexError("Autorisation invalide.");
     const pending = await ctx.runMutation(internal.agent.keys.consume, { ownerId, state });
     const response = await fetch("https://openrouter.ai/api/v1/auth/keys", {

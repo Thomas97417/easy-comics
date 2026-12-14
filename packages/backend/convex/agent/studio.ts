@@ -5,8 +5,10 @@ import { mutation, query } from "../_generated/server";
 import { authComponent } from "../auth";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
-import { contextSchema, defaultOptions, isImageCommand, optionsSchema, planSchema } from "../../agent/commands";
+import { contextSchema, isImageCommand, planSchema } from "../../agent/commands";
+import { optionsSchema } from "../../agent/models";
 import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
+import { initialOptions } from "./credentials";
 import { card, conversationArgs, settings } from "./tables";
 
 export const recentCompletions = query({
@@ -90,7 +92,7 @@ export const createConversation = mutation({
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
     if (!isUuid(conversationKey)) throw new ConvexError("Conversation invalide.");
     if (await findThread(ctx, scope)) return;
-    await ctx.db.insert("agentThreads", { ...scope, settings: defaultOptions });
+    await ctx.db.insert("agentThreads", { ...scope, settings: await initialOptions(ctx, scope.ownerId) });
   },
 });
 
@@ -114,7 +116,7 @@ export const get = query({
       cardsFor(ctx, scope),
     ]);
     return {
-      settings: optionsSchema.parse(thread?.settings ?? defaultOptions),
+      settings: optionsSchema.parse(thread?.settings ?? await initialOptions(ctx, scope.ownerId)),
       cards,
       active: thread?.active,
     };

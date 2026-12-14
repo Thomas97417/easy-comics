@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useMutation } from "convex/react";
 import { Check, ChevronDown, PencilLine } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { imageModels, isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
+import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
+import { imageModels, providerNames } from "@my-better-t-app/backend/agent/models";
 import { revisePlan } from "@my-better-t-app/backend/agent/validate";
 import { Button } from "@/components/ui/button";
 import { StoryboardSteps } from "./storyboard-steps";
@@ -21,6 +23,7 @@ export function Storyboard({
   check,
   run,
   busy,
+  connected,
 }: {
   draftKey: string;
   turn: Turn;
@@ -28,6 +31,7 @@ export function Storyboard({
   check: (plan: AgentPlan) => void;
   run: (fn: () => Promise<unknown>) => void;
   busy: boolean;
+  connected: boolean;
 }) {
   const pending = turn.status === "approval";
   const [changes, setChanges] = useState<Record<number, string>>({});
@@ -99,11 +103,18 @@ export function Storyboard({
                 {turn.imagePrice !== undefined ? "≈ " + money(turn.imagePrice * count) : "Coût variable"}
               </span>
             </div>
-            <p className="text-[11px] leading-4 text-muted-foreground">{model} · hors chat</p>
+            <p className="text-[11px] leading-4 text-muted-foreground">
+              {model ? `${model.label} via ${providerNames[model.provider]}` : turn.settings.imageModel} · hors chat
+            </p>
           </div>
+          {!connected && (
+            <Link to="/settings" search={{ section: "security" }} className="block text-xs font-medium text-primary underline">
+              Connecter le fournisseur d’illustrations
+            </Link>
+          )}
           <Button
             variant="brand"
-            disabled={busy}
+            disabled={busy || !connected}
             className="w-full rounded-md font-semibold disabled:shadow-none"
             onClick={() =>
               run(async () => {

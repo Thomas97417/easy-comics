@@ -3,16 +3,17 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { OpenRouterConnect } from "@/components/openrouter-connect";
+import { ProviderKeyRow } from "./provider-key-row";
 import { SettingsPanel, SettingsRow, settingsAction } from "./settings-card";
 
 export function AgentAccess() {
   const connection = useQuery(api.agent.keys.connection);
   const disconnect = useMutation(api.agent.keys.disconnect);
   return (
-    <SettingsPanel>
+    <SettingsPanel className="divide-y">
       <SettingsRow
         title="Agent IA · OpenRouter"
-        description="Le chat et les illustrations utilisent vos crédits OpenRouter. Déconnecter ce service supprime la clé enregistrée dans Trame et interrompt les prochaines générations."
+        description="Associez votre compte pour utiliser vos crédits OpenRouter avec les modèles correspondants."
       >
         {!connection ? (
           <p role="status">Chargement…</p>
@@ -36,7 +37,7 @@ export function AgentAccess() {
               className="text-sm font-bold underline"
               target="_blank"
               rel="noreferrer"
-              href={`https://openrouter.ai/keys/${connection.keyHash}`}
+              href={connection.keyHash ? `https://openrouter.ai/keys/${connection.keyHash}` : "https://openrouter.ai/keys"}
             >
               Gérer ou révoquer la clé
             </a>
@@ -45,6 +46,12 @@ export function AgentAccess() {
           <OpenRouterConnect className={settingsAction} />
         )}
       </SettingsRow>
+      {connection && (
+        <>
+          <ProviderKeyRow provider="gemini" connected={!!connection.gemini} />
+          <ProviderKeyRow provider="openai" connected={!!connection.openai} />
+        </>
+      )}
     </SettingsPanel>
   );
 }

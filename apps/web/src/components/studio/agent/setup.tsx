@@ -1,28 +1,34 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
+import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
 import { OpenRouterConnect } from "@/components/openrouter-connect";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export function AgentSetup({ mode }: { mode: "sign-in" | "connect" | "reconnect" }) {
+export function AgentSetup({ mode, provider = "openrouter", canChooseModel = false }: {
+  mode: "sign-in" | "connect" | "reconnect";
+  provider?: AgentProvider;
+  canChooseModel?: boolean;
+}) {
   const returnTo = useLocation({ select: (location) => location.href });
   const signIn = mode === "sign-in";
   const reconnect = mode === "reconnect";
+  const openrouter = provider === "openrouter";
   return (
     <section
       className={cn("min-h-0 overflow-y-auto px-4", reconnect ? "border-b bg-card py-3" : "flex-1 py-5")}
     >
       <h2 className={cn("comic-type section-title", reconnect ? "text-base" : "text-[1.35rem]")}>
-        {signIn ? "Compte Trame" : reconnect ? "OpenRouter déconnecté" : "Compte OpenRouter"}
+        {signIn ? "Compte Trame" : reconnect ? `${providerNames[provider]} à connecter` : "Connecter un fournisseur IA"}
       </h2>
       {!reconnect && (
         <p className="mt-2.5 text-[13px] leading-5 text-pretty text-muted-foreground">
           {signIn
-            ? "Connectez-vous pour associer OpenRouter et utiliser l’agent dans l’atelier."
-            : "Associez votre compte pour utiliser vos crédits OpenRouter dans le chat et pour les illustrations."}
+            ? "Connectez-vous à Trame pour utiliser l’agent dans l’atelier."
+            : "Associez OpenRouter ou utilisez votre clé API Gemini ou OpenAI pour facturer les appels sur votre compte."}
         </p>
       )}
-      <div className={reconnect ? "mt-2" : "mt-4"}>
+      <div className={cn("grid gap-2", reconnect ? "mt-2" : "mt-4")}>
         {signIn ? (
           <Link
             to="/sign-in"
@@ -35,13 +41,27 @@ export function AgentSetup({ mode }: { mode: "sign-in" | "connect" | "reconnect"
             Se connecter à Trame
             <ArrowRight aria-hidden="true" />
           </Link>
-        ) : (
+        ) : openrouter ? (
           <OpenRouterConnect
             className={cn("w-full flex-row-reverse justify-between px-3", reconnect && "h-8")}
             variant={reconnect ? "outline" : "brand"}
           />
+        ) : null}
+        {!signIn && (
+          <Link
+            to="/settings"
+            search={{ section: "security" }}
+            className={buttonVariants({ variant: openrouter ? "outline" : "brand" })}
+          >
+            {openrouter ? "Configurer Gemini ou OpenAI" : `Configurer ${providerNames[provider]}`}
+          </Link>
         )}
       </div>
+      {canChooseModel && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Vous pouvez aussi choisir un fournisseur connecté dans Modèles et réglages.
+        </p>
+      )}
     </section>
   );
 }

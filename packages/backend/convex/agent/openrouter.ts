@@ -1,19 +1,20 @@
 "use node";
-import { z } from "zod";
 import type { Doc } from "../_generated/dataModel";
-import { contextSchema } from "../../agent/commands";
-import { validatePlan, type Drawing } from "../../agent/validate";
+import type { Drawing } from "../../agent/validate";
+import {
+  closestRatio, drawingPrompt, imageBlob, imageRatios, planTokenLimit, ProviderError, providerTimeout,
+  type DrawingResponse, type PlanResponse, type Reference,
+} from "./generation";
 import { instructions } from "./prompt";
 
 const root = "https://openrouter.ai/api/v1";
-export class ProviderError extends Error {}
 
 async function request(path: string, key: string, body: object) {
   const response = await fetch(root + path, {
     method: "POST",
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Title": "Trame" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(220_000),
+    signal: AbortSignal.timeout(providerTimeout),
   });
   const result = await response.json().catch(() => null);
   const code = result?.error?.code ?? response.status;
@@ -57,102 +58,46 @@ export async function pricePerImage(model: string) {
 }
 
 type Turn = Doc<"agentTurns">;
-export type Reference = { label: string; url: string };
 
-export async function planRequest(key: string, turn: Turn, history: unknown, references: Reference[]) {
-  const context = contextSchema.parse(JSON.parse(turn.context));
+function dataUrl(reference: Reference) {
+  return `data:${reference.mimeType};base64,${reference.base64}`;
+}
+
+export async function planRequest(key: string, model: string, text: string, references: Reference[]): Promise<PlanResponse> {
   const { result, cost } = await request("/chat/completions", key, {
-    model: turn.settings.chatModel,
-    max_tokens: 16000,
-    // Gemini can reject complex output schemas. The prompt describes the plan and validatePlan checks it.
+    model,
+    max_tokens: planTokenLimit,
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: instructions },
       {
         role: "user",
         content: [
-          {
-            type: "text",
-            text: JSON.stringify({
-              history,
-              readProject: context,
-              cards: turn.cards.map(({ image, ...card }) => card),
-              request: turn.text,
-            }),
-          },
+          { type: "text", text },
           ...references.flatMap((r) => [
             { type: "text", text: r.label },
-            { type: "image_url", image_url: { url: r.url } },
+            { type: "image_url", image_url: { url: dataUrl(r) } },
           ]),
         ],
       },
     ],
   });
-  try {
-    const { plan, drawings } = validatePlan(JSON.parse(result.choices[0].message.content), context);
-    if (drawings.some((d) => d.edit && !turn.sources.some((s) => s.layerId === d.id))) {
-      throw new ProviderError(
-        "Sélectionnez au maximum quatre images à retoucher et envoyez une nouvelle demande.",
-      );
-    }
-    const imagePrice = drawings.length ? await pricePerImage(turn.settings.imageModel) : undefined;
-    return { plan: JSON.stringify(plan), cost, imagePrice };
-  } catch (error) {
-    if (error instanceof ProviderError) throw error;
-    if (
-      error instanceof Error &&
-      !(error instanceof z.ZodError) &&
-      !(error instanceof TypeError) &&
-      !(error instanceof SyntaxError)
-    )
-      throw new ProviderError(error.message);
-    throw new ProviderError(
-      "Le découpage est illisible ou incomplet. Reformulez la demande ou réduisez le nombre de cases.",
-    );
-  }
+  return { content: result.choices?.[0]?.message?.content, cost };
 }
 
-function closestRatio(aspect: number) {
-  const ratios = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"];
-  function distance(ratio: string) {
-    const [w, h] = ratio.split(":").map(Number);
-    return Math.abs(Math.log(w / h / aspect));
-  }
-  return ratios.sort((a, b) => distance(a) - distance(b))[0];
-}
-
-export async function draw(key: string, turn: Turn, drawing: Drawing, references: Reference[]) {
+export async function draw(key: string, turn: Turn, drawing: Drawing, references: Reference[]): Promise<DrawingResponse> {
   const model = turn.settings.imageModel;
   const { result, cost } = await request("/images", key, {
     model,
     n: 1,
     // Seedream 4.5 requires at least its 2K tier in the provider API.
     resolution: model === "bytedance-seed/seedream-4.5" ? "2K" : "1K",
-    aspect_ratio: closestRatio(drawing.aspect),
-    prompt: [
-      "Une seule illustration de bande dessinée, sans cadre, texte, bulles ni lettrage.",
-      drawing.edit ? "Retouche la première image de référence." : "",
-      ...turn.cards.map((c) => c.name + " : " + c.description),
-      ...references.map((r, i) => "Référence " + (i + 1) + " : " + r.label),
-      drawing.prompt,
-    ].join("\n"),
+    aspect_ratio: closestRatio(drawing.aspect, imageRatios),
+    prompt: drawingPrompt(turn, drawing, references),
     ...(references.length && {
-      input_references: references.map((r) => ({ type: "image_url", image_url: { url: r.url } })),
+      input_references: references.map((r) => ({ type: "image_url", image_url: { url: dataUrl(r) } })),
     }),
     response_format: "b64_json",
   });
-  const base64 = result.data?.[0]?.b64_json;
-  if (!base64 || typeof base64 !== "string" || base64.length > 16_000_000)
-    throw new ProviderError("Image absente ou trop volumineuse.");
-  const bytes = Buffer.from(base64, "base64");
-  const type =
-    bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a"
-      ? "image/png"
-      : bytes.subarray(0, 3).toString("hex") === "ffd8ff"
-        ? "image/jpeg"
-        : bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP"
-          ? "image/webp"
-          : null;
-  if (!type) throw new ProviderError("Format d’image non pris en charge.");
-  return { blob: new Blob([new Uint8Array(bytes)], { type }), cost };
+  return { blob: imageBlob(result.data?.[0]?.b64_json), cost };
 }

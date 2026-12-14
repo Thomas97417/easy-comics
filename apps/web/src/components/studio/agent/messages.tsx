@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Check, ChevronUp, LoaderCircle, Sparkles, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
+import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { GeneratedImages, MessageAttachments } from "./message-images";
 import { money, Storyboard } from "./storyboard";
@@ -20,7 +21,7 @@ type Props = {
   run: (action: () => Promise<unknown>) => void;
   check: (plan: AgentPlan) => void;
   proposal: ReturnType<typeof useProposal>;
-  connected: boolean;
+  connections: ProviderConnections;
 };
 
 function TurnSummary({ turn }: { turn: Turn }) {
@@ -39,7 +40,9 @@ function TurnSummary({ turn }: { turn: Turn }) {
       )}
       {hasCosts && (
         <span className="tabular-nums">
-          {turn.costKnown ? "Coût" : "Coût partiel"} · {money(turn.spent)}
+          {!turn.costKnown && turn.spent === 0
+            ? "Coût selon le fournisseur"
+            : `${turn.costKnown ? "Coût" : "Coût partiel"} · ${money(turn.spent)}`}
         </span>
       )}
     </div>
@@ -58,7 +61,7 @@ export function Messages({
   run,
   check,
   proposal,
-  connected,
+  connections,
 }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const keepLatestInView = useRef(true);
@@ -133,7 +136,8 @@ export function Messages({
                     plan={plan}
                     check={check}
                     run={run}
-                    busy={busy || !connected}
+                    busy={busy}
+                    connected={connections[providerForModel(turn.settings.imageModel)]}
                   />
                 )}
                 <TurnSummary turn={turn} />
@@ -142,7 +146,7 @@ export function Messages({
                     turn={turn}
                     imageCount={count}
                     busy={busy}
-                    connected={connected}
+                    connected={connections[providerForModel(turn.plan ? turn.settings.imageModel : turn.settings.chatModel)]}
                     run={run}
                     proposal={proposal}
                   />

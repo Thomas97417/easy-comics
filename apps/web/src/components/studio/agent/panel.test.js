@@ -10,6 +10,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
+import { defaultOptionsByProvider } from "@my-better-t-app/backend/agent/models";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
@@ -52,7 +53,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
   try {
     const root = createRootRoute();
     const routeTree = root.addChildren(
-      ["/atelier", "/sign-in"].map((path) =>
+      ["/atelier", "/sign-in", "/settings"].map((path) =>
         createRoute({
           path,
           getParentRoute: () => root,
@@ -128,9 +129,9 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(queryByRole("textbox", message)).toBeNull();
     expect(queryByRole("button", { name: "Modèles et réglages" })).toBeNull();
 
-    function updateConversation(connected, page = [], active) {
+    function updateConversation(connected, page = [], active, direct = {}) {
       act(() => {
-        responses["agent/keys:connection"] = { connected };
+        responses["agent/keys:connection"] = { connected, ...direct };
         responses["agent/studio:get"] = { ...responses["agent/studio:get"], active };
         responses["agent/studio:messages"] = { ...responses["agent/studio:messages"], page };
         for (const listener of listeners) listener();
@@ -292,6 +293,19 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       await waitFor(() => expect(attachment.querySelector("img")?.src).toStartWith("blob:"));
     }
     expect(fetchImage).toHaveBeenCalledTimes(5);
+
+    const settings = { ...defaultOptionsByProvider.gemini, imageModel: defaultOptionsByProvider.openai.imageModel };
+    responses["agent/studio:get"].settings = settings;
+    updateConversation(false, [{ ...active, settings }], active._id, { gemini: true });
+    expect(queryByRole("button", connect)).toBeNull();
+    expect(getByRole("textbox", message).disabled).toBe(false);
+    expect(getByText("Chat facturé via Google Gemini")).toBeTruthy();
+    const approve = { name: "Valider et générer 2 images" };
+    expect(getByRole("button", approve).disabled).toBe(true);
+    expect(getByRole("link", { name: "Connecter le fournisseur d’illustrations" }).getAttribute("href")).toContain("/settings");
+
+    updateConversation(false, [{ ...active, settings }], active._id, { gemini: true, openai: true });
+    expect(getByRole("button", approve).disabled).toBe(false);
   } finally {
     cleanup();
     queryClient.clear();

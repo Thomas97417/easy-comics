@@ -9,11 +9,15 @@
  */
 
 import type * as agent_access from "../agent/access.js";
+import type * as agent_credentials from "../agent/credentials.js";
+import type * as agent_direct from "../agent/direct.js";
 import type * as agent_files from "../agent/files.js";
+import type * as agent_generation from "../agent/generation.js";
 import type * as agent_keys from "../agent/keys.js";
 import type * as agent_oauth from "../agent/oauth.js";
 import type * as agent_openrouter from "../agent/openrouter.js";
 import type * as agent_prompt from "../agent/prompt.js";
+import type * as agent_providerKeys from "../agent/providerKeys.js";
 import type * as agent_steps from "../agent/steps.js";
 import type * as agent_studio from "../agent/studio.js";
 import type * as agent_tables from "../agent/tables.js";
@@ -48,11 +52,15 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   "agent/access": typeof agent_access;
+  "agent/credentials": typeof agent_credentials;
+  "agent/direct": typeof agent_direct;
   "agent/files": typeof agent_files;
+  "agent/generation": typeof agent_generation;
   "agent/keys": typeof agent_keys;
   "agent/oauth": typeof agent_oauth;
   "agent/openrouter": typeof agent_openrouter;
   "agent/prompt": typeof agent_prompt;
+  "agent/providerKeys": typeof agent_providerKeys;
   "agent/steps": typeof agent_steps;
   "agent/studio": typeof agent_studio;
   "agent/tables": typeof agent_tables;
