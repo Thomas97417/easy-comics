@@ -11,7 +11,7 @@ import { ProjectPreviewDialog } from "./project-preview-dialog";
 
 type Props = { project: SavedProject; layout: CollectionLayout | "single" };
 
-const cardReader = "absolute inset-0 z-10 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white";
+const cardReader = "absolute inset-0 z-10 cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white";
 
 function ProjectReadAction({ project }: { project: SavedProject }) {
   const { title, publicationId } = project;
@@ -35,8 +35,8 @@ export function ProjectCard({ project, layout }: Props) {
   const list = layout === "list";
   return (
     <li className={cn(
-      "relative isolate flex min-w-0 flex-col justify-end overflow-hidden rounded-xl bg-black text-white",
-      "shadow-lg shadow-black/15 ring-1 ring-foreground/10 focus-within:ring-ring hover:ring-brand/60 motion-safe:transition-shadow",
+      "relative isolate flex min-w-0 flex-col justify-end overflow-hidden rounded-xl border bg-black text-white shadow-md shadow-black/25",
+      "hover:border-brand/65 focus-within:border-ring motion-safe:transition-colors",
       layout === "grid" && "aspect-[3/4] min-h-80 max-h-136",
       single && "min-h-[clamp(23rem,70cqw,30rem)]",
       list && "min-h-60 @min-[36rem]/projects:min-h-50",
