@@ -1,8 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDown, PencilLine } from "lucide-react";
+import { PencilLine } from "lucide-react";
 import { comicWidth } from "@/components/comics/comic-layout";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { LandingFeatures } from "./landing-features";
 import { ReadingPicks } from "./reading-picks";
 import "./landing.css";
@@ -25,7 +24,7 @@ export function LandingPage() {
             <p className="hero-description">
               Importez vos dessins, ajoutez des bulles et exportez vos planches en PDF, même sans compte.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3 lg:mt-8 lg:gap-4">
+            <div className="mt-6 flex lg:mt-8">
               <Button
                 type="button" variant="brand" className={heroButton}
                 onClick={() => void navigate({ to: "/atelier", search: { brouillon: crypto.randomUUID() } })}
@@ -33,10 +32,6 @@ export function LandingPage() {
                 <PencilLine aria-hidden="true" className="size-[1.2em]" />
                 Créer ma BD
               </Button>
-              <a href="#fonctionnalites" className={cn(buttonVariants({ variant: "outline" }), heroButton, "border-foreground dark:border-foreground")}>
-                Voir les outils
-                <ArrowDown aria-hidden="true" className="size-[1.2em]" />
-              </a>
             </div>
           </div>
         </div>
