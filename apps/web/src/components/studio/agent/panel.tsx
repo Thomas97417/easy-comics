@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useConvexAuth, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import type { ProviderKeyPreviews } from "@my-better-t-app/backend/agent/key-preview";
 import type { DirectProvider, ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Chat, type ChatProps } from "./chat";
 import { AgentConnections } from "./connections";
@@ -25,12 +26,21 @@ export default function AgentPanel(props: Props) {
   }
   if (!isAuthenticated || !user || !connection || !conversations) return <AgentSetup mode="sign-in" />;
   const connections = { openrouter: connection.connected, gemini: !!connection.gemini, openai: !!connection.openai };
-  return <Chats key={user._id} {...props} conversations={conversations} connections={connections} />;
+  return (
+    <Chats
+      key={user._id}
+      {...props}
+      conversations={conversations}
+      connections={connections}
+      keyPreviews={connection.keyPreviews}
+    />
+  );
 }
 
-function Chats({ conversations, selected, select, connections, ...props }: Props & {
+function Chats({ conversations, selected, select, connections, keyPreviews, ...props }: Props & {
   conversations: ConversationSummary[];
   connections: ProviderConnections;
+  keyPreviews?: ProviderKeyPreviews;
 }) {
   // Keep each visited composer and its pending uploads mounted while switching conversations.
   const [visited, setVisited] = useState<ConversationKey[]>([selected]);
@@ -100,6 +110,7 @@ function Chats({ conversations, selected, select, connections, ...props }: Props
       {managingConnections && (
         <AgentConnections
           connections={connections}
+          keyPreviews={keyPreviews}
           provider={connectionView === "all" ? undefined : connectionView}
           close={() => setConnectionView(null)}
         />

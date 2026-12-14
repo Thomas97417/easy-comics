@@ -57,8 +57,8 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
         {!signIn && openConnections && (
           <div className="grid gap-2">
             {openrouter && (
-              <h3 id={keysTitle} className="w-fit -rotate-1 border border-foreground/70 bg-card px-1.5 py-0.5 font-mono text-[10px] leading-4 font-bold tracking-wide uppercase">
-                Clé API personnelle
+              <h3 id={keysTitle} className="text-xs leading-5 font-semibold text-muted-foreground">
+                Connexion par clé API
               </h3>
             )}
             <ul

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import { formatProviderKeyPreview, type ProviderKeyPreviews } from "@my-better-t-app/backend/agent/key-preview";
 import type { AgentProvider, DirectProvider, ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { ProviderKeyForm } from "@/components/provider-key-form";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -8,8 +9,9 @@ import { IconButton } from "../studio-controls";
 import { directProviders, ProviderPanelContent, providerPanelAction } from "./provider-panel";
 import type { OpenConnections } from "./types";
 
-export function AgentConnections({ connections, provider, close }: {
+export function AgentConnections({ connections, keyPreviews, provider, close }: {
   connections: ProviderConnections;
+  keyPreviews?: ProviderKeyPreviews;
   provider?: DirectProvider;
   close: () => void;
 }) {
@@ -44,6 +46,9 @@ export function AgentConnections({ connections, provider, close }: {
           {directProviders.map((name) => {
             const formId = `${titleId}-${name}`;
             const open = expanded === name;
+            const connected = connections[name];
+            const savedPreview = keyPreviews?.[name];
+            const status = connected ? "Clé enregistrée" : "À connecter";
             return (
               <li key={name} className="agent-provider-frame" data-provider={name}>
                 <Button
@@ -54,10 +59,18 @@ export function AgentConnections({ connections, provider, close }: {
                   aria-controls={formId}
                   onClick={() => setExpanded(open ? undefined : name)}
                 >
-                  <ProviderPanelContent provider={name} detail={connections[name] ? "Clé enregistrée" : "À connecter"} />
+                  <ProviderPanelContent
+                    provider={name}
+                    detail={connected && savedPreview ? (
+                      <>
+                        <span className="sr-only">{status} </span>
+                        <span className="font-mono">{formatProviderKeyPreview(savedPreview)}</span>
+                      </>
+                    ) : status}
+                  />
                 </Button>
                 <div id={formId} hidden={!open} className="border-t border-[var(--panel-ink)] bg-card p-3">
-                  <ProviderKeyForm provider={name} connected={connections[name]} compact />
+                  <ProviderKeyForm provider={name} connected={connected} savedPreview={savedPreview} compact />
                 </div>
               </li>
             );

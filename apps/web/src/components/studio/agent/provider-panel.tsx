@@ -1,4 +1,5 @@
 import { ArrowRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { providerNames, type AgentProvider, type DirectProvider } from "@my-better-t-app/backend/agent/models";
 
 export const directProviders = ["gemini", "openai"] as const satisfies readonly DirectProvider[];
@@ -8,7 +9,7 @@ export const providerPanelAction = [
   "hover:bg-foreground/5 dark:hover:bg-foreground/5 aria-expanded:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
 ].join(" ");
 
-export function ProviderPanelContent({ provider, detail }: { provider: AgentProvider; detail?: string }) {
+export function ProviderPanelContent({ provider, detail }: { provider: AgentProvider; detail?: ReactNode }) {
   return (
     <>
       <span className="min-w-0 flex-1">

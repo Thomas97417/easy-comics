@@ -10,6 +10,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
+import { getProviderKeyPreview } from "@my-better-t-app/backend/agent/key-preview";
 import { defaultOptionsByProvider } from "@my-better-t-app/backend/agent/models";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
 import { JSDOM } from "jsdom";
@@ -23,6 +24,7 @@ const env = {
 const previous = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
 Object.assign(process.env, env);
 const { default: AgentPanel } = await import("./panel");
+const { AgentAccess } = await import("@/components/settings/agent-access");
 const agentFiles = await import("@/lib/comic/agent/files");
 for (const [key, value] of Object.entries(previous)) {
   if (value === undefined) delete process.env[key];
@@ -40,6 +42,13 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     fireEvent.focusIn(input);
     fireEvent.change(input, { target: { value } });
     fireEvent.keyUp(input, { key: "End" });
+  }
+  function pasteText(input, value) {
+    fireEvent.focusIn(input);
+    fireEvent.keyDown(input, { key: "v", ctrlKey: true });
+    fireEvent.paste(input, { clipboardData: { getData: () => value } });
+    fireEvent.change(input, { target: { value } });
+    fireEvent.keyUp(input, { key: "v", ctrlKey: true });
   }
   const previous = {
     window: globalThis.window,
@@ -94,9 +103,19 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
       clearAuth: () => {},
       action: async (action, args) => {
-        expect(getFunctionName(action)).toBe("agent/providerKeys:save");
-        savedKeys.push(args);
-        responses["agent/keys:connection"] = { ...responses["agent/keys:connection"], [args.provider]: true };
+        const name = getFunctionName(action);
+        const { provider, apiKey } = args;
+        if (name === "agent/providerKeys:save") savedKeys.push(args);
+        else expect(name).toBe("agent/providerKeys:ensurePreview");
+        const previousConnection = responses["agent/keys:connection"];
+        responses["agent/keys:connection"] = {
+          ...previousConnection,
+          [provider]: true,
+          keyPreviews: {
+            ...previousConnection.keyPreviews,
+            [provider]: getProviderKeyPreview(apiKey ?? "AQ.legacy-gemini-F9M4", provider),
+          },
+        };
         for (const listener of listeners) listener();
       },
       mutation: async (mutation, args) => {
@@ -115,22 +134,23 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     let isAuthenticated = false;
     const fetchAccessToken = async () => "test";
     const useAuth = () => ({ isAuthenticated, isLoading: false, fetchAccessToken });
-    const renderPanel = () =>
+    const renderView = (view) =>
       createElement(
         RouterContextProvider,
         { router },
         createElement(
           QueryClientProvider,
           { client: queryClient },
-          createElement(ConvexProviderWithAuth, { client, useAuth }, createElement(AgentPanel, {
-            editor,
-            visible: true,
-            closePanel: () => {},
-            conversations: [{ title: "Conversation 1", working: false }],
-            select: () => {},
-          })),
+          createElement(ConvexProviderWithAuth, { client, useAuth }, view),
         ),
       );
+    const renderPanel = () => renderView(createElement(AgentPanel, {
+      editor,
+      visible: true,
+      closePanel: () => {},
+      conversations: [{ title: "Conversation 1", working: false }],
+      select: () => {},
+    }));
     const { getByRole, queryByRole, getByText, rerender } = render(renderPanel());
     const message = { name: "Message à l’agent" };
     const connect = { name: "Connecter OpenRouter" };
@@ -148,8 +168,13 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     configureKeys.focus();
     fireEvent.click(configureKeys);
     const connectionView = within(getByRole("region", { name: "Connexions IA" }));
-    const geminiForm = connectionView.getByRole("form", { name: "Google Gemini" });
-    expect(within(geminiForm).getByLabelText("Clé API Google Gemini").type).toBe("password");
+    const geminiForm = within(connectionView.getByRole("form", { name: "Google Gemini" }));
+    const geminiKey = geminiForm.getByLabelText("Clé API Google Gemini");
+    expect(geminiKey.type).toBe("password");
+    for (const prefix of ["AQ.", "AIza"]) {
+      pasteText(geminiKey, `${prefix}test-gemini-A9F2`);
+      expect(geminiForm.getByRole("status").textContent).toBe(`Préfixe « ${prefix} », derniers caractères « A9F2 ».`);
+    }
     expect(connectionView.getAllByRole("form")).toHaveLength(1);
     const openaiRow = connectionView.getByRole("button", { name: "OpenAI À connecter" });
     fireEvent.click(openaiRow);
@@ -342,20 +367,43 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(queryByRole("textbox", message)).toBeNull();
     const providerForms = within(getByRole("region", { name: "Connexions IA" }));
     const openai = providerForms.getByRole("form", { name: "OpenAI" });
+    expect(await providerForms.findByText("AQ.••••••••F9M4")).toBeTruthy();
     expect(providerForms.getAllByRole("form")).toHaveLength(1);
-    const key = within(openai).getByLabelText("Clé API OpenAI");
-    typeText(key, "test-openai-key");
-    expect(within(openai).getByRole("button", { name: "Enregistrer la clé" }).disabled).toBe(false);
+    const openaiKeyForm = within(openai);
+    const key = openaiKeyForm.getByLabelText("Clé API OpenAI");
+    pasteText(key, "sk-proj-test");
+    expect(openaiKeyForm.getByRole("status").textContent).toBe("");
+    const openaiKey = "sk-proj-test-openai-X7B2";
+    pasteText(key, openaiKey);
+    expect(openaiKeyForm.getByText("sk-proj-")).toBeTruthy();
+    expect(openaiKeyForm.getByText("•".repeat("test-openai-".length))).toBeTruthy();
+    expect(openaiKeyForm.getByText("X7B2")).toBeTruthy();
+    expect(openai.textContent).not.toContain("test-openai-");
+    fireEvent.keyDown(key, { key: "ArrowLeft" });
+    expect(openaiKeyForm.queryByText("sk-proj-")).toBeNull();
+    fireEvent.focusOut(key);
+    expect(openaiKeyForm.getByText("sk-proj-")).toBeTruthy();
+    expect(openaiKeyForm.getByRole("button", { name: "Enregistrer la clé" }).disabled).toBe(false);
     await act(async () => fireEvent.submit(openai));
-    expect(savedKeys).toEqual([{ provider: "openai", apiKey: "test-openai-key" }]);
+    expect(savedKeys).toEqual([{ provider: "openai", apiKey: openaiKey }]);
     expect(key.value).toBe("");
-    expect(providerForms.getByRole("button", { name: "OpenAI Clé enregistrée" }).getAttribute("aria-expanded")).toBe("true");
+    expect(openaiKeyForm.getByRole("status").textContent).toBe("");
+    const savedOpenai = providerForms.getByRole("button", { name: /^OpenAI Clé enregistrée/ });
+    expect(savedOpenai.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(savedOpenai);
+    expect(providerForms.queryAllByRole("form")).toHaveLength(0);
+    expect(within(savedOpenai).getByText("sk-proj-••••••••X7B2")).toBeTruthy();
 
     fireEvent.click(getByRole("button", { name: "Retour à la conversation" }));
     expect(getByRole("textbox", message)).toBe(revision);
     expect(revision.value).toBe("Rends le ciel plus sombre");
     expect(getByRole("button", approve).disabled).toBe(false);
     expect(router.state.location.pathname).toBe("/atelier");
+
+    rerender(renderView(createElement(AgentAccess)));
+    const settingsOpenai = within(getByRole("form", { name: "OpenAI" }));
+    expect(settingsOpenai.getByText("sk-proj-••••••••X7B2")).toBeTruthy();
+    expect(settingsOpenai.getByLabelText("Clé API OpenAI").value).toBe("");
   } finally {
     cleanup();
     queryClient.clear();

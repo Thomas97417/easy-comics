@@ -1,11 +1,12 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useAction, useMutation } from "convex/react";
 import { ArrowUpRight, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
+import { formatProviderKeyPreview, type ProviderKeyPreview } from "@my-better-t-app/backend/agent/key-preview";
 import { providerNames, type DirectProvider } from "@my-better-t-app/backend/agent/models";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { ProviderKeyInput } from "@/components/provider-key-input";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
@@ -15,19 +16,28 @@ const keyPages = {
   openai: "https://platform.openai.com/api-keys",
 };
 
-export function ProviderKeyForm({ provider, connected, actionClassName, compact = false }: {
+export function ProviderKeyForm({ provider, connected, savedPreview, actionClassName, compact = false }: {
   provider: DirectProvider;
   connected: boolean;
+  savedPreview?: ProviderKeyPreview | null;
   actionClassName?: string;
   compact?: boolean;
 }) {
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState<"save" | "remove" | null>(null);
   const save = useAction(api.agent.providerKeys.save);
+  const ensurePreview = useAction(api.agent.providerKeys.ensurePreview);
   const disconnect = useMutation(api.agent.keys.disconnectDirect);
   const name = providerNames[provider];
   const inputId = useId();
   const actionClass = cn("cursor-pointer rounded-md font-semibold", actionClassName);
+
+  useEffect(() => {
+    if (connected && savedPreview === undefined) {
+      void ensurePreview({ provider }).catch(() => undefined);
+    }
+  }, [connected, ensurePreview, provider, savedPreview]);
+
   const keyLink = (
     <a
       className={compact ? "inline-flex min-h-6 items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground hover:underline" : "underline"}
@@ -83,24 +93,24 @@ export function ProviderKeyForm({ provider, connected, actionClassName, compact 
         </Label>
         {compact && keyLink}
       </div>
-      <Input
+      <ProviderKeyInput
+        provider={provider}
         id={inputId}
-        type="password"
         value={apiKey}
-        onChange={(event) => setApiKey(event.currentTarget.value)}
-        autoComplete="off"
-        spellCheck={false}
-        maxLength={512}
+        onChange={setApiKey}
         disabled={!!busy}
-        required
         placeholder={compact ? "Collez votre clé API" : undefined}
-        className={cn("h-9 text-sm", compact && "rounded-md bg-background")}
+        className={compact ? "rounded-md bg-background" : undefined}
       />
       <div className="flex flex-wrap gap-2">
         <Button
           type="submit"
           variant={compact ? "default" : "secondary"}
-          className={cn(actionClass, compact && "disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100")}
+          className={cn(actionClass, compact && [
+            "border-[var(--panel-ink)] bg-[var(--panel-paper)] text-foreground",
+            "hover:bg-[color-mix(in_srgb,var(--panel-paper),var(--foreground)_8%)]",
+            "disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100",
+          ])}
           disabled={!!busy || !apiKey.trim()}
           aria-busy={busy === "save"}
         >
@@ -122,7 +132,12 @@ export function ProviderKeyForm({ provider, connected, actionClassName, compact 
       </div>
       {!compact && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {connected && <span role="status">Clé enregistrée</span>}
+          {connected && (
+            <span role="status" className="inline-flex flex-wrap items-baseline gap-x-2">
+              Clé enregistrée
+              {savedPreview && <code className="font-mono text-foreground">{formatProviderKeyPreview(savedPreview)}</code>}
+            </span>
+          )}
           {keyLink}
         </p>
       )}

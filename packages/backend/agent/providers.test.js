@@ -1,6 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
-import { unseal } from "../convex/agent/vault";
+import { seal, unseal } from "../convex/agent/vault";
 import { agent, draftKey, restoreMocks, sendArgs, setup } from "./fixtures";
 import { defaultOptionsByProvider } from "./models";
 
@@ -19,23 +19,64 @@ test("les clés directes appartiennent à un compte et à un fournisseur", async
   const save = agent.providerKeys.save;
   await expect(t.action(save, { provider: "gemini", apiKey: "clé-inconnue" })).rejects.toThrow("Connectez-vous");
   await expect(alice.action(save, { provider: "gemini", apiKey: "two keys" })).rejects.toThrow("clé API valide");
-  await alice.action(save, { provider: "gemini", apiKey: "test-gemini-alice" });
-  await bob.action(save, { provider: "openai", apiKey: " test-openai-bob " });
-  expect(await alice.query(agent.keys.connection, {})).toEqual({ connected: true, gemini: true });
-  expect(await bob.query(agent.keys.connection, {})).toEqual({ connected: false, openai: true });
+  const geminiPreview = { prefix: "AQ.", suffix: "A9F2" };
+  const openaiKey = "sk-proj-test-openai-X7B2";
+  await alice.action(save, { provider: "gemini", apiKey: "AQ.test-gemini-A9F2" });
+  await bob.action(save, { provider: "openai", apiKey: ` ${openaiKey} ` });
+  expect(await alice.query(agent.keys.connection, {})).toEqual({
+    connected: true, gemini: true, keyPreviews: { gemini: geminiPreview },
+  });
+  expect(await bob.query(agent.keys.connection, {})).toEqual({
+    connected: false, openai: true, keyPreviews: { openai: { prefix: "sk-proj-", suffix: "X7B2" } },
+  });
   expect((await bob.query(agent.studio.get, { draftKey })).settings).toEqual(defaultOptionsByProvider.openai);
   const entry = await t.run((ctx) => ctx.db.query("agentProviderKeys")
     .withIndex("by_owner_provider", (q) => q.eq("ownerId", "bob").eq("provider", "openai")).unique());
-  expect(entry.sealed).not.toContain("test-openai-bob");
-  expect(unseal("bob", entry.sealed, "openai")).toBe("test-openai-bob");
+  expect(entry.sealed).not.toContain(openaiKey);
+  expect(unseal("bob", entry.sealed, "openai")).toBe(openaiKey);
   expect(() => unseal("bob", entry.sealed, "gemini")).toThrow();
   expect(() => unseal("alice", entry.sealed, "openai")).toThrow();
 
+  await bob.action(save, { provider: "openai", apiKey: "sk-proj-test-replacement-Q5K8" });
+  expect((await bob.query(agent.keys.connection, {})).keyPreviews).toEqual({ openai: { prefix: "sk-proj-", suffix: "Q5K8" } });
+
   await alice.mutation(agent.keys.disconnect, {});
   await bob.mutation(agent.keys.disconnectDirect, { provider: "gemini" });
-  expect(await alice.query(agent.keys.connection, {})).toEqual({ connected: false, gemini: true });
+  expect(await alice.query(agent.keys.connection, {})).toEqual({
+    connected: false, gemini: true, keyPreviews: { gemini: geminiPreview },
+  });
   await t.mutation(internal.agent.keys.removeUser, { ownerId: "bob" });
   expect(await bob.query(agent.keys.connection, {})).toEqual({ connected: false });
+});
+
+test("l’aperçu d’une ancienne clé appartient à son propriétaire et suit son remplacement", async () => {
+  const { t, alice, bob } = await setup();
+  const args = { provider: "gemini" };
+  const sealed = seal("alice", "AIzaancienne-cle-L6D3", args.provider);
+  const id = await t.run((ctx) => ctx.db.insert("agentProviderKeys", { ownerId: "alice", ...args, sealed }));
+  const readPreview = async () => (await alice.query(agent.keys.connection, {})).keyPreviews?.gemini;
+
+  await expect(t.action(agent.providerKeys.ensurePreview, args)).rejects.toThrow("Connectez-vous");
+  await bob.action(agent.providerKeys.ensurePreview, args);
+  expect(await readPreview()).toBeUndefined();
+  expect(await bob.query(agent.keys.connection, {})).toEqual({ connected: false });
+
+  await alice.action(agent.providerKeys.ensurePreview, args);
+  const oldPreview = { prefix: "AIza", suffix: "L6D3" };
+  expect(await readPreview()).toEqual(oldPreview);
+  expect((await t.run((ctx) => ctx.db.get(id))).sealed).toBe(sealed);
+
+  await alice.mutation(internal.agent.keys.storeDirect, {
+    ...args,
+    sealed: seal("alice", "AQ.nouvelle-cle-C1Z8", args.provider),
+  });
+  await alice.mutation(internal.agent.keys.storeDirectPreview, { id, sealed, preview: oldPreview });
+  expect(await readPreview()).toBeUndefined();
+  await alice.action(agent.providerKeys.ensurePreview, args);
+  expect(await readPreview()).toEqual({ prefix: "AQ.", suffix: "C1Z8" });
+
+  await alice.mutation(agent.keys.disconnectDirect, args);
+  expect(await alice.query(agent.keys.connection, {})).toEqual({ connected: true });
 });
 
 test("le découpage Gemini et la retouche OpenAI utilisent la clé du fournisseur de chaque étape", async () => {

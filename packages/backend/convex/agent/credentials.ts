@@ -33,12 +33,15 @@ export async function providerAccess(ctx: QueryCtx, ownerId: string) {
     openRouterKeyFor(ctx, ownerId),
     directKeysFor(ctx, ownerId).collect(),
   ]);
+  const gemini = direct.find(({ provider }) => provider === "gemini");
+  const openai = direct.find(({ provider }) => provider === "openai");
   const connections: ProviderConnections = {
     openrouter: !!openrouter?.sealed,
-    gemini: direct.some(({ provider }) => provider === "gemini"),
-    openai: direct.some(({ provider }) => provider === "openai"),
+    gemini: !!gemini,
+    openai: !!openai,
   };
-  return { connections, keyHash: openrouter?.keyHash };
+  const keyPreviews = direct.length ? { gemini: gemini?.preview, openai: openai?.preview } : undefined;
+  return { connections, keyHash: openrouter?.keyHash, keyPreviews };
 }
 
 export async function initialOptions(ctx: QueryCtx, ownerId: string) {

@@ -53,7 +53,12 @@ export function AgentAccess() {
           title={providerNames[provider]}
           description="Les appels directs sont facturés sur le compte API associé à votre clé."
         >
-          <ProviderKeyForm provider={provider} connected={!!connection[provider]} actionClassName={settingsAction} />
+          <ProviderKeyForm
+            provider={provider}
+            connected={!!connection[provider]}
+            savedPreview={connection.keyPreviews?.[provider]}
+            actionClassName={settingsAction}
+          />
         </SettingsRow>
       ))}
     </SettingsPanel>

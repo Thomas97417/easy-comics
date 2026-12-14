@@ -1,20 +1,21 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
-import { internalMutation, mutation, query } from "../_generated/server";
+import { internalMutation, internalQuery, mutation, query } from "../_generated/server";
 import { requireComicUser } from "../comics/shared";
 import { directKeyFor, directKeysFor, openRouterKeyFor, providerAccess } from "./credentials";
-import { directProvider } from "./tables";
+import { directKeyPreview, directProvider } from "./tables";
 
 export const connection = query({
   args: {},
   handler: async (ctx) => {
     const user = await requireComicUser(ctx);
-    const { connections, keyHash } = await providerAccess(ctx, user._id);
+    const { connections, keyHash, keyPreviews } = await providerAccess(ctx, user._id);
     return {
       connected: connections.openrouter,
       keyHash,
       gemini: connections.gemini || undefined,
       openai: connections.openai || undefined,
+      keyPreviews,
     };
   },
 });
@@ -38,12 +39,33 @@ export const disconnectDirect = mutation({
 });
 
 export const storeDirect = internalMutation({
-  args: { provider: directProvider, sealed: v.string() },
-  handler: async (ctx, { provider, sealed }) => {
+  args: { provider: directProvider, sealed: v.string(), preview: v.optional(directKeyPreview) },
+  handler: async (ctx, { provider, ...key }) => {
     const user = await requireComicUser(ctx);
     const existing = await directKeyFor(ctx, user._id, provider);
-    if (existing) await ctx.db.patch(existing._id, { sealed });
-    else await ctx.db.insert("agentProviderKeys", { ownerId: user._id, provider, sealed });
+    if (existing) await ctx.db.patch(existing._id, { sealed: key.sealed, preview: key.preview });
+    else await ctx.db.insert("agentProviderKeys", { ownerId: user._id, provider, ...key });
+  },
+});
+
+export const directKeyWithoutPreview = internalQuery({
+  args: { provider: directProvider },
+  handler: async (ctx, { provider }) => {
+    const user = await requireComicUser(ctx);
+    const key = await directKeyFor(ctx, user._id, provider);
+    if (!key || key.preview !== undefined) return null;
+    return { id: key._id, ownerId: key.ownerId, sealed: key.sealed };
+  },
+});
+
+export const storeDirectPreview = internalMutation({
+  args: { id: v.id("agentProviderKeys"), sealed: v.string(), preview: directKeyPreview },
+  handler: async (ctx, { id, sealed, preview }) => {
+    const user = await requireComicUser(ctx);
+    const key = await ctx.db.get(id);
+    // The key may have been replaced or removed while the action decrypted it.
+    if (!key || key.ownerId !== user._id || key.sealed !== sealed || key.preview !== undefined) return;
+    await ctx.db.patch(id, { preview });
   },
 });
 
