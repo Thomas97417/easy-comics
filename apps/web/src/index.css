@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./components/site-theme.css";
 @import "./components/studio/studio.css";
+@import "./components/agent-access/provider-panels.css";
 
 @custom-variant dark (&:is(.dark *));
 

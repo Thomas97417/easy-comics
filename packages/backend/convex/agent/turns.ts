@@ -6,8 +6,10 @@ import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { contextSchema, maxAgentAttachments, planSchema } from "../../agent/commands";
+import { providerForModel } from "../../agent/models";
 import { revisePlan, validatePlan } from "../../agent/validate";
-import { activeFor, cardsFor, identity, keyFor, owned, threadFor } from "./access";
+import { activeFor, cardsFor, identity, owned, threadFor } from "./access";
+import { requireProvider } from "./credentials";
 import { conversationArgs, references } from "./tables";
 
 export async function schedule(ctx: MutationCtx, id: Id<"agentTurns">, step: number) {
@@ -16,7 +18,7 @@ export async function schedule(ctx: MutationCtx, id: Id<"agentTurns">, step: num
   await ctx.scheduler.runAfter(300_000, internal.agent.steps.fail, {
     id,
     step,
-    error: "Délai dépassé. Vérifiez la facturation OpenRouter avant de reprendre.",
+    error: "Délai dépassé. Vérifiez la facturation du fournisseur avant de reprendre.",
   });
 }
 
@@ -55,8 +57,7 @@ export const send = mutation({
       await ctx.db.patch(revisionOf, { status: "dismissed" });
       await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
     }
-    if (!(await keyFor(ctx, scope.ownerId))?.sealed)
-      throw new ConvexError("Connectez votre compte OpenRouter.");
+    await requireProvider(ctx, scope.ownerId, providerForModel(thread.settings.chatModel));
     if (
       context.length > 100_000 ||
       requestId.length > 64 ||
@@ -127,6 +128,7 @@ export const approve = mutation({
     const plan = revisePlan(planSchema.parse(JSON.parse(turn.plan)), changes);
     const checked = validatePlan(plan, contextSchema.parse(JSON.parse(turn.context)));
     if (!checked.drawings.length) throw new ConvexError("Aucune illustration à générer.");
+    await requireProvider(ctx, turn.ownerId, providerForModel(turn.settings.imageModel));
     await ctx.db.patch(id, { plan: JSON.stringify(checked.plan), status: "drawing", step: turn.step + 1 });
     await ctx.db.patch(thread._id, { working: true });
     await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
@@ -139,7 +141,8 @@ export const resume = mutation({
   handler: async (ctx, { id }) => {
     const { thread, turn } = await activeFor(ctx, id);
     if (turn.status !== "failed") throw new ConvexError("Demande déjà en cours.");
-    if (!(await keyFor(ctx, turn.ownerId))?.sealed) throw new ConvexError("Reconnectez OpenRouter.");
+    const model = turn.plan ? turn.settings.imageModel : turn.settings.chatModel;
+    await requireProvider(ctx, turn.ownerId, providerForModel(model));
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
     await ctx.db.patch(id, {
       status: turn.plan ? "drawing" : "planning",

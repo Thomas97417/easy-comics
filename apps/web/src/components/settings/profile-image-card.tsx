@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
-import { SettingsRow, settingsAction } from "./settings-card";
+import { settingsAction } from "./settings-card";
 
 const maxImageSize = 5 * 1024 * 1024;
 
@@ -63,7 +63,7 @@ export default function ProfileImageCard({ image }: { image: string | undefined 
   }
 
   return (
-    <SettingsRow title="Photo de profil" description="Choisissez une image de 5 Mio maximum ou déposez-la sur l’aperçu.">
+    <>
       <button
         type="button"
         disabled={isUploading}
@@ -79,17 +79,17 @@ export default function ProfileImageCard({ image }: { image: string | undefined 
           const file = event.dataTransfer.files[0];
           if (file) void uploadPhoto(file);
         }}
-        className="group flex max-w-full items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:gap-4"
+        className="group flex max-w-full flex-wrap items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring disabled:cursor-wait sm:gap-4"
       >
         <span
           className={cn(
             "grid size-14 shrink-0 place-items-center overflow-hidden rounded-full border bg-muted text-accent-foreground sm:size-16",
-            isDragging && "border-primary",
+            isDragging && "border-primary bg-accent",
           )}
         >
           {imageUrl ? <img src={imageUrl} alt="" className="size-full object-cover" /> : <UserRound aria-hidden="true" className="size-7" />}
         </span>
-        <span className={cn(settingsAction, "inline-flex items-center border border-input bg-background group-hover:bg-muted")}>
+        <span className={cn(settingsAction, "inline-flex items-center border border-input bg-background group-hover:bg-muted group-disabled:cursor-wait")}>
           {isUploading ? <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin" /> : <ImagePlus aria-hidden="true" className="size-4 shrink-0" />}
           {isUploading ? "Envoi de la photo…" : "Changer la photo"}
         </span>
@@ -105,6 +105,6 @@ export default function ProfileImageCard({ image }: { image: string | undefined 
           if (file) void uploadPhoto(file);
         }}
       />
-    </SettingsRow>
+    </>
   );
 }

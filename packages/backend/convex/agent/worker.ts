@@ -4,9 +4,12 @@ import { internal } from "../_generated/api";
 import { internalAction, type ActionCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { contextSchema } from "../../agent/commands";
+import { providerForModel, type AgentProvider } from "../../agent/models";
 import { validatePlan } from "../../agent/validate";
+import * as direct from "./direct";
+import { checkPlan, planningInput, ProviderError, type Reference } from "./generation";
+import * as openrouter from "./openrouter";
 import { unseal } from "./vault";
-import { draw, planRequest, ProviderError, type Reference } from "./openrouter";
 
 async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: string) {
   const inputs: { fileId: Id<"agentFiles">; label: string }[] = [];
@@ -33,7 +36,8 @@ async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: stri
       if (!blob) throw new ProviderError("Une image de référence n’est plus disponible.");
       return {
         label,
-        url: "data:" + blob.type + ";base64," + Buffer.from(await blob.arrayBuffer()).toString("base64"),
+        mimeType: blob.type,
+        base64: Buffer.from(await blob.arrayBuffer()).toString("base64"),
       };
     }),
   );
@@ -43,20 +47,32 @@ export const run = internalAction({
   args: { id: v.id("agentTurns"), step: v.number() },
   handler: async (ctx, ticket): Promise<void> => {
     const steps = internal.agent.steps;
+    let provider: AgentProvider = "openrouter";
     try {
       const job = await ctx.runMutation(steps.take, ticket);
       if (!job) return;
       const { turn, history, sealed } = job;
-      const key = unseal(turn.ownerId, sealed);
+      provider = job.provider;
+      const key = unseal(turn.ownerId, sealed, provider);
       if (!turn.plan) {
-        const response = await planRequest(key, turn, history, await references(ctx, turn));
-        await ctx.runMutation(steps.complete, { ...ticket, ...response });
+        const { context, text } = planningInput(turn, history);
+        const inputs = await references(ctx, turn);
+        const { content, cost } = provider === "openrouter"
+          ? await openrouter.planRequest(key, turn.settings.chatModel, text, inputs)
+          : await direct.planRequest(key, turn, text, inputs);
+        const { plan, drawings } = checkPlan(content, context, turn.sources);
+        const imageModel = turn.settings.imageModel;
+        const imagePrice = drawings.length && providerForModel(imageModel) === "openrouter"
+          ? await openrouter.pricePerImage(imageModel)
+          : undefined;
+        await ctx.runMutation(steps.complete, { ...ticket, plan: JSON.stringify(plan), cost, imagePrice });
         return;
       }
       const { drawings } = validatePlan(JSON.parse(turn.plan), contextSchema.parse(JSON.parse(turn.context)));
       const drawing = drawings[turn.outputs.length];
       const inputs = await references(ctx, turn, drawing.edit ? drawing.id : undefined);
-      const { blob, cost } = await draw(key, turn, drawing, inputs);
+      const transport = provider === "openrouter" ? openrouter : direct;
+      const { blob, cost } = await transport.draw(key, turn, drawing, inputs);
       const storage = await ctx.storage.store(blob);
       const saved = await ctx.runMutation(steps.complete, { ...ticket, storage, cost });
       if (!saved) await ctx.storage.delete(storage);
@@ -66,7 +82,9 @@ export const run = internalAction({
         error:
           error instanceof ProviderError
             ? error.message
-            : "Génération interrompue. Vérifiez la connexion et les frais OpenRouter avant de reprendre.",
+            : provider === "openrouter"
+              ? "Génération interrompue. Vérifiez la connexion et les frais OpenRouter avant de reprendre."
+              : direct.directError(provider, error),
       });
     }
   },

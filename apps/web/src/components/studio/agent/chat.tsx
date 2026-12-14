@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { contextSchema } from "@my-better-t-app/backend/agent/commands";
+import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { compose } from "@/lib/comic/agent/compose";
@@ -15,16 +16,17 @@ import { Options } from "./options";
 import { References } from "./references";
 import { AgentSetup } from "./setup";
 import { useProposal } from "./use-proposal";
-import type { AgentProps, ComposerAttachment, Conversation, ConversationKey } from "./types";
+import type { AgentProps, ComposerAttachment, Conversation, ConversationKey, OpenConnections } from "./types";
 
 export type ChatProps = AgentProps & {
   conversationKey: ConversationKey;
   selected: boolean;
   claimCommit: () => boolean;
-  connected: boolean;
+  connections: ProviderConnections;
+  openConnections: OpenConnections;
 };
 
-export function Chat({ thread, connected, conversationKey, ...props }: ChatProps & { thread: Conversation }) {
+export function Chat({ thread, connections, conversationKey, openConnections, ...props }: ChatProps & { thread: Conversation }) {
   const { editor, visible } = props;
   const { draftKey, comic, page, selectedLayers } = editor;
   const [referencesOpen, setReferencesOpen] = useState(false);
@@ -36,6 +38,9 @@ export function Chat({ thread, connected, conversationKey, ...props }: ChatProps
   const proposal = useProposal(props, active);
   const send = useMutation(api.agent.turns.send);
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").slice(0, 4);
+  const connected = Object.values(connections).some(Boolean);
+  const chatProvider = providerForModel(thread.settings.chatModel);
+  const chatConnected = connections[chatProvider];
   const showReferences = connected && referencesOpen;
 
   function closeReferences() {
@@ -105,7 +110,14 @@ export function Chat({ thread, connected, conversationKey, ...props }: ChatProps
 
   return (
     <TooltipProvider delay={300}>
-      {!connected && <AgentSetup mode={thread.turns.length ? "reconnect" : "connect"} />}
+      {!chatConnected && (
+        <AgentSetup
+          mode={connected || thread.turns.length ? "reconnect" : "connect"}
+          provider={chatProvider}
+          canChooseModel={connected && !active}
+          openConnections={openConnections}
+        />
+      )}
       {thread.turns.length > 0 && (
         <Messages
           draftKey={draftKey}
@@ -116,7 +128,8 @@ export function Chat({ thread, connected, conversationKey, ...props }: ChatProps
           visible={visible}
           hidden={showReferences}
           busy={busy}
-          connected={connected}
+          connections={connections}
+          openConnections={openConnections}
           run={run}
           proposal={proposal}
           check={(plan) => {
@@ -140,6 +153,8 @@ export function Chat({ thread, connected, conversationKey, ...props }: ChatProps
           referencesOpen={showReferences}
           busy={busy}
           active={!!thread.active}
+          chatProvider={chatProvider}
+          needsConnection={!chatConnected}
           revising={active?.status === "approval"}
           reuseAttachments={active?.status === "approval" && active.attachments.length > 0}
           submit={submit}
@@ -148,6 +163,8 @@ export function Chat({ thread, connected, conversationKey, ...props }: ChatProps
               draftKey={draftKey}
               conversationKey={conversationKey}
               settings={thread.settings}
+              connections={connections}
+              openConnections={openConnections}
               toggleReferences={() => setReferencesOpen((open) => !open)}
               referencesId={referencesId}
               referencesOpen={showReferences}

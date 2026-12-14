@@ -39,7 +39,7 @@ export default function DeleteAccountCard() {
   }
 
   return (
-    <SettingsPanel className="settings-danger">
+    <SettingsPanel className="settings-framed-card settings-danger print-panel rounded-sm">
       <SettingsRow title="Supprimer le compte" description="Fermez définitivement votre compte Trame.">
         <AlertDialog>
           <AlertDialogTrigger render={<Button type="button" variant="destructive" className={settingsAction} />}>

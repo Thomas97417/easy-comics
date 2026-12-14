@@ -1,28 +1,8 @@
 import { z } from "zod";
 
+export { defaultOptions, optionsSchema, type AgentOptions } from "./models";
+
 export const maxAgentAttachments = 4;
-
-export const chatModels = {
-  "google/gemini-3.5-flash": "Gemini 3.5 Flash",
-  "google/gemini-3.1-flash-lite": "Gemini 3.1 Flash Lite",
-} as const;
-export const imageModels = {
-  "bytedance-seed/seedream-4.5": "Seedream 4.5",
-  "google/gemini-nano-banana-2.1": "Nano Banana 2.1",
-} as const;
-
-const modelNames = <T extends string>(models: Record<T, string>) => Object.keys(models) as [T, ...T[]];
-export const optionsSchema = z.strictObject({
-  direct: z.boolean(),
-  chatModel: z.enum(modelNames(chatModels)),
-  imageModel: z.enum(modelNames(imageModels)),
-});
-export type AgentOptions = z.infer<typeof optionsSchema>;
-export const defaultOptions: AgentOptions = {
-  direct: false,
-  chatModel: "google/gemini-3.5-flash",
-  imageModel: "bytedance-seed/seedream-4.5",
-};
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const size = z.number().int().min(200).max(4000);

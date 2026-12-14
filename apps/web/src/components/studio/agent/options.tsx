@@ -1,10 +1,12 @@
 import type { Ref } from "react";
 import { useMutation } from "convex/react";
-import { Link } from "@tanstack/react-router";
 import { BookOpen, Link2, SlidersHorizontal, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { chatModels, imageModels, optionsSchema, type AgentOptions } from "@my-better-t-app/backend/agent/commands";
+import {
+  chatModels, imageModels, optionsSchema, providerNames,
+  type AgentOptions, type AgentProvider, type ProviderConnections,
+} from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import {
@@ -19,17 +21,19 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton, StudioMenu } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
-import type { ConversationKey } from "./types";
+import type { ConversationKey, OpenConnections } from "./types";
 
 function ModelChoices<T extends string>({
   label,
   models,
+  connections,
   value,
   disabled,
   onSelect,
 }: {
   label: string;
-  models: Record<T, string>;
+  models: Record<T, { label: string; provider: AgentProvider }>;
+  connections: ProviderConnections;
   value: T;
   disabled: boolean;
   onSelect: (model: T) => void;
@@ -38,11 +42,19 @@ function ModelChoices<T extends string>({
     <DropdownMenuGroup>
       <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-[11px]">{label}</DropdownMenuLabel>
       <DropdownMenuRadioGroup value={value} onValueChange={onSelect} disabled={disabled}>
-        {(Object.keys(models) as T[]).map((model) => (
-          <DropdownMenuRadioItem key={model} value={model} closeOnClick>
-            {models[model]}
-          </DropdownMenuRadioItem>
-        ))}
+        {(Object.keys(models) as T[]).map((model) => {
+          const { label, provider } = models[model];
+          return (
+            <DropdownMenuRadioItem key={model} value={model} closeOnClick>
+              <span className="flex flex-col leading-tight">
+                {label}
+                <span className="text-[11px] text-muted-foreground">
+                  {providerNames[provider]}{connections[provider] ? "" : " · À connecter"}
+                </span>
+              </span>
+            </DropdownMenuRadioItem>
+          );
+        })}
       </DropdownMenuRadioGroup>
     </DropdownMenuGroup>
   );
@@ -52,6 +64,8 @@ export function Options({
   draftKey,
   conversationKey,
   settings,
+  connections,
+  openConnections,
   toggleReferences,
   referencesId,
   referencesOpen,
@@ -62,6 +76,8 @@ export function Options({
   draftKey: string;
   conversationKey: ConversationKey;
   settings: AgentOptions;
+  connections: ProviderConnections;
+  openConnections: OpenConnections;
   toggleReferences: () => void;
   referencesId: string;
   referencesOpen: boolean;
@@ -147,6 +163,7 @@ export function Options({
           <ModelChoices
             label="Modèle de conversation"
             models={chatModels}
+            connections={connections}
             value={settings.chatModel}
             disabled={disabled}
             onSelect={(chatModel) => change({ chatModel })}
@@ -155,14 +172,15 @@ export function Options({
           <ModelChoices
             label="Modèle d’illustration"
             models={imageModels}
+            connections={connections}
             value={settings.imageModel}
             disabled={disabled}
             onSelect={(imageModel) => change({ imageModel })}
           />
           <DropdownMenuSeparator className="mx-1 my-1" />
-          <DropdownMenuItem render={<Link to="/settings" search={{ section: "security" }} />}>
+          <DropdownMenuItem onClick={() => openConnections()}>
             <Link2 aria-hidden="true" />
-            Gérer la connexion OpenRouter
+            Gérer les connexions IA
           </DropdownMenuItem>
         </StudioMenu>
       </DropdownMenu>

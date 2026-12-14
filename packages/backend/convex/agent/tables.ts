@@ -4,6 +4,11 @@ import { v } from "convex/values";
 export const scope = { ownerId: v.string(), draftKey: v.string() };
 export const conversationKey = v.optional(v.string());
 export const conversationArgs = { draftKey: v.string(), conversationKey };
+export const directProvider = v.union(v.literal("gemini"), v.literal("openai"));
+export const directKeyPreview = v.union(
+  v.object({ prefix: v.string(), suffix: v.string(), maskedLength: v.optional(v.number()) }),
+  v.null(),
+);
 export const settings = v.object({
   direct: v.boolean(),
   chatModel: v.string(),
@@ -37,6 +42,12 @@ export const agentTables = {
     keyHash: v.optional(v.string()),
     pending: v.optional(v.object({ state: v.string(), verifier: v.string(), expires: v.number() })),
   }).index("by_owner", ["ownerId"]),
+  agentProviderKeys: defineTable({
+    ownerId: v.string(),
+    provider: directProvider,
+    sealed: v.string(),
+    preview: v.optional(directKeyPreview),
+  }).index("by_owner_provider", ["ownerId", "provider"]),
   agentThreads: defineTable({
     ...scope,
     conversationKey,

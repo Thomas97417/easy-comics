@@ -43,6 +43,7 @@ const routesWithOverlayScrollbars = new Set([
   "/decouvrir",
   "/createurs/$creatorId",
   "/mes-creations",
+  "/settings",
   "/series/$seriesId",
   "/publications/$publicationId",
 ]);

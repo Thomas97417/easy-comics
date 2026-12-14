@@ -10,6 +10,8 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
+import { getProviderKeyPreview } from "@my-better-t-app/backend/agent/key-preview";
+import { defaultOptionsByProvider } from "@my-better-t-app/backend/agent/models";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
@@ -22,16 +24,36 @@ const env = {
 const previous = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
 Object.assign(process.env, env);
 const { default: AgentPanel } = await import("./panel");
+const { AgentAccess } = await import("@/components/settings/agent-access");
 const agentFiles = await import("@/lib/comic/agent/files");
 for (const [key, value] of Object.entries(previous)) {
   if (value === undefined) delete process.env[key];
   else process.env[key] = value;
 }
 
+function previewText(scope, suffix) {
+  return scope.getByText(suffix).parentElement.textContent;
+}
+
 test("le champ de message suit la connexion à OpenRouter et l’état de la demande", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost:3001/atelier",
   });
+  // React DOM is imported before JSDOM and uses its change-event fallback.
+  dom.window.HTMLElement.prototype.attachEvent = () => {};
+  dom.window.HTMLElement.prototype.detachEvent = () => {};
+  function typeText(input, value) {
+    fireEvent.focusIn(input);
+    fireEvent.change(input, { target: { value } });
+    fireEvent.keyUp(input, { key: "End" });
+  }
+  function pasteText(input, value) {
+    fireEvent.focusIn(input);
+    fireEvent.keyDown(input, { key: "v", ctrlKey: true });
+    fireEvent.paste(input, { clipboardData: { getData: () => value } });
+    fireEvent.change(input, { target: { value } });
+    fireEvent.keyUp(input, { key: "v", ctrlKey: true });
+  }
   const previous = {
     window: globalThis.window,
     document: globalThis.document,
@@ -52,7 +74,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
   try {
     const root = createRootRoute();
     const routeTree = root.addChildren(
-      ["/atelier", "/sign-in"].map((path) =>
+      ["/atelier", "/sign-in", "/settings"].map((path) =>
         createRoute({
           path,
           getParentRoute: () => root,
@@ -80,9 +102,26 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       "agent/studio:messages": { page: [], isDone: true, continueCursor: "" },
     };
     const listeners = new Set();
+    const savedKeys = [];
     const client = {
       setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
       clearAuth: () => {},
+      action: async (action, args) => {
+        const name = getFunctionName(action);
+        const { provider, apiKey } = args;
+        if (name === "agent/providerKeys:save") savedKeys.push(args);
+        else expect(name).toBe("agent/providerKeys:ensurePreview");
+        const previousConnection = responses["agent/keys:connection"];
+        responses["agent/keys:connection"] = {
+          ...previousConnection,
+          [provider]: true,
+          keyPreviews: {
+            ...previousConnection.keyPreviews,
+            [provider]: getProviderKeyPreview(apiKey ?? "AQ.legacy-gemini-F9M4", provider),
+          },
+        };
+        for (const listener of listeners) listener();
+      },
       mutation: async (mutation, args) => {
         expect(getFunctionName(mutation)).toBe("agent/studio:configure");
         responses["agent/studio:get"] = { ...responses["agent/studio:get"], settings: args.settings };
@@ -99,22 +138,23 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     let isAuthenticated = false;
     const fetchAccessToken = async () => "test";
     const useAuth = () => ({ isAuthenticated, isLoading: false, fetchAccessToken });
-    const renderPanel = () =>
+    const renderView = (view) =>
       createElement(
         RouterContextProvider,
         { router },
         createElement(
           QueryClientProvider,
           { client: queryClient },
-          createElement(ConvexProviderWithAuth, { client, useAuth }, createElement(AgentPanel, {
-            editor,
-            visible: true,
-            closePanel: () => {},
-            conversations: [{ title: "Conversation 1", working: false }],
-            select: () => {},
-          })),
+          createElement(ConvexProviderWithAuth, { client, useAuth }, view),
         ),
       );
+    const renderPanel = () => renderView(createElement(AgentPanel, {
+      editor,
+      visible: true,
+      closePanel: () => {},
+      conversations: [{ title: "Conversation 1", working: false }],
+      select: () => {},
+    }));
     const { getByRole, queryByRole, getByText, rerender } = render(renderPanel());
     const message = { name: "Message à l’agent" };
     const connect = { name: "Connecter OpenRouter" };
@@ -127,10 +167,34 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(getByRole("button", connect)).toBeTruthy();
     expect(queryByRole("textbox", message)).toBeNull();
     expect(queryByRole("button", { name: "Modèles et réglages" })).toBeNull();
+    const configureKeys = getByRole("button", { name: "Google Gemini" });
+    expect(getByRole("button", { name: "OpenAI" })).toBeTruthy();
+    configureKeys.focus();
+    fireEvent.click(configureKeys);
+    const connectionView = within(getByRole("region", { name: "Connexions IA" }));
+    const geminiForm = within(connectionView.getByRole("form", { name: "Google Gemini" }));
+    const geminiKey = geminiForm.getByLabelText("Clé API Google Gemini");
+    expect(geminiKey.type).toBe("password");
+    for (const prefix of ["AQ.", "AIza"]) {
+      pasteText(geminiKey, `${prefix}test-gemini-A9F2`);
+      expect(geminiForm.getByRole("status").textContent).toBe(`Préfixe « ${prefix} », derniers caractères « A9F2 ».`);
+    }
+    expect(connectionView.getAllByRole("form")).toHaveLength(1);
+    const openaiRow = connectionView.getByRole("button", { name: "OpenAI À connecter" });
+    fireEvent.click(openaiRow);
+    const openaiForm = connectionView.getByRole("form", { name: "OpenAI" });
+    expect(within(openaiForm).getByLabelText("Clé API OpenAI").type).toBe("password");
+    expect(connectionView.getAllByRole("form")).toHaveLength(1);
+    fireEvent.click(openaiRow);
+    expect(connectionView.queryAllByRole("form")).toHaveLength(0);
+    expect(router.state.location.pathname).toBe("/atelier");
+    fireEvent.keyDown(getByRole("heading", { name: "Connexions IA" }), { key: "Escape" });
+    expect(queryByRole("region", { name: "Connexions IA" })).toBeNull();
+    expect(dom.window.document.activeElement).toBe(configureKeys);
 
-    function updateConversation(connected, page = [], active) {
+    function updateConversation(connected, page = [], active, direct = {}) {
       act(() => {
-        responses["agent/keys:connection"] = { connected };
+        responses["agent/keys:connection"] = { connected, ...direct };
         responses["agent/studio:get"] = { ...responses["agent/studio:get"], active };
         responses["agent/studio:messages"] = { ...responses["agent/studio:messages"], page };
         for (const listener of listeners) listener();
@@ -292,6 +356,121 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       await waitFor(() => expect(attachment.querySelector("img")?.src).toStartWith("blob:"));
     }
     expect(fetchImage).toHaveBeenCalledTimes(5);
+
+    const settings = { ...defaultOptionsByProvider.gemini, imageModel: defaultOptionsByProvider.openai.imageModel };
+    responses["agent/studio:get"].settings = settings;
+    updateConversation(false, [{ ...active, settings }], active._id, { gemini: true });
+    expect(queryByRole("button", connect)).toBeNull();
+    expect(getByRole("textbox", message).disabled).toBe(false);
+    expect(getByText("Chat facturé via Google Gemini")).toBeTruthy();
+    const approve = { name: "Valider et générer 2 images" };
+    expect(getByRole("button", approve).disabled).toBe(true);
+    const revision = getByRole("textbox", message);
+    typeText(revision, "Rends le ciel plus sombre");
+    fireEvent.click(getByRole("button", { name: "Connecter le fournisseur d’illustrations" }));
+    expect(queryByRole("textbox", message)).toBeNull();
+    const providerForms = within(getByRole("region", { name: "Connexions IA" }));
+    const openai = providerForms.getByRole("form", { name: "OpenAI" });
+    const collapsedGemini = providerForms.getByRole("button", { name: /^Google Gemini Clé enregistrée/ });
+    const geminiMask = `AQ.${"•".repeat("legacy-gemini-".length)}F9M4`;
+    expect((await within(collapsedGemini).findByText("F9M4")).parentElement.textContent).toBe(geminiMask);
+    expect(providerForms.getAllByRole("form")).toHaveLength(1);
+    const openaiKeyForm = within(openai);
+    const key = openaiKeyForm.getByLabelText("Clé API OpenAI");
+    pasteText(key, "sk-proj-test");
+    expect(openaiKeyForm.getByRole("status").textContent).toBe("");
+    const openaiKey = "sk-proj-test-openai-X7B2";
+    const openaiMask = `sk-proj-${"•".repeat("test-openai-".length)}X7B2`;
+    pasteText(key, openaiKey);
+    expect(openaiKeyForm.getByText("sk-proj-")).toBeTruthy();
+    expect(openaiKeyForm.getByText("•".repeat("test-openai-".length))).toBeTruthy();
+    expect(openaiKeyForm.getByText("X7B2")).toBeTruthy();
+    expect(openai.textContent).not.toContain("test-openai-");
+    fireEvent.keyDown(key, { key: "ArrowLeft" });
+    expect(openaiKeyForm.queryByText("sk-proj-")).toBeNull();
+    fireEvent.focusOut(key);
+    expect(openaiKeyForm.getByText("sk-proj-")).toBeTruthy();
+    expect(openaiKeyForm.getByRole("button", { name: "Enregistrer la clé" }).disabled).toBe(false);
+    await act(async () => fireEvent.submit(openai));
+    expect(savedKeys).toEqual([{ provider: "openai", apiKey: openaiKey }]);
+    const editOpenaiKey = { name: /^Remplacer la clé OpenAI/ };
+    const studioKeyButton = openaiKeyForm.getByRole("button", editOpenaiKey);
+    expect(openai.querySelector("input")).toBeNull();
+    expect(previewText(within(studioKeyButton), "X7B2")).toBe(openaiMask);
+    fireEvent.click(studioKeyButton);
+    const studioReplacement = openaiKeyForm.getByLabelText("Nouvelle clé API OpenAI");
+    expect(studioReplacement.value).toBe("");
+    expect(studioReplacement.placeholder).toBe(openaiMask);
+    expect(dom.window.document.activeElement).toBe(studioReplacement);
+    fireEvent.keyDown(studioReplacement, { key: "Escape" });
+    expect(openai.querySelector("input")).toBeNull();
+    expect(dom.window.document.activeElement).toBe(openaiKeyForm.getByRole("button", editOpenaiKey));
+    const savedOpenai = providerForms.getByRole("button", { name: /^OpenAI Clé enregistrée/ });
+    expect(savedOpenai.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(savedOpenai);
+    expect(providerForms.queryAllByRole("form")).toHaveLength(0);
+    expect(previewText(within(savedOpenai), "X7B2")).toBe(openaiMask);
+
+    fireEvent.click(getByRole("button", { name: "Retour à la conversation" }));
+    expect(getByRole("textbox", message)).toBe(revision);
+    expect(revision.value).toBe("Rends le ciel plus sombre");
+    expect(getByRole("button", approve).disabled).toBe(false);
+    expect(router.state.location.pathname).toBe("/atelier");
+
+    rerender(renderView(createElement(AgentAccess)));
+    const settingsKeys = within(getByRole("region", { name: "Connexions IA" }));
+    const openaiCard = settingsKeys.getByRole("button", { name: /^OpenAI Clé enregistrée/ });
+    const geminiCard = settingsKeys.getByRole("button", { name: /^Google Gemini Clé enregistrée/ });
+    expect(previewText(within(openaiCard), "X7B2")).toBe(openaiMask);
+    expect(settingsKeys.queryAllByRole("form")).toHaveLength(0);
+    fireEvent.click(openaiCard);
+    fireEvent.click(geminiCard);
+    expect(settingsKeys.getAllByRole("form")).toHaveLength(2);
+    const settingsGemini = within(settingsKeys.getByRole("form", { name: "Google Gemini" }));
+    const geminiSettingsKey = settingsGemini.getByRole("button", { name: /^Remplacer la clé Google Gemini/ });
+    expect(previewText(within(geminiSettingsKey), "F9M4")).toBe(geminiMask);
+
+    const settingsOpenaiForm = settingsKeys.getByRole("form", { name: "OpenAI" });
+    const settingsOpenai = within(settingsOpenaiForm);
+    expect(settingsOpenaiForm.querySelector("input")).toBeNull();
+    expect(previewText(within(settingsOpenai.getByRole("button", editOpenaiKey)), "X7B2")).toBe(openaiMask);
+    const openReplacement = () => {
+      fireEvent.click(settingsOpenai.getByRole("button", editOpenaiKey));
+      const input = settingsOpenai.getByLabelText("Nouvelle clé API OpenAI");
+      expect(input.value).toBe("");
+      return input;
+    };
+    const settingsKey = openReplacement();
+    const submitReplacement = { name: "Remplacer la clé" };
+    expect(settingsKey.placeholder).toBe(openaiMask);
+    expect(settingsOpenai.getByRole("button", submitReplacement).disabled).toBe(true);
+    await act(async () => fireEvent.submit(settingsOpenaiForm));
+    expect(savedKeys).toHaveLength(1);
+
+    const replacementKey = `sk-proj-${"fictif".repeat(25)}Q5K8`;
+    const replacementMask = `sk-proj-${"•".repeat(150)}Q5K8`;
+    pasteText(settingsKey, replacementKey);
+    expect(settingsOpenai.getByText("Q5K8")).toBeTruthy();
+    fireEvent.click(settingsOpenai.getByRole("button", { name: "Annuler" }));
+    expect(settingsOpenaiForm.querySelector("input")).toBeNull();
+    expect(settingsOpenai.queryByText("Q5K8")).toBeNull();
+    const retryKey = openReplacement();
+    expect(retryKey.placeholder).toBe(openaiMask);
+    pasteText(retryKey, replacementKey);
+    expect(settingsOpenai.getByRole("button", submitReplacement).disabled).toBe(false);
+    await act(async () => fireEvent.submit(settingsOpenaiForm));
+    expect(savedKeys.at(-1)).toEqual({ provider: "openai", apiKey: replacementKey });
+    expect(settingsOpenaiForm.querySelector("input")).toBeNull();
+    expect(previewText(within(settingsOpenai.getByRole("button", editOpenaiKey)), "Q5K8")).toBe(replacementMask);
+    const longPlaceholder = openReplacement();
+    expect(longPlaceholder.placeholder).toBe(replacementMask);
+    expect(previewText(within(longPlaceholder.parentElement), "Q5K8")).toBe(replacementMask);
+    fireEvent.click(settingsOpenai.getByRole("button", { name: "Annuler" }));
+    expect(settingsKeys.getAllByRole("form")).toHaveLength(2);
+
+    fireEvent.click(geminiCard);
+    expect(settingsKeys.getAllByRole("form").map((form) => form.getAttribute("aria-label"))).toEqual(["OpenAI"]);
+    expect(settingsKeys.getByRole("button", { name: "Connecter OpenRouter" })).toBeTruthy();
   } finally {
     cleanup();
     queryClient.clear();

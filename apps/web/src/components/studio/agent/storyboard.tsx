@@ -2,11 +2,13 @@ import { useState } from "react";
 import { useMutation } from "convex/react";
 import { Check, ChevronDown, PencilLine } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { imageModels, isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
+import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
+import { imageModels, providerNames, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { revisePlan } from "@my-better-t-app/backend/agent/validate";
 import { Button } from "@/components/ui/button";
+import { ConnectProvider } from "./connections";
 import { StoryboardSteps } from "./storyboard-steps";
-import type { Turn } from "./types";
+import type { OpenConnections, Turn } from "./types";
 
 export function money(cost: number) {
   return Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(
@@ -21,6 +23,8 @@ export function Storyboard({
   check,
   run,
   busy,
+  connections,
+  openConnections,
 }: {
   draftKey: string;
   turn: Turn;
@@ -28,6 +32,8 @@ export function Storyboard({
   check: (plan: AgentPlan) => void;
   run: (fn: () => Promise<unknown>) => void;
   busy: boolean;
+  connections: ProviderConnections;
+  openConnections: OpenConnections;
 }) {
   const pending = turn.status === "approval";
   const [changes, setChanges] = useState<Record<number, string>>({});
@@ -39,6 +45,8 @@ export function Storyboard({
   const pageLabel = pages + (pages === 1 ? " planche" : " planches");
   const pictures = count + (count === 1 ? " illustration" : " illustrations");
   const model = imageModels[turn.settings.imageModel as keyof typeof imageModels];
+  const provider = model?.provider ?? "openrouter";
+  const connected = connections[provider];
 
   return (
     <section className="overflow-hidden rounded-md border bg-card">
@@ -99,11 +107,18 @@ export function Storyboard({
                 {turn.imagePrice !== undefined ? "≈ " + money(turn.imagePrice * count) : "Coût variable"}
               </span>
             </div>
-            <p className="text-[11px] leading-4 text-muted-foreground">{model} · hors chat</p>
+            <p className="text-[11px] leading-4 text-muted-foreground">
+              {model ? `${model.label} via ${providerNames[model.provider]}` : turn.settings.imageModel} · hors chat
+            </p>
           </div>
+          {!connected && (
+            <ConnectProvider provider={provider} openConnections={openConnections}>
+              Connecter le fournisseur d’illustrations
+            </ConnectProvider>
+          )}
           <Button
             variant="brand"
-            disabled={busy}
+            disabled={busy || !connected}
             className="w-full rounded-md font-semibold disabled:shadow-none"
             onClick={() =>
               run(async () => {

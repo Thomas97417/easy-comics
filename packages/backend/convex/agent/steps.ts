@@ -2,8 +2,10 @@ import { v } from "convex/values";
 import { internalMutation, type MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { contextSchema, planSchema } from "../../agent/commands";
+import { providerForModel } from "../../agent/models";
 import { validatePlan } from "../../agent/validate";
-import { findThread, historyFor, keyFor } from "./access";
+import { findThread, historyFor } from "./access";
+import { missingConnection, sealedProviderKey } from "./credentials";
 import { schedule } from "./turns";
 
 const ticket = { id: v.id("agentTurns"), step: v.number() };
@@ -47,9 +49,11 @@ export const take = internalMutation({
   handler: async (ctx, { id, step }) => {
     const turn = await ctx.db.get(id);
     if (!current(turn, step) || turn.running) return null;
-    const key = await keyFor(ctx, turn.ownerId);
-    if (!key?.sealed) {
-      await failTurn(ctx, turn, "Reconnectez votre compte OpenRouter.");
+    const model = turn.status === "planning" ? turn.settings.chatModel : turn.settings.imageModel;
+    const provider = providerForModel(model);
+    const sealed = await sealedProviderKey(ctx, turn.ownerId, provider);
+    if (!sealed) {
+      await failTurn(ctx, turn, missingConnection(provider));
       return null;
     }
     const previous = turn.status === "planning" ? await historyFor(ctx, turn).take(7) : [];
@@ -62,7 +66,7 @@ export const take = internalMutation({
         result: t.status,
       }));
     await ctx.db.patch(id, { running: true });
-    return { turn, history, sealed: key.sealed };
+    return { turn, history, sealed, provider };
   },
 });
 
