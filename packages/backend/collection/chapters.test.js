@@ -6,6 +6,7 @@ import schema from "../convex/schema";
 
 const publish = internal.comics.publishing.publish;
 const migrate = internal.comics.migrateSeries.linkStandaloneChapters;
+const recordView = api.comicViews.record;
 const author = { ownerId: "author", name: "Camille" };
 
 beforeEach(() => jest.useFakeTimers());
@@ -26,6 +27,7 @@ function setup() {
     "./comicProjects.ts": () => import("../convex/comicProjects"),
     "./comicPublications.ts": () => import("../convex/comicPublications"),
     "./comicSeries.ts": () => import("../convex/comicSeries"),
+    "./comicViews.ts": () => import("../convex/comicViews"),
   });
 }
 
@@ -86,10 +88,12 @@ test("mettre un chapitre en privé retire ses accès publics et conserve sa publ
 
   await reader.mutation(api.comicInteractions.comment, { publicationId, body: "Bien joué !" });
   await reader.mutation(api.comicInteractions.likePublication, { publicationId, liked: true });
+  await t.mutation(recordView, { publicationId, visitorKey: "a".repeat(64) });
   await t.run((ctx) => ctx.db.insert("comicNotifications", { recipientId: "reader", publicationId, publishedAt: original.publishedAt, read: false }));
   await expect(reader.mutation(api.comicProjects.setPublished, { projectId: firstDraft.projectId, published: false })).rejects.toThrow("introuvable");
   await changeVisibility(firstDraft.projectId, false);
   await changeVisibility(firstDraft.projectId, false);
+  await t.mutation(recordView, { publicationId, visitorKey: "b".repeat(64) });
 
   expect(await t.query(api.comicPublications.get, { publicationId })).toBeNull();
   expect((await t.query(api.comicPublications.list, { paginationOpts })).page.map((entry) => entry._id)).toEqual([second.publicationId]);
@@ -122,9 +126,9 @@ test("mettre un chapitre en privé retire ses accès publics et conserve sa publ
   const restored = await reader.query(api.comicPublications.get, { publicationId });
   expect(restored).toMatchObject({
     _id: publicationId, publishedAt: original.publishedAt, series: { chapter: 1 },
-    nextChapter: { _id: third.publicationId }, likeCount: 1, commentCount: 1,
+    nextChapter: { _id: third.publicationId }, likeCount: 1, commentCount: 1, viewCount: 1,
   });
-  expect(await t.query(api.comicSeries.get, { seriesId })).toMatchObject({ chapterCount: 2, cover: original.cover });
+  expect(await t.query(api.comicSeries.get, { seriesId })).toMatchObject({ chapterCount: 2, cover: original.cover, viewCount: 1 });
   expect((await t.query(api.comicInteractions.listComments, { publicationId, paginationOpts })).page[0].body).toBe("Bien joué !");
   expect((await owner.query(api.comicCreations.countMine, {})).projects).toEqual({ all: 3, public: 2, private: 1 });
 });
@@ -147,6 +151,7 @@ test("la migration rattache les anciennes BD par lots sans modifier leurs dates 
     return { ids, creatorId, cover };
   });
 
+  await t.mutation(recordView, { publicationId: legacy.ids[0], visitorKey: "a".repeat(64) });
   expect(await t.mutation(migrate, {})).toEqual({ linked: 32, hasMore: true });
   expect(await t.mutation(migrate, {})).toEqual({ linked: 1, hasMore: false });
   expect(await t.mutation(migrate, {})).toEqual({ linked: 0, hasMore: false });
@@ -160,6 +165,40 @@ test("la migration rattache les anciennes BD par lots sans modifier leurs dates 
     cover: legacy.cover, lastPublishedAt: chapter._creationTime,
   });
   expect(album.slug).toBeUndefined();
+  expect(await t.query(api.comicSeries.get, { seriesId: album._id })).toMatchObject({ viewCount: 1 });
   const { page } = await t.query(api.comicSeries.listByCreator, { creatorId: legacy.creatorId, paginationOpts: { cursor: null, numItems: 50 } });
   expect(page.map((item) => item.title)).toEqual(Array.from({ length: 33 }, (_, index) => `Récit ${32 - index}`));
+});
+
+test("les vues d’un chapitre sont dédupliquées sur 24 heures et s’ajoutent au compteur de sa série", async () => {
+  const t = setup();
+  const { publicationId } = await t.mutation(publish, await chapterDraft(t, "Le début"));
+  const firstChapter = await t.query(api.comicPublications.get, { publicationId });
+  const seriesId = firstChapter.series._id;
+  const { publicationId: secondChapterId } = await t.mutation(publish, { ...await chapterDraft(t, "La suite"), seriesId });
+  expect(firstChapter.viewCount).toBe(0);
+
+  const firstViewAt = Date.now() + 1;
+  const dayMs = 24 * 60 * 60 * 1000;
+  const visitorKey = "a".repeat(64);
+  const view = { publicationId, visitorKey };
+  jest.setSystemTime(firstViewAt);
+  await Promise.all([t.mutation(recordView, view), t.mutation(recordView, view)]);
+  await t.mutation(recordView, { publicationId, visitorKey: `${visitorKey}\n` });
+  await t.mutation(recordView, { publicationId: secondChapterId, visitorKey });
+  await t.mutation(recordView, { publicationId, visitorKey: "b".repeat(64) });
+
+  jest.setSystemTime(firstViewAt + dayMs - 1);
+  await t.mutation(recordView, view);
+  expect(await t.query(api.comicPublications.get, { publicationId })).toMatchObject({ viewCount: 2 });
+  expect(await t.query(api.comicSeries.get, { seriesId })).toMatchObject({ viewCount: 3 });
+
+  jest.setSystemTime(firstViewAt + dayMs + 1);
+  await t.mutation(recordView, view);
+  await t.mutation(internal.comicViews.clearExpired, {});
+  expect(await t.query(api.comicPublications.get, { publicationId })).toMatchObject({ viewCount: 3 });
+  expect(await t.query(api.comicPublications.get, { publicationId: secondChapterId })).toMatchObject({ viewCount: 1 });
+  expect(await t.query(api.comicSeries.get, { seriesId })).toMatchObject({ viewCount: 4 });
+  const recent = await t.run((ctx) => ctx.db.query("recentChapterViews").collect());
+  expect(recent).toMatchObject([view]);
 });

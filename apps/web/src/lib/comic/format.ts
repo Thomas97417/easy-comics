@@ -1,5 +1,6 @@
 const comicDate = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" });
 const shortComicDate = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "Europe/Paris" });
+const comicNumber = new Intl.NumberFormat("fr-FR");
 
 export function formatComicDate(timestamp: number, short = false) {
   return (short ? shortComicDate : comicDate).format(timestamp);
@@ -11,4 +12,8 @@ export function comicPages(count: number) {
 
 export function comicChapters(count: number) {
   return `${count} ${count > 1 ? "chapitres" : "chapitre"}`;
+}
+
+export function formatComicViews(count: number) {
+  return `${comicNumber.format(count)} ${count > 1 ? "vues" : "vue"}`;
 }

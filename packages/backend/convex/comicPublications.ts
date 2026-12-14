@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { authComponent } from "./auth";
 import { creatorRelationship, publicationCard, publicationLike } from "./comics/shared";
+import { getViewCounter } from "./comics/views";
 
 export const list = query({
   args: { paginationOpts: paginationOptsValidator },
@@ -34,7 +35,7 @@ export const get = query({
       ? await ctx.db.get(id)
       : await ctx.db.query("publications").withIndex("by_slug", (q) => q.eq("slug", publicationId)).unique();
     if (!publication || publication.isPrivate) return null;
-    const [viewer, creator, card, pages] = await Promise.all([
+    const [viewer, creator, card, pages, views] = await Promise.all([
       authComponent.safeGetAuthUser(ctx),
       ctx.db.get(publication.creatorId),
       publicationCard(ctx, publication),
@@ -43,6 +44,7 @@ export const get = query({
         const info = publication.pageInfo?.[index];
         return src && info ? { src, ...info } : src;
       })),
+      getViewCounter(ctx, publication._id),
     ]);
     const { seriesId, chapter } = publication;
     const [previous, next, like, follow] = await Promise.all([
@@ -62,6 +64,7 @@ export const get = query({
     return {
       ...card,
       pages,
+      viewCount: views?.count ?? 0,
       previousChapter: previous ? { _id: previous._id, title: previous.title } : null,
       nextChapter: next ? { _id: next._id, title: next.title } : null,
       viewer: viewer ? { liked: !!like, following: !!follow, own: viewer._id === creator?.userId } : null,

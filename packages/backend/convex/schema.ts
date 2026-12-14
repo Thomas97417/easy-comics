@@ -61,6 +61,14 @@ export default defineSchema({
     .index("by_creator_and_visibility", ["creatorId", "isPrivate"])
     .index("by_slug", ["slug"])
     .index("by_series_and_visibility_and_chapter", ["seriesId", "isPrivate", "chapter"]),
+  comicViewCounts: defineTable({
+    targetId: v.union(v.id("publications"), v.id("series")),
+    count: v.number(),
+  }).index("by_target", ["targetId"]),
+  recentChapterViews: defineTable({
+    publicationId: v.id("publications"),
+    visitorKey: v.string(),
+  }).index("by_publication_and_visitor", ["publicationId", "visitorKey"]),
   publicationLikes: defineTable({
     publicationId: v.id("publications"),
     userId: v.string(),
