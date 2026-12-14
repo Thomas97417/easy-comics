@@ -18,9 +18,8 @@ export function ChapterSeriesLink({ chapter, className, children }: ChapterLinkP
     );
   }
 
-  const label = series.title === title ? `${title}, voir la série` : `${title}, voir la série ${series.title}`;
   return (
-    <Link to="/series/$seriesId" params={{ seriesId: series._id }} aria-label={label} className={className}>
+    <Link to="/series/$seriesId" params={{ seriesId: series._id }} aria-label={`Voir la série ${series.title}`} className={className}>
       {children}
     </Link>
   );
@@ -32,7 +31,7 @@ export function ChapterNumberLink({ chapter, className }: ChapterLinkProps) {
     <Link
       to="/publications/$publicationId"
       params={{ publicationId: chapter._id }}
-      aria-label={`${label} · ${chapter.title}`}
+      aria-label={`${label} · ${chapter.series?.title ?? chapter.title}`}
       className={cn("rounded-sm underline underline-offset-3 hover:text-foreground", className)}
     >
       {label}

@@ -20,8 +20,10 @@ const cardStyle = "group block min-w-0 focus-visible:outline-2 focus-visible:out
 const discoverCardStyle = "h-full overflow-hidden rounded-xl border bg-card hover:border-primary/45 motion-safe:transition-colors";
 
 function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptions & { item: ComicCardData; linkToSeries?: boolean }) {
-  const { cover, title, creator, likeCount, description } = item;
+  const { cover, creator, likeCount, description } = item;
   const isSeries = "chapterCount" in item;
+  const recentChapter = linkToSeries && !isSeries ? item : null;
+  const title = recentChapter?.series?.title ?? item.title;
   const length = isSeries ? comicChapters(item.chapterCount) : comicPages(item.pageCount);
   const list = layout === "list";
   const discover = variant === "discover";
@@ -54,13 +56,13 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
         )}
       </div>
       <div className={cn("min-w-0 flex-1 space-y-1.5", discover && !list && "flex flex-col gap-1.5 space-y-0 p-2.5 sm:p-4")}>
-        {linkToSeries && !isSeries ? (
-          <p className="flex items-baseline gap-1 text-xs font-semibold text-primary">
-            <ChapterNumberLink chapter={item} className="relative z-20 shrink-0" />
-            {series && series.title !== title && <span className="truncate">· {series.title}</span>}
-          </p>
-        ) : context && <p className="line-clamp-1 text-xs font-semibold wrap-anywhere text-primary">{context}</p>}
+        {!recentChapter && context && <p className="line-clamp-1 text-xs font-semibold wrap-anywhere text-primary">{context}</p>}
         <h3 className="line-clamp-2 text-base leading-tight font-bold tracking-tight wrap-anywhere group-hover:text-primary sm:text-lg">{title}</h3>
+        {recentChapter && (
+          <p className="text-xs font-semibold text-primary">
+            <ChapterNumberLink chapter={recentChapter} className="relative z-20" />
+          </p>
+        )}
         {discover && creator && <p className="truncate text-xs leading-5 text-muted-foreground sm:text-[13px]">Par {creator.name}</p>}
         {(list || discover) && description?.trim() && (
           <p className={cn("line-clamp-2 max-w-3xl text-[13px] leading-5 wrap-anywhere text-muted-foreground sm:text-sm", list && "sm:leading-6")}>

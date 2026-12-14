@@ -22,12 +22,11 @@ export function PublicationPortrait({ chapter }: { chapter: PublicationCardData 
           ) : <BookOpen className="size-8" aria-hidden="true" />}
         </div>
         <h3 className="mx-1 mt-2 line-clamp-2 text-sm leading-tight font-medium text-balance wrap-anywhere group-hover:text-primary sm:text-[15px]">
-          {title}
+          {series?.title ?? title}
         </h3>
       </ChapterSeriesLink>
       <p className="mx-1 mt-0.5 flex items-baseline justify-center gap-1 text-xs leading-5 text-muted-foreground">
         <ChapterNumberLink chapter={chapter} className="shrink-0" />
-        {series && series.title !== title && <span className="truncate" title={series.title}>· {series.title}</span>}
       </p>
     </div>
   );

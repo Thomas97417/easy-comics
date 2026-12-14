@@ -1,18 +1,34 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { creatorRelationship, publicationCard, publicationLike } from "./comics/shared";
 import { getViewCounter } from "./comics/views";
+import { publicSeriesChapters } from "./comics/visibility";
+
+function publicPublications(ctx: QueryCtx) {
+  return ctx.db.query("publications").withIndex("by_visibility", (q) => q.eq("isPrivate", undefined)).order("desc");
+}
 
 export const list = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
-    const result = await ctx.db.query("publications")
-      .withIndex("by_visibility", (q) => q.eq("isPrivate", undefined))
-      .order("desc")
-      .paginate(paginationOpts);
+    const result = await publicPublications(ctx).paginate(paginationOpts);
     return { ...result, page: await Promise.all(result.page.map((entry) => publicationCard(ctx, entry))) };
+  },
+});
+
+export const latestBySeries = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const result = await publicPublications(ctx).paginate(paginationOpts);
+    const seriesIds = new Set(result.page.flatMap(({ seriesId }) => seriesId ? [seriesId] : []));
+    const latestIds = new Set(await Promise.all(Array.from(seriesIds, async (seriesId) => {
+      const chapter = await publicSeriesChapters(ctx, seriesId).order("desc").first();
+      return chapter?._id;
+    })));
+    const chapters = result.page.filter(({ _id, seriesId }) => !seriesId || latestIds.has(_id));
+    return { ...result, page: await Promise.all(chapters.map((chapter) => publicationCard(ctx, chapter))) };
   },
 });
 

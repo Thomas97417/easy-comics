@@ -32,7 +32,7 @@ function PicksTitle({ series = false }: { series?: boolean }) {
 }
 
 const recentSeries = convexQuery(api.comicSeries.list, { paginationOpts: { cursor: null, numItems: 12 } });
-const recentChapters = convexQuery(api.comicPublications.list, { paginationOpts: { cursor: null, numItems: 4 } });
+const recentChapters = convexQuery(api.comicPublications.latestBySeries, { paginationOpts: { cursor: null, numItems: 12 } });
 
 export function ReadingPicks() {
   usePrefetchQuery(recentChapters);
@@ -55,7 +55,7 @@ function CatalogPicks() {
   const { data: latest } = useSuspenseQuery(recentChapters);
   // À égalité de mentions J’aime, conserver l’ordre de parution du dernier chapitre.
   const series = [...recent.page].sort((a, b) => b.likeCount - a.likeCount).slice(0, 5);
-  const chapters = latest.page;
+  const chapters = latest.page.slice(0, 4);
   if (!chapters.length && !series.length) return null;
 
   return (
@@ -72,7 +72,7 @@ function CatalogPicks() {
         <section aria-labelledby="chapters-title">
           <PicksTitle />
           <div className={cn(comicGrid, "md:grid-cols-4")}>
-            {chapters.map((item) => <RecentChapterCard key={item._id} chapter={item} />)}
+            {chapters.map((item) => <RecentChapterCard key={item.series?._id ?? item._id} chapter={item} />)}
           </div>
         </section>
       )}

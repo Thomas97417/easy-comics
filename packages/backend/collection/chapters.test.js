@@ -67,6 +67,38 @@ test("la publication crée un chapitre 1 ou ajoute à une série, et le fil mél
   expect(series.map(({ title, chapterCount }) => [title, chapterCount])).toEqual([["Les aventures", 2], ["Une autre histoire", 1]]);
 });
 
+test("les derniers chapitres gardent le plus grand numéro public de chaque série entre les pages", async () => {
+  const t = setup();
+  const first = await t.mutation(publish, { ...await chapterDraft(t, "Le début"), seriesTitle: "Les aventures" });
+  const { series } = await t.query(api.comicPublications.get, { publicationId: first.publicationId });
+  const seriesId = series._id;
+  jest.advanceTimersByTime(1);
+  await t.mutation(publish, { ...await chapterDraft(t, "Le retour"), seriesId });
+  const standalone = await t.run(async (ctx) => {
+    const publication = await ctx.db.get(first.publicationId);
+    return ctx.db.insert("publications", {
+      creatorId: publication.creatorId, title: "Récit indépendant", description: "",
+      pages: publication.pages, likeCount: 0, commentCount: 0,
+    });
+  });
+  jest.advanceTimersByTime(1);
+  const third = await t.mutation(publish, { ...await chapterDraft(t, "Le départ"), seriesId });
+  const fourth = await t.mutation(publish, { ...await chapterDraft(t, "La fin"), seriesId });
+
+  const listLatest = (cursor = null) => t.query(api.comicPublications.latestBySeries, { paginationOpts: { cursor, numItems: 2 } });
+  const latest = await listLatest();
+  expect(latest.page).toMatchObject([{ _id: fourth.publicationId, series: { title: "Les aventures", chapter: 4 } }]);
+  const older = await listLatest(latest.continueCursor);
+  expect(older.page).toMatchObject([{ _id: standalone, series: null }]);
+  expect((await listLatest(older.continueCursor)).page).toEqual([]);
+
+  await t.run((ctx) => ctx.db.patch(fourth.publicationId, { isPrivate: true }));
+  expect((await listLatest()).page).toMatchObject([
+    { _id: third.publicationId, series: { title: "Les aventures", chapter: 3 } },
+    { _id: standalone, series: null },
+  ]);
+});
+
 test("mettre un chapitre en privé retire ses accès publics et conserve sa publication pour la remise en ligne", async () => {
   const t = setup();
   spyOn(authComponent, "safeGetAuthUser").mockImplementation(async (ctx) => {
