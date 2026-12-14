@@ -38,7 +38,7 @@ function EmptyProjects({ visibility, onReset }: { visibility: ProjectVisibility;
   );
 }
 
-export function ProjectList() {
+export function ProjectList({ counts }: { counts?: Record<ProjectVisibility, number> }) {
   const { isAuthenticated } = useConvexAuth();
   const [visibility, setVisibility] = useState<ProjectVisibility>("all");
   const [layout, setLayout] = useState<CollectionLayout>("grid");
@@ -52,7 +52,7 @@ export function ProjectList() {
   const gallery = !single && layout === "grid";
   return (
     <section aria-labelledby="own-projects" className="@container/projects min-w-0 space-y-5">
-      <SectionHeading id="own-projects" title="Mes projets" count={loading ? undefined : results.length} more={status !== "Exhausted"}>
+      <SectionHeading id="own-projects" title="Mes projets" count={counts?.[visibility]}>
         <ProjectControls
           visibility={visibility} onVisibilityChange={setVisibility}
           layout={loading || results.length > 1 ? layout : undefined} onLayoutChange={setLayout}

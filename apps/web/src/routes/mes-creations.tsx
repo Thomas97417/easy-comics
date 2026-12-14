@@ -25,6 +25,7 @@ function CreationsPage() {
   const navigate = Route.useNavigate();
   const { publier } = Route.useSearch();
   const { isAuthenticated } = useConvexAuth();
+  const counts = useQuery(api.comicCreations.countMine, isAuthenticated ? {} : "skip");
   const project = useQuery(api.comicProjects.getMine, publier && isAuthenticated ? { projectId: publier } : "skip");
   return (
     <ComicCollectionPage className="pb-12 sm:pb-16">
@@ -45,8 +46,8 @@ function CreationsPage() {
         </div>
       </header>
       <div className="mt-7 grid items-start gap-8 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_30%] xl:gap-10">
-        <ProjectList />
-        <MySeries />
+        <ProjectList counts={counts?.projects} />
+        <MySeries count={counts?.series} />
       </div>
       {publier && (
         <PublishDialog
