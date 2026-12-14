@@ -3,13 +3,14 @@ import { ConvexError, v } from "convex/values";
 import { maxCommentLength } from "../comic-file";
 import { mutation, query } from "./_generated/server";
 import { authorName, comicText, creatorRelationship, publicationLike, requireComicUser, seriesLike } from "./comics/shared";
+import { publicChapterCount } from "./comics/visibility";
 
 export const likePublication = mutation({
   args: { publicationId: v.id("publications"), liked: v.boolean() },
   handler: async (ctx, { publicationId, liked }) => {
     const user = await requireComicUser(ctx);
     const publication = await ctx.db.get(publicationId);
-    if (!publication) throw new ConvexError("Cette publication est introuvable.");
+    if (!publication || publication.isPrivate) throw new ConvexError("Cette publication est introuvable.");
     const existing = await publicationLike(ctx, publicationId, user._id);
     if (Boolean(existing) === liked) return;
     if (existing) await ctx.db.delete(existing._id);
@@ -23,7 +24,7 @@ export const likeSeries = mutation({
   handler: async (ctx, { seriesId, liked }) => {
     const user = await requireComicUser(ctx);
     const series = await ctx.db.get(seriesId);
-    if (!series?.chapterCount) throw new ConvexError("Cette série est introuvable.");
+    if (!series || !publicChapterCount(series)) throw new ConvexError("Cette série est introuvable.");
     const existing = await seriesLike(ctx, seriesId, user._id);
     if (Boolean(existing) === liked) return;
     if (existing) await ctx.db.delete(existing._id);
@@ -49,6 +50,8 @@ export const follow = mutation({
 export const listComments = query({
   args: { publicationId: v.id("publications"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { publicationId, paginationOpts }) => {
+    const publication = await ctx.db.get(publicationId);
+    if (!publication || publication.isPrivate) return { page: [], isDone: true, continueCursor: "" };
     const result = await ctx.db.query("comments").withIndex("by_publication", (q) => q.eq("publicationId", publicationId))
       .order("desc").paginate(paginationOpts);
     return {
@@ -63,7 +66,7 @@ export const comment = mutation({
   handler: async (ctx, { publicationId, body }) => {
     const user = await requireComicUser(ctx);
     const publication = await ctx.db.get(publicationId);
-    if (!publication) throw new ConvexError("Cette publication est introuvable.");
+    if (!publication || publication.isPrivate) throw new ConvexError("Cette publication est introuvable.");
     await ctx.db.insert("comments", {
       publicationId,
       body: comicText(body, maxCommentLength, "Le commentaire", true),

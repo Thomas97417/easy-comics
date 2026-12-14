@@ -7,7 +7,10 @@ import { creatorRelationship, publicationCard, publicationLike } from "./comics/
 export const list = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
-    const result = await ctx.db.query("publications").order("desc").paginate(paginationOpts);
+    const result = await ctx.db.query("publications")
+      .withIndex("by_visibility", (q) => q.eq("isPrivate", undefined))
+      .order("desc")
+      .paginate(paginationOpts);
     return { ...result, page: await Promise.all(result.page.map((entry) => publicationCard(ctx, entry))) };
   },
 });
@@ -16,7 +19,7 @@ export const listByCreator = query({
   args: { creatorId: v.id("creators"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { creatorId, paginationOpts }) => {
     const result = await ctx.db.query("publications")
-      .withIndex("by_creator", (q) => q.eq("creatorId", creatorId))
+      .withIndex("by_creator_and_visibility", (q) => q.eq("creatorId", creatorId).eq("isPrivate", undefined))
       .order("desc")
       .paginate(paginationOpts);
     return { ...result, page: await Promise.all(result.page.map((entry) => publicationCard(ctx, entry))) };
@@ -30,7 +33,7 @@ export const get = query({
     const publication = id
       ? await ctx.db.get(id)
       : await ctx.db.query("publications").withIndex("by_slug", (q) => q.eq("slug", publicationId)).unique();
-    if (!publication) return null;
+    if (!publication || publication.isPrivate) return null;
     const [viewer, creator, card, pages] = await Promise.all([
       authComponent.safeGetAuthUser(ctx),
       ctx.db.get(publication.creatorId),
@@ -45,12 +48,12 @@ export const get = query({
     const [previous, next, like, follow] = await Promise.all([
       seriesId && chapter !== undefined
         ? ctx.db.query("publications")
-          .withIndex("by_series_and_chapter", (q) => q.eq("seriesId", seriesId).lt("chapter", chapter))
+          .withIndex("by_series_and_visibility_and_chapter", (q) => q.eq("seriesId", seriesId).eq("isPrivate", undefined).lt("chapter", chapter))
           .order("desc").first()
         : null,
       seriesId && chapter !== undefined
         ? ctx.db.query("publications")
-          .withIndex("by_series_and_chapter", (q) => q.eq("seriesId", seriesId).gt("chapter", chapter))
+          .withIndex("by_series_and_visibility_and_chapter", (q) => q.eq("seriesId", seriesId).eq("isPrivate", undefined).gt("chapter", chapter))
           .first()
         : null,
       viewer ? publicationLike(ctx, publication._id, viewer._id) : null,

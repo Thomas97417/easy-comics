@@ -15,6 +15,7 @@ export default defineSchema({
     revision: v.number(),
     updatedAt: v.number(),
     publicationId: v.optional(v.id("publications")),
+    publicationIsPrivate: v.optional(v.literal(true)),
   })
     .index("by_owner_and_draft", ["ownerId", "draftKey"])
     .index("by_owner_and_update", ["ownerId", "updatedAt"]),
@@ -29,8 +30,10 @@ export default defineSchema({
     title: v.string(),
     description: v.string(),
     chapterCount: v.number(),
+    privateChapterCount: v.optional(v.number()),
     likeCount: v.number(),
     cover: v.optional(v.id("_storage")),
+    coverIsPrivate: v.optional(v.literal(true)),
     creatorId: v.optional(v.id("creators")),
     lastPublishedAt: v.optional(v.number()),
   })
@@ -47,15 +50,17 @@ export default defineSchema({
     // Les déploiements existants peuvent encore contenir des chapitres à rattacher.
     seriesId: v.optional(v.id("series")),
     chapter: v.optional(v.number()),
+    isPrivate: v.optional(v.literal(true)),
     pages: v.array(v.id("_storage")),
     cover: v.optional(v.id("_storage")),
     pageInfo: v.optional(v.array(v.object({ alt: v.string(), width: v.number(), height: v.number() }))),
     likeCount: v.number(),
     commentCount: v.number(),
   })
-    .index("by_creator", ["creatorId"])
+    .index("by_visibility", ["isPrivate"])
+    .index("by_creator_and_visibility", ["creatorId", "isPrivate"])
     .index("by_slug", ["slug"])
-    .index("by_series_and_chapter", ["seriesId", "chapter"]),
+    .index("by_series_and_visibility_and_chapter", ["seriesId", "isPrivate", "chapter"]),
   publicationLikes: defineTable({
     publicationId: v.id("publications"),
     userId: v.string(),

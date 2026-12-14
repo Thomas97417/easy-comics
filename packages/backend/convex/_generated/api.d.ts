@@ -32,6 +32,7 @@ import type * as comics_importCollection from "../comics/importCollection.js";
 import type * as comics_migrateSeries from "../comics/migrateSeries.js";
 import type * as comics_publishing from "../comics/publishing.js";
 import type * as comics_shared from "../comics/shared.js";
+import type * as comics_visibility from "../comics/visibility.js";
 import type * as env from "../env.js";
 import type * as healthCheck from "../healthCheck.js";
 import type * as http from "../http.js";
@@ -70,6 +71,7 @@ declare const fullApi: ApiFromModules<{
   "comics/migrateSeries": typeof comics_migrateSeries;
   "comics/publishing": typeof comics_publishing;
   "comics/shared": typeof comics_shared;
+  "comics/visibility": typeof comics_visibility;
   env: typeof env;
   healthCheck: typeof healthCheck;
   http: typeof http;

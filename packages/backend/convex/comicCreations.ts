@@ -15,7 +15,7 @@ export const countMine = query({
         .withIndex("by_owner", (q) => q.eq("ownerId", user._id))
         .collect(),
     ]);
-    const published = projects.filter(({ publicationId }) => publicationId !== undefined).length;
+    const published = projects.filter((project) => project.publicationId && !project.publicationIsPrivate).length;
 
     return {
       projects: { all: projects.length, public: published, private: projects.length - published },

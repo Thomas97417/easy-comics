@@ -18,6 +18,7 @@ export const publish = internalMutation({
   handler: async (ctx, args) => {
     const project = await ctx.db.get(args.projectId);
     if (!project || project.ownerId !== args.ownerId) return { error: "Projet introuvable.", status: 404 };
+    if (project.publicationIsPrivate) return { error: "Remettez ce chapitre en ligne depuis Mes créations.", status: 409 };
     if (project.publicationId) return { publicationId: project.publicationId, usedUpload: false };
     if (project.revision !== args.revision) {
       return { error: "Le projet a été modifié. Rouvrez la fenêtre de publication.", status: 409 };

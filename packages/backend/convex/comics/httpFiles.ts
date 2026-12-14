@@ -113,6 +113,7 @@ export const publishComic = httpAction(async (ctx, request) => {
     ownerId: user._id,
   });
   if (!project) return fail("Projet introuvable.", 404);
+  if (project.publicationIsPrivate) return fail("Remettez ce chapitre en ligne depuis Mes créations.", 409);
   if (project.publicationId) return json({ publicationId: project.publicationId });
   if (revision !== project.revision) return fail("Le projet a été modifié. Rouvrez la fenêtre de publication.", 409);
   if (hasOversizedBody(request)) return fail("Les planches dépassent 80 Mio.", 413);

@@ -14,7 +14,7 @@ export const deliver = internalMutation({
   },
   handler: async (ctx, { publicationId, source, cursor }): Promise<void> => {
     const publication = await ctx.db.get(publicationId);
-    if (!publication) return;
+    if (!publication || publication.isPrivate) return;
     const creator = await ctx.db.get(publication.creatorId);
     if (!creator) return;
     const publishedAt = publication._creationTime;
@@ -53,9 +53,14 @@ export const hasUnread = query({
   handler: async (ctx) => {
     const user = await authComponent.safeGetAuthUser(ctx);
     if (!user) return false;
-    return !!(await ctx.db.query("comicNotifications")
-      .withIndex("by_recipient_and_read", (q) => q.eq("recipientId", user._id).eq("read", false))
-      .first());
+    const unread = ctx.db.query("comicNotifications")
+      .withIndex("by_recipient_and_read", (q) => q.eq("recipientId", user._id).eq("read", false));
+    for await (const notification of unread) {
+      if ("agent" in notification) return true;
+      const publication = await ctx.db.get(notification.publicationId);
+      if (publication && !publication.isPrivate) return true;
+    }
+    return false;
   },
 });
 
@@ -74,7 +79,7 @@ export const listMine = query({
         return { kind: "agent" as const, _id, publishedAt, read, ...notification.agent };
       }
       const publication = await ctx.db.get(notification.publicationId);
-      if (!publication) return null;
+      if (!publication || publication.isPrivate) return null;
       const [creator, series] = await Promise.all([
         ctx.db.get(publication.creatorId),
         publication.seriesId ? ctx.db.get(publication.seriesId) : null,

@@ -1,10 +1,12 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { useMutation } from "convex/react";
 import { Files, Globe2, LoaderCircle, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { ComicRequestError, publishSavedComic, type SavedProject } from "@/lib/comic/cloud";
+import { ComicRequestError, comicActionMessage, publishSavedComic, type SavedProject } from "@/lib/comic/cloud";
 import { comicPages } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ComicDialogContent } from "../comic-dialog";
@@ -17,15 +19,33 @@ import { SynopsisField } from "./synopsis-field";
 
 export function PublishDialog({ project, onClose }: { project: SavedProject | null | undefined; onClose: () => void }) {
   const navigate = useNavigate();
+  const setPublished = useMutation(api.comicProjects.setPublished);
   const [series, setSeries] = useState<NewSeries>();
   const [enteredSeriesTitle, setSeriesTitle] = useState<string>();
   const [description, setDescription] = useState("");
   const [preparing, setPreparing] = useState<number>();
+  const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState<string>();
-  const busy = preparing !== undefined;
+  const busy = restoring || preparing !== undefined;
   const publicationId = project?.publicationId;
+  const isPrivate = project?.publicationIsPrivate;
   const seriesTitle = enteredSeriesTitle ?? project?.title ?? "";
   const canPublish = !busy && (!!series || !!seriesTitle.trim());
+
+  async function restorePublication() {
+    if (!project || busy) return;
+    setRestoring(true);
+    setError(undefined);
+    try {
+      await setPublished({ projectId: project._id, published: true });
+      toast.success("Chapitre remis en ligne.");
+      onClose();
+    } catch (failure) {
+      setError(comicActionMessage(failure, "Impossible de remettre ce chapitre en ligne. Réessayez."));
+    } finally {
+      setRestoring(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,11 +67,24 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
       <ComicDialogContent
-        title={publicationId ? "Chapitre en ligne" : "Publier un chapitre"}
+        title={isPrivate ? "Remettre le chapitre en ligne ?" : publicationId ? "Chapitre en ligne" : "Publier un chapitre"}
         className={cn(project && !publicationId && "sm:max-w-[min(46rem,calc(100%-2rem))]")} busy={busy}
       >
         {project === undefined ? <ComicLoading label="Chargement du projet…" /> : !project ? (
           <p role="alert" className="p-6 text-sm text-destructive">Ce projet est introuvable.</p>
+        ) : isPrivate ? (
+          <div className="space-y-5 p-6">
+            <DialogDescription className="text-sm wrap-anywhere">
+              La version déjà publiée de « {project.title} » redeviendra publique et retrouvera sa place dans la série.
+            </DialogDescription>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <DialogFooter className="gap-3 min-[375px]:flex-row min-[375px]:justify-end">
+              <Button type="button" variant="outline" className={creationButton} disabled={busy} onClick={onClose}>Annuler</Button>
+              <Button type="button" className={publishButton} disabled={busy} onClick={() => void restorePublication()}>
+                <Globe2 className="size-4" aria-hidden="true" /> {restoring ? "Remise en ligne…" : "Remettre en ligne"}
+              </Button>
+            </DialogFooter>
+          </div>
         ) : publicationId ? (
           <div className="space-y-5 p-6">
             <DialogDescription className="text-sm wrap-anywhere">{project.title} · {comicPages(project.pageCount)}</DialogDescription>
@@ -78,7 +111,7 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
                 La version enregistrée de vos planches sera visible dans le catalogue public.
               </DialogDescription>
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-              {busy && (
+              {preparing !== undefined && (
                 <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
                   <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin" />
                   {preparing < project.pageCount ? `Préparation des planches (${preparing}/${project.pageCount})…` : "Envoi de la publication…"}

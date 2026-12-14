@@ -1,8 +1,10 @@
 import { paginationOptsValidator } from "convex/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, internalQuery, query, type QueryCtx } from "./_generated/server";
+import { internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
+import { requireComicUser } from "./comics/shared";
+import { setChapterPublished } from "./comics/visibility";
 
 function projectSummary(project: Doc<"comicProjects">) {
   return {
@@ -13,6 +15,7 @@ function projectSummary(project: Doc<"comicProjects">) {
     revision: project.revision,
     updatedAt: project.updatedAt,
     publicationId: project.publicationId,
+    publicationIsPrivate: project.publicationIsPrivate,
     ownerId: project.ownerId,
   };
 }
@@ -40,13 +43,30 @@ export const listMine = query({
     let projects = ctx.db.query("comicProjects")
       .withIndex("by_owner_and_update", (q) => q.eq("ownerId", user._id))
       .order("desc");
-    if (visibility === "public") {
-      projects = projects.filter((q) => q.neq(q.field("publicationId"), undefined));
-    } else if (visibility === "private") {
-      projects = projects.filter((q) => q.eq(q.field("publicationId"), undefined));
+    if (visibility) {
+      projects = projects.filter((q) => {
+        const published = q.and(q.neq(q.field("publicationId"), undefined), q.eq(q.field("publicationIsPrivate"), undefined));
+        return visibility === "public" ? published : q.not(published);
+      });
     }
     const result = await projects.paginate(paginationOpts);
     return { ...result, page: result.page.map(projectSummary) };
+  },
+});
+
+export const setPublished = mutation({
+  args: { projectId: v.id("comicProjects"), published: v.boolean() },
+  handler: async (ctx, { projectId, published }) => {
+    const user = await requireComicUser(ctx);
+    const project = await ctx.db.get(projectId);
+    if (!project || project.ownerId !== user._id) throw new ConvexError("Projet introuvable.");
+    const publication = project.publicationId && await ctx.db.get(project.publicationId);
+    if (!publication) throw new ConvexError("Publiez d’abord ce projet depuis Mes créations.");
+    const isPublished = !publication.isPrivate;
+    if (isPublished === published) return;
+
+    await setChapterPublished(ctx, publication, published);
+    await ctx.db.patch(projectId, { publicationIsPrivate: published ? undefined : true });
   },
 });
 

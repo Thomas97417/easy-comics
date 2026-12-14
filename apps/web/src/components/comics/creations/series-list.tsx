@@ -41,7 +41,7 @@ export function MySeries({ count }: { count?: number }) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <h3 title={series.title} className="text-base leading-tight font-bold tracking-tight wrap-anywhere">
-                    {series.chapterCount ? (
+                    {series.publishedChapterCount ? (
                       <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="flex items-center gap-2 after:absolute after:inset-0">
                         <span className="line-clamp-2 min-w-0 flex-1">{series.title}</span><ChevronRight className="size-5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
                       </Link>

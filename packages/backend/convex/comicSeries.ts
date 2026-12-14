@@ -4,6 +4,7 @@ import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
 import { mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
 import { comicText, creatorRelationship, publicationCard, requireComicUser, seriesCard, seriesLike } from "./comics/shared";
+import { publicChapterCount, publicSeriesChapters } from "./comics/visibility";
 
 export const create = mutation({
   args: { title: v.string(), description: v.string() },
@@ -34,9 +35,10 @@ export const listMine = query({
       .paginate(paginationOpts);
     return {
       ...result,
-      page: await Promise.all(result.page.map(async ({ _id, title, description, chapterCount, cover }) => ({
-        _id, title, description, chapterCount,
-        cover: cover ? await ctx.storage.getUrl(cover) : null,
+      page: await Promise.all(result.page.map(async (entry) => ({
+        _id: entry._id, title: entry.title, description: entry.description, chapterCount: entry.chapterCount,
+        publishedChapterCount: publicChapterCount(entry),
+        cover: entry.cover ? await ctx.storage.getUrl(entry.cover) : null,
       }))),
     };
   },
@@ -71,7 +73,7 @@ export const get = query({
     const entry = id
       ? await ctx.db.get(id)
       : await ctx.db.query("series").withIndex("by_slug", (q) => q.eq("slug", seriesId)).unique();
-    if (!entry || !entry.creatorId) return null;
+    if (!entry?.creatorId || !publicChapterCount(entry)) return null;
     const viewer = await authComponent.safeGetAuthUser(ctx);
     const [card, like, follow] = await Promise.all([
       seriesCard(ctx, entry),
@@ -88,9 +90,7 @@ export const get = query({
 export const chapters = query({
   args: { seriesId: v.id("series"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { seriesId, paginationOpts }) => {
-    const result = await ctx.db.query("publications")
-      .withIndex("by_series_and_chapter", (q) => q.eq("seriesId", seriesId))
-      .paginate(paginationOpts);
+    const result = await publicSeriesChapters(ctx, seriesId).paginate(paginationOpts);
     return { ...result, page: await Promise.all(result.page.map((entry) => publicationCard(ctx, entry))) };
   },
 });
