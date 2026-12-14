@@ -1,5 +1,5 @@
 import { Copy, Ellipsis, Eye, EyeOff, Trash2 } from "lucide-react";
-import type { MouseEvent } from "react";
+import { memo } from "react";
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -7,7 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import type { Layer, LayerGroup } from "@/lib/comic/model";
+import type { Layer } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import type { LayerChange } from "./agent/proposal-layers";
 import { LayerLabel } from "./layer-label";
@@ -15,34 +15,41 @@ import { LayerThumbnail } from "./layer-thumbnail";
 import { SortableRow } from "./sortable-list";
 import { IconButton, MoveMenuItems, StudioMenu } from "./studio-controls";
 
-export function LayerRow({
+export const LayerRow = memo(function LayerRow({
   item,
-  editor,
+  selected,
+  updateLayer,
+  duplicateLayer,
+  moveLayer,
+  removeLayer,
   index,
   count,
-  ancestors,
+  listSize,
+  inheritedLock,
   indent,
   readOnly,
   change,
   onSelect,
 }: {
   item: Layer;
-  editor: ComicEditor;
+  selected: boolean;
   index: number;
   count: number;
-  ancestors: LayerGroup[];
+  listSize: number;
+  inheritedLock: boolean;
   indent: number;
   readOnly: boolean;
   change?: LayerChange;
-  onSelect: (event: MouseEvent<HTMLButtonElement>) => void;
-}) {
-  const current = !readOnly && editor.selectedEntryIds.has(item.id);
-  const locked = readOnly || item.locked || ancestors.some((group) => group.locked);
+  onSelect: (id: string, toggle: boolean) => void;
+} & Pick<ComicEditor, "updateLayer" | "duplicateLayer" | "moveLayer" | "removeLayer">) {
+  const current = !readOnly && selected;
+  const locked = readOnly || item.locked || inheritedLock;
   const EyeIcon = item.hidden ? EyeOff : Eye;
   return (
     <SortableRow
       id={item.id}
       name={item.name}
+      listSize={listSize}
       disabled={locked}
       indent={indent}
       className={cn(
@@ -55,7 +62,7 @@ export function LayerRow({
         type="button"
         aria-pressed={current}
         disabled={readOnly}
-        onClick={onSelect}
+        onClick={(event) => onSelect(item.id, event.shiftKey)}
         className={cn(
           "flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg pl-1 text-left text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none",
           current && "text-primary",
@@ -70,7 +77,7 @@ export function LayerRow({
         className="size-6 [&_svg:not([class*='size-'])]:size-3.5"
         disabled={locked}
         data-no-drag
-        onClick={() => editor.updateLayer(item.id, { hidden: !item.hidden })}
+        onClick={() => updateLayer(item.id, { hidden: !item.hidden })}
       >
         <EyeIcon />
       </IconButton>
@@ -83,7 +90,7 @@ export function LayerRow({
           }
         />
         <StudioMenu align="end">
-          <DropdownMenuItem disabled={locked} onClick={() => editor.duplicateLayer(item.id)}>
+          <DropdownMenuItem disabled={locked} onClick={() => duplicateLayer(item.id)}>
             <Copy /> Dupliquer le calque
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -91,13 +98,13 @@ export function LayerRow({
             index={index}
             count={count}
             disabled={locked}
-            onMove={(step) => editor.moveLayer(item.id, step === -1 ? 1 : -1)}
+            onMove={(step) => moveLayer(item.id, step === -1 ? 1 : -1)}
           />
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
             disabled={locked}
-            onClick={() => editor.removeLayer(item.id)}
+            onClick={() => removeLayer(item.id)}
           >
             <Trash2 /> Supprimer le calque
           </DropdownMenuItem>
@@ -105,4 +112,4 @@ export function LayerRow({
       </DropdownMenu>
     </SortableRow>
   );
-}
+});

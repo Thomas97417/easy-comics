@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent, RefObject } from "react";
 import { dragBubbleTail } from "@/lib/comic/bubbles/tail-edit";
 import type { BubbleTailControl } from "@/lib/comic/bubbles/tail-edit";
@@ -66,7 +66,7 @@ export function useCanvasGesture(
     setDraft(null);
   }, [selection, scale, adjustingImage]);
 
-  function start(event: PointerEvent, layer: Layer, action: GestureAction, layers = [layer]) {
+  const start = useCallback((event: PointerEvent, layer: Layer, action: GestureAction, layers = [layer]) => {
     const paper = artboard.current;
     if (
       !paper ||
@@ -91,7 +91,7 @@ export function useCanvasGesture(
       },
     };
     event.currentTarget.setPointerCapture(event.pointerId);
-  }
+  }, [artboard, scale]);
 
   function move(event: PointerEvent) {
     const gesture = active.current;

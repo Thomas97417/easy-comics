@@ -142,7 +142,8 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
           agent={agent}
           showProperties={() => setAgent(false)}
           editor={editor}
-          page={textDraft.canvasPage}
+          page={preview.page}
+          textDraft={textDraft.field}
           readOnly={readOnly}
           review={preview.review}
           showReview={preview.showReview}
