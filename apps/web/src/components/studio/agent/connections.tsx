@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Info } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { AgentProvider, DirectProvider, ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { ProviderKeyForm } from "@/components/provider-key-form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { IconButton } from "../studio-controls";
-import { directProviders, ProviderRowContent, providerRowClass } from "./provider-row";
+import { directProviders, ProviderPanelContent, providerPanelAction } from "./provider-panel";
 import type { OpenConnections } from "./types";
 
 export function AgentConnections({ connections, provider, close }: {
@@ -39,43 +39,42 @@ export function AgentConnections({ connections, provider, close }: {
           Connexions IA
         </h2>
       </header>
-      <div className="studio-scroll-area min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">
-        <p className="flex items-start gap-2 text-xs leading-5 text-pretty text-muted-foreground">
-          <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-          <span>Gemini et OpenAI facturent les appels sur le compte associé à votre clé API.</span>
-        </p>
-        <ul className="divide-y rounded-lg border bg-card">
+      <div className="studio-scroll-area min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
+        <ul className="grid gap-2.5 pe-0.5">
           {directProviders.map((name) => {
             const formId = `${titleId}-${name}`;
             const open = expanded === name;
             return (
-              <li key={name}>
+              <li key={name} className="agent-provider-frame" data-provider={name}>
                 <Button
                   type="button"
                   variant="ghost"
-                  className={providerRowClass}
+                  className={providerPanelAction}
                   aria-expanded={open}
                   aria-controls={formId}
                   onClick={() => setExpanded(open ? undefined : name)}
                 >
-                  <ProviderRowContent provider={name} detail={connections[name] ? "Clé enregistrée" : "À connecter"} />
+                  <ProviderPanelContent provider={name} detail={connections[name] ? "Clé enregistrée" : "À connecter"} />
                 </Button>
-                <div id={formId} hidden={!open} className="border-t p-3">
+                <div id={formId} hidden={!open} className="border-t border-[var(--panel-ink)] bg-card p-3">
                   <ProviderKeyForm provider={name} connected={connections[name]} compact />
                 </div>
               </li>
             );
           })}
-          <li>
+          <li className="agent-provider-frame" data-provider="openrouter">
             <Link
               to="/settings"
               search={{ section: "security" }}
-              className={buttonVariants({ variant: "ghost", className: providerRowClass })}
+              className={buttonVariants({ variant: "ghost", className: providerPanelAction })}
             >
-              <ProviderRowContent provider="openrouter" detail="Gérer dans les paramètres" />
+              <ProviderPanelContent provider="openrouter" detail="Gérer dans les paramètres" />
             </Link>
           </li>
         </ul>
+        <p className="text-xs leading-5 text-pretty text-muted-foreground">
+          Gemini et OpenAI facturent les appels sur le compte associé à votre clé API.
+        </p>
       </div>
     </section>
   );

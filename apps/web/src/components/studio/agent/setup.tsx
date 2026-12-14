@@ -1,10 +1,11 @@
+import { useId } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
 import { OpenRouterConnect } from "@/components/openrouter-connect";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { directProviders, ProviderRowContent, providerRowClass } from "./provider-row";
+import { directProviders, ProviderPanelContent, providerPanelAction } from "./provider-panel";
 import type { OpenConnections } from "./types";
 
 export function AgentSetup({ mode, provider = "openrouter", canChooseModel = false, openConnections }: {
@@ -14,6 +15,7 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
   openConnections?: OpenConnections;
 }) {
   const returnTo = useLocation({ select: (location) => location.href });
+  const keysTitle = useId();
   const signIn = mode === "sign-in";
   const reconnect = mode === "reconnect";
   const openrouter = provider === "openrouter";
@@ -25,14 +27,12 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
       <h2 className={cn("comic-type section-title", reconnect ? "text-base" : "text-[1.35rem]")}>
         {signIn ? "Compte Trame" : reconnect ? `${providerNames[provider]} à connecter` : "Connecter un fournisseur IA"}
       </h2>
-      {!reconnect && (
+      {signIn && (
         <p className="mt-2.5 text-[13px] leading-5 text-pretty text-muted-foreground">
-          {signIn
-            ? "Connectez-vous à Trame pour utiliser l’agent dans l’atelier."
-            : "Chaque fournisseur facture les appels sur votre compte."}
+          Connectez-vous à Trame pour utiliser l’agent dans l’atelier.
         </p>
       )}
-      <div className={cn("grid gap-2", reconnect ? "mt-2" : "mt-4")}>
+      <div className={cn("grid gap-3 pe-0.5", reconnect ? "mt-2" : "mt-4")}>
         {signIn ? (
           <Link
             to="/sign-in"
@@ -47,27 +47,48 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
           </Link>
         ) : openrouter ? (
           <OpenRouterConnect
-            className={cn("w-full flex-row-reverse justify-between px-3", reconnect && "h-8")}
+            className={cn(
+              "agent-provider-print print-panel comic-type w-full flex-row-reverse justify-between rounded-[2px] px-3 text-base",
+              reconnect ? "h-9 border-foreground/70" : "h-11",
+            )}
             variant={reconnect ? "outline" : "brand"}
           />
         ) : null}
         {!signIn && openConnections && (
-          <ul className="divide-y rounded-lg border bg-card">
-            {providers.map((name) => (
-              <li key={name}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className={providerRowClass}
-                  onClick={() => openConnections(name)}
-                >
-                  <ProviderRowContent provider={name} detail={openrouter ? undefined : "Configurer la clé API"} />
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <div className="grid gap-2">
+            {openrouter && (
+              <h3 id={keysTitle} className="w-fit -rotate-1 border border-foreground/70 bg-card px-1.5 py-0.5 font-mono text-[10px] leading-4 font-bold tracking-wide uppercase">
+                Clé API personnelle
+              </h3>
+            )}
+            <ul
+              aria-labelledby={openrouter ? keysTitle : undefined}
+              className={cn("grid gap-2.5", openrouter && "grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))]")}
+            >
+              {providers.map((name) => (
+                <li key={name} className="agent-provider-frame" data-provider={name}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className={cn(
+                      providerPanelAction,
+                      openrouter && "min-h-17 flex-col items-start gap-1 px-2.5 [&>svg]:self-end",
+                    )}
+                    onClick={() => openConnections(name)}
+                  >
+                    <ProviderPanelContent provider={name} detail={openrouter ? undefined : "Configurer la clé API"} />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
+      {mode === "connect" && (
+        <p className="mt-4 text-xs leading-5 text-pretty text-muted-foreground">
+          Les appels sont facturés sur votre compte chez le fournisseur choisi.
+        </p>
+      )}
       {canChooseModel && (
         <p className="mt-2 text-xs text-muted-foreground">
           Vous pouvez aussi choisir un fournisseur connecté dans Modèles et réglages.

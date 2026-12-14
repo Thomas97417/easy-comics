@@ -1,0 +1,32 @@
+.agent-provider-frame {
+  --panel-pigment: #ffd782;
+  --panel-paper: color-mix(in srgb, var(--panel-pigment) 26%, var(--card));
+  --panel-ink: color-mix(in srgb, var(--foreground) 88%, var(--card));
+  border: 1px solid var(--panel-ink);
+  border-radius: 2px;
+  background-color: var(--panel-paper);
+  box-shadow: 2px 2px var(--panel-ink);
+}
+
+.agent-provider-frame[data-provider="openai"] {
+  --panel-pigment: #ff8866;
+}
+
+.agent-provider-frame[data-provider="openrouter"] {
+  --panel-pigment: var(--muted);
+}
+
+.dark .agent-provider-frame {
+  --panel-paper: color-mix(in srgb, var(--panel-pigment) 13%, var(--card));
+  --panel-ink: color-mix(in srgb, var(--foreground) 64%, var(--card));
+}
+
+.agent-provider-print.print-panel::before {
+  inset: 0 0 auto auto;
+  width: min(80%, 10rem);
+  height: 100%;
+  background-size: 7px 7px;
+  background-position: 0 0, 3.5px 3.5px;
+  mask-image: radial-gradient(ellipse at top right, #000, transparent 77%);
+  opacity: 0.3;
+}
