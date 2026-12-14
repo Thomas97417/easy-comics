@@ -2,7 +2,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { usePaginatedQuery } from "convex/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { PublicationCard, SeriesCard, seriesGrid } from "../comic-cards";
+import { RecentChapterCard, SeriesCard, seriesGrid } from "../comic-cards";
 import { ComicLoadMore } from "../comic-layout";
 import { LayoutToggle, type CollectionLayout } from "../layout-toggle";
 import { publicationPortraitFrame } from "../publication-portrait";
@@ -52,7 +52,7 @@ export function DiscoverCatalog({ series, layout, onLayoutChange }: {
             )) : entries.map((item) => (
               "chapterCount" in item
                 ? <SeriesCard key={item._id} series={item} layout={layout} variant="discover" />
-                : <PublicationCard key={item._id} publication={item} layout={layout} variant="discover" />
+                : <RecentChapterCard key={item._id} chapter={item} layout={layout} variant="discover" />
             ))}
           </div>
           <ComicLoadMore status={status} onMore={() => loadMore(pageSize)} />

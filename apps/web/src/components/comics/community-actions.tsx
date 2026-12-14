@@ -18,9 +18,10 @@ type Props = {
   icon: LucideIcon;
   onClick: () => Promise<unknown>;
   count?: number;
+  className?: string;
 };
 
-function CommunityAction({ label, active, icon: Icon, onClick, count }: Props) {
+function CommunityAction({ label, active, icon: Icon, onClick, count, className }: Props) {
   const [pending, setPending] = useState(false);
   const { isAuthenticated, isLoading } = useConvexAuth();
   const returnTo = useLocation({ select: (location) => location.href });
@@ -32,7 +33,7 @@ function CommunityAction({ label, active, icon: Icon, onClick, count }: Props) {
   );
   if (!isLoading && !isAuthenticated) {
     return (
-      <Link to="/sign-in" search={{ retour: returnTo }} className={cn(buttonVariants({ variant: "outline" }), actionStyle)} title="Connectez-vous pour interagir">
+      <Link to="/sign-in" search={{ retour: returnTo }} className={cn(buttonVariants({ variant: "outline" }), actionStyle, className)} title="Connectez-vous pour interagir">
         {text}
       </Link>
     );
@@ -40,7 +41,7 @@ function CommunityAction({ label, active, icon: Icon, onClick, count }: Props) {
   return (
     <Button
       type="button" aria-pressed={active} disabled={pending || isLoading} variant={active ? "default" : "outline"}
-      className={actionStyle}
+      className={cn(actionStyle, className)}
       onClick={async () => {
         setPending(true);
         try {
@@ -62,12 +63,17 @@ export function PublicationLike({ publicationId, liked, count }: { publicationId
   return <CommunityAction label="J’aime" active={liked} icon={Heart} count={count} onClick={() => like({ publicationId, liked: !liked })} />;
 }
 
-export function SeriesLike({ seriesId, liked, count }: { seriesId: Id<"series">; liked: boolean; count: number }) {
+export function SeriesLike({ seriesId, liked, count, className }: {
+  seriesId: Id<"series">;
+  liked: boolean;
+  count: number;
+  className?: string;
+}) {
   const like = useMutation(api.comicInteractions.likeSeries);
   return (
     <CommunityAction
       label={liked ? "Série suivie" : "Aimer et suivre"} active={liked} icon={Heart}
-      count={count} onClick={() => like({ seriesId, liked: !liked })}
+      count={count} onClick={() => like({ seriesId, liked: !liked })} className={className}
     />
   );
 }

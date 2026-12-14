@@ -4,10 +4,11 @@ import type { FunctionReturnType } from "convex/server";
 import { ArrowUpRight, BookOpen, Heart, Layers3, MessageCircle } from "lucide-react";
 import { comicChapters, comicPages } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
+import { ChapterNumberLink, ChapterSeriesLink } from "./chapter-links";
 import type { CollectionLayout } from "./layout-toggle";
 import { PublicationPortrait } from "./publication-portrait";
 
-type PublicationCardData = FunctionReturnType<typeof api.comicPublications.list>["page"][number];
+export type PublicationCardData = FunctionReturnType<typeof api.comicPublications.list>["page"][number];
 type SeriesCardData = FunctionReturnType<typeof api.comicSeries.list>["page"][number];
 export type ComicCardData = PublicationCardData | SeriesCardData;
 
@@ -18,7 +19,7 @@ export const seriesGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-8 sm:grid-
 const cardStyle = "group block min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4";
 const discoverCardStyle = "h-full overflow-hidden rounded-xl border bg-card hover:border-primary/45 motion-safe:transition-colors";
 
-function CardContent({ item, layout = "grid", variant }: CardOptions & { item: ComicCardData }) {
+function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptions & { item: ComicCardData; linkToSeries?: boolean }) {
   const { cover, title, creator, likeCount, description } = item;
   const isSeries = "chapterCount" in item;
   const length = isSeries ? comicChapters(item.chapterCount) : comicPages(item.pageCount);
@@ -53,7 +54,12 @@ function CardContent({ item, layout = "grid", variant }: CardOptions & { item: C
         )}
       </div>
       <div className={cn("min-w-0 flex-1 space-y-1.5", discover && !list && "flex flex-col gap-1.5 space-y-0 p-2.5 sm:p-4")}>
-        {context && <p className="line-clamp-1 text-xs font-semibold wrap-anywhere text-primary">{context}</p>}
+        {linkToSeries && !isSeries ? (
+          <p className="flex items-baseline gap-1 text-xs font-semibold text-primary">
+            <ChapterNumberLink chapter={item} className="relative z-20 shrink-0" />
+            {series && series.title !== title && <span className="truncate">· {series.title}</span>}
+          </p>
+        ) : context && <p className="line-clamp-1 text-xs font-semibold wrap-anywhere text-primary">{context}</p>}
         <h3 className="line-clamp-2 text-base leading-tight font-bold tracking-tight wrap-anywhere group-hover:text-primary sm:text-lg">{title}</h3>
         {discover && creator && <p className="truncate text-xs leading-5 text-muted-foreground sm:text-[13px]">Par {creator.name}</p>}
         {(list || discover) && description?.trim() && (
@@ -88,24 +94,26 @@ function CardContent({ item, layout = "grid", variant }: CardOptions & { item: C
 }
 
 export function PublicationCard({ publication, ...options }: CardOptions & { publication: PublicationCardData }) {
-  const portrait = options.variant === "discover" && options.layout !== "list";
-  const { series, title } = publication;
-  const chapterLabel = `Chapitre ${series?.chapter ?? 1}`;
-
   return (
     <Link
       to="/publications/$publicationId"
       params={{ publicationId: publication._id }}
-      className={cn(cardStyle, portrait ? "rounded-xl" : options.variant === "discover" && discoverCardStyle)}
+      className={cn(cardStyle, options.variant === "discover" && discoverCardStyle)}
     >
-      {portrait ? (
-        <PublicationPortrait
-          cover={publication.cover}
-          title={title}
-          detail={series && series.title !== title ? `${chapterLabel} · ${series.title}` : chapterLabel}
-        />
-      ) : <CardContent item={publication} {...options} />}
+      <CardContent item={publication} {...options} />
     </Link>
+  );
+}
+
+export function RecentChapterCard({ chapter, ...options }: CardOptions & { chapter: PublicationCardData }) {
+  const discover = options.variant === "discover";
+  if (discover && options.layout !== "list") return <PublicationPortrait chapter={chapter} />;
+
+  return (
+    <div className={cn("group relative isolate min-w-0", discover && discoverCardStyle)}>
+      <ChapterSeriesLink chapter={chapter} className="absolute inset-0 z-10 rounded-xl focus-visible:-outline-offset-2" />
+      <CardContent item={chapter} {...options} linkToSeries />
+    </div>
   );
 }
 

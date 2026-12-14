@@ -4,7 +4,7 @@ import { usePrefetchQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { Suspense } from "react";
-import { comicGrid, PublicationCard, SeriesCard, seriesGrid } from "@/components/comics/comic-cards";
+import { comicGrid, RecentChapterCard, SeriesCard, seriesGrid } from "@/components/comics/comic-cards";
 import { comicWidth } from "@/components/comics/comic-layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -72,7 +72,7 @@ function CatalogPicks() {
         <section aria-labelledby="chapters-title">
           <PicksTitle />
           <div className={cn(comicGrid, "md:grid-cols-4")}>
-            {chapters.map((item) => <PublicationCard key={item._id} publication={item} />)}
+            {chapters.map((item) => <RecentChapterCard key={item._id} chapter={item} />)}
           </div>
         </section>
       )}
