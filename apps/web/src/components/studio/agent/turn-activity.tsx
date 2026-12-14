@@ -117,20 +117,22 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
           {imageCount ? "Reprendre la génération" : "Réessayer"}
         </Button>
       )}
-      {failed && (!connected || provider !== "openrouter") && (
-        <ConnectProvider provider={provider} openConnections={openConnections}>
-          Gérer les connexions IA
-        </ConnectProvider>
-      )}
-      <Button
-        className="-ml-2 cursor-pointer rounded-md px-2 text-muted-foreground"
-        variant="ghost"
-        size="sm"
-        disabled={busy || proposal.loading}
-        onClick={() => run(() => finish({ id: turn._id, applied: false }))}
-      >
-        {working ? "Arrêter après cet appel" : "Écarter la proposition"}
-      </Button>
+      <div className="flex flex-col items-start gap-1.5">
+        {failed && (!connected || provider !== "openrouter") && (
+          <ConnectProvider provider={provider} openConnections={openConnections}>
+            Gérer les connexions IA
+          </ConnectProvider>
+        )}
+        <Button
+          className="h-auto min-h-7 cursor-pointer rounded-md px-0 text-left whitespace-normal text-muted-foreground"
+          variant="ghost"
+          size="sm"
+          disabled={busy || proposal.loading}
+          onClick={() => run(() => finish({ id: turn._id, applied: false }))}
+        >
+          {working ? "Arrêter après cet appel" : "Écarter la proposition"}
+        </Button>
+      </div>
     </div>
   );
 }
