@@ -2,16 +2,15 @@ import { Link } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
 import { ArrowRight, Globe, LockKeyhole, PencilLine } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { DialogDescription } from "@/components/ui/dialog";
 import { comicActionMessage, type SavedProject } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
-import { creationButton } from "./creation-ui";
+import { ComicDialogContent } from "../comic-dialog";
+import { ChapterDialogActions, ChapterDialogLayout, chapterDialogSubmit, chapterDialogWidth } from "./chapter-dialog-layout";
 
 const actionStyle = "pointer-events-auto rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 const darkAction = "border-white/25 bg-neutral-900 text-white hover:border-white/55 hover:bg-neutral-800";
@@ -48,6 +47,7 @@ function VisibilityBadge({ published = false }: { published?: boolean }) {
 
 function MakeProjectPrivate({ project }: { project: SavedProject }) {
   const setPublished = useMutation(api.comicProjects.setPublished);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -72,20 +72,21 @@ function MakeProjectPrivate({ project }: { project: SavedProject }) {
       >
         <VisibilityBadge published />
       </AlertDialogTrigger>
-      <AlertDialogContent className="w-[calc(100%-2rem)]">
-        <AlertDialogHeader>
-          <AlertDialogTitle>Rendre ce chapitre privé ?</AlertDialogTitle>
-          <AlertDialogDescription>
-            « {project.title} » sera retiré du catalogue et son lien de lecture sera désactivé. Vous pourrez le remettre en ligne depuis Mes créations.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel className={creationButton} disabled={pending}>Annuler</AlertDialogCancel>
-          <AlertDialogAction type="button" className={creationButton} disabled={pending} onClick={() => void makePrivate()}>
-            {pending ? "Changement…" : "Rendre privé"}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
+      <ComicDialogContent title="Rendre ce chapitre privé ?" className={chapterDialogWidth} busy={pending} initialFocus={cancelRef}>
+        <ChapterDialogLayout project={project} busy={pending}>
+          <div className="flex flex-1 items-center">
+            <DialogDescription className="flex gap-2 text-sm leading-6">
+              <LockKeyhole className="mt-1 size-4 shrink-0" aria-hidden="true" />
+              <span>« {project.title} » sera retiré du catalogue et son lien de lecture sera désactivé. Vous pourrez le remettre en ligne depuis Mes créations.</span>
+            </DialogDescription>
+          </div>
+          <ChapterDialogActions busy={pending} cancelRef={cancelRef}>
+            <AlertDialogAction type="button" className={chapterDialogSubmit} disabled={pending} onClick={() => void makePrivate()}>
+              <LockKeyhole className="size-4" aria-hidden="true" /> {pending ? "Changement…" : "Rendre privé"}
+            </AlertDialogAction>
+          </ChapterDialogActions>
+        </ChapterDialogLayout>
+      </ComicDialogContent>
     </AlertDialog>
   );
 }
