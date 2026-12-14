@@ -28,7 +28,12 @@ export function AuthEmailForm({ action }: { action: keyof typeof emailActions })
     defaultValues: { email: "" },
     onSubmit: async ({ value }) => {
       try {
-        await request(value.email);
+        const { error } = await request(value.email);
+        if (error?.status === 429) {
+          toast.error(error.message || "Trop de demandes. Réessayez dans quelques instants.");
+          return;
+        }
+        if (error) throw error;
         setSubmitted(true);
       } catch {
         toast.error("L’envoi a échoué. Réessayez.");

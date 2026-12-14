@@ -15,7 +15,7 @@ export function LayerThumbnail({ layer, className }: { layer: Layer; className?:
       aria-hidden="true"
     >
       {url ? (
-        <img alt="" src={url} draggable={false} className="size-full object-cover" />
+        <img alt="" src={url} loading="lazy" decoding="async" draggable={false} className="size-full object-cover" />
       ) : (
         <Icon className="size-3.5" />
       )}

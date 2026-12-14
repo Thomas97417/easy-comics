@@ -141,6 +141,17 @@ Le serveur chiffre les clés avec AES-256-GCM et une clé dérivée par compte e
 
 Les tests de l’agent se lancent avec `bun test` à la racine. Ils simulent les trois fournisseurs sans utiliser de crédits.
 
+## Limitation des requêtes
+
+Les seuils du composant [Rate Limiter de Convex](https://www.convex.dev/components/rate-limiter) se règlent dans [`rateLimits.ts`](packages/backend/convex/rateLimits.ts). Chaque opération dispose d’une réserve qui se recharge en continu. Par exemple, `perMinute(6, 3)` autorise trois commentaires de suite, puis rend un envoi possible toutes les dix secondes.
+
+- Les quotas s’appliquent par compte, tous projets confondus. Les mentions « J’aime » et les abonnements partagent un quota. L’envoi, la validation et la reprise d’une demande IA en partagent un autre. Les illustrations d’une génération en cours ne consomment pas de demande supplémentaire.
+- La connexion par email, l’inscription, la vérification et la réinitialisation ont chacune un quota par adresse. Le compteur utilise une signature de l’adresse normalisée avec `BETTER_AUTH_SECRET`, même si aucun compte ne correspond.
+- Les fichiers ont des quotas séparés par opération. Les envois sont décomptés avant lecture du contenu, y compris si le fichier se révèle illisible. La génération d’URL d’envoi R2 et la synchronisation des métadonnées exigent une session.
+- Le compteur de vues a un plafond par chapitre, après déduplication sur 24 heures. Les vues excédentaires sont ignorées et la lecture reste accessible.
+
+En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `retryAfter` en millisecondes. Les routes HTTP concernées renvoient le statut `429` et l’en-tête `Retry-After` en secondes. Les tests s’exécutent avec `bun test packages/backend` sans déploiement distant.
+
 ## Rattacher les anciennes BD aux séries
 
 Après la mise à jour des fonctions Convex sur un déploiement qui contient des BD indépendantes, lancer cette commande depuis `packages/backend`.

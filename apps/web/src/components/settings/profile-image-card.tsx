@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { ImagePlus, LoaderCircle, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { comicActionMessage } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
 import { settingsAction } from "./settings-card";
 
@@ -52,9 +53,9 @@ export default function ProfileImageCard({ image }: { image: string | undefined 
       const { error } = await authClient.updateUser({ image: key });
       if (error) throw new Error(error.message);
       toast.success("Photo de profil mise à jour.");
-    } catch {
+    } catch (error) {
       setPreview(undefined);
-      toast.error("La photo n’a pas pu être enregistrée. Réessayez.");
+      toast.error(comicActionMessage(error, "La photo n’a pas pu être enregistrée. Réessayez."));
     } finally {
       uploadInProgress.current = false;
       setIsUploading(false);

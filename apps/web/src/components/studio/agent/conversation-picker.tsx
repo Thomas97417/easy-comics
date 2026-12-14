@@ -4,6 +4,7 @@ import { LoaderCircle, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Button } from "@/components/ui/button";
+import { comicActionMessage } from "@/lib/comic/cloud";
 import { IconButton } from "../studio-controls";
 import type { ConversationKey, ConversationSummary } from "./types";
 
@@ -51,8 +52,8 @@ export function ConversationPicker({
       const conversationKey = crypto.randomUUID();
       await create({ draftKey, conversationKey });
       select(conversationKey);
-    } catch {
-      toast.error("Impossible de créer la conversation.");
+    } catch (error) {
+      toast.error(comicActionMessage(error, "Impossible de créer la conversation."));
     } finally {
       setCreating(false);
     }

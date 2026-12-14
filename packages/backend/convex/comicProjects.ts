@@ -5,6 +5,7 @@ import { internalMutation, internalQuery, mutation, query, type QueryCtx } from 
 import { authComponent } from "./auth";
 import { requireComicUser } from "./comics/shared";
 import { setChapterPublished } from "./comics/visibility";
+import { rateLimiter } from "./rateLimits";
 
 function projectSummary(project: Doc<"comicProjects">) {
   return {
@@ -65,6 +66,7 @@ export const setPublished = mutation({
     const isPublished = !publication.isPrivate;
     if (isPublished === published) return;
 
+    await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
     await setChapterPublished(ctx, publication, published);
     await ctx.db.patch(projectId, { publicationIsPrivate: published ? undefined : true });
   },

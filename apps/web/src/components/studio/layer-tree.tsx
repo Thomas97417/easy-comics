@@ -1,8 +1,10 @@
 import { DndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { SortingStrategy } from "@dnd-kit/sortable";
-import type { MouseEvent } from "react";
+import { useCallback, useMemo } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { useEventCallback } from "@/hooks/use-event-callback";
+import { indexLayers } from "@/lib/comic/layer-index";
 import type { LayerEntry } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import type { LayerChange } from "./agent/proposal-layers";
@@ -28,58 +30,89 @@ function LayerListEnd({ enabled }: { enabled: boolean }) {
 
 export function LayerTree({ editor, layers, changes, readOnly, layerPanel, onSelectionChange }: Props) {
   const { collapsed, toggleGroup } = layerPanel;
-  const { list, rows, previewIndex, dragging, destination, dragProps } = useLayerTreeDrag(
-    layers,
+  const tree = useMemo(
+    () => layers === editor.layerIndex.entries ? editor.layerIndex : indexLayers(layers),
+    [layers, editor.layerIndex],
+  );
+  const { viewport, rows, previewIndex, dragging, destination, dragProps } = useLayerTreeDrag(
+    tree,
     layerPanel,
     readOnly ? undefined : editor.dropLayer,
   );
 
-  function select(id: string, event: MouseEvent<HTMLButtonElement>) {
-    editor.selectEntry(id, event.shiftKey);
-    onSelectionChange(event.shiftKey);
-  }
-
-  const strategy: SortingStrategy = (args) =>
-    previewIndex === undefined
-      ? null
-      : verticalListSortingStrategy({ ...args, overIndex: previewIndex });
+  const select = useEventCallback((id: string, toggle: boolean) => {
+    editor.selectEntry(id, toggle);
+    onSelectionChange(toggle);
+  });
+  const moveLayer = useEventCallback(editor.moveLayer);
+  const layerActions = {
+    updateLayer: useEventCallback(editor.updateLayer),
+    duplicateLayer: useEventCallback(editor.duplicateLayer),
+    removeLayer: useEventCallback(editor.removeLayer),
+  };
+  const groupActions = {
+    onToggle: useEventCallback(toggleGroup),
+    moveLayerOut: useEventCallback(editor.moveLayerOut),
+    ungroup: useEventCallback(editor.ungroup),
+  };
+  const items = useMemo(() => [...rows.map(({ entry }) => entry.id), layerListEndId], [rows]);
+  const strategy = useCallback<SortingStrategy>(
+    (args) => previewIndex === undefined ? null : verticalListSortingStrategy({ ...args, overIndex: previewIndex }),
+    [previewIndex],
+  );
 
   return (
     <DndContext {...dragProps}>
       <SortableContext
-        items={[...rows.map(({ entry }) => entry.id), layerListEndId]}
+        items={items}
         strategy={strategy}
         disabled={readOnly || rows.length < 2}
       >
         <ul
-          ref={list}
+          ref={viewport.list}
+          onScroll={(event) => viewport.setScrollTop(event.currentTarget.scrollTop)}
+          onFocusCapture={(event) => viewport.setFocusId(event.target.closest("li")?.dataset.sortableId ?? null)}
+          onBlurCapture={() => viewport.setFocusId(null)}
           aria-labelledby="layers-title"
           tabIndex={0}
-          className="studio-scroll-area flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&>li]:shrink-0"
+          className="studio-scroll-area flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-2 [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&>li]:shrink-0"
         >
-          {rows.map(({ entry, ancestors, index, count }) => {
+          {viewport.items.map((row, slot) => {
+            if (typeof row === "number") {
+              return <li key={`spacer-${slot}`} aria-hidden="true" style={{ height: `${row}rem` }} />;
+            }
+            const { entry, ancestors, index, count } = row;
             const change = changes.get(entry.id);
             const props = {
-              editor,
               index,
               count,
-              ancestors,
+              listSize: rows.length,
+              selected: editor.selectedEntryIds.has(entry.id),
               readOnly: readOnly || change === "new" || editor.protectedLayerIds.has(entry.id),
               change,
               indent: layerIndent(ancestors.length),
-              onSelect: (event: MouseEvent<HTMLButtonElement>) => select(entry.id, event),
+              onSelect: select,
+              moveLayer,
             };
             return entry.kind === "group" ? (
               <LayerGroupRow
                 key={entry.id}
                 {...props}
+                {...groupActions}
+                nested={ancestors.length > 0}
+                immovable={tree.immovable.has(entry.id)}
                 group={entry}
                 expanded={!collapsed.has(entry.id) && dragging?.id !== entry.id}
                 dropInside={!destination?.sibling && destination?.parentId === entry.id}
-                onToggle={() => toggleGroup(entry.id)}
               />
             ) : (
-              <LayerRow key={entry.id} {...props} item={entry} />
+              <LayerRow
+                key={entry.id}
+                {...props}
+                {...layerActions}
+                item={entry}
+                inheritedLock={tree.inheritedLocks.has(entry.id)}
+              />
             );
           })}
           <LayerListEnd enabled={!!dragging} />

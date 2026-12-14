@@ -7,9 +7,9 @@ import type {
 } from "@dnd-kit/core";
 import { useMemo, useRef, useState } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import type { LayerIndex } from "@/lib/comic/layer-index";
 import { canDropLayer } from "@/lib/comic/layer-move";
 import type { LayerDestination } from "@/lib/comic/layer-move";
-import type { LayerEntry } from "@/lib/comic/model";
 import {
   getLayerDestination,
   isGroupCenter,
@@ -19,6 +19,7 @@ import {
 } from "./layer-tree-rows";
 import { screenReaderInstructions, useListSensors } from "./sortable-list";
 import type { LayerPanel } from "./use-layer-panel";
+import { useLayerWindow } from "./use-layer-window";
 
 function pointerFraction({ activatorEvent, active, over }: DragMoveEvent) {
   const { initial, translated } = active.rect.current;
@@ -30,20 +31,21 @@ function pointerFraction({ activatorEvent, active, over }: DragMoveEvent) {
   return (y + translated.top - initial.top - over.rect.top) / over.rect.height;
 }
 
-export function useLayerTreeDrag(layers: LayerEntry[], layerPanel: LayerPanel, dropLayer?: ComicEditor["dropLayer"]) {
-  const list = useRef<HTMLUListElement>(null);
+export function useLayerTreeDrag(tree: LayerIndex, layerPanel: LayerPanel, dropLayer?: ComicEditor["dropLayer"]) {
   const dropAnnouncement = useRef("");
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [destination, setDestination] = useState<LayerDestination>();
   const { collapsed, toggleGroup } = layerPanel;
   const activeDragId = dropLayer ? draggingId : null;
-  const rows = useMemo(
-    () => visibleLayerRows(layers, collapsed, activeDragId),
-    [layers, collapsed, activeDragId],
+  const layout = useMemo(
+    () => visibleLayerRows(tree, collapsed, activeDragId),
+    [tree, collapsed, activeDragId],
   );
-  const byId = new Map(rows.map((row) => [row.entry.id, row]));
+  const { rows, byId } = layout;
+  const viewport = useLayerWindow(layout, activeDragId);
+  const { list, rem } = viewport;
   const dragging = activeDragId ? byId.get(activeDragId)?.entry : undefined;
-  const previewIndex = layerPreviewIndex(rows, activeDragId, destination);
+  const previewIndex = layerPreviewIndex(layout, activeDragId, destination);
 
   const keyboardCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
     if (event.code !== "ArrowUp" && event.code !== "ArrowDown") return;
@@ -51,14 +53,19 @@ export function useLayerTreeDrag(layers: LayerEntry[], layerPanel: LayerPanel, d
     const { active, over, collisionRect, droppableRects } = context;
     const current = byId.get(String(over?.id ?? active?.id));
     if (!current || !collisionRect) return;
-    const siblings = rows.filter((row) => row.ancestors.at(-1) === current.ancestors.at(-1));
-    const index = siblings.indexOf(current);
-    const next = siblings[index + (event.code === "ArrowUp" ? -1 : 1)];
-    const bounds = next && droppableRects.get(next.entry.id);
-    if (bounds)
-      return { x: collisionRect.left, y: bounds.top + (bounds.height - collisionRect.height) / 2 };
+    const siblings = current.ancestors.at(-1)?.layers ?? tree.entries;
+    const index = current.count - 1 - current.index;
+    const sibling = siblings[index + (event.code === "ArrowUp" ? 1 : -1)];
+    const next = sibling && byId.get(sibling.id);
+    if (!next || !list.current) return;
+    // The next sibling may be beyond a large expanded group and not mounted yet.
+    const bounds = droppableRects.get(next.entry.id);
+    const center = bounds ? bounds.top + bounds.height / 2 :
+      list.current.getBoundingClientRect().top - list.current.scrollTop + (next.top + next.height / 2) * rem;
+    return { x: collisionRect.left, y: center - collisionRect.height / 2 };
   };
-  const sensors = useListSensors(keyboardCoordinates);
+  // Complete jumps to unmounted siblings before the next arrow or cancel event.
+  const sensors = useListSensors(keyboardCoordinates, "instant");
 
   const collisions: CollisionDetection = (args) => {
     const pointer = args.pointerCoordinates;
@@ -107,10 +114,10 @@ export function useLayerTreeDrag(layers: LayerEntry[], layerPanel: LayerPanel, d
     const source = byId.get(String(event.active.id));
     if (!source) return;
     if (event.over?.id === layerListEndId) {
-      const last = layers[0];
+      const last = tree.entries[0];
       if (!last) return;
       const end: LayerDestination = { parentId: null, sibling: { id: last.id, side: "below" } };
-      return canDropLayer(layers, source.entry.id, end) ? end : undefined;
+      return canDropLayer(tree, source.entry.id, end) ? end : undefined;
     }
 
     const target = byId.get(String(event.over?.id));
@@ -122,7 +129,7 @@ export function useLayerTreeDrag(layers: LayerEntry[], layerPanel: LayerPanel, d
       pointerFraction(event),
       event.activatorEvent instanceof KeyboardEvent,
     );
-    return next && canDropLayer(layers, source.entry.id, next) ? next : undefined;
+    return next && canDropLayer(tree, source.entry.id, next) ? next : undefined;
   }
 
   function describeDestination(next: LayerDestination | undefined) {
@@ -130,6 +137,15 @@ export function useLayerTreeDrag(layers: LayerEntry[], layerPanel: LayerPanel, d
     return next.sibling
       ? `${next.sibling.side === "above" ? "Au-dessus" : "En dessous"} de ${byId.get(next.sibling.id)?.entry.name}.`
       : `Dans ${byId.get(next.parentId ?? "")?.entry.name}.`;
+  }
+
+  function updateDestination(event: DragMoveEvent) {
+    const next = getDestination(event);
+    setDestination((current) =>
+      current?.parentId === next?.parentId &&
+      current?.sibling?.id === next?.sibling?.id &&
+      current?.sibling?.side === next?.sibling?.side ? current : next,
+    );
   }
 
   function clearDrag() {
@@ -140,7 +156,7 @@ export function useLayerTreeDrag(layers: LayerEntry[], layerPanel: LayerPanel, d
   const dragProps: DndContextProps = {
     id: "layers-title-sort",
     sensors,
-    measuring: { droppable: { strategy: MeasuringStrategy.Always } },
+    measuring: { droppable: { strategy: MeasuringStrategy.WhileDragging } },
     collisionDetection: collisions,
     autoScroll: { canScroll: (element) => element === list.current },
     accessibility: {
@@ -157,8 +173,8 @@ export function useLayerTreeDrag(layers: LayerEntry[], layerPanel: LayerPanel, d
       },
     },
     onDragStart: ({ active }) => setDraggingId(String(active.id)),
-    onDragMove: (event) => setDestination(getDestination(event)),
-    onDragOver: (event) => setDestination(getDestination(event)),
+    onDragMove: updateDestination,
+    onDragOver: updateDestination,
     onDragCancel: clearDrag,
     onDragEnd: (event) => {
       const next = dropLayer ? getDestination(event) : undefined;
@@ -172,5 +188,5 @@ export function useLayerTreeDrag(layers: LayerEntry[], layerPanel: LayerPanel, d
       clearDrag();
     },
   };
-  return { list, rows, previewIndex, dragging, destination: dropLayer ? destination : undefined, dragProps };
+  return { viewport, rows, previewIndex, dragging, destination: dropLayer ? destination : undefined, dragProps };
 }

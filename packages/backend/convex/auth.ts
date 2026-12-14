@@ -1,12 +1,17 @@
 import { createClient, type GenericCtx } from "@convex-dev/better-auth";
 import { convex } from "@convex-dev/better-auth/plugins";
+import { requireActionCtx } from "@convex-dev/better-auth/utils";
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { makeSignature } from "better-auth/crypto";
 
+import { rateLimitNotice } from "../rate-limit";
 import type { DataModel } from "./_generated/dataModel";
 
 import { components, internal } from "./_generated/api";
-import { query, type ActionCtx } from "./_generated/server";
+import { query } from "./_generated/server";
 import authConfig from "./auth.config";
+import { isLimitedAuthPath, rateLimiter } from "./rateLimits";
 import {
   SITE_URL,
   EMAIL_FROM,
@@ -19,16 +24,31 @@ import {
 
 export const authComponent = createClient<DataModel>(components.betterAuth);
 
+function limitAuthRequests(ctx: GenericCtx<DataModel>) {
+  return createAuthMiddleware(async ({ path, body, context }) => {
+    if (!isLimitedAuthPath(path) || typeof body?.email !== "string") return;
+
+    // Même traitement avant toute recherche de compte, sans stocker l’adresse en clair.
+    const key = await makeSignature(`rate-limit:${body.email.trim().toLowerCase()}`, context.secret);
+    const result = await rateLimiter.limit(requireActionCtx(ctx), path, { key });
+    if (!result.ok) {
+      const { seconds, message } = rateLimitNotice(result.retryAfter);
+      throw new APIError("TOO_MANY_REQUESTS", { code: "RATE_LIMITED", message }, { "Retry-After": String(seconds) });
+    }
+  });
+}
+
 function createAuth(ctx: GenericCtx<DataModel>) {
   return betterAuth({
     baseURL: BETTER_AUTH_URL,
     trustedOrigins: [SITE_URL],
     database: authComponent.adapter(ctx),
+    hooks: { before: limitAuthRequests(ctx) },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
       sendResetPassword: async ({ user, url }) => {
-        const actionCtx = ctx as unknown as ActionCtx;
+        const actionCtx = requireActionCtx(ctx);
         await actionCtx.runAction(internal.sendEmails.sendResetPasswordEmail, {
           from: EMAIL_FROM,
           to: user.email,
@@ -38,7 +58,7 @@ function createAuth(ctx: GenericCtx<DataModel>) {
     },
     emailVerification: {
       sendVerificationEmail: async ({ user, url, token }) => {
-        const actionCtx = ctx as unknown as ActionCtx;
+        const actionCtx = requireActionCtx(ctx);
         await actionCtx.runAction(internal.sendEmails.sendVerificationEmail, {
           from: EMAIL_FROM,
           to: user.email,
@@ -55,7 +75,7 @@ function createAuth(ctx: GenericCtx<DataModel>) {
       deleteUser: {
         enabled: true,
         afterDelete: async (user) => {
-          await (ctx as ActionCtx).runMutation(internal.agent.keys.removeUser, { ownerId: user.id });
+          await requireActionCtx(ctx).runMutation(internal.agent.keys.removeUser, { ownerId: user.id });
         },
       },
     },

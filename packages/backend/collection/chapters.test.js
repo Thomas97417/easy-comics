@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test";
-import { convexTest } from "convex-test";
+import { createConvexTest } from "../testing/convex";
 import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
-import schema from "../convex/schema";
 
 const publish = internal.comics.publishing.publish;
 const migrate = internal.comics.migrateSeries.linkStandaloneChapters;
@@ -17,8 +16,7 @@ afterEach(() => {
 });
 
 function setup() {
-  return convexTest(schema, {
-    "./_generated/api.js": () => import("../convex/_generated/api"),
+  return createConvexTest({
     "./comics/publishing.ts": () => import("../convex/comics/publishing"),
     "./comics/migrateSeries.ts": () => import("../convex/comics/migrateSeries"),
     "./comicCreations.ts": () => import("../convex/comicCreations"),

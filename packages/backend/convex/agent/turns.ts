@@ -4,6 +4,7 @@ import { mutation, type MutationCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
+import { rateLimiter } from "../rateLimits";
 import { contextSchema, maxAgentAttachments, planSchema } from "../../agent/commands";
 import { providerForModel } from "../../agent/models";
 import { revisePlan, validatePlan } from "../../agent/validate";
@@ -43,6 +44,7 @@ export const send = mutation({
       )
       .unique();
     if (prior) return prior._id;
+    await rateLimiter.limit(ctx, "agentRequest", { key: scope.ownerId, throws: true });
     const thread = await threadFor(ctx, scope);
     if (thread.active !== revisionOf) throw new ConvexError("La demande en cours a changé.");
     if (revisionOf) {
@@ -122,6 +124,7 @@ export const approve = mutation({
   handler: async (ctx, { id, changes }) => {
     const { thread, turn } = await activeFor(ctx, id);
     if (turn.status !== "approval" || !turn.plan) throw new ConvexError("Découpage déjà validé.");
+    await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
     const plan = revisePlan(planSchema.parse(JSON.parse(turn.plan)), changes);
     const checked = validatePlan(plan, contextSchema.parse(JSON.parse(turn.context)));
     if (!checked.drawings.length) throw new ConvexError("Aucune illustration à générer.");
@@ -140,6 +143,7 @@ export const resume = mutation({
     if (turn.status !== "failed") throw new ConvexError("Demande déjà en cours.");
     const model = turn.plan ? turn.settings.imageModel : turn.settings.chatModel;
     await requireProvider(ctx, turn.ownerId, providerForModel(model));
+    await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
     await ctx.db.patch(id, {
       status: turn.plan ? "drawing" : "planning",
       error: undefined,

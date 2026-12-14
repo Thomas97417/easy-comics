@@ -1,44 +1,52 @@
-import { useMemo, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import { mapLayers } from "@/lib/comic/layer-stack";
 import type { ComicPage } from "@/lib/comic/model";
-import type { TextFieldDraft } from "./inspector-fields";
 
-type Draft = { draftKey: string; pageId: string; layerId: string; text: string };
+// Only the text field and the artwork need to update on every keystroke.
+function createTextDraft(layerId: string) {
+  let text: string | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    layerId,
+    getSnapshot: () => text,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    onChange(value: string | null) {
+      if (text === value) return;
+      text = value;
+      listeners.forEach((listener) => listener());
+    },
+  };
+}
+
+export type TextFieldDraft = ReturnType<typeof createTextDraft>;
+
+const emptyText = () => null;
+const emptySubscribe = () => () => {};
+
+export function useDraftText(draft?: TextFieldDraft) {
+  return useSyncExternalStore(draft?.subscribe ?? emptySubscribe, draft?.getSnapshot ?? emptyText, emptyText);
+}
 
 export function useStudioTextDraft(editor: ComicEditor, page: ComicPage, enabled: boolean) {
-  const [draft, setDraft] = useState<Draft>();
   const { draftKey, layer } = editor;
-  const editableLayer =
+  const layerId =
     enabled && page.id === editor.page.id &&
-    (layer?.kind === "text" || layer?.kind === "bubble") && !layer.locked ? layer : undefined;
-  const active = editableLayer && draft?.draftKey === draftKey &&
-    draft.pageId === page.id && draft.layerId === editableLayer.id ? draft : undefined;
-  if (draft && !active) setDraft(undefined);
-
-  const canvasPage = useMemo(() => {
-    if (!active) return page;
-    const { layerId, text } = active;
-    const layers = mapLayers(page.layers, (item) =>
-      item.id === layerId && (item.kind === "text" || item.kind === "bubble") && item.text !== text
-        ? { ...item, text }
-        : item,
-    );
-    return layers === page.layers ? page : { ...page, layers };
-  }, [active, page]);
-
-  const field: TextFieldDraft | undefined = editableLayer && {
-    value: active?.text ?? null,
-    onChange: (text) => setDraft(text === null ? undefined : {
-      draftKey, pageId: page.id, layerId: editableLayer.id, text,
-    }),
-  };
+    (layer?.kind === "text" || layer?.kind === "bubble") && !layer.locked ? layer.id : undefined;
+  const field = useMemo(
+    () => layerId ? createTextDraft(layerId) : undefined,
+    [draftKey, page.id, layerId],
+  );
 
   function commit() {
-    if (!active) return;
-    editor.updateLayer(active.layerId, { text: active.text });
-    setDraft(undefined);
+    if (!field) return;
+    const text = field.getSnapshot();
+    if (text === null) return;
+    editor.updateLayer(field.layerId, { text });
+    field.onChange(null);
   }
 
-  return { canvasPage, field, commit };
+  return { field, commit };
 }

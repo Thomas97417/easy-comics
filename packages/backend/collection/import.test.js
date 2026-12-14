@@ -1,8 +1,7 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { convexTest } from "convex-test";
+import { createConvexTest } from "../testing/convex";
 import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
-import schema from "../convex/schema";
 import { comicFileType } from "../comic-file";
 import { filenames } from "./manifest";
 
@@ -13,8 +12,7 @@ const collection = internal.comics.importCollection;
 afterEach(() => mock.restore());
 
 async function setup() {
-  const t = convexTest(schema, {
-    "./_generated/api.js": () => import("../convex/_generated/api"),
+  const t = createConvexTest({
     "./comics/importCollection.ts": () => import("../convex/comics/importCollection"),
     "./comicCreations.ts": () => import("../convex/comicCreations"),
     "./comicInteractions.ts": () => import("../convex/comicInteractions"),

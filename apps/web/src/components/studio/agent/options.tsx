@@ -8,6 +8,7 @@ import {
   type AgentOptions, type AgentProvider, type ProviderConnections,
 } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
+import { comicActionMessage } from "@/lib/comic/cloud";
 import {
   DropdownMenu,
   DropdownMenuGroup,
@@ -92,8 +93,8 @@ export function Options({
   const { direct } = settings;
 
   function change(patch: Partial<AgentOptions>) {
-    void configure({ draftKey, conversationKey, settings: { ...settings, ...patch } }).catch(() =>
-      toast.error("Réglages indisponibles."),
+    void configure({ draftKey, conversationKey, settings: { ...settings, ...patch } }).catch((error) =>
+      toast.error(comicActionMessage(error, "Réglages indisponibles.")),
     );
   }
 
