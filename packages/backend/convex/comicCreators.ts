@@ -1,0 +1,43 @@
+import { paginationOptsValidator } from "convex/server";
+import { ConvexError, v } from "convex/values";
+import { maxCreatorBioLength } from "../comic-file";
+import { mutation, query } from "./_generated/server";
+import { comicText, publicCreatorSeries, requireComicUser, seriesCover } from "./comics/shared";
+
+export const updateBio = mutation({
+  args: { bio: v.string() },
+  handler: async (ctx, { bio }) => {
+    const user = await requireComicUser(ctx);
+    const profile = await ctx.db.query("creators").withIndex("by_user", (q) => q.eq("userId", user._id)).unique();
+    if (!profile) throw new ConvexError("Profil introuvable.");
+    await ctx.db.patch(profile._id, { bio: comicText(bio, maxCreatorBioLength, "La bio") || undefined });
+  },
+});
+
+export const ranking = query({
+  args: { period: v.union(v.literal("week"), v.literal("all")), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { period, paginationOpts }) => {
+    const scores = ctx.db.query("creatorViewCounts");
+    const ranking = period === "week"
+      ? scores.withIndex("by_weekly_count", (q) => q.gt("weeklyCount", 0))
+      : scores.withIndex("by_count", (q) => q.gt("count", 0));
+    const result = await ranking.order("desc").paginate(paginationOpts);
+    const entries = await Promise.all(result.page.map(async ({ creatorId, count, weeklyCount }) => {
+      const [profile, series] = await Promise.all([
+        ctx.db.get(creatorId),
+        publicCreatorSeries(ctx, creatorId).take(3),
+      ]);
+      if (!profile) return null;
+      return {
+        _id: profile._id,
+        name: profile.name,
+        bio: profile.bio,
+        viewCount: period === "week" ? weeklyCount : count,
+        series: await Promise.all(series.map(async (entry) => ({
+          _id: entry._id, title: entry.title, cover: await seriesCover(ctx, entry),
+        }))),
+      };
+    }));
+    return { ...result, page: entries.filter((entry) => entry !== null) };
+  },
+});

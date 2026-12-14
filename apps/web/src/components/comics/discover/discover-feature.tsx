@@ -57,7 +57,16 @@ export function DiscoverFeatureSlide({ item, active }: { item: ComicCardData; ac
           </p>
         )}
         <p className="mt-3 flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-medium wrap-anywhere text-muted-foreground">
-          {item.creator && <span>Par {item.creator.name}</span>}
+          {item.creator && (
+            <span>
+              Par <Link
+                to="/createurs/$creatorId" params={{ creatorId: item.creator._id }}
+                className="font-bold text-foreground hover:text-primary hover:underline"
+              >
+                {item.creator.name}
+              </Link>
+            </span>
+          )}
           <span className={cn(item.creator && "before:mr-2 before:content-['·']")}>{length}</span>
           {item.genre && <span className="before:mr-2 before:content-['·']">{item.genre}</span>}
         </p>

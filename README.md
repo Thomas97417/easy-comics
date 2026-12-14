@@ -151,6 +151,18 @@ bunx --bun convex run comics/migrateSeries:linkStandaloneChapters
 
 Relancer la commande tant que `hasMore` vaut `true`. Chaque passage traite jusqu’à 32 BD et conserve leurs dates, leurs liens et leurs interactions.
 
+## Initialiser le classement des créateurs
+
+Sur un déploiement qui possède déjà des compteurs de vues, lancer une fois cette commande depuis `packages/backend` après la mise à jour des fonctions Convex.
+
+```bash
+bunx --bun convex run comicViews:backfillCreatorViews
+```
+
+La reprise traite les compteurs par lots et peut être relancée sans doubler les vues. Le classement général additionne les vues des chapitres publics. Le classement des sept derniers jours récupère uniquement les lectures encore datées au moment de la reprise, soit environ 24 heures d’historique.
+
+Chaque nouvelle vue est dédupliquée par navigateur et par chapitre sur 24 heures. Convex la retire du total hebdomadaire après sept jours à partir du seul identifiant du chapitre. Passer un chapitre en privé retire ses vues des deux classements. Le remettre en ligne rétablit les vues qui entrent encore dans chaque période.
+
 ## Dépannage
 
 ### « A provided trusted origin is invalid »

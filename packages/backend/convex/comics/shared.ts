@@ -63,15 +63,25 @@ export async function publicationCard(ctx: QueryCtx, publication: Doc<"publicati
   };
 }
 
-export async function seriesCard(ctx: QueryCtx, series: Doc<"series">) {
+export function publicCreatorSeries(ctx: QueryCtx, creatorId: Id<"creators">) {
+  return ctx.db.query("series")
+    .withIndex("by_creator_and_last_publication", (q) => q.eq("creatorId", creatorId).gt("lastPublishedAt", undefined))
+    .order("desc");
+}
+
+export async function seriesCover(ctx: QueryCtx, series: Doc<"series">) {
   let coverId = series.cover;
   if (series.coverIsPrivate) {
     const chapter = await publicSeriesChapters(ctx, series._id).first();
     coverId = chapter?.cover ?? chapter?.pages[0];
   }
+  return coverId ? ctx.storage.getUrl(coverId) : null;
+}
+
+export async function seriesCard(ctx: QueryCtx, series: Doc<"series">) {
   const [creator, cover] = await Promise.all([
     series.creatorId ? ctx.db.get(series.creatorId) : null,
-    coverId ? ctx.storage.getUrl(coverId) : null,
+    seriesCover(ctx, series),
   ]);
   return {
     _id: series._id,

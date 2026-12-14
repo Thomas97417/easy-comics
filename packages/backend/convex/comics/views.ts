@@ -1,5 +1,9 @@
-import type { Id } from "../_generated/dataModel";
+import { internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+
+export const viewWindowMs = 24 * 60 * 60 * 1000;
+const weekMs = 7 * viewWindowMs;
 
 type ViewTarget = Id<"publications"> | Id<"series">;
 
@@ -7,11 +11,71 @@ export function getViewCounter(ctx: QueryCtx, targetId: ViewTarget) {
   return ctx.db.query("comicViewCounts").withIndex("by_target", (q) => q.eq("targetId", targetId)).unique();
 }
 
-export async function incrementViewCounter(ctx: MutationCtx, targetId: ViewTarget) {
-  const counter = await getViewCounter(ctx, targetId);
+export function getCreatorViews(ctx: QueryCtx, creatorId: Id<"creators">) {
+  return ctx.db.query("creatorViewCounts").withIndex("by_creator", (q) => q.eq("creatorId", creatorId)).unique();
+}
+
+async function adjustCreatorViews(ctx: MutationCtx, creatorId: Id<"creators">, count: number, weeklyCount: number) {
+  const counter = await getCreatorViews(ctx, creatorId);
   if (counter) {
-    await ctx.db.patch(counter._id, { count: counter.count + 1 });
+    await ctx.db.patch(counter._id, { count: counter.count + count, weeklyCount: counter.weeklyCount + weeklyCount });
   } else {
-    await ctx.db.insert("comicViewCounts", { targetId, count: 1 });
+    await ctx.db.insert("creatorViewCounts", { creatorId, count, weeklyCount });
   }
+}
+
+// Seul l’identifiant du chapitre est nécessaire pour retirer la vue sept jours plus tard.
+function scheduleExpiry(ctx: MutationCtx, publicationId: Id<"publications">, viewedAt: number) {
+  return ctx.scheduler.runAt(viewedAt + weekMs, internal.comicViews.expireWeeklyView, { publicationId });
+}
+
+// Les anciens compteurs n'ont pas de total hebdomadaire. Les initialiser une seule fois,
+// y compris si une lecture ou un changement de visibilité précède la migration.
+export async function initializeChapterViews(
+  ctx: MutationCtx, chapter: Doc<"publications">, counter: Doc<"comicViewCounts">,
+) {
+  if (counter.weeklyCount !== undefined) return counter.weeklyCount;
+
+  const recent = await ctx.db.query("recentChapterViews")
+    .withIndex("by_publication_and_visitor", (q) => q.eq("publicationId", chapter._id))
+    .collect();
+  const active = recent.filter((view) => view._creationTime > Date.now() - weekMs);
+  for (const view of active) await scheduleExpiry(ctx, chapter._id, view._creationTime);
+  await ctx.db.patch(counter._id, { weeklyCount: active.length });
+  if (!chapter.isPrivate) await adjustCreatorViews(ctx, chapter.creatorId, counter.count, active.length);
+  return active.length;
+}
+
+export async function recordChapterView(ctx: MutationCtx, chapter: Doc<"publications">) {
+  const counter = await getViewCounter(ctx, chapter._id);
+  if (counter) {
+    const weeklyCount = await initializeChapterViews(ctx, chapter, counter);
+    await ctx.db.patch(counter._id, { count: counter.count + 1, weeklyCount: weeklyCount + 1 });
+  } else {
+    await ctx.db.insert("comicViewCounts", { targetId: chapter._id, count: 1, weeklyCount: 1 });
+  }
+  await adjustCreatorViews(ctx, chapter.creatorId, 1, 1);
+  await scheduleExpiry(ctx, chapter._id, Date.now());
+
+  if (chapter.seriesId) {
+    const series = await getViewCounter(ctx, chapter.seriesId);
+    if (series) await ctx.db.patch(series._id, { count: series.count + 1 });
+    else await ctx.db.insert("comicViewCounts", { targetId: chapter.seriesId, count: 1 });
+  }
+}
+
+export async function expireChapterView(ctx: MutationCtx, publicationId: Id<"publications">) {
+  const counter = await getViewCounter(ctx, publicationId);
+  if (!counter?.weeklyCount) return;
+  await ctx.db.patch(counter._id, { weeklyCount: counter.weeklyCount - 1 });
+  const chapter = await ctx.db.get(publicationId);
+  if (chapter && !chapter.isPrivate) await adjustCreatorViews(ctx, chapter.creatorId, 0, -1);
+}
+
+export async function changeCreatorVisibility(ctx: MutationCtx, chapter: Doc<"publications">, published: boolean) {
+  const counter = await getViewCounter(ctx, chapter._id);
+  if (!counter) return;
+  const weeklyCount = await initializeChapterViews(ctx, chapter, counter);
+  const sign = published ? 1 : -1;
+  await adjustCreatorViews(ctx, chapter.creatorId, sign * counter.count, sign * weeklyCount);
 }

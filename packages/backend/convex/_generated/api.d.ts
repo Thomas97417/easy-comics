@@ -22,6 +22,7 @@ import type * as agent_vault from "../agent/vault.js";
 import type * as agent_worker from "../agent/worker.js";
 import type * as auth from "../auth.js";
 import type * as comicCreations from "../comicCreations.js";
+import type * as comicCreators from "../comicCreators.js";
 import type * as comicInteractions from "../comicInteractions.js";
 import type * as comicNotifications from "../comicNotifications.js";
 import type * as comicProjects from "../comicProjects.js";
@@ -64,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   "agent/worker": typeof agent_worker;
   auth: typeof auth;
   comicCreations: typeof comicCreations;
+  comicCreators: typeof comicCreators;
   comicInteractions: typeof comicInteractions;
   comicNotifications: typeof comicNotifications;
   comicProjects: typeof comicProjects;

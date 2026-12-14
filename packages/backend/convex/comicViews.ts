@@ -1,9 +1,8 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation } from "./_generated/server";
-import { incrementViewCounter } from "./comics/views";
+import { expireChapterView, initializeChapterViews, recordChapterView, viewWindowMs } from "./comics/views";
 
-const viewWindowMs = 24 * 60 * 60 * 1000;
 const cleanupBatchSize = 256;
 
 export const record = mutation({
@@ -21,10 +20,30 @@ export const record = mutation({
       .first();
     if (recentView) return null;
 
+    await recordChapterView(ctx, publication);
     await ctx.db.insert("recentChapterViews", { publicationId, visitorKey });
-    await incrementViewCounter(ctx, publicationId);
-    if (publication.seriesId) await incrementViewCounter(ctx, publication.seriesId);
     return null;
+  },
+});
+
+export const expireWeeklyView = internalMutation({
+  args: { publicationId: v.id("publications") },
+  handler: (ctx, { publicationId }) => expireChapterView(ctx, publicationId),
+});
+
+export const backfillCreatorViews = internalMutation({
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, { cursor }) => {
+    const result = await ctx.db.query("comicViewCounts").paginate({ cursor: cursor ?? null, numItems: 32 });
+    for (const counter of result.page) {
+      if (counter.weeklyCount !== undefined) continue;
+      const id = ctx.db.normalizeId("publications", counter.targetId);
+      const chapter = id && await ctx.db.get(id);
+      if (chapter) await initializeChapterViews(ctx, chapter, counter);
+    }
+    if (!result.isDone) {
+      await ctx.scheduler.runAfter(0, internal.comicViews.backfillCreatorViews, { cursor: result.continueCursor });
+    }
   },
 });
 
