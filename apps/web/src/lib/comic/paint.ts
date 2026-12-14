@@ -11,13 +11,21 @@ export function preparePage(page: ComicPage, tolerateMissing = false) {
   const fonts = new Map<string, string>();
   for (const layer of flattenLayers(page.layers)) {
     if (layer.hidden) continue;
-    if (layer.kind === "image") resources.push(loadImage(layer.source));
+    if (layer.kind === "image" && (!tolerateMissing || !decodedImage(layer.source))) {
+      resources.push(loadImage(layer.source));
+    }
     if (layer.kind === "text" || layer.kind === "bubble") {
       const font = textFont(layer.font, layer.fontSize);
       fonts.set(font, (fonts.get(font) ?? "") + layer.text);
     }
   }
-  for (const [font, text] of fonts) resources.push(document.fonts.load(font, text));
+  for (const [font, text] of fonts) {
+    if (!tolerateMissing || !document.fonts.check?.(font, text)) {
+      resources.push(document.fonts.load(font, text));
+    }
+  }
+  // A preview only needs a second paint when resources are still loading.
+  if (tolerateMissing && !resources.length) return;
   return tolerateMissing ? Promise.allSettled(resources) : Promise.all(resources);
 }
 
@@ -70,6 +78,12 @@ function paintLayer(context: CanvasRenderingContext2D, layer: Layer) {
   context.restore();
 }
 
+function paintLayers(context: CanvasRenderingContext2D, layers: Layer[], start = 0) {
+  for (let index = start; index < layers.length; index++) {
+    if (!layers[index].hidden) paintLayer(context, layers[index]);
+  }
+}
+
 export function paintPage(canvas: HTMLCanvasElement, page: ComicPage) {
   const context = canvas.getContext("2d");
   if (!context) return false;
@@ -78,8 +92,33 @@ export function paintPage(canvas: HTMLCanvasElement, page: ComicPage) {
   context.fillStyle = page.background;
   context.fillRect(0, 0, page.width, page.height);
   context.imageSmoothingQuality = "high";
-  for (const layer of flattenLayers(page.layers)) {
-    if (!layer.hidden) paintLayer(context, layer);
-  }
+  paintLayers(context, flattenLayers(page.layers));
   return true;
+}
+
+// Snapshot the layers below the first edit directly from the visible canvas so
+// text uses the same font metrics. Keep upper layers in their original order.
+export function createDraftPainter(page: ComicPage, layers: Layer[], first: number) {
+  // Limit the temporary RGBA buffer to 16 MiB on large custom pages.
+  if (first <= 0 || page.width * page.height > 4 * 1024 * 1024) return;
+  let background: HTMLCanvasElement | undefined;
+  return (canvas: HTMLCanvasElement, draft: Layer[]) => {
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    if (background) {
+      context.clearRect(0, 0, page.width, page.height);
+      context.drawImage(background, 0, 0);
+    } else {
+      paintPage(canvas, { ...page, layers: layers.slice(0, first) });
+      const buffer = document.createElement("canvas");
+      buffer.width = canvas.width;
+      buffer.height = canvas.height;
+      const copy = buffer.getContext("2d");
+      if (copy) {
+        copy.drawImage(canvas, 0, 0);
+        background = buffer;
+      }
+    }
+    paintLayers(context, draft, first);
+  };
 }

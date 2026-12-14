@@ -1,8 +1,9 @@
 import { DndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { SortingStrategy } from "@dnd-kit/sortable";
-import type { MouseEvent } from "react";
+import { useCallback, useMemo } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { useEventCallback } from "@/hooks/use-event-callback";
 import type { LayerEntry } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import type { LayerChange } from "./agent/proposal-layers";
@@ -34,20 +35,31 @@ export function LayerTree({ editor, layers, changes, readOnly, layerPanel, onSel
     readOnly ? undefined : editor.dropLayer,
   );
 
-  function select(id: string, event: MouseEvent<HTMLButtonElement>) {
-    editor.selectEntry(id, event.shiftKey);
-    onSelectionChange(event.shiftKey);
-  }
-
-  const strategy: SortingStrategy = (args) =>
-    previewIndex === undefined
-      ? null
-      : verticalListSortingStrategy({ ...args, overIndex: previewIndex });
+  const select = useEventCallback((id: string, toggle: boolean) => {
+    editor.selectEntry(id, toggle);
+    onSelectionChange(toggle);
+  });
+  const moveLayer = useEventCallback(editor.moveLayer);
+  const layerActions = {
+    updateLayer: useEventCallback(editor.updateLayer),
+    duplicateLayer: useEventCallback(editor.duplicateLayer),
+    removeLayer: useEventCallback(editor.removeLayer),
+  };
+  const groupActions = {
+    onToggle: useEventCallback(toggleGroup),
+    moveLayerOut: useEventCallback(editor.moveLayerOut),
+    ungroup: useEventCallback(editor.ungroup),
+  };
+  const items = useMemo(() => [...rows.map(({ entry }) => entry.id), layerListEndId], [rows]);
+  const strategy = useCallback<SortingStrategy>(
+    (args) => previewIndex === undefined ? null : verticalListSortingStrategy({ ...args, overIndex: previewIndex }),
+    [previewIndex],
+  );
 
   return (
     <DndContext {...dragProps}>
       <SortableContext
-        items={[...rows.map(({ entry }) => entry.id), layerListEndId]}
+        items={items}
         strategy={strategy}
         disabled={readOnly || rows.length < 2}
       >
@@ -60,26 +72,33 @@ export function LayerTree({ editor, layers, changes, readOnly, layerPanel, onSel
           {rows.map(({ entry, ancestors, index, count }) => {
             const change = changes.get(entry.id);
             const props = {
-              editor,
               index,
               count,
-              ancestors,
+              selected: editor.selectedEntryIds.has(entry.id),
               readOnly: readOnly || change === "new" || editor.protectedLayerIds.has(entry.id),
               change,
               indent: layerIndent(ancestors.length),
-              onSelect: (event: MouseEvent<HTMLButtonElement>) => select(entry.id, event),
+              onSelect: select,
+              moveLayer,
             };
             return entry.kind === "group" ? (
               <LayerGroupRow
                 key={entry.id}
                 {...props}
+                {...groupActions}
+                ancestors={ancestors}
                 group={entry}
                 expanded={!collapsed.has(entry.id) && dragging?.id !== entry.id}
                 dropInside={!destination?.sibling && destination?.parentId === entry.id}
-                onToggle={() => toggleGroup(entry.id)}
               />
             ) : (
-              <LayerRow key={entry.id} {...props} item={entry} />
+              <LayerRow
+                key={entry.id}
+                {...props}
+                {...layerActions}
+                item={entry}
+                inheritedLock={ancestors.some((group) => group.locked)}
+              />
             );
           })}
           <LayerListEnd enabled={!!dragging} />

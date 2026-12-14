@@ -4,26 +4,33 @@ import { paintPage, preparePage } from "@/lib/comic/paint";
 
 type Props = {
   page: ComicPage;
+  paintDraft?: (canvas: HTMLCanvasElement) => void;
   previewWidth?: number;
   label?: string;
   className?: string;
 };
 
-export function ComicSurface({ page, previewWidth, label, className }: Props) {
+export function ComicSurface({ page, paintDraft, previewWidth, label, className }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useLayoutEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    let active = true;
+    const pending = preparePage(page, true);
+    if (!pending && paintDraft) {
+      paintDraft(canvas);
+      return;
+    }
     paintPage(canvas, page);
-    void preparePage(page, true).then(() => {
+    if (!pending) return;
+    let active = true;
+    void pending.then(() => {
       if (active) paintPage(canvas, page);
     });
     return () => {
       active = false;
     };
-  }, [page]);
+  }, [page, paintDraft, previewWidth]);
 
   return (
     <canvas

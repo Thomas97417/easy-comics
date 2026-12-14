@@ -5,16 +5,18 @@ import type { ComicPage, Layer, LayerEdit } from "@/lib/comic/model";
 import type { ImageImportTarget } from "@/hooks/use-comic-editor";
 import { measureSelection, smartGuideTargets } from "@/lib/comic/smart-guides";
 import { cn } from "@/lib/utils";
+import { CanvasArtwork } from "./canvas-artwork";
 import { CanvasGuides } from "./canvas-guides";
 import { CanvasLayerOverlay } from "./canvas-layer-overlay";
-import { ComicSurface } from "./comic-surface";
 import { useCanvasGesture } from "./use-canvas-gesture";
 import type { ImageAdjustment } from "./use-image-placement";
+import type { TextFieldDraft } from "./use-studio-text-draft";
 
 export type CanvasTool = "select" | "pan";
 
 type Props = {
   page: ComicPage;
+  textDraft?: TextFieldDraft;
   layers: Layer[];
   protectedLayerIds: ReadonlySet<string>;
   selectedLayers: Layer[];
@@ -35,6 +37,7 @@ type Props = {
 
 export function ComicCanvas({
   page,
+  textDraft,
   layers,
   protectedLayerIds,
   selectedLayers,
@@ -68,14 +71,14 @@ export function ComicCanvas({
   });
 
   const draft = readOnly ? undefined : gesture.draft;
-  const patches = new Map(draft?.edits.map(({ id, patch }) => [id, patch]));
-  const paintedLayers = draft
-    ? layers.map((item) => {
-        const patch = patches.get(item.id);
-        return patch ? { ...item, ...patch } : item;
-      })
-    : layers;
-  const paintedPage = draft ? { ...page, layers: paintedLayers } : page;
+  const paintedLayers = useMemo(() => {
+    if (!draft) return layers;
+    const patches = new Map(draft.edits.map(({ id, patch }) => [id, patch]));
+    return layers.map((item) => {
+      const patch = patches.get(item.id);
+      return patch ? { ...item, ...patch } : item;
+    });
+  }, [draft, layers]);
   const selectedIds = new Set(selectedLayers.map((item) => item.id));
   const selected = paintedLayers.filter((item) => selectedIds.has(item.id) && !item.hidden);
   const snapGuides = draft?.guides ?? [];
@@ -167,10 +170,11 @@ export function ComicCanvas({
           onPointerCancel={(event) => gesture.finish(event, false)}
           onLostPointerCapture={(event) => gesture.finish(event, false)}
         >
-          <ComicSurface
-            page={paintedPage}
-            label={`Planche ${page.name}`}
-            className="block size-full"
+          <CanvasArtwork
+            page={page}
+            layers={layers}
+            draftLayers={paintedLayers}
+            textDraft={textDraft}
           />
           {canSelect && (
             <CanvasLayerOverlay

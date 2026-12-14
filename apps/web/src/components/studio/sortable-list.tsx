@@ -15,8 +15,9 @@ import type {
 } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { GripVertical } from "lucide-react";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import type { ReactNode, SyntheticEvent } from "react";
+import { useEventCallback } from "@/hooks/use-event-callback";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./studio-controls";
 
@@ -34,12 +35,17 @@ export const screenReaderInstructions = {
     "Appuyez sur Espace ou Entrée pour saisir cet élément. Déplacez-le avec les flèches haut et bas, puis appuyez sur Espace ou Entrée pour le déposer. Échap annule le déplacement.",
 };
 
-export function useListSensors(coordinateGetter: KeyboardCoordinateGetter) {
+const mouseOptions = { activationConstraint: { distance: 5 } };
+// Let a swipe scroll the list before a long press starts dragging.
+const touchOptions = { activationConstraint: { delay: 180, tolerance: 6 } };
+
+export function useListSensors(keyboardCoordinates: KeyboardCoordinateGetter) {
+  const coordinateGetter = useEventCallback(keyboardCoordinates);
+  const keyboardOptions = useMemo(() => ({ coordinateGetter }), [coordinateGetter]);
   return useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    // Let a swipe scroll the list before a long press starts dragging.
-    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter }),
+    useSensor(MouseSensor, mouseOptions),
+    useSensor(TouchSensor, touchOptions),
+    useSensor(KeyboardSensor, keyboardOptions),
   );
 }
 

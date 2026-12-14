@@ -1,4 +1,5 @@
 import { Copy, Ellipsis, FilePlus2, LayoutGrid, Trash2 } from "lucide-react";
+import { memo } from "react";
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -6,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { useEventCallback } from "@/hooks/use-event-callback";
 import { layouts } from "@/lib/comic/model";
 import type { ComicPage } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
@@ -26,6 +28,10 @@ type Props = {
 
 export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onClose }: Props) {
   const { pages } = editor.comic;
+  const selectPage = useEventCallback(onSelect);
+  const duplicatePage = useEventCallback(editor.duplicatePage);
+  const movePage = useEventCallback(editor.movePage);
+  const removePage = useEventCallback(editor.removePage);
   const proposed = new Map(review?.pages.map((page) => [page.id, page]));
   const existing = new Set(pages.map(({ id }) => id));
   const newPages = [...(review?.pages.filter(({ id }) => !existing.has(id)) ?? []), ...(pendingPages?.added ?? [])];
@@ -64,7 +70,7 @@ export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onC
         labelledBy="pages-title"
         className="studio-scroll-area min-h-0 space-y-1.5 overflow-y-auto"
         items={pages}
-        onMove={editor.movePage}
+        onMove={movePage}
       >
         {pages.map((page, index) => (
           <PageRow
@@ -73,10 +79,14 @@ export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onC
             proposed={proposed.get(page.id)}
             pending={pendingPages?.modified.has(page.id)}
             current={page.id === pageId}
-            editor={editor}
+            pageCount={pages.length}
+            protectedPage={editor.isPageProtected(page.id)}
             index={index}
             showing={showing}
-            onSelect={onSelect}
+            onSelect={selectPage}
+            duplicatePage={duplicatePage}
+            movePage={movePage}
+            removePage={removePage}
           />
         ))}
         {newPages.map((page) => (
@@ -99,12 +109,16 @@ function pageRowClasses(current: boolean, change?: PageChange) {
   );
 }
 
-function PageRow({
+const PageRow = memo(function PageRow({
   page,
   proposed,
   pending,
   current,
-  editor,
+  pageCount,
+  protectedPage,
+  duplicatePage,
+  movePage,
+  removePage,
   index,
   showing,
   onSelect,
@@ -113,12 +127,12 @@ function PageRow({
   proposed?: ComicPage;
   pending?: boolean;
   current: boolean;
-  editor: ComicEditor;
+  pageCount: number;
+  protectedPage: boolean;
   index: number;
   showing: boolean;
   onSelect: Props["onSelect"];
-}) {
-  const pageCount = editor.comic.pages.length;
+} & Pick<ComicEditor, "duplicatePage" | "movePage" | "removePage">) {
   const change = proposed || pending ? "modified" : undefined;
 
   return (
@@ -137,20 +151,20 @@ function PageRow({
           }
         />
         <StudioMenu align="end">
-          <DropdownMenuItem onClick={() => editor.duplicatePage(page)}>
+          <DropdownMenuItem onClick={() => duplicatePage(page)}>
             <Copy /> Dupliquer la page
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <MoveMenuItems
             index={index}
             count={pageCount}
-            onMove={(step) => editor.movePage(page.id, step)}
+            onMove={(step) => movePage(page.id, step)}
           />
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            disabled={pageCount <= 1 || editor.isPageProtected(page.id)}
+            disabled={pageCount <= 1 || protectedPage}
             variant="destructive"
-            onClick={() => editor.removePage(page.id)}
+            onClick={() => removePage(page.id)}
           >
             <Trash2 /> Supprimer la page
           </DropdownMenuItem>
@@ -158,4 +172,4 @@ function PageRow({
       </DropdownMenu>
     </SortableRow>
   );
-}
+});

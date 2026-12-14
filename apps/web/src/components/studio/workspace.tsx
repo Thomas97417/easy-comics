@@ -8,6 +8,7 @@ import { ComicCanvas } from "./comic-canvas";
 import type { CanvasTool } from "./comic-canvas";
 import { StudioToolbar } from "./studio-toolbar";
 import type { ImageAdjustment } from "./use-image-placement";
+import type { TextFieldDraft } from "./use-studio-text-draft";
 import { WorkspaceHeader } from "./workspace-header";
 
 export type StudioPanel = "layers" | "properties";
@@ -17,6 +18,7 @@ type Props = {
   showProperties: () => void;
   editor: ComicEditor;
   page: ComicPage;
+  textDraft?: TextFieldDraft;
   readOnly: boolean;
   review?: ProposalReview;
   showReview?: () => void;
@@ -38,6 +40,7 @@ export function Workspace({
   showProperties,
   editor,
   page,
+  textDraft,
   readOnly,
   review,
   showReview,
@@ -112,6 +115,7 @@ export function Workspace({
       <ComicCanvas
         key={page.id}
         page={page}
+        textDraft={textDraft}
         layers={layers}
         protectedLayerIds={protectedLayerIds}
         selectedLayers={editor.selectedLayers}
