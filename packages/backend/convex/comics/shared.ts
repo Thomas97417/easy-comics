@@ -2,7 +2,11 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
+import { syncAvatar } from "./avatarSync";
+import { authorName, creatorByUser, creatorNameFields, normalizeSearchText, syncCreatorName } from "./creatorProfile";
 import { publicChapterCount, publicSeriesChapters } from "./visibility";
+
+export { authorName, normalizeSearchText };
 
 export async function requireComicUser(ctx: QueryCtx) {
   const user = await authComponent.safeGetAuthUser(ctx);
@@ -10,18 +14,21 @@ export async function requireComicUser(ctx: QueryCtx) {
   return user;
 }
 
-export function authorName(name: string) {
-  return name.trim().slice(0, 120) || "Membre Trame";
-}
-
 export async function ensureCreator(ctx: MutationCtx, userId: string, userName: string) {
-  const creator = await ctx.db.query("creators")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .unique();
-  const name = authorName(userName);
-  if (!creator) return ctx.db.insert("creators", { userId, name });
-  if (creator.name !== name) await ctx.db.patch(creator._id, { name });
-  return creator._id;
+  const creator = await creatorByUser(ctx, userId);
+  const expected = creatorNameFields(userName);
+  if (creator && creator.name === expected.name && creator.searchText === expected.searchText) return creator._id;
+
+  // Le nom a pu changer pendant l’envoi des planches.
+  const user = await authComponent.getAnyUserById(ctx, userId);
+  const currentName = user?.name ?? userName;
+  if (creator) {
+    await syncCreatorName(ctx, creator, currentName);
+    return creator._id;
+  }
+  const _id = await ctx.db.insert("creators", { userId, ...creatorNameFields(currentName), isSearchable: false });
+  await syncAvatar(ctx, { _id, userId }, user?.image);
+  return _id;
 }
 
 export function comicText(value: string, maximum: number, label: string, required = false) {
@@ -33,19 +40,35 @@ export function comicText(value: string, maximum: number, label: string, require
 }
 
 type FirstChapterSeries = Pick<Doc<"series">,
-  "ownerId" | "title" | "description" | "slug" | "genre" | "cover" | "coverIsPrivate" | "privateChapterCount" | "lastPublishedAt"
+  "ownerId" | "title" | "description" | "slug" | "genre" | "cover" | "searchThumbnail"
+  | "coverIsPrivate" | "privateChapterCount" | "lastPublishedAt"
 > & {
   creatorId: Id<"creators">;
 };
 
 export function createSeriesForFirstChapter(ctx: MutationCtx, series: FirstChapterSeries) {
-  return ctx.db.insert("series", { ...series, chapterCount: 1, likeCount: 0 });
+  return ctx.db.insert("series", {
+    ...series, searchText: normalizeSearchText(series.title), chapterCount: 1, likeCount: 0,
+    isSearchable: series.lastPublishedAt !== undefined && !series.privateChapterCount,
+  });
+}
+
+type CoverSize = "original" | "search";
+
+export function coverSource(entry: Doc<"series"> | Doc<"publications">, size: CoverSize = "original") {
+  if (size === "search" && entry.searchThumbnail) return entry.searchThumbnail;
+  return entry.cover ?? ("pages" in entry ? entry.pages[0] : undefined);
+}
+
+export function publicationCover(ctx: QueryCtx, publication: Doc<"publications">, size: CoverSize = "original") {
+  const cover = coverSource(publication, size);
+  return cover ? ctx.storage.getUrl(cover) : null;
 }
 
 export async function publicationCard(ctx: QueryCtx, publication: Doc<"publications">) {
   const [creator, cover, series] = await Promise.all([
     ctx.db.get(publication.creatorId),
-    ctx.storage.getUrl(publication.cover ?? publication.pages[0]),
+    publicationCover(ctx, publication),
     publication.seriesId ? ctx.db.get(publication.seriesId) : null,
   ]);
   return {
@@ -69,19 +92,19 @@ export function publicCreatorSeries(ctx: QueryCtx, creatorId: Id<"creators">) {
     .order("desc");
 }
 
-export async function seriesCover(ctx: QueryCtx, series: Doc<"series">) {
-  let coverId = series.cover;
+export async function seriesCover(ctx: QueryCtx, series: Doc<"series">, size: CoverSize = "original") {
   if (series.coverIsPrivate) {
     const chapter = await publicSeriesChapters(ctx, series._id).first();
-    coverId = chapter?.cover ?? chapter?.pages[0];
+    return chapter ? publicationCover(ctx, chapter, size) : null;
   }
-  return coverId ? ctx.storage.getUrl(coverId) : null;
+  const cover = coverSource(series, size);
+  return cover ? ctx.storage.getUrl(cover) : null;
 }
 
-export async function seriesCard(ctx: QueryCtx, series: Doc<"series">) {
+export async function seriesCard(ctx: QueryCtx, series: Doc<"series">, size: CoverSize = "original") {
   const [creator, cover] = await Promise.all([
     series.creatorId ? ctx.db.get(series.creatorId) : null,
-    seriesCover(ctx, series),
+    seriesCover(ctx, series, size),
   ]);
   return {
     _id: series._id,

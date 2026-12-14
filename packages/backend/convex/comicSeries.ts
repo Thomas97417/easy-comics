@@ -3,7 +3,10 @@ import { v } from "convex/values";
 import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
 import { mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
-import { comicText, creatorRelationship, publicationCard, publicCreatorSeries, requireComicUser, seriesCard, seriesLike } from "./comics/shared";
+import {
+  comicText, creatorRelationship, normalizeSearchText, publicationCard,
+  publicCreatorSeries, requireComicUser, seriesCard, seriesLike,
+} from "./comics/shared";
 import { getViewCounter } from "./comics/views";
 import { publicChapterCount, publicSeriesChapters } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
@@ -19,6 +22,8 @@ export const create = mutation({
     await rateLimiter.limit(ctx, "createSeries", { key: user._id, throws: true });
     const id = await ctx.db.insert("series", {
       ...entry,
+      searchText: normalizeSearchText(entry.title),
+      isSearchable: false,
       ownerId: user._id,
       chapterCount: 0,
       likeCount: 0,
