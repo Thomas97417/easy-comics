@@ -64,7 +64,7 @@ export default function Header() {
           <Link
             to="/atelier"
             aria-label="Ouvrir l’atelier"
-            className={cn(buttonVariants({ variant: "brand" }), "h-10 gap-2 rounded-md px-2.5 text-sm font-semibold sm:h-11 sm:px-5")}
+            className={cn(buttonVariants({ variant: "brand" }), "mb-[3px] h-auto gap-2 self-stretch rounded-md px-2.5 text-sm font-semibold sm:px-5")}
           >
             <span className="hidden min-[370px]:inline sm:hidden">Atelier</span>
             <span className="hidden sm:inline">Ouvrir l’atelier</span>
