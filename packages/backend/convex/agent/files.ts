@@ -3,7 +3,7 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { httpAction, internalMutation, internalQuery } from "../_generated/server";
 import { authComponent } from "../auth";
-import { headers, fail, json } from "../comics/httpFiles";
+import { headers, fail, json, limitFileRequest } from "../comics/httpFiles";
 import { isUuid } from "./access";
 import { scope } from "./tables";
 
@@ -44,6 +44,8 @@ export const serve = httpAction(async (ctx, request) => {
   if (!isUuid(draftKey)) return fail("Brouillon invalide.", 400);
   const ownerId = user._id;
   if (request.method === "GET") {
+    const limited = await limitFileRequest(ctx, "agentDownload", ownerId);
+    if (limited) return limited;
     const storage = await ctx.runQuery(internal.agent.files.lookup, {
       ownerId,
       draftKey,
@@ -55,6 +57,8 @@ export const serve = httpAction(async (ctx, request) => {
   }
   const max = 1024 * 1024;
   if (Number(request.headers.get("content-length")) > max) return fail("Image trop volumineuse.", 413);
+  const limited = await limitFileRequest(ctx, "agentUpload", ownerId);
+  if (limited) return limited;
   const file = await request.blob();
   const bytes = new Uint8Array(await file.slice(0, 3).arrayBuffer());
   if (

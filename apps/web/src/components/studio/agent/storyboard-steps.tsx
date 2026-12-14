@@ -14,6 +14,7 @@ import { isImageCommand, toolLabels, type AgentCommand } from "@my-better-t-app/
 import { Textarea } from "@/components/ui/textarea";
 import { fetchImage, type FileId } from "@/lib/comic/agent/files";
 import { bubblePresets } from "@/lib/comic/bubbles/presets";
+import { comicActionMessage } from "@/lib/comic/cloud";
 import { IconButton } from "../studio-controls";
 
 const stepIcons = {
@@ -70,8 +71,8 @@ async function download(draftKey: string, file: FileId, number: number) {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-  } catch {
-    toast.error("Impossible de télécharger cette illustration.");
+  } catch (error) {
+    toast.error(comicActionMessage(error, "Impossible de télécharger cette illustration."));
   }
 }
 

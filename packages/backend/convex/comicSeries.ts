@@ -6,6 +6,7 @@ import { authComponent } from "./auth";
 import { comicText, creatorRelationship, publicationCard, publicCreatorSeries, requireComicUser, seriesCard, seriesLike } from "./comics/shared";
 import { getViewCounter } from "./comics/views";
 import { publicChapterCount, publicSeriesChapters } from "./comics/visibility";
+import { rateLimiter } from "./rateLimits";
 
 export const create = mutation({
   args: { title: v.string(), description: v.string() },
@@ -15,6 +16,7 @@ export const create = mutation({
       title: comicText(title, maxComicTitleLength, "Le titre", true),
       description: comicText(description, maxSynopsisLength, "Le résumé"),
     };
+    await rateLimiter.limit(ctx, "createSeries", { key: user._id, throws: true });
     const id = await ctx.db.insert("series", {
       ...entry,
       ownerId: user._id,

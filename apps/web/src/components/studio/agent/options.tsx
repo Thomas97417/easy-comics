@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { chatModels, imageModels, optionsSchema, type AgentOptions } from "@my-better-t-app/backend/agent/commands";
 import { Button } from "@/components/ui/button";
+import { comicActionMessage } from "@/lib/comic/cloud";
 import {
   DropdownMenu,
   DropdownMenuGroup,
@@ -76,8 +77,8 @@ export function Options({
   const { direct } = settings;
 
   function change(patch: Partial<AgentOptions>) {
-    void configure({ draftKey, conversationKey, settings: { ...settings, ...patch } }).catch(() =>
-      toast.error("Réglages indisponibles."),
+    void configure({ draftKey, conversationKey, settings: { ...settings, ...patch } }).catch((error) =>
+      toast.error(comicActionMessage(error, "Réglages indisponibles.")),
     );
   }
 

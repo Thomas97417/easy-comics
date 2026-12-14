@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalMutation, mutation, query } from "../_generated/server";
 import { requireComicUser } from "../comics/shared";
+import { rateLimiter } from "../rateLimits";
 import { keyFor } from "./access";
 
 export const connection = query({
@@ -62,6 +63,7 @@ export const removeUser = internalMutation({
 export const start = internalMutation({
   args: { ownerId: v.string(), state: v.string(), verifier: v.string() },
   handler: async (ctx, { ownerId, state, verifier }) => {
+    await rateLimiter.limit(ctx, "openRouterConnect", { key: ownerId, throws: true });
     const key = await keyFor(ctx, ownerId);
     const pending = { state, verifier, expires: Date.now() + 600_000 };
     if (key) await ctx.db.patch(key._id, { pending });
