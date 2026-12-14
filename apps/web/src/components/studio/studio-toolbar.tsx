@@ -29,6 +29,7 @@ import { IconButton, StudioMenu } from "./studio-controls";
 type Props = {
   editor: ComicEditor;
   tool: CanvasTool;
+  readOnly?: boolean;
   setTool: (tool: CanvasTool) => void;
   showMeasurements: boolean;
   toggleMeasurements: () => void;
@@ -41,10 +42,11 @@ const divider = <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-
 const toolSize = "size-7 sm:size-8";
 
 export function StudioToolbar({
-  editor, tool, setTool, showMeasurements, toggleMeasurements, scale, onZoom, onImport,
+  editor, tool, readOnly, setTool, showMeasurements, toggleMeasurements, scale, onZoom, onImport,
 }: Props) {
   const percent = Math.round(scale * 100);
   function addToPage(add: () => void) {
+    if (readOnly) return;
     add();
     setTool("select");
   }
@@ -59,7 +61,7 @@ export function StudioToolbar({
         <IconButton
           label="Annuler"
           className={toolSize}
-          disabled={!editor.canUndo}
+          disabled={readOnly || !editor.canUndo}
           onClick={editor.undo}
         >
           <Undo2 />
@@ -67,7 +69,7 @@ export function StudioToolbar({
         <IconButton
           label="Rétablir"
           className={toolSize}
-          disabled={!editor.canRedo}
+          disabled={readOnly || !editor.canRedo}
           onClick={editor.redo}
         >
           <Redo2 />
@@ -76,6 +78,7 @@ export function StudioToolbar({
         <IconButton
           label="Sélection (V)"
           className={toolSize}
+          disabled={readOnly}
           aria-pressed={tool === "select"}
           onClick={() => setTool("select")}
         >
@@ -84,6 +87,7 @@ export function StudioToolbar({
         <IconButton
           label="Déplacer la vue (H)"
           className={toolSize}
+          disabled={readOnly}
           aria-pressed={tool === "pan"}
           onClick={() => setTool("pan")}
         >
@@ -92,25 +96,27 @@ export function StudioToolbar({
         <IconButton
           label="Afficher les cotes (M)"
           aria-keyshortcuts="M"
-          aria-pressed={showMeasurements}
+          aria-pressed={!readOnly && showMeasurements}
           className={toolSize}
+          disabled={readOnly}
           onClick={toggleMeasurements}
         >
           <Ruler />
         </IconButton>
         {divider}
-        <IconButton label="Ajouter une image" className={toolSize} onClick={onImport}>
+        <IconButton label="Ajouter une image" className={toolSize} disabled={readOnly} onClick={onImport}>
           <ImagePlus />
         </IconButton>
         <IconButton
           label="Ajouter un texte"
           className={toolSize}
+          disabled={readOnly}
           onClick={() => addToPage(editor.addText)}
         >
           <Type />
         </IconButton>
-        <BubbleToolbar onAdd={(preset) => addToPage(() => editor.addBubble(preset))} />
-        <DropdownMenu>
+        <BubbleToolbar disabled={readOnly} onAdd={(preset) => addToPage(() => editor.addBubble(preset))} />
+        <DropdownMenu disabled={readOnly}>
           <DropdownMenuTrigger
             render={
               <IconButton label="Ajouter des cases" className={toolSize}>

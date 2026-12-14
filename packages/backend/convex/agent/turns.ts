@@ -2,11 +2,12 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import { mutation, type MutationCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
+import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { contextSchema, maxAgentAttachments, planSchema } from "../../agent/commands";
 import { revisePlan, validatePlan } from "../../agent/validate";
 import { activeFor, cardsFor, identity, keyFor, owned, threadFor } from "./access";
-import { references } from "./tables";
+import { conversationArgs, references } from "./tables";
 
 export async function schedule(ctx: MutationCtx, id: Id<"agentTurns">, step: number) {
   await ctx.scheduler.runAfter(0, internal.agent.worker.run, { id, step });
@@ -20,7 +21,7 @@ export async function schedule(ctx: MutationCtx, id: Id<"agentTurns">, step: num
 
 export const send = mutation({
   args: {
-    draftKey: v.string(),
+    ...conversationArgs,
     requestId: v.string(),
     text: v.string(),
     context: v.string(),
@@ -29,13 +30,14 @@ export const send = mutation({
   },
   handler: async (
     ctx,
-    { draftKey, requestId, text, context, attachments, referencePages, sources, revisionOf },
+    { draftKey, conversationKey, requestId, text, context, attachments, referencePages, sources, revisionOf },
   ): Promise<Id<"agentTurns">> => {
-    const scope = await identity(ctx, draftKey);
+    const scope = { ...(await identity(ctx, draftKey)), conversationKey };
     const prior = await ctx.db
       .query("agentTurns")
       .withIndex("by_request", (q) =>
-        q.eq("ownerId", scope.ownerId).eq("draftKey", draftKey).eq("requestId", requestId),
+        q.eq("ownerId", scope.ownerId).eq("draftKey", draftKey)
+          .eq("conversationKey", conversationKey).eq("requestId", requestId),
       )
       .unique();
     if (prior) return prior._id;
@@ -49,6 +51,7 @@ export const send = mutation({
         referencePages = previous.referencePages;
       }
       await ctx.db.patch(revisionOf, { status: "dismissed" });
+      await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
     }
     if (!(await keyFor(ctx, scope.ownerId))?.sealed)
       throw new ConvexError("Connectez votre compte OpenRouter.");
@@ -81,11 +84,12 @@ export const send = mutation({
       description,
       image,
     }));
+    const request = comicText(text, 6000, "La demande", true);
     const id = await ctx.db.insert("agentTurns", {
       ...scope,
       requestId,
       settings: thread.settings,
-      text: comicText(text, 6000, "La demande", true),
+      text: request,
       context: JSON.stringify(data),
       attachments,
       referencePages: referencePages?.map(({ file, name }) => ({
@@ -101,7 +105,12 @@ export const send = mutation({
       spent: 0,
       costKnown: true,
     });
-    await ctx.db.patch(thread._id, { active: id });
+    const title = [...request.replace(/\s+/g, " ")];
+    await ctx.db.patch(thread._id, {
+      active: id,
+      working: true,
+      title: thread.title ?? (title.length > 60 ? title.slice(0, 59).join("").trimEnd() + "…" : title.join("")),
+    });
     await schedule(ctx, id, 0);
     return id;
   },
@@ -110,12 +119,14 @@ export const send = mutation({
 export const approve = mutation({
   args: { id: v.id("agentTurns"), changes: v.array(v.object({ index: v.number(), value: v.string() })) },
   handler: async (ctx, { id, changes }) => {
-    const { turn } = await activeFor(ctx, id);
+    const { thread, turn } = await activeFor(ctx, id);
     if (turn.status !== "approval" || !turn.plan) throw new ConvexError("Découpage déjà validé.");
     const plan = revisePlan(planSchema.parse(JSON.parse(turn.plan)), changes);
     const checked = validatePlan(plan, contextSchema.parse(JSON.parse(turn.context)));
     if (!checked.drawings.length) throw new ConvexError("Aucune illustration à générer.");
     await ctx.db.patch(id, { plan: JSON.stringify(checked.plan), status: "drawing", step: turn.step + 1 });
+    await ctx.db.patch(thread._id, { working: true });
+    await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
     await schedule(ctx, id, turn.step + 1);
   },
 });
@@ -123,7 +134,7 @@ export const approve = mutation({
 export const resume = mutation({
   args: { id: v.id("agentTurns") },
   handler: async (ctx, { id }) => {
-    const { turn } = await activeFor(ctx, id);
+    const { thread, turn } = await activeFor(ctx, id);
     if (turn.status !== "failed") throw new ConvexError("Demande déjà en cours.");
     if (!(await keyFor(ctx, turn.ownerId))?.sealed) throw new ConvexError("Reconnectez OpenRouter.");
     await ctx.db.patch(id, {
@@ -131,6 +142,7 @@ export const resume = mutation({
       error: undefined,
       step: turn.step + 1,
     });
+    await ctx.db.patch(thread._id, { working: true });
     await schedule(ctx, id, turn.step + 1);
   },
 });
@@ -141,6 +153,7 @@ export const finish = mutation({
     const { thread, turn } = await activeFor(ctx, id);
     if (applied && turn.status !== "ready") throw new ConvexError("Résultat indisponible.");
     await ctx.db.patch(id, { status: applied ? "applied" : "dismissed", running: false });
-    await ctx.db.patch(thread._id, { active: undefined });
+    await ctx.db.patch(thread._id, { active: undefined, working: false });
+    await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
   },
 });

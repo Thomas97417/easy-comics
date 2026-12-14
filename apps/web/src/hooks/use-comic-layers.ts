@@ -26,9 +26,9 @@ import { useLayerSelection } from "./use-layer-selection";
 
 type ChangePage = (update: (page: ComicPage) => ComicPage) => void;
 
-export function useComicLayers(page: ComicPage, changePage: ChangePage) {
+export function useComicLayers(page: ComicPage, changePage: ChangePage, protectedIds: ReadonlySet<string>) {
   const layers = useMemo(() => flattenLayers(page.layers), [page.layers]);
-  const selection = useLayerSelection(page, layers);
+  const selection = useLayerSelection(page, layers, protectedIds);
   const { selectedEntries, selectLayer, selectEntries } = selection;
   const selectionIds = new Set(selectedEntries.map(({ id }) => id));
   const groupIds = new Set(
@@ -160,9 +160,9 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage) {
     removeLayer: (id: string) => removeEntries(new Set([id])),
     removeSelection: () => removeEntries(selectionIds),
     moveLayer: (id: string, target: MoveTarget) =>
-      changeStack((entries) => moveLayerEntry(entries, id, target)),
+      changeStack((entries) => protectedIds.has(id) ? entries : moveLayerEntry(entries, id, target)),
     dropLayer: (id: string, destination: LayerDestination) =>
-      changeStack((entries) => dropLayerEntry(entries, id, destination)),
+      changeStack((entries) => protectedIds.has(id) ? entries : dropLayerEntry(entries, id, destination)),
     moveLayerOut,
     groupSelection,
     renameGroup,

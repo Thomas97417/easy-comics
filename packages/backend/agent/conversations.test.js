@@ -1,0 +1,110 @@
+import { afterEach, expect, spyOn, test } from "bun:test";
+import { internal } from "../convex/_generated/api";
+import { defaultOptions } from "./commands";
+import { agent, draftKey, messageArgs, provider, restoreMocks, sendArgs, setup } from "./fixtures";
+
+afterEach(restoreMocks);
+
+test("deux conversations traitent leurs demandes et conservent leurs historiques indépendamment", async () => {
+  const { alice, bob, t, queued } = await setup();
+  const second = { draftKey, conversationKey: crypto.randomUUID() };
+  const replies = new Map();
+  const requests = new Map();
+  spyOn(globalThis, "fetch").mockImplementation(async (_, options) => {
+    const body = JSON.parse(options.body);
+    const { request, history } = JSON.parse(body.messages[1].content[0].text);
+    requests.set(request, history);
+    await replies.get(request);
+    return Response.json({
+      choices: [{ message: { content: JSON.stringify({ message: "Voici la réponse.", commands: [] }) } }],
+    });
+  });
+  await alice.mutation(agent.studio.createConversation, second);
+  await alice.mutation(agent.studio.createConversation, second);
+  await alice.mutation(agent.studio.configure, { ...second, settings: { ...defaultOptions, direct: true } });
+
+  const mainTurn = await alice.mutation(agent.turns.send, sendArgs);
+  const secondArgs = { ...sendArgs, ...second, text: "Préparer les dialogues" };
+  const secondTurn = await alice.mutation(agent.turns.send, secondArgs);
+  expect(secondTurn).not.toBe(mainTurn);
+  expect(await alice.mutation(agent.turns.send, secondArgs)).toBe(secondTurn);
+  expect(queued).toHaveLength(2);
+  expect(await alice.query(agent.studio.get, { draftKey })).toMatchObject({ active: mainTurn, settings: defaultOptions });
+  expect(await alice.query(agent.studio.get, second)).toMatchObject({ active: secondTurn, settings: { direct: true } });
+  expect(await alice.query(agent.studio.conversations, { draftKey })).toMatchObject([
+    { title: sendArgs.text, working: true },
+    { conversationKey: second.conversationKey, title: secondArgs.text, working: true },
+  ]);
+
+  const pending = Promise.withResolvers();
+  replies.set(sendArgs.text, pending.promise);
+  const mainJob = queued.shift()();
+  try {
+    await queued.shift()();
+    expect(await alice.query(agent.studio.get, { draftKey })).toMatchObject({ active: mainTurn });
+    expect((await alice.query(agent.studio.get, second)).active).toBeUndefined();
+  } finally {
+    pending.resolve();
+    await mainJob;
+  }
+  expect(requests.get(sendArgs.text)).toEqual([]);
+  expect(requests.get(secondArgs.text)).toEqual([]);
+
+  const followup = { ...secondArgs, requestId: crypto.randomUUID(), text: "Raccourcir la dernière réplique" };
+  await alice.mutation(agent.turns.send, followup);
+  await queued.shift()();
+  expect(requests.get(followup.text)).toMatchObject([{ request: secondArgs.text, result: "answered" }]);
+  expect((await alice.query(agent.studio.messages, { ...messageArgs, ...second })).page.map(({ text }) => text))
+    .toEqual([followup.text, secondArgs.text]);
+  expect((await alice.query(agent.studio.messages, messageArgs)).page.map(({ _id }) => _id)).toEqual([mainTurn]);
+  expect((await bob.query(agent.studio.messages, { ...messageArgs, ...second })).page).toEqual([]);
+  await expect(bob.mutation(agent.studio.configure, { ...second, settings: defaultOptions })).rejects.toThrow("introuvable");
+  await expect(alice.mutation(agent.turns.send, { ...secondArgs, draftKey: crypto.randomUUID() })).rejects.toThrow("introuvable");
+  expect((await t.run((ctx) => ctx.db.get(mainTurn))).conversationKey).toBeUndefined();
+});
+
+test("une ancienne confirmation de lecture préserve le résultat d’une nouvelle étape", async () => {
+  const { alice, bob, t, queued } = await setup();
+  const conversation = { draftKey, conversationKey: crypto.randomUUID() };
+  await alice.mutation(agent.studio.createConversation, conversation);
+  const list = async () => (await alice.query(agent.studio.conversations, { draftKey }))[1];
+  const page = { id: "suite", name: "La suite", width: 900, height: 1200 };
+  const bounds = { x: 0, y: 0, width: 200, height: 300 };
+  const target = { id: "image-p1", kind: "panel", name: "Quai", locked: false, bounds };
+  provider({ message: "Voici le découpage.", commands: [
+    { tool: "createPage", pageId: page.id, name: page.name, width: page.width, height: page.height },
+    ...["p1", page.id].map((pageId) => ({
+      tool: "generateImage", pageId, id: `image-${pageId}`, prompt: "Un quai",
+      bounds,
+    })),
+  ] });
+  const id = await alice.mutation(agent.turns.send, {
+    ...sendArgs,
+    ...conversation,
+    context: JSON.stringify({ ...JSON.parse(sendArgs.context), layers: [target], selection: [target.id] }),
+  });
+  await queued.shift()();
+  const approval = (await list()).completion;
+  expect(approval).toMatchObject({ status: "approval", unread: true });
+  expect((await list()).proposal).toBeUndefined();
+
+  await alice.mutation(agent.turns.approve, { id, changes: [] });
+  await queued.shift()();
+  expect(await list()).toMatchObject({ working: true, completion: approval });
+  await queued.shift()();
+  const ready = (await list()).completion;
+  expect(ready).toMatchObject({ status: "ready", unread: true });
+  expect(ready.id).not.toBe(approval.id);
+  const proposal = (await list()).proposal;
+  expect(proposal).toMatchObject({ id, pageIds: ["p1"], newPages: [page], modifiedLayers: { pageId: "p1", ids: [target.id] } });
+  expect((await bob.query(agent.studio.conversations, { draftKey })).every(({ proposal }) => !proposal)).toBe(true);
+  await alice.mutation(agent.studio.markCompletionRead, { ...conversation, completionId: approval.id });
+  await bob.mutation(agent.studio.markCompletionRead, { ...conversation, completionId: ready.id });
+  await t.mutation(internal.agent.steps.fail, { id, step: 0, error: "Délai dépassé" });
+  expect((await list()).completion).toEqual(ready);
+  await alice.mutation(agent.studio.markCompletionRead, { ...conversation, completionId: ready.id });
+  expect((await list()).completion).toMatchObject({ id: ready.id, unread: false });
+  expect((await list()).proposal).toEqual(proposal);
+  await alice.mutation(agent.turns.finish, { id, applied: true });
+  expect((await list()).proposal).toBeUndefined();
+});

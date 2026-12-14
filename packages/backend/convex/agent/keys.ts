@@ -39,6 +39,14 @@ export const removeUser = internalMutation({
         return;
       }
     }
+    const notifications = await ctx.db.query("comicNotifications")
+      .withIndex("by_recipient_and_date", (q) => q.eq("recipientId", ownerId))
+      .take(32);
+    for (const notification of notifications) await ctx.db.delete(notification._id);
+    if (notifications.length === 32) {
+      await ctx.scheduler.runAfter(0, internal.agent.keys.removeUser, { ownerId });
+      return;
+    }
     const files = await ctx.db
       .query("agentFiles")
       .withIndex("by_owner", (q) => q.eq("ownerId", ownerId))

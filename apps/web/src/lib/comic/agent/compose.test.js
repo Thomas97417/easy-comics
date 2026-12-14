@@ -145,3 +145,19 @@ test("une mise en page personnalisée respecte les autres pages et le cadrage d�
   bounds.width = 2000;
   expect(() => compose(comic, scope, plan(commands), new Map(), true)).toThrow("Découpage");
 });
+
+test("une page proposée reste applicable après le retrait d’une page de contexte intacte", () => {
+  const source = newPage("Ouverture");
+  const remaining = newPage("Interlude");
+  const comic = { title: "Test", pages: [source, remaining] };
+  const scope = { active: source.id, selection: [] };
+  const create = { tool: "createPage", pageId: "suite", name: "Suite", width: 800, height: 900 };
+  const refinement = { ...comic, pages: [remaining] };
+  const original = compose(comic, scope, plan([create]), new Map());
+  const rebased = compose(refinement, scope, plan([create]), new Map(), false, original);
+
+  expect(rebased.comic.pages[0]).toBe(remaining);
+  expect(rebased.comic.pages[1]).toEqual(original.pages[0]);
+  const edit = { tool: "addText", pageId: source.id, id: "legende", text: "Arrivée", bounds: { x: 0, y: 0, width: 200, height: 100 } };
+  expect(() => compose(refinement, scope, plan([edit]), new Map())).toThrow("La page ciblée");
+});

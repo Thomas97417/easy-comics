@@ -1,26 +1,47 @@
-import { useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { bubblePresets } from "@/lib/comic/bubbles/presets";
 import type { BubblePresetId } from "@/lib/comic/bubbles/presets";
 import { loadImage } from "@/lib/comic/images";
 import { copyLayerEntry, mapLayers } from "@/lib/comic/layer-stack";
 import { fillFrame, layoutPanels, newImage, newPage, newPanel, newText } from "@/lib/comic/model";
-import type { ComicPage, Layout } from "@/lib/comic/model";
+import type { Comic, ComicPage, Layout } from "@/lib/comic/model";
 import { moveById, renumberPages } from "@/lib/comic/order";
 import type { MoveTarget } from "@/lib/comic/order";
 import { pageMargin } from "@/lib/comic/page-margins";
+import { noProtection, preservesProtectedEdits, protectedLayers } from "@/lib/comic/protected-edits";
+import type { EditProtection } from "@/lib/comic/protected-edits";
 import { sampleComic, sampleLayerId } from "@/lib/comic/sample";
 import { useComicLayers } from "./use-comic-layers";
-import { useComicProject, type ComicProjectOptions } from "./use-comic-project";
+import { useComicProject, type ComicProject, type ComicProjectOptions } from "./use-comic-project";
 
 export type ImageImportTarget = { layerId?: string; point?: { x: number; y: number } };
 
 export function useComicEditor(options?: ComicProjectOptions) {
-  const project = useComicProject(options);
-  const { comic, change } = project;
+  return useComicDraftEditor(useComicProject(options));
+}
+
+export function useComicDraftEditor(project: ComicProject, protection: EditProtection = noProtection) {
+  const { comic, draftKey } = project;
   const [pageId, setPageId] = useState(comic.pages[0].id);
   const page = comic.pages.find((item) => item.id === pageId) ?? comic.pages[0];
-  const layers = useComicLayers(page, changePage);
+  const targets = protection.get(page.id);
+  const protectedLayerIds = useMemo(() => protectedLayers(page, targets), [page, targets]);
+  const layers = useComicLayers(page, changePage, protectedLayerIds);
+  const latest = useRef({ draftKey, protection });
+  useLayoutEffect(() => { latest.current = { draftKey, protection }; }, [draftKey, protection]);
+
+  function edit(update: (comic: Comic) => Comic) {
+    const currentProtection = latest.current;
+    if (currentProtection.draftKey !== draftKey) return;
+    project.change((current) => {
+      const next = update(current);
+      return preservesProtectedEdits(current, next, currentProtection.protection) ? next : current;
+    });
+  }
+
+  const allowHistory = (current: { draftKey: string; comic: Comic }, next: { draftKey: string; comic: Comic }) =>
+    current.draftKey !== next.draftKey || preservesProtectedEdits(current.comic, next.comic, protection);
 
   function selectPage(id: string) {
     setPageId(id);
@@ -28,7 +49,7 @@ export function useComicEditor(options?: ComicProjectOptions) {
   }
 
   function changePage(update: (current: ComicPage) => ComicPage, id = page.id) {
-    change((current) => {
+    edit((current) => {
       const previous = current.pages.find((item) => item.id === id);
       if (!previous) return current;
       const next = update(previous);
@@ -38,7 +59,7 @@ export function useComicEditor(options?: ComicProjectOptions) {
   }
 
   function changePageOrder(update: (pages: ComicPage[]) => ComicPage[]) {
-    change((current) => {
+    edit((current) => {
       const pages = update(current.pages);
       if (pages === current.pages || !pages.length) return current;
       return { ...current, pages: renumberPages(pages) };
@@ -67,7 +88,7 @@ export function useComicEditor(options?: ComicProjectOptions) {
   }
 
   function removePage(id: string) {
-    if (comic.pages.length === 1) return;
+    if (comic.pages.length === 1 || protection.has(id)) return;
     const index = comic.pages.findIndex((item) => item.id === id);
     if (index < 0) return;
     if (page.id === id) selectPage((comic.pages[index + 1] ?? comic.pages[index - 1]).id);
@@ -84,7 +105,7 @@ export function useComicEditor(options?: ComicProjectOptions) {
   }
 
   async function importImages(files: File[], target: ImageImportTarget = {}) {
-    if (!files.length) return;
+    if (!files.length || (target.layerId && protectedLayerIds.has(target.layerId))) return;
     const results = await Promise.allSettled(
       files.map(async (file) => {
         if (file.type && !file.type.startsWith("image/")) throw new Error("Fichier non image");
@@ -131,6 +152,12 @@ export function useComicEditor(options?: ComicProjectOptions) {
     ...project,
     ...layers,
     page,
+    protectedLayerIds,
+    isPageProtected: (id: string) => protection.has(id),
+    undo: () => project.undo(allowHistory),
+    redo: () => project.redo(allowHistory),
+    canUndo: !!project.previousDraft && allowHistory(project, project.previousDraft),
+    canRedo: !!project.nextDraft && allowHistory(project, project.nextDraft),
     selectPage,
     addPage,
     duplicatePage,
@@ -148,7 +175,7 @@ export function useComicEditor(options?: ComicProjectOptions) {
     addLayout: (layout: Layout) => layers.appendLayers(layoutPanels(page, layout)),
     importImages,
     rename: (title: string) =>
-      change((current) => (title === current.title ? current : { ...current, title })),
+      edit((current) => (title === current.title ? current : { ...current, title })),
     newComic: () => {
       const first = newPage("Page 1");
       project.replace({ title: "Sans titre", pages: [first] });

@@ -25,9 +25,11 @@ const toolbarActions = [
 export function LayerToolbar({
   actions,
   selectedCount,
+  readOnly,
 }: {
   actions: LayerActions;
   selectedCount: number;
+  readOnly: boolean;
 }) {
   const icons = {
     selectAll: ListChecks,
@@ -55,7 +57,7 @@ export function LayerToolbar({
             title={`${shortcut.label} (${shortcutText(shortcut)})`}
             aria-keyshortcuts={ariaShortcut(shortcut)}
             aria-pressed={action.pressed}
-            disabled={action.disabled}
+            disabled={readOnly || action.disabled}
             className={cn(
               "h-8 w-full rounded-lg [@media(max-height:540px)]:h-7",
               name === "remove" && "hover:bg-destructive/10 hover:text-destructive",

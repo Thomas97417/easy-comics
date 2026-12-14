@@ -13,14 +13,22 @@ type Props = {
   titleId: string;
   addLabel: string;
   addItems: ReactNode;
+  addDisabled?: boolean;
   children: ReactNode;
 };
 
-export function SidebarSection({ title, titleId, addLabel, addItems, children }: Props) {
+export function SidebarSection({ title, titleId, addLabel, addItems, addDisabled, children }: Props) {
+  const addButton = (
+    <IconButton label={addLabel} disabled={addDisabled} className="size-7 border border-border text-foreground">
+      <Plus aria-hidden="true" className="size-3.5" />
+    </IconButton>
+  );
+
   return (
     <Collapsible
       defaultOpen
       render={<section />}
+      id={`${titleId}-section`}
       aria-labelledby={titleId}
       className="flex min-h-0 flex-none flex-col px-3.5 data-open:flex-1"
     >
@@ -34,16 +42,12 @@ export function SidebarSection({ title, titleId, addLabel, addItems, children }:
             {title}
           </CollapsibleTrigger>
         </h2>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <IconButton label={addLabel} className="size-7 border border-border text-foreground">
-                <Plus aria-hidden="true" className="size-3.5" />
-              </IconButton>
-            }
-          />
-          <StudioMenu align="end">{addItems}</StudioMenu>
-        </DropdownMenu>
+        {addDisabled ? addButton : (
+          <DropdownMenu>
+            <DropdownMenuTrigger render={addButton} />
+            <StudioMenu align="end">{addItems}</StudioMenu>
+          </DropdownMenu>
+        )}
       </div>
       {/* Let the native scrollbar use the section's end padding. */}
       <CollapsibleContent

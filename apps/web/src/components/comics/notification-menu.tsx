@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useMarkNotificationRead } from "@/hooks/use-mark-notification-read";
+import { notificationLink } from "@/lib/comic/notifications";
 import { cn } from "@/lib/utils";
 import { NotificationSummary } from "./notification-summary";
 
@@ -62,7 +63,7 @@ export function NotificationMenu() {
             ) : recent.page.map((item) => (
               <DropdownMenuItem
                 key={item._id}
-                render={<Link to="/publications/$publicationId" params={{ publicationId: item.publicationId }} />}
+                render={<Link {...notificationLink(item)} />}
                 onClick={() => { if (!item.read) markAsRead(item._id); }}
                 className={cn(
                   "cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 hover:bg-muted",

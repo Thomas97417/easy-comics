@@ -1,3 +1,33 @@
+.studio-layout {
+  --studio-left-min: 230px;
+  --studio-right-min: 320px;
+  --studio-canvas-min: 360px;
+}
+
+@media (width >= 64rem) {
+  .studio-layout {
+    grid-template-columns:
+      minmax(var(--studio-left-min), calc(var(--studio-left-min) + var(--studio-left-extra)))
+      minmax(var(--studio-canvas-min), 1fr)
+      minmax(var(--studio-right-min), calc(var(--studio-right-min) + var(--studio-right-extra)));
+  }
+}
+
+@media (width >= 80rem) {
+  .studio-layout {
+    --studio-left-min: 248px;
+    --studio-right-min: 360px;
+  }
+}
+
+.studio-section-split:not(:has(> section[data-closed])) > section:first-child {
+  flex: 0 0 var(--studio-pages-height, calc((100% - 1px) / 2));
+}
+
+.studio-section-split:has(> section[data-closed]) .studio-section-resize {
+  display: none;
+}
+
 .studio-workspace {
   --grid-dot: #cececa;
   background-color: #efefed;

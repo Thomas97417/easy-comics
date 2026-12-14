@@ -1,34 +1,70 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { useMutation, useQuery } from "convex/react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "convex/react";
 import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { isImageCommand, planSchema } from "@my-better-t-app/backend/agent/commands";
+import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { compose } from "@/lib/comic/agent/compose";
 import { drawingBlob } from "@/lib/comic/agent/files";
 import type { Comic } from "@/lib/comic/model";
 import { watchDraft } from "@/lib/comic/storage";
-import { Review } from "./review";
-import type { AgentProps, Turn } from "./types";
+import type { AgentProps, ProposalReview, Turn } from "./types";
+import { useFinishTurn } from "./use-finish-turn";
 
-type Proposal = ReturnType<typeof compose> & { base: Comic; turn: Turn; changed: boolean };
+type Proposal = ReturnType<typeof compose> & {
+  base: Comic;
+  draftKey: string;
+  turn: Turn;
+  plan: AgentPlan;
+  images: ReadonlyMap<string, Blob>;
+  changed: boolean;
+};
+type Application = { proposal: Proposal; pageId: string; notify: boolean };
+type ProposalAction = "inspect" | "apply";
+type Props = AgentProps & { selected?: boolean; claimCommit?: () => boolean };
 
-export function useProposal({ editor, canvas, closePanel, reviewing, visible }: AgentProps, active?: Turn) {
-  const finish = useMutation(api.agent.turns.finish);
+function proposalError(error: unknown) {
+  return error instanceof Error ? error.message : "Chargement de la proposition impossible.";
+}
+
+export function useProposal({
+  editor, closePanel, registerReview, reviewPageId, visible, selected = true, claimCommit,
+}: Props, active?: Turn) {
+  const finish = useFinishTurn();
   const project = useQuery(
     api.comicProjects.getMine,
     editor.cloud ? { projectId: editor.cloud.projectId } : "skip",
   );
   const origin = useRef<{ requestId: string; comic: Comic; revision?: number } | null>(null);
   const applied = useRef<string | null>(null);
+  const applying = useRef<Application | null>(null);
+  const [application, setApplication] = useState<Application>();
   const cache = useRef<{ id: string; images: Map<string, Blob> } | null>(null);
+  const requested = useRef<{ id: Turn["_id"]; action: ProposalAction } | null>(null);
   const [preview, setPreview] = useState<Proposal>();
+  const [view, setView] = useState<{ id: Turn["_id"]; visible: boolean }>();
   const [failure, setFailure] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const ready = active?.status === "ready" ? active._id : undefined;
   const { draftKey } = editor;
   const cloudChanged = !!editor.cloud && project?.revision !== editor.cloud.revision;
+  const available = !!ready && applied.current !== ready && application?.proposal.turn._id !== ready;
+  const stored = available && preview?.draftKey === draftKey && preview.turn._id === ready ? preview : undefined;
+  const { comic } = editor;
+  const projection = useMemo<{ prepared?: Proposal; error?: string }>(() => {
+    if (!selected || !stored || stored.base === comic) return { prepared: stored };
+    try {
+      const result = compose(comic, stored.turn.scope, stored.plan, stored.images, false, stored);
+      return { prepared: { ...stored, ...result, base: comic, changed: true } };
+    } catch (error) {
+      return { error: proposalError(error) };
+    }
+  }, [comic, selected, stored]);
+  const { prepared } = projection;
+  const currentPreview = selected ? prepared : undefined;
+  const viewPreference = view && view.id === ready ? view.visible : undefined;
+  const showing = !!currentPreview && (viewPreference ?? visible);
 
   useEffect(
     () =>
@@ -39,26 +75,44 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible }: 
     [draftKey],
   );
 
-  function commit(proposal: Proposal) {
-    if (proposal.base !== editor.comic || applied.current === proposal.turn._id) return;
-    applied.current = proposal.turn._id;
+  function commit(proposal: Proposal, notify = true, pageId = proposal.pages[0].id) {
+    if (proposal.base !== editor.comic || applied.current === proposal.turn._id || applying.current) return false;
+    if (claimCommit && !claimCommit()) return false;
+    applying.current = { proposal, notify, pageId };
+    setApplication(applying.current);
     editor.change((current) => (current === proposal.base ? proposal.comic : current));
-    editor.selectPage(proposal.pages[0].id);
+    return true;
+  }
+
+  useEffect(() => {
+    if (!application || applying.current !== application) return;
+    applying.current = null;
+    setApplication(undefined);
+    const { proposal, notify, pageId } = application;
+    if (!editor.hasSnapshot(proposal.comic)) {
+      setPreview(proposal);
+      if (notify) toast.info("Le brouillon a changé. Vérifiez la proposition avant de la réappliquer.");
+      return;
+    }
+    applied.current = proposal.turn._id;
+    if (editor.draftKey === proposal.draftKey) editor.selectPage(pageId);
     setPreview(undefined);
     origin.current = null;
-    toast.success("Proposition appliquée. Annuler rétablit la version précédente.");
+    if (notify) toast.success("Proposition appliquée. Annuler rétablit la version précédente.");
     void finish({ id: proposal.turn._id, applied: true }).catch(() => {
       toast.error("Changements appliqués localement. Le fil n’a pas pu être actualisé.");
     });
-  }
+  }, [application, editor, finish]);
 
-  const prepare = useEffectEvent(async (signal: AbortSignal, manual: boolean) => {
-    if (!active?.plan) return;
+  const prepare = useEffectEvent(async (signal: AbortSignal, action?: ProposalAction) => {
+    if (!active?.plan || applying.current || applied.current === active._id || (!action && stored)) return;
+    const original = origin.current;
     if (
-      !manual &&
-      (origin.current?.requestId !== active.requestId ||
-        origin.current.comic !== editor.comic ||
-        (!visible && !active.settings.direct) ||
+      !action && !selected &&
+      (!active.settings.direct ||
+        !original ||
+        original.requestId !== active.requestId ||
+        original.comic !== editor.comic ||
         document.visibilityState !== "visible")
     )
       return;
@@ -73,18 +127,18 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible }: 
         if (images.has(c.id)) continue;
         images.set(c.id, await drawingBlob(draftKey, active.outputs[i], signal));
       }
-      if (!signal.aborted) show(active, images, manual);
+      if (!signal.aborted) show(active, plan, images, action);
     } catch (error) {
       if (!signal.aborted)
-        setFailure(error instanceof Error ? error.message : "Chargement de la proposition impossible.");
+        setFailure(proposalError(error));
     } finally {
       if (!signal.aborted) setLoading(false);
     }
   });
 
-  const show = useEffectEvent((turn: Turn, images: Map<string, Blob>, manual: boolean) => {
+  const show = useEffectEvent((turn: Turn, plan: AgentPlan, images: Map<string, Blob>, action?: ProposalAction) => {
     if (turn._id !== ready || !turn.plan || applied.current === turn._id) return;
-    const result = compose(editor.comic, turn.scope, JSON.parse(turn.plan), images);
+    const result = compose(editor.comic, turn.scope, plan, images, false, stored);
     const original = origin.current;
     const changed =
       !original ||
@@ -92,57 +146,86 @@ export function useProposal({ editor, canvas, closePanel, reviewing, visible }: 
       original.comic !== editor.comic ||
       original.revision !== editor.cloud?.revision ||
       cloudChanged;
-    const proposal = { ...result, turn, base: editor.comic, changed };
-    if (!manual && turn.settings.direct && !changed && document.visibilityState === "visible") {
-      commit(proposal);
-    } else if (manual || (visible && !changed)) {
+    const proposal = { ...result, turn, plan, images, base: editor.comic, draftKey, changed };
+    const automatic = !action && turn.settings.direct && document.visibilityState === "visible";
+    if (!changed && (action === "apply" || automatic) && commit(proposal, action === "apply" || visible)) return;
+    setPreview(proposal);
+    if (selected && action) {
+      setView({ id: turn._id, visible: true });
       closePanel();
-      setPreview(proposal);
     }
   });
 
-  const manual = useRef(false);
   useEffect(() => {
-    setPreview(undefined);
+    const request = requested.current;
+    requested.current = null;
     setFailure(undefined);
     setLoading(false);
     if (!ready) {
       cache.current = null;
+      setPreview(undefined);
       return;
     }
     const controller = new AbortController();
-    const requested = manual.current;
-    manual.current = false;
-    void prepare(controller.signal, requested);
+    void prepare(controller.signal, request?.id === ready ? request.action : undefined);
     return () => controller.abort();
-  }, [ready, attempt, draftKey]);
+  }, [ready, attempt, draftKey, selected]);
 
-  const open = !!preview && preview.base === editor.comic && ready === preview.turn._id;
   useEffect(() => {
-    if (open) {
-      reviewing(true);
-      return () => reviewing(false);
+    if (ready && showing && viewPreference === undefined) {
+      setView({ id: ready, visible: true });
+      closePanel();
     }
-  }, [open, reviewing]);
+  }, [ready, showing, viewPreference, closePanel]);
+
+  function request(action: ProposalAction) {
+    if (!ready || loading || applied.current === ready) return;
+    requested.current = { id: ready, action };
+    setAttempt((n) => n + 1);
+  }
+
+  function showPreview() {
+    if (!currentPreview) return request("inspect");
+    setView({ id: currentPreview.turn._id, visible: true });
+    closePanel();
+  }
+
+  function hidePreview() {
+    if (ready) setView({ id: ready, visible: false });
+  }
+
+  function apply(pageId = reviewPageId) {
+    if (!currentPreview) return request("apply");
+    if (showing || (!currentPreview.changed && !cloudChanged)) commit(currentPreview, true, pageId);
+    else showPreview();
+  }
+
+  const actions = useRef<Pick<ProposalReview, "apply" | "show" | "hide">>(null);
+  useLayoutEffect(() => {
+    actions.current = { apply, show: showPreview, hide: hidePreview };
+  });
+  useLayoutEffect(() => {
+    if (!currentPreview) return;
+    return registerReview?.({
+      id: currentPreview.turn._id,
+      base: currentPreview.base,
+      pages: currentPreview.pages,
+      pageIds: currentPreview.pageIds,
+      modifiedLayers: currentPreview.modifiedLayers,
+      visible: showing,
+      changed: currentPreview.changed || cloudChanged,
+      apply: (pageId) => actions.current?.apply(pageId),
+      show: () => actions.current?.show(),
+      hide: () => actions.current?.hide(),
+    });
+  }, [registerReview, currentPreview, showing, cloudChanged]);
+
   return {
     origin,
     loading,
-    failure,
-    inspect: () => {
-      manual.current = true;
-      setAttempt((n) => n + 1);
-    },
-    overlay:
-      open &&
-      canvas &&
-      createPortal(
-        <Review
-          pages={preview.pages}
-          changed={preview.changed || cloudChanged}
-          apply={() => commit(preview)}
-          close={() => setPreview(undefined)}
-        />,
-        canvas,
-      ),
+    failure: failure ?? projection.error,
+    showing,
+    togglePreview: showing ? hidePreview : showPreview,
+    apply: available ? apply : undefined,
   };
 }
