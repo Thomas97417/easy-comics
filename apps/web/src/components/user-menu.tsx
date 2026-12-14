@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, LogOut, SlidersHorizontal } from "lucide-react";
+import { LogOut, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useProfileImage } from "@/hooks/use-profile-image";
 import { authClient } from "@/lib/auth-client";
 
 import { Button } from "./ui/button";
@@ -22,6 +23,8 @@ const actionClassName = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 text-sm f
 
 export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
   const { data: session } = authClient.useSession();
+  const imageUrl = useProfileImage(session?.user.image);
+  const [failedImage, setFailedImage] = useState<string>();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -55,15 +58,16 @@ export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
           <Button
             type="button"
             variant="outline"
-            className="group h-10 max-w-32 cursor-pointer gap-1.5 rounded-full px-1.5 transition-colors sm:h-11 md:max-w-44 md:gap-2 md:pr-3 lg:max-w-32 xl:max-w-44"
+            size="icon"
+            className="size-10 rounded-full sm:size-11"
           />
         }
       >
-        <span aria-hidden="true" className="grid bg-secondary text-secondary-foreground size-6 shrink-0 place-items-center rounded-full text-sm font-semibold sm:size-7">
-          {initial}
+        <span aria-hidden="true" className="grid size-7 place-items-center overflow-hidden rounded-full bg-secondary text-sm font-semibold text-secondary-foreground sm:size-8">
+          {imageUrl && imageUrl !== failedImage
+            ? <img src={imageUrl} alt="" className="size-full object-cover" onError={() => setFailedImage(imageUrl)} />
+            : initial}
         </span>
-        <span className="hidden min-w-0 truncate text-sm font-bold md:block">{displayName}</span>
-        <ChevronDown aria-hidden="true" className="hidden group-aria-expanded:rotate-180 size-3.5 md:block" />
       </DropdownMenuTrigger>
       <AccountMenuContent className="w-72">
         <DropdownMenuGroup>

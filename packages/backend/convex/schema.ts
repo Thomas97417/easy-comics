@@ -23,7 +23,9 @@ export default defineSchema({
     userId: v.string(),
     name: v.string(),
     bio: v.optional(v.string()),
-  }).index("by_user", ["userId"]),
+  })
+    .index("by_user", ["userId"])
+    .searchIndex("search_name", { searchField: "name" }),
   series: defineTable({
     ownerId: v.string(),
     slug: v.optional(v.string()),
@@ -41,7 +43,8 @@ export default defineSchema({
     .index("by_owner", ["ownerId"])
     .index("by_slug", ["slug"])
     .index("by_last_publication", ["lastPublishedAt"])
-    .index("by_creator_and_last_publication", ["creatorId", "lastPublishedAt"]),
+    .index("by_creator_and_last_publication", ["creatorId", "lastPublishedAt"])
+    .searchIndex("search_title", { searchField: "title" }),
   publications: defineTable({
     creatorId: v.id("creators"),
     slug: v.optional(v.string()),
@@ -61,7 +64,8 @@ export default defineSchema({
     .index("by_visibility", ["isPrivate"])
     .index("by_creator_and_visibility", ["creatorId", "isPrivate"])
     .index("by_slug", ["slug"])
-    .index("by_series_and_visibility_and_chapter", ["seriesId", "isPrivate", "chapter"]),
+    .index("by_series_and_visibility_and_chapter", ["seriesId", "isPrivate", "chapter"])
+    .searchIndex("search_title", { searchField: "title", filterFields: ["isPrivate"] }),
   comicViewCounts: defineTable({
     targetId: v.union(v.id("publications"), v.id("series")),
     count: v.number(),
