@@ -1,8 +1,17 @@
 import { expect, test } from "bun:test";
 import { act } from "@testing-library/react/pure";
-import { renderReader, setupReaderTests } from "./reader-test-utils";
+import { createElement } from "react";
+import { ReaderCommentsLink } from "./reader-comments-link";
+import { renderReader, renderWithRouter, setupReaderTests } from "./reader-test-utils";
 
 setupReaderTests();
+
+test("le raccourci des commentaires garde le nombre exact dans son nom et son infobulle", () => {
+  const reader = renderWithRouter(createElement(ReaderCommentsLink, { count: 15_329 }));
+  const link = reader.getByRole("link", { name: /Commentaires \(15\s329\)/ });
+  expect(link.title).toBe("Commentaires (15\u202f329)");
+  expect(link.textContent.trim()).toBe("15,3\u00a0k");
+});
 
 test("la bulle permet de revenir à la planche et suit la remontée manuelle malgré l’ancre", () => {
   const comments = document.createElement("section");

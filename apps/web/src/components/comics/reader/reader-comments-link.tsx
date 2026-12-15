@@ -1,5 +1,6 @@
 import { ChevronUp, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
+import { compactNumber, fullNumber } from "@/lib/format-count";
 import { cn } from "@/lib/utils";
 
 export function ReaderCommentsLink({ count }: { count: number }) {
@@ -24,18 +25,19 @@ export function ReaderCommentsLink({ count }: { count: number }) {
     return () => observer.disconnect();
   }, []);
 
-  const label = inComments ? "Retour à la lecture" : `Commentaires (${count})`;
+  const comments = `Commentaires (${fullNumber.format(count)})`;
+  const label = inComments ? "Retour à la lecture" : comments;
   return (
     <a
       href={inComments ? "#haut-de-page" : "#commentaires"}
-      aria-label={label} title={label}
+      aria-label={label} title={inComments ? `${label} · ${comments}` : comments}
       className={cn(
         "inline-flex h-10 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium hover:bg-muted hover:text-foreground",
         inComments && "text-primary",
         inComments && !readerVisible && "fixed top-3 right-4 z-10 border bg-background px-3 shadow-sm",
       )}
     >
-      <MessageCircle aria-hidden="true" className="size-[17px]" /> {count}
+      <MessageCircle aria-hidden="true" className="size-[17px]" /> {compactNumber.format(count)}
       {inComments && <ChevronUp aria-hidden="true" className="size-4" />}
     </a>
   );

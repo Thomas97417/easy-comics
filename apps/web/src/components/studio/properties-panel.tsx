@@ -1,4 +1,5 @@
 import { Folder } from "lucide-react";
+import { CompactCount } from "@/components/compact-count";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { layerLocation } from "@/lib/comic/layer-stack";
 import { layerLabels } from "@/lib/comic/model";
@@ -56,7 +57,7 @@ export function PropertiesPanel({
               onCommit={(name) => editor.renameGroup(group.id, name)}
             />
             <p className="pl-1.5 text-[11px] text-muted-foreground">
-              {selectedLayers.length} {selectedLayers.length === 1 ? "calque" : "calques"}
+              <CompactCount count={selectedLayers.length} /> {selectedLayers.length === 1 ? "calque" : "calques"}
             </p>
           </div>
           <LayerLockButton
@@ -115,7 +116,7 @@ export function PropertiesPanel({
         </>
       ) : selectedLayers.length ? (
         <p className="px-4 pb-4 text-xs text-muted-foreground">
-          {selectedLayers.length} calques sélectionnés
+          <CompactCount count={selectedLayers.length} /> calques sélectionnés
         </p>
       ) : (
         <PageProperties editor={editor} />

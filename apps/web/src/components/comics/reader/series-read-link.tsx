@@ -2,7 +2,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { legacyFullPage, showsLastPage } from "@my-better-t-app/backend/reading-position";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { Bookmark, BookOpen } from "lucide-react";
+import { ArrowRight, BookOpen } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { parseProgress, readReaderValue, seriesProgressKey, subscribeToProgress } from "@/lib/comic/reading-progress";
@@ -14,9 +14,10 @@ type Props = {
   series: Pick<SeriesCardData, "_id" | "chapterCount"> & { latestChapter: number };
   chapters: PublicationCardData[];
   hasMore: boolean;
+  className?: string;
 };
 
-export function SeriesReadLink({ series, chapters, hasMore }: Props) {
+export function SeriesReadLink({ series, chapters, hasMore, className }: Props) {
   const account = useReadingAccount(series._id);
   const key = seriesProgressKey(series._id);
   const raw = useSyncExternalStore(subscribeToProgress, () => account === null ? readReaderValue(key) : null, () => null);
@@ -43,24 +44,35 @@ export function SeriesReadLink({ series, chapters, hasMore }: Props) {
   const number = upcoming?.chapter ?? resume?.series?.chapter ?? 1;
   const pages = upcoming?.pageCount ?? resume?.pageCount ?? 1;
   const page = upcoming ? 1 : Math.min((saved?.index ?? 0) + 1, pages);
+  const started = !!(upcoming || resume);
+  const replay = !!(resume && through && !upcoming);
+  const showPosition = started && (!replay || pages > 1);
+  const action = !started ? "Lire" : upcoming ? "Lire la suite" : replay ? "Relire" : "Reprendre";
+  const firstRead = series.chapterCount === 1 ? "Lire le chapitre" : "Lire le premier chapitre";
+  const position = `Chapitre ${number}${pages > 1 ? ` · Page ${page} sur ${pages}` : ""}`;
+  const label = replay ? `Relire le chapitre ${number}` : firstRead;
+  const progressLabel = `${upcoming || replay ? action : "Reprendre la lecture"} ${position}`;
   return (
     <Link
       to="/publications/$publicationId" params={{ publicationId }}
-      className={cn(buttonVariants({ variant: "brand" }), "mb-[3px] h-11 gap-2 rounded-md px-4 text-sm font-semibold")}
+      aria-label={showPosition ? progressLabel : label}
+      className={cn(buttonVariants(), "bg-brand text-brand-foreground hover:bg-[#ff603c]", className)}
     >
-      {upcoming || resume ? (
-        <>
-          <Bookmark aria-hidden="true" className="size-[18px]" />
-          <span className="flex flex-col text-left leading-tight">
-            {upcoming ? "Lire la suite" : through ? "Relire" : "Reprendre la lecture"}
-            <span className="text-xs font-medium">
-              Chapitre {number}{pages > 1 && ` · Page ${page} sur ${pages}`}
-            </span>
-          </span>
-        </>
-      ) : (
-        <><BookOpen aria-hidden="true" /> {series.chapterCount === 1 ? "Lire le chapitre" : "Lire le premier chapitre"}</>
+      <BookOpen aria-hidden="true" strokeWidth={2.25} className="size-[19px]" />
+      <span className="comic-type text-lg tracking-[0.01em] @max-[28rem]:text-base">
+        {showPosition ? action : (
+          <>
+            <span className="@max-[23rem]:hidden">{label}</span>
+            <span className="@min-[23rem]:hidden">{action}</span>
+          </>
+        )}
+      </span>
+      {showPosition && (
+        <span className="skew-x-[9deg] text-xs font-bold tabular-nums">
+          Ch. {number}{pages > 1 && ` · p. ${page}/${pages}`}
+        </span>
       )}
+      <ArrowRight aria-hidden="true" strokeWidth={2.5} className="ml-1 size-[19px] motion-safe:transition-transform motion-safe:group-hover/button:translate-x-0.5 @max-[35rem]:hidden" />
     </Link>
   );
 }

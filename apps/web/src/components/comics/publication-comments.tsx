@@ -5,6 +5,7 @@ import { maxCommentLength } from "@my-better-t-app/backend/comic-file";
 import { useConvexAuth, useMutation, usePaginatedQuery } from "convex/react";
 import { MessageCircle, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { CompactCount } from "@/components/compact-count";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -53,7 +54,7 @@ export function PublicationComments({ publicationId, count }: { publicationId: I
   return (
     <section id="commentaires" aria-labelledby="publication-comments" className="space-y-5 border-t py-6">
       <h2 id="publication-comments" className="flex items-center gap-2 text-xl font-bold">
-        <MessageCircle className="size-5 text-primary" aria-hidden="true" /> Commentaires <span className="text-sm text-muted-foreground">({count})</span>
+        <MessageCircle className="size-5 text-primary" aria-hidden="true" /> Commentaires <span className="text-sm text-muted-foreground">(<CompactCount count={count} />)</span>
       </h2>
       <CommentForm publicationId={publicationId} />
       {status === "LoadingFirstPage" ? <ComicLoading label="Chargement des commentaires…" /> : results.length ? (

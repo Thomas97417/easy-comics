@@ -8,12 +8,13 @@ import { useObjectUrl } from "@/hooks/use-object-url";
 import type { SavedProject } from "@/lib/comic/cloud";
 import { thumbnailQuery } from "@/lib/comic/thumbnail";
 import { cn } from "@/lib/utils";
+import { portraitImage, publicationPortraitFrame } from "../publication-portrait";
 import { ProjectPreviewDialog } from "./project-preview-dialog";
 
-type CoverProps = { project: SavedProject; className?: string; fullBleed?: boolean; disabled?: boolean };
+type CoverProps = { project: SavedProject; className?: string; portrait?: boolean; disabled?: boolean };
 const coverLayout = "@container/cover relative flex items-center justify-center overflow-hidden";
 
-export function ProjectCover({ project, className, fullBleed, disabled }: CoverProps) {
+export function ProjectCover({ project, className, portrait, disabled }: CoverProps) {
   const client = useConvex();
   const coverRef = useRef<HTMLElement>(null);
   const setCoverRef = useCallback((element: HTMLElement | null) => {
@@ -34,7 +35,7 @@ export function ProjectCover({ project, className, fullBleed, disabled }: CoverP
     });
     observer.observe(cover);
     return () => observer.disconnect();
-  }, [fullBleed]);
+  }, [portrait]);
 
   const { data, isError } = useQuery({
     ...thumbnailQuery(client, project),
@@ -44,30 +45,26 @@ export function ProjectCover({ project, className, fullBleed, disabled }: CoverP
   const thumbnail = image ? (
     <img
       alt="" src={image} draggable={false} decoding="async"
-      className={fullBleed
-        ? "absolute inset-0 size-full object-cover object-top"
+      className={portrait
+        ? cn(portraitImage, "absolute inset-0 object-top")
         : "max-h-full max-w-full shadow-md ring-1 ring-foreground/5 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/cover:scale-[1.035]"
       }
     />
   ) : isError ? (
-    <span className={cn("grid justify-items-center gap-2 text-xs font-medium", fullBleed && "absolute inset-x-0 top-[27%]")}>
+    <span className="grid justify-items-center gap-2 text-xs font-medium">
       <ImageOff className="size-5" aria-hidden="true" />
       <span className="hidden @min-[10rem]/cover:inline">Miniature indisponible</span>
     </span>
   ) : (
     <Skeleton className={cn(
       "motion-reduce:animate-none",
-      fullBleed ? "absolute inset-0 bg-white/10" : "aspect-[5/7] h-full max-w-full rounded-sm bg-card/60",
+      portrait ? "absolute inset-0 bg-foreground/5" : "aspect-[5/7] h-full max-w-full rounded-sm bg-card/60",
     )} />
   );
 
-  if (fullBleed) {
+  if (portrait) {
     return (
-      <div ref={setCoverRef} className={cn(
-        coverLayout,
-        "bg-[#211e1c] bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--brand)_20%,#211e1c),transparent_70%)] text-white/80",
-        className,
-      )}>
+      <div ref={setCoverRef} className={cn(coverLayout, publicationPortraitFrame, "text-muted-foreground", className)}>
         {thumbnail}
       </div>
     );

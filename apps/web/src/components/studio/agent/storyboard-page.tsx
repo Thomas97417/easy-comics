@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { FileText, Layers3 } from "lucide-react";
 import { frameKey } from "@my-better-t-app/backend/agent/review";
+import { CompactCount } from "@/components/compact-count";
 import { Input } from "@/components/ui/input";
 import type { StoryboardPage, StoryboardSection } from "@/lib/comic/agent/storyboard";
 import { PageMap } from "./storyboard-map";
@@ -23,7 +24,7 @@ function SectionHeading({ section, pageId, pageName, draft, review }: Pick<StepP
         <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
           <Layers3 aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
           {group.name !== label && group.name}
-          <span className="shrink-0 text-[11px] font-normal text-muted-foreground">· {group.ids.length} calques</span>
+          <span className="shrink-0 text-[11px] font-normal text-muted-foreground">· <CompactCount count={group.ids.length} /> calques</span>
         </span>
       )}
     </h4>
