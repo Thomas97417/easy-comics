@@ -5,6 +5,7 @@ import { ConvexProvider } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
+import { parseSeriesTags } from "@/lib/comic/series-sort";
 import { RecentChapterCard, SeriesCard } from "../comic-cards";
 import { DiscoverSeriesCard } from "./discover-series-card";
 import { useSeriesCatalog } from "./use-series-catalog";
@@ -190,5 +191,35 @@ test("un changement de tri ne charge que la première page et conserve les nouve
     rerender("recentes");
     expect([...active]).toEqual(["recentes/12/début"]);
     expect(result.current.results).toEqual(page);
+  });
+});
+
+test("les tags de l’URL filtrent les pages du catalogue en conservant le tri et les séries à la une", () => {
+  withDom(() => {
+    const tags = parseSeriesTags("Humour,Inconnu,Humour,Enquête,Action,Romance");
+    expect(tags).toEqual(["Humour", "Enquête", "Action"]);
+    expect(parseSeriesTags({ tag: "Action" })).toEqual([]);
+    const requests = [];
+    const client = {
+      watchQuery(query, args) {
+        requests.push(args);
+        const page = args.tags ? [] : [series];
+        const data = { page, continueCursor: "suite", isDone: !!args.paginationOpts.cursor };
+        return { localQueryResult: () => data, onUpdate: () => () => {} };
+      },
+    };
+    const { result, rerender } = renderHook((filters) => useSeriesCatalog(true, "vues", filters), {
+      initialProps: [],
+      wrapper: ({ children }) => createElement(ConvexProvider, { client }, children),
+    });
+    act(() => result.current.loadMore());
+    rerender(tags);
+    expect(requests.at(-1)).toEqual({ sort: "vues", tags, paginationOpts: { cursor: null, numItems: 12 } });
+    expect(result.current.featured).toEqual([series]);
+    act(() => result.current.loadMore());
+    expect(requests.at(-1)).toEqual({ sort: "vues", tags, paginationOpts: { cursor: "suite", numItems: 12 } });
+    expect(result.current.results).toEqual([]);
+    rerender([]);
+    expect(result.current.results).toEqual([series]);
   });
 });

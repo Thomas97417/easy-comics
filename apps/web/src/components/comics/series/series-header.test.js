@@ -45,6 +45,16 @@ test("les actions de reprise et de suivi conservent le repère de lecture et le 
   expect(ui.getByRole("link", { name: /Aimer et suivre 2/ }).getAttribute("href")).toContain("/sign-in");
 });
 
+test("les tags de la série ouvrent directement le catalogue filtré", () => {
+  const tags = ["Science-fiction", "Enquête", "Tranche de vie"];
+  const ui = renderHeader(null, [null], { tags });
+  for (const tag of tags) {
+    const url = new URL(ui.getByRole("link", { name: tag }).href);
+    expect(url.pathname).toBe("/decouvrir");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ vue: "series", tags: tag });
+  }
+});
+
 test("les compteurs de la série sont abrégés et conservent leur valeur exacte accessible", () => {
   const ui = renderHeader(null, [null], { likeCount: 950_000, viewCount: 1_234_567 });
   expect(ui.getByRole("link", { name: /Aimer et suivre 950\s000/ })).toBeTruthy();

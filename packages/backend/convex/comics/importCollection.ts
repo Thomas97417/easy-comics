@@ -66,10 +66,11 @@ export const publish = internalMutation({
       await syncSeriesCatalog(ctx, seriesId);
       seriesIds.set(album.slug, seriesId);
     }
-    for (const { slug, title, genre, transcript, seriesSlug, chapter } of publications) {
+    for (const story of publications) {
+      const { slug, title, genre, transcript, seriesSlug, chapter } = story;
       const cover = files[`${slug}-apercu.webp`];
-      const seriesId = seriesSlug ? seriesIds.get(seriesSlug) : await createSeriesForFirstChapter(ctx, {
-        ownerId, creatorId, slug, title, genre, description: "", cover, lastPublishedAt: Date.now(),
+      const seriesId = seriesSlug !== undefined ? seriesIds.get(seriesSlug) : await createSeriesForFirstChapter(ctx, {
+        ownerId, creatorId, slug, title, genre, tags: story.tags, description: "", cover, lastPublishedAt: Date.now(),
       });
       if (!seriesId) throw new ConvexError(`La série du chapitre ${slug} est introuvable.`);
       if (!seriesSlug) await syncSeriesCatalog(ctx, seriesId);

@@ -1,12 +1,17 @@
+import type { SeriesTag } from "../series-tags";
+
 type Story = {
   title: string;
   transcript: string;
 };
 
-type Album = {
+type CollectionSeries = {
   slug: string;
+  tags: [SeriesTag, ...SeriesTag[]];
+};
+
+type Album = CollectionSeries & {
   title: string;
-  genre: string;
   description: string;
   chapters: Story[];
 };
@@ -15,7 +20,7 @@ const albums: Album[] = [
   {
     slug: "neon-rush",
     title: "Néon Rush",
-    genre: "Science-fiction",
+    tags: ["Science-fiction", "Action", "Aventure"],
     description: "À minuit, toutes les lumières de la ville s’éteignent. Sur sa moto, Nao transporte le seul colis qui brille encore.",
     chapters: [
       {
@@ -31,7 +36,7 @@ const albums: Album[] = [
   {
     slug: "dernier-dragon",
     title: "Le Dernier Dragon",
-    genre: "Fantasy",
+    tags: ["Fantasy", "Aventure", "Humour"],
     description: "Après des semaines à gravir les montagnes de braise, Théo rencontre le dernier des dragons rouges. Un bruit sous leurs pieds interrompt les présentations.",
     chapters: [
       {
@@ -47,7 +52,7 @@ const albums: Album[] = [
   {
     slug: "cosmo-chat",
     title: "Cosmo Chat",
-    genre: "Humour",
+    tags: ["Humour", "Science-fiction", "Jeunesse"],
     description: "Le capitaine Moka a une mission très simple. Observer les planètes sans jamais y toucher. Même quand un fil dépasse.",
     chapters: [
       {
@@ -63,7 +68,7 @@ const albums: Album[] = [
   {
     slug: "ronin-zero",
     title: "Rōnin Zéro",
-    genre: "Fantastique",
+    tags: ["Fantastique", "Enquête", "Aventure"],
     description: "Au village du soleil rouge, les rues sont désertes. Pourtant, à chaque pas du voyageur, des dizaines de silhouettes le suivent sur les murs.",
     chapters: [
       {
@@ -79,7 +84,7 @@ const albums: Album[] = [
   {
     slug: "iles-perdues",
     title: "Les Îles perdues",
-    genre: "Aventure",
+    tags: ["Aventure", "Fantasy", "Jeunesse"],
     description: "La capitaine Inès a la carte la plus précise de l’archipel. Alors pourquoi son île change-t-elle de place à chaque marée ?",
     chapters: [
       {
@@ -94,29 +99,29 @@ const albums: Album[] = [
   },
 ];
 
-const shorts = [
+const shorts: (CollectionSeries & Story)[] = [
   {
     slug: "graine-de-mars",
     title: "La graine de Mars",
-    genre: "Science-fiction",
+    tags: ["Science-fiction", "Tranche de vie", "Fantasy"],
     transcript: "Sur Mars, un robot protège une pousse de la tempête avec sa cloche de verre. « Tiens bon. » Des années après, le cerisier en fleurs abrite le robot endormi. « À mon tour. »",
   },
   {
     slug: "cafe-de-minuit",
     title: "Le café de minuit",
-    genre: "Fantastique",
+    tags: ["Fantastique", "Tranche de vie", "Humour"],
     transcript: "Un fantôme contemple son café sans y toucher. La serveuse s’inquiète. « Il est froid ? » Il sourit en respirant la vapeur en forme de cœur. « Non. Je prends juste le parfum. »",
   },
   {
     slug: "taxi-du-ciel",
     title: "Taxi du ciel",
-    genre: "Humour",
+    tags: ["Humour", "Jeunesse", "Aventure"],
     transcript: "Une oie en écharpe s’approche d’un lapin aux commandes d’un biplan. « Tu vas au sud ? » Tout le vol d’oies se pose sur les ailes. « Je fais taxi, maintenant ? »",
   },
   {
     slug: "inspecteur-renard",
     title: "L’affaire des miettes",
-    genre: "Enquête",
+    tags: ["Enquête", "Humour", "Jeunesse"],
     transcript: "L’inspecteur Renard examine une assiette vide à la loupe. « Le voleur de biscuits est tout près. » Une souris lui tend un miroir. Il a des miettes plein le museau. « Un indice, inspecteur ? »",
   },
 ];
@@ -126,10 +131,11 @@ export const pageSize = { width: 768, height: 1024 };
 // Le catalogue affiche en premier les dernières parutions.
 export const series = [...albums].reverse().map(({ chapters, ...album }) => ({
   ...album,
+  genre: album.tags[0],
   chapters: chapters.map((story, index) => ({
     ...story,
     slug: `${album.slug}-${index + 1}`,
-    genre: album.genre,
+    genre: album.tags[0],
     chapter: index + 1,
     seriesSlug: album.slug,
   })),
@@ -137,7 +143,9 @@ export const series = [...albums].reverse().map(({ chapters, ...album }) => ({
 
 export const publications = [
   ...series.flatMap((album) => album.chapters),
-  ...[...shorts].reverse().map((story) => ({ ...story, chapter: undefined, seriesSlug: undefined })),
+  ...[...shorts].reverse().map((story) => ({
+    ...story, genre: story.tags[0], chapter: undefined, seriesSlug: undefined,
+  })),
 ];
 
 export const filenames = [

@@ -14,6 +14,7 @@ import type { ActionCtx } from "../_generated/server";
 import { authComponent } from "../auth";
 import { SITE_URL } from "../env";
 import { rateLimitNotice } from "../../rate-limit";
+import { invalidSeriesTags, validSeriesTags } from "../../series-tags";
 import { rateLimiter, type FileOperation } from "../rateLimits";
 
 export function headers() {
@@ -145,6 +146,8 @@ export const publishComic = httpAction(async (ctx, request) => {
   const seriesId = form.get("seriesId");
   const seriesTitle = form.get("seriesTitle");
   if (seriesTitle !== null && typeof seriesTitle !== "string") return fail("Le titre de la série est invalide.", 400);
+  const tags = form.getAll("tag");
+  if (!validSeriesTags(tags)) return fail(invalidSeriesTags, 400);
   const pages = form.getAll("page");
   if (pages.length !== project.pageCount || !(await Promise.all(pages.map(isPublicationImage))).every(Boolean)) {
     return fail("Envoyez une image JPEG de 5 Mio maximum pour chaque page.", 400);
@@ -160,6 +163,7 @@ export const publishComic = httpAction(async (ctx, request) => {
       ownerId: user._id, name: user.name, projectId: project._id, revision, description,
       seriesId: typeof seriesId === "string" && seriesId ? seriesId : undefined,
       seriesTitle: seriesTitle ?? undefined,
+      tags,
       pages: uploaded,
     });
     if (result.error) return fail(result.error, result.status);

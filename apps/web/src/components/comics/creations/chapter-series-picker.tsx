@@ -11,14 +11,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { OwnedSeries } from "@/lib/comic/cloud";
 import { comicChapters } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { creationInput } from "./creation-ui";
-import type { NewSeries } from "./series-form";
 
 type Props = {
-  series?: NewSeries;
-  onSelect: (series: NewSeries | undefined) => void;
+  series?: OwnedSeries;
+  onSelect: (series: OwnedSeries | undefined) => void;
   title: string;
   onTitleChange: (title: string) => void;
   disabled: boolean;

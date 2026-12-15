@@ -124,7 +124,7 @@ export const creator = query({
       firstPublishedAt: chapters[0]?._creationTime,
       seriesCount: series.length,
       chapterCount: chapters.length,
-      genres: [...new Set(series.flatMap(({ genre }) => genre ? [genre] : []))],
+      genres: [...new Set(series.flatMap(({ tags, genre }) => tags ?? (genre ? [genre] : [])))],
       followerCount: followers.length,
       viewCount: views?.count ?? 0,
       weeklyViewCount: views?.weeklyCount ?? 0,

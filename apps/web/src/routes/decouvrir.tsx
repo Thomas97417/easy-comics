@@ -6,31 +6,36 @@ import { CreatorRanking } from "@/components/comics/creators/creator-ranking";
 import { DiscoverCatalog } from "@/components/comics/discover/discover-catalog";
 import type { CollectionLayout } from "@/components/comics/layout-toggle";
 import { creatorRanking, featuredSeries, recentChapters, recentSeries } from "@/lib/comic/route-lists";
-import { isSeriesSort, type SeriesSort } from "@/lib/comic/series-sort";
+import { isSeriesSort, parseSeriesTags, seriesListArgs, type SeriesSort } from "@/lib/comic/series-sort";
 import { discoverMetadata } from "@/lib/seo/discover";
 import { publicHead } from "@/lib/seo/head";
 import { cn } from "@/lib/utils";
 
-type DiscoverSearch = { vue?: "series" | "createurs"; periode?: "global"; tri?: SeriesSort };
+type DiscoverSearch = { vue?: "series" | "createurs"; periode?: "global"; tri?: SeriesSort; tags?: string };
 
 export const Route = createFileRoute("/decouvrir")({
   validateSearch: (search: Record<string, unknown>): DiscoverSearch => {
     if (search.vue === "createurs") return search.periode === "global"
       ? { vue: "createurs", periode: "global" } : { vue: "createurs" };
     if (search.vue !== "series") return {};
-    return isSeriesSort(search.tri) && search.tri !== "recentes"
-      ? { vue: "series", tri: search.tri } : { vue: "series" };
+    const tags = parseSeriesTags(search.tags);
+    return {
+      vue: "series",
+      ...(isSeriesSort(search.tri) && search.tri !== "recentes" && { tri: search.tri }),
+      ...(tags.length > 0 && { tags: tags.join(",") }),
+    };
   },
-  loaderDeps: ({ search: { vue, periode, tri } }) => ({ vue, periode, tri }),
+  loaderDeps: ({ search: { vue, periode, tri, tags } }) => ({ vue, periode, tri, tags: parseSeriesTags(tags) }),
   loader: async ({ context, deps, preload }) => {
     if (context.unmatchedPath) return;
     if (deps.vue === "createurs") {
       return creatorRanking.loadPublic(context, { period: deps.periode === "global" ? "all" : "week" }, preload);
     }
     if (deps.vue !== "series") return recentChapters.loadPublic(context, {}, preload);
-    if (!deps.tri) return recentSeries.loadPublic(context, {}, preload);
+    const args = seriesListArgs(deps.tri, deps.tags);
+    if (!args.sort && !args.tags) return recentSeries.loadPublic(context, args, preload);
     await Promise.all([
-      recentSeries.loadPublic(context, { sort: deps.tri }, preload),
+      recentSeries.loadPublic(context, args, preload),
       featuredSeries.loadPublic(context, {}, preload),
     ]);
   },
@@ -50,7 +55,7 @@ const tabs = [
 ] as const;
 
 function DiscoverPage() {
-  const { vue, periode, tri } = Route.useSearch();
+  const { vue, periode, tri, tags } = Route.useLoaderDeps();
   const [layout, setLayout] = useState<CollectionLayout>("grid");
   return (
     <ComicCollectionPage className="pt-7 pb-14 sm:pt-11 sm:pb-20">
@@ -69,7 +74,8 @@ function DiscoverPage() {
             <Link
               key={label}
               to="/decouvrir"
-              search={tabView === "createurs" ? { vue: tabView, periode } : tabView === "series" ? { vue: tabView, tri } : {}}
+              search={tabView === "createurs" ? { vue: tabView, periode }
+                : tabView === "series" ? { vue: tabView, tri, tags: tags.join(",") || undefined } : {}}
               activeOptions={{ exact: true, includeSearch: true }}
               className="-mb-px flex min-h-11 items-center gap-1.5 border-b-2 border-transparent px-0.5 text-[13px] font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-brand aria-[current=page]:text-primary motion-safe:transition-colors sm:gap-2 sm:text-sm"
             >
@@ -82,7 +88,7 @@ function DiscoverPage() {
       </header>
       {vue === "createurs"
         ? <CreatorRanking period={periode === "global" ? "all" : "week"} />
-        : <DiscoverCatalog series={vue === "series"} sort={tri} layout={layout} onLayoutChange={setLayout} />}
+        : <DiscoverCatalog series={vue === "series"} sort={tri} tags={tags} layout={layout} onLayoutChange={setLayout} />}
     </ComicCollectionPage>
   );
 }

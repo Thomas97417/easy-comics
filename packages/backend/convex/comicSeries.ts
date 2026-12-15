@@ -1,6 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
+import { invalidSeriesTags, tagsForSeries, validSeriesTags } from "../series-tags";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
@@ -8,7 +9,7 @@ import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
 import { rankedSeries, seriesSort, syncSeriesCatalog } from "./comics/seriesCatalog";
 import {
-  comicText, creatorRelationship, normalizeSearchText, publicationCard,
+  chapterSeries, comicText, creatorRelationship, normalizeSearchText, publicationCard,
   publicCreatorSeries, requireComicUser, seriesCard, seriesLike,
 } from "./comics/shared";
 import { getViewCounter } from "./comics/views";
@@ -16,10 +17,12 @@ import { latestChapterNumber, publicChapterCount, publicSeriesChapters } from ".
 import { rateLimiter } from "./rateLimits";
 
 export const create = mutation({
-  args: { title: v.string(), description: v.string() },
-  handler: async (ctx, { title, description }) => {
+  args: { title: v.string(), description: v.string(), tags: v.optional(v.array(v.string())) },
+  handler: async (ctx, { title, description, tags = [] }) => {
     const user = await requireComicUser(ctx);
+    if (!validSeriesTags(tags)) throw new ConvexError(invalidSeriesTags);
     const entry = {
+      tags,
       title: comicText(title, maxComicTitleLength, "Le titre", true),
       description: comicText(description, maxSynopsisLength, "Le résumé"),
     };
@@ -37,6 +40,19 @@ export const create = mutation({
   },
 });
 
+export const setTags = mutation({
+  args: { seriesId: v.id("series"), tags: v.array(v.string()) },
+  handler: async (ctx, { seriesId, tags }) => {
+    const user = await requireComicUser(ctx);
+    if (!validSeriesTags(tags)) throw new ConvexError(invalidSeriesTags);
+    const series = await chapterSeries(ctx, seriesId, user._id);
+    if (!series) throw new ConvexError("Série introuvable.");
+    await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
+    await ctx.db.patch(seriesId, { tags });
+    await syncSeriesCatalog(ctx, seriesId);
+  },
+});
+
 export const listMine = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
@@ -50,6 +66,7 @@ export const listMine = query({
       ...result,
       page: await Promise.all(result.page.map(async (entry) => ({
         _id: entry._id, title: entry.title, description: entry.description, chapterCount: entry.chapterCount,
+        tags: tagsForSeries(entry),
         publishedChapterCount: publicChapterCount(entry),
         cover: entry.cover ? await ctx.storage.getUrl(entry.cover) : null,
       }))),
@@ -63,16 +80,17 @@ async function seriesCardWithViews(ctx: QueryCtx, entry: Doc<"series">) {
 }
 
 export const list = query({
-  args: { paginationOpts: paginationOptsValidator, sort: v.optional(seriesSort) },
-  handler: async (ctx, { paginationOpts, sort = "recentes" }) => {
-    if (sort === "recentes" || sort === "anciennes") {
+  args: { paginationOpts: paginationOptsValidator, sort: v.optional(seriesSort), tags: v.optional(v.array(v.string())) },
+  handler: async (ctx, { paginationOpts, sort = "recentes", tags = [] }) => {
+    if (!validSeriesTags(tags)) throw new ConvexError(invalidSeriesTags);
+    if (!tags.length && (sort === "recentes" || sort === "anciennes")) {
       const result = await ctx.db.query("series")
         .withIndex("by_last_publication", (q) => q.gt("lastPublishedAt", undefined))
         .order(sort === "recentes" ? "desc" : "asc")
         .paginate(paginationOpts);
       return { ...result, page: await Promise.all(result.page.map((entry) => seriesCardWithViews(ctx, entry))) };
     }
-    const result = await rankedSeries(ctx, sort).paginate(paginationOpts);
+    const result = await rankedSeries(ctx, sort, tags).paginate(paginationOpts);
     const cards = await Promise.all(result.page.map(async ({ seriesId, viewCount }) => {
       const series = await ctx.db.get(seriesId);
       if (!series || series.lastPublishedAt === undefined || !publicChapterCount(series)) return null;
