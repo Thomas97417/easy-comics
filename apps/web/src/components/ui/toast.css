@@ -1,0 +1,56 @@
+[data-slot="toast"] {
+  --gap: 0.75rem;
+  --height: var(--toast-frontmost-height, var(--toast-height));
+  --scale: calc(1 - var(--toast-index) * 0.06);
+  --offset: calc(var(--toast-index) * (-0.625rem - var(--height) * 0.06));
+  z-index: calc(100 - var(--toast-index));
+  height: var(--height);
+  transform: translate(var(--toast-swipe-movement-x), calc(var(--offset) + var(--toast-swipe-movement-y))) scale(var(--scale));
+}
+
+[data-slot="toast"][data-expanded] {
+  --scale: 1;
+  --offset: calc(-1 * (var(--toast-offset-y) + var(--toast-index) * var(--gap)));
+  height: var(--toast-height);
+}
+
+/* Garder la pile ouverte quand le pointeur passe d’une carte à l’autre. */
+[data-slot="toast"][data-expanded]::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: calc(var(--gap) + 4px);
+}
+
+[data-slot="toast"]:is([data-limited], [data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+
+[data-slot="toast-content"].print-panel::before {
+  width: 7rem;
+  height: 100%;
+  mask-image: radial-gradient(ellipse at left, black, transparent 78%);
+  opacity: 0.18;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="toast"] {
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms, height 150ms;
+  }
+
+  [data-slot="toast"]:is([data-starting-style], [data-ending-style]) {
+    transform: translateY(1.5rem);
+  }
+
+  [data-slot="toast"][data-ending-style][data-swipe-direction="left"] {
+    transform: translate(-120%, var(--offset));
+  }
+
+  [data-slot="toast"][data-ending-style][data-swipe-direction="right"] {
+    transform: translate(120%, var(--offset));
+  }
+
+  [data-slot="toast"][data-ending-style][data-swipe-direction="down"] {
+    transform: translateY(150%);
+  }
+}

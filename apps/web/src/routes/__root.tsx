@@ -24,7 +24,7 @@ import { getSessionCookie } from "better-auth/cookies";
 
 import { PrivatePrefetchSession } from "@/components/private-prefetch-session";
 import type { createPrivatePrefetch } from "@/lib/route-prefetch";
-import { Toaster } from "@/components/ui/sonner";
+import { Toaster } from "@/components/ui/toast";
 import { AgentNotifications } from "@/components/studio/agent/agent-notifications";
 import { authClient, clientRouteAuth } from "@/lib/auth-client";
 import { getToken } from "@/lib/auth-server";
@@ -163,7 +163,7 @@ function RootDocument({ children }: { children: ReactNode }) {
               )}
             </AgentNotifications>
           </ConvexBetterAuthProvider>
-          <Toaster richColors position={isStudio ? "bottom-left" : "bottom-right"} />
+          <Toaster position={isStudio ? "bottom-left" : "bottom-right"} />
           {import.meta.env.DEV && isSettings && <TanStackRouterDevtools position="bottom-left" />}
           <Scripts />
         </ThemeProvider>

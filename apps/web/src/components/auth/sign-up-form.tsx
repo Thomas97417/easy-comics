@@ -1,7 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
 import z from "zod";
+import { toast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
 import { AuthForm, AuthIntro, AuthSubmit, authTextLink } from "./auth-card-content";
 import { AuthField } from "./auth-field";
@@ -18,7 +18,7 @@ export function SignUpForm({ returnTo }: { returnTo?: string }) {
       await authClient.signUp.email({ ...value, callbackURL }, {
         onSuccess: () => {
           void navigate({ to: "/" });
-          toast.success("Compte créé. Consultez votre messagerie pour vérifier votre adresse.");
+          toast.success("Compte créé", "Consultez votre messagerie pour vérifier votre adresse.");
         },
         onError: ({ error }) => {
           toast.error(error.message || error.statusText);

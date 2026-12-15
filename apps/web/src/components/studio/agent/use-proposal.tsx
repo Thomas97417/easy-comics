@@ -1,9 +1,9 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "convex/react";
-import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { isImageCommand, planSchema } from "@my-better-t-app/backend/agent/commands";
 import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
+import { toast } from "@/components/ui/toast";
 import { compose } from "@/lib/comic/agent/compose";
 import { drawingBlob } from "@/lib/comic/agent/files";
 import type { Comic } from "@/lib/comic/model";
@@ -91,16 +91,16 @@ export function useProposal({
     const { proposal, notify, pageId } = application;
     if (!editor.hasSnapshot(proposal.comic)) {
       setPreview(proposal);
-      if (notify) toast.info("Le brouillon a changé. Vérifiez la proposition avant de la réappliquer.");
+      if (notify) toast.info("Le brouillon a changé", "Vérifiez la proposition avant de la réappliquer.");
       return;
     }
     applied.current = proposal.turn._id;
     if (editor.draftKey === proposal.draftKey) editor.selectPage(pageId);
     setPreview(undefined);
     origin.current = null;
-    if (notify) toast.success("Proposition appliquée. Annuler rétablit la version précédente.");
+    if (notify) toast.success("Proposition appliquée", "Annuler rétablit la version précédente.");
     void finish({ id: proposal.turn._id, applied: true }).catch(() => {
-      toast.error("Changements appliqués localement. Le fil n’a pas pu être actualisé.");
+      toast.error("Changements appliqués localement", "Le fil n’a pas pu être actualisé.");
     });
   }, [application, editor, finish]);
 

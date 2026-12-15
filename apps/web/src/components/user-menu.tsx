@@ -4,7 +4,6 @@ import { useConvexAuth, useQuery } from "convex/react";
 import { LogOut, SlidersHorizontal, UserRound } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 
 import { AccountMenuContent } from "@/components/account-menu-content";
 import { ProfileAvatar } from "@/components/thumbnail";
@@ -16,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "@/components/ui/toast";
 import { useProfileImage } from "@/hooks/use-profile-image";
 import { authClient } from "@/lib/auth-client";
 

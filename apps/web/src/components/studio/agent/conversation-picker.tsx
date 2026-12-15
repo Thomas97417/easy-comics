@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import { LoaderCircle, Plus } from "lucide-react";
-import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { IconButton } from "../studio-controls";
 import type { ConversationKey, ConversationSummary } from "./types";

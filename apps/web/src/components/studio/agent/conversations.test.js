@@ -6,7 +6,7 @@ import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
 import { JSDOM } from "jsdom";
 import { createElement, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { mainConversation } from "@/lib/comic/agent/notifications";
 import { newPage } from "@/lib/comic/model";
 import { notificationLink } from "@/lib/comic/notifications";
@@ -102,7 +102,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
   };
   const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, globals);
-  const notifications = spyOn(toast, "info").mockImplementation(() => "toast");
+  const notifications = spyOn(toast, "add").mockImplementation(() => "toast");
   const draftKey = crypto.randomUUID();
   const agent = mockConversations(draftKey);
   const page = newPage("Page 1");
@@ -181,7 +181,13 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     const [main, second] = agent.keys();
     act(() => agent.finish(main, "Le décor est prêt."));
     expect(notifications).toHaveBeenCalledTimes(1);
-    expect(notifications.mock.calls[0][1]).toMatchObject({ description: "Préparer le décor", position: "bottom-left" });
+    expect(notifications.mock.calls[0][0]).toMatchObject({
+      type: "info",
+      title: "L’agent a répondu",
+      description: "Préparer le décor",
+      data: { position: "bottom-left" },
+      actionProps: { children: "Ouvrir" },
+    });
     const unreadConversation = ui.getByRole("button", { name: /Préparer le décor.*Nouveau résultat/ });
     fireEvent.click(unreadConversation);
     await waitFor(() => expect(field().value).toBe("Brouillon du décor"));
@@ -195,7 +201,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(notifications).toHaveBeenCalledTimes(2);
     expect(agent.read).toEqual([main]);
     fireEvent.click(ui.getByRole("button", { name: "Fermer le panneau de droite" }));
-    act(() => notifications.mock.calls[1][1].action.onClick());
+    act(() => notifications.mock.calls[1][0].actionProps.onClick());
     expect(ui.getByRole("complementary", { name: "Agents IA" }).classList.contains("flex")).toBe(true);
     expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le dialogue est prêt.")).toBeTruthy();
 
@@ -210,9 +216,9 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(ui.getByRole("heading", { name: "Découvrir" })).toBeTruthy();
     act(() => agent.finish(second, "La chute est prête."));
     expect(notifications).toHaveBeenCalledTimes(3);
-    const toast = notifications.mock.calls[2][1];
-    expect(toast.position).toBe("bottom-left");
-    await act(async () => toast.action.onClick());
+    const [notification] = notifications.mock.calls[2];
+    expect(notification.data.position).toBe("bottom-left");
+    await act(async () => notification.actionProps.onClick());
     expect(router.state.location.pathname).toBe("/atelier");
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: second });
     const answer = await ui.findByRole("article", { name: "Réponse de l’agent" });
