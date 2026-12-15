@@ -45,10 +45,9 @@ function imageTotals(turn: Doc<"agentTurns">, cost?: number) {
   return { spent: turn.spent + (cost ?? 0), costKnown: turn.costKnown && cost !== undefined };
 }
 
-async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string, imageCost?: number, openRouterBadRequest?: boolean) {
+async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string, imageCost?: number) {
   await ctx.db.patch(turn._id, {
     status: "failed", running: false, partial: undefined, error,
-    ...(turn.status === "planning" && openRouterBadRequest && { openRouterCompatibility: true }),
     ...(turn.status === "drawing" && turn.running && imageTotals(turn, imageCost)),
   });
   await reportCompletion(ctx, turn, "failed");
@@ -101,10 +100,10 @@ export const progress = internalMutation({
 });
 
 export const fail = internalMutation({
-  args: { ...ticket, error: v.string(), imageCost: v.optional(v.number()), openRouterBadRequest: v.optional(v.boolean()) },
-  handler: async (ctx, { id, step, error, imageCost, openRouterBadRequest }) => {
+  args: { ...ticket, error: v.string(), imageCost: v.optional(v.number()) },
+  handler: async (ctx, { id, step, error, imageCost }) => {
     const turn = await ctx.db.get(id);
-    if (current(turn, step)) await failTurn(ctx, turn, error, imageCost, openRouterBadRequest);
+    if (current(turn, step)) await failTurn(ctx, turn, error, imageCost);
   },
 });
 

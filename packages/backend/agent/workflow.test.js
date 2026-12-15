@@ -217,7 +217,7 @@ test("une page jointe reste nommée dans le scénario et la génération après 
   await alice.mutation(agent.turns.approve, { id: revised, changes: [] });
   await queued.shift()();
   expect((await state()).turns[1]).toMatchObject({ status: "failed", outputs: [], spent: 0.01 });
-  expect((await state()).turns[1].compatibleRetry).toBeUndefined();
+  expect((await state()).turns[1].retryPages).toBeUndefined();
 
   await alice.mutation(agent.turns.resume, { id: revised });
   await queued.shift()();

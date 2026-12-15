@@ -9,7 +9,7 @@ import { narrativeTargets } from "../../agent/narrative";
 import type { Doc } from "../_generated/dataModel";
 import { geminiConfig, openaiConfig } from "./direct";
 import { inlineImage, planTokenLimit, ProviderError, providerTimeout, type Reference } from "./generation";
-import { compatiblePlan, readRouterPlan } from "./openrouter";
+import { readRouterPlan } from "./openrouter";
 import { openRouterError } from "./routerErrors";
 import { allowsImages, providerSchema } from "./planSchema";
 import { imageInstructions, instructions, memoryInstructions, roleInstructions, toolInstructions } from "./prompt";
@@ -31,21 +31,18 @@ export async function planRequest(
   const toolSchema = router ? undefined : remember ? providerSchema(role) : outputSchema;
   const middleware = [trackPlanning(turn, publish)];
   const systemPrompts = [
-    instructions, roleInstructions[role], ...(allowsImages(role) ? [imageInstructions] : []),
+    instructions, roleInstructions[role], toolInstructions, ...(allowsImages(role) ? [imageInstructions] : []),
     ...(turn.narrative?.length ? [memoryInstructions] : []),
-    ...(router && turn.openRouterCompatibility ? [] : [toolInstructions]),
   ];
   let completion: FinishInfo | undefined;
   if (router) {
-    // Keep the command contract in the prompt. Never combine native functions with
-    // a forced response format on Gemini routes.
+    // Vertex rejects response_format + tools (400 INVALID_ARGUMENT), even though
+    // AI Studio accepts them for the same OpenRouter model. Keep outputSchema off
+    // this route, including the last turn: tool_choice "none" still sends tools.
     systemPrompts.push(
       "Pour la réponse finale, fournis uniquement un objet JSON conforme à ce schéma, sans Markdown. Commence par message.\n" +
         JSON.stringify(outputSchema),
     );
-    if (turn.openRouterCompatibility) {
-      return compatiblePlan(key, turn, model.model, systemPrompts.join("\n"), text, references, publish);
-    }
     middleware.push({ name: "openrouter-plan", onFinish(_, result) { completion = result; } });
   }
   const abortController = new AbortController();

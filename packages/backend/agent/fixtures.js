@@ -86,13 +86,9 @@ export function routerStream(delta, cost = 0.01) {
 }
 
 export function routerPlanSchema(request) {
-  if (request.stream) {
-    expect(request.response_format).toBeUndefined();
-    expect(request.tools.length).toBeGreaterThan(0);
-  } else {
-    expect(request.response_format).toEqual({ type: "json_object" });
-    expect(request.tools).toBeUndefined();
-  }
+  expect(request.stream).toBe(true);
+  expect(request.response_format).toBeUndefined();
+  expect(request.tools.length).toBeGreaterThan(0);
   const system = request.messages[0].content;
   expect(system).toContain("objet JSON");
   return JSON.parse(system.trim().split("\n").at(-1));
@@ -113,10 +109,6 @@ export function provider(plan = sample, failAt) {
       expect(routerPlanSchema(body).required).toContain("commands");
       expect(body.messages[0].content).toContain("updateLayer");
       expect(request.headers.get("authorization")).toBe("Bearer test-only");
-      if (!body.stream) return Response.json({
-        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(plan) } }],
-        usage: { cost: 0.01, total_tokens: 150 },
-      });
       return routerStream({ content: JSON.stringify(plan) });
     }
     if (!url.endsWith("/images")) throw new Error("Appel inattendu");

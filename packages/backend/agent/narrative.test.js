@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
-import { agent, draftKey, provider, restoreMocks, routerPlanSchema, sendArgs, setup } from "./fixtures";
+import { agent, draftKey, provider, restoreMocks, routerPlanSchema, routerStream, sendArgs, setup } from "./fixtures";
 import { maxNarrativeExcerpt } from "./narrative";
 
 afterEach(restoreMocks);
@@ -20,7 +20,7 @@ const savePreview = (t, ownerId, key = draftKey) => t.run(async (ctx) => ctx.db.
   storage: await ctx.storage.store(new Blob(["aperçu"], { type: "image/jpeg" })),
 }));
 
-test("après un 400, la reprise conserve les quatre pages et prépare la cinquième sans dessiner", async () => {
+test("après le 400 Vertex, la reprise consulte les quatre pages avec les outils et prépare la cinquième", async () => {
   const { alice, t, queued, state } = await setup();
   const pages = ["p1", "p2", "p3", "p4"];
   const narrative = [];
@@ -33,26 +33,29 @@ test("après un 400, la reprise conserve les quatre pages et prépare la cinqui�
     ...frames.map(({ id }) => ({ tool: "generateImage", pageId: "p5", id, prompt: "Le drone dans les conduits" })),
   ];
   const drawings = provider({ message: "La révélation d’Iris", commands, memory });
-  const raw = JSON.stringify({ error: { message: "Schema produces a constraint that has too many states. SECRET" } });
+  const raw = JSON.stringify({ error: { code: 400, message: "Request contains an invalid argument.", status: "INVALID_ARGUMENT" } });
   globalThis.fetch.mockResolvedValueOnce(Response.json({
-    error: { code: 400, message: "Provider returned error", metadata: { raw } },
+    error: { code: 400, message: "Provider returned error", metadata: { provider_name: "Google", raw } },
   }, { status: 400 }));
   const text = "Continuons avec la page 5. Fais revenir le drone aperçu page 1. Prépare quatre cases.";
   const id = await alice.mutation(agent.turns.send, request(narrative, { context: context(pages), text }));
   await queued.shift()();
   const failed = (await state()).turns[0];
-  expect(failed).toMatchObject({ status: "failed", calls: 1, compatibleRetry: { pages: 4 } });
-  expect(failed.error).toContain("schéma");
-  expect(failed.error).not.toContain("SECRET");
+  expect(failed).toMatchObject({ status: "failed", calls: 1, retryPages: 4 });
+  expect(failed.error).toContain("Google Vertex");
+  expect(failed.error).toContain("INVALID_ARGUMENT");
   expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   expect(queued).toHaveLength(0);
 
-  // Simulate a turn that failed three times before compatibility mode existed.
+  // Old turns marked for a tool-less retry must now follow the normal tool loop.
   await t.run((ctx) => ctx.db.patch(id, {
-    step: 2, calls: 3, openRouterCompatibility: undefined,
+    step: 2, calls: 3, openRouterCompatibility: true,
     error: "OpenRouter a refusé la demande sans motif identifié (400).",
   }));
-  expect((await state()).turns[0].compatibleRetry).toEqual({ pages: 4 });
+  globalThis.fetch.mockResolvedValueOnce(routerStream({ role: "assistant", tool_calls: [{
+    index: 0, id: "inspect4", type: "function",
+    function: { name: "inspectPage", arguments: JSON.stringify({ pageId: "p4", offset: 0 }) },
+  }] }));
   await alice.mutation(agent.turns.resume, { id });
   await queued.shift()();
   const [input, init] = globalThis.fetch.mock.calls[1];
@@ -61,12 +64,18 @@ test("après un 400, la reprise conserve les quatre pages et prépare la cinqui�
   expect(JSON.parse(parts[0].text)).toMatchObject({ request: text, narrativeMemory: { toSummarize: [1, 2, 3, 4] } });
   expect(parts.filter((p) => p.image_url?.url.startsWith("data:image/jpeg;base64,"))).toHaveLength(4);
   expect(routerPlanSchema(retry).required).toContain("memory");
-  expect(Object.keys(retry).sort()).toEqual(["max_tokens", "messages", "model", "response_format"]);
-  expect(retry).toMatchObject({ model: "google/gemini-3.5-flash", response_format: { type: "json_object" } });
-  expect(retry.messages[0].content).not.toContain("inspectPage");
-  expect(JSON.stringify(parts)).not.toContain("getPagePreview");
+  expect(retry.tools.map(t => t.function.name)).toContain("getPagePreview");
+  expect(retry.tools.map(t => t.function.name)).toContain("inspectPage");
+  expect(JSON.stringify(parts)).toContain("getPagePreview 4");
+  const final = await new Request(...globalThis.fetch.mock.calls[2]).json();
+  expect(final.tools).toEqual(retry.tools);
+  expect(final.response_format).toBeUndefined();
+  expect(final.messages.at(-1)).toMatchObject({ role: "tool", tool_call_id: "inspect4" });
+  expect(JSON.parse(final.messages.at(-1).content).page.id).toBe("p4");
   const result = await state();
-  expect(result.turns[0]).toMatchObject({ status: "approval", calls: 4, spent: 0.01, tokens: 150, attachments: [] });
+  expect(result.turns[0]).toMatchObject({
+    status: "approval", activity: ["Lecture de la planche"], calls: 5, spent: 0.02, tokens: 300, attachments: [],
+  });
   expect(JSON.parse(result.turns[0].plan).commands).toEqual(commands);
   expect(result.memory.map((p) => p.summary)).toEqual(memory.map((m) => m.summary));
   expect(drawings).toHaveLength(0);

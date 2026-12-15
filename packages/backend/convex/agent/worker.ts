@@ -44,7 +44,7 @@ async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: stri
   }
   let number = 0;
   for (const input of inputs) {
-    if (input.page && !turn.plan && !turn.openRouterCompatibility && story.length) input.label += ` · getPagePreview ${++number}`;
+    if (input.page && !turn.plan && story.length) input.label += ` · getPagePreview ${++number}`;
   }
   return Promise.all(
     inputs.map(async ({ fileId, label, page }): Promise<Reference> => {
@@ -104,7 +104,6 @@ export const run = internalAction({
     } catch (error) {
       await ctx.runMutation(steps.fail, {
         ...ticket,
-        openRouterBadRequest: provider === "openrouter" && error instanceof ProviderError && error.status === 400,
         imageCost: imageCost ?? (error instanceof ProviderError ? error.cost : undefined),
         error:
           error instanceof ProviderError

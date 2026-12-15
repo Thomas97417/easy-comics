@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import { mutation, type MutationCtx } from "../_generated/server";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Id } from "../_generated/dataModel";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
@@ -139,12 +139,6 @@ export const approve = mutation({
   },
 });
 
-export function retryInCompatibilityMode(turn: Doc<"agentTurns">) {
-  if (turn.status !== "failed" || turn.plan || providerForModel(turn.settings.chatModel) !== "openrouter") return false;
-  // Earlier turns stored only the French error, before the typed 400 flag existed.
-  return turn.openRouterCompatibility ?? /\((OpenRouter )?400\)/.test(turn.error ?? "");
-}
-
 export const resume = mutation({
   args: { id: v.id("agentTurns") },
   handler: async (ctx, { id }) => {
@@ -155,7 +149,7 @@ export const resume = mutation({
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
     await ctx.db.patch(id, {
       status: turn.plan ? "drawing" : "planning",
-      ...(retryInCompatibilityMode(turn) && { openRouterCompatibility: true }),
+      openRouterCompatibility: undefined,
       error: undefined,
       step: turn.step + 1,
     });

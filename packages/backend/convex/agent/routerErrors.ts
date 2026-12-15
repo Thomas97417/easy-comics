@@ -1,6 +1,21 @@
 "use node";
 import { ProviderError } from "./generation";
 
+// On OpenRouter, "Google" denotes Vertex, while AI Studio has its own identifier.
+// Only report recognized values. An INVALID_ARGUMENT alone does not identify a field.
+function invalidArgumentSource(detail: string) {
+  try {
+    const body = JSON.parse(detail);
+    const metadata = (body.error ?? body).metadata;
+    const provider = metadata?.provider_name;
+    if (provider === "Google" || provider === "Google Vertex") return "Google Vertex";
+    if (provider === "Google AI Studio") return "Google AI Studio";
+  } catch {
+    // The adapter may expose a plain error message.
+  }
+  return "Le fournisseur";
+}
+
 // Upstream errors can echo prompts, API keys or image data. Only return known categories.
 function badRequestMessage(detail: string) {
   // OpenRouter can omit the upstream message and return only metadata.error_type.
@@ -28,7 +43,9 @@ function badRequestMessage(detail: string) {
     return "Ce modèle est indisponible sur OpenRouter (400). Choisissez un autre modèle.";
   if (/session_id|stream_options|max_completion_tokens|parallel_tool_calls/i.test(detail))
     return "OpenRouter a refusé un paramètre de conversation avancé (400).";
-  if (/invalid_argument|invalid_request|invalid argument|malformed/i.test(detail))
+  if (/invalid_argument/i.test(detail))
+    return invalidArgumentSource(detail) + " a signalé un paramètre de requête invalide (OpenRouter 400, INVALID_ARGUMENT).";
+  if (/invalid_request|invalid argument|malformed/i.test(detail))
     return "Le fournisseur a signalé un paramètre de requête invalide (OpenRouter 400).";
   return "OpenRouter a refusé la demande (400) sans préciser le paramètre en cause.";
 }

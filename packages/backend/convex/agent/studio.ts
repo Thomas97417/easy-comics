@@ -12,7 +12,6 @@ import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, t
 import { initialOptions } from "./credentials";
 import { memoryFor } from "./memory";
 import { card, conversationArgs, settings } from "./tables";
-import { retryInCompatibilityMode } from "./turns";
 
 export const recentCompletions = query({
   args: {},
@@ -178,7 +177,7 @@ export const messages = query({
           spent,
           costKnown,
           imagePrice,
-          compatibleRetry: retryInCompatibilityMode(turn) ? { pages: turn.narrative?.length ?? 0 } : undefined,
+          retryPages: status === "failed" && !plan ? turn.narrative?.length : undefined,
           scope: { active, selection },
         };
       }),

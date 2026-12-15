@@ -100,7 +100,7 @@ export const agentTables = {
     calls: v.optional(v.number()),
     tokens: v.optional(v.number()),
     error: v.optional(v.string()),
-    openRouterCompatibility: v.optional(v.boolean()),
+    openRouterCompatibility: v.optional(v.boolean()), // Legacy turns only. Retries always retain the tools.
     outputs: v.array(v.id("agentFiles")),
     step: v.number(),
     running: v.boolean(),

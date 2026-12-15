@@ -89,7 +89,6 @@ test("le coût d’un plan refusé persiste et la reprise conserve le cumul", as
   const id = await alice.mutation(agent.turns.send, sendArgs);
   await queued.shift()();
   expect((await state()).turns[0]).toMatchObject({ status: "failed", spent: 0.019, costKnown: true, calls: 1 });
-  expect((await state()).turns[0].compatibleRetry).toBeUndefined();
   await alice.mutation(agent.turns.resume, { id });
   expect(await t.mutation(internal.agent.steps.progress, {
     id, step: 0, calls: 8, tokens: 100, partial: "Ancienne réponse", activity: [], spent: 123, costKnown: true,
@@ -207,33 +206,29 @@ test("le scénariste ne peut pas déclencher une illustration même si le modèl
   expect(response).toHaveBeenCalledTimes(1);
 });
 
-test("le mode compatible respecte le rôle, comptabilise le coût et ne relance aucun appel", async () => {
+test("après un refus, la reprise avec outils respecte le rôle, comptabilise le coût et reste manuelle", async () => {
   const { alice, queued, state } = await setup();
   await alice.mutation(agent.studio.configure, { draftKey, settings: { ...defaultOptions, role: "writer" } });
   const calls = spyOn(globalThis, "fetch")
     .mockResolvedValueOnce(Response.json({
       error: { code: 400, metadata: { provider_code: "INVALID_ARGUMENT", raw: "SECRET" } },
     }, { status: 400 }))
-    .mockResolvedValueOnce(Response.json({
-      choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
-        message: "Image interdite", commands: [{ tool: "generateImage", pageId: "p1", id: "image", prompt: "Portrait", bounds }],
-      }) } }],
-      usage: { cost: 0.02, total_tokens: 120 },
-    }));
+    .mockResolvedValueOnce(routerStream({ content: JSON.stringify({
+      message: "Image interdite", commands: [{ tool: "generateImage", pageId: "p1", id: "image", prompt: "Portrait", bounds }],
+    }) }, 0.02));
   const id = await alice.mutation(agent.turns.send, sendArgs);
   await queued.shift()();
   const [failed] = (await state()).turns;
   expect(failed.error).toContain("paramètre de requête invalide");
   expect(failed.error).not.toContain("SECRET");
-  expect(failed.compatibleRetry).toEqual({ pages: 0 });
   expect(queued).toHaveLength(0);
   await alice.mutation(agent.turns.resume, { id });
   await queued.shift()();
   const request = await new Request(...calls.mock.calls[1]).json();
-  expect(request.stream).toBeUndefined();
+  expect(request.tools.map(t => t.function.name)).toContain("proposeChanges");
   expect(JSON.stringify(routerPlanSchema(request))).not.toContain("generateImage");
   expect((await state()).turns[0]).toMatchObject({
-    status: "failed", error: expect.stringContaining("Illustrateur"), calls: 2, spent: 0.02, tokens: 120,
+    status: "failed", error: expect.stringContaining("Illustrateur"), calls: 2, spent: 0.02, tokens: 150,
   });
   expect(calls).toHaveBeenCalledTimes(2);
   expect(queued).toHaveLength(0);

@@ -78,11 +78,11 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
                     : "Demande interrompue"}
               </p>
               <p className="text-xs leading-5 text-muted-foreground">{error}</p>
-              {turn.compatibleRetry && (
+              {!!turn.retryPages && (
                 <p className="text-xs leading-5 text-muted-foreground">
-                  {turn.compatibleRetry.pages > 1
-                    ? `La reprise conserve les ${turn.compatibleRetry.pages} pages de la demande initiale.`
-                    : "La reprise conserve la demande et ses références."} Les outils de consultation seront désactivés pour cet essai.
+                  {turn.retryPages > 1
+                    ? `La reprise conserve les ${turn.retryPages} pages de la demande initiale.`
+                    : "La reprise conserve la page de la demande initiale."}
                 </p>
               )}
               {failed && imageCount > 0 && (
@@ -123,7 +123,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
           onClick={() => run(() => resume({ id: turn._id }))}
         >
           <RotateCw aria-hidden="true" className="text-primary" />
-          {imageCount ? "Reprendre la génération" : turn.compatibleRetry ? "Réessayer en mode compatible" : "Réessayer"}
+          {imageCount ? "Reprendre la génération" : "Réessayer"}
         </Button>
       )}
       <div className="flex flex-col items-start gap-1.5">
