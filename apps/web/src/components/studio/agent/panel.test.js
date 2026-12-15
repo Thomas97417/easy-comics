@@ -103,6 +103,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     };
     const listeners = new Set();
     const savedKeys = [];
+    const finished = [];
     const client = {
       setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
       clearAuth: () => {},
@@ -123,6 +124,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
         for (const listener of listeners) listener();
       },
       mutation: async (mutation, args) => {
+        if (getFunctionName(mutation) === "agent/turns:finish") {
+          finished.push(args);
+          return;
+        }
         expect(getFunctionName(mutation)).toBe("agent/studio:configure");
         responses["agent/studio:get"] = { ...responses["agent/studio:get"], settings: args.settings };
         for (const listener of listeners) listener();
@@ -215,19 +220,22 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     updateConversation(true);
     const composer = getByRole("form", { name: "Écrire à l’agent" });
     const attachments = getByRole("button", { name: "Ajouter une pièce jointe" });
-    const mode = getByRole("switch", { name: "Application directe" });
+    const mode = getByRole("button", { name: "Mode d’application · Aperçu" });
     const references = getByRole("button", { name: "Références (personnages et style)" });
     const models = getByRole("button", { name: "Modèles et réglages" });
-    for (const action of [attachments, mode, references, models]) {
+    for (const action of [attachments, references, models]) {
       expect(composer.contains(action)).toBe(true);
       expect(action.textContent).toBe("");
     }
     expect(models.getAttribute("aria-haspopup")).toBe("menu");
-    expect(mode.getAttribute("aria-checked")).toBe("false");
-    fireEvent.click(mode);
-    expect(mode.getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(mode);
-    expect(mode.getAttribute("aria-checked")).toBe("false");
+    expect(composer.contains(mode)).toBe(true);
+    expect(mode.getAttribute("aria-haspopup")).toBe("menu");
+    responses["agent/studio:get"].settings = { ...defaultOptions, direct: true };
+    updateConversation(true);
+    expect(getByRole("button", { name: "Mode d’application · Auto" })).toBe(mode);
+    responses["agent/studio:get"].settings = defaultOptions;
+    updateConversation(true);
+    expect(mode.textContent).toBe("Aperçu");
 
     const focus = spyOn(getByRole("textbox", message), "focus").mockImplementation(() => {});
     fireEvent.click(getByRole("button", { name: "Créer une planche" }));
@@ -280,9 +288,12 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     updateConversation(true, [active], active._id);
     const field = getByRole("textbox", message);
     const sendButton = () => getByRole("button", { name: "Envoyer" });
+    const stopButton = () => getByRole("button", { name: "Arrêter après cet appel" });
     const illustrations = { name: "Illustrations générées" };
     expect(field.disabled).toBe(false);
     expect(sendButton().disabled).toBe(false);
+    expect(sendButton().type).toBe("submit");
+    expect(sendButton().textContent).toBe("");
     expect(getByRole("button", { name: "Valider et générer 2 images" })).toBeTruthy();
     expect(queryByRole("list", illustrations)).toBeNull();
 
@@ -297,7 +308,17 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(queryByRole("button", { name: "Appliquer" })).toBeNull();
     expect(getByRole("textbox", message)).toBe(field);
     expect(field.disabled).toBe(false);
-    expect(sendButton().disabled).toBe(true);
+    expect(queryByRole("button", { name: "Envoyer" })).toBeNull();
+    expect(composer.contains(stopButton())).toBe(true);
+    expect(stopButton().type).toBe("button");
+    expect(stopButton().disabled).toBe(false);
+    expect(queryByRole("button", { name: "Écarter la proposition" })).toBeNull();
+    await act(async () => {
+      // Stop must cancel the default click even when the button immediately returns to submit.
+      expect(fireEvent.click(stopButton())).toBe(false);
+    });
+    expect(finished).toEqual([{ id: active._id, applied: false }]);
+    expect(field.value).toBe(draft);
 
     await act(async () => {
       updateConversation(true, [{ ...active, status: "drawing", outputs: ["output-sky"] }], active._id);
@@ -306,9 +327,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(field.disabled).toBe(false);
     expect(field.readOnly).toBe(false);
     expect(field.value).toBe(draft);
-    expect(sendButton().disabled).toBe(true);
+    expect(composer.contains(stopButton())).toBe(true);
     const mutation = spyOn(client, "mutation");
     await act(async () => {
+      fireEvent.keyDown(field, { key: "Enter" });
       fireEvent.submit(composer);
     });
     expect(mutation).not.toHaveBeenCalled();
@@ -321,13 +343,19 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(gallery.queryByRole("button", second)).toBeNull();
     expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("2");
     expect(getByRole("button", { name: "Références (personnages et style)" })).toBeTruthy();
-    expect(getByRole("switch", { name: "Application directe" }).disabled).toBe(true);
+    expect(mode.disabled).toBe(true);
+    await act(async () => fireEvent.click(stopButton()));
+    expect(finished).toHaveLength(2);
+    expect(finished[1]).toEqual({ id: active._id, applied: false });
     const apply = { name: "Appliquer" };
     expect(within(reply).queryByRole("button", apply)).toBeNull();
     await act(async () => {
       updateConversation(true, [{ ...active, status: "ready", outputs: ["output-sky", "output-moon"] }], active._id);
     });
     expect(within(reply).getByRole("button", apply).disabled).toBe(false);
+    expect(within(reply).getByRole("button", { name: "Écarter la proposition" })).toBeTruthy();
+    expect(queryByRole("button", { name: "Arrêter après cet appel" })).toBeNull();
+    expect(sendButton().disabled).toBe(true);
     fireEvent.click(within(reply).getByRole("button", { name: "Masquer les modifications" }));
     fireEvent.click(within(reply).getByRole("button", { name: "Voir sur le canevas" }));
     expect(within(reply).getByRole("button", { name: "Masquer les modifications" })).toBeTruthy();

@@ -1,15 +1,15 @@
 import { useId, useRef, useState, type ReactNode } from "react";
-import { ArrowUp, ChevronDown, FileText, Info, LoaderCircle, X } from "lucide-react";
+import { ArrowUp, ChevronDown, FileText, Info, LoaderCircle, Square, X } from "lucide-react";
 import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
 import { maxPlanningCalls, providerNames, type AgentProvider, type AgentRole } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import type { ComicPage } from "@/lib/comic/model";
 import type { Memory, Story } from "@/lib/comic/agent/narrative";
 import { IconButton } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
 import { AttachmentList, AttachmentMenu } from "./attachments";
+import { MessageField } from "./message-field";
 import { NarrativeMemory } from "./narrative-memory";
 import { RolePicker } from "./role-picker";
 import { PromptMenu, PromptStarters } from "./prompt-starters";
@@ -28,6 +28,7 @@ type Props = Pick<AgentProps, "editor"> & {
   revising?: boolean;
   reuseAttachments?: boolean;
   busy?: boolean;
+  stop?: () => void;
   submit: (text: string, attachments: ComposerAttachment[], includeMemory: boolean) => Promise<boolean>;
   options: ReactNode;
 };
@@ -46,6 +47,7 @@ export function Composer({
   revising,
   reuseAttachments,
   busy,
+  stop,
   submit,
   options,
 }: Props) {
@@ -58,7 +60,8 @@ export function Composer({
   const selection = selectedEntries.map((entry) => entry.name).join(", ");
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").length;
   const reusing = reuseAttachments && attachments.length === 0;
-  const sendDisabled = needsConnection || busy || (active && !revising) || !text.trim();
+  const canSend = !needsConnection && !busy && !stop && (!active || !!revising) && !!text.trim();
+  const disabled = stop ? busy : !canSend;
 
   function choose(prompt: string) {
     setText((current) => (current ? current + "\n" + prompt : prompt));
@@ -100,10 +103,10 @@ export function Composer({
       )}
       <form
         aria-label={revising ? "Réviser le découpage" : "Écrire à l’agent"}
-        className="studio-scroll-area z-10 max-h-[60%] shrink-0 overflow-y-auto overscroll-contain border-t bg-card px-4 py-3"
+        className="z-10 flex max-h-[65%] shrink-0 flex-col overflow-y-auto overscroll-contain border-t bg-card p-3 [scrollbar-width:thin]"
         onSubmit={async (event) => {
           event.preventDefault();
-          if (sendDisabled) return;
+          if (!canSend) return;
           try {
             if (!(await submit(text.trim(), attachments, includeMemory))) return;
             setIncludeMemory(true);
@@ -114,7 +117,7 @@ export function Composer({
           }
         }}
       >
-        <div id={contextId} className="mb-2 flex min-h-5 items-center gap-1.5 text-xs text-muted-foreground">
+        <div id={contextId} className="mb-2 flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
           <FileText aria-hidden="true" className="size-3.5 shrink-0" />
           <span className="min-w-0 truncate font-medium text-foreground" title={page.name}>
             {page.name}
@@ -149,31 +152,24 @@ export function Composer({
             busy={busy}
           />
         )}
-        <div className="rounded-md border border-input bg-background focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/40">
-          <AttachmentList attachments={attachments} busy={busy} remove={removeAttachment} />
-          {reusing && (
-            <p className="px-2.5 pt-2 text-[11px] leading-4 text-muted-foreground">
-              Les pièces jointes du découpage précédent seront réutilisées.
-            </p>
-          )}
-          <Textarea
-            aria-label="Message à l’agent"
-            aria-describedby={contextId}
+        <div className="flex min-h-20 flex-col overflow-y-auto rounded-xl border border-input bg-background transition-colors focus-within:border-foreground/50 [scrollbar-width:thin]">
+          <div className="shrink-0">
+            <AttachmentList attachments={attachments} busy={busy} remove={removeAttachment} />
+            {reusing && (
+              <p className="px-3 pt-2 text-[11px] leading-4 text-muted-foreground">
+                Les pièces jointes du découpage précédent seront réutilisées.
+              </p>
+            )}
+          </div>
+          <MessageField
             ref={field}
-            rows={2}
-            placeholder={revising ? "Proposez une modification au découpage…" : "Décrivez votre demande…"}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            maxLength={6000}
-            className="block field-sizing-content max-h-28 min-h-14 resize-none rounded-none border-0 px-2.5 py-2 text-[13px] leading-5 focus-visible:ring-0"
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                if (!sendDisabled) event.currentTarget.form?.requestSubmit();
-              }
-            }}
+            contextId={contextId}
+            revising={revising}
+            canSend={canSend}
+            text={text}
+            onChange={setText}
           />
-          <div className="flex items-center gap-0.5 px-1.5 pb-1.5">
+          <div className="flex shrink-0 items-center gap-0.5 pr-2 pb-1.5 pl-1.5">
             <AttachmentMenu
               pages={editor.comic.pages}
               attachments={attachments}
@@ -185,23 +181,38 @@ export function Composer({
               <PromptMenu role={role} hasSelection={!!selection} busy={busy} choose={choose} field={field} />
             )}
             {options}
-            <div className="ml-auto flex shrink-0">
-              <ActionTooltip description="Envoyer la demande" disabled={sendDisabled}>
+            <div className="ml-1.5 flex shrink-0">
+              <ActionTooltip
+                description={stop ? "Arrêter après cet appel" : (
+                  <span className="grid gap-0.5">
+                    <span>Entrée pour envoyer</span>
+                    <span>Maj + Entrée pour aller à la ligne</span>
+                  </span>
+                )}
+                disabled={disabled}
+              >
                 <Button
-                  type="submit"
-                  size="sm"
+                  type={stop ? "button" : "submit"}
+                  onClick={(event) => {
+                    if (!stop) return;
+                    // A fast stop can turn this button back into a submitter before the click ends.
+                    event.preventDefault();
+                    stop();
+                  }}
+                  size="icon-sm"
                   variant="secondary"
-                  className="rounded-md font-semibold disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-                  aria-label="Envoyer"
+                  className="rounded-full enabled:active:scale-95 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+                  aria-label={stop ? "Arrêter après cet appel" : "Envoyer"}
                   aria-busy={busy}
-                  disabled={sendDisabled}
+                  disabled={disabled}
                 >
-                  {busy ? (
+                  {stop ? (
+                    <Square aria-hidden="true" className="size-3 fill-current stroke-none" />
+                  ) : busy ? (
                     <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
                   ) : (
-                    <ArrowUp aria-hidden="true" />
+                    <ArrowUp aria-hidden="true" strokeWidth={1.75} />
                   )}
-                  <span className="hidden min-[340px]:inline">Envoyer</span>
                 </Button>
               </ActionTooltip>
             </div>

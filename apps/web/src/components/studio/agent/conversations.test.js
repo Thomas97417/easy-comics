@@ -174,7 +174,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     async function send(text) {
       typeMessage(text);
       expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(false);
-      await act(async () => fireEvent.submit(ui.getByRole("form", { name: "Écrire à l’agent" })));
+      await act(async () => fireEvent.keyDown(field(), { key: "Enter" }));
     }
 
     fireEvent.click(ui.getByRole("button", { name: "Agents IA" }));
@@ -187,7 +187,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     await send("Préparer le décor");
     expect(agent.memories).toEqual([undefined]);
     typeMessage("Brouillon du décor");
-    expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(true);
+    expect(ui.queryByRole("button", { name: "Envoyer" })).toBeNull();
+    expect(ui.getByRole("button", { name: "Arrêter après cet appel" }).disabled).toBe(false);
 
     await act(async () => fireEvent.click(ui.getByRole("button", { name: "Nouvelle conversation" })));
     expect(field().value).toBe("");
@@ -208,6 +209,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     const unreadConversation = ui.getByRole("button", { name: /Préparer le décor.*Nouveau résultat/ });
     fireEvent.click(unreadConversation);
     await waitFor(() => expect(field().value).toBe("Brouillon du décor"));
+    expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(false);
     fireEvent.click(memory());
     fireEvent.click(await ui.findByRole("button", { name: "Corriger le résumé · Page 1" }));
     const correction = await ui.findByRole("textbox", { name: "Résumé de la page" });

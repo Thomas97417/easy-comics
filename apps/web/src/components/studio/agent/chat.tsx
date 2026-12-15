@@ -159,7 +159,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
           close={closeReferences}
         />
       )}
-      {connected && (
+      {(connected || proposal.working) && (
         <Composer
           editor={editor}
           story={story}
@@ -175,6 +175,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
           revising={active?.status === "approval"}
           reuseAttachments={active?.status === "approval" && active.attachments.length > 0}
           submit={submit}
+          stop={proposal.working ? () => run(proposal.dismiss) : undefined}
           options={
             <Options
               change={change}

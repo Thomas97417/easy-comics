@@ -200,6 +200,10 @@ export function useProposal({
     else showPreview();
   }
 
+  async function dismiss() {
+    if (active) await finish({ id: active._id, applied: false });
+  }
+
   const actions = useRef<Pick<ProposalReview, "apply" | "show" | "hide">>(null);
   useLayoutEffect(() => {
     actions.current = { apply, show: showPreview, hide: hidePreview };
@@ -222,6 +226,8 @@ export function useProposal({
 
   return {
     origin,
+    working: active?.status === "planning" || active?.status === "drawing",
+    dismiss,
     loading,
     failure: failure ?? projection.error,
     showing,
