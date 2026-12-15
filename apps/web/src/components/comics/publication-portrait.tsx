@@ -9,14 +9,24 @@ export const publicationPortraitFrame = "aspect-[5/7] overflow-hidden rounded-xl
 export const seriesPortraitFrame = cn(publicationPortraitFrame, "max-sm:aspect-[2/3]");
 export const portraitImage = "size-full min-h-0 min-w-0 object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.035]";
 
-export function PortraitCover({ cover, series = false, className }: { cover: string | null; series?: boolean; className?: string }) {
+export function PortraitCover({ cover, series = false, wide = false, className }: {
+  cover: string | null;
+  series?: boolean;
+  wide?: boolean;
+  className?: string;
+}) {
   const Icon = series ? Layers3 : BookOpen;
+  const seriesPortrait = series && !wide;
   return (
-    <div className={cn(series ? seriesPortraitFrame : publicationPortraitFrame, "grid place-items-center text-muted-foreground", className)}>
+    <div className={cn(
+      seriesPortrait ? seriesPortraitFrame : publicationPortraitFrame,
+      wide && "aspect-[4/5] sm:aspect-[16/10]",
+      "grid place-items-center text-muted-foreground", className,
+    )}>
       {cover ? (
         <img
           src={cover} alt="" loading="lazy" decoding="async"
-          className={cn(portraitImage, series && "object-top")}
+          className={cn(portraitImage, seriesPortrait && "object-top")}
         />
       ) : <Icon className="size-8" aria-hidden="true" />}
     </div>
