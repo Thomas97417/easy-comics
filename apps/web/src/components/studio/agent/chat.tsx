@@ -17,6 +17,7 @@ import { Options, useAgentSettings } from "./options";
 import { References } from "./references";
 import { AgentSetup } from "./setup";
 import { useProposal } from "./use-proposal";
+import { useStoryboardDraft } from "./use-storyboard-draft";
 import type { AgentProps, ComposerAttachment, Conversation, ConversationKey, OpenConnections } from "./types";
 
 export type ChatProps = AgentProps & {
@@ -37,6 +38,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const active = thread.turns.find((t) => t._id === thread.active);
+  const draft = useStoryboardDraft(active, busy);
   const proposal = useProposal(props, active);
   const send = useMutation(api.agent.turns.send);
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").slice(0, 4);
@@ -95,7 +97,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
             story, thread.memory,
             new Map(uploaded.flatMap(({ file, page }) => page ? [[page, file] as const] : [])),
             (previous) => uploadPageReference(draftKey, previous),
-            text,
+            [text, ...draft.notes.map((note) => note.text)].join("\n"),
           )
         : undefined;
       const sources = await Promise.all(
@@ -114,10 +116,15 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
         attachments: uploaded.map(({ file }) => file),
         referencePages: referencePages.length ? referencePages : undefined,
         sources,
-        revisionOf: active?.status === "approval" ? active._id : undefined,
+        revisionOf: draft.revisionOf,
+        annotations: draft.notes.length ? draft.notes : undefined,
+        changes: draft.edits.length ? draft.edits : undefined,
       });
     });
-    if (ok) setReferencesOpen(false);
+    if (ok) {
+      draft.clear();
+      setReferencesOpen(false);
+    }
     return !!ok;
   }
 
@@ -139,6 +146,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
           loadEarlier={thread.loadEarlier}
           loadingEarlier={thread.loadingEarlier}
           active={active}
+          draft={draft}
           visible={visible}
           hidden={showReferences}
           busy={busy}
@@ -160,9 +168,10 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
           close={closeReferences}
         />
       )}
-      {(connected || proposal.working) && (
+      {(connected || proposal.working || !!draft.id || !!draft.notes.length) && (
         <Composer
           editor={editor}
+          draft={draft.id || draft.notes.length ? draft : undefined}
           story={story}
           memory={thread.memory}
           empty={thread.turns.length === 0}
@@ -173,8 +182,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
           role={thread.settings.role ?? "general"}
           chooseRole={(role) => change({ role })}
           needsConnection={!chatConnected}
-          revising={active?.status === "approval"}
-          reuseAttachments={active?.status === "approval" && active.attachments.length > 0}
+          reuseAttachments={!!draft.revisionOf && !!active?.attachments.length}
           submit={submit}
           stop={proposal.working ? () => run(proposal.dismiss) : undefined}
           options={

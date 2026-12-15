@@ -7,6 +7,8 @@ import type { ComicPage } from "@/lib/comic/model";
 import { GeneratedImages, MessageAttachments } from "./message-images";
 import { money, Storyboard } from "./storyboard";
 import { PlanningActivity } from "./planning-activity";
+import { MessageAnnotations } from "./message-annotations";
+import { draftForTurn, type StoryboardDraft } from "./use-storyboard-draft";
 import { TurnActivity } from "./turn-activity";
 import type { Conversation, OpenConnections, Turn } from "./types";
 import type { useProposal } from "./use-proposal";
@@ -15,6 +17,7 @@ type Props = {
   draftKey: string;
   pages: ComicPage[];
   active?: Turn;
+  draft: StoryboardDraft;
   turns: Conversation["turns"];
   loadEarlier?: () => void;
   loadingEarlier: boolean;
@@ -57,6 +60,7 @@ export function Messages({
   draftKey,
   pages,
   active,
+  draft,
   turns,
   loadEarlier,
   loadingEarlier,
@@ -125,6 +129,7 @@ export function Messages({
               >
                 <h3 className="text-[11px] leading-4 font-semibold text-accent-foreground">Vous</h3>
                 <p className="whitespace-pre-wrap">{turn.text}</p>
+                {!!turn.annotations?.length && <MessageAnnotations notes={turn.annotations} />}
                 <MessageAttachments draftKey={draftKey} turn={turn} />
               </article>
 
@@ -145,6 +150,7 @@ export function Messages({
                     pages={pages}
                     turn={turn}
                     plan={plan}
+                    draft={draftForTurn(draft, turn)}
                     check={check}
                     run={run}
                     busy={busy}

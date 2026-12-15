@@ -11,6 +11,7 @@ export type StoryboardStep = {
   target?: string;
 };
 export type StoryboardSection = {
+  frameId?: string;
   number?: number;
   bounds?: Bounds;
   group?: Group;
@@ -46,7 +47,7 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage)
   const other: StoryboardSection = { steps: [] };
 
   function addCase(key: string, bounds?: Bounds) {
-    const section: StoryboardSection = { number: sections.length + 1, bounds, steps: [] };
+    const section: StoryboardSection = { frameId: key, number: sections.length + 1, bounds, steps: [] };
     sections.push(section);
     byId.set(key, section);
   }

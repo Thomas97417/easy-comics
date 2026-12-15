@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation } from "convex/react";
-import { Check, LayoutGrid, Maximize2, PencilLine, X } from "lucide-react";
+import { ArrowRight, Check, LayoutGrid, Maximize2, MessageSquareText, PencilLine, X } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { imageModels, providerNames, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
@@ -12,6 +12,7 @@ import type { ComicPage } from "@/lib/comic/model";
 import { IconButton } from "../studio-controls";
 import { ConnectProvider } from "./connections";
 import { StoryboardPageView } from "./storyboard-page";
+import type { StoryboardDraft } from "./use-storyboard-draft";
 import type { OpenConnections, Turn } from "./types";
 
 export function money(cost: number) {
@@ -23,6 +24,7 @@ type Props = {
   pages: ComicPage[];
   turn: Turn;
   plan: AgentPlan;
+  draft?: StoryboardDraft;
   check: (plan: AgentPlan) => void;
   run: (fn: () => Promise<unknown>) => void;
   busy: boolean;
@@ -69,15 +71,16 @@ function Approval({ turn, count, busy, connections, openConnections, confirm, in
   );
 }
 
-export function Storyboard({ draftKey, pages, turn, plan, check, run, busy, connections, openConnections }: Props) {
-  const pending = turn.status === "approval";
-  const [changes, setChanges] = useState<Record<number, string>>({});
+export function Storyboard({ draftKey, pages, turn, plan, draft, check, run, busy, connections, openConnections }: Props) {
+  const changes = draft?.changes ?? {};
+  const editable = turn.status === "approval" && draft?.id === turn._id;
+  const notes = draft?.notes.length ?? 0;
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(0);
   const approve = useMutation(api.agent.turns.approve);
   const sheets = useMemo(() => organizeStoryboard(plan.commands, pages), [plan.commands, pages]);
-  const page = sheets[selected] ?? sheets[0];
+  const page = sheets.find((sheet) => sheet.id === draft?.focus?.pageId) ?? sheets[selected] ?? sheets[0];
   const count = plan.commands.filter(isImageCommand).length;
   const cases = sheets.reduce((sum, sheet) => sum + sheet.sections.filter((section) => section.number).length, 0);
   const storyboard = count > 0 || cases > 0;
@@ -89,40 +92,50 @@ export function Storyboard({ draftKey, pages, turn, plan, check, run, busy, conn
   ].filter(Boolean).join(" · ");
 
   function close() {
+    if (draft?.focus) {
+      setSelected(sheets.indexOf(page));
+      draft.locate();
+    }
     setOpen(false);
     setEditing(false);
   }
 
   function confirm() {
+    if (!editable || !draft || notes) return;
     run(async () => {
-      const edits = Object.entries(changes).map(([index, value]) => ({ index: Number(index), value }));
-      check(revisePlan(plan, edits));
-      await approve({ id: turn._id, changes: edits });
+      check(revisePlan(plan, draft.edits));
+      await approve({ id: turn._id, changes: draft.edits });
       close();
-      setChanges({});
     });
   }
 
-  const approval = pending && (
+  const annotationCount = notes + (notes === 1 ? " annotation" : " annotations");
+  const approval = editable && draft && !notes && (
     <Approval
       turn={turn}
       count={count}
       busy={busy}
-      invalid={Object.values(changes).some((value) => !value.trim())}
+      invalid={draft.invalid}
       connections={connections}
       openConnections={(provider) => { close(); openConnections(provider); }}
       confirm={confirm}
     />
   );
   return (
-    <Dialog open={open} onOpenChange={(next) => next ? setOpen(true) : close()}>
+    <Dialog
+      open={open || !!draft?.focus}
+      onOpenChange={(next) => next ? setOpen(true) : close()}
+      onOpenChangeComplete={(shown) => {
+        if (shown) draft?.anchor.current?.scrollIntoView({ block: "center" });
+      }}
+    >
       <section className="overflow-hidden rounded-xl border bg-card">
         <div className="flex items-center gap-2 px-3 py-3">
           <div className="min-w-0 flex-1">
             <h4 className="comic-type section-title text-base">{title}</h4>
             <p className="text-[11px] leading-4 text-muted-foreground">{summary}</p>
           </div>
-          {pending && (
+          {editable && (
             <Button
               variant="ghost" size="sm" disabled={busy}
               className="-mr-1 rounded-md px-1.5 text-primary"
@@ -139,11 +152,18 @@ export function Storyboard({ draftKey, pages, turn, plan, check, run, busy, conn
           {storyboard ? "Ouvrir le découpage" : "Voir les actions"}
           <Maximize2 aria-hidden="true" className="size-3.5 text-muted-foreground" />
         </DialogTrigger>
+        {notes > 0 && (
+          <p className="flex items-center gap-1.5 border-t bg-accent/50 px-3 py-2 text-xs text-accent-foreground">
+            <MessageSquareText aria-hidden="true" className="size-3.5" /> {annotationCount} dans le brouillon
+          </p>
+        )}
         {approval}
       </section>
 
       <DialogContent
         showCloseButton={false}
+        initialFocus={draft?.focus ? draft.anchor : undefined}
+        finalFocus={notes ? draft?.field : undefined}
         className="flex h-[min(94dvh,52rem)] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-xl border p-0 shadow-xl ring-0 sm:h-[min(90dvh,52rem)] sm:max-w-[min(64rem,94vw)]"
       >
         <header className="flex shrink-0 items-center gap-2 border-b py-3 pr-2 pl-4 sm:gap-3 sm:px-6 sm:py-4">
@@ -154,7 +174,7 @@ export function Storyboard({ draftKey, pages, turn, plan, check, run, busy, conn
             <DialogTitle className="comic-type text-lg">{title}</DialogTitle>
             <DialogDescription className="mt-1 text-[11px] text-pretty sm:text-xs">{summary}</DialogDescription>
           </div>
-          {pending && (
+          {editable && (
             <Button
               variant="outline" size="sm" className="rounded-md" disabled={busy}
               aria-pressed={editing} onClick={() => setEditing(!editing)}
@@ -174,7 +194,11 @@ export function Storyboard({ draftKey, pages, turn, plan, check, run, busy, conn
                 type="button" key={sheet.id}
                 aria-pressed={page === sheet}
                 className="max-w-48 shrink-0 truncate border-b-2 border-transparent py-2.5 font-medium text-muted-foreground hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground"
-                onClick={() => setSelected(index)}
+                onClick={() => {
+                  setOpen(true);
+                  draft?.locate();
+                  setSelected(index);
+                }}
               >
                 {sheet.nameIndex === undefined ? sheet.name : changes[sheet.nameIndex]?.trim() || sheet.name}
               </button>
@@ -184,12 +208,22 @@ export function Storyboard({ draftKey, pages, turn, plan, check, run, busy, conn
         <StoryboardPageView
           key={page.id}
           page={page}
+          draft={draft}
           draftKey={draftKey}
           outputs={turn.outputs}
-          editing={pending && editing}
-          changes={pending ? changes : {}}
-          edit={(index, value) => setChanges((current) => ({ ...current, [index]: value }))}
+          editing={editable && editing}
         />
+        {notes > 0 && (
+          <footer className="flex shrink-0 items-center justify-between gap-2 border-t bg-muted/40 p-3 sm:px-6 sm:py-4">
+            <p role="status" className="flex items-center gap-2 text-xs font-medium">
+              <MessageSquareText aria-hidden="true" className="size-4 shrink-0 text-primary" />
+              <span>{annotationCount} <span className="hidden sm:inline">dans le brouillon</span></span>
+            </p>
+            <Button type="button" className="rounded-lg" variant="secondary" onClick={close}>
+              Voir dans le chat <ArrowRight aria-hidden="true" />
+            </Button>
+          </footer>
+        )}
         {approval}
       </DialogContent>
     </Dialog>

@@ -47,6 +47,7 @@ export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
       toSummarize: narrativeTargets(turn.narrative),
     } : undefined,
     request: turn.text,
+    annotations: turn.annotations,
   });
   return { context, text };
 }

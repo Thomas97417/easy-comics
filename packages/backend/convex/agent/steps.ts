@@ -1,10 +1,11 @@
 import { v } from "convex/values";
 import { internalMutation, type MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
+import { annotationSources } from "../../agent/annotations";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { providerForModel } from "../../agent/models";
 import { validatePlan } from "../../agent/validate";
-import { findThread, historyFor } from "./access";
+import { annotatedTurn, findThread, historyFor } from "./access";
 import { missingConnection, sealedProviderKey } from "./credentials";
 import { rememberNarrative } from "./memory";
 import { narrativeNote } from "./tables";
@@ -53,6 +54,26 @@ async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string
   await reportCompletion(ctx, turn, "failed");
 }
 
+async function planningHistory(ctx: MutationCtx, turn: Doc<"agentTurns">) {
+  const recent = await historyFor(ctx, turn).take(7);
+  const previous = recent.slice(1);
+  const sources = annotationSources(turn.annotations);
+  // A referenced plan can predate the six most recent exchanges. Keep its original command indices.
+  for (const sourceId of sources) {
+    if (previous.some((item) => item._id === sourceId)) continue;
+    const source = await annotatedTurn(ctx, turn, sourceId);
+    if (source) previous.push(source);
+  }
+  return previous.sort((a, b) => a._creationTime - b._creationTime).map((item, index, list) => ({
+    request: item.text,
+    annotations: item.annotations,
+    sourceTurnId: sources.has(item._id) ? item._id : undefined,
+    revisionTarget: item._id === turn.revisionOf || undefined,
+    response: index === list.length - 1 || sources.has(item._id) ? item.plan : item.plan?.slice(0, 8000),
+    result: item.status,
+  }));
+}
+
 export const take = internalMutation({
   args: ticket,
   handler: async (ctx, { id, step }) => {
@@ -65,15 +86,7 @@ export const take = internalMutation({
       await failTurn(ctx, turn, missingConnection(provider));
       return null;
     }
-    const previous = turn.status === "planning" ? await historyFor(ctx, turn).take(7) : [];
-    const history = previous
-      .slice(1)
-      .reverse()
-      .map((t, index, list) => ({
-        request: t.text,
-        response: index === list.length - 1 ? t.plan : t.plan?.slice(0, 8000),
-        result: t.status,
-      }));
+    const history = turn.status === "planning" ? await planningHistory(ctx, turn) : [];
     await ctx.db.patch(id, { running: true });
     return { turn, history, sealed, provider };
   },

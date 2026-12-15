@@ -5,13 +5,18 @@ import type { Id } from "../_generated/dataModel";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
+import {
+  annotation, annotationSources, maxAnnotatedPlans, maxRequestLength, requestLength, validateAnnotations,
+} from "../../agent/annotations";
 import { contextSchema, maxAgentAttachments, planSchema } from "../../agent/commands";
 import { providerForModel } from "../../agent/models";
 import { revisePlan, validatePlan } from "../../agent/validate";
-import { activeFor, cardsFor, identity, owned, threadFor } from "./access";
+import { activeFor, annotatedTurn, cardsFor, identity, owned, threadFor } from "./access";
 import { requireProvider } from "./credentials";
 import { snapshotNarrative } from "./memory";
 import { conversationArgs, narrativeInput, references } from "./tables";
+
+const planChanges = v.array(v.object({ index: v.number(), value: v.string() }));
 
 export async function schedule(ctx: MutationCtx, id: Id<"agentTurns">, step: number) {
   await ctx.scheduler.runAfter(0, internal.agent.worker.run, { id, step });
@@ -31,11 +36,16 @@ export const send = mutation({
     context: v.string(),
     narrative: v.optional(v.array(narrativeInput)),
     revisionOf: v.optional(v.id("agentTurns")),
+    annotations: v.optional(v.array(annotation)),
+    changes: v.optional(planChanges),
     ...references,
   },
   handler: async (
     ctx,
-    { draftKey, conversationKey, requestId, text, context, narrative, attachments, referencePages, sources, revisionOf },
+    {
+      draftKey, conversationKey, requestId, text, context, narrative, attachments, referencePages, sources,
+      revisionOf, annotations, changes,
+    },
   ): Promise<Id<"agentTurns">> => {
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
     const prior = await ctx.db
@@ -49,14 +59,41 @@ export const send = mutation({
     await rateLimiter.limit(ctx, "agentRequest", { key: scope.ownerId, throws: true });
     const thread = await threadFor(ctx, scope);
     if (thread.active !== revisionOf) throw new ConvexError("La demande en cours a changé.");
+    if (requestLength(text, annotations) > maxRequestLength)
+      throw new ConvexError("Le message et ses annotations dépassent 6 000 caractères.");
+    if (!revisionOf && (annotations?.some((note) => !note.sourceTurnId) || changes?.length))
+      throw new ConvexError("Aucun découpage à réviser.");
+    const notes = annotations ?? [];
+    const revisionNotes = notes.filter((note) => !note.sourceTurnId || note.sourceTurnId === revisionOf);
+    if (revisionOf && notes.length && !revisionNotes.length)
+      throw new ConvexError("Terminez la proposition en cours avant d’envoyer vos annotations.");
+    const sourcesOfNotes = annotationSources(notes);
+    if (sourcesOfNotes.size > maxAnnotatedPlans)
+      throw new ConvexError("Limitez les annotations à quatre découpages par message.");
+    for (const sourceId of sourcesOfNotes) {
+      if (sourceId === revisionOf) continue;
+      const source = await annotatedTurn(ctx, scope, sourceId);
+      if (!source?.plan) throw new ConvexError("Découpage de référence introuvable.");
+      validateAnnotations(planSchema.parse(JSON.parse(source.plan)), notes.filter((note) => note.sourceTurnId === sourceId));
+    }
     if (revisionOf) {
       const previous = await ctx.db.get(revisionOf);
-      if (previous?.status !== "approval") throw new ConvexError("Découpage déjà validé.");
+      const preview = previous?.status === "ready" && revisionNotes.length > 0 && !changes?.length;
+      if (!previous?.plan || (previous.status !== "approval" && !preview))
+        throw new ConvexError("Découpage déjà validé.");
+      const plan = planSchema.parse(JSON.parse(previous.plan));
+      validateAnnotations(plan, revisionNotes);
+      const revised = changes?.length
+        ? validatePlan(revisePlan(plan, changes), contextSchema.parse(JSON.parse(previous.context)))
+        : undefined;
       if (!attachments.length) {
         attachments = previous.attachments;
         referencePages = previous.referencePages;
       }
-      await ctx.db.patch(revisionOf, { status: "dismissed" });
+      await ctx.db.patch(revisionOf, {
+        status: "dismissed",
+        ...(revised && { plan: JSON.stringify(revised.plan) }),
+      });
       await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
     }
     await requireProvider(ctx, scope.ownerId, providerForModel(thread.settings.chatModel));
@@ -89,12 +126,15 @@ export const send = mutation({
       description,
       image,
     }));
-    const request = comicText(text, 6000, "La demande", true);
+    const request = comicText(text, maxRequestLength, "La demande", !annotations?.length)
+      || "Révise le découpage en tenant compte de mes annotations.";
     const id = await ctx.db.insert("agentTurns", {
       ...scope,
       requestId,
       settings: thread.settings,
       text: request,
+      annotations,
+      revisionOf,
       context: JSON.stringify(data),
       narrative: narrative && await snapshotNarrative(ctx, scope, data, narrative),
       attachments,
@@ -123,7 +163,7 @@ export const send = mutation({
 });
 
 export const approve = mutation({
-  args: { id: v.id("agentTurns"), changes: v.array(v.object({ index: v.number(), value: v.string() })) },
+  args: { id: v.id("agentTurns"), changes: planChanges },
   handler: async (ctx, { id, changes }) => {
     const { thread, turn } = await activeFor(ctx, id);
     if (turn.status !== "approval" || !turn.plan) throw new ConvexError("Découpage déjà validé.");

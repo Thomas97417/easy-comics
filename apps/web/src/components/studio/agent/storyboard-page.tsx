@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import type { StoryboardPage, StoryboardSection } from "@/lib/comic/agent/storyboard";
 import { cn } from "@/lib/utils";
 import { SavedImage } from "./thumbnail";
+import { AnnotationBlock } from "./storyboard-annotation";
 import { StoryboardSteps, type StepProps } from "./storyboard-steps";
 
 function PageMap({ page, active, jump, draftKey, outputs }: Pick<StepProps, "draftKey" | "outputs"> & {
@@ -56,11 +57,16 @@ function PageMap({ page, active, jump, draftKey, outputs }: Pick<StepProps, "dra
   );
 }
 
-function SectionHeading({ section }: { section: StoryboardSection }) {
+function SectionHeading({ section, pageId, pageName, draft }: Pick<StepProps, "draft"> & {
+  section: StoryboardSection;
+  pageId: string;
+  pageName: string;
+}) {
   const { number, group } = section;
   const label = number ? `Case ${number}` : group ? "Groupe" : "Éléments de la planche";
-  return (
-    <h4 className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b bg-muted/45 px-4 py-2.5 text-[13px] font-semibold">
+  const sectionId = section.frameId ?? group?.id;
+  const heading = (
+    <h4 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold">
       <span className="text-primary">{label}</span>
       {group && (
         <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
@@ -71,12 +77,21 @@ function SectionHeading({ section }: { section: StoryboardSection }) {
       )}
     </h4>
   );
+  return (
+    <AnnotationBlock
+      draft={sectionId ? draft : undefined}
+      target={{ pageId, sectionId, label: [pageName, label, !number && group?.name].filter(Boolean).join(" · ") }}
+      heading={heading}
+      className="border-b bg-muted/45 px-4 py-2.5"
+    />
+  );
 }
 
 export function StoryboardPageView({ page, ...props }: StepProps & { page: StoryboardPage }) {
-  const { editing, changes, edit } = props;
+  const { editing, draft } = props;
   const { nameIndex, size } = page;
-  const name = nameIndex === undefined ? page.name : changes[nameIndex] ?? page.name;
+  const name = nameIndex === undefined ? page.name : draft?.changes[nameIndex] ?? page.name;
+  const pageName = name.trim() || page.name;
   const renaming = editing && nameIndex !== undefined;
   const list = useRef<HTMLOListElement>(null);
   const titleId = useId();
@@ -111,27 +126,34 @@ export function StoryboardPageView({ page, ...props }: StepProps & { page: Story
           if (item && (item.bottom < area.top || item.top > area.bottom)) setActive(undefined);
         }}
       >
-        <div className="mb-4 flex items-start gap-2.5">
-          <FileText aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1 space-y-1">
-            {renaming && (
-              <Input
-                aria-labelledby={titleId}
-                aria-invalid={!name.trim()}
-                value={name}
-                maxLength={100}
-                className="rounded-md text-sm"
-                onChange={(event) => edit(nameIndex, event.target.value)}
-              />
-            )}
-            <h3 id={titleId} className={renaming ? "sr-only" : "text-base leading-5 font-semibold"}>
-              {renaming ? "Nom de la planche" : name.trim() || "Nom à compléter"}
-            </h3>
-            <p className="text-xs leading-5 text-muted-foreground">
-              {[nameIndex !== undefined && "Nouvelle planche", size && `${size.width} × ${size.height} px`, layout].filter(Boolean).join(" · ")}
-            </p>
-          </div>
-        </div>
+        <AnnotationBlock
+          draft={draft}
+          target={{ pageId: page.id, label: pageName }}
+          className="-mx-2 -mt-2 mb-2 rounded-lg p-2"
+          heading={
+            <>
+              <FileText aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 flex-1 space-y-1">
+                {renaming && (
+                  <Input
+                    aria-labelledby={titleId}
+                    aria-invalid={!name.trim()}
+                    value={name}
+                    maxLength={100}
+                    className="rounded-md text-sm"
+                    onChange={(event) => draft?.rename(page, event.target.value)}
+                  />
+                )}
+                <h3 id={titleId} className={renaming ? "sr-only" : "text-base leading-5 font-semibold"}>
+                  {renaming ? "Nom de la planche" : name.trim() || "Nom à compléter"}
+                </h3>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  {[nameIndex !== undefined && "Nouvelle planche", size && `${size.width} × ${size.height} px`, layout].filter(Boolean).join(" · ")}
+                </p>
+              </div>
+            </>
+          }
+        />
         {page.sections.filter((section) => section.number).length > 1 && (
           <nav aria-label="Cases de la planche" className="mb-4 flex gap-1.5 overflow-x-auto md:hidden">
             {page.sections.map(({ number }, index) => number && (
@@ -155,13 +177,14 @@ export function StoryboardPageView({ page, ...props }: StepProps & { page: Story
               data-active={active === index || undefined}
               className="scroll-mt-4 overflow-hidden rounded-xl border bg-background outline-none data-active:border-primary/60"
             >
-              <SectionHeading section={section} />
+              <SectionHeading section={section} pageId={page.id} pageName={pageName} draft={draft} />
               {!!section.members?.length && (
                 <p className="px-4 py-3 text-xs text-muted-foreground">{section.members.join(" · ")}</p>
               )}
               {section.steps.length > 0 && (
                 <StoryboardSteps
-                  section={section.number ? `Case ${section.number}` : section.group?.name ?? page.name}
+                  pageName={pageName}
+                  section={section.number ? `Case ${section.number}` : section.group?.name}
                   steps={section.steps}
                   {...props}
                 />

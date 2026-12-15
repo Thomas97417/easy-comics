@@ -1,6 +1,9 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, ChevronDown, FileText, Info, LoaderCircle, Square, X } from "lucide-react";
 import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
+import {
+  annotationSources, maxAnnotatedPlans, maxRequestLength, requestLength,
+} from "@my-better-t-app/backend/agent/annotations";
 import { maxPlanningCalls, providerNames, type AgentProvider, type AgentRole } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
@@ -10,6 +13,8 @@ import { IconButton } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
 import { AttachmentList, AttachmentMenu } from "./attachments";
 import { MessageField } from "./message-field";
+import { MessageAnnotations } from "./message-annotations";
+import type { StoryboardDraft } from "./use-storyboard-draft";
 import { NarrativeMemory } from "./narrative-memory";
 import { RolePicker } from "./role-picker";
 import { PromptMenu, PromptStarters } from "./prompt-starters";
@@ -25,7 +30,7 @@ type Props = Pick<AgentProps, "editor"> & {
   role: AgentRole;
   chooseRole: (role: AgentRole) => void;
   needsConnection: boolean;
-  revising?: boolean;
+  draft?: StoryboardDraft;
   reuseAttachments?: boolean;
   busy?: boolean;
   stop?: () => void;
@@ -44,7 +49,7 @@ export function Composer({
   role,
   chooseRole,
   needsConnection,
-  revising,
+  draft,
   reuseAttachments,
   busy,
   stop,
@@ -54,13 +59,18 @@ export function Composer({
   const [text, setText] = useState("");
   const [includeMemory, setIncludeMemory] = useState(true);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
-  const field = useRef<HTMLTextAreaElement>(null);
+  const defaultField = useRef<HTMLTextAreaElement>(null);
+  const field = draft?.field ?? defaultField;
+  const revising = !!draft?.revisionOf;
   const contextId = useId();
   const { selectedEntries, selectedLayers, page } = editor;
   const selection = selectedEntries.map((entry) => entry.name).join(", ");
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").length;
   const reusing = reuseAttachments && attachments.length === 0;
-  const canSend = !needsConnection && !busy && !stop && (!active || !!revising) && !!text.trim();
+  const excess = requestLength(text, draft?.notes) - maxRequestLength;
+  const tooManyPlans = annotationSources(draft?.notes).size > maxAnnotatedPlans;
+  const canSend = !needsConnection && !busy && !stop && (!active || revising) && !draft?.invalid
+    && !tooManyPlans && excess <= 0 && !!(text.trim() || draft?.notes.length);
   const disabled = stop ? busy : !canSend;
 
   function choose(prompt: string) {
@@ -154,6 +164,30 @@ export function Composer({
         )}
         <div className="flex min-h-20 flex-col overflow-y-auto rounded-xl border border-input bg-background transition-colors focus-within:border-foreground/50 [scrollbar-width:thin]">
           <div className="shrink-0">
+            {!!draft?.notes.length && <MessageAnnotations notes={draft.notes} draft={draft} />}
+            {draft?.revisingPreview && (
+              <p className="px-3 pt-2 text-[11px] leading-4 text-muted-foreground">
+                L’envoi remplacera l’aperçu en cours. Les illustrations resteront dans le chat.
+              </p>
+            )}
+            {!!draft?.notes.length && active && !revising && !stop && (
+              <p className="px-3 pt-2 text-[11px] leading-4 text-muted-foreground">
+                Terminez la proposition en cours avant d’envoyer vos annotations.
+              </p>
+            )}
+            {tooManyPlans && (
+              <p role="alert" className="px-3 pt-2 text-xs text-destructive">
+                Limitez les annotations à quatre découpages par message.
+              </p>
+            )}
+            {excess > 0 && (
+              <p role="alert" className="px-3 pt-2 text-xs text-destructive">
+                Raccourcissez le message ou les annotations de {excess} caractères.
+              </p>
+            )}
+            {draft?.invalid && (
+              <p role="alert" className="px-3 pt-2 text-xs text-destructive">Complétez les champs vides du découpage.</p>
+            )}
             <AttachmentList attachments={attachments} busy={busy} remove={removeAttachment} />
             {reusing && (
               <p className="px-3 pt-2 text-[11px] leading-4 text-muted-foreground">

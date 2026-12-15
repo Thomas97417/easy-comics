@@ -26,6 +26,8 @@ const previous = Object.fromEntries(Object.keys(env).map((key) => [key, process.
 Object.assign(process.env, env);
 const { default: AgentPanel } = await import("./panel");
 const { StoryboardSteps } = await import("./storyboard-steps");
+const { useStoryboardDraft, draftForTurn } = await import("./use-storyboard-draft");
+const { Composer } = await import("./composer");
 const { AgentAccess } = await import("@/components/settings/agent-access");
 const agentFiles = await import("@/lib/comic/agent/files");
 for (const [key, value] of Object.entries(previous)) {
@@ -59,7 +61,7 @@ test("le téléchargement d’une case suit le fichier généré même si les im
       { tool: "generateImage", pageId: "p", id: "b", prompt: "Le quai" },
       { tool: "generateImage", pageId: "p", id: "a", prompt: "Le train" },
     ], []);
-    const props = { section: "Case 1", steps: page.sections[0].steps, changes: {}, draftKey: "test" };
+    const props = { pageName: page.name, section: "Case 1", steps: page.sections[0].steps, draftKey: "test" };
     const ui = render(createElement(StoryboardSteps, { ...props, outputs: ["quai"] }));
     expect(ui.getByText("Le train")).toBeTruthy();
     expect(ui.queryByRole("button")).toBeNull();
@@ -70,6 +72,107 @@ test("le téléchargement d’une case suit le fichier généré même si les im
   } finally {
     cleanup();
     fetchImage.mockRestore();
+    restore();
+  }
+});
+
+test("les annotations seules activent l’envoi et restent liées à leur version du découpage", async () => {
+  const { window } = new JSDOM("<!doctype html><html><body></body></html>");
+  const restore = installDom(window);
+  const page = newPage("Page 5");
+  const editor = { page, comic: { pages: [page] }, selectedEntries: [], selectedLayers: [] };
+  const target = { sourceTurnId: "original", pageId: page.id, label: "Page 5 · Case 1 · Bulle 2", commandIndex: 6 };
+  const sent = [];
+  let draft;
+  function Review({ id }) {
+    draft = useStoryboardDraft({ _id: id, status: "approval" }, false);
+    return createElement(Composer, {
+      editor, draft, active: true, role: "general", chatProvider: "openrouter",
+      submit: async (text) => {
+        sent.push({ text, notes: draft.notes, edits: draft.edits });
+        return false;
+      },
+    });
+  }
+  try {
+    const ui = render(createElement(Review, { id: "original" }));
+    const send = () => ui.getByRole("button", { name: "Envoyer" });
+    expect(send().disabled).toBe(true);
+    act(() => draft.annotate(target, "Premier avis"));
+    act(() => draft.annotate(target, "  Écourte la réplique. "));
+    expect(ui.queryByText("Premier avis")).toBeNull();
+    expect(ui.getByText("Écourte la réplique.")).toBeTruthy();
+    const sheet = { id: page.id, nameIndex: 0, name: "Page 5" };
+    act(() => draft.rename(sheet, "Le conduit"));
+    expect(draft.notes[0].label).toBe("Le conduit · Case 1 · Bulle 2");
+    act(() => draft.rename(sheet, "Page 5"));
+    fireEvent.click(ui.getByRole("button", { name: "Voir dans le découpage · " + target.label }));
+    expect(draft.focus).toMatchObject(target);
+    act(() => draft.edit(1, ""));
+    expect(send().disabled).toBe(true);
+    act(() => draft.edit(1, "Nuit noire"));
+    expect(sent).toHaveLength(0);
+    await act(async () => fireEvent.click(send()));
+    expect(sent).toEqual([{
+      text: "", notes: [{ ...target, text: "Écourte la réplique." }],
+      edits: [{ index: 0, value: "Page 5" }, { index: 1, value: "Nuit noire" }],
+    }]);
+    fireEvent.click(ui.getByRole("button", { name: "Retirer l’annotation · " + target.label }));
+    expect(send().disabled).toBe(true);
+    act(() => draft.annotate(target, "À conserver uniquement ici."));
+    ui.rerender(createElement(Review, { id: "revision" }));
+    expect(draft).toMatchObject({ notes: [], edits: [] });
+    expect(draft.focus).toBeUndefined();
+    expect(send().disabled).toBe(true);
+  } finally {
+    cleanup();
+    restore();
+  }
+});
+
+test("les découpages illustrés gardent leurs boutons et leurs annotations propres après application", () => {
+  const { window } = new JSDOM("<!doctype html><html><body></body></html>");
+  const restore = installDom(window);
+  const ready = { _id: "preview", status: "ready" };
+  const applied = { _id: "previous", status: "applied" };
+  const [page] = organizeStoryboard([
+    { tool: "generateImage", pageId: "p2", id: "c1", prompt: "Un terminal" },
+  ], []);
+  const label = "Page 2 · Case 1 · Illustration 1";
+  const target = { commandIndex: 0, pageId: page.id, label };
+  let draft;
+  function Review({ active, turn }) {
+    draft = useStoryboardDraft(active, false);
+    return createElement(StoryboardSteps, {
+      draft: draftForTurn(draft, turn), section: "Case 1", pageName: "Page 2",
+      draftKey: "test", steps: page.sections[0].steps, outputs: ["file"],
+    });
+  }
+  try {
+    const ui = render(createElement(Review, { active: ready, turn: ready }));
+    expect(ui.getByRole("button", { name: "Télécharger l’illustration 1" })).toBeTruthy();
+    expect(ui.getByRole("button", { name: "Annoter · " + label })).toBeTruthy();
+    expect(draft.revisionOf).toBeUndefined();
+    act(() => draft.annotate({ ...target, sourceTurnId: ready._id }, "Plus de contraste"));
+    expect(draft.revisionOf).toBe(ready._id);
+    expect(ui.getByText("Plus de contraste")).toBeTruthy();
+    ui.rerender(createElement(Review, { turn: applied }));
+    expect(draft.revisionOf).toBeUndefined();
+    expect(ui.queryByText("Plus de contraste")).toBeNull();
+    expect(ui.getByRole("button", { name: "Annoter · " + label })).toBeTruthy();
+    act(() => draft.annotate({ ...target, sourceTurnId: applied._id }, "Une lumière rouge"));
+    expect(draft.notes).toHaveLength(2);
+    expect(ui.getByText("Une lumière rouge")).toBeTruthy();
+    act(() => draft.locate(draft.notes[1]));
+    expect(draftForTurn(draft, ready).focus).toBeUndefined();
+    expect(draftForTurn(draft, applied).focus).toEqual(draft.notes[1]);
+    ui.rerender(createElement(Review, { active: { _id: "next", status: "approval" }, turn: applied }));
+    expect(draft.revisionOf).toBeUndefined();
+    expect(draft.notes).toHaveLength(2);
+    act(() => draft.clear());
+    expect(draft.notes).toHaveLength(0);
+  } finally {
+    cleanup();
     restore();
   }
 });

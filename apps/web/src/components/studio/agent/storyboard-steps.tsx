@@ -17,6 +17,8 @@ import { fetchImage, type FileId } from "@/lib/comic/agent/files";
 import { bubblePresets } from "@/lib/comic/bubbles/presets";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { IconButton } from "../studio-controls";
+import { AnnotationBlock } from "./storyboard-annotation";
+import type { StoryboardDraft } from "./use-storyboard-draft";
 
 const stepIcons = {
   createPage: FileText,
@@ -80,14 +82,15 @@ export type StepProps = {
   outputs: FileId[];
   draftKey: string;
   editing: boolean;
-  changes: Record<number, string>;
-  edit: (index: number, value: string) => void;
+  draft?: StoryboardDraft;
 };
 
-export function StoryboardSteps({ steps, section, outputs, draftKey, editing, changes, edit }: StepProps & {
+export function StoryboardSteps({ steps, pageName, section, outputs, draftKey, editing, draft }: StepProps & {
   steps: StoryboardStep[];
-  section: string;
+  pageName: string;
+  section?: string;
 }) {
+  const changes = draft?.changes ?? {};
   const occurrences = new Map<string, number>();
   return (
     <ol aria-label="Étapes de la proposition" className="divide-y px-4">
@@ -102,39 +105,51 @@ export function StoryboardSteps({ steps, section, outputs, draftKey, editing, ch
         const Icon = stepIcons[command.tool];
         const detail = description(command);
         return (
-          <li key={index} className="space-y-1.5 py-3.5">
-            <div className="flex items-center gap-2 text-xs font-semibold">
-              <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              <span>{label}{occurrence > 1 && " " + occurrence}</span>
-              {(preset || target) && (
-                <span className="truncate font-normal text-muted-foreground">{preset ? preset.name : target}</span>
-              )}
-              {output && (
-                <IconButton
-                  label={"Télécharger l’illustration " + illustration}
-                  className="-my-1.5 ml-auto size-7"
-                  onClick={() => void download(draftKey, output, illustration)}
-                >
-                  <Download aria-hidden="true" />
-                </IconButton>
-              )}
-            </div>
-            {value !== undefined && (editing ? (
-              <Textarea
-                className="field-sizing-content min-h-16 rounded-lg bg-background text-[13px] leading-5"
-                rows={drawing ? 5 : 2}
-                maxLength={drawing ? 3000 : 1200}
-                aria-label={`${section} · ${label} ${occurrence}`}
-                aria-invalid={changes[index]?.trim() === ""}
-                value={changes[index] ?? value}
-                onChange={(event) => edit(index, event.target.value)}
-              />
-            ) : (
-              <p className="text-[13px] leading-[1.65] whitespace-pre-wrap text-foreground/90 sm:text-sm">
-                {(changes[index] ?? value).trim() || <span className="text-destructive">Champ à compléter</span>}
-              </p>
-            ))}
-            {detail && <p className="text-xs leading-5 text-muted-foreground">{detail}</p>}
+          <li key={index}>
+            <AnnotationBlock
+              draft={draft}
+              target={{
+                pageId: command.pageId,
+                commandIndex: index,
+                label: [pageName, section, label + " " + occurrence].filter(Boolean).join(" · "),
+              }}
+              className="-mx-4 px-4 py-3.5"
+              heading={
+                <div className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold">
+                  <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  <span>{label}{occurrence > 1 && " " + occurrence}</span>
+                  {(preset || target) && (
+                    <span className="truncate font-normal text-muted-foreground">{preset ? preset.name : target}</span>
+                  )}
+                  {output && (
+                    <IconButton
+                      label={"Télécharger l’illustration " + illustration}
+                      className="-my-1.5 ml-auto size-7"
+                      onClick={() => void download(draftKey, output, illustration)}
+                    >
+                      <Download aria-hidden="true" />
+                    </IconButton>
+                  )}
+                </div>
+              }
+            >
+              {value !== undefined && (editing ? (
+                <Textarea
+                  className="field-sizing-content min-h-16 rounded-lg bg-background text-[13px] leading-5"
+                  rows={drawing ? 5 : 2}
+                  maxLength={drawing ? 3000 : 1200}
+                  aria-label={`${section ?? pageName} · ${label} ${occurrence}`}
+                  aria-invalid={changes[index]?.trim() === ""}
+                  value={changes[index] ?? value}
+                  onChange={(event) => draft?.edit(index, event.target.value)}
+                />
+              ) : (
+                <p className="text-[13px] leading-[1.65] whitespace-pre-wrap text-foreground/90 sm:text-sm">
+                  {(changes[index] ?? value).trim() || <span className="text-destructive">Champ à compléter</span>}
+                </p>
+              ))}
+              {detail && <p className="text-xs leading-5 text-muted-foreground">{detail}</p>}
+            </AnnotationBlock>
           </li>
         );
       })}

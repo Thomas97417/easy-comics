@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { annotation } from "../../agent/annotations";
 
 export const scope = { ownerId: v.string(), draftKey: v.string() };
 export const conversationKey = v.optional(v.string());
@@ -91,6 +92,8 @@ export const agentTables = {
     requestId: v.string(),
     settings,
     text: v.string(),
+    annotations: v.optional(v.array(annotation)),
+    revisionOf: v.optional(v.id("agentTurns")),
     context: v.string(),
     cards: v.array(v.object(card)),
     status,

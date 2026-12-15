@@ -163,6 +163,47 @@ test("réviser un découpage ne lance pas ses illustrations et invalide l’anci
   expect((await state()).turns[1].attachments).toEqual([attachment]);
 });
 
+test("les annotations révisent le plan retouché en une demande sans lancer les illustrations", async () => {
+  const { alice, state, queued } = await setup();
+  const images = provider();
+  const annotations = [
+    { pageId: "p1", label: "Page 1", text: "Passe au crépuscule." },
+    { pageId: "p1", sectionId: "a", label: "Page 1 · Case 1", text: "Élargis cette case." },
+    { pageId: "p1", commandIndex: 2, label: "Page 1 · Case 2 · Illustration 1", text: "Ajoute une horloge." },
+  ];
+  const request = { ...sendArgs, requestId: crypto.randomUUID(), annotations, text: "" };
+  await expect(alice.mutation(agent.turns.send, request)).rejects.toThrow("Aucun découpage");
+  const revisionOf = await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  const revised = { ...request, revisionOf, changes: [{ index: 1, value: "Un quai désert" }] };
+  for (const invalid of [
+    { ...annotations[0], pageId: "p2" }, { ...annotations[1], sectionId: "x" },
+    { ...annotations[2], commandIndex: 3 }, { ...annotations[2], text: " " }, annotations[1],
+  ]) {
+    await expect(alice.mutation(agent.turns.send, {
+      ...revised, annotations: [...annotations, invalid],
+    })).rejects.toThrow("annotation");
+  }
+  await expect(alice.mutation(agent.turns.send, { ...revised, text: "x".repeat(6000) })).rejects.toThrow("6 000");
+  expect((await state()).turns[0].status).toBe("approval");
+  expect(queued).toHaveLength(0);
+  await alice.mutation(agent.turns.send, revised);
+  await queued.shift()();
+  const turn = (await state()).turns[1];
+  expect(turn).toMatchObject({ status: "approval", annotations, outputs: [] });
+  const chats = globalThis.fetch.mock.calls
+    .map(([input, init]) => new Request(input instanceof Request ? input.clone() : input, init))
+    .filter((request) => request.url.endsWith("/chat/completions"));
+  expect(chats).toHaveLength(2);
+  const { messages } = await chats.at(-1).json();
+  expect(messages[0].content).toContain("commandIndex");
+  const content = messages[1].content;
+  const input = JSON.parse(typeof content === "string" ? content : content[0].text);
+  expect(input).toMatchObject({ request: turn.text, annotations });
+  expect(JSON.parse(input.history.at(-1).response).commands[1].prompt).toBe("Un quai désert");
+  expect(images).toHaveLength(0);
+});
+
 test("une page jointe reste nommée dans le scénario et la génération après révision", async () => {
   const { t, alice, queued, state } = await setup();
   const image = "data:image/jpeg;base64," + Buffer.from("planche").toString("base64");

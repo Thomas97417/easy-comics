@@ -34,6 +34,16 @@ export async function planRequest(
     instructions, roleInstructions[role], toolInstructions, ...(allowsImages(role) ? [imageInstructions] : []),
     ...(turn.narrative?.length ? [memoryInstructions] : []),
   ];
+  if (turn.annotations?.length) {
+    systemPrompts.push(
+      "Pour chaque annotation, retrouve dans history la réponse portant son sourceTurnId. " +
+      "pageId désigne la planche, sectionId une case ou un groupe, commandIndex la position dans commands à partir de zéro. " +
+      "Pour revisionTarget, renvoie le plan complet corrigé en préservant les retouches manuelles. " +
+      "Sans sourceTurnId, vise ce plan à réviser. Les autres découpages sont des références historiques. " +
+      "Ne les rejoue pas. Pour une planche déjà appliquée, les anciens alias peuvent avoir changé. Utilise uniquement " +
+      "les identifiants actuels de readProject. Si la cible est ambiguë ou non sélectionnée, demande sa sélection.",
+    );
+  }
   let completion: FinishInfo | undefined;
   if (router) {
     // Vertex rejects response_format + tools (400 INVALID_ARGUMENT), even though
