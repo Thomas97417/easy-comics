@@ -1,6 +1,6 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Layers3 } from "lucide-react";
 import { useState } from "react";
@@ -10,6 +10,8 @@ import { CreatorHeader } from "@/components/comics/creators/creator-header";
 import { LayoutToggle, type CollectionLayout } from "@/components/comics/layout-toggle";
 import { useRouteList } from "@/hooks/use-route-list";
 import { prefetchLifetime, creatorSeries } from "@/lib/comic/route-lists";
+import { creatorMetadata } from "@/lib/seo/catalog";
+import { publicHead } from "@/lib/seo/head";
 import { cn } from "@/lib/utils";
 
 const creatorQuery = (creatorId: string) => ({
@@ -22,13 +24,17 @@ export const Route = createFileRoute("/createurs/$creatorId")({
   pendingMinMs: 0,
   pendingComponent: () => <ComicLoading label="Chargement du profil…" />,
   loader: async ({ context, params, preload }) => {
+    if (context.unmatchedPath) return;
     const creator = await context.queryClient.ensureQueryData(creatorQuery(params.creatorId));
-    if (preload && creator) {
-      creatorSeries.prewarm(context.convexQueryClient.convexClient, { creatorId: creator._id });
-    }
-    return creator?.name ?? "Profil créateur";
+    if (!creator) throw notFound();
+    if (!creator.chapterCount) return null;
+    await creatorSeries.loadPublic(context, { creatorId: creator._id }, preload);
+    return creatorMetadata(context.siteOrigin, creator);
   },
-  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData} — Trame` }] }),
+  head: ({ match, loaderData }) => loaderData
+    ? publicHead(match, loaderData)
+    : { meta: [{ title: loaderData === null ? "Profil créateur — Trame" : "Profil introuvable — Trame" }] },
+  notFoundComponent: () => <ComicMissing title="Profil introuvable" />,
   component: CreatorPage,
 });
 

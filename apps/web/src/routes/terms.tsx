@@ -1,14 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { publicHead } from "@/lib/seo/head";
 import { ContactLink, LegalPage } from "@/components/legal/legal-page";
 
 const title = "Conditions d’utilisation";
 
 export const Route = createFileRoute("/terms")({
-  head: () => ({
-    meta: [
-      { title: `${title} — Trame` },
-      { name: "description", content: "Les règles à connaître pour créer et publier vos BD, lire des chapitres et échanger avec la communauté sur Trame." },
-    ],
+  head: ({ match }) => publicHead(match, {
+    path: "/terms",
+    title: `${title} — Trame`,
+    description: "Les règles à connaître pour créer et publier vos BD, lire des chapitres et échanger avec la communauté sur Trame.",
   }),
   component: TermsPage,
 });

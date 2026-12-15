@@ -1,6 +1,6 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { ArrowLeft, BookOpen } from "lucide-react";
 import { comicGrid, PublicationCard } from "@/components/comics/comic-cards";
@@ -10,6 +10,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { useRouteList } from "@/hooks/use-route-list";
 import { prefetchLifetime, seriesChapters } from "@/lib/comic/route-lists";
 import { comicChapters, formatComicViews } from "@/lib/comic/format";
+import { seriesMetadata } from "@/lib/seo/catalog";
+import { publicHead } from "@/lib/seo/head";
 import { cn } from "@/lib/utils";
 
 const seriesQuery = (seriesId: string) => ({
@@ -22,13 +24,16 @@ export const Route = createFileRoute("/series/$seriesId")({
   pendingMinMs: 0,
   pendingComponent: () => <ComicLoading label="Chargement de la série…" />,
   loader: async ({ context, params, preload }) => {
+    if (context.unmatchedPath) return;
     const series = await context.queryClient.ensureQueryData(seriesQuery(params.seriesId));
-    if (preload && series) {
-      seriesChapters.prewarm(context.convexQueryClient.convexClient, { seriesId: series._id });
-    }
-    return series?.title ?? "Série";
+    if (!series) throw notFound();
+    await seriesChapters.loadPublic(context, { seriesId: series._id }, preload);
+    return seriesMetadata(context.siteOrigin, series);
   },
-  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData} — Trame` }] }),
+  head: ({ match, loaderData }) => loaderData
+    ? publicHead(match, loaderData)
+    : { meta: [{ title: "Série introuvable — Trame" }] },
+  notFoundComponent: () => <ComicMissing title="Série introuvable" />,
   component: SeriesPage,
 });
 
@@ -45,7 +50,7 @@ function SeriesPage() {
       <header className="print-panel border-b bg-muted/50">
         <div className={cn(comicWidth, "flex flex-col items-center gap-6 py-8 sm:flex-row sm:gap-9 sm:py-12 lg:gap-14")}>
           {series.cover && (
-            <img src={series.cover} alt="" className="aspect-[3/4] w-36 shrink-0 rounded-md object-cover object-top shadow-lg sm:w-48 lg:w-60" />
+            <img src={series.cover} alt={`Couverture de la série « ${series.title} »`} fetchPriority="high" className="aspect-[3/4] w-36 shrink-0 rounded-md object-cover object-top shadow-lg sm:w-48 lg:w-60" />
           )}
           <div className="w-full min-w-0 space-y-4">
             <h1 className={cn(comicHeadline, "text-[clamp(2.5rem,6vw,5rem)] wrap-anywhere")}>{series.title}</h1>

@@ -7,6 +7,7 @@ import { mainConversation } from "@/lib/comic/agent/notifications";
 import { newPage } from "@/lib/comic/model";
 import { sampleComic } from "@/lib/comic/sample";
 import { draftStorageKey } from "@/lib/comic/storage";
+import { publicHead } from "@/lib/seo/head";
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
@@ -23,16 +24,16 @@ export const Route = createFileRoute("/atelier")({
     conversation: typeof search.conversation === "string" &&
       (search.conversation === mainConversation || uuid.test(search.conversation)) ? search.conversation : undefined,
   }),
-  head: () => ({
-    meta: [
-      { title: "Atelier — Trame" },
-      {
-        name: "description",
-        content:
-          "Composez vos planches de BD, enregistrez vos créations et préparez leur publication.",
-      },
-    ],
-  }),
+  head: ({ match }) => {
+    const { projet, brouillon, conversation, exemple } = match.search;
+    if (projet || brouillon || conversation || exemple) return { meta: [{ title: "Atelier — Trame" }] };
+    return publicHead(match, {
+      path: "/atelier",
+      title: "Atelier BD – Créez vos planches en ligne — Trame",
+      description: "Composez vos planches de BD dans votre navigateur. Ajustez les cases, placez les bulles et exportez votre création en PNG, JPEG ou PDF sans compte.",
+      schema: { "@type": "WebApplication", name: "Atelier Trame", applicationCategory: "DesignApplication", inLanguage: "fr" },
+    });
+  },
   component: Atelier,
 });
 

@@ -1,6 +1,6 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
 import { ComicMissing, comicHeadline, comicWidth } from "@/components/comics/comic-layout";
@@ -8,16 +8,23 @@ import { ComicReader } from "@/components/comics/comic-reader";
 import { FollowCreator, PublicationLike } from "@/components/comics/community-actions";
 import { PublicationComments } from "@/components/comics/publication-comments";
 import { formatComicDate, formatComicViews } from "@/lib/comic/format";
+import { chapterMetadata } from "@/lib/seo/catalog";
+import { publicHead } from "@/lib/seo/head";
 import { cn } from "@/lib/utils";
 
 const publicationQuery = (publicationId: string) => convexQuery(api.comicPublications.get, { publicationId });
 
 export const Route = createFileRoute("/publications/$publicationId")({
   loader: async ({ context, params }) => {
+    if (context.unmatchedPath) return;
     const story = await context.queryClient.ensureQueryData(publicationQuery(params.publicationId));
-    return story?.title ?? "Lire une BD";
+    if (!story) throw notFound();
+    return chapterMetadata(context.siteOrigin, story);
   },
-  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData} — Trame` }] }),
+  head: ({ match, loaderData }) => loaderData
+    ? publicHead(match, loaderData)
+    : { meta: [{ title: "Chapitre introuvable — Trame" }] },
+  notFoundComponent: () => <ComicMissing title="Chapitre introuvable" />,
   component: PublicationPage,
 });
 

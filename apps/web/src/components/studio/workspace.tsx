@@ -100,6 +100,7 @@ export function Workspace({
       aria-label="Canevas"
       className="studio-workspace grid min-h-0 min-w-0 grid-cols-1 grid-rows-[auto_minmax(0,1fr)_62px] sm:grid-rows-[auto_minmax(0,1fr)_68px]"
     >
+      <h1 className="sr-only">Atelier de création de BD</h1>
       <WorkspaceHeader
         agent={agent}
         showProperties={showProperties}

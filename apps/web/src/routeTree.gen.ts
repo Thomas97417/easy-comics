@@ -10,7 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as PolicyRouteImport } from './routes/policy'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as MesCreationsRouteImport } from './routes/mes-creations'
@@ -34,9 +36,19 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PolicyRoute = PolicyRouteImport.update({
@@ -132,7 +144,9 @@ export interface FileRoutesByFullPath {
   '/mes-creations': typeof MesCreationsRoute
   '/notifications': typeof NotificationsRoute
   '/policy': typeof PolicyRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/settings': typeof SettingsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/reset-password': typeof AuthResetPasswordRoute
@@ -152,7 +166,9 @@ export interface FileRoutesByTo {
   '/mes-creations': typeof MesCreationsRoute
   '/notifications': typeof NotificationsRoute
   '/policy': typeof PolicyRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/settings': typeof SettingsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/reset-password': typeof AuthResetPasswordRoute
@@ -174,7 +190,9 @@ export interface FileRoutesById {
   '/mes-creations': typeof MesCreationsRoute
   '/notifications': typeof NotificationsRoute
   '/policy': typeof PolicyRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/settings': typeof SettingsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute
   '/_auth/reset-password': typeof AuthResetPasswordRoute
@@ -196,7 +214,9 @@ export interface FileRouteTypes {
     | '/mes-creations'
     | '/notifications'
     | '/policy'
+    | '/robots.txt'
     | '/settings'
+    | '/sitemap.xml'
     | '/terms'
     | '/forgot-password'
     | '/reset-password'
@@ -216,7 +236,9 @@ export interface FileRouteTypes {
     | '/mes-creations'
     | '/notifications'
     | '/policy'
+    | '/robots.txt'
     | '/settings'
+    | '/sitemap.xml'
     | '/terms'
     | '/forgot-password'
     | '/reset-password'
@@ -237,7 +259,9 @@ export interface FileRouteTypes {
     | '/mes-creations'
     | '/notifications'
     | '/policy'
+    | '/robots.txt'
     | '/settings'
+    | '/sitemap.xml'
     | '/terms'
     | '/_auth/forgot-password'
     | '/_auth/reset-password'
@@ -259,7 +283,9 @@ export interface RootRouteChildren {
   MesCreationsRoute: typeof MesCreationsRoute
   NotificationsRoute: typeof NotificationsRoute
   PolicyRoute: typeof PolicyRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
   SettingsRoute: typeof SettingsRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   ApiOpenrouterRoute: typeof ApiOpenrouterRoute
   CreateursCreatorIdRoute: typeof CreateursCreatorIdRoute
@@ -277,11 +303,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/policy': {
@@ -432,7 +472,9 @@ const rootRouteChildren: RootRouteChildren = {
   MesCreationsRoute: MesCreationsRoute,
   NotificationsRoute: NotificationsRoute,
   PolicyRoute: PolicyRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
   SettingsRoute: SettingsRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   ApiOpenrouterRoute: ApiOpenrouterRoute,
   CreateursCreatorIdRoute: CreateursCreatorIdRoute,
