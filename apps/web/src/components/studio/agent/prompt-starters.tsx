@@ -5,11 +5,12 @@ import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/component
 import { IconButton, StudioMenu } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
 
-const edit = { icon: ScanLine, label: "Modifier la sélection", prompt: "Sur la sélection, ", needsSelection: true };
+type Starter = { icon: typeof Image; label: string; prompt: string };
 
-type Starter = { icon: typeof Image; label: string; prompt: string; needsSelection?: boolean };
-
-function starters(role: AgentRole): Starter[] {
+function starters(role: AgentRole, hasSelection: boolean): Starter[] {
+  const edit = hasSelection
+    ? { icon: ScanLine, label: "Modifier la sélection", prompt: "Sur la sélection, " }
+    : { icon: ScanLine, label: "Modifier une case", prompt: "Dans la case " };
   if (role === "writer") return [
     { icon: LayoutGrid, label: "Découper une scène", prompt: "Propose un découpage sans illustrations pour " },
     { icon: MessageCircle, label: "Écrire un dialogue", prompt: "Écris un dialogue entre " },
@@ -44,15 +45,15 @@ export function PromptStarters({ role, hasSelection, busy, choose }: Props) {
       <h2 className="comic-type section-title text-xl">Nouvelle demande</h2>
       <p className="mt-2 text-[13px] leading-5 text-pretty text-muted-foreground">
         {role === "writer" ? "Décrivez votre idée pour travailler le récit et les dialogues sans générer d’images."
-          : role === "lettering" ? "Sélectionnez les textes ou les bulles à ajuster. Les illustrations seront conservées."
-            : "Décrivez une scène ou partez d’un exemple. Pour une retouche, sélectionnez un calque sur le canevas."}
+          : role === "lettering" ? "Citez le texte ou indiquez la case à ajuster. Les illustrations seront conservées."
+            : "Décrivez une scène ou partez d’un exemple. Pour une retouche, indiquez la case ou le calque à modifier."}
       </p>
       <ul className="mt-4 divide-y border-y">
-        {starters(role).map(({ icon: Icon, label, prompt, needsSelection }) => (
+        {starters(role, hasSelection).map(({ icon: Icon, label, prompt }) => (
           <li key={label}>
             <button
               type="button"
-              disabled={busy || (needsSelection && !hasSelection)}
+              disabled={busy}
               onClick={() => choose(prompt)}
               className="group flex min-h-10 w-full items-center gap-2.5 px-1.5 text-left text-[13px] font-semibold enabled:hover:bg-accent enabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:text-muted-foreground disabled:opacity-65"
             >
@@ -100,10 +101,9 @@ export function PromptMenu({
         side="top"
         finalFocus={() => (focusField.current ? (field.current ?? true) : true)}
       >
-        {starters(role).map(({ icon: Icon, label, prompt, needsSelection }) => (
+        {starters(role, hasSelection).map(({ icon: Icon, label, prompt }) => (
           <DropdownMenuItem
             key={label}
-            disabled={needsSelection && !hasSelection}
             onClick={() => choose(prompt)}
           >
             <Icon aria-hidden="true" /> {label}

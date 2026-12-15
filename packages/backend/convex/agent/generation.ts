@@ -35,7 +35,7 @@ export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
       layers: context.layers.map((layer) => {
         if (context.selection.includes(layer.id)) return layer;
         const { id, kind, name, locked, parent, hidden, bounds } = layer;
-        return { id, kind, name, locked, parent, hidden, bounds };
+        return { id, kind, name, locked, parent, hidden, bounds, text: locked ? undefined : layer.text };
       }),
     },
     cards: turn.cards.map(({ image, ...card }) => card),
@@ -62,14 +62,11 @@ function omitNullFields(value: unknown): unknown {
   ));
 }
 
-export function checkPlan(content: unknown, context: AgentContext, turn: Pick<Doc<"agentTurns">, "sources" | "settings">) {
+export function checkPlan(content: unknown, context: AgentContext, turn: Pick<Doc<"agentTurns">, "settings">) {
   try {
     const checked = validatePlan(omitNullFields(content), context);
     if (checked.drawings.length && !allowsImages(turn.settings.role)) {
       throw new ProviderError("Choisissez Généraliste ou Illustrateur pour demander des images.");
-    }
-    if (checked.drawings.some((drawing) => drawing.edit && !turn.sources.some((source) => source.layerId === drawing.id))) {
-      throw new ProviderError("Sélectionnez au maximum quatre images à retoucher et envoyez une nouvelle demande.");
     }
     return checked;
   } catch (error) {

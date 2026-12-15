@@ -3,21 +3,22 @@ import { useMutation } from "convex/react";
 import { ArrowRight, Check, LayoutGrid, Maximize2, MessageSquareText, PencilLine, X } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
-import { imageModels, providerNames, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { reviewPlan } from "@my-better-t-app/backend/agent/review";
 import { revisePlan } from "@my-better-t-app/backend/agent/validate";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { uploadRetouches } from "@/lib/comic/agent/files";
 import { organizeStoryboard } from "@/lib/comic/agent/storyboard";
+import { layerLocations } from "@/lib/comic/layer-stack";
 import type { ComicPage } from "@/lib/comic/model";
 import { IconButton } from "../studio-controls";
-import { ConnectProvider } from "./connections";
+import { Approval } from "./storyboard-approval";
+import { ReviewBar, ReviewFooter } from "./storyboard-review";
+import type { useProposal } from "./use-proposal";
 import { StoryboardPageView } from "./storyboard-page";
 import type { StoryboardDraft } from "./use-storyboard-draft";
 import type { OpenConnections, Turn } from "./types";
-
-export function money(cost: number) {
-  return Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(cost);
-}
 
 type Props = {
   draftKey: string;
@@ -25,6 +26,7 @@ type Props = {
   turn: Turn;
   plan: AgentPlan;
   draft?: StoryboardDraft;
+  proposal?: ReturnType<typeof useProposal>;
   check: (plan: AgentPlan) => void;
   run: (fn: () => Promise<unknown>) => void;
   busy: boolean;
@@ -32,51 +34,17 @@ type Props = {
   openConnections: OpenConnections;
 };
 
-function Approval({ turn, count, busy, connections, openConnections, confirm, invalid }: Pick<Props,
-  "turn" | "busy" | "connections" | "openConnections"
-> & { count: number; confirm: () => void; invalid: boolean }) {
-  const model = imageModels[turn.settings.imageModel as keyof typeof imageModels];
-  const provider = model?.provider ?? "openrouter";
-  const connected = connections[provider];
-  return (
-    <div className="@container shrink-0 border-t bg-muted/40">
-      <div className="flex flex-col gap-3 px-3 py-3 @lg:flex-row @lg:items-center @lg:justify-between @lg:px-6 @lg:py-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap justify-between gap-x-2 text-xs @lg:justify-start">
-            <span>Estimation</span>
-            <span className="font-mono font-semibold tabular-nums">
-              {turn.imagePrice !== undefined ? "≈ " + money(turn.imagePrice * count) : "Coût variable"}
-            </span>
-          </div>
-          <p className="text-[11px] leading-4 text-muted-foreground">
-            {model ? `${model.label} via ${providerNames[model.provider]}` : turn.settings.imageModel} · hors chat
-          </p>
-          {!connected && (
-            <ConnectProvider provider={provider} openConnections={openConnections}>
-              Connecter le fournisseur d’illustrations
-            </ConnectProvider>
-          )}
-          {invalid && <p role="alert" className="text-xs text-destructive">Complétez les champs vides avant de valider.</p>}
-        </div>
-        <Button
-          variant="brand"
-          disabled={busy || !connected || invalid}
-          className="rounded-md font-semibold disabled:shadow-none @lg:h-9 @lg:px-4"
-          onClick={confirm}
-        >
-          Valider et générer {count} image{count === 1 ? "" : "s"}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-export function Storyboard({ draftKey, pages, turn, plan, draft, check, run, busy, connections, openConnections }: Props) {
+export function Storyboard({ draftKey, pages, turn, plan, draft, proposal, check, run, busy, connections, openConnections }: Props) {
   const changes = draft?.changes ?? {};
   const editable = turn.status === "approval" && draft?.id === turn._id;
   const notes = draft?.notes.length ?? 0;
   const [editing, setEditing] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const review = proposal?.review ?? (turn.excluded?.length ? reviewPlan(plan, turn.storyboardSource, turn.excluded) : undefined);
+  const setOpen = proposal?.review?.setOpen ?? setLocalOpen;
+  const open = proposal?.review?.open ?? localOpen;
+  const retained = review?.plan.commands ?? plan.commands;
+  const edits = draft?.edits.filter(({ index }) => !review?.excluded.includes(String(index))) ?? [];
   const [selected, setSelected] = useState(0);
   const approve = useMutation(api.agent.turns.approve);
   const sheets = useMemo(
@@ -84,6 +52,10 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, check, run, bus
     [plan.commands, pages, turn.storyboardSource],
   );
   const page = sheets.find((sheet) => sheet.id === draft?.focus?.pageId) ?? sheets[selected] ?? sheets[0];
+  const live = proposal?.review && (open || draft?.focus) ? pages.find((p) => p.id === page.id) : undefined;
+  const originals = useMemo(() => new Map(layerLocations(live?.layers ?? []).flatMap(({ entry }) =>
+    entry.kind === "image" ? [[entry.id, entry.source] as const] : [],
+  )), [live]);
   const count = plan.commands.filter(isImageCommand).length;
   const cases = sheets.reduce((sum, sheet) => sum + sheet.sections.filter((section) => section.number).length, 0);
   const storyboard = count > 0 || cases > 0;
@@ -106,19 +78,23 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, check, run, bus
   function confirm() {
     if (!editable || !draft || notes) return;
     run(async () => {
-      check(revisePlan(plan, draft.edits));
-      await approve({ id: turn._id, changes: draft.edits });
+      const excluded = review?.excluded ?? [];
+      const selected = reviewPlan(revisePlan(plan, edits), turn.storyboardSource, excluded).plan;
+      check(selected);
+      const sources = await uploadRetouches(draftKey, pages, selected, turn.sourceIds);
+      await approve({ id: turn._id, changes: edits, excluded, sources });
       close();
     });
   }
 
   const annotationCount = notes + (notes === 1 ? " annotation" : " annotations");
-  const approval = editable && draft && !notes && (
+  const approval = editable && draft && !notes && retained.length > 0 && (
     <Approval
       turn={turn}
-      count={count}
+      count={retained.filter(isImageCommand).length}
+      retouch={retained.some((c) => c.tool === "editImage")}
       busy={busy}
-      invalid={draft.invalid}
+      invalid={edits.some(({ value }) => !value.trim())}
       connections={connections}
       openConnections={(provider) => { close(); openConnections(provider); }}
       confirm={confirm}
@@ -137,6 +113,9 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, check, run, bus
           <div className="min-w-0 flex-1">
             <h4 className="comic-type section-title text-base">{title}</h4>
             <p className="text-[11px] leading-4 text-muted-foreground">{summary}</p>
+            {review && <p className="mt-1 text-[11px] font-medium text-primary">
+              Changements retenus · {review.count} / {review.keys.length}
+            </p>}
           </div>
           {editable && (
             <Button
@@ -152,7 +131,7 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, check, run, bus
           render={<Button variant="outline" type="button" />}
           className="mx-3 mb-3 w-[calc(100%-1.5rem)] justify-between rounded-md"
         >
-          {storyboard ? "Ouvrir le découpage" : "Voir les actions"}
+          {storyboard ? "Ouvrir le découpage" : review ? "Examiner les changements" : "Voir les actions"}
           <Maximize2 aria-hidden="true" className="size-3.5 text-muted-foreground" />
         </DialogTrigger>
         {notes > 0 && (
@@ -208,14 +187,19 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, check, run, bus
             ))}
           </nav>
         )}
-        <StoryboardPageView
-          key={page.id}
-          page={page}
-          draft={draft}
-          draftKey={draftKey}
-          outputs={turn.outputs}
-          editing={editable && editing}
-        />
+        <div inert={busy} className="flex min-h-0 flex-1 flex-col">
+          {review && <ReviewBar review={review} />}
+          <StoryboardPageView
+            review={review}
+            originals={originals}
+            key={page.id}
+            page={page}
+            draft={draft}
+            draftKey={draftKey}
+            outputs={turn.outputs}
+            editing={editable && editing}
+          />
+        </div>
         {notes > 0 && (
           <footer className="flex shrink-0 items-center justify-between gap-2 border-t bg-muted/40 p-3 sm:px-6 sm:py-4">
             <p role="status" className="flex items-center gap-2 text-xs font-medium">
@@ -228,6 +212,17 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, check, run, bus
           </footer>
         )}
         {approval}
+        {proposal && review && !notes && (turn.status === "ready" || !review.count) && (
+          <ReviewFooter
+            count={review.count}
+            failure={proposal.failure}
+            disabled={busy || proposal.loading}
+            changed={!!proposal.needsPreview}
+            preview={() => { close(); proposal.showPreview(); }}
+            apply={() => { close(); proposal.apply?.(); }}
+            discard={() => run(async () => { await proposal.dismiss(); close(); })}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

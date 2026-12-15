@@ -1,6 +1,6 @@
 import type { AgentContext } from "./commands";
 
-type SourceLayer = Pick<AgentContext["layers"][number], "id" | "kind" | "name" | "parent" | "bounds">;
+type SourceLayer = Pick<AgentContext["layers"][number], "id" | "kind" | "name" | "parent" | "bounds" | "text">;
 
 export type StoryboardSource = AgentContext["pages"][number] & {
   layers: ReturnType<typeof storyboardLayers>;
@@ -31,7 +31,7 @@ export function storyboardLayers(layers: SourceLayer[], selected?: ReadonlySet<s
     const group = [...ancestors(layer)].find((id) => frames.get(id));
     const { id, name, kind, bounds } = layer;
     return {
-      id, name, kind, bounds,
+      id, name, kind, bounds, text: layer.text,
       frameId: group ? frames.get(group) ?? undefined : undefined,
       groupName: group ? byId.get(group)?.name : undefined,
     };

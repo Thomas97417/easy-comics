@@ -1,4 +1,4 @@
-import { Check, CircleAlert } from "lucide-react";
+import { Check, CircleAlert, ListChecks } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { ComicPage } from "@/lib/comic/model";
@@ -28,6 +28,11 @@ export function Review({ review, page, before }: {
           )}
         </div>
       </div>
+      {review.inspect && (
+        <Button type="button" variant="outline" size="sm" className="rounded-md" onClick={review.inspect} aria-label="Examiner les changements">
+          <ListChecks aria-hidden="true" /> <span className="hidden sm:inline">Examiner</span>
+        </Button>
+      )}
       <Button
         type="button"
         size="sm"

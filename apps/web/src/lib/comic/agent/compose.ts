@@ -35,8 +35,6 @@ export function compose(
     context.active = scope.active;
     context.layers = [];
   }
-  // A group may have acquired new children since this request was sent.
-  context.selection = original ? context.selection.filter((id) => scope.selection.includes(id)) : [];
   const { plan } = validatePlan(value, context);
   const pages = new Map<string, ComicPage>();
   const ids = new Map<string, string>();
@@ -126,7 +124,7 @@ export function compose(
           name: c.name,
         });
         if (next === layers)
-          throw new Error("Regroupement impossible. Vérifiez la sélection et les verrous.");
+          throw new Error("Regroupement impossible. Vérifiez les calques et les verrous.");
         for (const target of c.ids) if (!ids.has(target)) modifiedIds.add(target);
         ids.set(c.id, id);
         layers = next;

@@ -1,72 +1,23 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { FileText, Layers3, LayoutGrid } from "lucide-react";
+import { FileText, Layers3 } from "lucide-react";
+import { frameKey } from "@my-better-t-app/backend/agent/review";
 import { Input } from "@/components/ui/input";
 import type { StoryboardPage, StoryboardSection } from "@/lib/comic/agent/storyboard";
-import { cn } from "@/lib/utils";
-import { SavedImage } from "./thumbnail";
+import { PageMap } from "./storyboard-map";
 import { AnnotationBlock } from "./storyboard-annotation";
 import { StoryboardSteps, type StepProps } from "./storyboard-steps";
+import { Choice, sectionKeys } from "./storyboard-review";
 
-function PageMap({ page, active, jump, draftKey, outputs }: Pick<StepProps, "draftKey" | "outputs"> & {
-  page: StoryboardPage;
-  active?: number;
-  jump: (index: number) => void;
-}) {
-  if (!page.size || !page.sections.some((section) => section.bounds)) return null;
-  const { width, height } = page.size;
-  return (
-    <aside className="hidden w-[30%] shrink-0 overflow-y-auto border-r bg-muted/40 p-5 [container-type:size] [scrollbar-width:thin] md:block">
-      <h3 className="mb-4 flex items-center gap-2 text-xs font-semibold">
-        <LayoutGrid aria-hidden="true" className="size-4 text-muted-foreground" />
-        Vue d’ensemble
-      </h3>
-      <div
-        className="relative mx-auto overflow-hidden border border-input bg-background shadow-sm"
-        style={{ aspectRatio: width / height, maxWidth: `max(4rem, (100cqh - 5.75rem) * ${width / height})` }}
-      >
-        {page.sections.map(({ bounds, number, steps }, index) => {
-          if (!bounds) return null;
-          const illustration = steps.find((step) => step.illustration)?.illustration;
-          const output = illustration && outputs[illustration - 1];
-          return (
-            <button
-              type="button"
-              key={index}
-              aria-label={`Aller à la case ${number}`}
-              aria-current={active === index || undefined}
-              onClick={() => jump(index)}
-              className="group absolute grid place-items-center overflow-hidden border border-input bg-muted text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-primary focus-visible:-outline-offset-2 aria-current:border-primary aria-current:bg-accent aria-current:text-accent-foreground"
-              style={{
-                left: `${100 * bounds.x / width}%`, top: `${100 * bounds.y / height}%`,
-                width: `${100 * bounds.width / width}%`, height: `${100 * bounds.height / height}%`,
-              }}
-            >
-              {output && <SavedImage draftKey={draftKey} file={output} alt="" className="absolute inset-0 size-full rounded-none border-0" />}
-              <span className={cn(
-                "relative grid size-6 place-items-center rounded-full group-aria-current:bg-primary group-aria-current:text-primary-foreground",
-                output && "bg-background text-foreground",
-              )}>{number}</span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="mt-3 text-xs leading-5 text-pretty text-muted-foreground">
-        Sélectionnez une case pour accéder à son contenu.
-      </p>
-    </aside>
-  );
-}
-
-function SectionHeading({ section, pageId, pageName, draft }: Pick<StepProps, "draft"> & {
+function SectionHeading({ section, pageId, pageName, draft, review }: Pick<StepProps, "draft" | "review"> & {
   section: StoryboardSection;
   pageId: string;
   pageName: string;
 }) {
   const { number, group } = section;
   const label = number ? `Case ${number}` : group ? "Groupe" : "Éléments de la planche";
-  const sectionId = section.frameId ?? group?.id;
+  const sectionId = section.existingFrame ? group?.id : section.frameId ?? group?.id;
   const heading = (
-    <h4 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold">
+    <h4 className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold">
       <span className="text-primary">{label}</span>
       {group && (
         <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
@@ -81,14 +32,17 @@ function SectionHeading({ section, pageId, pageName, draft }: Pick<StepProps, "d
     <AnnotationBlock
       draft={sectionId ? draft : undefined}
       target={{ pageId, sectionId, label: [pageName, label, !number && group?.name].filter(Boolean).join(" · ") }}
-      heading={heading}
+      heading={<>
+        {heading}
+        {review && <Choice review={review} keys={sectionKeys(section, review)} label={pageName + " · " + label} whole />}
+      </>}
       className="border-b bg-muted/45 px-4 py-2.5"
     />
   );
 }
 
 export function StoryboardPageView({ page, ...props }: StepProps & { page: StoryboardPage }) {
-  const { editing, draft } = props;
+  const { editing, draft, review } = props;
   const { nameIndex, size } = page;
   const name = nameIndex === undefined ? page.name : draft?.changes[nameIndex] ?? page.name;
   const pageName = name.trim() || page.name;
@@ -115,7 +69,7 @@ export function StoryboardPageView({ page, ...props }: StepProps & { page: Story
   }
   return (
     <div className="flex min-h-0 flex-1">
-      <PageMap page={page} active={active} jump={jump} draftKey={props.draftKey} outputs={props.outputs} />
+      <PageMap page={page} active={active} jump={jump} {...props} />
       <section
         aria-labelledby={titleId}
         className="studio-scroll-area min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 wrap-anywhere sm:p-6"
@@ -151,6 +105,9 @@ export function StoryboardPageView({ page, ...props }: StepProps & { page: Story
                   {[nameIndex !== undefined && "Nouvelle planche", size && `${size.width} × ${size.height} px`, layout].filter(Boolean).join(" · ")}
                 </p>
               </div>
+              {review && nameIndex !== undefined && review.keys.includes(String(nameIndex)) && (
+                <Choice review={review} keys={[String(nameIndex)]} label={pageName} />
+              )}
             </>
           }
         />
@@ -177,7 +134,13 @@ export function StoryboardPageView({ page, ...props }: StepProps & { page: Story
               data-active={active === index || undefined}
               className="scroll-mt-4 overflow-hidden rounded-xl border bg-background outline-none data-active:border-primary/60"
             >
-              <SectionHeading section={section} pageId={page.id} pageName={pageName} draft={draft} />
+              <SectionHeading section={section} pageId={page.id} pageName={pageName} draft={draft} review={review} />
+              {review && section.frameId && review.keys.includes(frameKey(section.frameId)) && sectionKeys(section, review).length > 1 && (
+                <div className="mx-4 flex items-center gap-2 border-b py-3 text-xs text-muted-foreground">
+                  Nouveau cadre
+                  <Choice review={review} keys={[frameKey(section.frameId)]} label={pageName + " · Cadre " + section.number} />
+                </div>
+              )}
               {!!section.members?.length && (
                 <p className="px-4 py-3 text-xs text-muted-foreground">{section.members.join(" · ")}</p>
               )}
@@ -189,6 +152,12 @@ export function StoryboardPageView({ page, ...props }: StepProps & { page: Story
                   steps={section.steps}
                   {...props}
                 />
+              )}
+              {review && section.groupIndex !== undefined && sectionKeys(section, review).length > 1 && (
+                <div className="mx-4 flex items-center gap-2 border-t py-3 text-xs text-muted-foreground">
+                  <Layers3 aria-hidden="true" className="size-4" /> Regrouper les calques
+                  <Choice review={review} keys={[String(section.groupIndex)]} label={pageName + " · Groupe " + section.group?.name} />
+                </div>
               )}
               {!section.steps.length && !section.members?.length && (
                 <p className="px-4 py-3 text-xs text-muted-foreground">

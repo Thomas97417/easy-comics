@@ -27,6 +27,7 @@ export type ProposalReview = {
   visible: boolean;
   changed: boolean;
   apply: (pageId?: string) => void;
+  inspect?: () => void;
   show: () => void;
   hide: () => void;
 };

@@ -16,9 +16,12 @@ import { toast } from "@/components/ui/toast";
 import { fetchImage, type FileId } from "@/lib/comic/agent/files";
 import { bubblePresets } from "@/lib/comic/bubbles/presets";
 import { comicActionMessage } from "@/lib/comic/cloud";
+import { cn } from "@/lib/utils";
 import { IconButton } from "../studio-controls";
 import { AnnotationBlock } from "./storyboard-annotation";
 import { ImageGallery } from "./image-gallery";
+import { Choice } from "./storyboard-review";
+import type { PlanReview } from "./use-plan-review";
 import type { StoryboardDraft } from "./use-storyboard-draft";
 
 const stepIcons = {
@@ -84,9 +87,11 @@ export type StepProps = {
   draftKey: string;
   editing: boolean;
   draft?: StoryboardDraft;
+  review?: PlanReview;
+  originals?: ReadonlyMap<string, Blob | string>;
 };
 
-export function StoryboardSteps({ steps, pageName, section, onMap, outputs, draftKey, editing, draft }: StepProps & {
+export function StoryboardSteps({ steps, pageName, section, onMap, outputs, draftKey, editing, draft, review, originals }: StepProps & {
   steps: StoryboardStep[];
   pageName: string;
   section?: string;
@@ -96,16 +101,19 @@ export function StoryboardSteps({ steps, pageName, section, onMap, outputs, draf
   const occurrences = new Map<string, number>();
   return (
     <ol aria-label="Étapes de la proposition" className="divide-y px-4">
-      {steps.map(({ command, index, illustration, target }) => {
+      {steps.map(({ command, index, illustration, target, before }) => {
         const value = editable(command);
         const drawing = isImageCommand(command);
         const output = illustration && outputs[illustration - 1];
+        const original = command.tool === "editImage" && originals?.get(command.id);
         const label = toolLabels[command.tool];
         const occurrence = (occurrences.get(label) ?? 0) + 1;
         occurrences.set(label, occurrence);
         const preset = command.tool === "addBubble" && bubblePresets.find((p) => p.id === command.preset);
         const Icon = stepIcons[command.tool];
         const detail = description(command);
+        const title = [pageName, section, label + " " + occurrence].filter(Boolean).join(" · ");
+        const refused = review?.excluded.includes(String(index));
         return (
           <li key={index}>
             <AnnotationBlock
@@ -113,13 +121,13 @@ export function StoryboardSteps({ steps, pageName, section, onMap, outputs, draf
               target={{
                 pageId: command.pageId,
                 commandIndex: index,
-                label: [pageName, section, label + " " + occurrence].filter(Boolean).join(" · "),
+                label: title,
               }}
-              className="-mx-4 px-4 py-3.5"
+              className={refused ? "-mx-4 bg-muted/40 px-4 py-3.5" : "-mx-4 px-4 py-3.5"}
               heading={
                 <div className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold">
                   <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                  <span>{label}{occurrence > 1 && " " + occurrence}</span>
+                  <span className="truncate">{label}{occurrence > 1 && " " + occurrence}</span>
                   {(preset || target) && (
                     <span className="truncate font-normal text-muted-foreground">{preset ? preset.name : target}</span>
                   )}
@@ -132,10 +140,21 @@ export function StoryboardSteps({ steps, pageName, section, onMap, outputs, draf
                       <Download aria-hidden="true" />
                     </IconButton>
                   )}
+                  {review && <Choice review={review} keys={[String(index)]} label={title} />}
                 </div>
               }
             >
-              {output && command.tool === "editImage" && (
+              {original && output ? (
+                <div className="max-w-64">
+                  <div className="grid grid-cols-2 gap-2 pb-1 text-[11px] text-muted-foreground">
+                    <span>Avant</span><span>Proposition</span>
+                  </div>
+                  <ImageGallery kind="illustrations" images={[
+                    { id: "original", source: { kind: "image", file: original }, title: "Avant · " + (section ?? pageName), variant: "illustration" },
+                    { id: output, source: { kind: "saved", draftKey, file: output }, title: "Retouche · " + (section ?? pageName), variant: "illustration" },
+                  ]} />
+                </div>
+              ) : output && command.tool === "editImage" && (
                 <ImageGallery
                   kind="illustrations"
                   className={onMap ? "md:hidden" : undefined}
@@ -146,6 +165,11 @@ export function StoryboardSteps({ steps, pageName, section, onMap, outputs, draf
                     variant: "illustration",
                   }]}
                 />
+              )}
+              {review && before && before !== (changes[index] ?? value) && (
+                <p className={cn("text-[13px] leading-5 whitespace-pre-wrap", !refused && "text-muted-foreground line-through")}>
+                  <span className="sr-only">Avant · </span>{before}
+                </p>
               )}
               {value !== undefined && (editing ? (
                 <Textarea
@@ -158,7 +182,11 @@ export function StoryboardSteps({ steps, pageName, section, onMap, outputs, draf
                   onChange={(event) => draft?.edit(index, event.target.value)}
                 />
               ) : (
-                <p className="text-[13px] leading-[1.65] whitespace-pre-wrap text-foreground/90 sm:text-sm">
+                <p className={cn(
+                  "text-[13px] leading-[1.65] whitespace-pre-wrap text-foreground/90 sm:text-sm",
+                  refused && "text-muted-foreground line-through",
+                )}>
+                  {before && <span className="sr-only">Proposition · </span>}
                   {(changes[index] ?? value).trim() || <span className="text-destructive">Champ à compléter</span>}
                 </p>
               ))}

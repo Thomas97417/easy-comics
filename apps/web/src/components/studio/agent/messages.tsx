@@ -5,7 +5,8 @@ import { agentRoles, type ProviderConnections } from "@my-better-t-app/backend/a
 import { Button } from "@/components/ui/button";
 import type { ComicPage } from "@/lib/comic/model";
 import { GeneratedImages, MessageAttachments } from "./message-images";
-import { money, Storyboard } from "./storyboard";
+import { Storyboard } from "./storyboard";
+import { money } from "./storyboard-approval";
 import { PlanningActivity } from "./planning-activity";
 import { MessageAnnotations } from "./message-annotations";
 import { draftForTurn, type StoryboardDraft } from "./use-storyboard-draft";
@@ -42,7 +43,7 @@ function TurnSummary({ turn }: { turn: Turn }) {
       {completed && (
         <span className="inline-flex items-center gap-1">
           <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-          {turn.status === "applied" ? "Appliquée au projet" : "Proposition écartée"}
+          {turn.status === "applied" ? turn.excluded?.length ? "Appliquée en partie" : "Appliquée au projet" : "Proposition écartée"}
         </span>
       )}
       {hasCosts && (
@@ -150,6 +151,7 @@ export function Messages({
                     pages={pages}
                     turn={turn}
                     plan={plan}
+                    proposal={current ? proposal : undefined}
                     draft={draftForTurn(draft, turn)}
                     check={check}
                     run={run}

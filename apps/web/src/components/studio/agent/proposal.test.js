@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { ConvexProvider } from "convex/react";
 import { createElement } from "react";
 import { JSDOM } from "jsdom";
@@ -13,10 +13,64 @@ const previous = {
 process.env.VITE_CONVEX_URL = "http://localhost:3210";
 process.env.VITE_CONVEX_SITE_URL = "http://localhost:3211";
 const { useProposal } = await import("./use-proposal");
+const files = await import("../../../lib/comic/agent/files");
 for (const [key, value] of Object.entries(previous)) {
   if (value === undefined) delete process.env[key];
   else process.env[key] = value;
 }
+
+test("refuser puis restaurer des cases conserve les identifiants, les fichiers et leurs positions", async () => {
+  const { window } = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
+  const saved = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window, document: window.document });
+  const images = { b: new Blob(["quai"]), a: new Blob(["gare"]) };
+  const load = spyOn(files, "drawingBlob").mockImplementation(async (_, id) => images[id]);
+  const page = newPage("Ouverture");
+  const initialDraft = { draftKey: crypto.randomUUID(), comic: { title: "Test", pages: [page] } };
+  const pageId = "suite";
+  const turn = {
+    _id: "test", status: "ready", requestId: "req", settings: { direct: false },
+    scope: { active: page.id, selection: [] }, outputs: ["b", "a"],
+    plan: JSON.stringify({ message: "Suite", commands: [
+      { tool: "createPage", pageId, name: "Suite", width: 900, height: 1200 },
+      { tool: "createLayout", pageId, layout: "split", frames: [{ id: "a" }, { id: "b" }] },
+      ...["b", "a"].map((id) => ({ tool: "generateImage", pageId, id, prompt: "Gare" })),
+    ] }),
+  };
+  let review;
+  const mutations = [];
+  const client = { mutation: async (_, args) => mutations.push(args) };
+  const registerReview = (value) => {
+    review = value;
+    return () => { review = undefined; };
+  };
+  try {
+    const { result } = renderHook(() => {
+      const editor = useComicEditor({ initialDraft });
+      return { editor, proposal: useProposal({ editor, visible: true, registerReview, closePanel: () => {} }, turn) };
+    }, { wrapper: ({ children }) => createElement(ConvexProvider, { client }, children) });
+    await act(async () => {});
+    const original = review.pages[0];
+    expect(original.layers[0].source).toBe(images.a);
+    await act(async () => result.current.proposal.review.decide(["frame:a"], false));
+    expect(review.pages[0].layers).toHaveLength(1);
+    expect(review.pages[0].layers[0].source).toBe(images.b);
+    expect(review.pages[0].layers[0].x).toBe(original.layers[1].x);
+    await act(async () => result.current.proposal.review.decide(["3"], true));
+    expect(review.pages[0]).toEqual(original);
+    await act(async () => result.current.proposal.review.decide(["frame:b"], false));
+    expect(load).toHaveBeenCalledTimes(2);
+    await act(async () => review.apply());
+    expect(result.current.editor.page.id).toBe(original.id);
+    expect(result.current.editor.page.layers[0].source).toBe(images.a);
+    expect(mutations).toEqual([{ id: "test", applied: true, excluded: ["frame:b", "2"] }]);
+  } finally {
+    cleanup();
+    load.mockRestore();
+    window.close();
+    Object.assign(globalThis, saved);
+  }
+});
 
 for (const scenario of ["direct", "aperçu", "conversation", "édition concurrente", "application concurrente", "réouverture", "autre onglet"]) {
   test("proposition sur le canevas · " + scenario, async () => {

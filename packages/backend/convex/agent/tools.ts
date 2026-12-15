@@ -3,6 +3,7 @@ import { toolDefinition } from "@tanstack/ai";
 import sharp from "sharp";
 import { z } from "zod";
 import type { AgentContext } from "../../agent/commands";
+import { lockedLayerIds } from "../../agent/validate";
 import type { Doc } from "../_generated/dataModel";
 import { checkPlan, inlineImage, ProviderError, type Reference } from "./generation";
 import { layoutTool, measureText } from "./layoutTools";
@@ -41,13 +42,14 @@ function previewTool(pages: Reference[]) {
 
 export function studioTools(
   context: AgentContext,
-  turn: Pick<Doc<"agentTurns">, "sources" | "settings" | "narrative">,
+  turn: Pick<Doc<"agentTurns">, "settings" | "narrative">,
   references: Reference[],
   schema?: ReturnType<typeof providerSchema>,
 ) {
   const { active, layers, selection } = context;
   const pages = references.filter((r) => r.page);
   const selected = layers.filter((layer) => selection.includes(layer.id));
+  const protectedIds = lockedLayerIds(layers);
   const offset = z.number().int().min(0).max(600);
   return [
     toolDefinition({
@@ -70,17 +72,16 @@ export function studioTools(
       inputSchema: z.strictObject({ id }),
     }).server(({ id }) => {
       const layer = layers.find((item) => item.id === id);
-      return layer ? { layer, editable: !layer.locked && selection.includes(id) } : { error: "Calque inconnu." };
+      return layer ? { layer, editable: !protectedIds.has(id) } : { error: "Calque inconnu." };
     }),
     toolDefinition({
       name: "inspectSelection",
-      description: "Lit les calques sélectionnés, leurs verrous et les images retouchables, par lots de 12 (offset initial 0).",
+      description: "Lit la sélection facultative par lots de 12 (offset initial 0) et liste toutes les images retouchables de la planche.",
       inputSchema: z.strictObject({ offset }),
     }).server(({ offset }) => ({
       count: selected.length,
       layers: selected.slice(offset, offset + 12),
-      editableImages: turn.sources.map((s) => s.layerId).filter((id) =>
-        selected.some((layer) => layer.id === id && !layer.locked)),
+      editableImages: layers.filter((l) => l.kind === "image" && !protectedIds.has(l.id)).map((l) => l.id),
     })),
     ...(pages.length ? [previewTool(pages)] : []),
     measureText,

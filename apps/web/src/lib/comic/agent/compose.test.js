@@ -11,7 +11,7 @@ function plan(commands) {
   return { message: "Proposition", commands };
 }
 
-test("refuse les commandes hors sélection, les parents verrouillés et les commandes étrangères", () => {
+test("autorise les calques hors sélection et refuse les parents verrouillés et les commandes étrangères", () => {
   const page = newPage("Page 1");
   const bubble = newText(page, "bubble");
   const text = newText(page, "text");
@@ -24,7 +24,8 @@ test("refuse les commandes hors sélection, les parents verrouillés et les comm
       plan([{ tool: "updateLayer", id, pageId: page.id, patch }]),
       new Map(),
     );
-  expect(() => apply([])).toThrow("Sélectionnez");
+  expect(apply([]).modifiedLayers.ids.has(bubble.id)).toBe(true);
+  expect(apply([text.id]).modifiedLayers.ids.has(bubble.id)).toBe(true);
   expect(() => apply([bubble.id], { locked: false })).toThrow();
   expect(() => apply([bubble.id], { source: "https://example.com" })).toThrow();
   expect(() => apply([text.id], { bubbleTail: tail }, text.id)).toThrow("Découpage");

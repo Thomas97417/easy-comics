@@ -98,6 +98,7 @@ export const agentTables = {
     cards: v.array(v.object(card)),
     status,
     plan: v.optional(v.string()),
+    excluded: v.optional(v.array(v.string())),
     partial: v.optional(v.string()),
     activity: v.optional(v.array(v.string())),
     calls: v.optional(v.number()),

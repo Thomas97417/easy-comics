@@ -10,12 +10,15 @@ export type StoryboardStep = {
   index: number;
   illustration?: number;
   target?: string;
+  before?: string;
 };
 export type StoryboardSection = {
   frameId?: string;
   number?: number;
   bounds?: Bounds;
   group?: Group;
+  groupIndex?: number;
+  existingFrame?: boolean;
   members?: string[];
   steps: StoryboardStep[];
 };
@@ -40,6 +43,7 @@ function containingCase(sections: StoryboardSection[], box: Bounds) {
 function pageLayers(existing?: ComicPage, source?: StoryboardSource) {
   const live = layerLocations(existing?.layers ?? []).map(({ entry, ancestors }) => ({
     id: entry.id, kind: entry.kind, name: entry.name, parent: ancestors.at(-1)?.id,
+    text: "text" in entry ? entry.text : undefined,
     bounds: entry.kind === "group" ? undefined : {
       x: entry.x, y: entry.y, width: entry.width, height: entry.height,
     },
@@ -76,6 +80,7 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage,
   const creation = steps.find(({ command }) => command.tool === "createPage");
   const page = creation?.command.tool === "createPage" ? creation.command : source ?? existing;
   const layers = pageLayers(existing, source);
+  const text = new Map([...layers].map(([id, layer]) => [id, layer.text]));
   const sections: StoryboardSection[] = [];
   const byId = new Map<string, StoryboardSection>();
   const layoutNames: string[] = [];
@@ -111,10 +116,31 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage,
     }
   }
 
+  // For a dialogue-only proposal the frame itself does not appear in the plan.
+  // Use group membership first, and only infer a frame when the position is unambiguous.
+  const frames: StoryboardSection[] = [...sections];
+  for (const layer of layers.values()) {
+    if (byId.has(layer.id) || (layer.kind !== "image" && layer.kind !== "panel")) continue;
+    frames.push({
+      frameId: layer.id, bounds: boxes.get(layer.id) ?? layer.bounds, existingFrame: true,
+      number: caseNumber(layer.name) ?? caseNumber(layer.groupName), steps: [],
+    });
+  }
+  for (const { command: c } of steps) {
+    if (c.tool !== "updateLayer" && c.tool !== "addBubble" && c.tool !== "addText") continue;
+    const layer = layers.get(c.id);
+    const box = boxes.get(c.id);
+    const frameId = layer?.kind === "image" || layer?.kind === "panel" ? c.id : layer?.frameId;
+    const frame = frameId ? frames.find((f) => f.frameId === frameId) : box && containingCase(frames, box);
+    if (frame?.existingFrame && frame.frameId && !byId.has(frame.frameId)) {
+      sections.push(frame);
+      byId.set(frame.frameId, frame);
+    }
+  }
   numberCases(sections);
 
   // An explicit group wins over geometry, even when a caption sits outside its frame.
-  for (const { command: c } of steps) {
+  for (const { command: c, index } of steps) {
     if (c.tool !== "groupLayers") continue;
     const cases = c.ids.map((key) => byId.get(key)).filter((section) => section?.number);
     let section = cases.length === 1 ? cases[0] : undefined;
@@ -123,6 +149,7 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage,
       sections.push(section);
     }
     section.group = c;
+    section.groupIndex = index;
     section.members = c.ids.flatMap((key) => {
       const member = byId.get(key);
       if (member === section) return [];
@@ -138,14 +165,18 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage,
     if (c.tool === "createPage" || c.tool === "createLayout" || c.tool === "groupLayers") continue;
     const box = boxes.get(c.id);
     const layer = layers.get(c.id);
-    const parent = layer?.frameId ? byId.get(layer.frameId) : box && containingCase(sections, box);
+    const parent = layer?.frameId ? byId.get(layer.frameId) : box && containingCase(frames, box);
     const section = byId.get(c.id) ?? parent ?? other;
-    section.steps.push({ ...step, target: layer?.name });
+    const before = c.tool === "updateLayer" && c.patch.text ? text.get(c.id) : undefined;
+    section.steps.push({ ...step, target: layer?.name, before });
+    if (c.tool === "addBubble" || c.tool === "addText") text.set(c.id, c.text);
+    if (c.tool === "updateLayer" && c.patch.text) text.set(c.id, c.patch.text);
   }
   if (other.steps.length) sections.push(other);
   return {
     id, name: page?.name || "Planche existante", nameIndex: creation?.index,
-    size: page && { width: page.width, height: page.height }, layouts: layoutNames, sections,
+    size: page && { width: page.width, height: page.height }, layouts: layoutNames,
+    sections: sections.filter((section) => !section.existingFrame || section.group || section.steps.length),
   };
 }
 

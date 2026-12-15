@@ -12,16 +12,37 @@ function ensure(
   if (!ok) throw new Error(message);
 }
 
+// The selection is only a hint. Inherit locks even if the snapshot only marks the group.
+export function lockedLayerIds(layers: AgentContext["layers"]) {
+  const byId = new Map(layers.map((layer) => [layer.id, layer]));
+  const protectedIds = new Set<string>();
+  for (const layer of layers) {
+    const parents = new Set<string>();
+    let parent = layer.parent;
+    while (parent && !parents.has(parent)) {
+      parents.add(parent);
+      parent = byId.get(parent)?.parent;
+    }
+    if (parent || layer.locked || [...parents].some((id) => byId.get(id)?.locked !== false)) {
+      protectedIds.add(layer.id);
+      // Moving a whole group would also move its locked children.
+      for (const id of parents) protectedIds.add(id);
+    }
+  }
+  return protectedIds;
+}
+
 // Resolve the same identifiers, authorization and dimensions before billing and before rendering.
 export function validatePlan(value: unknown, context: AgentContext) {
   const plan = planSchema.parse(value);
   const pages = new Map(context.pages.map((page) => [page.id, page]));
   const targets = new Map<string, Target>();
+  const protectedIds = lockedLayerIds(context.layers);
   for (const layer of context.layers) {
     targets.set(layer.id, {
       pageId: context.active,
       kind: layer.kind,
-      editable: !layer.locked && context.selection.includes(layer.id),
+      editable: !protectedIds.has(layer.id),
       width: layer.bounds?.width ?? 1,
       height: layer.bounds?.height ?? 1,
     });
@@ -47,7 +68,7 @@ export function validatePlan(value: unknown, context: AgentContext) {
       const t = targets.get(id);
       ensure(
         t && t.pageId === pageId && t.editable,
-        "Sélectionnez les calques concernés et vérifiez leurs verrous avant de réessayer.",
+        "Calque indisponible sur cette planche. Vérifiez son identifiant et les verrous des calques et groupes.",
       );
       return t;
     }

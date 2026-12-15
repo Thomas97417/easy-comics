@@ -14,7 +14,7 @@ type Props = {
   connections: ProviderConnections;
   openConnections: OpenConnections;
   run: (action: () => Promise<unknown>) => void;
-  proposal: Pick<ReturnType<typeof useProposal>, "working" | "dismiss" | "loading" | "failure" | "showing" | "togglePreview" | "apply">;
+  proposal: Pick<ReturnType<typeof useProposal>, "working" | "dismiss" | "loading" | "failure" | "showing" | "togglePreview" | "apply" | "review">;
 };
 
 export function TurnActivity({ turn, imageCount, busy, connections, openConnections, run, proposal }: Props) {
@@ -90,7 +90,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
           </div>
         </div>
       )}
-      {ready && (
+      {ready && proposal.review?.count !== 0 && (
         <div className="flex flex-wrap gap-2" aria-busy={proposal.loading}>
           <Button
             variant="brand"
@@ -98,7 +98,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
             disabled={busy || proposal.loading}
             onClick={() => proposal.apply?.()}
           >
-            <Check aria-hidden="true" /> Appliquer
+            <Check aria-hidden="true" /> Appliquer {proposal.review?.excluded.length ? "(" + proposal.review.count + ")" : ""}
           </Button>
           <Button
             variant="secondary"

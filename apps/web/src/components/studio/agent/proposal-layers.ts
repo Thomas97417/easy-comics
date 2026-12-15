@@ -13,7 +13,8 @@ export function proposalEditProtection(proposals: PendingProposal[], review?: Pr
     protection.set(pageId, targets);
   }
 
-  for (const { pageIds, modifiedLayers } of proposals) {
+  for (const { id, pageIds, modifiedLayers } of proposals) {
+    if (id === review?.id) continue;
     for (const id of pageIds) protect(id);
     if (modifiedLayers) protect(modifiedLayers.pageId, modifiedLayers.ids);
   }
@@ -33,8 +34,8 @@ export function proposalLayerChanges(
 ) {
   const changes = new Map<string, LayerChange>();
   const proposed = review?.pages.find(({ id }) => id === page.id);
-  const pendingIds = new Set(proposals.flatMap(({ modifiedLayers }) =>
-    modifiedLayers?.pageId === page.id ? modifiedLayers.ids : [],
+  const pendingIds = new Set(proposals.flatMap(({ id, modifiedLayers }) =>
+    id !== review?.id && modifiedLayers?.pageId === page.id ? modifiedLayers.ids : [],
   ));
   if (!proposed && !pendingIds.size) return changes;
 

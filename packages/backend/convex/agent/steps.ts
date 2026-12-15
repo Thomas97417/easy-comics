@@ -8,6 +8,7 @@ import { validatePlan } from "../../agent/validate";
 import { annotatedTurn, findThread, historyFor } from "./access";
 import { missingConnection, sealedProviderKey } from "./credentials";
 import { rememberNarrative } from "./memory";
+import { reviewedPlan } from "./review";
 import { narrativeNote } from "./tables";
 import { schedule } from "./turns";
 
@@ -64,14 +65,21 @@ async function planningHistory(ctx: MutationCtx, turn: Doc<"agentTurns">) {
     const source = await annotatedTurn(ctx, turn, sourceId);
     if (source) previous.push(source);
   }
-  return previous.sort((a, b) => a._creationTime - b._creationTime).map((item, index, list) => ({
-    request: item.text,
-    annotations: item.annotations,
-    sourceTurnId: sources.has(item._id) ? item._id : undefined,
-    revisionTarget: item._id === turn.revisionOf || undefined,
-    response: index === list.length - 1 || sources.has(item._id) ? item.plan : item.plan?.slice(0, 8000),
-    result: item.status,
-  }));
+  return previous.sort((a, b) => a._creationTime - b._creationTime).map((item, index, list) => {
+    const annotated = sources.has(item._id);
+    const plan = item.excluded?.length && !annotated
+      ? JSON.stringify(reviewedPlan(item, item.excluded).plan)
+      : item.plan;
+    return {
+      request: item.text,
+      annotations: item.annotations,
+      sourceTurnId: annotated ? item._id : undefined,
+      revisionTarget: item._id === turn.revisionOf || undefined,
+      response: index === list.length - 1 || annotated ? plan : plan?.slice(0, 8000),
+      excluded: annotated ? item.excluded : undefined,
+      result: item.status,
+    };
+  });
 }
 
 export const take = internalMutation({

@@ -138,11 +138,14 @@ export const messages = query({
       ...result,
       page: result.page.map((turn) => {
         const pending = turn.status === "ready" || turn.status === "approval";
-        const sourcePlan = turn.sources.length && turn.plan ? planSchema.safeParse(JSON.parse(turn.plan)).data : undefined;
-        const retouch = sourcePlan?.commands.some((command) => command.tool === "editImage");
+        const sourcePlan = turn.plan ? planSchema.safeParse(JSON.parse(turn.plan)).data : undefined;
+        const existing = sourcePlan?.commands.some((c) => c.tool === "editImage" || c.tool === "updateLayer");
         const context = pending ? contextSchema.parse(JSON.parse(turn.context))
-          : retouch ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined;
-        const original = retouch && context?.pages.find((page) => page.id === context.active);
+          : existing || turn.excluded?.length ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined;
+        const original = context?.pages.find((page) =>
+          page.id === context.active && sourcePlan?.commands.some((c) => c.pageId === page.id));
+        const targets = new Set(sourcePlan?.commands.flatMap((c) =>
+          c.tool === "groupLayers" ? c.ids : "id" in c ? [c.id] : []));
         const {
           _id,
           requestId,
@@ -184,9 +187,12 @@ export const messages = query({
           imagePrice,
           retryPages: status === "failed" && !plan ? turn.narrative?.length : undefined,
           scope: pending && context ? { active: context.active, selection: context.selection } : { active: "", selection: [] },
-          // editImage refers to an existing layer by id, so the plan itself has no placement.
+          excluded: turn.excluded,
+          sourceIds: status === "approval" ? turn.sources.map((s) => s.layerId) : undefined,
+          // Keep the original frame geometry even if the live page is later rearranged.
           storyboardSource: original && context ? {
-            ...original, layers: storyboardLayers(context.layers, new Set(context.selection)),
+            ...original, layers: storyboardLayers(context.layers.filter((layer) =>
+              targets.has(layer.id) || layer.kind === "group" || layer.kind === "image" || layer.kind === "panel")),
           } : undefined,
         };
       }),

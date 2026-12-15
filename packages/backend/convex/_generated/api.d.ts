@@ -23,6 +23,7 @@ import type * as agent_planner from "../agent/planner.js";
 import type * as agent_progress from "../agent/progress.js";
 import type * as agent_prompt from "../agent/prompt.js";
 import type * as agent_providerKeys from "../agent/providerKeys.js";
+import type * as agent_review from "../agent/review.js";
 import type * as agent_routerErrors from "../agent/routerErrors.js";
 import type * as agent_steps from "../agent/steps.js";
 import type * as agent_studio from "../agent/studio.js";
@@ -88,6 +89,7 @@ declare const fullApi: ApiFromModules<{
   "agent/progress": typeof agent_progress;
   "agent/prompt": typeof agent_prompt;
   "agent/providerKeys": typeof agent_providerKeys;
+  "agent/review": typeof agent_review;
   "agent/routerErrors": typeof agent_routerErrors;
   "agent/steps": typeof agent_steps;
   "agent/studio": typeof agent_studio;

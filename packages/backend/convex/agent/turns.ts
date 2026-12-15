@@ -14,6 +14,7 @@ import { revisePlan, validatePlan } from "../../agent/validate";
 import { activeFor, annotatedTurn, cardsFor, identity, owned, threadFor } from "./access";
 import { requireProvider } from "./credentials";
 import { snapshotNarrative } from "./memory";
+import { retouchSources, reviewedPlan } from "./review";
 import { conversationArgs, narrativeInput, references } from "./tables";
 
 const planChanges = v.array(v.object({ index: v.number(), value: v.string() }));
@@ -163,18 +164,26 @@ export const send = mutation({
 });
 
 export const approve = mutation({
-  args: { id: v.id("agentTurns"), changes: planChanges },
-  handler: async (ctx, { id, changes }) => {
+  args: {
+    id: v.id("agentTurns"), changes: planChanges,
+    excluded: v.optional(v.array(v.string())), sources: v.optional(references.sources),
+  },
+  handler: async (ctx, { id, changes, excluded = [], sources = [] }) => {
     const { thread, turn } = await activeFor(ctx, id);
     if (turn.status !== "approval" || !turn.plan) throw new ConvexError("Découpage déjà validé.");
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
-    const plan = revisePlan(planSchema.parse(JSON.parse(turn.plan)), changes);
-    const checked = validatePlan(plan, contextSchema.parse(JSON.parse(turn.context)));
-    if (!checked.drawings.length) throw new ConvexError("Aucune illustration à générer.");
-    await requireProvider(ctx, turn.ownerId, providerForModel(turn.settings.imageModel));
-    await ctx.db.patch(id, { plan: JSON.stringify(checked.plan), status: "drawing", step: turn.step + 1 });
-    await ctx.db.patch(thread._id, { working: true });
+    const checked = reviewedPlan(turn, excluded, changes);
+    const inputs = await retouchSources(ctx, turn, checked.drawings, sources);
+    const plan = JSON.stringify(checked.plan);
     await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
+    if (!checked.drawings.length) {
+      await ctx.db.patch(id, { plan, status: "ready", sources: inputs, imagePrice: undefined });
+      await ctx.db.patch(thread._id, { working: false, completion: undefined });
+      return;
+    }
+    await requireProvider(ctx, turn.ownerId, providerForModel(turn.settings.imageModel));
+    await ctx.db.patch(id, { plan, sources: inputs, status: "drawing", step: turn.step + 1 });
+    await ctx.db.patch(thread._id, { working: true });
     await schedule(ctx, id, turn.step + 1);
   },
 });
@@ -199,11 +208,14 @@ export const resume = mutation({
 });
 
 export const finish = mutation({
-  args: { id: v.id("agentTurns"), applied: v.boolean() },
-  handler: async (ctx, { id, applied }) => {
+  args: { id: v.id("agentTurns"), applied: v.boolean(), excluded: v.optional(v.array(v.string())) },
+  handler: async (ctx, { id, applied, excluded }) => {
     const { thread, turn } = await activeFor(ctx, id);
     if (applied && turn.status !== "ready") throw new ConvexError("Résultat indisponible.");
-    await ctx.db.patch(id, { status: applied ? "applied" : "dismissed", running: false, partial: undefined });
+    const rejected = applied && excluded?.length ? reviewedPlan(turn, excluded).excluded : undefined;
+    await ctx.db.patch(id, {
+      status: applied ? "applied" : "dismissed", running: false, partial: undefined, excluded: rejected,
+    });
     await ctx.db.patch(thread._id, { active: undefined, working: false });
     await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
   },

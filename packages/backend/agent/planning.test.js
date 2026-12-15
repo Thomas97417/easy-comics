@@ -82,6 +82,27 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
   expect(result(final, "proposeChanges")).toMatchObject({ valid: false });
 });
 
+test("les outils retrouvent et modifient une bulle déverrouillée sans sélection", async () => {
+  const { alice, state, queued } = await setup();
+  const requests = [];
+  spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    requests.push(await new Request(input, init).json());
+    if (requests.length === 1) return routerStream(toolCalls(
+      ["inspectLayer", { id: "speech" }],
+      ["proposeChanges", { plan: JSON.stringify(plan) }],
+    ));
+    return routerStream({ content: JSON.stringify(plan) });
+  });
+  await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify({ ...context, selection: [] }) });
+  await queued.shift()();
+  expect(requests[0].messages[1].content).toContain("Bonjour");
+  const result = (name) =>
+    JSON.parse(requests[1].messages.find((m) => m.tool_call_id === "call_" + name).content);
+  expect(result("inspectLayer")).toMatchObject({ editable: true });
+  expect(result("proposeChanges")).toMatchObject({ valid: true, images: 0 });
+  expect((await state()).turns[0]).toMatchObject({ status: "ready", outputs: [] });
+});
+
 test("le coût d’un plan refusé persiste et la reprise conserve le cumul", async () => {
   const { alice, state, queued, t } = await setup();
   const response = spyOn(globalThis, "fetch").mockImplementation(async () =>

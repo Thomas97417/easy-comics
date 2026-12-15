@@ -1,0 +1,91 @@
+import type { AgentCommand, AgentPlan } from "./commands";
+import { layoutBounds } from "./layout";
+
+type Source = { width: number; height: number; layers: { id: string }[] };
+export const frameKey = (id: string) => "frame:" + id;
+
+// Command positions stay relative to the original proposal. Each layout frame is
+// independent, and a new page follows its contents unless proposed on its own.
+export function reviewPlan(plan: AgentPlan, source?: Source, excluded: string[] = []) {
+  const { commands } = plan;
+  const pages = new Map<string, { width: number; height: number }>();
+  const contents = new Set(commands.filter((c) => c.tool !== "createPage").map((c) => c.pageId));
+  const created = new Map<string, string>();
+  const fills = new Map<string, string>();
+  const requirements = new Map<string, string[]>();
+
+  commands.forEach((c, i) => {
+    const key = String(i);
+    if (c.tool === "createPage") {
+      pages.set(c.pageId, c);
+      if (!contents.has(c.pageId)) requirements.set(key, []);
+    } else if (c.tool === "createLayout") {
+      for (const { id } of c.frames) {
+        requirements.set(frameKey(id), []);
+        created.set(id, frameKey(id));
+      }
+    } else {
+      const depends = c.tool === "groupLayers" ? c.ids : [c.id];
+      const required = depends.flatMap((id) => created.get(id) ?? []);
+      if (c.tool === "updateLayer" && (c.patch.fit || c.patch.imagePlacement)) {
+        const fill = fills.get(c.id);
+        if (fill) required.push(fill);
+      }
+      requirements.set(key, required);
+      if (c.tool === "generateImage") {
+        if (!created.has(c.id) && c.bounds && !source?.layers.some((layer) => layer.id === c.id))
+          created.set(c.id, key);
+        else fills.set(c.id, key);
+      } else if (c.tool !== "editImage" && c.tool !== "updateLayer") {
+        created.set(c.id, key);
+      }
+    }
+  });
+
+  const keys = [...requirements.keys()];
+  const rejected = new Set(excluded);
+  if (rejected.size !== excluded.length || excluded.some((key) => !requirements.has(key)))
+    throw new Error("Les choix ne correspondent plus à cette proposition.");
+
+  function choose(targets: string[], accept: boolean) {
+    const next = new Set(rejected);
+    function include(key: string) {
+      if (!next.delete(key)) return;
+      requirements.get(key)?.forEach(include);
+    }
+    for (const key of targets) {
+      if (accept) include(key);
+      else next.add(key);
+    }
+    // A command can only refer to layers introduced earlier in the plan.
+    for (const [key, required] of requirements) {
+      if (required.some((id) => next.has(id))) next.add(key);
+    }
+    return [...next];
+  }
+
+  const removed = choose([], false);
+  const omit = new Set(removed);
+  const retained: AgentCommand[] = [];
+  commands.forEach((c, i) => {
+    if (omit.has(String(i))) return;
+    if (c.tool !== "createLayout") {
+      retained.push(c);
+      return;
+    }
+    const page = pages.get(c.pageId) ?? source;
+    const preset = c.layout !== "custom" && page ? layoutBounds(page, c.layout) : undefined;
+    const frames = c.frames.flatMap((frame, index) => omit.has(frameKey(frame.id))
+      ? [] : [{ id: frame.id, bounds: preset?.[index] ?? frame.bounds }]);
+    if (frames.length === c.frames.length) retained.push(c);
+    else if (frames.length) retained.push({ ...c, layout: "custom", frames });
+  });
+  const retainedPages = new Set(retained.filter((c) => c.tool !== "createPage").map((c) => c.pageId));
+  const selected = retained.filter((c) =>
+    c.tool !== "createPage" || !contents.has(c.pageId) || retainedPages.has(c.pageId),
+  );
+  return {
+    plan: { ...plan, commands: selected },
+    keys, excluded: removed, choose, count: keys.length - removed.length,
+  };
+}
