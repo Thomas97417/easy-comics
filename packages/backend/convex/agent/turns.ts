@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import { mutation, type MutationCtx } from "../_generated/server";
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
@@ -10,7 +10,8 @@ import { providerForModel } from "../../agent/models";
 import { revisePlan, validatePlan } from "../../agent/validate";
 import { activeFor, cardsFor, identity, owned, threadFor } from "./access";
 import { requireProvider } from "./credentials";
-import { conversationArgs, references } from "./tables";
+import { snapshotNarrative } from "./memory";
+import { conversationArgs, narrativeInput, references } from "./tables";
 
 export async function schedule(ctx: MutationCtx, id: Id<"agentTurns">, step: number) {
   await ctx.scheduler.runAfter(0, internal.agent.worker.run, { id, step });
@@ -28,12 +29,13 @@ export const send = mutation({
     requestId: v.string(),
     text: v.string(),
     context: v.string(),
+    narrative: v.optional(v.array(narrativeInput)),
     revisionOf: v.optional(v.id("agentTurns")),
     ...references,
   },
   handler: async (
     ctx,
-    { draftKey, conversationKey, requestId, text, context, attachments, referencePages, sources, revisionOf },
+    { draftKey, conversationKey, requestId, text, context, narrative, attachments, referencePages, sources, revisionOf },
   ): Promise<Id<"agentTurns">> => {
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
     const prior = await ctx.db
@@ -94,6 +96,7 @@ export const send = mutation({
       settings: thread.settings,
       text: request,
       context: JSON.stringify(data),
+      narrative: narrative && await snapshotNarrative(ctx, scope, data, narrative),
       attachments,
       referencePages: referencePages?.map(({ file, name }) => ({
         file,
@@ -136,6 +139,12 @@ export const approve = mutation({
   },
 });
 
+export function retryInCompatibilityMode(turn: Doc<"agentTurns">) {
+  if (turn.status !== "failed" || turn.plan || providerForModel(turn.settings.chatModel) !== "openrouter") return false;
+  // Earlier turns stored only the French error, before the typed 400 flag existed.
+  return turn.openRouterCompatibility ?? /\((OpenRouter )?400\)/.test(turn.error ?? "");
+}
+
 export const resume = mutation({
   args: { id: v.id("agentTurns") },
   handler: async (ctx, { id }) => {
@@ -146,6 +155,7 @@ export const resume = mutation({
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
     await ctx.db.patch(id, {
       status: turn.plan ? "drawing" : "planning",
+      ...(retryInCompatibilityMode(turn) && { openRouterCompatibility: true }),
       error: undefined,
       step: turn.step + 1,
     });

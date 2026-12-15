@@ -1,26 +1,32 @@
 "use node";
+import type { FinishInfo } from "@tanstack/ai";
 import type { Doc } from "../_generated/dataModel";
 import type { Drawing } from "../../agent/validate";
 import {
-  closestRatio, drawingPrompt, imageRatios, ProviderError, providerTimeout,
+  closestRatio, drawingPrompt, imageRatios, planTokenLimit, ProviderError, providerTimeout,
   type DrawingResponse, type Reference,
 } from "./generation";
+import type { Publish } from "./progress";
+import { openRouterError } from "./routerErrors";
 
 const root = "https://openrouter.ai/api/v1";
 
-export function openRouterError(code: number, cost?: number) {
-  const messages: Record<number, string> = {
-    400: "OpenRouter a refusé le format de la requête (400).",
-    401: "Clé refusée. Reconnectez OpenRouter dans les paramètres.",
-    402: "Crédits OpenRouter insuffisants. Rechargez votre compte avant de reprendre.",
-    403: "Demande refusée par le fournisseur. Vérifiez le contenu et vos paramètres.",
-    429: "Limite OpenRouter atteinte. Réessayez dans quelques instants.",
-  };
-  return new ProviderError(messages[code] ?? "Le fournisseur n’a pas traité la demande (" + code + ").", cost);
+// Only parse the final assistant turn. Partial text and tool arguments are never plans.
+export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "content" | "finishReason">): unknown {
+  if (finishReason === "content_filter") throw new ProviderError("Réponse bloquée par le fournisseur.");
+  if (finishReason !== "stop") throw new ProviderError("Réponse incomplète. Réduisez le nombre de cases.");
+  try {
+    // A tool-enabled model may wrap its entire answer in a Markdown code fence.
+    const fenced = /^\s*```(?:json)?\s*\n([\s\S]*?)\n```\s*$/i.exec(content);
+    return JSON.parse(fenced?.[1] ?? content);
+  } catch {
+    throw new ProviderError("Réponse JSON illisible ou incomplète. Réessayez la demande.");
+  }
 }
 
-async function imageRequest(key: string, body: object) {
-  const response = await fetch(root + "/images", {
+async function request(path: "/images" | "/chat/completions", key: string, body: object,
+  onUsage?: (cost?: number, tokens?: number) => Promise<void>) {
+  const response = await fetch(root + path, {
     method: "POST",
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Title": "Trame" },
     body: JSON.stringify(body),
@@ -29,8 +35,12 @@ async function imageRequest(key: string, body: object) {
   const result = await response.json().catch(() => null);
   const value = result?.usage?.cost;
   const cost = typeof value === "number" && Number.isFinite(value) ? value : undefined;
-  if (!response.ok || !result || result.error) {
-    throw openRouterError(Number(result?.error?.code ?? response.status), cost);
+  const tokens = result?.usage?.total_tokens;
+  if (result?.usage) await onUsage?.(cost, Number.isSafeInteger(tokens) && tokens > 0 ? tokens : 0);
+  const error = result?.error ?? result?.choices?.[0]?.error;
+  if (!response.ok || !result || error) {
+    const code = response.ok ? Number(error?.code) || 502 : response.status;
+    throw openRouterError(code, cost, JSON.stringify(error));
   }
   return { result, cost };
 }
@@ -62,9 +72,40 @@ function dataUrl(reference: Reference) {
   return `data:${reference.mimeType};base64,${reference.base64}`;
 }
 
+// On an explicit retry after a rejected chat, use the original single-request
+// protocol. The same role, narrative notes and command checks still apply.
+export async function compatiblePlan(
+  key: string, turn: Turn, model: string, system: string, text: string, references: Reference[], publish: Publish,
+) {
+  async function report(cost?: number, tokens = 0) {
+    const active = await publish({
+      activity: ["Préparation en mode compatible"], partial: "", calls: (turn.calls ?? 0) + 1,
+      spent: turn.spent + (cost ?? 0), tokens: (turn.tokens ?? 0) + tokens,
+      costKnown: turn.costKnown && cost !== undefined,
+    });
+    if (!active) throw new ProviderError("Demande interrompue.");
+  }
+  await report();
+  const { result } = await request("/chat/completions", key, {
+    model, max_tokens: planTokenLimit, response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: [
+        { type: "text", text },
+        ...references.flatMap((ref) => [
+          { type: "text", text: ref.label },
+          { type: "image_url", image_url: { url: dataUrl(ref) } },
+        ]),
+      ] },
+    ],
+  }, report);
+  const choice = result.choices?.[0];
+  return readRouterPlan({ content: choice?.message?.content, finishReason: choice?.finish_reason });
+}
+
 export async function draw(key: string, turn: Turn, drawing: Drawing, references: Reference[]): Promise<DrawingResponse> {
   const model = turn.settings.imageModel;
-  const { result, cost } = await imageRequest(key, {
+  const { result, cost } = await request("/images", key, {
     model,
     n: 1,
     // Seedream 4.5 requires at least its 2K tier in the provider API.

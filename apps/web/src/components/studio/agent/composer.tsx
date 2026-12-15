@@ -6,14 +6,18 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import type { ComicPage } from "@/lib/comic/model";
+import type { Memory, Story } from "@/lib/comic/agent/narrative";
 import { IconButton } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
 import { AttachmentList, AttachmentMenu } from "./attachments";
+import { NarrativeMemory } from "./narrative-memory";
 import { RolePicker } from "./role-picker";
 import { PromptMenu, PromptStarters } from "./prompt-starters";
 import type { AgentProps, ComposerAttachment } from "./types";
 
 type Props = Pick<AgentProps, "editor"> & {
+  story: Story;
+  memory: Memory;
   empty: boolean;
   referencesOpen: boolean;
   active?: boolean;
@@ -24,12 +28,14 @@ type Props = Pick<AgentProps, "editor"> & {
   revising?: boolean;
   reuseAttachments?: boolean;
   busy?: boolean;
-  submit: (text: string, attachments: ComposerAttachment[]) => Promise<boolean>;
+  submit: (text: string, attachments: ComposerAttachment[], includeMemory: boolean) => Promise<boolean>;
   options: ReactNode;
 };
 
 export function Composer({
   editor,
+  story,
+  memory,
   empty,
   referencesOpen,
   active,
@@ -44,6 +50,7 @@ export function Composer({
   options,
 }: Props) {
   const [text, setText] = useState("");
+  const [includeMemory, setIncludeMemory] = useState(true);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const field = useRef<HTMLTextAreaElement>(null);
   const contextId = useId();
@@ -98,7 +105,8 @@ export function Composer({
           event.preventDefault();
           if (sendDisabled) return;
           try {
-            if (!(await submit(text.trim(), attachments))) return;
+            if (!(await submit(text.trim(), attachments, includeMemory))) return;
+            setIncludeMemory(true);
             setText((current) => (current === text ? "" : current));
             setAttachments([]);
           } catch (error) {
@@ -130,6 +138,17 @@ export function Composer({
           )}
           <RolePicker role={role} disabled={!!active || !!busy} choose={chooseRole} />
         </div>
+        {memory && (
+          <NarrativeMemory
+            key={page.id}
+            draftKey={editor.draftKey}
+            story={story}
+            memory={memory}
+            enabled={includeMemory}
+            onEnabledChange={setIncludeMemory}
+            busy={busy}
+          />
+        )}
         <div className="rounded-md border border-input bg-background focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/40">
           <AttachmentList attachments={attachments} busy={busy} remove={removeAttachment} />
           {reusing && (
@@ -198,6 +217,7 @@ export function Composer({
           <p className="pt-1.5">
             L’agent peut effectuer jusqu’à {maxPlanningCalls} appels de chat facturés par tentative pour consulter les outils.
             Le contexte du projet, les fiches et les pièces jointes accompagnent votre message.
+            {memory && includeMemory && story.length > 0 && " La mémoire partage le même appel et peut augmenter le coût en jetons."}
             {!!selectedImages && " Jusqu’à quatre images de la sélection sont également transmises."}
           </p>
         </details>

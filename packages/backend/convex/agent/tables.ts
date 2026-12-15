@@ -26,6 +26,15 @@ export const references = {
   referencePages: v.optional(v.array(v.object({ file: v.id("agentFiles"), name: v.string() }))),
   sources: v.array(v.object({ layerId: v.string(), file: v.id("agentFiles") })),
 };
+const narrativePage = {
+  pageId: v.string(),
+  fingerprint: v.string(),
+  preview: v.optional(v.id("agentFiles")),
+};
+const narration = { excerpt: v.string(), illustrated: v.boolean() };
+export const narrativeInput = v.object({ ...narrativePage, ...narration });
+const memoryPage = v.object({ ...narrativePage, summary: v.optional(v.string()), corrected: v.optional(v.boolean()) });
+export const narrativeNote = v.object({ page: v.number(), summary: v.string() });
 export const status = v.union(
   v.literal("planning"),
   v.literal("approval"),
@@ -68,6 +77,7 @@ export const agentTables = {
     .index("by_conversation", ["ownerId", "draftKey", "conversationKey"])
     .index("by_owner_and_completion", ["ownerId", "completion.at"]),
   agentCards: defineTable({ ...scope, ...card }).index("by_draft", ["ownerId", "draftKey"]),
+  agentMemories: defineTable({ ...scope, pages: v.array(memoryPage) }).index("by_draft", ["ownerId", "draftKey"]),
   agentFiles: defineTable({ ...scope, storage: v.id("_storage"), pending: v.optional(v.boolean()) }).index(
     "by_owner",
     ["ownerId"],
@@ -77,6 +87,7 @@ export const agentTables = {
     ...scope,
     conversationKey,
     ...references,
+    narrative: v.optional(v.array(memoryPage.extend({ page: v.number(), ...narration }))),
     requestId: v.string(),
     settings,
     text: v.string(),
@@ -89,6 +100,7 @@ export const agentTables = {
     calls: v.optional(v.number()),
     tokens: v.optional(v.number()),
     error: v.optional(v.string()),
+    openRouterCompatibility: v.optional(v.boolean()),
     outputs: v.array(v.id("agentFiles")),
     step: v.number(),
     running: v.boolean(),

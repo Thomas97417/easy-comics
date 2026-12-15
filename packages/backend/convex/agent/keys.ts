@@ -78,7 +78,7 @@ export const removeUser = internalMutation({
     const key = await openRouterKeyFor(ctx, ownerId);
     if (key) await ctx.db.delete(key._id);
     for (const direct of await directKeysFor(ctx, ownerId).collect()) await ctx.db.delete(direct._id);
-    for (const table of ["agentTurns", "agentCards", "agentThreads"] as const) {
+    for (const table of ["agentTurns", "agentCards", "agentThreads", "agentMemories"] as const) {
       const batch = await ctx.db
         .query(table)
         .withIndex("by_draft", (q) => q.eq("ownerId", ownerId))

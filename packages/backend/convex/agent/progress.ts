@@ -9,7 +9,7 @@ const actions = new Map([
   ["inspectPage", "Lecture de la planche"],
   ["inspectLayer", "Lecture du calque"],
   ["inspectSelection", "Vérification de la sélection"],
-  ["getPagePreview", "Examen de la page jointe"],
+  ["getPagePreview", "Examen de la planche"],
   ["measureText", "Estimation de la place du texte"],
   ["validateLayout", "Vérification des chevauchements"],
   ["proposeChanges", "Vérification de la proposition"],

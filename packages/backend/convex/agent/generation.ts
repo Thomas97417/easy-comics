@@ -1,6 +1,7 @@
 "use node";
 import { z } from "zod";
 import { contextSchema, type AgentContext } from "../../agent/commands";
+import { maxNarrativePreviews, narrativeTargets } from "../../agent/narrative";
 import { validatePlan, type Drawing } from "../../agent/validate";
 import type { Doc } from "../_generated/dataModel";
 import { allowsImages } from "./planSchema";
@@ -20,7 +21,7 @@ export function inlineImage(reference: Reference) {
 export type DrawingResponse = { base64: unknown; cost?: number };
 
 export class ProviderError extends Error {
-  constructor(message: string, readonly cost?: number) {
+  constructor(message: string, readonly cost?: number, readonly status?: number) {
     super(message);
   }
 }
@@ -38,6 +39,13 @@ export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
       }),
     },
     cards: turn.cards.map(({ image, ...card }) => card),
+    narrativeMemory: turn.narrative?.length ? {
+      pages: turn.narrative.map(({ page, pageId, excerpt, illustrated, summary, corrected, preview }, index, pages) => ({
+        page, pageId, illustrated, summary, corrected, hasPreview: !!preview,
+        excerpt: !summary || preview || index >= pages.length - maxNarrativePreviews ? excerpt : undefined,
+      })),
+      toSummarize: narrativeTargets(turn.narrative),
+    } : undefined,
     request: turn.text,
   });
   return { context, text };

@@ -14,6 +14,40 @@ function eventStream(events) {
   ).join(""), { headers: { "content-type": "text/event-stream" } });
 }
 
+for (const provider of ["gemini", "openai"]) {
+  test(`le scénariste enrichit la mémoire dans la réponse ${provider} sans appel dédié`, async () => {
+    const { alice, queued, state } = await setup();
+    await alice.action(agent.providerKeys.save, { provider, apiKey: "test-" + provider });
+    await alice.mutation(agent.studio.configure, {
+      draftKey, settings: { ...defaultOptionsByProvider[provider], role: "writer" },
+    });
+    const summary = "Iris a trouvé un passage.";
+    const output = JSON.stringify({ message: "Deux idées.", commands: [], memory: [{ page: 1, summary }] });
+    let body;
+    const calls = spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      body = await new Request(input, init).json();
+      return provider === "gemini" ? eventStream([
+        { candidates: [{ content: { role: "model", parts: [{ text: output }] }, finishReason: "STOP" }] },
+      ]) : eventStream([
+        { type: "response.output_text.delta", delta: output, item_id: "text" },
+        { type: "response.completed", response: { id: "result", model: body.model, status: "completed", output: [] } },
+      ]);
+    });
+    await alice.mutation(agent.turns.send, {
+      ...sendArgs, narrative: [{ pageId: "p1", fingerprint: "a".repeat(64), illustrated: false, excerpt: "Le passage est ici." }],
+    });
+    await queued.shift()();
+    expect(calls).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(body)).toContain("Le passage est ici.");
+    const schema = JSON.stringify(body.generationConfig ?? body.text.format);
+    expect(schema).toContain('"memory"');
+    expect(schema).not.toContain("generateImage");
+    const result = await state();
+    expect(result.memory[0].summary).toBe(summary);
+    expect(result.turns[0].status).toBe("answered");
+  });
+}
+
 test("les clés directes appartiennent à un compte et à un fournisseur", async () => {
   const { t, alice, bob } = await setup();
   const save = agent.providerKeys.save;

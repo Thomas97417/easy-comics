@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
@@ -9,6 +9,7 @@ import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { compose } from "@/lib/comic/agent/compose";
 import { readProject } from "@/lib/comic/agent/project";
+import { prepareNarrative, storyPages } from "@/lib/comic/agent/narrative";
 import { uploadPageReference, uploadReference } from "@/lib/comic/agent/files";
 import { Composer } from "./composer";
 import { Messages } from "./messages";
@@ -29,6 +30,7 @@ export type ChatProps = AgentProps & {
 export function Chat({ thread, connections, conversationKey, openConnections, ...props }: ChatProps & { thread: Conversation }) {
   const { editor, visible } = props;
   const { draftKey, comic, page, selectedLayers } = editor;
+  const story = useMemo(() => storyPages(comic, page.id), [comic, page.id]);
   const [referencesOpen, setReferencesOpen] = useState(false);
   const referencesId = useId();
   const referencesTrigger = useRef<HTMLButtonElement>(null);
@@ -72,7 +74,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
       setBusy(false);
     }
   }
-  async function submit(text: string, attachments: ComposerAttachment[]) {
+  async function submit(text: string, attachments: ComposerAttachment[], includeMemory: boolean) {
     const ok = await run(async () => {
       const requestId = crypto.randomUUID();
       const context = contextSchema.parse(readProject(comic, page, editor.selectedEntryIds));
@@ -82,11 +84,20 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
           if (item.kind === "image") return { file: await uploadReference(draftKey, item.file) };
           return {
             file: await uploadPageReference(draftKey, item.page),
+            page: item.page,
             pageName: item.page.name.trim().slice(0, 200) || "Planche",
           };
         }),
       );
       const referencePages = uploaded.flatMap(({ file, pageName }) => pageName ? [{ file, name: pageName }] : []);
+      const narrative = includeMemory && thread.memory
+        ? await prepareNarrative(
+            story, thread.memory,
+            new Map(uploaded.flatMap(({ file, page }) => page ? [[page, file] as const] : [])),
+            (previous) => uploadPageReference(draftKey, previous),
+            text,
+          )
+        : undefined;
       const sources = await Promise.all(
         selectedImages.map(async (layer) => ({
           layerId: layer.id,
@@ -99,6 +110,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
         requestId,
         text,
         context: JSON.stringify(context),
+        narrative,
         attachments: uploaded.map(({ file }) => file),
         referencePages: referencePages.length ? referencePages : undefined,
         sources,
@@ -150,6 +162,8 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
       {connected && (
         <Composer
           editor={editor}
+          story={story}
+          memory={thread.memory}
           empty={thread.turns.length === 0}
           referencesOpen={showReferences}
           busy={busy}

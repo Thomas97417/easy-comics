@@ -8,7 +8,7 @@ import { JSDOM } from "jsdom";
 import { createElement, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { mainConversation } from "@/lib/comic/agent/notifications";
-import { newPage } from "@/lib/comic/model";
+import { newPage, newText } from "@/lib/comic/model";
 import { notificationLink } from "@/lib/comic/notifications";
 import { AgentNotifications } from "./agent-notifications";
 import { useAgentConversations } from "./use-agent-conversations";
@@ -17,6 +17,8 @@ function mockConversations(draftKey) {
   const listeners = new Set();
   const turns = new Map();
   const read = [];
+  const memories = [];
+  let memory = [];
   let summaries = [{ title: "Conversation 1", working: false }];
   function update(conversationKey, update) {
     summaries = summaries.map((summary) => summary.conversationKey === conversationKey ? { ...summary, ...update } : summary);
@@ -38,7 +40,7 @@ function mockConversations(draftKey) {
               ...completion, draftKey, conversationKey, title,
             }] : []),
           };
-          case "agent/studio:get": return { settings: defaultOptions, cards: [], active: turn?.status === "planning" ? turn._id : undefined };
+          case "agent/studio:get": return { settings: defaultOptions, cards: [], memory, active: turn?.status === "planning" ? turn._id : undefined };
           case "agent/studio:messages": return { page: turn ? [turn] : [], isDone: true, continueCursor: "" };
         }
       },
@@ -47,12 +49,16 @@ function mockConversations(draftKey) {
         return () => listeners.delete(listener);
       },
     }),
-    mutation: async (mutation, { conversationKey, requestId, text, completionId }) => {
+    mutation: async (mutation, { conversationKey, requestId, text, completionId, narrative, summary }) => {
       switch (getFunctionName(mutation)) {
+        case "agent/memory:correct":
+          memory = [{ ...memory[0], summary, corrected: true }];
+          break;
         case "agent/studio:createConversation":
           summaries = [...summaries, { conversationKey, title: "Conversation 2", working: false }];
           break;
         case "agent/turns:send":
+          memories.push(narrative);
           turns.set(conversationKey, {
             _id: requestId, requestId, text, status: "planning", settings: defaultOptions,
             attachments: [], outputs: [], spent: 0, costKnown: true,
@@ -72,10 +78,12 @@ function mockConversations(draftKey) {
   };
   return {
     client,
+    memories,
     read,
     keys: () => summaries.map(({ conversationKey }) => conversationKey),
     finish(conversationKey, message) {
       const turn = turns.get(conversationKey);
+      if (!memory.length && memories.at(-1)?.length) memory = [{ ...memories.at(-1)[0], summary: "Au port" }];
       turns.set(conversationKey, { ...turn, status: "answered", plan: JSON.stringify({ message, commands: [] }) });
       update(conversationKey, { working: false, completion: { id: turn._id, status: "answered", unread: true } });
       publish();
@@ -94,6 +102,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
   // React DOM is imported before JSDOM and uses its change-event fallback.
   dom.window.HTMLElement.prototype.attachEvent = () => {};
   dom.window.HTMLElement.prototype.detachEvent = () => {};
+  dom.window.PointerEvent ??= dom.window.MouseEvent;
   const globals = {
     window: dom.window, document: dom.window.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement,
     Node: dom.window.Node, getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
@@ -106,6 +115,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
   const draftKey = crypto.randomUUID();
   const agent = mockConversations(draftKey);
   const page = newPage("Page 1");
+  page.layers.push({ ...newText(page, "bubble"), text: "Direction le port !" });
   const editor = {
     ready: true, draftKey, selectedEntries: [], selectedEntryIds: new Set(), selectedLayers: [],
     isPageProtected: () => false,
@@ -169,13 +179,20 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
 
     fireEvent.click(ui.getByRole("button", { name: "Agents IA" }));
     await ui.findByRole("textbox", { name: "Message à l’agent" });
+    const memory = () => ui.getByRole("button", { name: /Mémoire narrative/ });
+    fireEvent.click(memory());
+    await ui.findByText("Direction le port !");
+    fireEvent.click(ui.getByRole("checkbox", { name: "Inclure dans cette demande" }));
+    fireEvent.click(memory());
     await send("Préparer le décor");
+    expect(agent.memories).toEqual([undefined]);
     typeMessage("Brouillon du décor");
     expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(true);
 
     await act(async () => fireEvent.click(ui.getByRole("button", { name: "Nouvelle conversation" })));
     expect(field().value).toBe("");
     await send("Écrire le dialogue");
+    await waitFor(() => expect(agent.memories[1]).toMatchObject([{ pageId: page.id, excerpt: "Direction le port !" }]));
     expect(within(ui.getByRole("article", { name: "Votre message" })).getByText("Écrire le dialogue")).toBeTruthy();
 
     const [main, second] = agent.keys();
@@ -191,6 +208,18 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     const unreadConversation = ui.getByRole("button", { name: /Préparer le décor.*Nouveau résultat/ });
     fireEvent.click(unreadConversation);
     await waitFor(() => expect(field().value).toBe("Brouillon du décor"));
+    fireEvent.click(memory());
+    fireEvent.click(await ui.findByRole("button", { name: "Corriger le résumé · Page 1" }));
+    const correction = await ui.findByRole("textbox", { name: "Résumé de la page" });
+    expect(correction.value).toBe("Au port");
+    fireEvent.focusIn(correction);
+    fireEvent.change(correction, { target: { value: "En route vers le port" } });
+    fireEvent.keyUp(correction, { key: "End" });
+    fireEvent.click(ui.getByRole("button", { name: "Enregistrer le résumé" }));
+    await ui.findByText("En route vers le port");
+    expect(field().value).toBe("Brouillon du décor");
+    expect(agent.memories).toHaveLength(2);
+    fireEvent.click(memory());
     expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
     expect(agent.read).toEqual([main]);
 
@@ -206,12 +235,14 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le dialogue est prêt.")).toBeTruthy();
 
     await send("Réviser le dialogue");
+    await waitFor(() => expect(agent.memories).toHaveLength(3));
     act(() => agent.finish(second, "Le dialogue est révisé."));
     expect(agent.read).toEqual([main, second, second]);
     expect(notifications).toHaveBeenCalledTimes(2);
     expect(ui.getByRole("button", { name: "Agents IA" })).toBeTruthy();
 
     await send("Préparer la chute");
+    await waitFor(() => expect(agent.memories).toHaveLength(4));
     await act(async () => router.navigate({ to: "/decouvrir" }));
     expect(ui.getByRole("heading", { name: "Découvrir" })).toBeTruthy();
     act(() => agent.finish(second, "La chute est prête."));

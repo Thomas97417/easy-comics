@@ -10,7 +10,9 @@ import { contextSchema, isImageCommand, planSchema } from "../../agent/commands"
 import { optionsSchema } from "../../agent/models";
 import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
 import { initialOptions } from "./credentials";
+import { memoryFor } from "./memory";
 import { card, conversationArgs, settings } from "./tables";
+import { retryInCompatibilityMode } from "./turns";
 
 export const recentCompletions = query({
   args: {},
@@ -113,13 +115,15 @@ export const get = query({
   args: conversationArgs,
   handler: async (ctx, { draftKey, conversationKey }) => {
     const scope = await identity(ctx, draftKey);
-    const [thread, cards] = await Promise.all([
+    const [thread, cards, memory] = await Promise.all([
       findThread(ctx, { ...scope, conversationKey }),
       cardsFor(ctx, scope),
+      memoryFor(ctx, scope),
     ]);
     return {
       settings: optionsSchema.parse(thread?.settings ?? await initialOptions(ctx, scope.ownerId)),
       cards,
+      memory: memory?.pages ?? [],
       active: thread?.active,
     };
   },
@@ -174,6 +178,7 @@ export const messages = query({
           spent,
           costKnown,
           imagePrice,
+          compatibleRetry: retryInCompatibilityMode(turn) ? { pages: turn.narrative?.length ?? 0 } : undefined,
           scope: { active, selection },
         };
       }),

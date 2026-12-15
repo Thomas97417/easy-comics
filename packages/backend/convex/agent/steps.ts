@@ -6,6 +6,8 @@ import { providerForModel } from "../../agent/models";
 import { validatePlan } from "../../agent/validate";
 import { findThread, historyFor } from "./access";
 import { missingConnection, sealedProviderKey } from "./credentials";
+import { rememberNarrative } from "./memory";
+import { narrativeNote } from "./tables";
 import { schedule } from "./turns";
 
 const ticket = { id: v.id("agentTurns"), step: v.number() };
@@ -43,9 +45,10 @@ function imageTotals(turn: Doc<"agentTurns">, cost?: number) {
   return { spent: turn.spent + (cost ?? 0), costKnown: turn.costKnown && cost !== undefined };
 }
 
-async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string, imageCost?: number) {
+async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string, imageCost?: number, openRouterBadRequest?: boolean) {
   await ctx.db.patch(turn._id, {
     status: "failed", running: false, partial: undefined, error,
+    ...(turn.status === "planning" && openRouterBadRequest && { openRouterCompatibility: true }),
     ...(turn.status === "drawing" && turn.running && imageTotals(turn, imageCost)),
   });
   await reportCompletion(ctx, turn, "failed");
@@ -98,10 +101,10 @@ export const progress = internalMutation({
 });
 
 export const fail = internalMutation({
-  args: { ...ticket, error: v.string(), imageCost: v.optional(v.number()) },
-  handler: async (ctx, { id, step, error, imageCost }) => {
+  args: { ...ticket, error: v.string(), imageCost: v.optional(v.number()), openRouterBadRequest: v.optional(v.boolean()) },
+  handler: async (ctx, { id, step, error, imageCost, openRouterBadRequest }) => {
     const turn = await ctx.db.get(id);
-    if (current(turn, step)) await failTurn(ctx, turn, error, imageCost);
+    if (current(turn, step)) await failTurn(ctx, turn, error, imageCost, openRouterBadRequest);
   },
 });
 
@@ -111,15 +114,17 @@ export const complete = internalMutation({
     cost: v.optional(v.number()),
     imagePrice: v.optional(v.number()),
     plan: v.optional(v.string()),
+    notes: v.optional(v.array(narrativeNote)),
     storage: v.optional(v.id("_storage")),
   },
-  handler: async (ctx, { id, step, cost, imagePrice, plan, storage }): Promise<boolean> => {
+  handler: async (ctx, { id, step, cost, imagePrice, plan, notes, storage }): Promise<boolean> => {
     const turn = await ctx.db.get(id);
     if (!current(turn, step) || !turn.running) return false;
     if (turn.status === "planning" && plan && !storage) {
       const parsed = planSchema.parse(JSON.parse(plan));
       const { drawings } = validatePlan(parsed, contextSchema.parse(JSON.parse(turn.context)));
       const status = drawings.length ? "approval" : parsed.commands.length ? "ready" : "answered";
+      if (notes?.length) await rememberNarrative(ctx, turn, notes);
       await ctx.db.patch(id, { running: false, partial: undefined, plan, status, imagePrice });
       await reportCompletion(ctx, turn, status);
       return true;

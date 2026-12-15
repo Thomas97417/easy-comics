@@ -6,7 +6,8 @@ export const maxAgentAttachments = 4;
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const size = z.number().int().min(200).max(4000);
-const dimension = z.number().positive().max(8000);
+// Gemini tool declarations accept minimum, but not draft-7 exclusiveMinimum.
+const dimension = z.number().min(0).max(8000).refine((value) => value > 0);
 const coordinate = z.number().min(-8000).max(8000);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const name = z.string().trim().min(1).max(100);

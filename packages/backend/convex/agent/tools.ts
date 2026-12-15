@@ -14,7 +14,7 @@ const percent = z.number().min(0).max(100);
 function previewTool(pages: Reference[]) {
   return toolDefinition({
     name: "getPagePreview",
-    description: "Agrandit une zone d’une page de référence jointe. Numéro à partir de 1, rectangle en pourcentages depuis le coin supérieur gauche.",
+    description: "Agrandit une zone d'une planche fournie. Utilise le numéro getPagePreview ou l'ordre des planches à partir de 1. Rectangle en pourcentages depuis le coin supérieur gauche.",
     inputSchema: z.strictObject({
       page: z.number().int().min(1).max(pages.length),
       x: percent, y: percent, width: percent.min(1), height: percent.min(1),
@@ -41,9 +41,9 @@ function previewTool(pages: Reference[]) {
 
 export function studioTools(
   context: AgentContext,
-  turn: Pick<Doc<"agentTurns">, "sources" | "settings">,
+  turn: Pick<Doc<"agentTurns">, "sources" | "settings" | "narrative">,
   references: Reference[],
-  schema: ReturnType<typeof providerSchema>,
+  schema?: ReturnType<typeof providerSchema>,
 ) {
   const { active, layers, selection } = context;
   const pages = references.filter((r) => r.page);
@@ -52,12 +52,16 @@ export function studioTools(
   return [
     toolDefinition({
       name: "inspectPage",
-      description: "Lit les dimensions d’une planche. Sur la planche active, lit aussi les calques avec leur texte, par lots de 12 (offset initial 0).",
+      description: "Lit les dimensions et la mémoire narrative d'une planche. Sur la planche active, lit aussi les calques avec leur texte, par lots de 12 (offset initial 0).",
       inputSchema: z.strictObject({ pageId: id, offset }),
     }).server(({ pageId, offset }) => {
       const page = context.pages.find((p) => p.id === pageId);
       if (!page) return { error: "Planche inconnue." };
-      if (pageId !== active) return { page, details: "Ouvrir cette planche pour accéder à ses calques." };
+      if (pageId !== active) {
+        const entry = turn.narrative?.find((p) => p.pageId === pageId);
+        return entry ? { page, summary: entry.summary, excerpt: entry.excerpt, readOnly: true }
+          : { page, details: "Ouvrir cette planche pour accéder à ses calques." };
+      }
       return { page, count: layers.length, layers: layers.slice(offset, offset + 12) };
     }),
     toolDefinition({
@@ -83,11 +87,14 @@ export function studioTools(
     layoutTool(context),
     toolDefinition({
       name: "proposeChanges",
-      description: "Vérifie à blanc un plan complexe avant la réponse finale. Ne modifie rien et ne lance aucune image. Corrige les erreurs puis fournis le plan complet.",
-      inputSchema: schema,
+      description: "Vérifie à blanc un plan complexe avant la réponse finale. Ne modifie rien et ne lance aucune image. Corrige les erreurs puis fournis le plan complet." +
+        (schema ? "" : " Passe dans plan une chaîne JSON contenant message et commands, sans memory."),
+      // Avoid compiling the full command union as a Gemini function declaration on OpenRouter.
+      inputSchema: schema ?? z.strictObject({ plan: z.string() }),
     }).server((candidate) => {
       try {
-        const { plan, drawings } = checkPlan(candidate, context, turn);
+        const content = !schema && "plan" in candidate ? JSON.parse(candidate.plan) : candidate;
+        const { plan, drawings } = checkPlan(content, context, turn);
         return { valid: true, commands: plan.commands.length, images: drawings.length };
       } catch (error) {
         return { valid: false, error: error instanceof ProviderError ? error.message : "Plan invalide." };

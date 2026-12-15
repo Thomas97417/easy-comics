@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import sharp from "sharp";
 import { internal } from "../convex/_generated/api";
 import { planRequest } from "../convex/agent/planner";
-import { agent, draftKey, restoreMocks, routerChunk, routerStream, sendArgs, setup } from "./fixtures";
+import { agent, draftKey, restoreMocks, routerChunk, routerPlanSchema, routerStream, sendArgs, setup } from "./fixtures";
 import { defaultOptions, maxPlanningCalls } from "./models";
 
 afterEach(restoreMocks);
@@ -46,7 +46,7 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
     if (requests.length === 2) return routerStream(toolCalls(
       ["validateLayout", { boxes: [{ id: "speech", bounds }] }],
       ["measureText", { text: "Bonjour", fontSize: 24, width: 240, height: 100 }],
-      ["proposeChanges", { ...plan, commands: [{ ...plan.commands[0], id: "other" }] }],
+      ["proposeChanges", { plan: JSON.stringify({ ...plan, commands: [{ ...plan.commands[0], id: "other" }] }) }],
     ), 0.02);
     return routerStream({ content: JSON.stringify(plan) }, 0.03);
   });
@@ -63,7 +63,12 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
   expect(first.messages[0].content).toContain("spécialiste du lettrage");
   expect(first.messages[1].content).not.toContain("Salut");
   expect(first.tools.map((t) => t.function.name)).not.toContain("getPagePreview");
-  const schema = JSON.stringify(first.response_format.json_schema.schema);
+  const schema = JSON.stringify(routerPlanSchema(first));
+  expect(first).toMatchObject({ stream: true, max_completion_tokens: 16000 });
+  for (const request of requests) expect(request.response_format).toBeUndefined();
+  expect(JSON.stringify(first.tools)).not.toMatch(/anyOf|oneOf|exclusiveMinimum/);
+  expect(first.tools.find((t) => t.function.name === "proposeChanges").function.parameters.properties)
+    .toEqual({ plan: { type: "string" } });
   expect(schema).toContain("anyOf");
   expect(schema).not.toContain("oneOf");
   expect(schema).not.toContain("generateImage");
@@ -84,6 +89,7 @@ test("le coût d’un plan refusé persiste et la reprise conserve le cumul", as
   const id = await alice.mutation(agent.turns.send, sendArgs);
   await queued.shift()();
   expect((await state()).turns[0]).toMatchObject({ status: "failed", spent: 0.019, costKnown: true, calls: 1 });
+  expect((await state()).turns[0].compatibleRetry).toBeUndefined();
   await alice.mutation(agent.turns.resume, { id });
   expect(await t.mutation(internal.agent.steps.progress, {
     id, step: 0, calls: 8, tokens: 100, partial: "Ancienne réponse", activity: [], spent: 123, costKnown: true,
@@ -112,6 +118,56 @@ test("le texte arrive progressivement sans commandes, et l’arrêt interdit l�
   response.mockImplementation(async () => routerStream(toolCalls(["inspectLayer", { id: "speech" }])));
   await expect(planRequest(...args, async (update) => update.calls < 2)).rejects.toThrow();
   expect(response).toHaveBeenCalledTimes(2);
+});
+
+test("seule la réponse finale peut fournir un plan, même si le brouillon de l’outil est valide", async () => {
+  const { alice, queued, state } = await setup();
+  const answer = JSON.stringify({ message: "Vérifié", commands: [] });
+  const calls = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(routerStream({
+      ...toolCalls(["proposeChanges", { plan: JSON.stringify(plan) }]), content: JSON.stringify(plan),
+    }))
+    .mockResolvedValueOnce(routerStream({ content: "```json\n" + answer + "\n```" }));
+  await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify(context) });
+  await queued.shift()();
+  const [input, init] = calls.mock.calls[1];
+  const { messages } = await new Request(input, init).json();
+  expect(JSON.parse(messages.at(-1).content)).toEqual({ valid: true, commands: 1, images: 0 });
+  expect((await state()).turns[0]).toMatchObject({ status: "answered", plan: answer, calls: 2 });
+});
+
+test("un JSON mal formé ou signalé comme tronqué ne devient jamais un plan", async () => {
+  const args = ["test", { settings: defaultOptions, _id: "test", spent: 0, costKnown: true, sources: [] },
+    "{}", context, [], async () => true];
+  const calls = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(routerStream({ content: '{"message":"incomplet"' }))
+    .mockResolvedValueOnce(new Response(routerChunk({ content: JSON.stringify(plan) }, "length") + "data: [DONE]\n\n",
+      { headers: { "content-type": "text/event-stream" } }));
+  await expect(planRequest(...args)).rejects.toThrow("JSON");
+  await expect(planRequest(...args)).rejects.toThrow("incomplète");
+  expect(calls).toHaveBeenCalledTimes(2);
+});
+
+test("les refus 400 indiquent la cause reconnue sans exposer la réponse du fournisseur", async () => {
+  const turn = { settings: defaultOptions, _id: "test", spent: 0, costKnown: true, sources: [] };
+  const cases = [
+    ["Function calling is incompatible with response_format", "outils"],
+    ["Invalid response_format", "format de réponse"],
+    ["Bad image data", "image de référence"],
+    ["Maximum context length exceeded", "contexte"],
+    ["invalid_argument", "paramètre de requête invalide"],
+    ["invalid_prompt", "message de la conversation"],
+    ["Provider returned error", "sans préciser le paramètre"],
+  ];
+  const calls = spyOn(globalThis, "fetch");
+  for (const [message, cause] of cases) {
+    calls.mockResolvedValueOnce(Response.json({ error: { code: 400, message: message + " SECRET" } }, { status: 400 }));
+    const result = await planRequest("test", turn, "{}", context, [], async () => true).catch((error) => error);
+    expect(result.message).toContain(cause);
+    expect(result.message).toContain("400");
+    expect(result.message).not.toContain("SECRET");
+  }
+  expect(calls).toHaveBeenCalledTimes(cases.length);
 });
 
 test("un zoom ne lit que les pages jointes et le modèle reçoit une vraie image", async () => {
@@ -149,4 +205,36 @@ test("le scénariste ne peut pas déclencher une illustration même si le modèl
   await queued.shift()();
   expect((await state()).turns[0]).toMatchObject({ status: "failed", error: expect.stringContaining("Illustrateur") });
   expect(response).toHaveBeenCalledTimes(1);
+});
+
+test("le mode compatible respecte le rôle, comptabilise le coût et ne relance aucun appel", async () => {
+  const { alice, queued, state } = await setup();
+  await alice.mutation(agent.studio.configure, { draftKey, settings: { ...defaultOptions, role: "writer" } });
+  const calls = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json({
+      error: { code: 400, metadata: { provider_code: "INVALID_ARGUMENT", raw: "SECRET" } },
+    }, { status: 400 }))
+    .mockResolvedValueOnce(Response.json({
+      choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
+        message: "Image interdite", commands: [{ tool: "generateImage", pageId: "p1", id: "image", prompt: "Portrait", bounds }],
+      }) } }],
+      usage: { cost: 0.02, total_tokens: 120 },
+    }));
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  const [failed] = (await state()).turns;
+  expect(failed.error).toContain("paramètre de requête invalide");
+  expect(failed.error).not.toContain("SECRET");
+  expect(failed.compatibleRetry).toEqual({ pages: 0 });
+  expect(queued).toHaveLength(0);
+  await alice.mutation(agent.turns.resume, { id });
+  await queued.shift()();
+  const request = await new Request(...calls.mock.calls[1]).json();
+  expect(request.stream).toBeUndefined();
+  expect(JSON.stringify(routerPlanSchema(request))).not.toContain("generateImage");
+  expect((await state()).turns[0]).toMatchObject({
+    status: "failed", error: expect.stringContaining("Illustrateur"), calls: 2, spent: 0.02, tokens: 120,
+  });
+  expect(calls).toHaveBeenCalledTimes(2);
+  expect(queued).toHaveLength(0);
 });

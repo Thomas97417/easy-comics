@@ -49,6 +49,7 @@ export async function setup() {
     "./agent/worker.ts": () => import("../convex/agent/worker"),
     "./agent/oauth.ts": () => import("../convex/agent/oauth"),
     "./agent/studio.ts": () => import("../convex/agent/studio"),
+    "./agent/memory.ts": () => import("../convex/agent/memory"),
   });
   const queued = [];
   const timeouts = [];
@@ -84,6 +85,19 @@ export function routerStream(delta, cost = 0.01) {
   return new Response(part + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
 }
 
+export function routerPlanSchema(request) {
+  if (request.stream) {
+    expect(request.response_format).toBeUndefined();
+    expect(request.tools.length).toBeGreaterThan(0);
+  } else {
+    expect(request.response_format).toEqual({ type: "json_object" });
+    expect(request.tools).toBeUndefined();
+  }
+  const system = request.messages[0].content;
+  expect(system).toContain("objet JSON");
+  return JSON.parse(system.trim().split("\n").at(-1));
+}
+
 export function provider(plan = sample, failAt) {
   const calls = [];
   spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -96,11 +110,13 @@ export function provider(plan = sample, failAt) {
     }
     const body = await request.clone().json();
     if (url.endsWith("/chat/completions")) {
-      expect(body.response_format.type).toBe("json_schema");
-      expect(body.response_format.json_schema.strict).toBe(true);
-      expect(body.stream).toBe(true);
+      expect(routerPlanSchema(body).required).toContain("commands");
       expect(body.messages[0].content).toContain("updateLayer");
       expect(request.headers.get("authorization")).toBe("Bearer test-only");
+      if (!body.stream) return Response.json({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(plan) } }],
+        usage: { cost: 0.01, total_tokens: 150 },
+      });
       return routerStream({ content: JSON.stringify(plan) });
     }
     if (!url.endsWith("/images")) throw new Error("Appel inattendu");

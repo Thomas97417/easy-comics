@@ -5,11 +5,13 @@ import { internalAction, type ActionCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { contextSchema } from "../../agent/commands";
 import { providerForModel, type AgentProvider } from "../../agent/models";
+import { mentionedPages } from "../../agent/narrative";
 import { validatePlan } from "../../agent/validate";
 import * as direct from "./direct";
 import { checkPlan, imageBlob, planningInput, ProviderError, type Reference } from "./generation";
 import * as openrouter from "./openrouter";
 import { planRequest } from "./planner";
+import { separateMemory } from "./planSchema";
 import { unseal } from "./vault";
 
 async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: string) {
@@ -25,6 +27,24 @@ async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: stri
   for (const fileId of turn.attachments) {
     const page = pageNames.get(fileId);
     inputs.push({ fileId, page: !!page, label: page ? `Page de référence · ${page}` : "Pièce jointe" });
+  }
+  // New drawings use the latest illustrated page and at most one explicit callback.
+  // Manual page references and edits retain their original inputs.
+  const story = turn.narrative?.filter((p) => p.preview) ?? [];
+  let pages = story;
+  if (turn.plan) {
+    const mentioned = mentionedPages(turn.text);
+    pages = editId || pageNames.size ? [] : story
+      .filter(({ page }, i) => i === story.length - 1 || mentioned.has(page))
+      .slice(-2);
+  }
+  for (const { page, preview } of pages) {
+    if (!preview || inputs.some(({ fileId }) => fileId === preview)) continue;
+    inputs.push({ fileId: preview, page: true, label: `Mémoire narrative · page ${page}` });
+  }
+  let number = 0;
+  for (const input of inputs) {
+    if (input.page && !turn.plan && !turn.openRouterCompatibility && story.length) input.label += ` · getPagePreview ${++number}`;
   }
   return Promise.all(
     inputs.map(async ({ fileId, label, page }): Promise<Reference> => {
@@ -60,15 +80,16 @@ export const run = internalAction({
       if (!turn.plan) {
         const { context, text } = planningInput(turn, history);
         const inputs = await references(ctx, turn);
-        const content = await planRequest(key, turn, text, context, inputs, (progress) =>
+        const response = await planRequest(key, turn, text, context, inputs, (progress) =>
           ctx.runMutation(steps.progress, { ...ticket, ...progress }),
         );
+        const { content, notes } = separateMemory(response);
         const { plan, drawings } = checkPlan(content, context, turn);
         const imageModel = turn.settings.imageModel;
         const imagePrice = drawings.length && providerForModel(imageModel) === "openrouter"
           ? await openrouter.pricePerImage(imageModel)
           : undefined;
-        await ctx.runMutation(steps.complete, { ...ticket, plan: JSON.stringify(plan), imagePrice });
+        await ctx.runMutation(steps.complete, { ...ticket, plan: JSON.stringify(plan), notes, imagePrice });
         return;
       }
       const { drawings } = validatePlan(JSON.parse(turn.plan), contextSchema.parse(JSON.parse(turn.context)));
@@ -83,6 +104,7 @@ export const run = internalAction({
     } catch (error) {
       await ctx.runMutation(steps.fail, {
         ...ticket,
+        openRouterBadRequest: provider === "openrouter" && error instanceof ProviderError && error.status === 400,
         imageCost: imageCost ?? (error instanceof ProviderError ? error.cost : undefined),
         error:
           error instanceof ProviderError
