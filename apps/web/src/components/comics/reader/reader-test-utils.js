@@ -1,0 +1,62 @@
+import { afterEach, beforeEach } from "bun:test";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } from "@tanstack/react-router";
+import { cleanup, fireEvent, render, within } from "@testing-library/react/pure";
+import { ConvexProviderWithAuth } from "convex/react";
+import { JSDOM } from "jsdom";
+import { createElement, StrictMode } from "react";
+import { ComicReader } from "./comic-reader";
+
+export function setupReaderTests() {
+  let dom;
+  let previous;
+
+  beforeEach(() => {
+    dom = new JSDOM("<!doctype html><body><textarea></textarea><footer></footer></body>", {
+      url: "https://trame.test/publications/test", pretendToBeVisual: true,
+    });
+    const globals = {
+      window: dom.window, document: dom.window.document, Node: dom.window.Node,
+      Element: dom.window.Element, HTMLElement: dom.window.HTMLElement,
+      getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+      requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+      cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+      ResizeObserver: class { observe() {} disconnect() {} },
+    };
+    previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
+    Object.assign(globalThis, globals);
+  });
+
+  afterEach(() => {
+    cleanup();
+    dom.window.close();
+    Object.assign(globalThis, previous);
+  });
+}
+
+export function renderWithRouter(children, client = {}) {
+  const root = createRootRoute();
+  const routes = ["/", "/decouvrir", "/publications/$publicationId", "/series/$seriesId"];
+  const router = createRouter({
+    routeTree: root.addChildren(routes.map((path) => createRoute({ path, getParentRoute: () => root }))),
+    history: createMemoryHistory({ initialEntries: ["/publications/test"] }),
+  });
+  const useAuth = client.useAuth ?? (() => ({ isAuthenticated: false, isLoading: false }));
+  return render(createElement(StrictMode, null, createElement(RouterContextProvider, { router },
+    createElement(ConvexProviderWithAuth, { client, useAuth }, children))));
+}
+
+export function renderReader(pages, seriesId = "album", publicationId = "test", client) {
+  const publication = {
+    _id: publicationId, title: "L’envol", series: { _id: seriesId, title: "Ciel", chapter: 1 },
+    pages, pageCount: pages.length, previousChapter: null, nextChapter: null, commentCount: 0,
+  };
+  const ui = renderWithRouter(createElement(ComicReader, { publication }), client);
+  const viewport = () => ui.getByRole("region", { name: "Planches" });
+  ui.getByRole("region", { name: "Lecteur de bande dessinée" }).getBoundingClientRect = () => ({ bottom: 800 });
+  return {
+    ...ui, get view() { return viewport(); },
+    images: () => within(viewport()).queryAllByRole("img").map((image) => image.getAttribute("src")),
+    click: (name) => fireEvent.click(ui.getByRole("button", { name })),
+    key: (key, options) => fireEvent.keyDown(document.body, { key, ...options }),
+  };
+}

@@ -74,13 +74,17 @@ const sections = [
   },
   {
     id: "navigateur",
-    title: "Cookies et statistiques",
+    title: "Lecture, cookies et statistiques",
     content: (
       <>
         <p>
-          Des cookies maintiennent votre session ouverte. Votre navigateur conserve le thème et le mode de lecture
-          choisis, votre progression dans chaque série et, dès la première lecture, un identifiant aléatoire.
-          Vous pouvez les effacer avec les données du site.
+          Quand vous êtes connecté, Trame enregistre dans votre compte votre mode de lecture et votre
+          dernière position dans chaque série ou chapitre indépendant. Vous pouvez ainsi reprendre
+          sur un autre appareil. Sans connexion à un compte, ces données restent dans votre navigateur.
+        </p>
+        <p>
+          Des cookies maintiennent votre session ouverte. Votre navigateur conserve le thème choisi et,
+          dès la première lecture, un identifiant aléatoire. Vous pouvez les effacer avec les données du site.
         </p>
         <p>
           Le navigateur utilise cet identifiant pour calculer une clé différente par chapitre.
@@ -127,7 +131,8 @@ const sections = [
         <p>
           Dans les <Link to="/settings">paramètres du compte</Link>, vous pouvez modifier votre profil
           ou supprimer votre compte. Sa fermeture déclenche la suppression de vos clés d’API,
-          de vos conversations avec l’assistant et de vos notifications. Vos projets, chapitres publiés
+          de vos conversations avec l’assistant, de vos notifications, de votre progression et de votre
+          mode de lecture. Vos projets, chapitres publiés
           et commentaires ne sont pas automatiquement supprimés.
         </p>
         <p>

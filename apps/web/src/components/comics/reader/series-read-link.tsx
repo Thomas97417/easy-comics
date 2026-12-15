@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { parseProgress, readReaderValue, seriesProgressKey } from "@/lib/comic/reading-progress";
 import { cn } from "@/lib/utils";
 import type { PublicationCardData, SeriesCardData } from "../comic-cards";
+import { useReadingAccount } from "./use-reader-storage";
 
 function subscribe(refresh: () => void) {
   window.addEventListener("storage", refresh);
@@ -24,14 +25,15 @@ type Props = {
 };
 
 export function SeriesReadLink({ series, chapters, hasMore }: Props) {
+  const account = useReadingAccount(series._id);
   const key = seriesProgressKey(series._id);
-  const raw = useSyncExternalStore(subscribe, () => readReaderValue(key), () => null);
-  const saved = parseProgress(raw);
+  const raw = useSyncExternalStore(subscribe, () => account === null ? readReaderValue(key) : null, () => null);
+  const saved = account === null ? parseProgress(raw) : account?.progress;
   const listed = chapters.find((chapter) => chapter._id === saved?.publicationId);
   // Une série longue peut avoir un marque-page au-delà des chapitres déjà chargés.
   const missing = saved && !listed && hasMore ? saved.publicationId : undefined;
   const other = useQuery(api.comicPublications.get, missing ? { publicationId: missing } : "skip");
-  if (missing && other === undefined) return null;
+  if (account === undefined || (missing && other === undefined)) return null;
   const resume = listed ?? (other?.series?._id === series._id ? other : null);
   const chapter = resume ?? chapters[0];
   if (!chapter) return null;
