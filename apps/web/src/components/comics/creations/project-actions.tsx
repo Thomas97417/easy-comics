@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
-import { ArrowRight, Globe, LockKeyhole, PencilLine } from "lucide-react";
+import { Globe, LockKeyhole, PencilLine } from "lucide-react";
 import { useRef, useState } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -12,36 +12,21 @@ import { cn } from "@/lib/utils";
 import { ComicDialogContent } from "../comic-dialog";
 import { ChapterDialogActions, ChapterDialogLayout, chapterDialogSubmit, chapterDialogWidth } from "./chapter-dialog-layout";
 
-const actionStyle = "pointer-events-auto rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
-const darkAction = "border-white/25 bg-neutral-900 text-white hover:border-white/55 hover:bg-neutral-800";
-const visibilityAction = cn(actionStyle, "group/visibility min-w-9 shrink justify-start gap-0 px-0 motion-reduce:transition-none");
+const actionStyle = "h-9 w-22 gap-1.5 rounded-md px-1 font-semibold transition-colors motion-reduce:transition-none";
+const outlineAction = cn(buttonVariants({ variant: "outline" }), actionStyle);
 
-function VisibilityBadge({ published = false }: { published?: boolean }) {
+function VisibilityBadge({ published = false, action }: { published?: boolean; action: string }) {
   const Icon = published ? Globe : LockKeyhole;
-  const [current, next] = published ? ["Publié", "Privé"] : ["Privé", "Publié"];
-
   return (
-    <span aria-hidden="true" className="flex min-w-0 items-center">
-      <span className="mx-px grid w-8 shrink-0 place-items-center"><Icon className="size-4.5" /></span>
-      <span className={cn(
-        "grid min-w-0 grid-cols-[0fr] opacity-0",
-        "group-hover/visibility:grid-cols-[1fr] group-hover/visibility:opacity-100",
-        "group-focus-visible/visibility:grid-cols-[1fr] group-focus-visible/visibility:opacity-100",
-        "motion-safe:transition-[grid-template-columns,opacity] motion-safe:duration-250",
-      )}>
-        <span className="min-w-0 overflow-hidden">
-          <span className="flex w-max items-center gap-1.5 pr-2.5 text-[11px] leading-none font-semibold tracking-wide uppercase">
-            <span>{current}</span>
-            <ArrowRight className={cn(
-              "size-3.5",
-              "motion-safe:-translate-x-1 motion-safe:transition-transform motion-safe:duration-300",
-              "motion-safe:group-hover/visibility:translate-x-0 motion-safe:group-focus-visible/visibility:translate-x-0",
-            )} />
-            <span className="font-extrabold">{next}</span>
-          </span>
-        </span>
+    <>
+      <span className="inline-flex items-center gap-1.5 group-hover/button:hidden group-focus-visible/button:hidden">
+        <Icon aria-hidden="true" className="size-3.5" />
+        {published ? "Publié" : "Privé"}
       </span>
-    </span>
+      <span className="hidden group-hover/button:inline group-focus-visible/button:inline">
+        {action}
+      </span>
+    </>
   );
 }
 
@@ -67,10 +52,10 @@ function MakeProjectPrivate({ project }: { project: SavedProject }) {
   return (
     <AlertDialog open={open} onOpenChange={(next) => { if (!pending) setOpen(next); }}>
       <AlertDialogTrigger
-        render={<Button type="button" variant="secondary" size="lg" className={cn(visibilityAction, "border-brand bg-brand text-brand-foreground hover:bg-[#ff603c]")} />}
+        render={<Button type="button" variant="ghost" className={cn(actionStyle, "bg-accent text-accent-foreground hover:bg-accent/70 dark:hover:bg-accent/70")} />}
         aria-label={`Publié. Rendre « ${project.title} » privé`}
       >
-        <VisibilityBadge published />
+        <VisibilityBadge published action="Rendre privé" />
       </AlertDialogTrigger>
       <ComicDialogContent title="Rendre ce chapitre privé ?" className={chapterDialogWidth} busy={pending} initialFocus={cancelRef}>
         <ChapterDialogLayout project={project} busy={pending}>
@@ -91,27 +76,28 @@ function MakeProjectPrivate({ project }: { project: SavedProject }) {
   );
 }
 
-export function ProjectActions({ project }: { project: SavedProject }) {
+export function ProjectActions({ project, list }: { project: SavedProject; list: boolean }) {
   const { _id, title, publicationId, publicationIsPrivate } = project;
   const published = publicationId && !publicationIsPrivate;
-  const publicationAction = publicationId ? "Remettre en ligne" : "Publier";
-  const darkButton = cn(buttonVariants({ variant: "secondary", size: "icon-lg" }), actionStyle, darkAction);
+  const publicationAction = publicationId ? "Republier" : "Publier";
 
   return (
-    <div className="pointer-events-none absolute inset-x-3.5 top-3.5 z-30 flex justify-between gap-2">
+    <div className={cn("@container/actions relative z-20 mt-auto flex gap-2 pt-2.5", !list && "justify-center")}>
       {published ? <MakeProjectPrivate project={project} /> : (
         <Link
           to="/mes-creations" search={{ publier: _id }}
           aria-label={`Privé. ${publicationAction} « ${title} »`}
-          className={cn(buttonVariants({ variant: "secondary", size: "lg" }), visibilityAction, darkAction)}
+          className={outlineAction}
         >
-          <VisibilityBadge />
+          <VisibilityBadge action={publicationAction} />
         </Link>
       )}
       <Link
-        to="/atelier" search={{ projet: _id }} aria-label={`Modifier « ${title} »`} title="Modifier le projet" className={darkButton}
+        to="/atelier" search={{ projet: _id }} aria-label={`Modifier « ${title} »`} title="Modifier le projet"
+        className={cn(outlineAction, "@max-[11.5rem]/actions:w-9")}
       >
-        <PencilLine className="size-4.5" aria-hidden="true" />
+        <PencilLine className="size-3.5" aria-hidden="true" />
+        <span className="@max-[11.5rem]/actions:hidden">Modifier</span>
       </Link>
     </div>
   );

@@ -1,10 +1,13 @@
 import { BookOpen, Layers3 } from "lucide-react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { ChapterNumberLink, ChapterSeriesLink } from "./chapter-links";
 import type { PublicationCardData } from "./comic-cards";
 
 export const publicationPortraitFrame = "aspect-[5/7] overflow-hidden rounded-xl border border-foreground/10 bg-muted";
 export const seriesPortraitFrame = cn(publicationPortraitFrame, "max-sm:aspect-[2/3]");
+export const portraitImage = "size-full min-h-0 min-w-0 object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.035]";
+export const portraitList = "grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6";
 
 export function PortraitCover({ cover, series = false }: { cover: string | null; series?: boolean }) {
   const Icon = series ? Layers3 : BookOpen;
@@ -13,12 +16,25 @@ export function PortraitCover({ cover, series = false }: { cover: string | null;
       {cover ? (
         <img
           src={cover} alt="" loading="lazy" decoding="async"
-          className={cn(
-            "size-full min-h-0 min-w-0 object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.035]",
-            series && "object-top",
-          )}
+          className={cn(portraitImage, series && "object-top")}
         />
       ) : <Icon className="size-8" aria-hidden="true" />}
+    </div>
+  );
+}
+
+export function PortraitCaption({ title, list, children }: { title: string; list: boolean; children: ReactNode }) {
+  return (
+    <div className={cn("@container min-w-0", !list && "mt-2.5")}>
+      <h3 className="line-clamp-2 text-[15px] leading-tight font-semibold tracking-tight text-balance wrap-anywhere group-hover:text-primary sm:text-lg">
+        {title}
+      </h3>
+      <p className={cn(
+        "mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground tabular-nums @min-[13rem]:gap-x-4 @min-[13rem]:text-[13px]",
+        !list && "justify-center",
+      )}>
+        {children}
+      </p>
     </div>
   );
 }

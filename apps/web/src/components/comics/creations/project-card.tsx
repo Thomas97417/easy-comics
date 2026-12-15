@@ -5,13 +5,14 @@ import type { SavedProject } from "@/lib/comic/cloud";
 import { comicPages, formatComicDate } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import type { CollectionLayout } from "../layout-toggle";
+import { PortraitCaption, portraitList } from "../publication-portrait";
 import { ProjectActions } from "./project-actions";
 import { ProjectCover } from "./project-cover";
 import { ProjectPreviewDialog } from "./project-preview-dialog";
 
-type Props = { project: SavedProject; layout: CollectionLayout | "single" };
+type Props = { project: SavedProject; layout: CollectionLayout };
 
-const cardReader = "absolute inset-0 z-10 cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white";
+const cardReader = "absolute inset-0 z-10 cursor-pointer rounded-xl focus-visible:outline-offset-4";
 
 function ProjectReadAction({ project }: { project: SavedProject }) {
   const { title, publicationId } = project;
@@ -31,49 +32,25 @@ function ProjectReadAction({ project }: { project: SavedProject }) {
 
 export function ProjectCard({ project, layout }: Props) {
   const { title, pageCount, updatedAt } = project;
-  const single = layout === "single";
   const list = layout === "list";
+  const pages = comicPages(pageCount);
   return (
-    <li className={cn(
-      "relative isolate flex min-w-0 flex-col justify-end overflow-hidden rounded-xl border bg-black text-white shadow-md shadow-black/25",
-      "hover:border-brand/65 focus-within:border-ring motion-safe:transition-colors",
-      layout === "grid" && "aspect-[3/4] min-h-80 max-h-136",
-      single && "min-h-[clamp(23rem,70cqw,30rem)]",
-      list && "min-h-60 @min-[36rem]/projects:min-h-50",
-    )}>
-      <ProjectCover project={project} fullBleed className={cn(
-        "absolute inset-0 size-full",
-        single && "@min-[36rem]/projects:[&>img]:object-[center_30%]",
-        list && "[&>img]:object-[center_45%]",
-      )} />
+    <li className={cn("group relative isolate min-w-0", list ? portraitList : "flex flex-col text-center")}>
       <ProjectReadAction project={project} />
-      <ProjectActions project={project} />
-      <div className={cn(
-        "pointer-events-none relative z-20 min-w-0 p-4",
-        "before:absolute before:inset-x-0 before:-top-20 before:bottom-0 before:-z-10",
-        "before:bg-[linear-gradient(to_bottom,transparent,rgb(0_0_0/0.32)_2.5rem,rgb(0_0_0/0.76)_5rem,rgb(0_0_0/0.96))]",
-        single && "p-5 @min-[30rem]/projects:p-7",
-        single && "@min-[42rem]/projects:before:mask-r-from-60%",
-      )}>
-        <div className={cn("min-w-0", single && "@min-[42rem]/projects:max-w-[58%]")}>
-          <h3 className={cn(
-            "line-clamp-2 text-[1.375rem] leading-tight font-extrabold tracking-tight wrap-anywhere",
-            single && "text-3xl @min-[30rem]/projects:text-4xl",
-            list && "text-xl",
-          )}>{title}</h3>
-          <div className={cn("mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-white/85", single && "mt-2 text-sm")}>
-            <span className="inline-flex items-center gap-1.5">
-              <Files aria-hidden="true" className="size-4 shrink-0" /> {comicPages(pageCount)}
-            </span>
-            <time className="inline-flex items-center gap-1.5" dateTime={new Date(updatedAt).toISOString()}>
-              <Clock3 className="size-4 shrink-0" aria-hidden="true" />
-              <span>
-                <span className={cn("sr-only", single && "@min-[30rem]/projects:not-sr-only")}>Modifié le </span>
-                {formatComicDate(updatedAt, !single)}
-              </span>
-            </time>
-          </div>
-        </div>
+      <ProjectCover project={project} portrait />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <PortraitCaption title={title} list={list}>
+          <span className="inline-flex items-center gap-1" title={pages}>
+            <Files aria-hidden="true" className="size-3.5" />
+            <span aria-hidden="true" className="@min-[13rem]:hidden">{pageCount}</span>
+            <span className="sr-only @min-[13rem]:not-sr-only">{pages}</span>
+          </span>
+          <time className="inline-flex items-center gap-1" dateTime={new Date(updatedAt).toISOString()}>
+            <Clock3 aria-hidden="true" className="size-3.5" />
+            <span><span className="sr-only">Modifié le </span>{formatComicDate(updatedAt, true)}</span>
+          </time>
+        </PortraitCaption>
+        <ProjectActions project={project} list={list} />
       </div>
     </li>
   );
