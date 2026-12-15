@@ -13,7 +13,7 @@ L’application inclut l’authentification Better Auth, la vérification d’em
 
 ## Installation et premier démarrage
 
-Exécuter les commandes à la racine du dépôt, sauf indication contraire.
+Exécuter les commandes à la racine du dépôt, sauf indication contraire. Pour la première installation, suivre les étapes ci-dessous dans l’ordre indiqué.
 
 ### 1. Installer les dépendances et initialiser Convex
 
