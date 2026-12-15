@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useAction } from "convex/react";
 import { ExternalLink, LoaderCircle } from "lucide-react";
-import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";

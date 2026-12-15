@@ -1,8 +1,8 @@
 import { useForm } from "@tanstack/react-form";
-import { toast } from "sonner";
 import z from "zod";
 import { AuthForm } from "@/components/auth/auth-card-content";
 import { AuthField } from "@/components/auth/auth-field";
+import { toast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
 import { SettingsSave } from "./settings-card";
 

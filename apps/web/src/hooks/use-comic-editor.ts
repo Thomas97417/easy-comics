@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { bubblePresets } from "@/lib/comic/bubbles/presets";
 import type { BubblePresetId } from "@/lib/comic/bubbles/presets";
 import { loadImage } from "@/lib/comic/images";

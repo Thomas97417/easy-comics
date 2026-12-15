@@ -2,8 +2,8 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useConvex, useConvexAuth } from "convex/react";
 import { CloudUpload, CopyPlus, LoaderCircle } from "lucide-react";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { ComicRequestError, saveComicDraft } from "@/lib/comic/cloud";
 import { cacheThumbnail } from "@/lib/comic/thumbnail";
@@ -36,17 +36,19 @@ export function StudioCloudSave({ editor, ownerId }: { editor: ComicEditor; owne
         });
         setConflictedDraft(undefined);
       }
-      toast.success(copy ? "Copie enregistrée dans Mes créations." : "Projet enregistré dans Mes créations.", {
-        action: saved.publicationId ? undefined : {
-          label: "Publier",
+      toast.add({
+        type: "success",
+        title: copy ? "Copie enregistrée" : "Projet enregistré",
+        description: "Disponible dans Mes créations.",
+        actionProps: saved.publicationId ? undefined : {
+          children: "Publier",
           onClick: () => void navigate({ to: "/mes-creations", search: { publier: saved._id } }),
         },
       });
     } catch (error) {
       if (!copy && error instanceof ComicRequestError && error.status === 409) setConflictedDraft(draftKey);
-      toast.error(error instanceof Error && !(error instanceof TypeError)
-        ? error.message
-        : "L’enregistrement a échoué. Vérifiez votre connexion, puis réessayez.");
+      if (error instanceof Error && !(error instanceof TypeError)) toast.error(error.message);
+      else toast.error("L’enregistrement a échoué", "Vérifiez votre connexion, puis réessayez.");
     } finally {
       pending.current = false;
       setSaving(false);

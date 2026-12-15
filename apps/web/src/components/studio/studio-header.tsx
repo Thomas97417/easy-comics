@@ -14,7 +14,6 @@ import {
   Pencil,
   Send,
 } from "lucide-react";
-import { toast } from "sonner";
 import { BrandLink } from "@/components/brand-link";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "@/components/ui/toast";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { ExportFormat } from "@/lib/comic/export";
 import { authClient } from "@/lib/auth-client";
@@ -57,9 +57,7 @@ export function StudioHeader({
       await exportComic(editor.comic, editor.page, format);
       toast.success("Export téléchargé");
     } catch {
-      toast.error(
-        "L’export a échoué. Vérifiez que les images de la planche s’affichent, puis réessayez.",
-      );
+      toast.error("L’export a échoué", "Vérifiez que les images de la planche s’affichent, puis réessayez.");
     } finally {
       setExporting(false);
     }
