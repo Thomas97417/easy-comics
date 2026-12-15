@@ -68,6 +68,8 @@ test("la publication crée un chapitre 1 ou ajoute à une série, et le fil mél
   const { page: series } = await t.query(api.comicSeries.list, { paginationOpts: { cursor: null, numItems: 10 } });
   expect(series.map(({ title, chapterCount }) => [title, chapterCount])).toEqual([["Les aventures", 2], ["Une autre histoire", 1]]);
   expect(series.map(({ viewCount }) => viewCount)).toEqual([0, 0]);
+  const ranked = await t.query(api.comicSeries.list, { sort: "chapitres", paginationOpts: { cursor: null, numItems: 10 } });
+  expect(ranked.page).toEqual(series);
 });
 
 test("la recherche suit les chapitres publics d’un créateur entre plusieurs séries", async () => {
@@ -177,6 +179,7 @@ test("mettre un chapitre en privé retire ses accès publics et conserve sa publ
   expect(await t.query(api.comicSeries.get, { seriesId })).toBeNull();
   expect((await t.query(api.comicSeries.listByCreator, { creatorId, paginationOpts })).page).toEqual([]);
   expect((await t.query(api.comicSeries.list, { paginationOpts })).page).toEqual([]);
+  expect((await t.query(api.comicSeries.list, { paginationOpts, sort: "vues" })).page).toEqual([]);
 
   jest.advanceTimersByTime(1);
   const third = await t.mutation(publish, { ...await chapterDraft(t, "La fin"), seriesId });
@@ -189,6 +192,8 @@ test("mettre un chapitre en privé retire ses accès publics et conserve sa publ
     nextChapter: { _id: third.publicationId }, likeCount: 1, commentCount: 1, viewCount: 1,
   });
   expect(await t.query(api.comicSeries.get, { seriesId })).toMatchObject({ chapterCount: 2, cover: original.cover, viewCount: 1 });
+  expect((await t.query(api.comicSeries.list, { paginationOpts, sort: "chapitres" })).page)
+    .toMatchObject([{ _id: seriesId, chapterCount: 2, viewCount: 1 }]);
   expect((await t.query(api.comicInteractions.listComments, { publicationId, paginationOpts })).page[0].body).toBe("Bien joué !");
   expect((await owner.query(api.comicCreations.countMine, {})).projects).toEqual({ all: 3, public: 2, private: 1 });
 });
@@ -264,6 +269,8 @@ test("les vues d’un chapitre sont dédupliquées sur 24 heures et s’ajoutent
   expect(await t.query(api.comicSeries.get, { seriesId })).toMatchObject({ viewCount: 4 });
   const { page } = await t.query(api.comicSeries.list, { paginationOpts: { cursor: null, numItems: 12 } });
   expect(page).toMatchObject([{ _id: seriesId, chapterCount: 2, viewCount: 4, likeCount: 0 }]);
+  const ranked = await t.query(api.comicSeries.list, { sort: "vues", paginationOpts: { cursor: null, numItems: 12 } });
+  expect(ranked.page).toEqual(page);
   const recent = await t.run((ctx) => ctx.db.query("recentChapterViews").collect());
   expect(recent).toMatchObject([view]);
 });

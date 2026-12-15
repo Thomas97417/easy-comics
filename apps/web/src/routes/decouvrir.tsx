@@ -5,7 +5,7 @@ import { ComicCollectionPage, comicHeadline } from "@/components/comics/comic-la
 import { CreatorRanking } from "@/components/comics/creators/creator-ranking";
 import { DiscoverCatalog } from "@/components/comics/discover/discover-catalog";
 import type { CollectionLayout } from "@/components/comics/layout-toggle";
-import { creatorRanking, recentChapters, recentSeries } from "@/lib/comic/route-lists";
+import { creatorRanking, featuredSeries, recentChapters, recentSeries } from "@/lib/comic/route-lists";
 import { isSeriesSort, type SeriesSort } from "@/lib/comic/series-sort";
 import { discoverMetadata } from "@/lib/seo/discover";
 import { publicHead } from "@/lib/seo/head";
@@ -21,13 +21,18 @@ export const Route = createFileRoute("/decouvrir")({
     return isSeriesSort(search.tri) && search.tri !== "recentes"
       ? { vue: "series", tri: search.tri } : { vue: "series" };
   },
-  loaderDeps: ({ search: { vue, periode } }) => ({ vue, periode }),
-  loader: ({ context, deps, preload }) => {
+  loaderDeps: ({ search: { vue, periode, tri } }) => ({ vue, periode, tri }),
+  loader: async ({ context, deps, preload }) => {
     if (context.unmatchedPath) return;
     if (deps.vue === "createurs") {
       return creatorRanking.loadPublic(context, { period: deps.periode === "global" ? "all" : "week" }, preload);
     }
-    return (deps.vue === "series" ? recentSeries : recentChapters).loadPublic(context, {}, preload);
+    if (deps.vue !== "series") return recentChapters.loadPublic(context, {}, preload);
+    if (!deps.tri) return recentSeries.loadPublic(context, {}, preload);
+    await Promise.all([
+      recentSeries.loadPublic(context, { sort: deps.tri }, preload),
+      featuredSeries.loadPublic(context, {}, preload),
+    ]);
   },
   head: ({ match }) => {
     const page = discoverMetadata(match.search);

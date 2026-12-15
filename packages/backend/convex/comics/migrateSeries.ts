@@ -1,6 +1,7 @@
 import { ConvexError } from "convex/values";
 import { internalMutation } from "../_generated/server";
 import { recordCreations } from "../comicCreations";
+import { syncSeriesCatalog } from "./seriesCatalog";
 import { createSeriesForFirstChapter } from "./shared";
 import { scheduleThumbnail } from "./thumbnails";
 import { getViewCounter } from "./views";
@@ -31,6 +32,7 @@ export const linkStandaloneChapters = internalMutation({
       });
       const views = await getViewCounter(ctx, _id);
       if (views) await ctx.db.insert("comicViewCounts", { targetId: seriesId, count: views.count });
+      await syncSeriesCatalog(ctx, seriesId);
       await ctx.db.patch(_id, { seriesId, chapter: 1 });
       if (!publication.searchThumbnail) await scheduleThumbnail(ctx, _id, cover ?? pages[0]);
     }

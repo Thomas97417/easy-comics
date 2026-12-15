@@ -65,6 +65,21 @@ export default defineSchema({
     .index("by_last_publication", ["lastPublishedAt"])
     .index("by_creator_and_last_publication", ["creatorId", "lastPublishedAt"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
+  seriesCatalog: defineTable({
+    seriesId: v.id("series"),
+    lastPublishedAt: v.number(),
+    seriesCreatedAt: v.number(),
+    viewCount: v.number(),
+    likeCount: v.number(),
+    chapterCount: v.number(),
+    titleKey: v.string(),
+    titleTieBreak: v.array(v.number()),
+  })
+    .index("by_series", ["seriesId"])
+    .index("by_views", ["viewCount", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_follows", ["likeCount", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_chapters", ["chapterCount", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_title", ["titleKey", "titleTieBreak"]),
   publications: defineTable({
     creatorId: v.id("creators"),
     slug: v.optional(v.string()),
