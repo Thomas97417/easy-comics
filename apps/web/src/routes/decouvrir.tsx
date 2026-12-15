@@ -6,19 +6,22 @@ import { CreatorRanking } from "@/components/comics/creators/creator-ranking";
 import { DiscoverCatalog } from "@/components/comics/discover/discover-catalog";
 import type { CollectionLayout } from "@/components/comics/layout-toggle";
 import { creatorRanking, recentChapters, recentSeries } from "@/lib/comic/route-lists";
+import { isSeriesSort, type SeriesSort } from "@/lib/comic/series-sort";
 import { discoverMetadata } from "@/lib/seo/discover";
 import { publicHead } from "@/lib/seo/head";
 import { cn } from "@/lib/utils";
 
-type DiscoverSearch = { vue?: "series" | "createurs"; periode?: "global" };
+type DiscoverSearch = { vue?: "series" | "createurs"; periode?: "global"; tri?: SeriesSort };
 
 export const Route = createFileRoute("/decouvrir")({
   validateSearch: (search: Record<string, unknown>): DiscoverSearch => {
     if (search.vue === "createurs") return search.periode === "global"
       ? { vue: "createurs", periode: "global" } : { vue: "createurs" };
-    return search.vue === "series" ? { vue: "series" } : {};
+    if (search.vue !== "series") return {};
+    return isSeriesSort(search.tri) && search.tri !== "recentes"
+      ? { vue: "series", tri: search.tri } : { vue: "series" };
   },
-  loaderDeps: ({ search }) => search,
+  loaderDeps: ({ search: { vue, periode } }) => ({ vue, periode }),
   loader: ({ context, deps, preload }) => {
     if (context.unmatchedPath) return;
     if (deps.vue === "createurs") {
@@ -42,7 +45,7 @@ const tabs = [
 ] as const;
 
 function DiscoverPage() {
-  const { vue, periode } = Route.useSearch();
+  const { vue, periode, tri } = Route.useSearch();
   const [layout, setLayout] = useState<CollectionLayout>("grid");
   return (
     <ComicCollectionPage className="pt-7 pb-14 sm:pt-11 sm:pb-20">
@@ -61,7 +64,7 @@ function DiscoverPage() {
             <Link
               key={label}
               to="/decouvrir"
-              search={tabView === "createurs" ? { vue: tabView, periode } : { vue: tabView }}
+              search={tabView === "createurs" ? { vue: tabView, periode } : tabView === "series" ? { vue: tabView, tri } : {}}
               activeOptions={{ exact: true, includeSearch: true }}
               className="-mb-px flex min-h-11 items-center gap-1.5 border-b-2 border-transparent px-0.5 text-[13px] font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-brand aria-[current=page]:text-primary motion-safe:transition-colors sm:gap-2 sm:text-sm"
             >
@@ -74,7 +77,7 @@ function DiscoverPage() {
       </header>
       {vue === "createurs"
         ? <CreatorRanking period={periode === "global" ? "all" : "week"} />
-        : <DiscoverCatalog series={vue === "series"} layout={layout} onLayoutChange={setLayout} />}
+        : <DiscoverCatalog series={vue === "series"} sort={tri} layout={layout} onLayoutChange={setLayout} />}
     </ComicCollectionPage>
   );
 }

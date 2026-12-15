@@ -9,7 +9,7 @@ import type { CollectionLayout } from "./layout-toggle";
 import { PublicationPortrait } from "./publication-portrait";
 
 export type PublicationCardData = FunctionReturnType<typeof api.comicPublications.list>["page"][number];
-export type SeriesCardData = FunctionReturnType<typeof api.comicSeries.list>["page"][number];
+export type SeriesCardData = FunctionReturnType<typeof api.comicSeries.listByCreator>["page"][number];
 export type ComicCardData = PublicationCardData | SeriesCardData;
 
 type CardOptions = { layout?: CollectionLayout; variant?: "default" | "discover" | "creator" };

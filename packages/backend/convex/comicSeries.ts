@@ -1,7 +1,8 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
-import { mutation, query } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { mutation, query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
 import {
@@ -54,6 +55,11 @@ export const listMine = query({
   },
 });
 
+async function seriesCardWithViews(ctx: QueryCtx, entry: Doc<"series">) {
+  const [card, views] = await Promise.all([seriesCard(ctx, entry), getViewCounter(ctx, entry._id)]);
+  return { ...card, viewCount: views?.count ?? 0 };
+}
+
 export const list = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
@@ -61,7 +67,7 @@ export const list = query({
       .withIndex("by_last_publication", (q) => q.gt("lastPublishedAt", undefined))
       .order("desc")
       .paginate(paginationOpts);
-    return { ...result, page: await Promise.all(result.page.map((entry) => seriesCard(ctx, entry))) };
+    return { ...result, page: await Promise.all(result.page.map((entry) => seriesCardWithViews(ctx, entry))) };
   },
 });
 
@@ -82,15 +88,13 @@ export const get = query({
       : await ctx.db.query("series").withIndex("by_slug", (q) => q.eq("slug", seriesId)).unique();
     if (!entry?.creatorId || !publicChapterCount(entry)) return null;
     const viewer = await authComponent.safeGetAuthUser(ctx);
-    const [card, like, follow, views] = await Promise.all([
-      seriesCard(ctx, entry),
+    const [card, like, follow] = await Promise.all([
+      seriesCardWithViews(ctx, entry),
       viewer ? seriesLike(ctx, entry._id, viewer._id) : null,
       viewer ? creatorRelationship(ctx, entry.creatorId, viewer._id) : null,
-      getViewCounter(ctx, entry._id),
     ]);
     return {
       ...card,
-      viewCount: views?.count ?? 0,
       viewer: viewer ? { liked: !!like, following: !!follow, own: viewer._id === entry.ownerId } : null,
     };
   },
