@@ -1,11 +1,11 @@
 import { useMutation, useQuery } from "convex/react";
 import { ArrowUpRight } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { toast } from "sonner";
 import { ProviderKeyPanels } from "@/components/agent-access/provider-key-panels";
 import { OpenRouterConnect } from "@/components/openrouter-connect";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toast";
 import { settingsAction } from "./settings-card";
 
 function OpenRouterAccess({ connected, keyHash }: { connected: boolean; keyHash?: string }) {

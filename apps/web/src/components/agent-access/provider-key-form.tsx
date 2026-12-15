@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useAction, useMutation } from "convex/react";
 import { ArrowUpRight, LoaderCircle, PencilLine } from "lucide-react";
-import { toast } from "sonner";
 import { needsProviderKeyPreview, type ProviderKeyPreview } from "@my-better-t-app/backend/agent/key-preview";
 import { providerNames, type DirectProvider } from "@my-better-t-app/backend/agent/models";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
 import { ProviderKeyInput } from "./provider-key-input";

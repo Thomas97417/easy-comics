@@ -92,10 +92,18 @@ Pour les démarrages suivants, `bun run dev` suffit si la configuration est déj
 | Emplacement                     | Usage                                                                                  |
 | ------------------------------- | -------------------------------------------------------------------------------------- |
 | `packages/backend/.env.local`   | Configuration locale de la CLI, notamment le déploiement ciblé par `CONVEX_DEPLOYMENT` |
-| `apps/web/.env`                 | URL Convex utilisées par le frontend                                                   |
+| `apps/web/.env`                 | URL Convex du frontend et origine publique de Trame                                    |
 | Variables du déploiement Convex | Configuration des fonctions backend : authentification, Resend, OAuth et R2            |
 
 Ne pas copier tout le fichier du backend dans celui du frontend. Ajouter uniquement les variables nécessaires à chaque emplacement. Les variables préfixées par `VITE_` sont accessibles au navigateur : elles ne doivent pas contenir de secrets. Les fichiers `.env` locaux sont ignorés par Git.
+
+## Référencement en production
+
+Définir `VITE_SITE_URL` avant `bun run build` avec l’origine publique de Trame, par exemple `https://bd.example.org`. Utiliser le même domaine que pour `SITE_URL` sur Convex. Cette valeur fixe les URL canoniques, les aperçus de partage et le domaine du sitemap, même derrière un proxy. Si elle est absente, Trame reprend l’origine de la requête.
+
+Déployer la requête Convex `comicPublications:sitemap` avec le frontend. Le serveur TanStack Start génère `/robots.txt` et `/sitemap.xml` à la demande. Les rediriger vers ce serveur si un CDN sert les fichiers statiques. Le sitemap inclut les pages publiques et les identifiants des chapitres publics, de leurs séries et de leurs créateurs. Les caches peuvent retarder une mise à jour de quelques minutes.
+
+Le HTML initial contient les informations de partage, les données structurées et les premiers liens du catalogue. Les écrans de compte, les brouillons, les projets et les profils sans chapitre public restent en `noindex`. Après déploiement, vérifier les URL dans `/sitemap.xml` puis le soumettre à Google Search Console.
 
 ## Services complémentaires
 

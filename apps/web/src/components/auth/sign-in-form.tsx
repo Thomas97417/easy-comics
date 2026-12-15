@@ -1,7 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
 import z from "zod";
+import { toast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
 import { AuthForm, AuthIntro, AuthSubmit, authTextLink } from "./auth-card-content";
 import { AuthField } from "./auth-field";

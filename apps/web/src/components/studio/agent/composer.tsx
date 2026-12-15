@@ -1,10 +1,10 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, ChevronDown, FileText, Info, LoaderCircle, X } from "lucide-react";
-import { toast } from "sonner";
 import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
 import { maxPlanningCalls, providerNames, type AgentProvider, type AgentRole } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/components/ui/toast";
 import type { ComicPage } from "@/lib/comic/model";
 import { IconButton } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";

@@ -1,21 +1,23 @@
 import { expect, test } from "bun:test";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook } from "@testing-library/react/pure";
 import { ConvexProvider } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
-import { projects } from "../lib/comic/route-lists";
+import { projects, recentSeries } from "../lib/comic/route-lists";
 import { useRouteList } from "./use-route-list";
 
-function withList(run) {
+function withList(run, list = projects) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>");
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document });
   const active = new Map();
   const values = new Map();
+  const cache = new QueryClient();
   const client = {
     watchQuery(query, args) {
-      expect(getFunctionName(query)).toBe("comicProjects:listMine");
+      expect(getFunctionName(query)).toBe(getFunctionName(list.query));
       const key = JSON.stringify(args);
       return {
         onUpdate(callback) {
@@ -38,18 +40,33 @@ function withList(run) {
   }
   try {
     const first = { paginationOpts: { cursor: null, numItems: 12 } };
-    update(first, { page: ["A"], continueCursor: "next", isDone: false });
-    const hook = renderHook((args) => useRouteList(projects, args), {
+    const data = { page: ["A"], continueCursor: "next", isDone: false };
+    if (list === recentSeries) cache.setQueryData(list.firstPage({}).queryKey, data);
+    else update(first, data);
+    const hook = renderHook((args) => useRouteList(list, args), {
       initialProps: {},
-      wrapper: ({ children }) => createElement(ConvexProvider, { client }, children),
+      wrapper: ({ children }) => createElement(QueryClientProvider, { client: cache },
+        createElement(ConvexProvider, { client }, children)),
     });
     run({ ...hook, first, update, subscriptions: () => Array.from(active.keys(), JSON.parse) });
   } finally {
     cleanup();
+    cache.clear();
     dom.window.close();
     Object.assign(globalThis, previous);
   }
 }
+
+test("la première page du serveur reste visible jusqu’à la première mise à jour de Convex", () => {
+  withList(({ result, first, update, subscriptions }) => {
+    expect(result.current.results).toEqual(["A"]);
+    expect(result.current.status).toBe("CanLoadMore");
+    expect(subscriptions()).toEqual([first]);
+    update(first, { page: [], isDone: true, continueCursor: "" });
+    expect(result.current.results).toEqual([]);
+    expect(result.current.status).toBe("Exhausted");
+  }, recentSeries);
+});
 
 test("la première page en cache reste réactive pendant la pagination et les filtres repartent à zéro", () => {
   withList(({ result, rerender, first, update, subscriptions }) => {

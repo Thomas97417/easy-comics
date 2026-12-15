@@ -1,10 +1,11 @@
+import { QueryClientContext } from "@tanstack/react-query";
 import {
   usePaginatedQuery, useQueries, type PaginatedQueryArgs, type PaginatedQueryItem,
   type PaginatedQueryReference, type PaginationStatus, type RequestForQueries,
 } from "convex/react";
 import { getFunctionName, type PaginationResult } from "convex/server";
 import { convexToJson, ConvexError, type Value } from "convex/values";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { RouteList } from "@/lib/comic/route-lists";
 
 type State = { key: string; requests: RequestForQueries; restart?: boolean };
@@ -20,6 +21,7 @@ export function useRouteList<Query extends PaginatedQueryReference>(
   list: RouteList<Query>, args: PaginatedQueryArgs<Query> | "skip",
 ) {
   type Item = PaginatedQueryItem<Query>;
+  const queryClient = useContext(QueryClientContext);
   const key = JSON.stringify([getFunctionName(list.query), list.numItems, convexToJson(args as Value)]);
   function initialState(): State {
     const requests: RequestForQueries = {};
@@ -32,6 +34,10 @@ export function useRouteList<Query extends PaginatedQueryReference>(
   if (current !== state) setState(current);
 
   const pages = useQueries(current.requests);
+  // Le cache hydraté fournit la première page jusqu’à la réponse de l’abonnement Convex.
+  const initialPage = list.firstPage && args !== "skip" && !pages[0] && !current.restart
+    ? queryClient?.getQueryData<PaginationResult<Item>>(list.firstPage(args).queryKey)
+    : undefined;
   // Laisser Convex reconstruire les plages si un curseur expire ou si une page doit être divisée.
   const recovery = usePaginatedQuery(list.query, current.restart ? args : "skip", { initialNumItems: list.numItems });
   if (current.restart) return { ...recovery, loadMore: () => recovery.loadMore(list.numItems) };
@@ -40,7 +46,7 @@ export function useRouteList<Query extends PaginatedQueryReference>(
   const count = Object.keys(current.requests).length;
   let last: PaginationResult<Item> | undefined;
   for (let index = 0; index < count; index++) {
-    const page: PaginationResult<Item> | Error | undefined = pages[index];
+    const page: PaginationResult<Item> | Error | undefined = pages[index] ?? (index === 0 ? initialPage : undefined);
     if (page instanceof Error && !invalidCursor(page)) throw page;
     if (page instanceof Error || (page?.splitCursor && (page.pageStatus || page.page.length > list.numItems * 2))) {
       setState({ key, requests: {}, restart: true });

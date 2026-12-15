@@ -1,16 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LandingPage } from "@/components/landing/landing-page";
+import { publicHead } from "@/lib/seo/head";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "Trame — Atelier de création de BD, mangas et comics" },
-      {
-        name: "description",
-        content:
-          "Importez vos dessins, composez vos planches et ajoutez vos bulles dans l’atelier de Trame. Exportez votre BD ou partagez-la avec la communauté.",
-      },
-    ],
+  head: ({ match }) => publicHead(match, {
+    path: "/",
+    title: "Trame – Créer et lire des BD, mangas et comics en ligne",
+    description: "Créez votre BD en ligne, importez vos dessins et ajoutez des bulles. Exportez vos planches en PDF sans compte ou publiez votre série sur Trame.",
+    schema: { "@type": "WebSite", name: "Trame", inLanguage: "fr" },
   }),
   component: LandingPage,
 });

@@ -31,11 +31,10 @@ export function DiscoverFeatureCover({ item, active }: { item: ComicCardData; ac
         <img src={cover} alt="" aria-hidden="true" className="absolute inset-0 size-full scale-110 object-cover opacity-45 blur-xl" />
       )}
       <img
-        src={cover} alt="" decoding="async" fetchPriority={active ? "high" : "auto"}
+        src={cover} alt={`Couverture de « ${item.title} »`} decoding="async" fetchPriority={active ? "high" : "low"}
         className={cn(
-          "absolute inset-0 size-full motion-safe:transition-opacity motion-safe:duration-200",
+          "absolute inset-0 size-full",
           status === "portrait" ? "object-contain p-4 drop-shadow-xl sm:p-5" : "object-cover object-[center_40%]",
-          loading && "opacity-0",
         )}
         onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
           setStatus(naturalWidth >= naturalHeight * (4 / 3) ? "wide" : "portrait");
