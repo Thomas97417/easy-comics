@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import type { SeriesCardData } from "../comic-cards";
-import "./creator-art.css";
+import "../comic-art.css";
 
 type Artwork = Pick<SeriesCardData, "_id" | "title" | "cover">;
 
@@ -9,7 +9,7 @@ export function CreatorArt({ series }: { series: Artwork[] }) {
   const covers = series.filter((item): item is Artwork & { cover: string } => !!item.cover).slice(0, 3);
   if (!covers.length) return null;
   return (
-    <div className="creator-art relative isolate flex aspect-[2.1] min-w-0 gap-1.5 px-[4%] sm:gap-2.5">
+    <div className="comic-art creator-art relative isolate flex aspect-[2.1] min-w-0 gap-1.5 px-[4%] sm:gap-2.5">
       {covers.map(({ _id, title, cover }) => (
         <Link
           key={_id} to="/series/$seriesId" params={{ seriesId: _id }}
