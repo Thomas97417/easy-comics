@@ -30,7 +30,8 @@ export function PortraitCaption({ title, list, children }: { title: string; list
         {title}
       </h3>
       <p className={cn(
-        "mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground tabular-nums @min-[13rem]:gap-x-4 @min-[13rem]:text-[13px]",
+        "mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground tabular-nums",
+        "@max-[12rem]:gap-x-2 @max-[12rem]:text-[11px] @min-[13rem]:gap-x-4 @min-[13rem]:text-[13px]",
         !list && "justify-center",
       )}>
         {children}

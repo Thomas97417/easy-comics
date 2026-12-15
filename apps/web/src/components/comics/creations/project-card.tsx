@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { Clock3, Files } from "lucide-react";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import type { SavedProject } from "@/lib/comic/cloud";
-import { comicPages, formatComicDate } from "@/lib/comic/format";
+import { comicPages, comicStatsTitle, formatComicDate } from "@/lib/comic/format";
+import { compactNumber } from "@/lib/format-count";
 import { cn } from "@/lib/utils";
 import type { CollectionLayout } from "../layout-toggle";
 import { PortraitCaption } from "../publication-portrait";
@@ -39,8 +40,9 @@ function ProjectGridDetails({ project }: { project: SavedProject }) {
       <PortraitCaption title={title} list={false}>
         <span className="inline-flex items-center gap-1" title={pages}>
           <Files aria-hidden="true" className="size-3.5" />
-          <span aria-hidden="true" className="@min-[13rem]:hidden">{pageCount}</span>
-          <span className="sr-only @min-[13rem]:not-sr-only">{pages}</span>
+          <span aria-hidden="true" className="@min-[13rem]:hidden">{compactNumber.format(pageCount)}</span>
+          <span aria-hidden="true" className="hidden @min-[13rem]:inline">{comicPages(pageCount, compactNumber)}</span>
+          <span className="sr-only">{pages}</span>
         </span>
         <time className="inline-flex items-center gap-1" dateTime={new Date(updatedAt).toISOString()}>
           <Clock3 aria-hidden="true" className="size-3.5" />
@@ -62,7 +64,10 @@ const rowStyle = cn(
 export function ProjectCard({ project, layout }: Props) {
   const list = layout === "list";
   return (
-    <li className={cn("group relative isolate min-w-0", list ? rowStyle : "flex flex-col text-center")}>
+    <li
+      className={cn("group relative isolate min-w-0", list ? rowStyle : "flex flex-col text-center")}
+      title={list && project.publication ? comicStatsTitle(project.publication) : undefined}
+    >
       <ProjectReadAction project={project} />
       <ProjectCover project={project} portrait className={list ? "rounded-lg" : undefined} />
       {list ? <ProjectRowDetails project={project} /> : <ProjectGridDetails project={project} />}

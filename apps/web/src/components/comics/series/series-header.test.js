@@ -7,11 +7,11 @@ import { SeriesHeader } from "./series-header";
 
 setupReaderTests();
 
-function renderHeader(cover, images) {
+function renderHeader(cover, images, overrides) {
   const series = {
     _id: "mars", title: "Mars", genre: "Science-fiction", cover, creator: { _id: "alice", name: "Alice" },
     chapterCount: images.length, latestChapter: images.length, likeCount: 2, viewCount: 19, viewer: null,
-    lastPublishedAt: Date.UTC(2026, 1, 3), description: "Mission sur Mars",
+    lastPublishedAt: Date.UTC(2026, 1, 3), description: "Mission sur Mars", ...overrides,
   };
   const chapters = images.map((image, index) => ({
     _id: `ch${index + 1}`, cover: image, title: `Mission ${index + 1}`, pageCount: 4, series: { ...series, chapter: index + 1 },
@@ -43,6 +43,14 @@ test("les actions de reprise et de suivi conservent le repère de lecture et le 
   expect(resume.getAttribute("href")).toBe("/publications/ch2");
   expect(resume.textContent).toContain("Ch. 2 · p. 3/4");
   expect(ui.getByRole("link", { name: /Aimer et suivre 2/ }).getAttribute("href")).toContain("/sign-in");
+});
+
+test("les compteurs de la série sont abrégés et conservent leur valeur exacte accessible", () => {
+  const ui = renderHeader(null, [null], { likeCount: 950_000, viewCount: 1_234_567 });
+  expect(ui.getByRole("link", { name: /Aimer et suivre 950\s000/ })).toBeTruthy();
+  expect(ui.getByText("950 k").closest("[title]").title).toBe("950\u202f000 mentions J’aime");
+  expect(ui.getByText("1,2 M vues").getAttribute("aria-hidden")).toBe("true");
+  expect(ui.getByText("1 234 567 vues").classList.contains("sr-only")).toBe(true);
 });
 
 test("une illustration unique sert de couverture et reste entière en portrait", () => {

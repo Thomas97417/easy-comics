@@ -3,6 +3,7 @@ import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
 import { usePaginatedQuery } from "convex/react";
 import { ChevronDown } from "lucide-react";
 import { useId } from "react";
+import { CompactCount } from "@/components/compact-count";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup,
@@ -52,7 +53,7 @@ export function ChapterSeriesPicker({ series, onSelect, title, onTitleChange, di
             {options.map((item) => (
               <DropdownMenuRadioItem key={item._id} value={item._id} closeOnClick className={seriesOption}>
                 <span title={item.title} className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">{item.title}</span>
-                <span className="shrink-0 text-xs font-medium text-muted-foreground">{comicChapters(item.chapterCount)}</span>
+                <span className="shrink-0 text-xs font-medium text-muted-foreground"><CompactCount count={item.chapterCount} format={comicChapters} /></span>
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>

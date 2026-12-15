@@ -4,10 +4,11 @@ import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { useConvexAuth, useMutation } from "convex/react";
 import { Heart, UserRoundCheck, UserRoundPlus, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { CompactCount } from "@/components/compact-count";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
-import { comicNumber, formatComicLikes } from "@/lib/comic/format";
+import { formatComicLikes } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { comicButton } from "./comic-layout";
 
@@ -31,7 +32,7 @@ function CommunityAction({ label, active, icon: Icon, onClick, count, className,
   const text = (
     <>
       <Icon aria-hidden="true" className={cn("size-4", active && Icon === Heart && "fill-current")} />
-      {label}{count !== undefined && <span className="border-l pl-2 tabular-nums">{count}</span>}
+      {label}{count !== undefined && <span className="border-l pl-2 tabular-nums"><CompactCount count={count} title={formatComicLikes(count)} /></span>}
     </>
   );
   if (!isLoading && !isAuthenticated) {
@@ -81,8 +82,8 @@ export function SeriesLike({ seriesId, liked, count, className }: {
           <span className="comic-type text-lg tracking-[0.01em] @max-[28rem]:text-base">
             {liked ? "Série suivie" : <><span className="@max-[23rem]:sr-only">Aimer et </span>suivre</>}
           </span>
-          <span title={formatComicLikes(count)} className="inline-flex h-6 min-w-6 skew-x-[9deg] items-center justify-center rounded-full bg-foreground/10 px-1.5 text-xs font-bold tabular-nums">
-            {comicNumber.format(count)}
+          <span className="inline-flex h-6 min-w-6 skew-x-[9deg] items-center justify-center rounded-full bg-foreground/10 px-1.5 text-xs font-bold tabular-nums">
+            <CompactCount count={count} title={formatComicLikes(count)} />
           </span>
         </>
       )}

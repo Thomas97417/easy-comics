@@ -53,6 +53,23 @@ test("les cartes présentent les compteurs sans genre en grille et en liste", ()
   });
 });
 
+test("la grille et la liste abrègent les mêmes totaux sans arrondir le nom accessible du lien", () => {
+  withDom(() => {
+    const router = catalogRouter();
+    const details = { ...series, viewCount: 1_234_567, likeCount: 950_000, chapterCount: 1_298 };
+    const card = (layout) => createElement(RouterContextProvider, { router }, createElement(DiscoverSeriesCard, { layout, series: details }));
+    const { container, rerender } = render(card("grid"));
+    const ui = within(container);
+    for (const layout of ["grid", "list"]) {
+      rerender(card(layout));
+      expect(ui.getByText("1,2 M")).toBeTruthy();
+      expect(ui.getByText("950 k")).toBeTruthy();
+      expect(ui.getByText("1,3 k chapitres")).toBeTruthy();
+      expect(ui.getByRole("link", { name: /1\s234\s567 vues, 950\s000 mentions J’aime, 1\s298 chapitres/ })).toBeTruthy();
+    }
+  });
+});
+
 test("le profil affiche le genre et les vues de la série sans répéter le lien du créateur", () => {
   withDom(() => {
     const router = catalogRouter();

@@ -3,6 +3,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
 import { Globe2, LoaderCircle, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { CompactCount } from "@/components/compact-count";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
@@ -85,7 +86,7 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
           </div>
         ) : publicationId ? (
           <div className="space-y-5 p-6">
-            <DialogDescription className="text-sm wrap-anywhere">{project.title} · {comicPages(project.pageCount)}</DialogDescription>
+            <DialogDescription className="text-sm wrap-anywhere">{project.title} · <CompactCount count={project.pageCount} format={comicPages} /></DialogDescription>
             <Link to="/publications/$publicationId" params={{ publicationId }} className={readButton}>Lire le chapitre</Link>
           </div>
         ) : (

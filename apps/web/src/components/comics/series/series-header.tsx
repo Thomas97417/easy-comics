@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowUpRight, BookOpen, Eye } from "lucide-react";
+import { CompactCount } from "@/components/compact-count";
 import { comicChapters, formatComicDate, formatComicViews } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import type { PublicationCardData } from "../comic-cards";
@@ -50,10 +51,10 @@ function SeriesDetails({ series }: { series: Series }) {
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium tabular-nums max-[380px]:gap-x-2 sm:text-[13px]">
         {genre && <span className="rounded-md border bg-card px-2.5 py-1 text-xs font-semibold wrap-anywhere">{genre}</span>}
         <span className="inline-flex items-center gap-1.5">
-          <BookOpen className="size-4 text-muted-foreground" aria-hidden="true" />{comicChapters(chapterCount)}
+          <BookOpen className="size-4 text-muted-foreground" aria-hidden="true" /><CompactCount count={chapterCount} format={comicChapters} />
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <Eye className="size-4 text-muted-foreground" aria-hidden="true" />{formatComicViews(viewCount)}
+          <Eye className="size-4 text-muted-foreground" aria-hidden="true" /><CompactCount count={viewCount} format={formatComicViews} />
         </span>
       </div>
     </>

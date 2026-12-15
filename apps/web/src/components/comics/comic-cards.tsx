@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
-import { ArrowUpRight, BookOpen, Heart, Layers3, MessageCircle } from "lucide-react";
-import { comicChapters, comicPages } from "@/lib/comic/format";
+import { ArrowUpRight, BookOpen, Layers3 } from "lucide-react";
+import { CompactCount } from "@/components/compact-count";
+import { comicChapters, comicPages, comicStatsTitle } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ChapterNumberLink, ChapterSeriesLink } from "./chapter-links";
 import { ComicListRow } from "./comic-list-row";
-import { ComicViews } from "./comic-stats";
+import { ComicComments, ComicLikes, ComicViews } from "./comic-stats";
 import type { CollectionLayout } from "./layout-toggle";
 import { PublicationPortrait } from "./publication-portrait";
 
@@ -28,7 +29,9 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
   const isSeries = "chapterCount" in item;
   const recentChapter = linkToSeries && !isSeries ? item : null;
   const title = recentChapter?.series?.title ?? item.title;
-  const length = isSeries ? comicChapters(item.chapterCount) : comicPages(item.pageCount);
+  const length = isSeries
+    ? <CompactCount count={item.chapterCount} format={comicChapters} />
+    : <CompactCount count={item.pageCount} format={comicPages} />;
   const list = layout === "list";
   const discover = variant === "discover";
   const showGenre = discover || variant === "creator";
@@ -85,16 +88,10 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
             {!showGenre && creator && <><span className="truncate">{creator.name}</span><span aria-hidden="true">·</span></>}
             <span className="shrink-0">{length}</span>
           </span>
-          <span className="inline-flex items-center gap-2">
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums [&_svg]:size-3.5">
             {isSeries && variant === "creator" && <ComicViews count={item.viewCount} />}
-            <span className="inline-flex items-center gap-1" aria-label={`${likeCount} mention${likeCount === 1 ? "" : "s"} J’aime`}>
-              <Heart className="size-3.5" aria-hidden="true" />{likeCount}
-            </span>
-            {!isSeries && (
-              <span className="inline-flex items-center gap-1" aria-label={`${item.commentCount} commentaire${item.commentCount === 1 ? "" : "s"}`}>
-                <MessageCircle className="size-3.5" aria-hidden="true" />{item.commentCount}
-              </span>
-            )}
+            <ComicLikes count={likeCount} />
+            {!isSeries && <ComicComments count={item.commentCount} />}
           </span>
         </div>
       </div>
@@ -121,7 +118,7 @@ export function RecentChapterCard({ chapter, ...options }: CardOptions & { chapt
   }
 
   return (
-    <div className="group relative isolate min-w-0">
+    <div className="group relative isolate min-w-0" title={comicStatsTitle({ likeCount: chapter.likeCount, commentCount: chapter.commentCount })}>
       <ChapterSeriesLink chapter={chapter} className="absolute inset-0 z-10 rounded-xl focus-visible:-outline-offset-2" />
       <CardContent item={chapter} {...options} linkToSeries />
     </div>

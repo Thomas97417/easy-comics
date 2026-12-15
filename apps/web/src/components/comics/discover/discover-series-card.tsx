@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { BookOpen, Eye, Heart } from "lucide-react";
-import { comicChapters, comicNumber, formatComicLikes, formatComicViews } from "@/lib/comic/format";
+import { comicChapters, formatComicLikes, formatComicViews } from "@/lib/comic/format";
+import { compactNumber, isCompactCount } from "@/lib/format-count";
 import type { SeriesCardData } from "../comic-cards";
 import { ComicListRow } from "../comic-list-row";
 import type { CollectionLayout } from "../layout-toggle";
@@ -12,6 +13,7 @@ export function DiscoverSeriesCard({ series, layout }: { series: SeriesCardData;
   const views = formatComicViews(viewCount);
   const likes = formatComicLikes(likeCount);
   const chapters = comicChapters(chapterCount);
+  const longStats = [viewCount, likeCount, chapterCount].some(isCompactCount);
 
   return (
     <Link
@@ -22,15 +24,15 @@ export function DiscoverSeriesCard({ series, layout }: { series: SeriesCardData;
       <PortraitCaption title={title} list={false}>
         <span className="sr-only">{views}, {likes}, {chapters}</span>
         <span aria-hidden="true" title={views} className="inline-flex items-center gap-1">
-          <Eye className="size-4" /> {viewCount === undefined ? "–" : comicNumber.format(viewCount)}
+          <Eye className="size-4" /> {viewCount === undefined ? "–" : compactNumber.format(viewCount)}
         </span>
         <span aria-hidden="true" title={likes} className="inline-flex items-center gap-1">
-          <Heart className="size-3.5" /> {comicNumber.format(likeCount)}
+          <Heart className="size-3.5" /> {compactNumber.format(likeCount)}
         </span>
         <span aria-hidden="true" title={chapters} className="inline-flex items-center gap-1">
           <BookOpen className="size-3.5" />
-          <span className="@min-[13rem]:hidden">{chapterCount}</span>
-          <span className="hidden @min-[13rem]:inline">{chapters}</span>
+          <span className={longStats ? "@min-[17rem]:hidden" : "@min-[13rem]:hidden"}>{compactNumber.format(chapterCount)}</span>
+          <span className={longStats ? "hidden @min-[17rem]:inline" : "hidden @min-[13rem]:inline"}>{comicChapters(chapterCount, compactNumber)}</span>
         </span>
       </PortraitCaption>
     </Link>
