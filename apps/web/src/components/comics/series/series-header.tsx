@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
-import { ArrowUpRight, BookOpen, Eye, Layers3 } from "lucide-react";
+import { ArrowUpRight, BookOpen, Eye } from "lucide-react";
 import { comicChapters, formatComicDate, formatComicViews } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import type { PublicationCardData } from "../comic-cards";
@@ -13,19 +13,32 @@ import { SeriesArt } from "./series-art";
 type Series = NonNullable<FunctionReturnType<typeof api.comicSeries.get>>;
 type Props = { series: Series; chapters: PublicationCardData[]; hasMore: boolean };
 
+const seriesAction = cn(
+  "h-12 -skew-x-[9deg] gap-2.5 rounded-md px-5 transition-colors [&>svg]:size-[19px]",
+  "focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+  "motion-safe:active:translate-y-0.5 motion-reduce:transition-none",
+  "@max-[35rem]:min-w-max @max-[35rem]:flex-1 @max-[35rem]:gap-2 @max-[35rem]:px-3 @max-[35rem]:[&>svg]:size-4",
+);
+
 function SeriesDetails({ series }: { series: Series }) {
   const { creator, genre, chapterCount, viewCount, lastPublishedAt } = series;
   return (
     <>
-      <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
         {creator && (
-          <span className="min-w-0 wrap-anywhere">
-            Par <Link
-              to="/createurs/$creatorId" params={{ creatorId: creator._id }}
-              className="font-bold text-foreground hover:text-primary hover:underline"
-            >
-              {creator.name}<ArrowUpRight aria-hidden="true" className="ml-0.5 inline size-3.5 align-text-top" />
-            </Link>
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <span className="min-w-0 wrap-anywhere">
+              Par <Link
+                to="/createurs/$creatorId" params={{ creatorId: creator._id }}
+                className="font-bold text-foreground hover:text-primary hover:underline"
+              >
+                {creator.name}<ArrowUpRight aria-hidden="true" className="ml-0.5 inline size-3.5 align-text-top" />
+              </Link>
+            </span>
+            <FollowCreator
+              creatorId={creator._id} viewer={series.viewer}
+              className="h-8 gap-1.5 border-transparent bg-transparent px-2 text-xs text-primary hover:bg-accent hover:text-accent-foreground dark:border-transparent aria-pressed:text-foreground"
+            />
           </span>
         )}
         {lastPublishedAt !== undefined && (
@@ -48,7 +61,7 @@ function SeriesDetails({ series }: { series: Series }) {
 }
 
 export function SeriesHeader({ series, chapters, hasMore }: Props) {
-  const { title, creator, viewer, description } = series;
+  const { title, viewer, description } = series;
   const cover = series.cover ?? chapters.find((chapter) => chapter.cover)?.cover;
   return (
     <header className="print-panel overflow-hidden border-b">
@@ -57,11 +70,8 @@ export function SeriesHeader({ series, chapters, hasMore }: Props) {
         cover && "md:grid-cols-2",
       )}>
         <div className="min-w-0">
-          <p className="flex items-center gap-2 font-mono text-xs font-bold tracking-widest text-primary uppercase">
-            <Layers3 aria-hidden="true" className="size-4" /> Série
-          </p>
           <h1 className={cn(
-            comicHeadline, "mt-3 text-balance wrap-anywhere",
+            comicHeadline, "text-balance wrap-anywhere",
             title.length > 35 ? "text-[clamp(2rem,4vw,3.75rem)]" : "text-[clamp(2.75rem,5.6vw,5rem)]",
           )}>
             {title}{!/[.!?…]$/u.test(title) && <span aria-hidden="true" className="text-brand">.</span>}
@@ -70,13 +80,17 @@ export function SeriesHeader({ series, chapters, hasMore }: Props) {
           {description?.trim() && (
             <p className="mt-4 max-w-2xl text-sm leading-6 wrap-anywhere whitespace-pre-wrap sm:text-base">{description}</p>
           )}
-          <div className="mt-6 flex flex-wrap items-center gap-3 max-[380px]:[&>*]:grow">
-            <SeriesReadLink series={series} chapters={chapters} hasMore={hasMore} />
-            <SeriesLike
-              seriesId={series._id} liked={!!viewer?.liked} count={series.likeCount}
-              className="h-11 aria-pressed:border-primary/25 aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-pressed:hover:bg-accent/70"
-            />
-            {creator && <FollowCreator creatorId={creator._id} viewer={viewer} />}
+          <div className="@container mt-6">
+            <div className="flex flex-wrap items-center gap-3 px-1">
+              <SeriesReadLink series={series} chapters={chapters} hasMore={hasMore} className={seriesAction} />
+              <SeriesLike
+                seriesId={series._id} liked={!!viewer?.liked} count={series.likeCount}
+                className={cn(
+                  seriesAction, "border-input bg-card text-foreground hover:border-primary hover:bg-muted dark:hover:border-primary",
+                  "aria-pressed:[&>svg]:text-brand",
+                )}
+              />
+            </div>
           </div>
         </div>
         {cover && <SeriesArt key={cover} cover={cover} title={title} chapters={chapters} />}

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { fireEvent } from "@testing-library/react/pure";
 import { createElement } from "react";
+import { saveProgress, seriesProgressKey } from "@/lib/comic/reading-progress";
 import { renderWithRouter, setupReaderTests } from "../reader/reader-test-utils";
 import { SeriesHeader } from "./series-header";
 
@@ -13,7 +14,7 @@ function renderHeader(cover, images) {
     lastPublishedAt: Date.UTC(2026, 1, 3), description: "Mission sur Mars",
   };
   const chapters = images.map((image, index) => ({
-    _id: `ch${index + 1}`, cover: image, title: `Mission ${index + 1}`, series: { ...series, chapter: index + 1 },
+    _id: `ch${index + 1}`, cover: image, title: `Mission ${index + 1}`, pageCount: 4, series: { ...series, chapter: index + 1 },
   }));
   return renderWithRouter(createElement(SeriesHeader, { series, chapters, hasMore: false }));
 }
@@ -21,6 +22,7 @@ function renderHeader(cover, images) {
 test("l’en-tête sans couverture conserve les informations et les actions de la série", () => {
   const ui = renderHeader(null, [null]);
   expect(ui.queryByRole("img")).toBeNull();
+  expect(ui.queryByText(/^série$/i)).toBeNull();
   expect(ui.getByRole("heading", { name: "Mars", level: 1 })).toBeTruthy();
   expect(ui.getByText("19 vues")).toBeTruthy();
   expect(ui.getByText("1 chapitre")).toBeTruthy();
@@ -30,6 +32,17 @@ test("l’en-tête sans couverture conserve les informations et les actions de l
   expect(ui.getByRole("link", { name: "Lire le chapitre" }).getAttribute("href")).toBe("/publications/ch1");
   expect(ui.getByRole("link", { name: /Aimer et suivre/ })).toBeTruthy();
   expect(ui.getByRole("link", { name: "S’abonner" })).toBeTruthy();
+});
+
+test("les actions de reprise et de suivi conservent le repère de lecture et le compteur", () => {
+  saveProgress(seriesProgressKey("mars"), {
+    publicationId: "ch2", index: 2, mode: "page", x: 0.5, y: 0, zoom: 100,
+  }, 2);
+  const ui = renderHeader(null, [null, null]);
+  const resume = ui.getByRole("link", { name: "Reprendre la lecture Chapitre 2 · Page 3 sur 4" });
+  expect(resume.getAttribute("href")).toBe("/publications/ch2");
+  expect(resume.textContent).toContain("Ch. 2 · p. 3/4");
+  expect(ui.getByRole("link", { name: /Aimer et suivre 2/ }).getAttribute("href")).toContain("/sign-in");
 });
 
 test("une illustration unique sert de couverture et reste entière en portrait", () => {
