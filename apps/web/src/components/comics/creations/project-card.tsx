@@ -5,12 +5,13 @@ import type { SavedProject } from "@/lib/comic/cloud";
 import { comicPages, formatComicDate } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import type { CollectionLayout } from "../layout-toggle";
-import { PortraitCaption, portraitList } from "../publication-portrait";
+import { PortraitCaption } from "../publication-portrait";
 import { ProjectActions } from "./project-actions";
 import { ProjectCover } from "./project-cover";
 import { ProjectPreviewDialog } from "./project-preview-dialog";
+import { ProjectRowDetails, type ListedProject } from "./project-row-details";
 
-type Props = { project: SavedProject; layout: CollectionLayout };
+type Props = { project: ListedProject; layout: CollectionLayout };
 
 const cardReader = "absolute inset-0 z-10 cursor-pointer rounded-xl focus-visible:outline-offset-4";
 
@@ -30,28 +31,41 @@ function ProjectReadAction({ project }: { project: SavedProject }) {
   );
 }
 
-export function ProjectCard({ project, layout }: Props) {
+function ProjectGridDetails({ project }: { project: SavedProject }) {
   const { title, pageCount, updatedAt } = project;
-  const list = layout === "list";
   const pages = comicPages(pageCount);
   return (
-    <li className={cn("group relative isolate min-w-0", list ? portraitList : "flex flex-col text-center")}>
+    <div className="flex min-w-0 flex-1 flex-col">
+      <PortraitCaption title={title} list={false}>
+        <span className="inline-flex items-center gap-1" title={pages}>
+          <Files aria-hidden="true" className="size-3.5" />
+          <span aria-hidden="true" className="@min-[13rem]:hidden">{pageCount}</span>
+          <span className="sr-only @min-[13rem]:not-sr-only">{pages}</span>
+        </span>
+        <time className="inline-flex items-center gap-1" dateTime={new Date(updatedAt).toISOString()}>
+          <Clock3 aria-hidden="true" className="size-3.5" />
+          <span><span className="sr-only">Modifié le </span>{formatComicDate(updatedAt, true)}</span>
+        </time>
+      </PortraitCaption>
+      <ProjectActions project={project} list={false} />
+    </div>
+  );
+}
+
+const rowStyle = cn(
+  "grid grid-cols-[clamp(5rem,27cqw,7.5rem)_minmax(0,1fr)] items-center gap-3 rounded-xl border bg-card p-3",
+  "hover:border-primary/40 focus-within:border-ring motion-safe:transition-colors",
+  "@min-[32rem]/projects:grid-cols-[clamp(7.5rem,16cqw,8.5rem)_minmax(0,1fr)] @min-[32rem]/projects:gap-5 @min-[32rem]/projects:p-4",
+  "@min-[44rem]/projects:gap-6 @min-[44rem]/projects:pr-6",
+);
+
+export function ProjectCard({ project, layout }: Props) {
+  const list = layout === "list";
+  return (
+    <li className={cn("group relative isolate min-w-0", list ? rowStyle : "flex flex-col text-center")}>
       <ProjectReadAction project={project} />
-      <ProjectCover project={project} portrait />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <PortraitCaption title={title} list={list}>
-          <span className="inline-flex items-center gap-1" title={pages}>
-            <Files aria-hidden="true" className="size-3.5" />
-            <span aria-hidden="true" className="@min-[13rem]:hidden">{pageCount}</span>
-            <span className="sr-only @min-[13rem]:not-sr-only">{pages}</span>
-          </span>
-          <time className="inline-flex items-center gap-1" dateTime={new Date(updatedAt).toISOString()}>
-            <Clock3 aria-hidden="true" className="size-3.5" />
-            <span><span className="sr-only">Modifié le </span>{formatComicDate(updatedAt, true)}</span>
-          </time>
-        </PortraitCaption>
-        <ProjectActions project={project} list={list} />
-      </div>
+      <ProjectCover project={project} portrait className={list ? "rounded-lg" : undefined} />
+      {list ? <ProjectRowDetails project={project} /> : <ProjectGridDetails project={project} />}
     </li>
   );
 }

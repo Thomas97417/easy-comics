@@ -59,7 +59,7 @@ export function ProjectList({ counts }: { counts?: Record<ProjectVisibility, num
       ) : (
         <ul className={layout === "grid"
           ? "grid gap-x-3 gap-y-7 @min-[17.25rem]/projects:grid-cols-2 @min-[36rem]/projects:grid-cols-3 @min-[36rem]/projects:gap-x-5 @min-[36rem]/projects:gap-y-9"
-          : "grid gap-5"
+          : "grid gap-4"
         }>
           {results.map((project) => <ProjectCard key={project._id} project={project} layout={layout} />)}
         </ul>

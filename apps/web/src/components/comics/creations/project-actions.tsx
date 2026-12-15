@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
-import { Globe, LockKeyhole, PencilLine } from "lucide-react";
+import { Globe, LockKeyhole, PencilLine, Send } from "lucide-react";
 import { useRef, useState } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,8 +14,20 @@ import { ChapterDialogActions, ChapterDialogLayout, chapterDialogSubmit, chapter
 
 const actionStyle = "h-9 w-22 gap-1.5 rounded-md px-1 font-semibold transition-colors motion-reduce:transition-none";
 const outlineAction = cn(buttonVariants({ variant: "outline" }), actionStyle);
+const rowAction = "h-9 gap-2 rounded-md px-2.5 font-semibold transition-colors @min-[38rem]/projects:px-4 @min-[38rem]/projects:text-[13px]";
+const visibilityAction = cn(rowAction, "@max-[25rem]/projects:w-9 @max-[25rem]/projects:px-0");
+type Props = { project: SavedProject; list: boolean };
 
-function VisibilityBadge({ published = false, action }: { published?: boolean; action: string }) {
+function VisibilityLabel({ list, published = false, action }: { list: boolean; published?: boolean; action: string }) {
+  if (list) {
+    const Icon = published ? LockKeyhole : Send;
+    return (
+      <>
+        <Icon className="size-4" aria-hidden="true" />
+        <span className="@max-[25rem]/projects:hidden">{action}</span>
+      </>
+    );
+  }
   const Icon = published ? Globe : LockKeyhole;
   return (
     <>
@@ -30,7 +42,7 @@ function VisibilityBadge({ published = false, action }: { published?: boolean; a
   );
 }
 
-function MakeProjectPrivate({ project }: { project: SavedProject }) {
+function MakeProjectPrivate({ project, list }: Props) {
   const setPublished = useMutation(api.comicProjects.setPublished);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -52,10 +64,14 @@ function MakeProjectPrivate({ project }: { project: SavedProject }) {
   return (
     <AlertDialog open={open} onOpenChange={(next) => { if (!pending) setOpen(next); }}>
       <AlertDialogTrigger
-        render={<Button type="button" variant="ghost" className={cn(actionStyle, "bg-accent text-accent-foreground hover:bg-accent/70 dark:hover:bg-accent/70")} />}
+        render={<Button type="button" variant={list ? "outline" : "ghost"} className={list
+          ? visibilityAction
+          : cn(actionStyle, "bg-accent text-accent-foreground hover:bg-accent/70 dark:hover:bg-accent/70")
+        } />}
         aria-label={`Publié. Rendre « ${project.title} » privé`}
+        title={list ? "Rendre privé" : undefined}
       >
-        <VisibilityBadge published action="Rendre privé" />
+        <VisibilityLabel list={list} published action="Rendre privé" />
       </AlertDialogTrigger>
       <ComicDialogContent title="Rendre ce chapitre privé ?" className={chapterDialogWidth} busy={pending} initialFocus={cancelRef}>
         <ChapterDialogLayout project={project} busy={pending}>
@@ -76,28 +92,29 @@ function MakeProjectPrivate({ project }: { project: SavedProject }) {
   );
 }
 
-export function ProjectActions({ project, list }: { project: SavedProject; list: boolean }) {
+export function ProjectActions({ project, list }: Props) {
   const { _id, title, publicationId, publicationIsPrivate } = project;
   const published = publicationId && !publicationIsPrivate;
   const publicationAction = publicationId ? "Republier" : "Publier";
 
   return (
-    <div className={cn("@container/actions relative z-20 mt-auto flex gap-2 pt-2.5", !list && "justify-center")}>
-      {published ? <MakeProjectPrivate project={project} /> : (
+    <div className={cn("relative z-20 flex gap-2", list ? "ml-auto" : "@container/actions mt-auto justify-center pt-2.5")}>
+      {published ? <MakeProjectPrivate project={project} list={list} /> : (
         <Link
           to="/mes-creations" search={{ publier: _id }}
           aria-label={`Privé. ${publicationAction} « ${title} »`}
-          className={outlineAction}
+          title={list ? publicationAction : undefined}
+          className={list ? cn(buttonVariants({ variant: "outline" }), visibilityAction) : outlineAction}
         >
-          <VisibilityBadge action={publicationAction} />
+          <VisibilityLabel list={list} action={publicationAction} />
         </Link>
       )}
       <Link
         to="/atelier" search={{ projet: _id }} aria-label={`Modifier « ${title} »`} title="Modifier le projet"
-        className={cn(outlineAction, "@max-[11.5rem]/actions:w-9")}
+        className={list ? cn(buttonVariants({ variant: "secondary" }), rowAction) : cn(outlineAction, "@max-[11.5rem]/actions:w-9")}
       >
         <PencilLine className="size-3.5" aria-hidden="true" />
-        <span className="@max-[11.5rem]/actions:hidden">Modifier</span>
+        <span className={list ? "@max-[19rem]/projects:hidden" : "@max-[11.5rem]/actions:hidden"}>Modifier</span>
       </Link>
     </div>
   );
