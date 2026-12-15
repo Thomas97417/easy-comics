@@ -1,14 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { publicHead } from "@/lib/seo/head";
 import { ContactLink, LegalPage } from "@/components/legal/legal-page";
 
 const title = "Politique de confidentialité";
 
 export const Route = createFileRoute("/policy")({
-  head: () => ({
-    meta: [
-      { title: `${title} — Trame` },
-      { name: "description", content: "Comment Trame utilise vos données, de la création d’un brouillon à la publication d’une BD, et comment exercer vos droits." },
-    ],
+  head: ({ match }) => publicHead(match, {
+    path: "/policy",
+    title: `${title} — Trame`,
+    description: "Comment Trame utilise vos données, de la création d’un brouillon à la publication d’une BD, et comment exercer vos droits.",
   }),
   component: PolicyPage,
 });

@@ -1,9 +1,11 @@
 import type { ConvexQueryClient } from "@convex-dev/react-query";
+import { env } from "@my-better-t-app/env/web";
 import type { QueryClient } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
 import { OverlayScrollbars } from "overlayscrollbars";
 import "overlayscrollbars/overlayscrollbars.scriptingenabled.css";
 import "@fontsource-variable/inter";
+import headlineFont from "@fontsource/anton/files/anton-latin-400-normal.woff2?url";
 import "@fontsource/barlow-condensed/latin-900-italic.css";
 import "@/lib/comic/fonts.css";
 import "../index.css";
@@ -18,7 +20,7 @@ import {
   useRouteContext,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
-import { createServerFn } from "@tanstack/react-start";
+import { createIsomorphicFn, createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { getSessionCookie } from "better-auth/cookies";
 
@@ -34,6 +36,10 @@ import SiteFooter from "../components/site-footer";
 import ErrorBoundary from "../components/error-boundary";
 import NotFound from "../components/not-found";
 import { ThemeProvider } from "@/components/theme-provider";
+
+const requestOrigin = createIsomorphicFn()
+  .server(() => new URL(getRequest().url).origin)
+  .client(() => window.location.origin);
 
 const getAuth = createServerFn({ method: "GET" }).handler(async () => {
   const request = getRequest();
@@ -60,6 +66,8 @@ export interface RouterAppContext {
 }
 
 interface RootLoadContext {
+  siteOrigin: string;
+  unmatchedPath: boolean;
   hasOverlayScrollbars: boolean;
   isSettings: boolean;
   isAuthenticated: boolean;
@@ -67,32 +75,16 @@ interface RootLoadContext {
 }
 
 export const Route = createRootRouteWithContext<RouterAppContext>()({
-  head: () => ({
-    meta: [
-      {
-        charSet: "utf-8",
-      },
-      {
-        name: "viewport",
-        content: "width=device-width, initial-scale=1",
-      },
-      {
-        title: "Trame",
-      },
-    ],
-    links: [{ rel: "icon", type: "image/svg+xml", href: "/trame.svg" }],
-  }),
-
   shellComponent: RootDocument,
   beforeLoad: async ({ context, matches, location }): Promise<RootLoadContext> => {
-    const isNotFound = matches.some((match) => match.globalNotFound);
-    const routeId = isNotFound ? undefined : matches.at(-1)?.routeId;
+    const unmatchedPath = matches.some((match) => match.globalNotFound);
+    const routeId = unmatchedPath ? undefined : matches.at(-1)?.routeId;
     const isSettings = routeId === "/settings";
     const isAuthPage = matches.some((match) => match.routeId === "/_auth");
     const isPrivate = isSettings || routeId === "/mes-creations" || routeId === "/notifications";
     let token: string | undefined;
     let isAuthenticated = false;
-    if (!isNotFound && (isPrivate || isAuthPage)) {
+    if (!unmatchedPath && (isPrivate || isAuthPage)) {
       if (import.meta.env.SSR) {
         token = await getAuth();
         if (token) context.convexQueryClient.serverHttpClient?.setAuth(token);
@@ -108,12 +100,35 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       throw redirect({ to: "/sign-in", search: { retour: location.href } });
     }
     return {
+      siteOrigin: env.VITE_SITE_URL ?? requestOrigin(),
+      unmatchedPath,
       hasOverlayScrollbars: routeId !== undefined && routesWithOverlayScrollbars.has(routeId),
       isSettings,
       isAuthenticated,
       token,
     };
   },
+  head: ({ match }) => ({
+    meta: [
+      {
+        charSet: "utf-8",
+      },
+      {
+        name: "viewport",
+        content: "width=device-width, initial-scale=1",
+      },
+      {
+        title: match.context.unmatchedPath ? "Page introuvable — Trame" : "Trame",
+      },
+      // Seules les routes publiques remplacent cette directive.
+      { name: "robots", content: "noindex, nofollow" },
+    ],
+    links: [
+      { rel: "icon", type: "image/svg+xml", href: "/trame.svg" },
+      { rel: "preload", as: "font", type: "font/woff2", href: headlineFont, crossOrigin: "anonymous" },
+    ],
+  }),
+
   errorComponent: ErrorBoundary,
   notFoundComponent: NotFound,
 });

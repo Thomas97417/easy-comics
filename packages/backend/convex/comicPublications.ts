@@ -10,6 +10,20 @@ function publicPublications(ctx: QueryCtx) {
   return ctx.db.query("publications").withIndex("by_visibility", (q) => q.eq("isPrivate", undefined)).order("desc");
 }
 
+// Une série et un créateur ne sont référencés que via leurs chapitres publics.
+export const sitemap = query({
+  args: { cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, { cursor }) => {
+    const result = await publicPublications(ctx).paginate({
+      cursor, numItems: 500, maximumBytesRead: 4 * 1024 * 1024,
+    });
+    return {
+      page: result.page.map(({ _id, seriesId, creatorId }) => ({ _id, seriesId, creatorId })),
+      next: result.isDone ? null : result.continueCursor,
+    };
+  },
+});
+
 export const list = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {

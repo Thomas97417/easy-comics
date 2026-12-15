@@ -28,6 +28,7 @@ export function ComicReader({ publicationId, title, pages, actions }: ReaderProp
       key={image.src}
       ref={trackView}
       {...image}
+      fetchPriority="high"
       decoding="async"
       className="block h-auto max-w-full object-contain shadow-md"
       onError={() => setFailedImages((previous) => new Set([...previous, image.src]))}

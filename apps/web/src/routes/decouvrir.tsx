@@ -6,6 +6,8 @@ import { CreatorRanking } from "@/components/comics/creators/creator-ranking";
 import { DiscoverCatalog } from "@/components/comics/discover/discover-catalog";
 import type { CollectionLayout } from "@/components/comics/layout-toggle";
 import { creatorRanking, recentChapters, recentSeries } from "@/lib/comic/route-lists";
+import { discoverMetadata } from "@/lib/seo/discover";
+import { publicHead } from "@/lib/seo/head";
 import { cn } from "@/lib/utils";
 
 type DiscoverSearch = { vue?: "series" | "createurs"; periode?: "global" };
@@ -18,15 +20,18 @@ export const Route = createFileRoute("/decouvrir")({
   },
   loaderDeps: ({ search }) => search,
   loader: ({ context, deps, preload }) => {
-    if (!preload) return;
-    const client = context.convexQueryClient.convexClient;
+    if (context.unmatchedPath) return;
     if (deps.vue === "createurs") {
-      creatorRanking.prewarm(client, { period: deps.periode === "global" ? "all" : "week" });
-    } else {
-      (deps.vue === "series" ? recentSeries : recentChapters).prewarm(client, {});
+      return creatorRanking.loadPublic(context, { period: deps.periode === "global" ? "all" : "week" }, preload);
     }
+    return (deps.vue === "series" ? recentSeries : recentChapters).loadPublic(context, {}, preload);
   },
-  head: () => ({ meta: [{ title: "Découvrir — Trame" }] }),
+  head: ({ match }) => {
+    const page = discoverMetadata(match.search);
+    return publicHead(match, {
+      ...page, schema: { "@type": "CollectionPage", name: page.title, inLanguage: "fr" },
+    });
+  },
   component: DiscoverPage,
 });
 
