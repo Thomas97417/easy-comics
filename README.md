@@ -152,6 +152,16 @@ Le serveur chiffre les clés avec AES-256-GCM et une clé dérivée par compte e
 7. Convex poursuit la génération après fermeture de l’onglet. **Reprendre** conserve les illustrations terminées. Après une interruption réseau, vérifier la facturation avant de relancer un appel sans réponse.
 8. La conversation privée suit le brouillon lors du premier enregistrement. Après réouverture ou modification du projet, examiner la proposition sur le canevas. L’application crée une seule entrée dans l’historique. Enregistrer manuellement pour synchroniser les calques et les images avec le projet en ligne (100 pages et 80 Mio maximum).
 
+### Dictée vocale
+
+Dans **Atelier → Agents IA**, cliquer sur le micro à côté de la flèche d’envoi et autoriser l’accès au microphone. Le bouton ✓ termine la dictée. Le texte s’ajoute au brouillon et reste modifiable avant l’envoi. Le bouton × ou la touche Échap annule la dictée. Le micro nécessite HTTPS ou localhost.
+
+- Dans **Modèles et réglages → Dictée vocale**, choisir **Automatique**, **Web Speech API** ou le modèle d’un fournisseur connecté. Le choix est propre à la conversation et indépendant du modèle d’illustration.
+- Par défaut, **Automatique** suit le fournisseur du chat. S’il est déconnecté, Trame choisit le premier compte disponible dans l’ordre OpenRouter, Google Gemini, OpenAI. Si un fournisseur choisi manuellement se déconnecte, Trame ne bascule pas sur un autre compte IA.
+- Pour la dictée via un fournisseur IA, à la validation ou après deux minutes, l’action Convex `agent/dictation:transcribe` transmet l’extrait au fournisseur indiqué. OpenRouter utilise Whisper Large V3 Turbo, Google Gemini utilise Gemini Transcribe 1 et OpenAI utilise GPT-Transcribe. La limite est de 3 Mio par extrait. La transcription peut être facturée même si le message n’est jamais envoyé. Une fois la requête partie, annuler ignore le résultat.
+- **Web Speech API** permet de préparer une demande en français sur les navigateurs compatibles, même avec un compte IA connecté. Trame l’utilise aussi quand aucun fournisseur n’est connecté. Le navigateur peut utiliser un service distant. Il faut connecter un fournisseur pour envoyer le texte à l’agent.
+- Trame ne joint pas l’audio à la conversation et ne l’enregistre ni dans le stockage de fichiers Convex ni dans R2. La transcription a son propre quota par compte. Une erreur ne déclenche aucun nouvel appel automatique.
+
 ### Examiner les changements
 
 L’agent peut modifier les calques déverrouillés de la planche active. Indiquer une case, citer un dialogue ou annoter une bulle suffit si la cible est identifiable. La sélection sur le canevas reste facultative. Un groupe verrouillé protège tous ses descendants.
