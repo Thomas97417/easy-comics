@@ -1,0 +1,145 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ContactLink, LegalPage } from "@/components/legal/legal-page";
+
+const title = "Politique de confidentialité";
+
+export const Route = createFileRoute("/policy")({
+  head: () => ({
+    meta: [
+      { title: `${title} — Trame` },
+      { name: "description", content: "Comment Trame utilise vos données, de la création d’un brouillon à la publication d’une BD, et comment exercer vos droits." },
+    ],
+  }),
+  component: PolicyPage,
+});
+
+function PolicyPage() {
+  return (
+    <LegalPage
+      title={title} updated="2026-12-15" sections={sections}
+      related={{ to: "/terms", label: "Conditions d’utilisation" }}
+    />
+  );
+}
+
+const sections = [
+  {
+    id: "compte",
+    title: "Compte et profil",
+    content: (
+      <>
+        <p>
+          Vous pouvez lire des BD, créer des planches et les exporter sans compte.
+          Si vous vous inscrivez, TOMAlab, l’éditeur de Trame, utilise votre adresse e-mail
+          pour vérifier votre compte et vous permettre d’en récupérer l’accès.
+        </p>
+        <p>
+          Votre nom accompagne vos commentaires et vos publications. Si vous ajoutez une photo
+          ou une biographie à votre profil de créateur, les lecteurs peuvent aussi les voir.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "projets",
+    title: "Brouillons et projets",
+    content: (
+      <>
+        <p>
+          L’atelier conserve vos brouillons dans votre navigateur. Effacer les données du site peut
+          donc supprimer votre seule copie. Pensez à exporter vos planches avant de changer d’appareil.
+        </p>
+        <p>
+          Quand vous enregistrez un projet en ligne, Trame associe les images, les textes et la mise
+          en page à votre compte. Le projet reste privé tant que vous ne le publiez pas.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "publications",
+    title: "Publications et échanges",
+    content: (
+      <>
+        <p>
+          Un chapitre publié est accessible à tous, y compris aux visiteurs sans compte. Vous pouvez
+          le rendre privé dans « Mes créations » pour le retirer du catalogue et désactiver son lien de lecture.
+        </p>
+        <p>
+          Les commentaires sont publics. Trame enregistre vos mentions « J’aime » pour calculer les
+          compteurs et vos abonnements pour vous signaler les nouveautés des créateurs que vous suivez.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "navigateur",
+    title: "Cookies et statistiques",
+    content: (
+      <>
+        <p>
+          Des cookies maintiennent votre session ouverte. Votre navigateur conserve le thème choisi
+          et, dès la première lecture, un identifiant aléatoire. Vous pouvez les effacer avec les données du site.
+        </p>
+        <p>
+          Le navigateur utilise cet identifiant pour calculer une clé différente par chapitre.
+          Trame s’en sert pour compter une seule vue par navigateur et par chapitre sur 24 heures.
+          Chaque heure, Trame efface les clés de plus de 24 heures.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "prestataires",
+    title: "Prestataires techniques",
+    content: (
+      <p>
+        Trame utilise Convex pour les données du compte et les projets, Cloudflare R2 pour le stockage
+        de fichiers et Resend pour les e-mails de vérification et de réinitialisation du mot de passe.
+        Si vous vous connectez avec Google ou GitHub, le service choisi transmet à Trame des informations
+        de profil comme votre nom, votre adresse e-mail et votre photo.
+      </p>
+    ),
+  },
+  {
+    id: "ia",
+    title: "Outils d’IA",
+    content: (
+      <>
+        <p>
+          Si vous utilisez l’assistant de l’atelier, Trame transmet votre demande au fournisseur choisi
+          (Google Gemini, OpenAI ou OpenRouter). Le contexte peut inclure vos échanges récents, vos calques,
+          les images sélectionnées, les fiches de personnages et les pièces jointes, même pour un projet privé.
+        </p>
+        <p>
+          Trame conserve vos conversations avec le projet et chiffre vos clés d’API sur le serveur.
+          Déconnecter un fournisseur dans la rubrique « Sécurité » des paramètres supprime sa clé de Trame.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "droits",
+    title: "Vos droits",
+    content: (
+      <>
+        <p>
+          Dans les <Link to="/settings">paramètres du compte</Link>, vous pouvez modifier votre profil
+          ou supprimer votre compte. Sa fermeture déclenche la suppression de vos clés d’API,
+          de vos conversations avec l’assistant et de vos notifications. Vos projets, chapitres publiés
+          et commentaires ne sont pas automatiquement supprimés.
+        </p>
+        <p>
+          Pour demander l’accès à vos données, leur rectification ou leur effacement, contactez TOMAlab
+          à l’adresse <ContactLink />. Selon votre situation, vous pouvez également demander leur portabilité,
+          limiter leur utilisation ou vous y opposer.
+        </p>
+        <p>
+          Retrouvez le détail de vos droits sur le site de la{" "}
+          <a href="https://www.cnil.fr/fr/mes-demarches/les-droits-pour-maitriser-vos-donnees-personnelles">CNIL</a>,
+          auprès de laquelle vous pouvez déposer une réclamation.
+        </p>
+      </>
+    ),
+  },
+];

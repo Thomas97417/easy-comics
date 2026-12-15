@@ -46,9 +46,11 @@ const routesWithOverlayScrollbars = new Set([
   "/decouvrir",
   "/createurs/$creatorId",
   "/mes-creations",
+  "/policy",
   "/settings",
   "/series/$seriesId",
   "/publications/$publicationId",
+  "/terms",
 ]);
 
 export interface RouterAppContext {
