@@ -129,6 +129,7 @@ test("les annotations seules activent l’envoi et restent liées à leur versio
     draft = useStoryboardDraft({ _id: id, status: "approval" }, false);
     return createElement(Composer, {
       editor, draft, active: true, role: "general", chatProvider: "openrouter",
+      dictation: { provider: "openrouter", visible: true },
       submit: async (text) => {
         sent.push({ text, notes: draft.notes, edits: draft.edits });
         return false;
@@ -342,7 +343,20 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     isAuthenticated = true;
     rerender(renderPanel());
     expect(getByRole("button", connect)).toBeTruthy();
-    expect(queryByRole("textbox", message)).toBeNull();
+    const prepared = getByRole("textbox", message);
+    dom.window.webkitSpeechRecognition = class {
+      start() {
+        this.onstart();
+        this.onresult({ results: [[{ transcript: "Une" }]] });
+        this.onresult({ results: [[{ transcript: "Une page" }], [{ transcript: "de nuit." }]] });
+      }
+      stop() { this.onend(); }
+    };
+    fireEvent.click(getByRole("button", { name: "Dicter le message" }));
+    expect(prepared.value).toBe("");
+    await act(async () => fireEvent.click(getByRole("button", { name: "Valider la dictée" })));
+    expect(prepared.value).toBe("Une page de nuit.");
+    expect(getByRole("button", { name: "Envoyer" }).disabled).toBe(true);
     expect(queryByRole("button", { name: "Modèles et réglages" })).toBeNull();
     const configureKeys = getByRole("button", { name: "Google Gemini" });
     expect(getByRole("button", { name: "OpenAI" })).toBeTruthy();
@@ -379,6 +393,9 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     }
 
     updateConversation(true);
+    expect(getByRole("textbox", message).value).toBe("Une page de nuit.");
+    expect(getByRole("button", { name: "Envoyer" }).disabled).toBe(false);
+    typeText(prepared, "");
     expect(getByRole("textbox", message).disabled).toBe(false);
     expect(queryByRole("button", connect)).toBeNull();
     const rolePicker = getByRole("button", { name: "Rôle de l’agent · Généraliste" });
@@ -564,7 +581,9 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const userMessage = getByRole("article", { name: "Votre message" });
     expect(within(userMessage).getByText("Mon échange précédent")).toBeTruthy();
     expect(within(getByRole("article", { name: "Réponse de l’agent" })).getByText("Voici la suite.")).toBeTruthy();
-    expect(queryByRole("textbox", message)).toBeNull();
+    expect(getByRole("textbox", message)).toBe(field);
+    expect(getByRole("button", { name: "Envoyer" }).disabled).toBe(true);
+    expect(getByText("Dictée du navigateur")).toBeTruthy();
     const sentAttachments = within(userMessage).getByRole("list", { name: "Pièces jointes" });
     const attachmentButtons = within(sentAttachments).getAllByRole("button");
     expect(attachmentButtons.map((button) => button.getAttribute("aria-label"))).toEqual([

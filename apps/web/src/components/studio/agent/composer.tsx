@@ -1,16 +1,18 @@
 import { useId, useRef, useState, type ReactNode } from "react";
-import { ArrowUp, ChevronDown, FileText, Info, LoaderCircle, Square, X } from "lucide-react";
+import { FileText, X } from "lucide-react";
 import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
+import { maxDictationSeconds } from "@my-better-t-app/backend/agent/dictation";
 import {
   annotationSources, maxAnnotatedPlans, maxRequestLength, requestLength,
 } from "@my-better-t-app/backend/agent/annotations";
-import { maxPlanningCalls, providerNames, type AgentProvider, type AgentRole } from "@my-better-t-app/backend/agent/models";
-import { Button } from "@/components/ui/button";
+import { providerNames, type AgentProvider, type AgentRole } from "@my-better-t-app/backend/agent/models";
 import { toast } from "@/components/ui/toast";
 import type { ComicPage } from "@/lib/comic/model";
 import type { Memory, Story } from "@/lib/comic/agent/narrative";
 import { IconButton } from "../studio-controls";
-import { ActionTooltip } from "./action-tooltip";
+import { ChatCosts, SendButton } from "./composer-actions";
+import { DictationBar, DictationButton } from "./dictation/controls";
+import { useDictation, type Dictation } from "./dictation/use-dictation";
 import { AttachmentList, AttachmentMenu } from "./attachments";
 import { MessageField } from "./message-field";
 import { MessageAnnotations } from "./message-annotations";
@@ -21,6 +23,7 @@ import { PromptMenu, PromptStarters } from "./prompt-starters";
 import type { AgentProps, ComposerAttachment } from "./types";
 
 type Props = Pick<AgentProps, "editor"> & {
+  dictation: Dictation;
   story: Story;
   memory: Memory;
   empty: boolean;
@@ -40,6 +43,7 @@ type Props = Pick<AgentProps, "editor"> & {
 
 export function Composer({
   editor,
+  dictation,
   story,
   memory,
   empty,
@@ -69,7 +73,11 @@ export function Composer({
   const reusing = reuseAttachments && attachments.length === 0;
   const excess = requestLength(text, draft?.notes) - maxRequestLength;
   const tooManyPlans = annotationSources(draft?.notes).size > maxAnnotatedPlans;
-  const canSend = !needsConnection && !busy && !stop && (!active || revising) && !draft?.invalid
+  const voice = useDictation(dictation, editor.draftKey, (transcript) => {
+    setText((current) => current && !/\s$/.test(current) ? current + " " + transcript : current + transcript);
+    field.current?.focus({ preventScroll: true });
+  });
+  const canSend = !voice.state && !needsConnection && !busy && !stop && (!active || revising) && !draft?.invalid
     && !tooManyPlans && excess <= 0 && !!(text.trim() || draft?.notes.length);
   const disabled = stop ? busy : !canSend;
 
@@ -100,7 +108,7 @@ export function Composer({
 
   return (
     <>
-      {empty && !referencesOpen && (
+      {dictation.provider && empty && !referencesOpen && (
         <PromptStarters
           role={role}
           hasSelection={!!selection}
@@ -149,7 +157,7 @@ export function Composer({
               </IconButton>
             </>
           )}
-          <RolePicker role={role} disabled={!!active || !!busy} choose={chooseRole} />
+          {dictation.provider && <RolePicker role={role} disabled={!!active || !!busy} choose={chooseRole} />}
         </div>
         {memory && (
           <NarrativeMemory
@@ -203,69 +211,51 @@ export function Composer({
             text={text}
             onChange={setText}
           />
-          <div className="flex shrink-0 items-center gap-0.5 pr-2 pb-1.5 pl-1.5">
-            <AttachmentMenu
-              pages={editor.comic.pages}
-              attachments={attachments}
-              busy={busy}
-              addImages={addImages}
-              addPage={addPage}
-            />
-            {!empty && !revising && (
-              <PromptMenu role={role} hasSelection={!!selection} busy={busy} choose={choose} field={field} />
-            )}
-            {options}
-            <div className="ml-1.5 flex shrink-0">
-              <ActionTooltip
-                description={stop ? "Arrêter après cet appel" : (
-                  <span className="grid gap-0.5">
-                    <span>Entrée pour envoyer</span>
-                    <span>Maj + Entrée pour aller à la ligne</span>
-                  </span>
+          <div className="@container flex shrink-0 items-center gap-0.5 pr-2 pb-1.5 pl-1.5">
+            {voice.state ? (
+              <DictationBar state={voice.state} cancel={voice.cancel} />
+            ) : (
+              <>
+                {dictation.provider ? (
+                  <>
+                    <AttachmentMenu
+                      pages={editor.comic.pages}
+                      attachments={attachments}
+                      busy={busy}
+                      addImages={addImages}
+                      addPage={addPage}
+                    />
+                    {!empty && !revising && (
+                      <PromptMenu role={role} hasSelection={!!selection} busy={busy} choose={choose} field={field} />
+                    )}
+                    {options}
+                  </>
+                ) : (
+                  <span className="mr-auto pl-1.5 text-xs text-muted-foreground">Dictée du navigateur</span>
                 )}
-                disabled={disabled}
-              >
-                <Button
-                  type={stop ? "button" : "submit"}
-                  onClick={(event) => {
-                    if (!stop) return;
-                    // A fast stop can turn this button back into a submitter before the click ends.
-                    event.preventDefault();
-                    stop();
-                  }}
-                  size="icon-sm"
-                  variant="secondary"
-                  className="rounded-full enabled:active:scale-95 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-                  aria-label={stop ? "Arrêter après cet appel" : "Envoyer"}
-                  aria-busy={busy}
-                  disabled={disabled}
-                >
-                  {stop ? (
-                    <Square aria-hidden="true" className="size-3 fill-current stroke-none" />
-                  ) : busy ? (
-                    <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
-                  ) : (
-                    <ArrowUp aria-hidden="true" strokeWidth={1.75} />
-                  )}
-                </Button>
-              </ActionTooltip>
-            </div>
+                <DictationButton provider={dictation.provider} start={voice.start} disabled={busy || !!stop} />
+                <SendButton stop={stop} busy={busy} disabled={disabled} />
+              </>
+            )}
           </div>
         </div>
-        <details className="group mt-2 text-[11px] leading-4 text-muted-foreground">
-          <summary className="flex cursor-pointer items-center gap-1.5 rounded-sm hover:text-foreground [&::-webkit-details-marker]:hidden">
-            <Info aria-hidden="true" className="size-3.5 shrink-0" />
-            <span>Chat facturé via {providerNames[chatProvider]}</span>
-            <span className="shrink-0">· {maxPlanningCalls} appels max.</span>
-            <ChevronDown aria-hidden="true" className="ml-auto size-3.5 shrink-0 group-open:rotate-180" />
-          </summary>
-          <p className="pt-1.5">
-            L’agent peut effectuer jusqu’à {maxPlanningCalls} appels de chat facturés par tentative pour consulter les outils.
-            Le contexte du projet, les fiches et les pièces jointes accompagnent votre message.
-            {memory && includeMemory && story.length > 0 && " La mémoire partage le même appel et peut augmenter le coût en jetons."}
-            {!!selectedImages && " Jusqu’à quatre images de la sélection sont également transmises."}
+        {voice.state ? (
+          <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
+            {dictation.provider
+              ? "Dictée via " + providerNames[dictation.provider] + " · Facturation séparée"
+              : "Dictée du navigateur"} · {maxDictationSeconds / 60} min max.
           </p>
-        </details>
+        ) : needsConnection ? (
+          <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
+            Connectez {dictation.provider ? providerNames[chatProvider] : "un fournisseur IA"} pour envoyer le message.
+          </p>
+        ) : (
+          <ChatCosts
+            provider={chatProvider}
+            includesMemory={!!memory && includeMemory && story.length > 0}
+            selectedImages={selectedImages}
+          />
+        )}
       </form>
     </>
   );

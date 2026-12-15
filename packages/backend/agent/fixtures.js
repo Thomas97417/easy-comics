@@ -43,6 +43,7 @@ export async function setup() {
     "./auth.ts": () => import("../convex/auth"),
     "./agent/turns.ts": () => import("../convex/agent/turns"),
     "./agent/keys.ts": () => import("../convex/agent/keys"),
+    "./agent/dictation.ts": () => import("../convex/agent/dictation"),
     "./agent/providerKeys.ts": () => import("../convex/agent/providerKeys"),
     "./agent/steps.ts": () => import("../convex/agent/steps"),
     "./agent/files.ts": () => import("../convex/agent/files"),

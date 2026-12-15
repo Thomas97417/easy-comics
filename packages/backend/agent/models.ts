@@ -10,6 +10,11 @@ export type AgentProvider = keyof typeof providerNames;
 export type DirectProvider = Exclude<AgentProvider, "openrouter">;
 export type ProviderConnections = Record<AgentProvider, boolean>;
 
+export function connectedProvider(connections: ProviderConnections, preferred?: AgentProvider) {
+  if (preferred && connections[preferred]) return preferred;
+  return (Object.keys(providerNames) as AgentProvider[]).find((provider) => connections[provider]);
+}
+
 type AgentModel = { label: string; provider: AgentProvider; model: string };
 
 export const chatModels = {

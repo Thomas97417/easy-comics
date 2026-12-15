@@ -6,6 +6,7 @@ export const scope = { ownerId: v.string(), draftKey: v.string() };
 export const conversationKey = v.optional(v.string());
 export const conversationArgs = { draftKey: v.string(), conversationKey };
 export const directProvider = v.union(v.literal("gemini"), v.literal("openai"));
+export const agentProvider = v.union(v.literal("openrouter"), directProvider);
 export const directKeyPreview = v.union(
   v.object({ prefix: v.string(), suffix: v.string(), maskedLength: v.optional(v.number()) }),
   v.null(),
