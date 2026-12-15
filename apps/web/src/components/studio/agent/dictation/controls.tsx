@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, LoaderCircle, Mic, X } from "lucide-react";
+import { Check, LoaderCircle, Mic, MicOff, X } from "lucide-react";
 import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "../../studio-controls";
@@ -8,22 +8,26 @@ import type { useDictation } from "./use-dictation";
 
 type Controls = ReturnType<typeof useDictation>;
 
-export function DictationButton({ provider, start, disabled }: {
-  provider?: AgentProvider; start: Controls["start"]; disabled?: boolean;
+export function DictationButton({ provider, start, disabled, disconnected }: {
+  provider?: AgentProvider; start: Controls["start"]; disabled?: boolean; disconnected?: boolean;
 }) {
-  const hint = provider
+  const hint = disconnected && provider
+    ? "Reconnectez " + providerNames[provider] + " ou changez la dictée dans Modèles et réglages."
+    : provider
     ? "Dicter le message · " + providerNames[provider] + " peut facturer la transcription séparément."
     : "Dicter le message avec la reconnaissance vocale du navigateur";
+  const Icon = disconnected ? MicOff : Mic;
   return (
-    <ActionTooltip description={hint} disabled={disabled}>
+    <ActionTooltip description={hint} disabled={disabled || disconnected}>
       <IconButton
         label="Dicter le message"
         title={undefined}
         className="size-7 rounded-full text-foreground"
-        disabled={disabled}
+        disabled={disabled || disconnected}
+        aria-description={hint}
         onClick={start}
       >
-        <Mic aria-hidden="true" strokeWidth={1.75} />
+        <Icon aria-hidden="true" strokeWidth={1.75} />
       </IconButton>
     </ActionTooltip>
   );

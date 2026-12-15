@@ -41,8 +41,8 @@ export function SendButton({ stop, busy, disabled }: { stop?: () => void; busy?:
   );
 }
 
-export function ChatCosts({ provider: chatProvider, includesMemory, selectedImages }: {
-  provider: AgentProvider; includesMemory: boolean; selectedImages: number;
+export function ChatCosts({ provider: chatProvider, dictationProvider, includesMemory, selectedImages }: {
+  provider: AgentProvider; dictationProvider?: AgentProvider; includesMemory: boolean; selectedImages: number;
 }) {
   return (
     <details className="group mt-2 text-[11px] leading-4 text-muted-foreground">
@@ -54,9 +54,14 @@ export function ChatCosts({ provider: chatProvider, includesMemory, selectedImag
       </summary>
       <p className="pt-1.5">
         L’agent peut effectuer jusqu’à {maxPlanningCalls} appels de chat facturés par tentative pour consulter les outils.
-        La dictée peut être facturée séparément. Le contexte du projet, les fiches et les pièces jointes accompagnent votre message.
+        Le contexte du projet, les fiches et les pièces jointes accompagnent votre message.
         {includesMemory && " La mémoire partage le même appel et peut augmenter le coût en jetons."}
         {!!selectedImages && " Jusqu’à quatre images de la sélection sont également transmises."}
+      </p>
+      <p className="pt-1.5">
+        {dictationProvider
+          ? providerNames[dictationProvider] + " peut facturer la dictée séparément."
+          : "La dictée utilise le service vocal du navigateur, sans appel à votre compte IA."}
       </p>
     </details>
   );

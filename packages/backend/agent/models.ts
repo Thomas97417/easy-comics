@@ -47,6 +47,7 @@ export const optionsSchema = z.strictObject({
   role: z.enum(optionKeys(agentRoles)).optional(),
   chatModel: z.enum(optionKeys(chatModels)),
   imageModel: z.enum(optionKeys(imageModels)),
+  dictation: z.enum(["auto", "browser", ...optionKeys(providerNames)]).optional(),
 });
 
 export type AgentOptions = z.infer<typeof optionsSchema>;

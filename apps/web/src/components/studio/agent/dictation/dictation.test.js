@@ -41,7 +41,7 @@ afterEach(() => {
   mock.restore();
 });
 
-function mount(provider = "openai") {
+function mount(provider = "openai", { connected = !!provider, disconnected = false } = {}) {
   const page = newPage("Page 1");
   const stop = mock();
   const stream = { getTracks: () => [{ stop }] };
@@ -52,7 +52,7 @@ function mount(provider = "openai") {
   const composer = (visible) => createElement(Composer, {
     editor: { page, comic: { pages: [page] }, selectedEntries: [], selectedLayers: [] },
     role: "general", chatProvider: "openai", submit, empty: true,
-    dictation: { provider, visible, transcribe }, needsConnection: !provider,
+    dictation: { provider, visible, transcribe, disconnected }, connected, needsConnection: !connected,
   });
   const ui = render(composer(true));
   const click = (name) => act(async () => fireEvent.click(ui.getByRole("button", { name })));
@@ -159,6 +159,36 @@ test("un refus du micro ou du fournisseur préserve la saisie sans changer de se
   expect(error).toHaveBeenCalledTimes(2);
   expect(window.SpeechRecognition).not.toHaveBeenCalled();
   expect(field.value).toBe("Dans la case ");
+});
+
+test("Web Speech laisse les outils et l’envoi disponibles avec un compte IA connecté", async () => {
+  window.SpeechRecognition = class {
+    start() {
+      this.onstart();
+      this.onresult({ results: [[{ transcript: "Une nuit d’été." }]] });
+    }
+    stop() { this.onend(); }
+  };
+  const { click, field, ui, transcribe, getUserMedia, submit } = mount(null, { connected: true });
+  await click("Dicter le message");
+  await click("Valider la dictée");
+  expect(field.value).toBe("Une nuit d’été.");
+  expect(transcribe).not.toHaveBeenCalled();
+  expect(getUserMedia).not.toHaveBeenCalled();
+  expect(ui.getByRole("button", { name: "Ajouter une pièce jointe" })).toBeTruthy();
+  await click("Envoyer");
+  expect(submit).toHaveBeenCalledWith(field.value, [], true);
+});
+
+test("un fournisseur de dictée déconnecté bloque uniquement le micro", async () => {
+  const { ui, click, submit, getUserMedia } = mount("gemini", { disconnected: true });
+  const mic = ui.getByRole("button", { name: "Dicter le message" });
+  expect(mic.disabled).toBe(true);
+  expect(mic.getAttribute("aria-description")).toContain("Google Gemini");
+  await click("Modifier une case");
+  await click("Envoyer");
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(getUserMedia).not.toHaveBeenCalled();
 });
 
 test("l’annulation Web Speech ignore les résultats tardifs et signale les navigateurs incompatibles", async () => {

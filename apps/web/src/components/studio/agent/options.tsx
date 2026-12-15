@@ -1,64 +1,17 @@
 import type { Ref } from "react";
 import { useMutation } from "convex/react";
-import { BookOpen, Link2, SlidersHorizontal } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import {
-  chatModels, imageModels, optionsSchema, providerNames,
-  type AgentOptions, type AgentProvider, type ProviderConnections,
+  optionsSchema, type AgentOptions, type ProviderConnections,
 } from "@my-better-t-app/backend/agent/models";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
-import {
-  DropdownMenu,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton, StudioMenu } from "../studio-controls";
+import { IconButton } from "../studio-controls";
+import { ModelMenu } from "./model-menu";
 import { ActionTooltip } from "./action-tooltip";
 import { ApplicationMode } from "./application-mode";
 import type { ConversationKey, OpenConnections } from "./types";
-
-function ModelChoices<T extends string>({
-  label,
-  models,
-  connections,
-  value,
-  disabled,
-  onSelect,
-}: {
-  label: string;
-  models: Record<T, { label: string; provider: AgentProvider }>;
-  connections: ProviderConnections;
-  value: T;
-  disabled: boolean;
-  onSelect: (model: T) => void;
-}) {
-  return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-[11px]">{label}</DropdownMenuLabel>
-      <DropdownMenuRadioGroup value={value} onValueChange={onSelect} disabled={disabled}>
-        {(Object.keys(models) as T[]).map((model) => {
-          const { label, provider } = models[model];
-          return (
-            <DropdownMenuRadioItem key={model} value={model} closeOnClick>
-              <span className="flex flex-col leading-tight">
-                {label}
-                <span className="text-[11px] text-muted-foreground">
-                  {providerNames[provider]}{connections[provider] ? "" : " · À connecter"}
-                </span>
-              </span>
-            </DropdownMenuRadioItem>
-          );
-        })}
-      </DropdownMenuRadioGroup>
-    </DropdownMenuGroup>
-  );
-}
 
 export function useAgentSettings(draftKey: string, conversationKey: ConversationKey, settings: AgentOptions) {
   const configure = useMutation(api.agent.studio.configure).withOptimisticUpdate((store, args) => {
@@ -120,37 +73,13 @@ export function Options({
           )}
         </IconButton>
       </ActionTooltip>
-      <DropdownMenu modal={false}>
-        <ActionTooltip description="Modèles et réglages">
-          <DropdownMenuTrigger render={<IconButton label="Modèles et réglages" title={undefined} />}>
-            <SlidersHorizontal aria-hidden="true" />
-          </DropdownMenuTrigger>
-        </ActionTooltip>
-        <StudioMenu side="top" align="center" className="min-w-58 max-w-[calc(100vw-1rem)]">
-          <ModelChoices
-            label="Modèle de conversation"
-            models={chatModels}
-            connections={connections}
-            value={settings.chatModel}
-            disabled={disabled}
-            onSelect={(chatModel) => change({ chatModel })}
-          />
-          <DropdownMenuSeparator className="mx-1 my-1" />
-          <ModelChoices
-            label="Modèle d’illustration"
-            models={imageModels}
-            connections={connections}
-            value={settings.imageModel}
-            disabled={disabled}
-            onSelect={(imageModel) => change({ imageModel })}
-          />
-          <DropdownMenuSeparator className="mx-1 my-1" />
-          <DropdownMenuItem onClick={() => openConnections()}>
-            <Link2 aria-hidden="true" />
-            Gérer les connexions IA
-          </DropdownMenuItem>
-        </StudioMenu>
-      </DropdownMenu>
+      <ModelMenu
+        settings={settings}
+        change={change}
+        connections={connections}
+        openConnections={openConnections}
+        disabled={disabled}
+      />
       <ApplicationMode direct={settings.direct} disabled={disabled} onChange={(direct) => change({ direct })} />
     </>
   );

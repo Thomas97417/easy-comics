@@ -2,7 +2,7 @@
 
 import { ConvexError, v } from "convex/values";
 import { z } from "zod";
-import { maxDictationBytes, type DictationFormat } from "../../agent/dictation";
+import { dictationModels, maxDictationBytes, type DictationFormat } from "../../agent/dictation";
 import { providerNames, type AgentProvider } from "../../agent/models";
 import { internal } from "../_generated/api";
 import { action } from "../_generated/server";
@@ -29,13 +29,14 @@ function readText(provider: AgentProvider, data: unknown) {
 
 function requestTranscript(provider: AgentProvider, key: string, audio: ArrayBuffer, format: DictationFormat) {
   const signal = AbortSignal.timeout(60_000);
+  const { model } = dictationModels[provider];
   if (provider === "gemini") {
     return fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key, "Api-Revision": "2026-05-20" },
       signal,
       body: JSON.stringify({
-        model: "gemini-transcribe-1",
+        model,
         store: false,
         input: [{
           type: "audio",
@@ -48,7 +49,7 @@ function requestTranscript(provider: AgentProvider, key: string, audio: ArrayBuf
 
   const router = provider === "openrouter";
   const body = new FormData();
-  body.set("model", router ? "openai/whisper-large-v3-turbo" : "gpt-transcribe");
+  body.set("model", model);
   body.set("file", new Blob([audio], { type: "audio/" + format }), "dictee." + format);
   const base = router ? "https://openrouter.ai/api/v1" : "https://api.openai.com/v1";
   return fetch(base + "/audio/transcriptions", {

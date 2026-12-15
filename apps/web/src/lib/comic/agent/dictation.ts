@@ -76,12 +76,17 @@ interface Recognition {
 
 type RecognitionConstructor = new () => Recognition;
 
-export function recognizeDictation(signal: AbortSignal, ready: Ready, preview: (text: string) => void) {
+export function speechRecognition() {
+  if (typeof window === "undefined") return;
   const browser = window as Window & {
     SpeechRecognition?: RecognitionConstructor;
     webkitSpeechRecognition?: RecognitionConstructor;
   };
-  const Speech = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+  return browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+}
+
+export function recognizeDictation(signal: AbortSignal, ready: Ready, preview: (text: string) => void) {
+  const Speech = speechRecognition();
   if (!Speech) {
     throw new DictationError("Ce navigateur ne prend pas en charge la dictée. Essayez un autre navigateur ou connectez un fournisseur IA.");
   }

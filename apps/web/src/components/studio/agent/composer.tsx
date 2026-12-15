@@ -23,6 +23,7 @@ import { PromptMenu, PromptStarters } from "./prompt-starters";
 import type { AgentProps, ComposerAttachment } from "./types";
 
 type Props = Pick<AgentProps, "editor"> & {
+  connected: boolean;
   dictation: Dictation;
   story: Story;
   memory: Memory;
@@ -43,6 +44,7 @@ type Props = Pick<AgentProps, "editor"> & {
 
 export function Composer({
   editor,
+  connected,
   dictation,
   story,
   memory,
@@ -108,7 +110,7 @@ export function Composer({
 
   return (
     <>
-      {dictation.provider && empty && !referencesOpen && (
+      {connected && empty && !referencesOpen && (
         <PromptStarters
           role={role}
           hasSelection={!!selection}
@@ -157,7 +159,7 @@ export function Composer({
               </IconButton>
             </>
           )}
-          {dictation.provider && <RolePicker role={role} disabled={!!active || !!busy} choose={chooseRole} />}
+          {connected && <RolePicker role={role} disabled={!!active || !!busy} choose={chooseRole} />}
         </div>
         {memory && (
           <NarrativeMemory
@@ -216,7 +218,7 @@ export function Composer({
               <DictationBar state={voice.state} cancel={voice.cancel} />
             ) : (
               <>
-                {dictation.provider ? (
+                {connected ? (
                   <>
                     <AttachmentMenu
                       pages={editor.comic.pages}
@@ -233,7 +235,12 @@ export function Composer({
                 ) : (
                   <span className="mr-auto pl-1.5 text-xs text-muted-foreground">Dictée du navigateur</span>
                 )}
-                <DictationButton provider={dictation.provider} start={voice.start} disabled={busy || !!stop} />
+                <DictationButton
+                  provider={dictation.provider}
+                  disconnected={dictation.disconnected}
+                  start={voice.start}
+                  disabled={busy || !!stop}
+                />
                 <SendButton stop={stop} busy={busy} disabled={disabled} />
               </>
             )}
@@ -247,11 +254,12 @@ export function Composer({
           </p>
         ) : needsConnection ? (
           <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
-            Connectez {dictation.provider ? providerNames[chatProvider] : "un fournisseur IA"} pour envoyer le message.
+            Connectez {connected ? providerNames[chatProvider] : "un fournisseur IA"} pour envoyer le message.
           </p>
         ) : (
           <ChatCosts
             provider={chatProvider}
+            dictationProvider={dictation.provider}
             includesMemory={!!memory && includeMemory && story.length > 0}
             selectedImages={selectedImages}
           />

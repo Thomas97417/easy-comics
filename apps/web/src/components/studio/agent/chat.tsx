@@ -3,7 +3,8 @@ import { useAction, useMutation } from "convex/react";
 import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { contextSchema } from "@my-better-t-app/backend/agent/commands";
-import { connectedProvider, providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { resolveDictation } from "@my-better-t-app/backend/agent/dictation";
+import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
@@ -44,8 +45,8 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const send = useMutation(api.agent.turns.send);
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").slice(0, 4);
   const chatProvider = providerForModel(thread.settings.chatModel);
-  const provider = connectedProvider(connections, chatProvider);
-  const connected = !!provider;
+  const connected = Object.values(connections).some(Boolean);
+  const { provider, disconnected } = resolveDictation(thread.settings, connections);
   const change = useAgentSettings(draftKey, conversationKey, thread.settings);
   const chatConnected = connections[chatProvider];
   const showReferences = connected && referencesOpen;
@@ -172,7 +173,8 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
       )}
       <Composer
         editor={editor}
-        dictation={{ provider, transcribe, visible }}
+        connected={connected}
+        dictation={{ provider, disconnected, transcribe, visible }}
         draft={draft.id || draft.notes.length ? draft : undefined}
         story={story}
         memory={thread.memory}

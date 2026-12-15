@@ -129,7 +129,7 @@ test("les annotations seules activent l’envoi et restent liées à leur versio
     draft = useStoryboardDraft({ _id: id, status: "approval" }, false);
     return createElement(Composer, {
       editor, draft, active: true, role: "general", chatProvider: "openrouter",
-      dictation: { provider: "openrouter", visible: true },
+      dictation: { provider: "openrouter", visible: true }, connected: true,
       submit: async (text) => {
         sent.push({ text, notes: draft.notes, edits: draft.edits });
         return false;

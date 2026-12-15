@@ -8,7 +8,7 @@ import { comicActionMessage } from "@/lib/comic/cloud";
 import { DictationError, recognizeDictation, recordDictation, type Recording } from "@/lib/comic/agent/dictation";
 
 type Transcribe = (args: FunctionArgs<typeof api.agent.dictation.transcribe>) => Promise<string>;
-export type Dictation = { provider?: AgentProvider; transcribe: Transcribe; visible: boolean };
+export type Dictation = { provider?: AgentProvider; disconnected?: boolean; transcribe: Transcribe; visible: boolean };
 
 type State =
   | { phase: "requesting" | "transcribing" }
@@ -22,7 +22,7 @@ function errorMessage(error: unknown) {
   return comicActionMessage(error, "Dictée impossible. Vérifiez le micro et votre connexion.");
 }
 
-export function useDictation({ provider, transcribe, visible }: Dictation, draftKey: string, insert: (text: string) => void) {
+export function useDictation({ provider, transcribe, visible, disconnected }: Dictation, draftKey: string, insert: (text: string) => void) {
   const session = useRef<AbortController | null>(null);
   const [state, setState] = useState<State | null>(null);
 
@@ -56,10 +56,10 @@ export function useDictation({ provider, transcribe, visible }: Dictation, draft
       window.removeEventListener("keydown", onKeyDown, true);
       cancel();
     };
-  }, [visible, provider, draftKey]);
+  }, [visible, provider, draftKey, disconnected]);
 
   async function start() {
-    if (session.current || !visible) return;
+    if (session.current || !visible || disconnected) return;
     const controller = new AbortController();
     const { signal } = controller;
     session.current = controller;

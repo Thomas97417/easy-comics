@@ -1,7 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { agent, restoreMocks, setup } from "./fixtures";
-import { maxDictationBytes } from "./dictation";
-import { connectedProvider } from "./models";
+import { agent, draftKey, restoreMocks, setup } from "./fixtures";
+import { maxDictationBytes, resolveDictation } from "./dictation";
+import { defaultOptions, defaultOptionsByProvider } from "./models";
 
 afterEach(restoreMocks);
 
@@ -11,13 +11,40 @@ const text = "Dessine une ville sous la pluie.";
 
 test("la dictée suit le chat, puis le premier compte connecté et enfin le navigateur", () => {
   const keys = { openrouter: true, gemini: true, openai: true };
-  expect(connectedProvider(keys, "openai")).toBe("openai");
+  const settings = defaultOptionsByProvider.openai;
+  expect(resolveDictation(settings, keys).provider).toBe("openai");
   keys.openai = false;
-  expect(connectedProvider(keys, "openai")).toBe("openrouter");
+  expect(resolveDictation({ ...settings, dictation: "auto" }, keys).provider).toBe("openrouter");
   keys.openrouter = false;
-  expect(connectedProvider(keys, "openai")).toBe("gemini");
+  expect(resolveDictation(settings, keys).provider).toBe("gemini");
   keys.gemini = false;
-  expect(connectedProvider(keys, "openai")).toBeUndefined();
+  expect(resolveDictation(settings, keys).provider).toBeUndefined();
+});
+
+test("un choix explicite prime sur le chat et ne bascule pas sur un autre compte payant", () => {
+  const keys = { openrouter: true, gemini: true, openai: false };
+  const choice = (dictation) => resolveDictation({ ...defaultOptions, dictation }, keys);
+  expect(choice("gemini")).toMatchObject({ provider: "gemini", disconnected: false });
+  expect(choice("browser").provider).toBeUndefined();
+  keys.gemini = false;
+  expect(choice("gemini")).toMatchObject({ provider: "gemini", disconnected: true });
+  keys.openrouter = false;
+  expect(choice("gemini").provider).toBeUndefined();
+});
+
+test("la solution de dictée est enregistrée par conversation et validée par Convex", async () => {
+  const { alice } = await setup();
+  const second = { draftKey, conversationKey: crypto.randomUUID() };
+  await alice.mutation(agent.studio.createConversation, second);
+  for (const dictation of ["browser", "openai", "openrouter", "gemini", "auto"]) {
+    const settings = { ...defaultOptions, dictation };
+    await alice.mutation(agent.studio.configure, { ...second, settings });
+    expect((await alice.query(agent.studio.get, second)).settings).toEqual(settings);
+    expect((await alice.query(agent.studio.get, { draftKey })).settings).toEqual(defaultOptions);
+  }
+  await expect(alice.mutation(agent.studio.configure, {
+    ...second, settings: { ...defaultOptions, dictation: "unknown" },
+  })).rejects.toThrow();
 });
 
 test("une dictée exige la clé du compte connecté et un enregistrement de taille valide", async () => {

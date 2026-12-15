@@ -16,6 +16,7 @@ export const settings = v.object({
   role: v.optional(v.union(v.literal("general"), v.literal("writer"), v.literal("illustrator"), v.literal("lettering"))),
   chatModel: v.string(),
   imageModel: v.string(),
+  dictation: v.optional(v.union(v.literal("auto"), v.literal("browser"), agentProvider)),
 });
 export const card = {
   kind: v.union(v.literal("style"), v.literal("character")),
