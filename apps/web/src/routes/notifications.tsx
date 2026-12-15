@@ -1,17 +1,18 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { useConvexAuth, usePaginatedQuery } from "convex/react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useConvexAuth } from "convex/react";
 import { Bell, Check } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ComicEmpty, ComicLoading, ComicLoadMore, ComicPageIntro, comicButton, comicWidth } from "@/components/comics/comic-layout";
 import { NotificationSummary } from "@/components/comics/notification-summary";
 import { useMarkNotificationRead } from "@/hooks/use-mark-notification-read";
+import { useRouteList } from "@/hooks/use-route-list";
+import { notifications } from "@/lib/comic/route-lists";
 import { notificationLink } from "@/lib/comic/notifications";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/notifications")({
-  beforeLoad: ({ context, location }) => {
-    if (!context.isAuthenticated) throw redirect({ to: "/sign-in", search: { retour: location.href } });
+  loader: ({ context, preload }) => {
+    if (preload) context.privatePrefetch.notifications();
   },
   head: () => ({ meta: [{ title: "Notifications — Trame" }] }),
   component: NotificationsPage,
@@ -19,9 +20,7 @@ export const Route = createFileRoute("/notifications")({
 
 function NotificationsPage() {
   const { isAuthenticated } = useConvexAuth();
-  const { results, status, loadMore } = usePaginatedQuery(
-    api.comicNotifications.listMine, isAuthenticated ? {} : "skip", { initialNumItems: 20 },
-  );
+  const { results, status, loadMore } = useRouteList(notifications, isAuthenticated ? {} : "skip");
   const markAsRead = useMarkNotificationRead();
 
   return (
@@ -55,7 +54,7 @@ function NotificationsPage() {
             action={<Link to="/decouvrir" className={cn(buttonVariants(), comicButton)}>Découvrir les BD</Link>}
           />
         )}
-        <ComicLoadMore status={status} onMore={() => loadMore(20)} />
+        <ComicLoadMore status={status} onMore={loadMore} />
       </div>
     </main>
   );

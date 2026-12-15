@@ -6,7 +6,7 @@ import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useObjectUrl } from "@/hooks/use-object-url";
 import type { SavedProject } from "@/lib/comic/cloud";
-import { loadThumbnail } from "@/lib/comic/thumbnail";
+import { thumbnailQuery } from "@/lib/comic/thumbnail";
 import { cn } from "@/lib/utils";
 import { ProjectPreviewDialog } from "./project-preview-dialog";
 
@@ -37,11 +37,8 @@ export function ProjectCover({ project, className, fullBleed, disabled }: CoverP
   }, [fullBleed]);
 
   const { data, isError } = useQuery({
-    queryKey: ["project-thumbnail", project.ownerId, project._id, project.revision],
-    queryFn: ({ signal }) => loadThumbnail(client, project, signal),
+    ...thumbnailQuery(client, project),
     enabled: visible,
-    staleTime: Infinity,
-    retry: false,
   });
   const image = useObjectUrl(data);
   const thumbnail = image ? (

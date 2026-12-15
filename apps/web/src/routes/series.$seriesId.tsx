@@ -2,20 +2,30 @@ import { convexQuery } from "@convex-dev/react-query";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { usePaginatedQuery } from "convex/react";
 import { ArrowLeft, BookOpen } from "lucide-react";
 import { comicGrid, PublicationCard } from "@/components/comics/comic-cards";
 import { ComicLoading, ComicLoadMore, ComicMissing, comicHeadline, comicWidth } from "@/components/comics/comic-layout";
 import { FollowCreator, SeriesLike } from "@/components/comics/community-actions";
 import { buttonVariants } from "@/components/ui/button";
+import { useRouteList } from "@/hooks/use-route-list";
+import { prefetchLifetime, seriesChapters } from "@/lib/comic/route-lists";
 import { comicChapters, formatComicViews } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 
-const seriesQuery = (seriesId: string) => convexQuery(api.comicSeries.get, { seriesId });
+const seriesQuery = (seriesId: string) => ({
+  ...convexQuery(api.comicSeries.get, { seriesId }),
+  gcTime: import.meta.env.SSR ? Infinity : prefetchLifetime,
+});
 
 export const Route = createFileRoute("/series/$seriesId")({
-  loader: async ({ context, params }) => {
+  pendingMs: 0,
+  pendingMinMs: 0,
+  pendingComponent: () => <ComicLoading label="Chargement de la série…" />,
+  loader: async ({ context, params, preload }) => {
     const series = await context.queryClient.ensureQueryData(seriesQuery(params.seriesId));
+    if (preload && series) {
+      seriesChapters.prewarm(context.convexQueryClient.convexClient, { seriesId: series._id });
+    }
     return series?.title ?? "Série";
   },
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData} — Trame` }] }),
@@ -25,9 +35,7 @@ export const Route = createFileRoute("/series/$seriesId")({
 function SeriesPage() {
   const { seriesId } = Route.useParams();
   const { data: series } = useSuspenseQuery(seriesQuery(seriesId));
-  const { results: chapters, status, loadMore } = usePaginatedQuery(
-    api.comicSeries.chapters, series ? { seriesId: series._id } : "skip", { initialNumItems: 12 },
-  );
+  const { results: chapters, status, loadMore } = useRouteList(seriesChapters, series ? { seriesId: series._id } : "skip");
   if (!series) return <ComicMissing title="Série introuvable" />;
 
   const { creator, genre } = series;
@@ -75,7 +83,7 @@ function SeriesPage() {
         <div className={comicGrid}>
           {chapters.map((chapter) => <PublicationCard key={chapter._id} publication={chapter} />)}
         </div>
-        <ComicLoadMore status={status} onMore={() => loadMore(12)} />
+        <ComicLoadMore status={status} onMore={loadMore} />
       </section>
     </main>
   );

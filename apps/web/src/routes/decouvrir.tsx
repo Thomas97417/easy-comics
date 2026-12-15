@@ -5,6 +5,7 @@ import { ComicCollectionPage, comicHeadline } from "@/components/comics/comic-la
 import { CreatorRanking } from "@/components/comics/creators/creator-ranking";
 import { DiscoverCatalog } from "@/components/comics/discover/discover-catalog";
 import type { CollectionLayout } from "@/components/comics/layout-toggle";
+import { creatorRanking, recentChapters, recentSeries } from "@/lib/comic/route-lists";
 import { cn } from "@/lib/utils";
 
 type DiscoverSearch = { vue?: "series" | "createurs"; periode?: "global" };
@@ -14,6 +15,16 @@ export const Route = createFileRoute("/decouvrir")({
     if (search.vue === "createurs") return search.periode === "global"
       ? { vue: "createurs", periode: "global" } : { vue: "createurs" };
     return search.vue === "series" ? { vue: "series" } : {};
+  },
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps, preload }) => {
+    if (!preload) return;
+    const client = context.convexQueryClient.convexClient;
+    if (deps.vue === "createurs") {
+      creatorRanking.prewarm(client, { period: deps.periode === "global" ? "all" : "week" });
+    } else {
+      (deps.vue === "series" ? recentSeries : recentChapters).prewarm(client, {});
+    }
   },
   head: () => ({ meta: [{ title: "Découvrir — Trame" }] }),
   component: DiscoverPage,

@@ -1,4 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { QueryClient } from "@tanstack/react-query";
 import { getFunctionName } from "convex/server";
 import * as storage from "./storage";
 import * as rendering from "./export";
@@ -8,7 +9,7 @@ const site = process.env.VITE_CONVEX_SITE_URL;
 process.env.VITE_CONVEX_URL = "http://localhost:3210";
 process.env.VITE_CONVEX_SITE_URL = "http://localhost:3211";
 const cloud = await import("./cloud");
-const { loadThumbnail } = await import("./thumbnail");
+const { loadThumbnail, prefetchThumbnails, thumbnailQuery } = await import("./thumbnail");
 if (url === undefined) delete process.env.VITE_CONVEX_URL;
 else process.env.VITE_CONVEX_URL = url;
 if (site === undefined) delete process.env.VITE_CONVEX_SITE_URL;
@@ -65,4 +66,26 @@ test("une ancienne création sans miniature génère sa couverture même si le c
   expect(download).toHaveBeenCalledWith(project, signal);
   expect(render).toHaveBeenCalledWith("Première page", "image/jpeg", { maxSide: 600, quality: 0.85 });
   expect(client.mutation).toHaveBeenCalledTimes(1);
+});
+
+test("le survol partage les miniatures visibles sans ouvrir les archives ni lire un autre compte", async () => {
+  const { client, download } = setup();
+  const queries = new QueryClient();
+  const current = { ...project, hasThumbnail: true };
+  try {
+    prefetchThumbnails(queries, client, "alice", [
+      current,
+      { ...project, _id: "legacy" },
+      { ...current, ownerId: "bob" },
+      { ...current, _id: "offscreen" },
+    ]);
+    expect(queries.isFetching()).toBe(1);
+    const data = await queries.fetchQuery(thumbnailQuery(client, current));
+    expect(await data.arrayBuffer()).toEqual(await image.arrayBuffer());
+    expect(client.action).toHaveBeenCalledTimes(1);
+    expect(client.mutation).not.toHaveBeenCalled();
+    expect(download).not.toHaveBeenCalled();
+  } finally {
+    queries.clear();
+  }
 });

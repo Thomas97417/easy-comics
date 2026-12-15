@@ -5,6 +5,8 @@ import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
 import Loader from "./components/loader";
+import { prefetchLifetime } from "./lib/comic/route-lists";
+import { createPrivatePrefetch } from "./lib/route-prefetch";
 import "./index.css";
 import { routeTree } from "./routeTree.gen";
 
@@ -30,9 +32,17 @@ export function getRouter() {
     routeTree,
     scrollRestoration: true,
     defaultPreload: "intent",
+    defaultPreloadDelay: 120,
+    // La fraîcheur des données est gérée par Convex et TanStack Query.
+    defaultPreloadStaleTime: 0,
+    defaultPreloadGcTime: prefetchLifetime,
     defaultPendingComponent: () => <Loader />,
     defaultNotFoundComponent: () => <div>Not Found</div>,
-    context: { queryClient, convexQueryClient },
+    context: {
+      queryClient,
+      convexQueryClient,
+      privatePrefetch: createPrivatePrefetch(convexQueryClient.convexClient, queryClient),
+    },
   });
 
   setupRouterSsrQueryIntegration({

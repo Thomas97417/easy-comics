@@ -1,8 +1,31 @@
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import type { ConvexReactClient } from "convex/react";
 import { loadComicDraft, type SavedProject } from "./cloud";
 import type { ComicPage } from "./model";
+import { prefetchLifetime } from "./route-lists";
 import { readThumbnail, writeThumbnail } from "./storage";
+
+export function thumbnailQuery(client: ConvexReactClient, project: SavedProject) {
+  return queryOptions({
+    queryKey: ["project-thumbnail", project.ownerId, project._id, project.revision],
+    queryFn: ({ signal }) => loadThumbnail(client, project, signal),
+    staleTime: Infinity,
+    gcTime: prefetchLifetime,
+    retry: false,
+  });
+}
+
+export function prefetchThumbnails(
+  queries: QueryClient, client: ConvexReactClient, owner: string, projects: SavedProject[],
+) {
+  // Les anciens projets peuvent nécessiter le transfert du brouillon entier.
+  for (const project of projects.slice(0, 3)) {
+    if (project.ownerId === owner && project.hasThumbnail) {
+      void queries.prefetchQuery(thumbnailQuery(client, project));
+    }
+  }
+}
 
 function reference({ _id, ownerId, revision }: SavedProject) {
   return { projectId: _id, ownerId, revision };
@@ -41,6 +64,7 @@ export async function loadThumbnail(client: ConvexReactClient, project: SavedPro
     const bytes = await client.action(api.comicProjects.getThumbnail, {
       projectId: project._id, revision: project.revision,
     });
+    signal.throwIfAborted();
     if (!bytes) throw new Error("Miniature indisponible.");
     const image = new Blob([bytes], { type: "image/jpeg" });
     await remember(project, image);

@@ -13,6 +13,7 @@ import {
   HeadContent,
   Scripts,
   createRootRouteWithContext,
+  redirect,
   useLocation,
   useRouteContext,
 } from "@tanstack/react-router";
@@ -21,6 +22,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { getSessionCookie } from "better-auth/cookies";
 
+import { PrivatePrefetchSession } from "@/components/private-prefetch-session";
+import type { createPrivatePrefetch } from "@/lib/route-prefetch";
 import { Toaster } from "@/components/ui/sonner";
 import { AgentNotifications } from "@/components/studio/agent/agent-notifications";
 import { authClient, clientRouteAuth } from "@/lib/auth-client";
@@ -51,6 +54,7 @@ const routesWithOverlayScrollbars = new Set([
 export interface RouterAppContext {
   queryClient: QueryClient;
   convexQueryClient: ConvexQueryClient;
+  privatePrefetch: ReturnType<typeof createPrivatePrefetch>;
 }
 
 interface RootLoadContext {
@@ -78,17 +82,15 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
   }),
 
   shellComponent: RootDocument,
-  beforeLoad: async ({ context, matches }): Promise<RootLoadContext> => {
+  beforeLoad: async ({ context, matches, location }): Promise<RootLoadContext> => {
     const isNotFound = matches.some((match) => match.globalNotFound);
     const routeId = isNotFound ? undefined : matches.at(-1)?.routeId;
     const isSettings = routeId === "/settings";
     const isAuthPage = matches.some((match) => match.routeId === "/_auth");
-    const needsAuth = !isNotFound && (
-      isSettings || routeId === "/mes-creations" || routeId === "/notifications" || isAuthPage
-    );
+    const isPrivate = isSettings || routeId === "/mes-creations" || routeId === "/notifications";
     let token: string | undefined;
     let isAuthenticated = false;
-    if (needsAuth) {
+    if (!isNotFound && (isPrivate || isAuthPage)) {
       if (import.meta.env.SSR) {
         token = await getAuth();
         if (token) context.convexQueryClient.serverHttpClient?.setAuth(token);
@@ -96,6 +98,12 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       } else {
         isAuthenticated = await clientRouteAuth(context.queryClient, async () => !!(await getAuth()));
       }
+    }
+    // Au survol depuis une page publique, le contexte parent visible dans la route
+    // enfant peut encore décrire la page active. Vérifier la destination ici.
+    if (isPrivate && !isAuthenticated) {
+      if (isSettings) throw redirect({ to: "/sign-in" });
+      throw redirect({ to: "/sign-in", search: { retour: location.href } });
     }
     return {
       hasOverlayScrollbars: routeId !== undefined && routesWithOverlayScrollbars.has(routeId),
@@ -112,7 +120,7 @@ function RootDocument({ children }: { children: ReactNode }) {
   const isStudio = useLocation({
     select: ({ pathname }) => pathname.replace(/\/+$/, "").toLowerCase() === "/atelier",
   });
-  const { hasOverlayScrollbars, isSettings, convexQueryClient, token } = useRouteContext({ from: Route.id });
+  const { hasOverlayScrollbars, isSettings, convexQueryClient, privatePrefetch, token } = useRouteContext({ from: Route.id });
   const initializeScrollbars = hasOverlayScrollbars ? "" : undefined;
 
   useEffect(() => {
@@ -142,6 +150,7 @@ function RootDocument({ children }: { children: ReactNode }) {
           storageKey="vite-ui-theme"
         >
           <ConvexBetterAuthProvider client={convexQueryClient.convexClient} authClient={authClient} initialToken={token}>
+            <PrivatePrefetchSession prefetch={privatePrefetch} />
             <AgentNotifications>
               {isStudio ? children : (
                 <div className="grid min-h-svh grid-rows-[auto_1fr_auto]">
