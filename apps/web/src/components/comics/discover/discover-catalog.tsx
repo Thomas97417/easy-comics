@@ -5,6 +5,7 @@ import type { SeriesSort } from "@/lib/comic/series-sort";
 import { cn } from "@/lib/utils";
 import { RecentChapterCard } from "../comic-cards";
 import { ComicLoadMore } from "../comic-layout";
+import { comicList } from "../comic-list-row";
 import { LayoutToggle, type CollectionLayout } from "../layout-toggle";
 import { publicationPortraitFrame, seriesPortraitFrame } from "../publication-portrait";
 import { DiscoverFeatureLoading } from "./discover-feature";
@@ -29,7 +30,7 @@ export function DiscoverCatalog({ series, sort = "recentes", layout, onLayoutCha
   const loadingFeatured = series ? catalog.loadingFeatured : loading;
   const featured = series ? catalog.featured : chapters.results.slice(0, 3);
   const grid = layout === "grid";
-  const listing = grid ? (series ? seriesGrid : chapterGrid) : "grid grid-cols-1 gap-4";
+  const listing = grid ? (series ? seriesGrid : chapterGrid) : comicList;
 
   return (
     <>

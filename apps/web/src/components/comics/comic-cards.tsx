@@ -5,11 +5,13 @@ import { ArrowUpRight, BookOpen, Heart, Layers3, MessageCircle } from "lucide-re
 import { comicChapters, comicPages } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ChapterNumberLink, ChapterSeriesLink } from "./chapter-links";
-import { DiscoverListRow } from "./discover/discover-list-row";
+import { ComicListRow } from "./comic-list-row";
+import { ComicViews } from "./comic-stats";
 import type { CollectionLayout } from "./layout-toggle";
 import { PublicationPortrait } from "./publication-portrait";
 
 export type PublicationCardData = FunctionReturnType<typeof api.comicPublications.list>["page"][number];
+export type RecentChapterData = FunctionReturnType<typeof api.comicPublications.latestBySeries>["page"][number];
 export type SeriesCardData = FunctionReturnType<typeof api.comicSeries.listByCreator>["page"][number];
 export type ComicCardData = PublicationCardData | SeriesCardData;
 
@@ -84,6 +86,7 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
             <span className="shrink-0">{length}</span>
           </span>
           <span className="inline-flex items-center gap-2">
+            {isSeries && variant === "creator" && <ComicViews count={item.viewCount} />}
             <span className="inline-flex items-center gap-1" aria-label={`${likeCount} mention${likeCount === 1 ? "" : "s"} J’aime`}>
               <Heart className="size-3.5" aria-hidden="true" />{likeCount}
             </span>
@@ -112,9 +115,9 @@ export function PublicationCard({ publication, ...options }: CardOptions & { pub
   );
 }
 
-export function RecentChapterCard({ chapter, ...options }: CardOptions & { chapter: PublicationCardData }) {
+export function RecentChapterCard({ chapter, ...options }: CardOptions & { chapter: RecentChapterData }) {
   if (options.variant === "discover") {
-    return options.layout === "list" ? <DiscoverListRow item={chapter} /> : <PublicationPortrait chapter={chapter} />;
+    return options.layout === "list" ? <ComicListRow item={chapter} /> : <PublicationPortrait chapter={chapter} />;
   }
 
   return (
@@ -126,6 +129,7 @@ export function RecentChapterCard({ chapter, ...options }: CardOptions & { chapt
 }
 
 export function SeriesCard({ series, ...options }: CardOptions & { series: SeriesCardData }) {
+  if (options.layout === "list" && options.variant === "creator") return <ComicListRow item={series} creatorPage />;
   return (
     <Link to="/series/$seriesId" params={{ seriesId: series._id }} className={cn(cardStyle, options.variant === "discover" && discoverCardStyle)}>
       <CardContent item={series} {...options} />

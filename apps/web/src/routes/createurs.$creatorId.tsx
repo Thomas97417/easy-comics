@@ -6,6 +6,7 @@ import { Layers3 } from "lucide-react";
 import { useState } from "react";
 import { SeriesCard, seriesGrid } from "@/components/comics/comic-cards";
 import { ComicEmpty, ComicLoading, ComicLoadMore, ComicMissing, comicWidth } from "@/components/comics/comic-layout";
+import { comicList } from "@/components/comics/comic-list-row";
 import { CreatorHeader } from "@/components/comics/creators/creator-header";
 import { LayoutToggle, type CollectionLayout } from "@/components/comics/layout-toggle";
 import { useRouteList } from "@/hooks/use-route-list";
@@ -58,7 +59,7 @@ function CreatorPage() {
           )}
         </div>
         {status === "LoadingFirstPage" ? <ComicLoading label="Chargement des séries…" /> : results.length ? (
-          <div className={layout === "grid" ? seriesGrid : "divide-y"}>
+          <div className={layout === "grid" ? seriesGrid : comicList}>
             {results.map((series) => <SeriesCard key={series._id} series={series} layout={layout} variant="creator" />)}
           </div>
         ) : <ComicEmpty icon={Layers3} title="Aucune série publiée" />}

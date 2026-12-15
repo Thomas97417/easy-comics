@@ -15,6 +15,11 @@ export function comicChapters(count: number) {
   return `${count} ${count > 1 ? "chapitres" : "chapitre"}`;
 }
 
-export function formatComicViews(count: number) {
+export function formatComicViews(count: number | undefined) {
+  if (count === undefined) return "Vues indisponibles";
   return `${comicNumber.format(count)} ${count > 1 ? "vues" : "vue"}`;
+}
+
+export function formatComicLikes(count: number) {
+  return `${comicNumber.format(count)} mention${count > 1 ? "s" : ""} J’aime`;
 }

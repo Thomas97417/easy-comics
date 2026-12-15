@@ -1,19 +1,16 @@
 import { Link } from "@tanstack/react-router";
-import type { api } from "@my-better-t-app/backend/convex/_generated/api";
-import type { FunctionReturnType } from "convex/server";
 import { BookOpen, Eye, Heart } from "lucide-react";
-import { comicChapters, comicNumber, formatComicViews } from "@/lib/comic/format";
+import { comicChapters, comicNumber, formatComicLikes, formatComicViews } from "@/lib/comic/format";
+import type { SeriesCardData } from "../comic-cards";
+import { ComicListRow } from "../comic-list-row";
 import type { CollectionLayout } from "../layout-toggle";
 import { PortraitCaption, PortraitCover } from "../publication-portrait";
-import { DiscoverListRow } from "./discover-list-row";
 
-export type DiscoverSeries = FunctionReturnType<typeof api.comicSeries.list>["page"][number];
-
-export function DiscoverSeriesCard({ series, layout }: { series: DiscoverSeries; layout: CollectionLayout }) {
-  if (layout === "list") return <DiscoverListRow item={series} />;
+export function DiscoverSeriesCard({ series, layout }: { series: SeriesCardData; layout: CollectionLayout }) {
+  if (layout === "list") return <ComicListRow item={series} />;
   const { _id, cover, title, viewCount, likeCount, chapterCount } = series;
-  const views = viewCount === undefined ? "Vues indisponibles" : formatComicViews(viewCount);
-  const likes = `${comicNumber.format(likeCount)} mention${likeCount > 1 ? "s" : ""} J’aime`;
+  const views = formatComicViews(viewCount);
+  const likes = formatComicLikes(likeCount);
   const chapters = comicChapters(chapterCount);
 
   return (

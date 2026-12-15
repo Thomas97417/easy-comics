@@ -2,7 +2,8 @@ import { BookOpen, Layers3 } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { ChapterNumberLink, ChapterSeriesLink } from "./chapter-links";
-import type { PublicationCardData } from "./comic-cards";
+import type { RecentChapterData } from "./comic-cards";
+import { ComicViews } from "./comic-stats";
 
 export const publicationPortraitFrame = "aspect-[5/7] overflow-hidden rounded-xl border border-foreground/10 bg-muted";
 export const seriesPortraitFrame = cn(publicationPortraitFrame, "max-sm:aspect-[2/3]");
@@ -38,7 +39,7 @@ export function PortraitCaption({ title, list, children }: { title: string; list
   );
 }
 
-export function PublicationPortrait({ chapter }: { chapter: PublicationCardData }) {
+export function PublicationPortrait({ chapter }: { chapter: RecentChapterData }) {
   const { cover, title, series } = chapter;
   return (
     <div className="min-w-0 text-center">
@@ -48,8 +49,9 @@ export function PublicationPortrait({ chapter }: { chapter: PublicationCardData 
           {series?.title ?? title}
         </h3>
       </ChapterSeriesLink>
-      <p className="mx-1 mt-0.5 flex items-baseline justify-center gap-1 text-xs leading-5 text-muted-foreground">
+      <p className="mt-0.5 flex flex-wrap items-center justify-center gap-x-3 text-xs leading-5 text-muted-foreground tabular-nums">
         <ChapterNumberLink chapter={chapter} className="shrink-0 hover:text-primary focus-visible:text-primary" />
+        <ComicViews count={chapter.viewCount} />
       </p>
     </div>
   );

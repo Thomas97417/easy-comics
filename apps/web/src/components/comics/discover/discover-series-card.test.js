@@ -5,7 +5,7 @@ import { ConvexProvider } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
-import { RecentChapterCard } from "../comic-cards";
+import { RecentChapterCard, SeriesCard } from "../comic-cards";
 import { DiscoverSeriesCard } from "./discover-series-card";
 import { useSeriesCatalog } from "./use-series-catalog";
 
@@ -53,15 +53,37 @@ test("les cartes présentent les compteurs sans genre en grille et en liste", ()
   });
 });
 
+test("le profil affiche le genre et les vues de la série sans répéter le lien du créateur", () => {
+  withDom(() => {
+    const router = catalogRouter();
+    const details = { ...series, creator, viewCount: 19, lastPublishedAt: publishedAt, description: "Mission sur Mars" };
+    const card = (layout) => createElement(RouterContextProvider, { router }, createElement(SeriesCard, {
+      layout, series: details, variant: "creator",
+    }));
+    const { container, rerender } = render(card("grid"));
+    const ui = within(container);
+    for (const layout of ["grid", "list"]) {
+      rerender(card(layout));
+      expect(ui.getByRole("link").getAttribute("href")).toBe("/series/mars");
+      expect(ui.getByText(series.genre)).toBeTruthy();
+      expect(ui.getByTitle("19 vues")).toBeTruthy();
+      expect(ui.queryByText(creator.name)).toBeNull();
+    }
+    expect(ui.getByRole("link", { name: /Voir la série Mars/ })).toBeTruthy();
+    expect(ui.getByText(details.description)).toBeTruthy();
+    expect(ui.getByRole("time").dateTime).toBe(new Date(publishedAt).toISOString());
+  });
+});
+
 test("la liste distingue les liens du chapitre, de sa série et de son créateur", () => {
   withDom(() => {
     const router = catalogRouter();
     const chapter = {
       _id: "voyage", title: "Le voyage", description: "Départ imminent", creator, publishedAt,
-      cover: null, pageCount: 4, likeCount: 2, commentCount: 1,
+      cover: null, pageCount: 4, viewCount: 7, likeCount: 2, commentCount: 1,
     };
-    const card = (parent) => createElement(RouterContextProvider, { router }, createElement(RecentChapterCard, {
-      layout: "list", variant: "discover", chapter: { ...chapter, series: parent },
+    const card = (parent, layout = "list") => createElement(RouterContextProvider, { router }, createElement(RecentChapterCard, {
+      layout, variant: "discover", chapter: { ...chapter, series: parent },
     }));
     const { container, rerender } = render(card({ _id: series._id, title: series.title, chapter: 2 }));
     const ui = within(container);
@@ -72,12 +94,16 @@ test("la liste distingue les liens du chapitre, de sa série et de son créateur
     expect(href(creator.name)).toBe("/createurs/alice");
     expect(ui.getByRole("time").dateTime).toBe(new Date(publishedAt).toISOString());
     expect(ui.getByText("4 pages")).toBeTruthy();
+    expect(ui.getByTitle("7 vues")).toBeTruthy();
+    expect(ui.getByTitle("1 commentaire")).toBeTruthy();
     expect(ui.getByText(chapter.title)).toBeTruthy();
     expect(ui.getByText(chapter.description)).toBeTruthy();
 
     rerender(card(null));
     expect(href("Lire Le voyage")).toBe("/publications/voyage");
     expect(ui.queryByRole("link", { name: /Voir la série/ })).toBeNull();
+    rerender(card(null, "grid"));
+    expect(ui.getByTitle("7 vues")).toBeTruthy();
   });
 });
 

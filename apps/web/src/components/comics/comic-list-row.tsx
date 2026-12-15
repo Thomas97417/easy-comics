@@ -1,19 +1,21 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, CalendarDays, Eye, Files, Heart, Layers3, MessageCircle } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, Files, Heart, Layers3 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { comicChapters, comicNumber, comicPages, formatComicDate, formatComicViews } from "@/lib/comic/format";
+import { comicChapters, comicNumber, comicPages, formatComicDate, formatComicLikes, formatComicViews } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
-import { ChapterNumberLink, ChapterSeriesLink } from "../chapter-links";
-import type { PublicationCardData } from "../comic-cards";
-import { PortraitCover } from "../publication-portrait";
-import type { DiscoverSeries } from "./discover-series-card";
+import { ChapterNumberLink, ChapterSeriesLink } from "./chapter-links";
+import type { RecentChapterData, SeriesCardData } from "./comic-cards";
+import { ComicViews, PublicationStats } from "./comic-stats";
+import { PortraitCover } from "./publication-portrait";
 
-type Item = DiscoverSeries | PublicationCardData;
+type Item = SeriesCardData | RecentChapterData;
+type RowProps = { item: Item; creatorPage?: boolean };
+export const comicList = "grid grid-cols-1 gap-4";
 const badge = "inline-flex shrink-0 items-center gap-1.5 rounded-md bg-accent px-2 py-1 text-[11px] leading-4 font-semibold text-accent-foreground sm:text-xs";
 const action = cn(buttonVariants({ variant: "secondary" }), "h-9 gap-2 rounded-md px-3 font-semibold transition-colors sm:h-10 sm:px-4 sm:text-[13px] lg:w-full");
 const rowLink = "absolute inset-0 z-10 rounded-xl focus-visible:outline-offset-2";
 
-function RowInfo({ item }: { item: Item }) {
+function RowInfo({ item, creatorPage }: RowProps) {
   const { creator } = item;
   const series = "chapterCount" in item;
   const title = series ? item.title : item.series?.title ?? item.title;
@@ -23,7 +25,10 @@ function RowInfo({ item }: { item: Item }) {
     <div className="flex min-w-0 flex-col items-start gap-2 sm:gap-2.5">
       <div className="flex max-w-full flex-wrap items-center gap-x-2.5 gap-y-1.5 sm:flex-nowrap">
         {series ? (
-          <span className={badge}><Layers3 aria-hidden="true" className="size-3.5" />{comicChapters(item.chapterCount)}</span>
+          <>
+            <span className={badge}><Layers3 aria-hidden="true" className="size-3.5" />{comicChapters(item.chapterCount)}</span>
+            {creatorPage && item.genre && <span className="text-xs font-medium text-muted-foreground sm:text-sm">{item.genre}</span>}
+          </>
         ) : (
           <>
             <ChapterNumberLink chapter={item} className={cn(badge, "relative z-20 no-underline hover:underline")} />
@@ -33,7 +38,7 @@ function RowInfo({ item }: { item: Item }) {
       </div>
       <h3 className="comic-type line-clamp-2 max-w-full text-[clamp(1.25rem,3vw,2.125rem)] wrap-anywhere group-hover:text-primary">{title}</h3>
       <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground sm:text-[13px]">
-        {creator && (
+        {!creatorPage && creator && (
           <span className="min-w-0 truncate">
             Par <Link
               to="/createurs/$creatorId" params={{ creatorId: creator._id }}
@@ -57,33 +62,21 @@ function RowInfo({ item }: { item: Item }) {
 
 function RowActions({ item }: { item: Item }) {
   const series = "chapterCount" in item;
-  const likes = `${comicNumber.format(item.likeCount)} mention${item.likeCount > 1 ? "s" : ""} J’aime`;
-  const views = series && item.viewCount !== undefined ? formatComicViews(item.viewCount) : "Vues indisponibles";
+  const likes = formatComicLikes(item.likeCount);
+  const views = formatComicViews(item.viewCount);
   return (
     <div className="col-span-full flex flex-wrap items-center justify-between gap-2 border-t pt-3 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:flex-col lg:justify-center lg:gap-4 lg:self-stretch lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium tabular-nums sm:text-[13px] lg:justify-center">
-        {series && (
-          <span className="inline-flex items-center gap-1.5" title={views}>
-            <Eye className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className="sr-only">{views}</span>
-            <span aria-hidden="true">
-              {item.viewCount === undefined ? "–" : (
-                <><span className="sm:hidden">{comicNumber.format(item.viewCount)}</span><span className="hidden sm:inline">{views}</span></>
-              )}
-            </span>
+      {series ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium tabular-nums sm:text-[13px] lg:justify-center">
+          <ComicViews count={item.viewCount} showLabel />
+          <span className="inline-flex items-center gap-1.5" title={likes}>
+            <Heart className="size-4 text-muted-foreground" aria-hidden="true" />
+            {comicNumber.format(item.likeCount)}<span className="sr-only sm:not-sr-only">J’aime</span>
           </span>
-        )}
-        <span className="inline-flex items-center gap-1.5" title={likes}>
-          <Heart className="size-4 text-muted-foreground" aria-hidden="true" />
-          {comicNumber.format(item.likeCount)}<span className="sr-only sm:not-sr-only">J’aime</span>
-        </span>
-        {!series && (
-          <span className="inline-flex items-center gap-1.5">
-            <MessageCircle className="size-4 text-muted-foreground" aria-hidden="true" />
-            {comicNumber.format(item.commentCount)}<span className="sr-only sm:not-sr-only">commentaire{item.commentCount > 1 && "s"}</span>
-          </span>
-        )}
-      </div>
+        </div>
+      ) : (
+        <PublicationStats publication={item} className="gap-x-3 sm:gap-x-5 sm:text-sm lg:justify-center" />
+      )}
       {series ? (
         <Link
           to="/series/$seriesId" params={{ seriesId: item._id }}
@@ -105,7 +98,7 @@ function RowActions({ item }: { item: Item }) {
   );
 }
 
-export function DiscoverListRow({ item }: { item: Item }) {
+export function ComicListRow({ item, creatorPage }: RowProps) {
   const series = "chapterCount" in item;
   return (
     <article className={cn(
@@ -116,7 +109,7 @@ export function DiscoverListRow({ item }: { item: Item }) {
       {!series && <ChapterSeriesLink chapter={item} className={rowLink} />}
       <PortraitCover cover={item.cover} series={series} className={cn("rounded-lg", !series && "aspect-[4/5] sm:aspect-[16/10]")} />
       <div className="contents min-w-0 sm:block">
-        <RowInfo item={item} />
+        <RowInfo item={item} creatorPage={creatorPage} />
         {item.description?.trim() && (
           <p className="col-span-full line-clamp-2 max-w-2xl text-[13px] leading-5 wrap-anywhere text-muted-foreground sm:mt-3 sm:text-sm sm:leading-6">
             {item.description}

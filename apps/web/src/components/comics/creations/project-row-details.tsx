@@ -1,31 +1,12 @@
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
-import { BookOpen, CalendarDays, Clock3, Eye, Files, Globe, Heart, History, Layers3, LockKeyhole, MessageCircle } from "lucide-react";
-import { comicNumber, comicPages, comicTime, formatComicDate, formatComicViews } from "@/lib/comic/format";
+import { BookOpen, CalendarDays, Clock3, Files, Globe, History, Layers3, LockKeyhole } from "lucide-react";
+import { comicPages, comicTime, formatComicDate } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
+import { PublicationStats } from "../comic-stats";
 import { ProjectActions } from "./project-actions";
 
 export type ListedProject = FunctionReturnType<typeof api.comicProjects.listMine>["page"][number];
-
-function ProjectStats({ publication }: { publication: NonNullable<ListedProject["publication"]> }) {
-  const { viewCount, likeCount, commentCount } = publication;
-  const stats = [
-    { icon: Eye, count: viewCount, label: formatComicViews(viewCount) },
-    { icon: Heart, count: likeCount, label: `${comicNumber.format(likeCount)} mention${likeCount > 1 ? "s" : ""} J’aime` },
-    { icon: MessageCircle, count: commentCount, label: `${comicNumber.format(commentCount)} commentaire${commentCount > 1 ? "s" : ""}` },
-  ];
-  return (
-    <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs font-medium tabular-nums @min-[19rem]/projects:gap-x-3 @min-[38rem]/projects:gap-x-5 @min-[38rem]/projects:text-sm">
-      {stats.map(({ icon: Icon, count, label }) => (
-        <span key={label} title={label} className="inline-flex items-center gap-1.5">
-          <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
-          <span aria-hidden="true">{comicNumber.format(count)}</span>
-          <span className="sr-only">{label}</span>
-        </span>
-      ))}
-    </div>
-  );
-}
 
 function ProjectInfo({ project }: { project: ListedProject }) {
   const { title, publication, updatedAt, createdAt, pageCount, revision } = project;
@@ -89,7 +70,12 @@ export function ProjectRowDetails({ project }: { project: ListedProject }) {
           <BookOpen aria-hidden="true" className="size-4" />
           {project.publicationId && !project.publicationIsPrivate ? "Lire" : "Aperçu"}
         </span>
-        {publication && <ProjectStats publication={publication} />}
+        {publication && (
+          <PublicationStats
+            publication={publication}
+            className="gap-x-2 @min-[19rem]/projects:gap-x-3 @min-[38rem]/projects:gap-x-5 @min-[38rem]/projects:text-sm"
+          />
+        )}
         <ProjectActions project={project} list />
       </div>
     </div>
