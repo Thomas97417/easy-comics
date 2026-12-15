@@ -2,6 +2,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { useMutation } from "convex/react";
 import { useCallback, useRef } from "react";
+import { sha256 } from "@/lib/sha256";
 
 const visitorStorageKey = "trame:chapter-view-visitor";
 const visibleRatio = 0.01;
@@ -20,9 +21,7 @@ async function chapterVisitorKey(publicationId: Id<"publications">) {
     ? await locks.request(visitorStorageKey, getOrCreateVisitorId)
     : getOrCreateVisitorId();
   // Chaque chapitre reçoit une clé différente pour le même navigateur.
-  const input = new TextEncoder().encode(`${publicationId}:${visitorId}`);
-  const digest = await crypto.subtle.digest("SHA-256", input);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return sha256(`${publicationId}:${visitorId}`);
 }
 
 export function useChapterView(publicationId: Id<"publications">) {

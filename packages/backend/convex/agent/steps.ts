@@ -1,11 +1,15 @@
 import { v } from "convex/values";
 import { internalMutation, type MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
+import { annotationSources } from "../../agent/annotations";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { providerForModel } from "../../agent/models";
 import { validatePlan } from "../../agent/validate";
-import { findThread, historyFor } from "./access";
+import { annotatedTurn, findThread, historyFor } from "./access";
 import { missingConnection, sealedProviderKey } from "./credentials";
+import { rememberNarrative } from "./memory";
+import { reviewedPlan } from "./review";
+import { narrativeNote } from "./tables";
 import { schedule } from "./turns";
 
 const ticket = { id: v.id("agentTurns"), step: v.number() };
@@ -39,9 +43,43 @@ async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, statu
   });
 }
 
-async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string) {
-  await ctx.db.patch(turn._id, { status: "failed", running: false, error });
+function imageTotals(turn: Doc<"agentTurns">, cost?: number) {
+  return { spent: turn.spent + (cost ?? 0), costKnown: turn.costKnown && cost !== undefined };
+}
+
+async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string, imageCost?: number) {
+  await ctx.db.patch(turn._id, {
+    status: "failed", running: false, partial: undefined, error,
+    ...(turn.status === "drawing" && turn.running && imageTotals(turn, imageCost)),
+  });
   await reportCompletion(ctx, turn, "failed");
+}
+
+async function planningHistory(ctx: MutationCtx, turn: Doc<"agentTurns">) {
+  const recent = await historyFor(ctx, turn).take(7);
+  const previous = recent.slice(1);
+  const sources = annotationSources(turn.annotations);
+  // A referenced plan can predate the six most recent exchanges. Keep its original command indices.
+  for (const sourceId of sources) {
+    if (previous.some((item) => item._id === sourceId)) continue;
+    const source = await annotatedTurn(ctx, turn, sourceId);
+    if (source) previous.push(source);
+  }
+  return previous.sort((a, b) => a._creationTime - b._creationTime).map((item, index, list) => {
+    const annotated = sources.has(item._id);
+    const plan = item.excluded?.length && !annotated
+      ? JSON.stringify(reviewedPlan(item, item.excluded).plan)
+      : item.plan;
+    return {
+      request: item.text,
+      annotations: item.annotations,
+      sourceTurnId: annotated ? item._id : undefined,
+      revisionTarget: item._id === turn.revisionOf || undefined,
+      response: index === list.length - 1 || annotated ? plan : plan?.slice(0, 8000),
+      excluded: annotated ? item.excluded : undefined,
+      result: item.status,
+    };
+  });
 }
 
 export const take = internalMutation({
@@ -56,25 +94,37 @@ export const take = internalMutation({
       await failTurn(ctx, turn, missingConnection(provider));
       return null;
     }
-    const previous = turn.status === "planning" ? await historyFor(ctx, turn).take(7) : [];
-    const history = previous
-      .slice(1)
-      .reverse()
-      .map((t, index, list) => ({
-        request: t.text,
-        response: index === list.length - 1 ? t.plan : t.plan?.slice(0, 8000),
-        result: t.status,
-      }));
+    const history = turn.status === "planning" ? await planningHistory(ctx, turn) : [];
     await ctx.db.patch(id, { running: true });
     return { turn, history, sealed, provider };
   },
 });
 
-export const fail = internalMutation({
-  args: { ...ticket, error: v.string() },
-  handler: async (ctx, { id, step, error }) => {
+// Only the worker holding this step may publish. Totals are absolute so a repeated
+// progress event cannot charge twice. Validation of the final plan comes later.
+export const progress = internalMutation({
+  args: {
+    ...ticket,
+    partial: v.string(),
+    activity: v.array(v.string()),
+    calls: v.number(),
+    tokens: v.number(),
+    spent: v.number(),
+    costKnown: v.boolean(),
+  },
+  handler: async (ctx, { id, step, ...update }): Promise<boolean> => {
     const turn = await ctx.db.get(id);
-    if (current(turn, step)) await failTurn(ctx, turn, error);
+    if (!current(turn, step) || turn.status !== "planning" || !turn.running) return false;
+    await ctx.db.patch(id, update);
+    return true;
+  },
+});
+
+export const fail = internalMutation({
+  args: { ...ticket, error: v.string(), imageCost: v.optional(v.number()) },
+  handler: async (ctx, { id, step, error, imageCost }) => {
+    const turn = await ctx.db.get(id);
+    if (current(turn, step)) await failTurn(ctx, turn, error, imageCost);
   },
 });
 
@@ -84,21 +134,18 @@ export const complete = internalMutation({
     cost: v.optional(v.number()),
     imagePrice: v.optional(v.number()),
     plan: v.optional(v.string()),
+    notes: v.optional(v.array(narrativeNote)),
     storage: v.optional(v.id("_storage")),
   },
-  handler: async (ctx, { id, step, cost, imagePrice, plan, storage }): Promise<boolean> => {
+  handler: async (ctx, { id, step, cost, imagePrice, plan, notes, storage }): Promise<boolean> => {
     const turn = await ctx.db.get(id);
     if (!current(turn, step) || !turn.running) return false;
-    const totals = {
-      spent: turn.spent + (cost ?? 0),
-      costKnown: turn.costKnown && cost !== undefined,
-      running: false,
-    };
     if (turn.status === "planning" && plan && !storage) {
       const parsed = planSchema.parse(JSON.parse(plan));
       const { drawings } = validatePlan(parsed, contextSchema.parse(JSON.parse(turn.context)));
       const status = drawings.length ? "approval" : parsed.commands.length ? "ready" : "answered";
-      await ctx.db.patch(id, { ...totals, plan, status, imagePrice });
+      if (notes?.length) await rememberNarrative(ctx, turn, notes);
+      await ctx.db.patch(id, { running: false, partial: undefined, plan, status, imagePrice });
       await reportCompletion(ctx, turn, status);
       return true;
     }
@@ -111,7 +158,13 @@ export const complete = internalMutation({
     });
     const outputs = [...turn.outputs, file];
     const done = outputs.length === drawings.length;
-    await ctx.db.patch(id, { ...totals, outputs, status: done ? "ready" : "drawing", step: step + 1 });
+    await ctx.db.patch(id, {
+      ...imageTotals(turn, cost),
+      running: false,
+      outputs,
+      status: done ? "ready" : "drawing",
+      step: step + 1,
+    });
     if (done) await reportCompletion(ctx, turn, "ready");
     else await schedule(ctx, id, step + 1);
     return true;

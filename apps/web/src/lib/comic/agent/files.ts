@@ -1,6 +1,8 @@
 import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
+import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { request } from "../cloud";
 import { loadImage } from "../images";
+import { layerLocation } from "../layer-stack";
 import type { ComicPage } from "../model";
 
 export type FileId = Id<"agentFiles">;
@@ -35,6 +37,19 @@ async function uploadJpeg(draftKey: string, body: Blob): Promise<FileId> {
 export async function uploadReference(draftKey: string, source: Blob | string): Promise<FileId> {
   const image = await resized(source, 1200, 0.87);
   return uploadJpeg(draftKey, image.size > maxReferenceBytes ? await resized(source, 960, 0.78) : image);
+}
+
+export async function uploadRetouches(draftKey: string, pages: ComicPage[], plan: AgentPlan, attached: string[] = []) {
+  const sources: { layerId: string; file: FileId }[] = [];
+  for (const command of plan.commands) {
+    if (command.tool !== "editImage" || attached.includes(command.id)) continue;
+    const page = pages.find((item) => item.id === command.pageId);
+    const location = page && layerLocation(page.layers, command.id);
+    if (!location || location.entry.kind !== "image" || location.entry.locked || location.ancestors.some((a) => a.locked))
+      throw new Error("L’image à retoucher est verrouillée ou indisponible.");
+    sources.push({ layerId: command.id, file: await uploadReference(draftKey, location.entry.source) });
+  }
+  return sources;
 }
 
 export async function uploadPageReference(draftKey: string, page: ComicPage): Promise<FileId> {

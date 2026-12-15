@@ -16,6 +16,7 @@ import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-libra
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
 import { newPage } from "@/lib/comic/model";
+import { organizeStoryboard } from "@/lib/comic/agent/storyboard";
 
 const env = {
   VITE_CONVEX_URL: "http://localhost:3210",
@@ -24,6 +25,10 @@ const env = {
 const previous = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
 Object.assign(process.env, env);
 const { default: AgentPanel } = await import("./panel");
+const { StoryboardSteps } = await import("./storyboard-steps");
+const { StoryboardPageView } = await import("./storyboard-page");
+const { useStoryboardDraft, draftForTurn } = await import("./use-storyboard-draft");
+const { Composer } = await import("./composer");
 const { AgentAccess } = await import("@/components/settings/agent-access");
 const agentFiles = await import("@/lib/comic/agent/files");
 for (const [key, value] of Object.entries(previous)) {
@@ -34,6 +39,184 @@ for (const [key, value] of Object.entries(previous)) {
 function previewText(scope, suffix) {
   return scope.getByText(suffix).parentElement.textContent;
 }
+
+function installDom(window) {
+  const globals = { window, document: window.document, Element: window.Element, HTMLElement: window.HTMLElement };
+  const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, globals);
+  return () => {
+    window.close();
+    Object.assign(globalThis, previous);
+  };
+}
+
+test("le téléchargement d’une case suit le fichier généré même si les images sont proposées dans le désordre", async () => {
+  const { window } = new JSDOM("<!doctype html><html><body></body></html>");
+  const restore = installDom(window);
+  const fetchImage = spyOn(agentFiles, "fetchImage").mockResolvedValue(new Blob(["image"], { type: "image/png" }));
+  const names = [];
+  window.HTMLAnchorElement.prototype.click = function () { names.push(this.download); };
+  try {
+    const [page] = organizeStoryboard([
+      { tool: "createLayout", pageId: "p", layout: "split", frames: [{ id: "a" }, { id: "b" }] },
+      { tool: "generateImage", pageId: "p", id: "b", prompt: "Le quai" },
+      { tool: "generateImage", pageId: "p", id: "a", prompt: "Le train" },
+    ], []);
+    const props = { pageName: page.name, section: "Case 1", steps: page.sections[0].steps, draftKey: "test" };
+    const ui = render(createElement(StoryboardSteps, { ...props, outputs: ["quai"] }));
+    expect(ui.getByText("Le train")).toBeTruthy();
+    expect(ui.queryByRole("button")).toBeNull();
+    ui.rerender(createElement(StoryboardSteps, { ...props, outputs: ["quai", "train"] }));
+    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Télécharger l’illustration 2" })));
+    expect(fetchImage).toHaveBeenCalledWith("test", "train");
+    expect(names).toEqual(["Illustration 2.png"]);
+  } finally {
+    cleanup();
+    fetchImage.mockRestore();
+    restore();
+  }
+});
+
+test("la vue d’ensemble affiche la retouche à son emplacement et regroupe le dialogue sous la case 3", async () => {
+  const { window } = new JSDOM("<!doctype html><html><body></body></html>");
+  const restore = installDom(window);
+  const client = new QueryClient();
+  client.setQueryData(["agent-image", "sample", "edited"], new Blob(["image"], { type: "image/png" }));
+  const [page] = organizeStoryboard([
+    { tool: "editImage", pageId: "p3", id: "img", prompt: "Les portes blindées" },
+    { tool: "updateLayer", pageId: "p3", id: "speech", patch: { text: "Mais à quel prix ?" } },
+  ], [], {
+    id: "p3", name: "Page 3", width: 1000, height: 1400,
+    layers: [
+      { id: "img", name: "Case 3", kind: "image", bounds: { x: 50, y: 980, width: 900, height: 350 } },
+      { id: "speech", name: "Bulle", kind: "bubble", bounds: { x: 90, y: 1020, width: 280, height: 100 } },
+    ],
+  });
+  function Review() {
+    const draft = useStoryboardDraft(undefined, false);
+    return createElement(StoryboardPageView, {
+      page, draftKey: "sample", outputs: ["edited"], draft: draftForTurn(draft, { _id: "history" }),
+    });
+  }
+  try {
+    const ui = render(createElement(QueryClientProvider, { client }, createElement(Review)));
+    const map = ui.getByRole("button", { name: "Aller à la case 3" });
+    expect(map.style.top).toBe("70%");
+    expect(map.style.width).toBe("90%");
+    await waitFor(() => expect(map.querySelector("img")?.src).toStartWith("blob:"));
+    expect(ui.queryByText("Éléments de la planche")).toBeNull();
+    const section = within(ui.getByRole("heading", { name: "Case 3" }).closest("li"));
+    expect(section.getByText("Les portes blindées")).toBeTruthy();
+    expect(section.getByText("Mais à quel prix ?")).toBeTruthy();
+    expect(section.getByRole("button", { name: "Annoter · Page 3 · Case 3" })).toBeTruthy();
+    expect(section.getByRole("button", { name: "Télécharger l’illustration 1" })).toBeTruthy();
+  } finally {
+    cleanup();
+    client.clear();
+    restore();
+  }
+});
+
+test("les annotations seules activent l’envoi et restent liées à leur version du découpage", async () => {
+  const { window } = new JSDOM("<!doctype html><html><body></body></html>");
+  const restore = installDom(window);
+  const page = newPage("Page 5");
+  const editor = { page, comic: { pages: [page] }, selectedEntries: [], selectedLayers: [] };
+  const target = { sourceTurnId: "original", pageId: page.id, label: "Page 5 · Case 1 · Bulle 2", commandIndex: 6 };
+  const sent = [];
+  let draft;
+  function Review({ id }) {
+    draft = useStoryboardDraft({ _id: id, status: "approval" }, false);
+    return createElement(Composer, {
+      editor, draft, active: true, role: "general", chatProvider: "openrouter",
+      submit: async (text) => {
+        sent.push({ text, notes: draft.notes, edits: draft.edits });
+        return false;
+      },
+    });
+  }
+  try {
+    const ui = render(createElement(Review, { id: "original" }));
+    const send = () => ui.getByRole("button", { name: "Envoyer" });
+    expect(send().disabled).toBe(true);
+    act(() => draft.annotate(target, "Premier avis"));
+    act(() => draft.annotate(target, "  Écourte la réplique. "));
+    expect(ui.queryByText("Premier avis")).toBeNull();
+    expect(ui.getByText("Écourte la réplique.")).toBeTruthy();
+    const sheet = { id: page.id, nameIndex: 0, name: "Page 5" };
+    act(() => draft.rename(sheet, "Le conduit"));
+    expect(draft.notes[0].label).toBe("Le conduit · Case 1 · Bulle 2");
+    act(() => draft.rename(sheet, "Page 5"));
+    fireEvent.click(ui.getByRole("button", { name: "Voir dans le découpage · " + target.label }));
+    expect(draft.focus).toMatchObject(target);
+    act(() => draft.edit(1, ""));
+    expect(send().disabled).toBe(true);
+    act(() => draft.edit(1, "Nuit noire"));
+    expect(sent).toHaveLength(0);
+    await act(async () => fireEvent.click(send()));
+    expect(sent).toEqual([{
+      text: "", notes: [{ ...target, text: "Écourte la réplique." }],
+      edits: [{ index: 0, value: "Page 5" }, { index: 1, value: "Nuit noire" }],
+    }]);
+    fireEvent.click(ui.getByRole("button", { name: "Retirer l’annotation · " + target.label }));
+    expect(send().disabled).toBe(true);
+    act(() => draft.annotate(target, "À conserver uniquement ici."));
+    ui.rerender(createElement(Review, { id: "revision" }));
+    expect(draft).toMatchObject({ notes: [], edits: [] });
+    expect(draft.focus).toBeUndefined();
+    expect(send().disabled).toBe(true);
+  } finally {
+    cleanup();
+    restore();
+  }
+});
+
+test("les découpages illustrés gardent leurs boutons et leurs annotations propres après application", () => {
+  const { window } = new JSDOM("<!doctype html><html><body></body></html>");
+  const restore = installDom(window);
+  const ready = { _id: "preview", status: "ready" };
+  const applied = { _id: "previous", status: "applied" };
+  const [page] = organizeStoryboard([
+    { tool: "generateImage", pageId: "p2", id: "c1", prompt: "Un terminal" },
+  ], []);
+  const label = "Page 2 · Case 1 · Illustration 1";
+  const target = { commandIndex: 0, pageId: page.id, label };
+  let draft;
+  function Review({ active, turn }) {
+    draft = useStoryboardDraft(active, false);
+    return createElement(StoryboardSteps, {
+      draft: draftForTurn(draft, turn), section: "Case 1", pageName: "Page 2",
+      draftKey: "test", steps: page.sections[0].steps, outputs: ["file"],
+    });
+  }
+  try {
+    const ui = render(createElement(Review, { active: ready, turn: ready }));
+    expect(ui.getByRole("button", { name: "Télécharger l’illustration 1" })).toBeTruthy();
+    expect(ui.getByRole("button", { name: "Annoter · " + label })).toBeTruthy();
+    expect(draft.revisionOf).toBeUndefined();
+    act(() => draft.annotate({ ...target, sourceTurnId: ready._id }, "Plus de contraste"));
+    expect(draft.revisionOf).toBe(ready._id);
+    expect(ui.getByText("Plus de contraste")).toBeTruthy();
+    ui.rerender(createElement(Review, { turn: applied }));
+    expect(draft.revisionOf).toBeUndefined();
+    expect(ui.queryByText("Plus de contraste")).toBeNull();
+    expect(ui.getByRole("button", { name: "Annoter · " + label })).toBeTruthy();
+    act(() => draft.annotate({ ...target, sourceTurnId: applied._id }, "Une lumière rouge"));
+    expect(draft.notes).toHaveLength(2);
+    expect(ui.getByText("Une lumière rouge")).toBeTruthy();
+    act(() => draft.locate(draft.notes[1]));
+    expect(draftForTurn(draft, ready).focus).toBeUndefined();
+    expect(draftForTurn(draft, applied).focus).toEqual(draft.notes[1]);
+    ui.rerender(createElement(Review, { active: { _id: "next", status: "approval" }, turn: applied }));
+    expect(draft.revisionOf).toBeUndefined();
+    expect(draft.notes).toHaveLength(2);
+    act(() => draft.clear());
+    expect(draft.notes).toHaveLength(0);
+  } finally {
+    cleanup();
+    restore();
+  }
+});
 
 test("le champ de message suit la connexion à OpenRouter et l’état de la demande", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -54,18 +237,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     fireEvent.change(input, { target: { value } });
     fireEvent.keyUp(input, { key: "v", ctrlKey: true });
   }
-  const previous = {
-    window: globalThis.window,
-    document: globalThis.document,
-    Element: globalThis.Element,
-    HTMLElement: globalThis.HTMLElement,
-  };
-  Object.assign(globalThis, {
-    window: dom.window,
-    document: dom.window.document,
-    Element: dom.window.Element,
-    HTMLElement: dom.window.HTMLElement,
-  });
+  const restore = installDom(dom.window);
   const fetchImage = spyOn(agentFiles, "fetchImage").mockImplementation(async (draftKey, file) =>
     new Blob([draftKey, file], { type: "image/jpeg" }),
   );
@@ -103,6 +275,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     };
     const listeners = new Set();
     const savedKeys = [];
+    const finished = [];
     const client = {
       setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
       clearAuth: () => {},
@@ -123,6 +296,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
         for (const listener of listeners) listener();
       },
       mutation: async (mutation, args) => {
+        if (getFunctionName(mutation) === "agent/turns:finish") {
+          finished.push(args);
+          return;
+        }
         expect(getFunctionName(mutation)).toBe("agent/studio:configure");
         responses["agent/studio:get"] = { ...responses["agent/studio:get"], settings: args.settings };
         for (const listener of listeners) listener();
@@ -204,21 +381,33 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     updateConversation(true);
     expect(getByRole("textbox", message).disabled).toBe(false);
     expect(queryByRole("button", connect)).toBeNull();
+    const rolePicker = getByRole("button", { name: "Rôle de l’agent · Généraliste" });
+    expect(rolePicker.disabled).toBe(false);
+    responses["agent/studio:get"].settings = { ...defaultOptions, role: "writer" };
+    updateConversation(true);
+    expect(getByRole("button", { name: "Rôle de l’agent · Scénariste" })).toBe(rolePicker);
+    expect(getByRole("button", { name: "Écrire un dialogue" })).toBeTruthy();
+    expect(queryByRole("button", { name: "Générer une image" })).toBeNull();
+    responses["agent/studio:get"].settings = defaultOptions;
+    updateConversation(true);
     const composer = getByRole("form", { name: "Écrire à l’agent" });
     const attachments = getByRole("button", { name: "Ajouter une pièce jointe" });
-    const mode = getByRole("switch", { name: "Application directe" });
+    const mode = getByRole("button", { name: "Mode d’application · Aperçu" });
     const references = getByRole("button", { name: "Références (personnages et style)" });
     const models = getByRole("button", { name: "Modèles et réglages" });
-    for (const action of [attachments, mode, references, models]) {
+    for (const action of [attachments, references, models]) {
       expect(composer.contains(action)).toBe(true);
       expect(action.textContent).toBe("");
     }
     expect(models.getAttribute("aria-haspopup")).toBe("menu");
-    expect(mode.getAttribute("aria-checked")).toBe("false");
-    fireEvent.click(mode);
-    expect(mode.getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(mode);
-    expect(mode.getAttribute("aria-checked")).toBe("false");
+    expect(composer.contains(mode)).toBe(true);
+    expect(mode.getAttribute("aria-haspopup")).toBe("menu");
+    responses["agent/studio:get"].settings = { ...defaultOptions, direct: true };
+    updateConversation(true);
+    expect(getByRole("button", { name: "Mode d’application · Auto" })).toBe(mode);
+    responses["agent/studio:get"].settings = defaultOptions;
+    updateConversation(true);
+    expect(mode.textContent).toBe("Aperçu");
 
     const focus = spyOn(getByRole("textbox", message), "focus").mockImplementation(() => {});
     fireEvent.click(getByRole("button", { name: "Créer une planche" }));
@@ -271,16 +460,39 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     updateConversation(true, [active], active._id);
     const field = getByRole("textbox", message);
     const sendButton = () => getByRole("button", { name: "Envoyer" });
+    const stopButton = () => getByRole("button", { name: "Arrêter après cet appel" });
     const illustrations = { name: "Illustrations générées" };
     expect(field.disabled).toBe(false);
     expect(sendButton().disabled).toBe(false);
+    expect(sendButton().type).toBe("submit");
+    expect(sendButton().textContent).toBe("");
     expect(getByRole("button", { name: "Valider et générer 2 images" })).toBeTruthy();
+    expect(getByRole("button", { name: "Ouvrir le découpage" }).getAttribute("aria-haspopup")).toBe("dialog");
+    expect(getByText("1 planche · 2 cases · 2 illustrations")).toBeTruthy();
     expect(queryByRole("list", illustrations)).toBeNull();
 
-    updateConversation(true, [{ ...active, status: "planning", plan: undefined }], active._id);
+    updateConversation(true, [{
+      ...active, status: "planning", plan: undefined, partial: "J’ai repéré deux cases",
+      calls: 2, activity: ["Lecture de la planche"], tokens: 320,
+    }], active._id);
+    expect(rolePicker.disabled).toBe(true);
+    expect(getByText("J’ai repéré deux cases").getAttribute("aria-busy")).toBe("true");
+    expect(getByText("Lecture de la planche")).toBeTruthy();
+    expect(getByText("2 appels de chat")).toBeTruthy();
+    expect(queryByRole("button", { name: "Appliquer" })).toBeNull();
     expect(getByRole("textbox", message)).toBe(field);
     expect(field.disabled).toBe(false);
-    expect(sendButton().disabled).toBe(true);
+    expect(queryByRole("button", { name: "Envoyer" })).toBeNull();
+    expect(composer.contains(stopButton())).toBe(true);
+    expect(stopButton().type).toBe("button");
+    expect(stopButton().disabled).toBe(false);
+    expect(queryByRole("button", { name: "Écarter la proposition" })).toBeNull();
+    await act(async () => {
+      // Stop must cancel the default click even when the button immediately returns to submit.
+      expect(fireEvent.click(stopButton())).toBe(false);
+    });
+    expect(finished).toEqual([{ id: active._id, applied: false }]);
+    expect(field.value).toBe(draft);
 
     await act(async () => {
       updateConversation(true, [{ ...active, status: "drawing", outputs: ["output-sky"] }], active._id);
@@ -289,9 +501,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(field.disabled).toBe(false);
     expect(field.readOnly).toBe(false);
     expect(field.value).toBe(draft);
-    expect(sendButton().disabled).toBe(true);
+    expect(composer.contains(stopButton())).toBe(true);
     const mutation = spyOn(client, "mutation");
     await act(async () => {
+      fireEvent.keyDown(field, { key: "Enter" });
       fireEvent.submit(composer);
     });
     expect(mutation).not.toHaveBeenCalled();
@@ -304,13 +517,19 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(gallery.queryByRole("button", second)).toBeNull();
     expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("2");
     expect(getByRole("button", { name: "Références (personnages et style)" })).toBeTruthy();
-    expect(getByRole("switch", { name: "Application directe" }).disabled).toBe(true);
+    expect(mode.disabled).toBe(true);
+    await act(async () => fireEvent.click(stopButton()));
+    expect(finished).toHaveLength(2);
+    expect(finished[1]).toEqual({ id: active._id, applied: false });
     const apply = { name: "Appliquer" };
     expect(within(reply).queryByRole("button", apply)).toBeNull();
     await act(async () => {
       updateConversation(true, [{ ...active, status: "ready", outputs: ["output-sky", "output-moon"] }], active._id);
     });
     expect(within(reply).getByRole("button", apply).disabled).toBe(false);
+    expect(within(reply).getByRole("button", { name: "Écarter la proposition" })).toBeTruthy();
+    expect(queryByRole("button", { name: "Arrêter après cet appel" })).toBeNull();
+    expect(sendButton().disabled).toBe(true);
     fireEvent.click(within(reply).getByRole("button", { name: "Masquer les modifications" }));
     fireEvent.click(within(reply).getByRole("button", { name: "Voir sur le canevas" }));
     expect(within(reply).getByRole("button", { name: "Masquer les modifications" })).toBeTruthy();
@@ -329,6 +548,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       updateConversation(false, [
         {
           _id: "turn",
+          settings: defaultOptions,
           status: "answered",
           text: "Mon échange précédent",
           plan: JSON.stringify({ message: "Voici la suite.", commands: [] }),
@@ -476,7 +696,6 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     queryClient.clear();
     fetchImage.mockRestore();
     drawingBlob.mockRestore();
-    dom.window.close();
-    Object.assign(globalThis, previous);
+    restore();
   }
 });

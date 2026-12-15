@@ -26,12 +26,22 @@ export const imageModels = {
   "openai/gpt-image-2.6-flare": { label: "GPT Image 2.6 Flare", provider: "openai", model: "gpt-image-2.6-flare" },
 } as const satisfies Record<string, AgentModel>;
 
-const modelNames = <T extends string>(models: Record<T, AgentModel>) => Object.keys(models) as T[];
+const optionKeys = <T extends string>(models: Record<T, unknown>) => Object.keys(models) as T[];
+
+export const agentRoles = {
+  general: "Généraliste",
+  writer: "Scénariste",
+  illustrator: "Illustrateur",
+  lettering: "Lettrage",
+} as const;
+export type AgentRole = keyof typeof agentRoles;
+export const maxPlanningCalls = 3;
 
 export const optionsSchema = z.strictObject({
   direct: z.boolean(),
-  chatModel: z.enum(modelNames(chatModels)),
-  imageModel: z.enum(modelNames(imageModels)),
+  role: z.enum(optionKeys(agentRoles)).optional(),
+  chatModel: z.enum(optionKeys(chatModels)),
+  imageModel: z.enum(optionKeys(imageModels)),
 });
 
 export type AgentOptions = z.infer<typeof optionsSchema>;

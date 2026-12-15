@@ -1,22 +1,21 @@
 "use node";
-import { chat, generateImage, type ImagePart, type ModelMessage, type TextPart } from "@tanstack/ai";
-import { createGeminiChat, createGeminiImage } from "@tanstack/ai-gemini";
-import { createOpenaiChat, createOpenaiImage } from "@tanstack/ai-openai";
-import { chatModels, imageModels, providerNames, type DirectProvider } from "../../agent/models";
+import { generateImage } from "@tanstack/ai";
+import { createGeminiImage } from "@tanstack/ai-gemini";
+import { createOpenaiImage } from "@tanstack/ai-openai";
+import { imageModels, providerNames, type DirectProvider } from "../../agent/models";
 import type { Drawing } from "../../agent/validate";
 import type { Doc } from "../_generated/dataModel";
 import {
-  closestRatio, drawingPrompt, imageBlob, imageRatios, planTokenLimit, ProviderError, providerTimeout,
-  type DrawingResponse, type PlanResponse, type Reference,
+  closestRatio, drawingPrompt, imageRatios, inlineImage, ProviderError, providerTimeout,
+  type DrawingResponse, type Reference,
 } from "./generation";
-import { instructions } from "./prompt";
 
-const geminiConfig = {
+export const geminiConfig = {
   baseURL: "https://generativelanguage.googleapis.com",
   vertexai: false,
   httpOptions: { timeout: providerTimeout },
 };
-const openaiConfig = {
+export const openaiConfig = {
   baseURL: "https://api.openai.com/v1",
   organization: null,
   project: null,
@@ -27,35 +26,6 @@ const openaiConfig = {
 const openaiSizes = { "1:1": "1024x1024", "2:3": "1024x1536", "3:2": "1536x1024" } as const;
 
 type Turn = Doc<"agentTurns">;
-
-function inlineImage(reference: Reference) {
-  return {
-    type: "image",
-    source: { type: "data", value: reference.base64, mimeType: reference.mimeType },
-  } satisfies ImagePart;
-}
-
-export async function planRequest(key: string, turn: Turn, text: string, references: Reference[]): Promise<PlanResponse> {
-  const model = chatModels[turn.settings.chatModel as keyof typeof chatModels];
-  if (!model || model.provider === "openrouter") throw new ProviderError("Modèle de conversation indisponible.");
-  const parts: (TextPart | ImagePart)[] = [{ type: "text", content: text }];
-  for (const reference of references) parts.push({ type: "text", content: reference.label }, inlineImage(reference));
-  const messages: ModelMessage[] = [{ role: "user", content: parts }];
-  const options = { messages, systemPrompts: [instructions], threadId: turn._id, stream: false as const, debug: false };
-  // The prompt supplies the detailed plan schema. JSON mode preserves the optional fields and command variants.
-  const result = model.provider === "gemini"
-    ? await chat({
-        ...options,
-        adapter: createGeminiChat(model.model, key, geminiConfig),
-        modelOptions: { responseMimeType: "application/json", maxOutputTokens: planTokenLimit },
-      })
-    : await chat({
-        ...options,
-        adapter: createOpenaiChat(model.model, key, openaiConfig),
-        modelOptions: { store: false, max_output_tokens: planTokenLimit, text: { format: { type: "json_object" } } },
-      });
-  return { content: result.text };
-}
 
 export async function draw(key: string, turn: Turn, drawing: Drawing, references: Reference[]): Promise<DrawingResponse> {
   const model = imageModels[turn.settings.imageModel as keyof typeof imageModels];
@@ -76,7 +46,7 @@ export async function draw(key: string, turn: Turn, drawing: Drawing, references
         size: openaiSizes[closestRatio(drawing.aspect, ["1:1", "2:3", "3:2"])],
         modelOptions: { quality: "medium", output_format: "png" },
       });
-  return { blob: imageBlob(result.images[0]?.b64Json) };
+  return { base64: result.images[0]?.b64Json };
 }
 
 export function directError(provider: DirectProvider, error: unknown) {

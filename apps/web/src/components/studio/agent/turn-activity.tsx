@@ -1,11 +1,10 @@
 import { useMutation } from "convex/react";
-import { Check, CircleAlert, Eye, EyeOff, LoaderCircle, RotateCw, Square, X } from "lucide-react";
+import { Check, CircleAlert, Eye, EyeOff, LoaderCircle, RotateCw, X } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { ConnectProvider } from "./connections";
 import type { OpenConnections, Turn } from "./types";
-import { useFinishTurn } from "./use-finish-turn";
 import type { useProposal } from "./use-proposal";
 
 type Props = {
@@ -15,13 +14,11 @@ type Props = {
   connections: ProviderConnections;
   openConnections: OpenConnections;
   run: (action: () => Promise<unknown>) => void;
-  proposal: Pick<ReturnType<typeof useProposal>, "loading" | "failure" | "showing" | "togglePreview" | "apply">;
+  proposal: Pick<ReturnType<typeof useProposal>, "working" | "dismiss" | "loading" | "failure" | "showing" | "togglePreview" | "apply" | "review">;
 };
 
 export function TurnActivity({ turn, imageCount, busy, connections, openConnections, run, proposal }: Props) {
   const resume = useMutation(api.agent.turns.resume);
-  const finish = useFinishTurn();
-  const working = turn.status === "planning" || turn.status === "drawing";
   const failed = turn.status === "failed";
   const provider = providerForModel(turn.plan ? turn.settings.imageModel : turn.settings.chatModel);
   const connected = connections[provider];
@@ -29,12 +26,11 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
   const done = turn.outputs.length;
   const error = ready ? proposal.failure : failed ? turn.error : undefined;
   const PreviewIcon = proposal.loading ? LoaderCircle : proposal.showing ? EyeOff : Eye;
-  const DismissIcon = working ? Square : X;
   if (ready && !proposal.apply) return null;
 
   return (
     <div className="space-y-2.5">
-      {working && (
+      {proposal.working && (
         <div
           role="status"
           className="space-y-2 rounded-md border border-l-2 border-l-brand bg-card px-3 py-2.5"
@@ -44,7 +40,8 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
               aria-hidden="true"
               className="size-3.5 shrink-0 text-primary motion-safe:animate-spin"
             />
-            {turn.status === "planning" ? "Préparation de la proposition…" : "Génération des images"}
+            {turn.status === "drawing" ? "Génération des images" : turn.partial
+              ? "Rédaction de la réponse…" : "Préparation de la proposition…"}
           </div>
           {turn.status === "drawing" && imageCount > 0 && (
             <>
@@ -77,6 +74,13 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
                     : "Demande interrompue"}
               </p>
               <p className="text-xs leading-5 text-muted-foreground">{error}</p>
+              {!!turn.retryPages && (
+                <p className="text-xs leading-5 text-muted-foreground">
+                  {turn.retryPages > 1
+                    ? `La reprise conserve les ${turn.retryPages} pages de la demande initiale.`
+                    : "La reprise conserve la page de la demande initiale."}
+                </p>
+              )}
               {failed && imageCount > 0 && (
                 <p className="text-[11px] leading-4 text-muted-foreground tabular-nums">
                   {done} / {imageCount} images prêtes
@@ -86,7 +90,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
           </div>
         </div>
       )}
-      {ready && (
+      {ready && proposal.review?.count !== 0 && (
         <div className="flex flex-wrap gap-2" aria-busy={proposal.loading}>
           <Button
             variant="brand"
@@ -94,7 +98,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
             disabled={busy || proposal.loading}
             onClick={() => proposal.apply?.()}
           >
-            <Check aria-hidden="true" /> Appliquer
+            <Check aria-hidden="true" /> Appliquer {proposal.review?.excluded.length ? "(" + proposal.review.count + ")" : ""}
           </Button>
           <Button
             variant="secondary"
@@ -118,23 +122,25 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
           {imageCount ? "Reprendre la génération" : "Réessayer"}
         </Button>
       )}
-      <div className="flex flex-col items-start gap-1.5">
-        {failed && (!connected || provider !== "openrouter") && (
-          <ConnectProvider provider={provider} openConnections={openConnections}>
-            Gérer les connexions IA
-          </ConnectProvider>
-        )}
-        <Button
-          className="h-auto min-h-8 max-w-full cursor-pointer justify-start gap-1.5 rounded-md border-border bg-muted/40 px-3 py-1.5 text-left leading-4 whitespace-normal text-muted-foreground dark:hover:bg-muted"
-          variant="ghost"
-          size="sm"
-          disabled={busy || proposal.loading}
-          onClick={() => run(() => finish({ id: turn._id, applied: false }))}
-        >
-          <DismissIcon aria-hidden="true" />
-          <span>{working ? "Arrêter après cet appel" : "Écarter la proposition"}</span>
-        </Button>
-      </div>
+      {!proposal.working && (
+        <div className="flex flex-col items-start gap-1.5">
+          {failed && (!connected || provider !== "openrouter") && (
+            <ConnectProvider provider={provider} openConnections={openConnections}>
+              Gérer les connexions IA
+            </ConnectProvider>
+          )}
+          <Button
+            className="h-auto min-h-8 max-w-full cursor-pointer justify-start gap-1.5 rounded-md border-border bg-muted/40 px-3 py-1.5 text-left leading-4 whitespace-normal text-muted-foreground dark:hover:bg-muted"
+            variant="ghost"
+            size="sm"
+            disabled={busy || proposal.loading}
+            onClick={() => run(proposal.dismiss)}
+          >
+            <X aria-hidden="true" />
+            <span>Écarter la proposition</span>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

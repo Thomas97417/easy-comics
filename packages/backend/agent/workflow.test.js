@@ -80,6 +80,22 @@ test("découpage obligatoire en mode direct, double soumission et reprise après
   expect((await state()).active).toBeUndefined();
 });
 
+test("une image facturée mais illisible est comptée une seule fois avant reprise", async () => {
+  const { alice, state, queued } = await setup();
+  provider();
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  await alice.mutation(agent.turns.approve, { id, changes: [] });
+  globalThis.fetch.mockResolvedValueOnce(Response.json({ data: [], usage: { cost: 0.04 } }));
+  await queued.shift()();
+  const failed = (await state()).turns[0];
+  expect(failed).toMatchObject({ status: "failed", costKnown: true, outputs: [] });
+  expect(failed.spent).toBeCloseTo(0.05);
+  await alice.mutation(agent.turns.resume, { id });
+  while (queued.length) await queued.shift()();
+  expect((await state()).turns[0].spent).toBeCloseTo(0.13);
+});
+
 test("l’expiration et l’arrêt ignorent les réponses tardives sans appel supplémentaire", async () => {
   const { alice, state, queued, timeouts } = await setup();
   const calls = provider();
@@ -147,6 +163,47 @@ test("réviser un découpage ne lance pas ses illustrations et invalide l’anci
   expect((await state()).turns[1].attachments).toEqual([attachment]);
 });
 
+test("les annotations révisent le plan retouché en une demande sans lancer les illustrations", async () => {
+  const { alice, state, queued } = await setup();
+  const images = provider();
+  const annotations = [
+    { pageId: "p1", label: "Page 1", text: "Passe au crépuscule." },
+    { pageId: "p1", sectionId: "a", label: "Page 1 · Case 1", text: "Élargis cette case." },
+    { pageId: "p1", commandIndex: 2, label: "Page 1 · Case 2 · Illustration 1", text: "Ajoute une horloge." },
+  ];
+  const request = { ...sendArgs, requestId: crypto.randomUUID(), annotations, text: "" };
+  await expect(alice.mutation(agent.turns.send, request)).rejects.toThrow("Aucun découpage");
+  const revisionOf = await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  const revised = { ...request, revisionOf, changes: [{ index: 1, value: "Un quai désert" }] };
+  for (const invalid of [
+    { ...annotations[0], pageId: "p2" }, { ...annotations[1], sectionId: "x" },
+    { ...annotations[2], commandIndex: 3 }, { ...annotations[2], text: " " }, annotations[1],
+  ]) {
+    await expect(alice.mutation(agent.turns.send, {
+      ...revised, annotations: [...annotations, invalid],
+    })).rejects.toThrow("annotation");
+  }
+  await expect(alice.mutation(agent.turns.send, { ...revised, text: "x".repeat(6000) })).rejects.toThrow("6 000");
+  expect((await state()).turns[0].status).toBe("approval");
+  expect(queued).toHaveLength(0);
+  await alice.mutation(agent.turns.send, revised);
+  await queued.shift()();
+  const turn = (await state()).turns[1];
+  expect(turn).toMatchObject({ status: "approval", annotations, outputs: [] });
+  const chats = globalThis.fetch.mock.calls
+    .map(([input, init]) => new Request(input instanceof Request ? input.clone() : input, init))
+    .filter((request) => request.url.endsWith("/chat/completions"));
+  expect(chats).toHaveLength(2);
+  const { messages } = await chats.at(-1).json();
+  expect(messages[0].content).toContain("commandIndex");
+  const content = messages[1].content;
+  const input = JSON.parse(typeof content === "string" ? content : content[0].text);
+  expect(input).toMatchObject({ request: turn.text, annotations });
+  expect(JSON.parse(input.history.at(-1).response).commands[1].prompt).toBe("Un quai désert");
+  expect(images).toHaveLength(0);
+});
+
 test("une page jointe reste nommée dans le scénario et la génération après révision", async () => {
   const { t, alice, queued, state } = await setup();
   const image = "data:image/jpeg;base64," + Buffer.from("planche").toString("base64");
@@ -185,13 +242,14 @@ test("une page jointe reste nommée dans le scénario et la génération après 
   expect((await state()).turns[1]).toMatchObject({ status: "approval", attachments: [file], referencePages });
   expect(draws).toHaveLength(0);
 
-  const requestsTo = (path) => globalThis.fetch.mock.calls
-    .filter(([url]) => url.endsWith(path))
-    .map(([, options]) => JSON.parse(options.body));
-  const plans = requestsTo("/chat/completions");
+  const requestsTo = (path) => Promise.all(globalThis.fetch.mock.calls
+    .map(([input, init]) => new Request(input instanceof Request ? input.clone() : input, init))
+    .filter((request) => request.url.endsWith(path))
+    .map((request) => request.json()));
+  const plans = await requestsTo("/chat/completions");
   expect(plans).toHaveLength(2);
   for (const plan of plans) {
-    expect(plan.messages[1].content.slice(-2)).toEqual([
+    expect(plan.messages[1].content.slice(-2)).toMatchObject([
       { type: "text", text: "Page de référence · Page 1" },
       { type: "image_url", image_url: { url: image } },
     ]);
@@ -200,10 +258,11 @@ test("une page jointe reste nommée dans le scénario et la génération après 
   await alice.mutation(agent.turns.approve, { id: revised, changes: [] });
   await queued.shift()();
   expect((await state()).turns[1]).toMatchObject({ status: "failed", outputs: [], spent: 0.01 });
+  expect((await state()).turns[1].retryPages).toBeUndefined();
 
   await alice.mutation(agent.turns.resume, { id: revised });
   await queued.shift()();
-  const imageRequests = requestsTo("/images");
+  const imageRequests = await requestsTo("/images");
   expect(imageRequests).toHaveLength(2);
   expect(imageRequests[1]).toMatchObject({
     model: "bytedance-seed/seedream-4.5",
@@ -211,7 +270,7 @@ test("une page jointe reste nommée dans le scénario et la génération après 
     aspect_ratio: "21:9",
     input_references: [{ type: "image_url", image_url: { url: image } }],
   });
-  expect(requestsTo("/chat/completions")).toHaveLength(2);
+  expect(await requestsTo("/chat/completions")).toHaveLength(2);
   expect(draws[0]).toContain("Page de référence · Page 1");
   expect((await state()).turns[1].status).toBe("ready");
 });
@@ -261,7 +320,20 @@ test("les images sources et fiches sont reprises pour la seule retouche confirm�
   expect(calls).toHaveLength(1);
   expect(calls[0]).toContain("Référence 1 : Calque portrait");
   expect(calls[0]).toContain("Référence 2 : Aya");
-  const output = (await state()).turns[0].outputs[0];
+  await alice.mutation(agent.turns.finish, { id, applied: true });
+  const [applied] = (await state()).turns;
+  const output = applied.outputs[0];
+  expect(applied.storyboardSource).toMatchObject({
+    ...context.pages[0],
+    layers: [{ id: "portrait", bounds: context.layers[0].bounds }],
+  });
+  await alice.mutation(agent.turns.send, {
+    ...sendArgs, requestId: crypto.randomUUID(), text: "",
+    annotations: [{
+      sourceTurnId: id, pageId: "p1", sectionId: "portrait", label: "Page 1 · Case 1", text: "Resserre le cadrage.",
+    }],
+  });
+  expect(calls).toHaveLength(1);
   expect(
     await t.query(internal.agent.files.lookup, { draftKey, ownerId: "alice", fileId: output }),
   ).toBeTruthy();

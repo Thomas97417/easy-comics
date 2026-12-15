@@ -8,7 +8,9 @@ export function pendingProposals(conversations: ConversationSummary[] | undefine
 }
 
 export function listPendingPages(proposals: PendingProposal[], review?: ProposalReview) {
-  const modified = new Set(proposals.flatMap(({ pageIds }) => pageIds));
+  const modified = new Set(proposals.flatMap(({ id, pageIds }) => id === review?.id
+    ? pageIds.filter((pageId) => review.pageIds.has(pageId))
+    : pageIds));
   const added = new Map<string, { page: ComicPage; proposal: PendingProposal; planPageId: string }>();
   for (const proposal of proposals) {
     if (proposal.id === review?.id) continue;

@@ -49,6 +49,14 @@ export function historyFor(ctx: QueryCtx, { ownerId, draftKey, conversationKey }
     )
     .order("desc");
 }
+export async function annotatedTurn(ctx: QueryCtx, scope: ConversationScope, id: Id<"agentTurns">) {
+  const turn = await ctx.db.get(id);
+  if (
+    turn?.ownerId === scope.ownerId && turn.draftKey === scope.draftKey &&
+    turn.conversationKey === scope.conversationKey && turn.plan &&
+    (turn.status === "applied" || (turn.status === "dismissed" && turn.outputs.length > 0))
+  ) return turn;
+}
 export async function threadFor(ctx: MutationCtx, scope: ConversationScope) {
   const thread = await findThread(ctx, scope);
   if (thread) return thread;

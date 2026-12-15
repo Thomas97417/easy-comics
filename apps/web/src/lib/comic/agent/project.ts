@@ -35,7 +35,15 @@ export function readProject(comic: Comic, page: ComicPage, selected: ReadonlySet
         hidden,
         ...(flipX && { flipX }),
         ...(flipY && { flipY }),
-        ...("text" in entry && { text: entry.text.slice(0, 1200), fontSize: entry.fontSize }),
+        ...("text" in entry && {
+          text: entry.text.slice(0, 1200), fontSize: entry.fontSize, font: entry.font, align: entry.align,
+          color: entry.color,
+        }),
+        ...(selection.has(entry.id) && {
+          fill: entry.fill, opacity: entry.opacity, border: entry.border, borderColor: entry.borderColor,
+          ...("radius" in entry && { radius: entry.radius }),
+          ...(entry.kind === "image" && { fit: entry.fit }),
+        }),
         ...(entry.kind === "bubble" && selection.has(entry.id) && {
           bubbleTail: bubbleTailSettings(bubbleLayout(entry)),
         }),

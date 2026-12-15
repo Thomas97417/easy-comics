@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { annotation } from "../../agent/annotations";
 
 export const scope = { ownerId: v.string(), draftKey: v.string() };
 export const conversationKey = v.optional(v.string());
@@ -11,6 +12,7 @@ export const directKeyPreview = v.union(
 );
 export const settings = v.object({
   direct: v.boolean(),
+  role: v.optional(v.union(v.literal("general"), v.literal("writer"), v.literal("illustrator"), v.literal("lettering"))),
   chatModel: v.string(),
   imageModel: v.string(),
 });
@@ -25,6 +27,15 @@ export const references = {
   referencePages: v.optional(v.array(v.object({ file: v.id("agentFiles"), name: v.string() }))),
   sources: v.array(v.object({ layerId: v.string(), file: v.id("agentFiles") })),
 };
+const narrativePage = {
+  pageId: v.string(),
+  fingerprint: v.string(),
+  preview: v.optional(v.id("agentFiles")),
+};
+const narration = { excerpt: v.string(), illustrated: v.boolean() };
+export const narrativeInput = v.object({ ...narrativePage, ...narration });
+const memoryPage = v.object({ ...narrativePage, summary: v.optional(v.string()), corrected: v.optional(v.boolean()) });
+export const narrativeNote = v.object({ page: v.number(), summary: v.string() });
 export const status = v.union(
   v.literal("planning"),
   v.literal("approval"),
@@ -67,6 +78,7 @@ export const agentTables = {
     .index("by_conversation", ["ownerId", "draftKey", "conversationKey"])
     .index("by_owner_and_completion", ["ownerId", "completion.at"]),
   agentCards: defineTable({ ...scope, ...card }).index("by_draft", ["ownerId", "draftKey"]),
+  agentMemories: defineTable({ ...scope, pages: v.array(memoryPage) }).index("by_draft", ["ownerId", "draftKey"]),
   agentFiles: defineTable({ ...scope, storage: v.id("_storage"), pending: v.optional(v.boolean()) }).index(
     "by_owner",
     ["ownerId"],
@@ -76,14 +88,23 @@ export const agentTables = {
     ...scope,
     conversationKey,
     ...references,
+    narrative: v.optional(v.array(memoryPage.extend({ page: v.number(), ...narration }))),
     requestId: v.string(),
     settings,
     text: v.string(),
+    annotations: v.optional(v.array(annotation)),
+    revisionOf: v.optional(v.id("agentTurns")),
     context: v.string(),
     cards: v.array(v.object(card)),
     status,
     plan: v.optional(v.string()),
+    excluded: v.optional(v.array(v.string())),
+    partial: v.optional(v.string()),
+    activity: v.optional(v.array(v.string())),
+    calls: v.optional(v.number()),
+    tokens: v.optional(v.number()),
     error: v.optional(v.string()),
+    openRouterCompatibility: v.optional(v.boolean()), // Legacy turns only. Retries always retain the tools.
     outputs: v.array(v.id("agentFiles")),
     step: v.number(),
     running: v.boolean(),

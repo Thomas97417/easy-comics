@@ -1,12 +1,11 @@
 import type { Ref } from "react";
 import { useMutation } from "convex/react";
-import { BookOpen, Link2, SlidersHorizontal, Zap } from "lucide-react";
+import { BookOpen, Link2, SlidersHorizontal } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import {
   chatModels, imageModels, optionsSchema, providerNames,
   type AgentOptions, type AgentProvider, type ProviderConnections,
 } from "@my-better-t-app/backend/agent/models";
-import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import {
@@ -21,6 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton, StudioMenu } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
+import { ApplicationMode } from "./application-mode";
 import type { ConversationKey, OpenConnections } from "./types";
 
 function ModelChoices<T extends string>({
@@ -60,9 +60,24 @@ function ModelChoices<T extends string>({
   );
 }
 
+export function useAgentSettings(draftKey: string, conversationKey: ConversationKey, settings: AgentOptions) {
+  const configure = useMutation(api.agent.studio.configure).withOptimisticUpdate((store, args) => {
+    const query = { draftKey: args.draftKey, conversationKey: args.conversationKey };
+    const studio = store.getQuery(api.agent.studio.get, query);
+    if (studio) store.setQuery(api.agent.studio.get, query, { ...studio, settings: optionsSchema.parse(args.settings) });
+  });
+
+  function change(patch: Partial<AgentOptions>) {
+    void configure({ draftKey, conversationKey, settings: { ...settings, ...patch } }).catch((error) =>
+      toast.error(comicActionMessage(error, "Réglages indisponibles.")),
+    );
+  }
+
+  return change;
+}
+
 export function Options({
-  draftKey,
-  conversationKey,
+  change,
   settings,
   connections,
   openConnections,
@@ -73,8 +88,7 @@ export function Options({
   count,
   disabled,
 }: {
-  draftKey: string;
-  conversationKey: ConversationKey;
+  change: ReturnType<typeof useAgentSettings>;
   settings: AgentOptions;
   connections: ProviderConnections;
   openConnections: OpenConnections;
@@ -85,55 +99,8 @@ export function Options({
   count: number;
   disabled: boolean;
 }) {
-  const configure = useMutation(api.agent.studio.configure).withOptimisticUpdate((store, args) => {
-    const query = { draftKey: args.draftKey, conversationKey: args.conversationKey };
-    const studio = store.getQuery(api.agent.studio.get, query);
-    if (studio) store.setQuery(api.agent.studio.get, query, { ...studio, settings: optionsSchema.parse(args.settings) });
-  });
-  const { direct } = settings;
-
-  function change(patch: Partial<AgentOptions>) {
-    void configure({ draftKey, conversationKey, settings: { ...settings, ...patch } }).catch((error) =>
-      toast.error(comicActionMessage(error, "Réglages indisponibles.")),
-    );
-  }
-
   return (
     <>
-      <ActionTooltip
-        disabled={disabled}
-        description={
-          <div className="grid gap-0.5">
-            <span className="font-semibold">{direct ? "Mode Direct" : "Mode Aperçu"}</span>
-            <span className="leading-4">
-              {disabled
-                ? "Réglable après la demande en cours."
-                : direct
-                  ? "Applique le résultat automatiquement."
-                  : "Présente le résultat avant application."}
-            </span>
-          </div>
-        }
-      >
-        <Button
-          type="button"
-          role="switch"
-          aria-label="Application directe"
-          aria-checked={direct}
-          variant="outline"
-          disabled={disabled}
-          onClick={() => change({ direct: !direct })}
-          className="h-7 cursor-pointer gap-1.5 rounded-full px-1.5 text-muted-foreground aria-checked:border-brand/45 aria-checked:bg-brand/10 aria-checked:text-brand"
-        >
-          <Zap aria-hidden="true" className="size-3.5" />
-          <span
-            aria-hidden="true"
-            className="inline-flex h-3 w-5 items-center rounded-full bg-muted p-0.5 group-aria-checked/button:bg-brand/20"
-          >
-            <span className="size-2 rounded-full bg-muted-foreground motion-safe:transition-transform group-aria-checked/button:translate-x-2 group-aria-checked/button:bg-brand" />
-          </span>
-        </Button>
-      </ActionTooltip>
       <ActionTooltip description="Références de personnages et de style">
         <IconButton
           ref={referencesTrigger}
@@ -184,6 +151,7 @@ export function Options({
           </DropdownMenuItem>
         </StudioMenu>
       </DropdownMenu>
+      <ApplicationMode direct={settings.direct} disabled={disabled} onChange={(direct) => change({ direct })} />
     </>
   );
 }

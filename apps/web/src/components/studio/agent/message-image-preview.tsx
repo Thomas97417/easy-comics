@@ -10,7 +10,10 @@ import { useSavedImage } from "./thumbnail";
 import type { ComposerAttachment } from "./types";
 
 export type ImageGalleryKind = "attachments" | "illustrations";
-export type ImagePreviewSource = ComposerAttachment | { kind: "saved"; draftKey: string; file: FileId };
+export type ImagePreviewSource =
+  | { kind: "image"; file: Blob | string }
+  | Extract<ComposerAttachment, { kind: "page" }>
+  | { kind: "saved"; draftKey: string; file: FileId };
 type Navigation = {
   index: number;
   count: number;

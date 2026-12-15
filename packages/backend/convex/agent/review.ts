@@ -1,0 +1,37 @@
+import { ConvexError } from "convex/values";
+import { contextSchema, planSchema } from "../../agent/commands";
+import { reviewPlan } from "../../agent/review";
+import { revisePlan, validatePlan, type Drawing } from "../../agent/validate";
+import type { Doc } from "../_generated/dataModel";
+import type { MutationCtx } from "../_generated/server";
+import { owned } from "./access";
+
+type Turn = Doc<"agentTurns">;
+
+export function reviewedPlan(turn: Turn, excluded: string[], changes: { index: number; value: string }[] = []) {
+  if (!turn.plan) throw new ConvexError("Proposition introuvable.");
+  const context = contextSchema.parse(JSON.parse(turn.context));
+  const original = context.pages.find((page) => page.id === context.active);
+  const plan = revisePlan(planSchema.parse(JSON.parse(turn.plan)), changes);
+  const review = reviewPlan(plan, original && { ...original, layers: context.layers }, excluded);
+  if (!review.count) throw new ConvexError("Aucun changement retenu.");
+  return { ...validatePlan(review.plan, context), excluded: review.excluded };
+}
+
+// Only approved retouches need a source. The chat may already have supplied it.
+export async function retouchSources(ctx: MutationCtx, turn: Turn, drawings: Drawing[], uploads: Turn["sources"]) {
+  const edits = drawings.filter((drawing) => drawing.edit);
+  const sources = new Map(turn.sources.map((source) => [source.layerId, source]));
+  for (const source of uploads) {
+    if (sources.has(source.layerId) || !edits.some((drawing) => drawing.id === source.layerId))
+      throw new ConvexError("Source de retouche inattendue.");
+    sources.set(source.layerId, source);
+  }
+  const result = edits.map(({ id }) => {
+    const source = sources.get(id);
+    if (!source) throw new ConvexError("L’image à retoucher est introuvable.");
+    return source;
+  });
+  await Promise.all(result.map(({ file }) => owned(ctx, turn, file)));
+  return result;
+}

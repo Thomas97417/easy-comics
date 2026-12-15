@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { isImageCommand, planSchema } from "@my-better-t-app/backend/agent/commands";
+import { isImageCommand } from "@my-better-t-app/backend/agent/commands";
 import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { toast } from "@/components/ui/toast";
 import { compose } from "@/lib/comic/agent/compose";
@@ -10,6 +10,7 @@ import type { Comic } from "@/lib/comic/model";
 import { watchDraft } from "@/lib/comic/storage";
 import type { AgentProps, ProposalReview, Turn } from "./types";
 import { useFinishTurn } from "./use-finish-turn";
+import { usePlanReview } from "./use-plan-review";
 
 type Proposal = ReturnType<typeof compose> & {
   base: Comic;
@@ -18,6 +19,7 @@ type Proposal = ReturnType<typeof compose> & {
   plan: AgentPlan;
   images: ReadonlyMap<string, Blob>;
   changed: boolean;
+  excluded?: string[];
 };
 type Application = { proposal: Proposal; pageId: string; notify: boolean };
 type ProposalAction = "inspect" | "apply";
@@ -31,6 +33,7 @@ export function useProposal({
   editor, closePanel, registerReview, reviewPageId, visible, selected = true, claimCommit,
 }: Props, active?: Turn) {
   const finish = useFinishTurn();
+  const { original: fullPlan, review, excluded } = usePlanReview(active);
   const project = useQuery(
     api.comicProjects.getMine,
     editor.cloud ? { projectId: editor.cloud.projectId } : "skip",
@@ -39,7 +42,9 @@ export function useProposal({
   const applied = useRef<string | null>(null);
   const applying = useRef<Application | null>(null);
   const [application, setApplication] = useState<Application>();
-  const cache = useRef<{ id: string; images: Map<string, Blob> } | null>(null);
+  const cache = useRef<{
+    id: string; images: Map<string, Blob>; pageIds: Map<string, string>; layerIds: Map<string, string>;
+  } | null>(null);
   const requested = useRef<{ id: Turn["_id"]; action: ProposalAction } | null>(null);
   const [preview, setPreview] = useState<Proposal>();
   const [view, setView] = useState<{ id: Turn["_id"]; visible: boolean }>();
@@ -50,7 +55,8 @@ export function useProposal({
   const { draftKey } = editor;
   const cloudChanged = !!editor.cloud && project?.revision !== editor.cloud.revision;
   const available = !!ready && applied.current !== ready && application?.proposal.turn._id !== ready;
-  const stored = available && preview?.draftKey === draftKey && preview.turn._id === ready ? preview : undefined;
+  const stored = available && preview?.draftKey === draftKey && preview.turn._id === ready &&
+    preview.excluded === excluded ? preview : undefined;
   const { comic } = editor;
   const projection = useMemo<{ prepared?: Proposal; error?: string }>(() => {
     if (!selected || !stored || stored.base === comic) return { prepared: stored };
@@ -99,13 +105,17 @@ export function useProposal({
     setPreview(undefined);
     origin.current = null;
     if (notify) toast.success("Proposition appliquée", "Annuler rétablit la version précédente.");
-    void finish({ id: proposal.turn._id, applied: true }).catch(() => {
+    void finish({
+      id: proposal.turn._id, applied: true,
+      ...(proposal.excluded?.length && { excluded: proposal.excluded }),
+    }).catch(() => {
       toast.error("Changements appliqués localement", "Le fil n’a pas pu être actualisé.");
     });
   }, [application, editor, finish]);
 
   const prepare = useEffectEvent(async (signal: AbortSignal, action?: ProposalAction) => {
-    if (!active?.plan || applying.current || applied.current === active._id || (!action && stored)) return;
+    if (!active?.plan || !fullPlan || !review?.count || applying.current ||
+      applied.current === active._id || (!action && stored)) return;
     const original = origin.current;
     if (
       !action && !selected &&
@@ -119,12 +129,14 @@ export function useProposal({
     setLoading(true);
     setFailure(undefined);
     try {
-      const plan = planSchema.parse(JSON.parse(active.plan));
-      const images = cache.current?.id === active._id ? cache.current.images : new Map<string, Blob>();
-      cache.current = { id: active._id, images };
-      for (const [i, c] of plan.commands.filter(isImageCommand).entries()) {
+      const { plan } = review;
+      if (cache.current?.id !== active._id)
+        cache.current = { id: active._id, images: new Map(), pageIds: new Map(), layerIds: new Map() };
+      const { images } = cache.current;
+      const needed = new Set(plan.commands.filter(isImageCommand).map((c) => c.id));
+      for (const [i, c] of fullPlan.commands.filter(isImageCommand).entries()) {
         signal.throwIfAborted();
-        if (images.has(c.id)) continue;
+        if (!needed.has(c.id) || images.has(c.id)) continue;
         images.set(c.id, await drawingBlob(draftKey, active.outputs[i], signal));
       }
       if (!signal.aborted) show(active, plan, images, action);
@@ -138,7 +150,10 @@ export function useProposal({
 
   const show = useEffectEvent((turn: Turn, plan: AgentPlan, images: Map<string, Blob>, action?: ProposalAction) => {
     if (turn._id !== ready || !turn.plan || applied.current === turn._id) return;
-    const result = compose(editor.comic, turn.scope, plan, images, false, stored);
+    const ids = cache.current;
+    const result = compose(editor.comic, turn.scope, plan, images, false, ids ?? undefined);
+    result.pageIds.forEach((value, key) => ids?.pageIds.set(key, value));
+    result.layerIds.forEach((value, key) => ids?.layerIds.set(key, value));
     const original = origin.current;
     const changed =
       !original ||
@@ -146,8 +161,8 @@ export function useProposal({
       original.comic !== editor.comic ||
       original.revision !== editor.cloud?.revision ||
       cloudChanged;
-    const proposal = { ...result, turn, plan, images, base: editor.comic, draftKey, changed };
-    const automatic = !action && turn.settings.direct && document.visibilityState === "visible";
+    const proposal = { ...result, turn, plan, images, base: editor.comic, draftKey, changed, excluded };
+    const automatic = !action && !excluded && turn.settings.direct && document.visibilityState === "visible";
     if (!changed && (action === "apply" || automatic) && commit(proposal, action === "apply" || visible)) return;
     setPreview(proposal);
     if (selected && action) {
@@ -169,7 +184,7 @@ export function useProposal({
     const controller = new AbortController();
     void prepare(controller.signal, request?.id === ready ? request.action : undefined);
     return () => controller.abort();
-  }, [ready, attempt, draftKey, selected]);
+  }, [ready, attempt, draftKey, selected, excluded]);
 
   useEffect(() => {
     if (ready && showing && viewPreference === undefined) {
@@ -179,7 +194,7 @@ export function useProposal({
   }, [ready, showing, viewPreference, closePanel]);
 
   function request(action: ProposalAction) {
-    if (!ready || loading || applied.current === ready) return;
+    if (!ready || !review?.count || loading || applied.current === ready) return;
     requested.current = { id: ready, action };
     setAttempt((n) => n + 1);
   }
@@ -200,9 +215,13 @@ export function useProposal({
     else showPreview();
   }
 
-  const actions = useRef<Pick<ProposalReview, "apply" | "show" | "hide">>(null);
+  async function dismiss() {
+    if (active) await finish({ id: active._id, applied: false });
+  }
+
+  const actions = useRef<Pick<ProposalReview, "apply" | "show" | "hide" | "inspect">>(null);
   useLayoutEffect(() => {
-    actions.current = { apply, show: showPreview, hide: hidePreview };
+    actions.current = { apply, show: showPreview, hide: hidePreview, inspect: () => review?.setOpen(true) };
   });
   useLayoutEffect(() => {
     if (!currentPreview) return;
@@ -214,6 +233,7 @@ export function useProposal({
       modifiedLayers: currentPreview.modifiedLayers,
       visible: showing,
       changed: currentPreview.changed || cloudChanged,
+      inspect: () => actions.current?.inspect?.(),
       apply: (pageId) => actions.current?.apply(pageId),
       show: () => actions.current?.show(),
       hide: () => actions.current?.hide(),
@@ -222,6 +242,11 @@ export function useProposal({
 
   return {
     origin,
+    review,
+    showPreview,
+    needsPreview: !showing && (currentPreview?.changed || cloudChanged),
+    working: active?.status === "planning" || active?.status === "drawing",
+    dismiss,
     loading,
     failure: failure ?? projection.error,
     showing,

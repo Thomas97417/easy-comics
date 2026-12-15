@@ -1,0 +1,195 @@
+import { isImageCommand, type AgentCommand } from "@my-better-t-app/backend/agent/commands";
+import { storyboardLayers, type StoryboardSource } from "@my-better-t-app/backend/agent/storyboard";
+import { layerLocations } from "../layer-stack";
+import { layoutBounds, layouts, type ComicPage, type Geometry } from "../model";
+
+type Bounds = Omit<Geometry, "rotation">;
+type Group = Extract<AgentCommand, { tool: "groupLayers" }>;
+export type StoryboardStep = {
+  command: AgentCommand;
+  index: number;
+  illustration?: number;
+  target?: string;
+  before?: string;
+};
+export type StoryboardSection = {
+  frameId?: string;
+  number?: number;
+  bounds?: Bounds;
+  group?: Group;
+  groupIndex?: number;
+  existingFrame?: boolean;
+  members?: string[];
+  steps: StoryboardStep[];
+};
+export type StoryboardPage = {
+  id: string;
+  name: string;
+  nameIndex?: number;
+  size?: Pick<ComicPage, "width" | "height">;
+  layouts: string[];
+  sections: StoryboardSection[];
+};
+
+function containingCase(sections: StoryboardSection[], box: Bounds) {
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const matches = sections.filter(({ bounds: b }) =>
+    b && x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height,
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function pageLayers(existing?: ComicPage, source?: StoryboardSource) {
+  const live = layerLocations(existing?.layers ?? []).map(({ entry, ancestors }) => ({
+    id: entry.id, kind: entry.kind, name: entry.name, parent: ancestors.at(-1)?.id,
+    text: "text" in entry ? entry.text : undefined,
+    bounds: entry.kind === "group" ? undefined : {
+      x: entry.x, y: entry.y, width: entry.width, height: entry.height,
+    },
+  }));
+  const layers = new Map(storyboardLayers(live).map((layer) => [layer.id, layer]));
+  for (const layer of source?.layers ?? []) {
+    layers.set(layer.id, { ...layer, bounds: layer.bounds ?? layers.get(layer.id)?.bounds });
+  }
+  return layers;
+}
+
+function caseNumber(name?: string) {
+  const match = name?.trim().match(/^case\s+([1-9]\d*)$/i);
+  if (match && Number.isSafeInteger(Number(match[1]))) return Number(match[1]);
+}
+
+// A single retouch of Case 3 stays Case 3, even if it is the first (or only) output.
+function numberCases(sections: StoryboardSection[]) {
+  const used = new Set<number>();
+  for (const section of sections) {
+    if (section.number && !used.has(section.number)) used.add(section.number);
+    else section.number = undefined;
+  }
+  let next = 1;
+  for (const section of sections) {
+    if (section.number) continue;
+    while (used.has(next)) next++;
+    section.number = next++;
+  }
+  sections.sort((a, b) => a.number! - b.number!);
+}
+
+function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage, source?: StoryboardSource): StoryboardPage {
+  const creation = steps.find(({ command }) => command.tool === "createPage");
+  const page = creation?.command.tool === "createPage" ? creation.command : source ?? existing;
+  const layers = pageLayers(existing, source);
+  const text = new Map([...layers].map(([id, layer]) => [id, layer.text]));
+  const sections: StoryboardSection[] = [];
+  const byId = new Map<string, StoryboardSection>();
+  const layoutNames: string[] = [];
+  const boxes = new Map<string, Bounds>();
+  const other: StoryboardSection = { steps: [] };
+
+  function addCase(key: string, bounds?: Bounds, number?: number) {
+    const section: StoryboardSection = { frameId: key, number, bounds, steps: [] };
+    sections.push(section);
+    byId.set(key, section);
+  }
+
+  // Layout frames establish reading order, independent of the order of image generation.
+  for (const { command: c } of steps) {
+    if (c.tool === "createLayout") {
+      const preset = page && c.layout !== "custom" ? layoutBounds(page, c.layout) : undefined;
+      layoutNames.push(layouts.find((layout) => layout.id === c.layout)?.name ?? "Mise en page personnalisée");
+      c.frames.forEach((frame, i) => addCase(frame.id, preset?.[i] ?? frame.bounds));
+    } else if (isImageCommand(c) && !byId.has(c.id)) {
+      const layer = layers.get(c.id);
+      const bounds = boxes.get(c.id) ?? layer?.bounds ?? (c.tool === "generateImage" ? c.bounds : undefined);
+      addCase(c.id, bounds, caseNumber(layer?.name) ?? caseNumber(layer?.groupName));
+    } else if (c.tool === "addBubble" || c.tool === "addText") {
+      boxes.set(c.id, c.bounds);
+    } else if (c.tool === "updateLayer") {
+      const section = byId.get(c.id);
+      const box = section?.bounds ?? boxes.get(c.id) ?? layers.get(c.id)?.bounds;
+      if (box) {
+        const updated = { ...box, ...c.patch };
+        if (section) section.bounds = updated;
+        else boxes.set(c.id, updated);
+      }
+    }
+  }
+
+  // For a dialogue-only proposal the frame itself does not appear in the plan.
+  // Use group membership first, and only infer a frame when the position is unambiguous.
+  const frames: StoryboardSection[] = [...sections];
+  for (const layer of layers.values()) {
+    if (byId.has(layer.id) || (layer.kind !== "image" && layer.kind !== "panel")) continue;
+    frames.push({
+      frameId: layer.id, bounds: boxes.get(layer.id) ?? layer.bounds, existingFrame: true,
+      number: caseNumber(layer.name) ?? caseNumber(layer.groupName), steps: [],
+    });
+  }
+  for (const { command: c } of steps) {
+    if (c.tool !== "updateLayer" && c.tool !== "addBubble" && c.tool !== "addText") continue;
+    const layer = layers.get(c.id);
+    const box = boxes.get(c.id);
+    const frameId = layer?.kind === "image" || layer?.kind === "panel" ? c.id : layer?.frameId;
+    const frame = frameId ? frames.find((f) => f.frameId === frameId) : box && containingCase(frames, box);
+    if (frame?.existingFrame && frame.frameId && !byId.has(frame.frameId)) {
+      sections.push(frame);
+      byId.set(frame.frameId, frame);
+    }
+  }
+  numberCases(sections);
+
+  // An explicit group wins over geometry, even when a caption sits outside its frame.
+  for (const { command: c, index } of steps) {
+    if (c.tool !== "groupLayers") continue;
+    const cases = c.ids.map((key) => byId.get(key)).filter((section) => section?.number);
+    let section = cases.length === 1 ? cases[0] : undefined;
+    if (!section || section.group) {
+      section = { steps: [] };
+      sections.push(section);
+    }
+    section.group = c;
+    section.groupIndex = index;
+    section.members = c.ids.flatMap((key) => {
+      const member = byId.get(key);
+      if (member === section) return [];
+      const label = member?.number ? `Case ${member.number}` : member?.group?.name ?? layers.get(key)?.name;
+      return label ? [label] : [];
+    });
+    byId.set(c.id, section);
+    for (const key of c.ids) if (!byId.has(key)) byId.set(key, section);
+  }
+
+  for (const step of steps) {
+    const c = step.command;
+    if (c.tool === "createPage" || c.tool === "createLayout" || c.tool === "groupLayers") continue;
+    const box = boxes.get(c.id);
+    const layer = layers.get(c.id);
+    const parent = layer?.frameId ? byId.get(layer.frameId) : box && containingCase(frames, box);
+    const section = byId.get(c.id) ?? parent ?? other;
+    const before = c.tool === "updateLayer" && c.patch.text ? text.get(c.id) : undefined;
+    section.steps.push({ ...step, target: layer?.name, before });
+    if (c.tool === "addBubble" || c.tool === "addText") text.set(c.id, c.text);
+    if (c.tool === "updateLayer" && c.patch.text) text.set(c.id, c.patch.text);
+  }
+  if (other.steps.length) sections.push(other);
+  return {
+    id, name: page?.name || "Planche existante", nameIndex: creation?.index,
+    size: page && { width: page.width, height: page.height }, layouts: layoutNames,
+    sections: sections.filter((section) => !section.existingFrame || section.group || section.steps.length),
+  };
+}
+
+export function organizeStoryboard(commands: AgentCommand[], pages: ComicPage[], source?: StoryboardSource) {
+  // Edits use original command indices. Files use the global order of image commands only.
+  const steps = new Map<string, StoryboardStep[]>();
+  let illustrations = 0;
+  commands.forEach((command, index) => {
+    const page = steps.get(command.pageId) ?? [];
+    page.push({ command, index, illustration: isImageCommand(command) ? ++illustrations : undefined });
+    steps.set(command.pageId, page);
+  });
+  return [...steps].map(([id, items]) =>
+    organizePage(id, items, pages.find((page) => page.id === id), source?.id === id ? source : undefined),
+  );
+}

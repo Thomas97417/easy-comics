@@ -1,5 +1,8 @@
+import { layoutBounds } from "@my-better-t-app/backend/agent/layout";
 import type { BubbleStyle } from "./bubbles/style";
 import type { ComicFont } from "./fonts";
+
+export { layoutBounds };
 
 export type Geometry = {
   x: number;
@@ -182,20 +185,7 @@ export function newPanel(page: ComicPage, bounds = centeredBounds(page, 380, 300
 }
 
 export function layoutPanels(page: ComicPage, layout: Layout): PanelLayer[] {
-  const columns = layout === "strips" ? 1 : 2;
-  const rows = layout === "strips" ? 3 : layout === "grid" ? 2 : 1;
-  const margin = Math.round(Math.min(page.width, page.height) * 0.045);
-  const gutter = Math.round(margin * 0.45);
-  const width = Math.floor((page.width - 2 * margin - (columns - 1) * gutter) / columns);
-  const height = Math.floor((page.height - 2 * margin - (rows - 1) * gutter) / rows);
-  return Array.from({ length: columns * rows }, (_, index) =>
-    newPanel(page, {
-      x: margin + (index % columns) * (width + gutter),
-      y: margin + Math.floor(index / columns) * (height + gutter),
-      width,
-      height,
-    }),
-  );
+  return layoutBounds(page, layout).map((bounds) => newPanel(page, bounds));
 }
 
 export function fillFrame(frame: ImageLayer | PanelLayer, source: Blob): ImageLayer {

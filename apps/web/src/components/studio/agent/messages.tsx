@@ -1,17 +1,24 @@
 import { useEffect, useRef } from "react";
 import { Check, ChevronUp, LoaderCircle, Sparkles, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
-import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { agentRoles, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
+import type { ComicPage } from "@/lib/comic/model";
 import { GeneratedImages, MessageAttachments } from "./message-images";
-import { money, Storyboard } from "./storyboard";
+import { Storyboard } from "./storyboard";
+import { money } from "./storyboard-approval";
+import { PlanningActivity } from "./planning-activity";
+import { MessageAnnotations } from "./message-annotations";
+import { draftForTurn, type StoryboardDraft } from "./use-storyboard-draft";
 import { TurnActivity } from "./turn-activity";
 import type { Conversation, OpenConnections, Turn } from "./types";
 import type { useProposal } from "./use-proposal";
 
 type Props = {
   draftKey: string;
+  pages: ComicPage[];
   active?: Turn;
+  draft: StoryboardDraft;
   turns: Conversation["turns"];
   loadEarlier?: () => void;
   loadingEarlier: boolean;
@@ -27,7 +34,7 @@ type Props = {
 
 function TurnSummary({ turn }: { turn: Turn }) {
   const completed = turn.status === "applied" || turn.status === "dismissed";
-  const hasCosts = turn.spent > 0 || !turn.costKnown;
+  const hasCosts = turn.status !== "planning" && (turn.spent > 0 || !turn.costKnown);
   const Icon = turn.status === "applied" ? Check : X;
   if (!completed && !hasCosts) return null;
 
@@ -36,7 +43,7 @@ function TurnSummary({ turn }: { turn: Turn }) {
       {completed && (
         <span className="inline-flex items-center gap-1">
           <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-          {turn.status === "applied" ? "Appliquée au projet" : "Proposition écartée"}
+          {turn.status === "applied" ? turn.excluded?.length ? "Appliquée en partie" : "Appliquée au projet" : "Proposition écartée"}
         </span>
       )}
       {hasCosts && (
@@ -52,7 +59,9 @@ function TurnSummary({ turn }: { turn: Turn }) {
 
 export function Messages({
   draftKey,
+  pages,
   active,
+  draft,
   turns,
   loadEarlier,
   loadingEarlier,
@@ -76,7 +85,7 @@ export function Messages({
   useEffect(() => {
     const scroll = viewport.current;
     if (visible && !hidden && scroll && keepLatestInView.current) scroll.scrollTop = scroll.scrollHeight;
-  }, [visible, hidden, latest, active?.status, active?.outputs.length]);
+  }, [visible, hidden, latest, active?.status, active?.outputs.length, active?.partial, active?.calls]);
 
   return (
     <div
@@ -121,21 +130,29 @@ export function Messages({
               >
                 <h3 className="text-[11px] leading-4 font-semibold text-accent-foreground">Vous</h3>
                 <p className="whitespace-pre-wrap">{turn.text}</p>
+                {!!turn.annotations?.length && <MessageAnnotations notes={turn.annotations} />}
                 <MessageAttachments draftKey={draftKey} turn={turn} />
               </article>
 
               <article aria-label="Réponse de l’agent" className="space-y-2.5">
                 <h3 className="flex items-center gap-1.5 text-xs font-semibold">
                   <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
-                  Agent IA
+                  {turn.settings.role ? agentRoles[turn.settings.role] : "Agent IA"}
                 </h3>
+                <PlanningActivity turn={turn} />
+                {current && turn.status === "planning" && turn.partial && (
+                  <p className="whitespace-pre-wrap" aria-busy="true">{turn.partial}</p>
+                )}
                 {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
                 <GeneratedImages draftKey={draftKey} outputs={turn.outputs} />
                 {hasActions && plan && (
                   <Storyboard
                     draftKey={draftKey}
+                    pages={pages}
                     turn={turn}
                     plan={plan}
+                    proposal={current ? proposal : undefined}
+                    draft={draftForTurn(draft, turn)}
                     check={check}
                     run={run}
                     busy={busy}

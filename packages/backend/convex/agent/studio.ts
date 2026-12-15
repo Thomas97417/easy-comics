@@ -8,8 +8,10 @@ import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { contextSchema, isImageCommand, planSchema } from "../../agent/commands";
 import { optionsSchema } from "../../agent/models";
+import { storyboardLayers } from "../../agent/storyboard";
 import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
 import { initialOptions } from "./credentials";
+import { memoryFor } from "./memory";
 import { card, conversationArgs, settings } from "./tables";
 
 export const recentCompletions = query({
@@ -113,13 +115,15 @@ export const get = query({
   args: conversationArgs,
   handler: async (ctx, { draftKey, conversationKey }) => {
     const scope = await identity(ctx, draftKey);
-    const [thread, cards] = await Promise.all([
+    const [thread, cards, memory] = await Promise.all([
       findThread(ctx, { ...scope, conversationKey }),
       cardsFor(ctx, scope),
+      memoryFor(ctx, scope),
     ]);
     return {
       settings: optionsSchema.parse(thread?.settings ?? await initialOptions(ctx, scope.ownerId)),
       cards,
+      memory: memory?.pages ?? [],
       active: thread?.active,
     };
   },
@@ -133,20 +137,30 @@ export const messages = query({
     return {
       ...result,
       page: result.page.map((turn) => {
-        const { active, selection } =
-          turn.status === "ready" || turn.status === "approval"
-            ? contextSchema.parse(JSON.parse(turn.context))
-            : { active: "", selection: [] };
+        const pending = turn.status === "ready" || turn.status === "approval";
+        const sourcePlan = turn.plan ? planSchema.safeParse(JSON.parse(turn.plan)).data : undefined;
+        const existing = sourcePlan?.commands.some((c) => c.tool === "editImage" || c.tool === "updateLayer");
+        const context = pending ? contextSchema.parse(JSON.parse(turn.context))
+          : existing || turn.excluded?.length ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined;
+        const original = context?.pages.find((page) =>
+          page.id === context.active && sourcePlan?.commands.some((c) => c.pageId === page.id));
+        const targets = new Set(sourcePlan?.commands.flatMap((c) =>
+          c.tool === "groupLayers" ? c.ids : "id" in c ? [c.id] : []));
         const {
           _id,
           requestId,
           status,
           settings,
           text,
+          annotations,
           attachments,
           referencePages,
           outputs,
           plan,
+          partial,
+          activity,
+          calls,
+          tokens,
           error,
           spent,
           costKnown,
@@ -158,15 +172,28 @@ export const messages = query({
           status,
           settings,
           text,
+          annotations,
           attachments,
           referencePages,
           outputs,
           plan,
+          partial,
+          activity,
+          calls,
+          tokens,
           error,
           spent,
           costKnown,
           imagePrice,
-          scope: { active, selection },
+          retryPages: status === "failed" && !plan ? turn.narrative?.length : undefined,
+          scope: pending && context ? { active: context.active, selection: context.selection } : { active: "", selection: [] },
+          excluded: turn.excluded,
+          sourceIds: status === "approval" ? turn.sources.map((s) => s.layerId) : undefined,
+          // Keep the original frame geometry even if the live page is later rearranged.
+          storyboardSource: original && context ? {
+            ...original, layers: storyboardLayers(context.layers.filter((layer) =>
+              targets.has(layer.id) || layer.kind === "group" || layer.kind === "image" || layer.kind === "panel")),
+          } : undefined,
         };
       }),
     };

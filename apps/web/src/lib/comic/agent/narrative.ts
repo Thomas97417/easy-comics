@@ -1,0 +1,109 @@
+import {
+  maxNarrativeExcerpt, maxNarrativePreviews, maxNarrativeText, mentionedPages,
+} from "@my-better-t-app/backend/agent/narrative";
+import type { Doc } from "@my-better-t-app/backend/convex/_generated/dataModel";
+import { sha256 } from "../../sha256";
+import { rotatedBounds } from "../geometry";
+import { layerLocations } from "../layer-stack";
+import type { Comic, ComicPage, Layer, LayerEntry } from "../model";
+import type { FileId } from "./files";
+
+export type Memory = Doc<"agentMemories">["pages"];
+const imageHashes = new WeakMap<Blob, Promise<string>>();
+
+function imageHash(source: string | Blob) {
+  if (typeof source === "string") return source;
+  const cached = imageHashes.get(source);
+  if (cached) return cached;
+  const hash = sha256(source).catch((error) => {
+    imageHashes.delete(source);
+    throw error;
+  });
+  imageHashes.set(source, hash);
+  return hash;
+}
+
+// Blob identity changes after a reload and JSON serializes every Blob as {}.
+async function fingerprint(page: ComicPage, layers: Layer[]) {
+  const { width, height, background } = page;
+  const content = await Promise.all(layers.map(async (layer) => layer.kind === "image"
+    ? { ...layer, source: await imageHash(layer.source) }
+    : layer));
+  return sha256(JSON.stringify({ width, height, background, content }));
+}
+
+// Read each case as a block, including its bubbles, before moving to the next column.
+function readingOrder(stack: LayerEntry[], visible: Set<Layer>): Layer[] {
+  const blocks = stack.map((entry) => entry.kind === "group" ? readingOrder(entry.layers, visible)
+    : visible.has(entry) ? [entry] : []);
+  return blocks.filter((block) => block.length)
+    .sort(([a], [b]) => a.y - b.y || a.x - b.x)
+    .flat();
+}
+
+function excerpt(page: ComicPage, layers: Layer[], limit: number) {
+  const lines = readingOrder(page.layers, new Set(layers)).filter((layer) => layer.kind !== "panel")
+    .map((layer) => "text" in layer ? layer.text.trim() : `[${layer.name.slice(0, 80)}]`);
+  const text = lines.join("\n");
+  if (text.length <= limit) return text;
+  const start = Math.floor((limit - 3) / 2);
+  return text.slice(0, start) + "\n…\n" + text.slice(start + 3 - limit);
+}
+
+export function storyPages(comic: Comic, active: string) {
+  const end = comic.pages.findIndex((p) => p.id === active);
+  return comic.pages.slice(0, end + 1).flatMap((page, index) => {
+    const layers = layerLocations(page.layers).flatMap(({ entry: layer }) => {
+      if (layer.kind === "group" || layer.hidden || !layer.opacity) return [];
+      const { x, y, width, height } = rotatedBounds(layer);
+      return x < page.width && y < page.height && x + width > 0 && y + height > 0 ? [layer] : [];
+    });
+    return layers.some((l) => l.kind === "image" || ("text" in l && l.text.trim()))
+      ? [{ page, layers, number: index + 1 }] : [];
+  });
+}
+
+export type Story = ReturnType<typeof storyPages>;
+
+export async function readNarrative(story: Story, memory: Memory) {
+  const saved = new Map(memory.map((entry) => [entry.pageId, entry]));
+  const older = Math.max(0, story.length - maxNarrativePreviews);
+  const remaining = maxNarrativeText - maxNarrativePreviews * maxNarrativeExcerpt;
+  const olderLimit = Math.min(maxNarrativeExcerpt, Math.floor(remaining / Math.max(1, older)));
+  // Read one page at a time to avoid buffering the entire comic in memory.
+  const entries = [];
+  for (const { page, layers, number } of story) {
+    const hash = await fingerprint(page, layers);
+    const prior = saved.get(page.id);
+    const match = prior?.fingerprint === hash ? prior : undefined;
+    entries.push({
+      page, number, fingerprint: hash, cached: match, illustrated: layers.some((l) => l.kind === "image"),
+      excerpt: excerpt(page, layers, entries.length < older ? olderLimit : maxNarrativeExcerpt),
+    });
+  }
+  return entries;
+}
+
+export async function prepareNarrative(
+  story: Story, memory: Memory, attached: ReadonlyMap<ComicPage, FileId>,
+  upload: (page: ComicPage) => Promise<FileId>, request = "",
+) {
+  const entries = await readNarrative(story, memory);
+  const mentioned = mentionedPages(request);
+  // Keep the last illustration, then prioritize explicit page numbers and unseen pages.
+  const newestFirst = entries.filter((entry) => entry.illustrated).reverse();
+  const previews = new Set(newestFirst.slice(0, 1));
+  for (const entry of newestFirst) {
+    if (previews.size < maxNarrativePreviews && mentioned.has(entry.number)) previews.add(entry);
+  }
+  for (const entry of newestFirst) {
+    if (previews.size < maxNarrativePreviews && !entry.cached?.summary) previews.add(entry);
+  }
+  return Promise.all(entries.map(async (entry) => {
+    const { page, fingerprint, excerpt, illustrated, cached } = entry;
+    const preview = previews.has(entry)
+      ? attached.get(page) ?? cached?.preview ?? await upload(page)
+      : undefined;
+    return { pageId: page.id, fingerprint, excerpt, illustrated, preview };
+  }));
+}
