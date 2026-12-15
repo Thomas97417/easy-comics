@@ -4,7 +4,7 @@ import { query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { creatorRelationship, publicationCard, publicationLike, publicCreatorSeries } from "./comics/shared";
 import { getCreatorViews, getViewCounter } from "./comics/views";
-import { publicSeriesChapters } from "./comics/visibility";
+import { nextPublicChapter, publicSeriesChapters } from "./comics/visibility";
 
 function publicPublications(ctx: QueryCtx) {
   return ctx.db.query("publications").withIndex("by_visibility", (q) => q.eq("isPrivate", undefined)).order("desc");
@@ -83,11 +83,7 @@ export const get = query({
           .withIndex("by_series_and_visibility_and_chapter", (q) => q.eq("seriesId", seriesId).eq("isPrivate", undefined).lt("chapter", chapter))
           .order("desc").first()
         : null,
-      seriesId && chapter !== undefined
-        ? ctx.db.query("publications")
-          .withIndex("by_series_and_visibility_and_chapter", (q) => q.eq("seriesId", seriesId).eq("isPrivate", undefined).gt("chapter", chapter))
-          .first()
-        : null,
+      seriesId && chapter !== undefined ? nextPublicChapter(ctx, seriesId, chapter) : null,
       viewer ? publicationLike(ctx, publication._id, viewer._id) : null,
       viewer ? creatorRelationship(ctx, publication.creatorId, viewer._id) : null,
     ]);

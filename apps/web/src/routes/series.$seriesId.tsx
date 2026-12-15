@@ -2,11 +2,11 @@ import { convexQuery } from "@convex-dev/react-query";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { ArrowLeft, BookOpen } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { comicGrid, PublicationCard } from "@/components/comics/comic-cards";
 import { ComicLoading, ComicLoadMore, ComicMissing, comicHeadline, comicWidth } from "@/components/comics/comic-layout";
 import { FollowCreator, SeriesLike } from "@/components/comics/community-actions";
-import { buttonVariants } from "@/components/ui/button";
+import { SeriesReadLink } from "@/components/comics/reader/series-read-link";
 import { useRouteList } from "@/hooks/use-route-list";
 import { prefetchLifetime, seriesChapters } from "@/lib/comic/route-lists";
 import { comicChapters, formatComicViews } from "@/lib/comic/format";
@@ -44,7 +44,6 @@ function SeriesPage() {
   if (!series) return <ComicMissing title="Série introuvable" />;
 
   const { creator, genre } = series;
-  const firstChapter = chapters[0];
   return (
     <main>
       <header className="print-panel border-b bg-muted/50">
@@ -63,14 +62,7 @@ function SeriesPage() {
             </p>
             {series.description && <p className="max-w-2xl text-sm leading-6 wrap-break-word whitespace-pre-wrap sm:text-base">{series.description}</p>}
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              {firstChapter && (
-                <Link
-                  to="/publications/$publicationId" params={{ publicationId: firstChapter._id }}
-                  className={cn(buttonVariants({ variant: "brand" }), "mb-[3px] h-11 gap-2 rounded-md px-4 text-sm font-semibold")}
-                >
-                  <BookOpen aria-hidden="true" /> {series.chapterCount === 1 ? "Lire le chapitre" : "Lire le premier chapitre"}
-                </Link>
-              )}
+              <SeriesReadLink series={series} chapters={chapters} hasMore={status !== "Exhausted"} />
               <SeriesLike seriesId={series._id} liked={!!series.viewer?.liked} count={series.likeCount} className="h-[calc(2.75rem_+_3px)]" />
               {creator && <FollowCreator creatorId={creator._id} viewer={series.viewer} />}
             </div>

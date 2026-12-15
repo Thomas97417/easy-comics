@@ -12,7 +12,7 @@ import {
   publicCreatorSeries, requireComicUser, seriesCard, seriesLike,
 } from "./comics/shared";
 import { getViewCounter } from "./comics/views";
-import { publicChapterCount, publicSeriesChapters } from "./comics/visibility";
+import { latestChapterNumber, publicChapterCount, publicSeriesChapters } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
 
 export const create = mutation({
@@ -110,13 +110,15 @@ export const get = query({
       : await ctx.db.query("series").withIndex("by_slug", (q) => q.eq("slug", seriesId)).unique();
     if (!entry?.creatorId || !publicChapterCount(entry)) return null;
     const viewer = await authComponent.safeGetAuthUser(ctx);
-    const [card, like, follow] = await Promise.all([
+    const [card, like, follow, latestChapter] = await Promise.all([
       seriesCardWithViews(ctx, entry),
       viewer ? seriesLike(ctx, entry._id, viewer._id) : null,
       viewer ? creatorRelationship(ctx, entry.creatorId, viewer._id) : null,
+      latestChapterNumber(ctx, entry),
     ]);
     return {
       ...card,
+      latestChapter,
       viewer: viewer ? { liked: !!like, following: !!follow, own: viewer._id === entry.ownerId } : null,
     };
   },
