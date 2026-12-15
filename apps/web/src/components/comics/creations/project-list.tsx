@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { useConvexAuth, usePaginatedQuery } from "convex/react";
+import { useConvexAuth } from "convex/react";
 import { Globe, LockKeyhole, PanelsTopLeft } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useRouteList } from "@/hooks/use-route-list";
+import { projects } from "@/lib/comic/route-lists";
 import { cn } from "@/lib/utils";
 import { ComicEmpty, ComicLoading, ComicLoadMore } from "../comic-layout";
 import type { CollectionLayout } from "../layout-toggle";
@@ -42,10 +43,8 @@ export function ProjectList({ counts }: { counts?: Record<ProjectVisibility, num
   const { isAuthenticated } = useConvexAuth();
   const [visibility, setVisibility] = useState<ProjectVisibility>("all");
   const [layout, setLayout] = useState<CollectionLayout>("grid");
-  const { results, status, loadMore } = usePaginatedQuery(
-    api.comicProjects.listMine,
-    isAuthenticated ? { visibility: visibility === "all" ? undefined : visibility } : "skip",
-    { initialNumItems: 12 },
+  const { results, status, loadMore } = useRouteList(
+    projects, !isAuthenticated ? "skip" : visibility === "all" ? {} : { visibility },
   );
   const loading = status === "LoadingFirstPage";
   const single = results.length === 1;
@@ -68,7 +67,7 @@ export function ProjectList({ counts }: { counts?: Record<ProjectVisibility, num
           {results.map((project) => <ProjectCard key={project._id} project={project} layout={single ? "single" : layout} />)}
         </ul>
       )}
-      <ComicLoadMore status={status} onMore={() => loadMore(12)} />
+      <ComicLoadMore status={status} onMore={loadMore} />
     </section>
   );
 }

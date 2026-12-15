@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowRight, ArrowUpRight, Eye, Trophy } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { useRouteList } from "@/hooks/use-route-list";
+import { creatorRanking } from "@/lib/comic/route-lists";
 import { formatComicViews } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ComicEmpty, ComicLoading, ComicLoadMore, comicButton } from "../comic-layout";
@@ -16,7 +17,7 @@ const periods = [
 ] as const;
 
 export function CreatorRanking({ period }: { period: "week" | "all" }) {
-  const { results, status, loadMore } = usePaginatedQuery(api.comicCreators.ranking, { period }, { initialNumItems: 10 });
+  const { results, status, loadMore } = useRouteList(creatorRanking, { period });
   const week = period === "week";
   return (
     <section aria-labelledby="creator-ranking" className="space-y-5 border-t pt-6 sm:pt-8 lg:space-y-6">
@@ -53,7 +54,7 @@ export function CreatorRanking({ period }: { period: "week" | "all" }) {
           )}
         />
       )}
-      <ComicLoadMore status={status} onMore={() => loadMore(10)} />
+      <ComicLoadMore status={status} onMore={loadMore} />
     </section>
   );
 }

@@ -1,5 +1,6 @@
 export const comicFileType = "application/octet-stream";
 export const maxComicFileSize = 80 * 1024 * 1024;
+export const maxThumbnailSize = 512 * 1024;
 export const maxManifestSize = 2 * 1024 * 1024;
 export const maxComicPages = 100;
 export const maxPublicationPageSize = 5 * 1024 * 1024;
@@ -9,6 +10,10 @@ export const maxCommentLength = 2000;
 export const maxCreatorBioLength = 280;
 
 export type ComicAsset = { size: number; type: string };
+
+export function hasJpegSignature(bytes: Uint8Array) {
+  return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+}
 
 type ComicManifest = {
   version: 1;

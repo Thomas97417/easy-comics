@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
 import { mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
+import { recordCreations } from "./comicCreations";
 import {
   comicText, creatorRelationship, normalizeSearchText, publicationCard,
   publicCreatorSeries, requireComicUser, seriesCard, seriesLike,
@@ -28,6 +29,7 @@ export const create = mutation({
       chapterCount: 0,
       likeCount: 0,
     });
+    await recordCreations(ctx, user._id);
     return { _id: id, ...entry, chapterCount: 0 };
   },
 });

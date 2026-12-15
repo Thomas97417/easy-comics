@@ -1,5 +1,6 @@
 import {
   comicFileType,
+  hasJpegSignature,
   inspectComicFile,
   maxComicFileSize,
   maxComicTitleLength,
@@ -116,7 +117,7 @@ export const uploadComicDraft = httpAction(async (ctx, request) => {
 async function isPublicationImage(page: FormDataEntryValue) {
   if (typeof page === "string" || page.type !== "image/jpeg" || page.size > maxPublicationPageSize) return false;
   const signature = new Uint8Array(await page.slice(0, 3).arrayBuffer());
-  return signature[0] === 255 && signature[1] === 216 && signature[2] === 255;
+  return hasJpegSignature(signature);
 }
 
 export const publishComic = httpAction(async (ctx, request) => {

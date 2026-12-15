@@ -2,20 +2,30 @@ import { convexQuery } from "@convex-dev/react-query";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { usePaginatedQuery } from "convex/react";
 import { Layers3 } from "lucide-react";
 import { useState } from "react";
 import { SeriesCard, seriesGrid } from "@/components/comics/comic-cards";
 import { ComicEmpty, ComicLoading, ComicLoadMore, ComicMissing, comicWidth } from "@/components/comics/comic-layout";
 import { CreatorHeader } from "@/components/comics/creators/creator-header";
 import { LayoutToggle, type CollectionLayout } from "@/components/comics/layout-toggle";
+import { useRouteList } from "@/hooks/use-route-list";
+import { prefetchLifetime, creatorSeries } from "@/lib/comic/route-lists";
 import { cn } from "@/lib/utils";
 
-const creatorQuery = (creatorId: string) => convexQuery(api.comicPublications.creator, { creatorId });
+const creatorQuery = (creatorId: string) => ({
+  ...convexQuery(api.comicPublications.creator, { creatorId }),
+  gcTime: import.meta.env.SSR ? Infinity : prefetchLifetime,
+});
 
 export const Route = createFileRoute("/createurs/$creatorId")({
-  loader: async ({ context, params }) => {
+  pendingMs: 0,
+  pendingMinMs: 0,
+  pendingComponent: () => <ComicLoading label="Chargement du profil…" />,
+  loader: async ({ context, params, preload }) => {
     const creator = await context.queryClient.ensureQueryData(creatorQuery(params.creatorId));
+    if (preload && creator) {
+      creatorSeries.prewarm(context.convexQueryClient.convexClient, { creatorId: creator._id });
+    }
     return creator?.name ?? "Profil créateur";
   },
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData} — Trame` }] }),
@@ -26,9 +36,7 @@ function CreatorPage() {
   const { creatorId } = Route.useParams();
   const { data: creator } = useSuspenseQuery(creatorQuery(creatorId));
   const [layout, setLayout] = useState<CollectionLayout>("grid");
-  const { results, status, loadMore } = usePaginatedQuery(
-    api.comicSeries.listByCreator, creator ? { creatorId: creator._id } : "skip", { initialNumItems: 15 },
-  );
+  const { results, status, loadMore } = useRouteList(creatorSeries, creator ? { creatorId: creator._id } : "skip");
   if (!creator) return <ComicMissing title="Profil introuvable" />;
 
   return (
@@ -48,7 +56,7 @@ function CreatorPage() {
             {results.map((series) => <SeriesCard key={series._id} series={series} layout={layout} variant="creator" />)}
           </div>
         ) : <ComicEmpty icon={Layers3} title="Aucune série publiée" />}
-        <ComicLoadMore status={status} onMore={() => loadMore(15)} />
+        <ComicLoadMore status={status} onMore={loadMore} />
       </section>
     </main>
   );

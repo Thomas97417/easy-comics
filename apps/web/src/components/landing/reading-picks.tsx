@@ -1,5 +1,4 @@
 import { convexQuery } from "@convex-dev/react-query";
-import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { usePrefetchQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
@@ -7,6 +6,7 @@ import { Suspense } from "react";
 import { comicGrid, RecentChapterCard, SeriesCard, seriesGrid } from "@/components/comics/comic-cards";
 import { comicWidth } from "@/components/comics/comic-layout";
 import { Skeleton } from "@/components/ui/skeleton";
+import { recentChapters, recentSeries } from "@/lib/comic/route-lists";
 import { cn } from "@/lib/utils";
 
 function PicksTitle({ series = false }: { series?: boolean }) {
@@ -31,11 +31,11 @@ function PicksTitle({ series = false }: { series?: boolean }) {
   );
 }
 
-const recentSeries = convexQuery(api.comicSeries.list, { paginationOpts: { cursor: null, numItems: 12 } });
-const recentChapters = convexQuery(api.comicPublications.latestBySeries, { paginationOpts: { cursor: null, numItems: 12 } });
+const seriesQuery = convexQuery(recentSeries.query, recentSeries.page({}));
+const chaptersQuery = convexQuery(recentChapters.query, recentChapters.page({}));
 
 export function ReadingPicks() {
-  usePrefetchQuery(recentChapters);
+  usePrefetchQuery(chaptersQuery);
   return (
     <Suspense fallback={
       <div role="status" aria-label="Chargement des lectures" className={cn(comicWidth, "py-8 sm:pt-11")}>
@@ -51,8 +51,8 @@ export function ReadingPicks() {
 }
 
 function CatalogPicks() {
-  const { data: recent } = useSuspenseQuery(recentSeries);
-  const { data: latest } = useSuspenseQuery(recentChapters);
+  const { data: recent } = useSuspenseQuery(seriesQuery);
+  const { data: latest } = useSuspenseQuery(chaptersQuery);
   // À égalité de mentions J’aime, conserver l’ordre de parution du dernier chapitre.
   const series = [...recent.page].sort((a, b) => b.likeCount - a.likeCount).slice(0, 5);
   const chapters = latest.page.slice(0, 4);

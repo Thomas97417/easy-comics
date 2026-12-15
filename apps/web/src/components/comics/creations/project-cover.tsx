@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { useConvex } from "convex/react";
 import { ImageOff, Maximize2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useObjectUrl } from "@/hooks/use-object-url";
 import type { SavedProject } from "@/lib/comic/cloud";
-import { loadThumbnail } from "@/lib/comic/thumbnail";
+import { thumbnailQuery } from "@/lib/comic/thumbnail";
 import { cn } from "@/lib/utils";
 import { ProjectPreviewDialog } from "./project-preview-dialog";
 
@@ -13,6 +14,7 @@ type CoverProps = { project: SavedProject; className?: string; fullBleed?: boole
 const coverLayout = "@container/cover relative flex items-center justify-center overflow-hidden";
 
 export function ProjectCover({ project, className, fullBleed, disabled }: CoverProps) {
+  const client = useConvex();
   const coverRef = useRef<HTMLElement>(null);
   const setCoverRef = useCallback((element: HTMLElement | null) => {
     coverRef.current = element;
@@ -35,11 +37,8 @@ export function ProjectCover({ project, className, fullBleed, disabled }: CoverP
   }, [fullBleed]);
 
   const { data, isError } = useQuery({
-    queryKey: ["project-thumbnail", project.ownerId, project._id, project.revision],
-    queryFn: ({ signal }) => loadThumbnail(project, signal),
+    ...thumbnailQuery(client, project),
     enabled: visible,
-    staleTime: Infinity,
-    retry: false,
   });
   const image = useObjectUrl(data);
   const thumbnail = image ? (

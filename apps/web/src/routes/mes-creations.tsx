@@ -1,7 +1,8 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { useConvexAuth, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { ArrowDown } from "lucide-react";
+import { useEffect } from "react";
 import { ComicCollectionPage, comicHeadline } from "@/components/comics/comic-layout";
 import { ProjectList } from "@/components/comics/creations/project-list";
 import { PublishDialog } from "@/components/comics/creations/publish-dialog";
@@ -12,8 +13,8 @@ export const Route = createFileRoute("/mes-creations")({
   validateSearch: (search: Record<string, unknown>): { publier?: string } => ({
     publier: typeof search.publier === "string" && search.publier.length <= 64 ? search.publier : undefined,
   }),
-  beforeLoad: ({ context, location }) => {
-    if (!context.isAuthenticated) throw redirect({ to: "/sign-in", search: { retour: location.href } });
+  loader: ({ context, preload }) => {
+    if (preload) context.privatePrefetch.creations();
   },
   head: () => ({ meta: [{ title: "Mes créations — Trame" }] }),
   component: CreationsPage,
@@ -23,7 +24,13 @@ function CreationsPage() {
   const navigate = Route.useNavigate();
   const { publier } = Route.useSearch();
   const { isAuthenticated } = useConvexAuth();
-  const counts = useQuery(api.comicCreations.countMine, isAuthenticated ? {} : "skip");
+  const result = useQuery(api.comicCreations.countMine, isAuthenticated ? {} : "skip");
+  const initialize = useMutation(api.comicCreations.initializeMine);
+  const needsInitialization = result && "needsInitialization" in result;
+  const counts = needsInitialization ? undefined : result;
+  useEffect(() => {
+    if (needsInitialization) void initialize({}).catch(console.error);
+  }, [initialize, needsInitialization]);
   const project = useQuery(api.comicProjects.getMine, publier && isAuthenticated ? { projectId: publier } : "skip");
   return (
     <ComicCollectionPage className="pb-12 sm:pb-16">

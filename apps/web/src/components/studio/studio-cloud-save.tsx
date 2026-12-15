@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { useConvexAuth } from "convex/react";
+import { useConvex, useConvexAuth } from "convex/react";
 import { CloudUpload, CopyPlus, LoaderCircle } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 const saveClass = "h-8 cursor-pointer gap-1.5 rounded-md px-2 font-semibold sm:h-[34px] sm:px-3";
 
 export function StudioCloudSave({ editor, ownerId }: { editor: ComicEditor; ownerId?: string }) {
+  const client = useConvex();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const navigate = useNavigate();
   const returnTo = useLocation({ select: (location) => location.href });
@@ -28,7 +29,7 @@ export function StudioCloudSave({ editor, ownerId }: { editor: ComicEditor; owne
     try {
       const revision = !copy && cloud?.ownerId === ownerId ? cloud.revision : 0;
       const saved = await saveComicDraft(comic, copy ? crypto.randomUUID() : draftKey, revision);
-      void cacheThumbnail(saved, comic.pages[0]).catch(() => undefined);
+      void cacheThumbnail(client, saved, comic.pages[0]).catch(() => undefined);
       if (!copy) {
         editor.recordCloudSave(draftKey, comic, {
           projectId: saved._id, ownerId: saved.ownerId, revision: saved.revision,

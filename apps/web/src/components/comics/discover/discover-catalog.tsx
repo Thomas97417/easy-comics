@@ -1,6 +1,6 @@
-import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { usePaginatedQuery } from "convex/react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRouteList } from "@/hooks/use-route-list";
+import { recentChapters, recentSeries } from "@/lib/comic/route-lists";
 import { cn } from "@/lib/utils";
 import { RecentChapterCard, SeriesCard, seriesGrid } from "../comic-cards";
 import { ComicLoadMore } from "../comic-layout";
@@ -9,8 +9,6 @@ import { publicationPortraitFrame } from "../publication-portrait";
 import { DiscoverFeatureLoading } from "./discover-feature";
 import { DiscoverFeatureCarousel } from "./discover-feature-carousel";
 
-const pageSize = 12;
-const initialPage = { initialNumItems: pageSize };
 const chapterGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-5 sm:gap-y-8";
 
 export function DiscoverCatalog({ series, layout, onLayoutChange }: {
@@ -18,9 +16,8 @@ export function DiscoverCatalog({ series, layout, onLayoutChange }: {
   layout: CollectionLayout;
   onLayoutChange: (layout: CollectionLayout) => void;
 }) {
-  const recentChapters = usePaginatedQuery(api.comicPublications.latestBySeries, series ? "skip" : {}, initialPage);
-  const seriesCatalog = usePaginatedQuery(api.comicSeries.list, series ? {} : "skip", initialPage);
-  const { results, status, loadMore } = series ? seriesCatalog : recentChapters;
+  const list = series ? recentSeries : recentChapters;
+  const { results, status, loadMore } = useRouteList<typeof list.query>(list, {});
   const loading = status === "LoadingFirstPage";
   const portrait = !series && layout === "grid";
   const listing = layout === "list" ? "grid gap-3" : series
@@ -57,7 +54,7 @@ export function DiscoverCatalog({ series, layout, onLayoutChange }: {
                 : <RecentChapterCard key={item.series?._id ?? item._id} chapter={item} layout={layout} variant="discover" />
             ))}
           </div>
-          <ComicLoadMore status={status} onMore={() => loadMore(pageSize)} />
+          <ComicLoadMore status={status} onMore={loadMore} />
         </section>
       )}
     </>

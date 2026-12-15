@@ -4,6 +4,7 @@ import { comicFileType } from "../../comic-file";
 import type { Id } from "../_generated/dataModel";
 import { internalMutation, type QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
+import { recordCreations } from "../comicCreations";
 import { creatorByUser } from "./creatorProfile";
 import { createSeriesForFirstChapter, ensureCreator, normalizeSearchText } from "./shared";
 import { scheduleThumbnail } from "./thumbnails";
@@ -81,6 +82,7 @@ export const publish = internalMutation({
         pageCount: 1, original: files[`${slug}.comic`], revision: 1, updatedAt: Date.now(),
       });
     }
+    await recordCreations(ctx, ownerId);
     await syncCreatorSearch(ctx, creatorId);
     const firstChapterSeries = publications.filter((publication) => !publication.seriesSlug).length;
     return { imported: true, creatorId, series: seriesIds.size + firstChapterSeries, publications: publications.length };

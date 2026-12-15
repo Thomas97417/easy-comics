@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { useConvexAuth, usePaginatedQuery } from "convex/react";
+import { useConvexAuth } from "convex/react";
 import { ChevronRight, Layers3, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useRouteList } from "@/hooks/use-route-list";
+import { ownSeries } from "@/lib/comic/route-lists";
 import { comicChapters } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ComicEmpty, ComicLoading, ComicLoadMore } from "../comic-layout";
@@ -13,8 +14,7 @@ import { SeriesForm } from "./series-form";
 
 export function MySeries({ count }: { count?: number }) {
   const { isAuthenticated } = useConvexAuth();
-  const { results, status, loadMore } = usePaginatedQuery(api.comicSeries.listMine,
-    isAuthenticated ? {} : "skip", { initialNumItems: 12 });
+  const { results, status, loadMore } = useRouteList(ownSeries, isAuthenticated ? {} : "skip");
   const [creating, setCreating] = useState(false);
   const loading = status === "LoadingFirstPage";
   const create = (
@@ -57,7 +57,7 @@ export function MySeries({ count }: { count?: number }) {
       ) : (
         <ComicEmpty icon={Layers3} title="Aucune série" detail="Réunissez les chapitres d’une même histoire." action={create} />
       )}
-      <ComicLoadMore status={status} onMore={() => loadMore(12)} />
+      <ComicLoadMore status={status} onMore={loadMore} />
       {creating && (
         <SeriesForm
           onCancel={() => setCreating(false)}

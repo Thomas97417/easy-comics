@@ -6,8 +6,17 @@ const notificationFields = { recipientId: v.string(), publishedAt: v.number(), r
 
 export default defineSchema({
   ...agentTables,
+  comicCreationCounts: defineTable({
+    ownerId: v.string(),
+    projects: v.number(),
+    published: v.number(),
+    series: v.number(),
+    pending: v.boolean(),
+  }).index("by_owner", ["ownerId"]),
   comicProjects: defineTable({
     ownerId: v.string(),
+    counted: v.optional(v.literal(true)),
+    thumbnail: v.optional(v.id("_storage")),
     draftKey: v.string(),
     title: v.string(),
     pageCount: v.number(),
@@ -18,6 +27,7 @@ export default defineSchema({
     publicationIsPrivate: v.optional(v.literal(true)),
   })
     .index("by_owner_and_draft", ["ownerId", "draftKey"])
+    .index("by_owner_and_counted", ["ownerId", "counted"])
     .index("by_owner_and_update", ["ownerId", "updatedAt"]),
   creators: defineTable({
     userId: v.string(),
@@ -33,6 +43,7 @@ export default defineSchema({
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
   series: defineTable({
     ownerId: v.string(),
+    counted: v.optional(v.literal(true)),
     slug: v.optional(v.string()),
     genre: v.optional(v.string()),
     title: v.string(),
@@ -49,6 +60,7 @@ export default defineSchema({
     lastPublishedAt: v.optional(v.number()),
   })
     .index("by_owner", ["ownerId"])
+    .index("by_owner_and_counted", ["ownerId", "counted"])
     .index("by_slug", ["slug"])
     .index("by_last_publication", ["lastPublishedAt"])
     .index("by_creator_and_last_publication", ["creatorId", "lastPublishedAt"])
