@@ -2,37 +2,36 @@
 import type { Doc } from "../_generated/dataModel";
 import type { Drawing } from "../../agent/validate";
 import {
-  closestRatio, drawingPrompt, imageBlob, imageRatios, planTokenLimit, ProviderError, providerTimeout,
-  type DrawingResponse, type PlanResponse, type Reference,
+  closestRatio, drawingPrompt, imageRatios, ProviderError, providerTimeout,
+  type DrawingResponse, type Reference,
 } from "./generation";
-import { instructions } from "./prompt";
 
 const root = "https://openrouter.ai/api/v1";
 
-async function request(path: string, key: string, body: object) {
-  const response = await fetch(root + path, {
+export function openRouterError(code: number, cost?: number) {
+  const messages: Record<number, string> = {
+    400: "OpenRouter a refusé le format de la requête (400).",
+    401: "Clé refusée. Reconnectez OpenRouter dans les paramètres.",
+    402: "Crédits OpenRouter insuffisants. Rechargez votre compte avant de reprendre.",
+    403: "Demande refusée par le fournisseur. Vérifiez le contenu et vos paramètres.",
+    429: "Limite OpenRouter atteinte. Réessayez dans quelques instants.",
+  };
+  return new ProviderError(messages[code] ?? "Le fournisseur n’a pas traité la demande (" + code + ").", cost);
+}
+
+async function imageRequest(key: string, body: object) {
+  const response = await fetch(root + "/images", {
     method: "POST",
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Title": "Trame" },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(providerTimeout),
   });
   const result = await response.json().catch(() => null);
-  const code = result?.error?.code ?? response.status;
+  const value = result?.usage?.cost;
+  const cost = typeof value === "number" && Number.isFinite(value) ? value : undefined;
   if (!response.ok || !result || result.error) {
-    if (Number(code) === 402)
-      throw new ProviderError("Crédits OpenRouter insuffisants. Rechargez votre compte avant de reprendre.");
-    if (Number(code) === 401)
-      throw new ProviderError("Clé refusée. Reconnectez OpenRouter dans les paramètres.");
-    if (Number(code) === 429)
-      throw new ProviderError("Limite OpenRouter atteinte. Réessayez dans quelques instants.");
-    if (Number(code) === 403)
-      throw new ProviderError("Demande refusée par le fournisseur. Vérifiez le contenu et vos paramètres.");
-    if (Number(code) === 400)
-      throw new ProviderError("OpenRouter a refusé le format de la requête (400).");
-    throw new ProviderError("Le fournisseur n’a pas traité la demande (" + code + ").");
+    throw openRouterError(Number(result?.error?.code ?? response.status), cost);
   }
-  const value = result.usage?.cost;
-  const cost: number | undefined = typeof value === "number" && Number.isFinite(value) ? value : undefined;
   return { result, cost };
 }
 
@@ -63,31 +62,9 @@ function dataUrl(reference: Reference) {
   return `data:${reference.mimeType};base64,${reference.base64}`;
 }
 
-export async function planRequest(key: string, model: string, text: string, references: Reference[]): Promise<PlanResponse> {
-  const { result, cost } = await request("/chat/completions", key, {
-    model,
-    max_tokens: planTokenLimit,
-    response_format: { type: "json_object" },
-    messages: [
-      { role: "system", content: instructions },
-      {
-        role: "user",
-        content: [
-          { type: "text", text },
-          ...references.flatMap((r) => [
-            { type: "text", text: r.label },
-            { type: "image_url", image_url: { url: dataUrl(r) } },
-          ]),
-        ],
-      },
-    ],
-  });
-  return { content: result.choices?.[0]?.message?.content, cost };
-}
-
 export async function draw(key: string, turn: Turn, drawing: Drawing, references: Reference[]): Promise<DrawingResponse> {
   const model = turn.settings.imageModel;
-  const { result, cost } = await request("/images", key, {
+  const { result, cost } = await imageRequest(key, {
     model,
     n: 1,
     // Seedream 4.5 requires at least its 2K tier in the provider API.
@@ -99,5 +76,5 @@ export async function draw(key: string, turn: Turn, drawing: Drawing, references
     }),
     response_format: "b64_json",
   });
-  return { blob: imageBlob(result.data?.[0]?.b64_json), cost };
+  return { base64: result.data?.[0]?.b64_json, cost };
 }

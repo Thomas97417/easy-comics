@@ -2,13 +2,14 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, ChevronDown, FileText, Info, LoaderCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
-import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
+import { maxPlanningCalls, providerNames, type AgentProvider, type AgentRole } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { ComicPage } from "@/lib/comic/model";
 import { IconButton } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
 import { AttachmentList, AttachmentMenu } from "./attachments";
+import { RolePicker } from "./role-picker";
 import { PromptMenu, PromptStarters } from "./prompt-starters";
 import type { AgentProps, ComposerAttachment } from "./types";
 
@@ -17,6 +18,8 @@ type Props = Pick<AgentProps, "editor"> & {
   referencesOpen: boolean;
   active?: boolean;
   chatProvider: AgentProvider;
+  role: AgentRole;
+  chooseRole: (role: AgentRole) => void;
   needsConnection: boolean;
   revising?: boolean;
   reuseAttachments?: boolean;
@@ -31,6 +34,8 @@ export function Composer({
   referencesOpen,
   active,
   chatProvider,
+  role,
+  chooseRole,
   needsConnection,
   revising,
   reuseAttachments,
@@ -77,6 +82,7 @@ export function Composer({
     <>
       {empty && !referencesOpen && (
         <PromptStarters
+          role={role}
           hasSelection={!!selection}
           busy={busy}
           choose={(prompt) => {
@@ -115,13 +121,14 @@ export function Composer({
               </span>
               <IconButton
                 label="Désélectionner"
-                className="ml-auto size-6 shrink-0"
+                className="size-6 shrink-0"
                 onClick={() => editor.selectLayer(null)}
               >
                 <X aria-hidden="true" />
               </IconButton>
             </>
           )}
+          <RolePicker role={role} disabled={!!active || !!busy} choose={chooseRole} />
         </div>
         <div className="rounded-md border border-input bg-background focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/40">
           <AttachmentList attachments={attachments} busy={busy} remove={removeAttachment} />
@@ -156,7 +163,7 @@ export function Composer({
               addPage={addPage}
             />
             {!empty && !revising && (
-              <PromptMenu hasSelection={!!selection} busy={busy} choose={choose} field={field} />
+              <PromptMenu role={role} hasSelection={!!selection} busy={busy} choose={choose} field={field} />
             )}
             {options}
             <div className="ml-auto flex shrink-0">
@@ -184,10 +191,12 @@ export function Composer({
         <details className="group mt-2 text-[11px] leading-4 text-muted-foreground">
           <summary className="flex cursor-pointer items-center gap-1.5 rounded-sm hover:text-foreground [&::-webkit-details-marker]:hidden">
             <Info aria-hidden="true" className="size-3.5 shrink-0" />
-            Chat facturé via {providerNames[chatProvider]}
+            <span>Chat facturé via {providerNames[chatProvider]}</span>
+            <span className="shrink-0">· {maxPlanningCalls} appels max.</span>
             <ChevronDown aria-hidden="true" className="ml-auto size-3.5 shrink-0 group-open:rotate-180" />
           </summary>
           <p className="pt-1.5">
+            L’agent peut effectuer jusqu’à {maxPlanningCalls} appels de chat facturés par tentative pour consulter les outils.
             Le contexte du projet, les fiches et les pièces jointes accompagnent votre message.
             {!!selectedImages && " Jusqu’à quatre images de la sélection sont également transmises."}
           </p>

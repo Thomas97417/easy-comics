@@ -60,9 +60,24 @@ function ModelChoices<T extends string>({
   );
 }
 
+export function useAgentSettings(draftKey: string, conversationKey: ConversationKey, settings: AgentOptions) {
+  const configure = useMutation(api.agent.studio.configure).withOptimisticUpdate((store, args) => {
+    const query = { draftKey: args.draftKey, conversationKey: args.conversationKey };
+    const studio = store.getQuery(api.agent.studio.get, query);
+    if (studio) store.setQuery(api.agent.studio.get, query, { ...studio, settings: optionsSchema.parse(args.settings) });
+  });
+
+  function change(patch: Partial<AgentOptions>) {
+    void configure({ draftKey, conversationKey, settings: { ...settings, ...patch } }).catch((error) =>
+      toast.error(comicActionMessage(error, "Réglages indisponibles.")),
+    );
+  }
+
+  return change;
+}
+
 export function Options({
-  draftKey,
-  conversationKey,
+  change,
   settings,
   connections,
   openConnections,
@@ -73,8 +88,7 @@ export function Options({
   count,
   disabled,
 }: {
-  draftKey: string;
-  conversationKey: ConversationKey;
+  change: ReturnType<typeof useAgentSettings>;
   settings: AgentOptions;
   connections: ProviderConnections;
   openConnections: OpenConnections;
@@ -85,18 +99,7 @@ export function Options({
   count: number;
   disabled: boolean;
 }) {
-  const configure = useMutation(api.agent.studio.configure).withOptimisticUpdate((store, args) => {
-    const query = { draftKey: args.draftKey, conversationKey: args.conversationKey };
-    const studio = store.getQuery(api.agent.studio.get, query);
-    if (studio) store.setQuery(api.agent.studio.get, query, { ...studio, settings: optionsSchema.parse(args.settings) });
-  });
   const { direct } = settings;
-
-  function change(patch: Partial<AgentOptions>) {
-    void configure({ draftKey, conversationKey, settings: { ...settings, ...patch } }).catch((error) =>
-      toast.error(comicActionMessage(error, "Réglages indisponibles.")),
-    );
-  }
 
   return (
     <>

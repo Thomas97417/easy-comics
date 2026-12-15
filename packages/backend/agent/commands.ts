@@ -10,7 +10,7 @@ const dimension = z.number().positive().max(8000);
 const coordinate = z.number().min(-8000).max(8000);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const name = z.string().trim().min(1).max(100);
-const bounds = z.strictObject({ x: coordinate, y: coordinate, width: dimension, height: dimension });
+export const bounds = z.strictObject({ x: coordinate, y: coordinate, width: dimension, height: dimension });
 const preset = z.enum(["dialogue", "thought", "shout", "whisper", "radio", "narration"]);
 const percent = z.number().min(0).max(100);
 const bubbleTail = z.strictObject({
@@ -118,6 +118,15 @@ export const contextSchema = z.strictObject({
         flipX: z.boolean().optional(),
         flipY: z.boolean().optional(),
         fontSize: z.number().optional(),
+        font: lettering.font,
+        align: lettering.align,
+        color: z.string().max(40).optional(),
+        fill: z.string().max(40).optional(),
+        opacity: z.number().optional(),
+        border: z.number().optional(),
+        borderColor: z.string().max(40).optional(),
+        fit: z.enum(["contain", "cover"]).optional(),
+        radius: z.number().optional(),
         bubbleTail: bubbleTail.optional(),
       }),
     )

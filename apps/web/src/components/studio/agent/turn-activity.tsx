@@ -44,7 +44,8 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
               aria-hidden="true"
               className="size-3.5 shrink-0 text-primary motion-safe:animate-spin"
             />
-            {turn.status === "planning" ? "Préparation de la proposition…" : "Génération des images"}
+            {turn.status === "drawing" ? "Génération des images" : turn.partial
+              ? "Rédaction de la réponse…" : "Préparation de la proposition…"}
           </div>
           {turn.status === "drawing" && imageCount > 0 && (
             <>

@@ -159,7 +159,7 @@ export const finish = mutation({
   handler: async (ctx, { id, applied }) => {
     const { thread, turn } = await activeFor(ctx, id);
     if (applied && turn.status !== "ready") throw new ConvexError("Résultat indisponible.");
-    await ctx.db.patch(id, { status: applied ? "applied" : "dismissed", running: false });
+    await ctx.db.patch(id, { status: applied ? "applied" : "dismissed", running: false, partial: undefined });
     await ctx.db.patch(thread._id, { active: undefined, working: false });
     await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
   },

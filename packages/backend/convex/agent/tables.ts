@@ -11,6 +11,7 @@ export const directKeyPreview = v.union(
 );
 export const settings = v.object({
   direct: v.boolean(),
+  role: v.optional(v.union(v.literal("general"), v.literal("writer"), v.literal("illustrator"), v.literal("lettering"))),
   chatModel: v.string(),
   imageModel: v.string(),
 });
@@ -83,6 +84,10 @@ export const agentTables = {
     cards: v.array(v.object(card)),
     status,
     plan: v.optional(v.string()),
+    partial: v.optional(v.string()),
+    activity: v.optional(v.array(v.string())),
+    calls: v.optional(v.number()),
+    tokens: v.optional(v.number()),
     error: v.optional(v.string()),
     outputs: v.array(v.id("agentFiles")),
     step: v.number(),

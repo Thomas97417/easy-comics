@@ -80,6 +80,22 @@ test("découpage obligatoire en mode direct, double soumission et reprise après
   expect((await state()).active).toBeUndefined();
 });
 
+test("une image facturée mais illisible est comptée une seule fois avant reprise", async () => {
+  const { alice, state, queued } = await setup();
+  provider();
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  await alice.mutation(agent.turns.approve, { id, changes: [] });
+  globalThis.fetch.mockResolvedValueOnce(Response.json({ data: [], usage: { cost: 0.04 } }));
+  await queued.shift()();
+  const failed = (await state()).turns[0];
+  expect(failed).toMatchObject({ status: "failed", costKnown: true, outputs: [] });
+  expect(failed.spent).toBeCloseTo(0.05);
+  await alice.mutation(agent.turns.resume, { id });
+  while (queued.length) await queued.shift()();
+  expect((await state()).turns[0].spent).toBeCloseTo(0.13);
+});
+
 test("l’expiration et l’arrêt ignorent les réponses tardives sans appel supplémentaire", async () => {
   const { alice, state, queued, timeouts } = await setup();
   const calls = provider();
@@ -185,13 +201,14 @@ test("une page jointe reste nommée dans le scénario et la génération après 
   expect((await state()).turns[1]).toMatchObject({ status: "approval", attachments: [file], referencePages });
   expect(draws).toHaveLength(0);
 
-  const requestsTo = (path) => globalThis.fetch.mock.calls
-    .filter(([url]) => url.endsWith(path))
-    .map(([, options]) => JSON.parse(options.body));
-  const plans = requestsTo("/chat/completions");
+  const requestsTo = (path) => Promise.all(globalThis.fetch.mock.calls
+    .map(([input, init]) => new Request(input instanceof Request ? input.clone() : input, init))
+    .filter((request) => request.url.endsWith(path))
+    .map((request) => request.json()));
+  const plans = await requestsTo("/chat/completions");
   expect(plans).toHaveLength(2);
   for (const plan of plans) {
-    expect(plan.messages[1].content.slice(-2)).toEqual([
+    expect(plan.messages[1].content.slice(-2)).toMatchObject([
       { type: "text", text: "Page de référence · Page 1" },
       { type: "image_url", image_url: { url: image } },
     ]);
@@ -203,7 +220,7 @@ test("une page jointe reste nommée dans le scénario et la génération après 
 
   await alice.mutation(agent.turns.resume, { id: revised });
   await queued.shift()();
-  const imageRequests = requestsTo("/images");
+  const imageRequests = await requestsTo("/images");
   expect(imageRequests).toHaveLength(2);
   expect(imageRequests[1]).toMatchObject({
     model: "bytedance-seed/seedream-4.5",
@@ -211,7 +228,7 @@ test("une page jointe reste nommée dans le scénario et la génération après 
     aspect_ratio: "21:9",
     input_references: [{ type: "image_url", image_url: { url: image } }],
   });
-  expect(requestsTo("/chat/completions")).toHaveLength(2);
+  expect(await requestsTo("/chat/completions")).toHaveLength(2);
   expect(draws[0]).toContain("Page de référence · Page 1");
   expect((await state()).turns[1].status).toBe("ready");
 });

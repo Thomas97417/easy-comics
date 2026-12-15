@@ -3,37 +3,68 @@ import { z } from "zod";
 import { contextSchema, type AgentContext } from "../../agent/commands";
 import { validatePlan, type Drawing } from "../../agent/validate";
 import type { Doc } from "../_generated/dataModel";
+import { allowsImages } from "./planSchema";
 
 export const providerTimeout = 220_000;
 export const planTokenLimit = 16_000;
 export const imageRatios = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"] as const;
 
-export type Reference = { label: string; mimeType: string; base64: string };
-export type PlanResponse = { content: unknown; cost?: number };
-export type DrawingResponse = { blob: Blob; cost?: number };
+export type Reference = { page?: boolean; label: string; mimeType: string; base64: string };
+export function inlineImage(reference: Reference) {
+  return {
+    type: "image",
+    source: { type: "data", value: reference.base64, mimeType: reference.mimeType },
+  } as const;
+}
 
-export class ProviderError extends Error {}
+export type DrawingResponse = { base64: unknown; cost?: number };
+
+export class ProviderError extends Error {
+  constructor(message: string, readonly cost?: number) {
+    super(message);
+  }
+}
 
 export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
   const context = contextSchema.parse(JSON.parse(turn.context));
   const text = JSON.stringify({
     history,
-    readProject: context,
+    readProject: {
+      ...context,
+      layers: context.layers.map((layer) => {
+        if (context.selection.includes(layer.id)) return layer;
+        const { id, kind, name, locked, parent, hidden, bounds } = layer;
+        return { id, kind, name, locked, parent, hidden, bounds };
+      }),
+    },
     cards: turn.cards.map(({ image, ...card }) => card),
     request: turn.text,
   });
   return { context, text };
 }
 
-export function checkPlan(content: unknown, context: AgentContext, sources: Doc<"agentTurns">["sources"]) {
+// Strict providers represent absent optional fields by null, including inside command unions.
+// All required fields still pass through the original strict schema and domain checks.
+function omitNullFields(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(omitNullFields);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).flatMap(([key, item]) =>
+    item === null ? [] : [[key, omitNullFields(item)]],
+  ));
+}
+
+export function checkPlan(content: unknown, context: AgentContext, turn: Pick<Doc<"agentTurns">, "sources" | "settings">) {
   try {
-    if (typeof content !== "string") throw new TypeError();
-    const checked = validatePlan(JSON.parse(content), context);
-    if (checked.drawings.some((drawing) => drawing.edit && !sources.some((source) => source.layerId === drawing.id))) {
+    const checked = validatePlan(omitNullFields(content), context);
+    if (checked.drawings.length && !allowsImages(turn.settings.role)) {
+      throw new ProviderError("Choisissez Généraliste ou Illustrateur pour demander des images.");
+    }
+    if (checked.drawings.some((drawing) => drawing.edit && !turn.sources.some((source) => source.layerId === drawing.id))) {
       throw new ProviderError("Sélectionnez au maximum quatre images à retoucher et envoyez une nouvelle demande.");
     }
     return checked;
   } catch (error) {
+    if (error instanceof ProviderError) throw error;
     if (error instanceof Error && !(error instanceof z.ZodError || error instanceof TypeError || error instanceof SyntaxError)) {
       throw new ProviderError(error.message);
     }

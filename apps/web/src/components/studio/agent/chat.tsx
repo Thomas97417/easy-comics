@@ -12,7 +12,7 @@ import { readProject } from "@/lib/comic/agent/project";
 import { uploadPageReference, uploadReference } from "@/lib/comic/agent/files";
 import { Composer } from "./composer";
 import { Messages } from "./messages";
-import { Options } from "./options";
+import { Options, useAgentSettings } from "./options";
 import { References } from "./references";
 import { AgentSetup } from "./setup";
 import { useProposal } from "./use-proposal";
@@ -40,6 +40,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").slice(0, 4);
   const connected = Object.values(connections).some(Boolean);
   const chatProvider = providerForModel(thread.settings.chatModel);
+  const change = useAgentSettings(draftKey, conversationKey, thread.settings);
   const chatConnected = connections[chatProvider];
   const showReferences = connected && referencesOpen;
 
@@ -154,14 +155,15 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
           busy={busy}
           active={!!thread.active}
           chatProvider={chatProvider}
+          role={thread.settings.role ?? "general"}
+          chooseRole={(role) => change({ role })}
           needsConnection={!chatConnected}
           revising={active?.status === "approval"}
           reuseAttachments={active?.status === "approval" && active.attachments.length > 0}
           submit={submit}
           options={
             <Options
-              draftKey={draftKey}
-              conversationKey={conversationKey}
+              change={change}
               settings={thread.settings}
               connections={connections}
               openConnections={openConnections}

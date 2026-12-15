@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import { rateLimiter } from "../convex/rateLimits";
 import { defaultOptions } from "./commands";
-import { agent, draftKey, messageArgs, provider, restoreMocks, sendArgs, setup } from "./fixtures";
+import { agent, draftKey, messageArgs, provider, routerStream, restoreMocks, sendArgs, setup } from "./fixtures";
 
 afterEach(restoreMocks);
 
@@ -29,14 +29,12 @@ test("deux conversations traitent leurs demandes et conservent leurs historiques
   const second = { draftKey, conversationKey: crypto.randomUUID() };
   const replies = new Map();
   const requests = new Map();
-  spyOn(globalThis, "fetch").mockImplementation(async (_, options) => {
-    const body = JSON.parse(options.body);
-    const { request, history } = JSON.parse(body.messages[1].content[0].text);
+  spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const body = await new Request(input, init).json();
+    const { request, history } = JSON.parse(body.messages[1].content);
     requests.set(request, history);
     await replies.get(request);
-    return Response.json({
-      choices: [{ message: { content: JSON.stringify({ message: "Voici la réponse.", commands: [] }) } }],
-    });
+    return routerStream({ content: JSON.stringify({ message: "Voici la réponse.", commands: [] }) });
   });
   await alice.mutation(agent.studio.createConversation, second);
   await alice.mutation(agent.studio.createConversation, second);

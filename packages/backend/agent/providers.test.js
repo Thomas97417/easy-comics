@@ -173,7 +173,7 @@ test("OpenAI planifie en JSON et Gemini génère une case après confirmation", 
     const body = await request.json();
     if (request.url === "https://api.openai.com/v1/responses") {
       expect(request.headers.get("authorization")).toBe("Bearer test-openai");
-      expect(body).toMatchObject({ model: "gpt-6.1-sol", store: false, text: { format: { type: "json_object" } } });
+      expect(body).toMatchObject({ model: "gpt-6.1-sol", store: false, text: { format: { type: "json_schema", strict: true } } });
       return eventStream([
         { type: "response.output_text.delta", delta: JSON.stringify(plan), item_id: "text" },
         { type: "response.completed", response: { id: "result", model: body.model, status: "completed", output: [] } },

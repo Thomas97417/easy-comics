@@ -1,34 +1,54 @@
 import { useRef, type RefObject } from "react";
-import { ChevronRight, Image, LayoutGrid, ListPlus, ScanLine } from "lucide-react";
+import type { AgentRole } from "@my-better-t-app/backend/agent/models";
+import { ChevronRight, Image, LayoutGrid, ListPlus, MessageCircle, ScanLine, Type } from "lucide-react";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IconButton, StudioMenu } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
 
-const starters = [
-  {
-    icon: LayoutGrid,
-    label: "Créer une planche",
-    prompt: "Crée une planche de 3 cases avec des dialogues. L’histoire se déroule ",
-  },
-  { icon: Image, label: "Générer une image", prompt: "Génère une illustration de " },
-  { icon: ScanLine, label: "Modifier la sélection", prompt: "Sur la sélection, ", needsSelection: true },
-];
+const edit = { icon: ScanLine, label: "Modifier la sélection", prompt: "Sur la sélection, ", needsSelection: true };
+
+type Starter = { icon: typeof Image; label: string; prompt: string; needsSelection?: boolean };
+
+function starters(role: AgentRole): Starter[] {
+  if (role === "writer") return [
+    { icon: LayoutGrid, label: "Découper une scène", prompt: "Propose un découpage sans illustrations pour " },
+    { icon: MessageCircle, label: "Écrire un dialogue", prompt: "Écris un dialogue entre " },
+    edit,
+  ];
+  if (role === "lettering") return [
+    { icon: Type, label: "Créer un titre", prompt: "Ajoute un titre à la planche avec le texte " },
+    { icon: MessageCircle, label: "Vérifier les bulles", prompt: "Repère les bulles qui se chevauchent sur cette planche." },
+    edit,
+  ];
+  return [
+    {
+      icon: LayoutGrid,
+      label: "Créer une planche",
+      prompt: "Crée une planche de 3 cases avec des dialogues. L’histoire se déroule ",
+    },
+    { icon: Image, label: "Générer une image", prompt: "Génère une illustration de " },
+    edit,
+  ];
+}
 
 type Props = {
+  role: AgentRole;
   hasSelection: boolean;
   busy?: boolean;
   choose: (prompt: string) => void;
 };
 
-export function PromptStarters({ hasSelection, busy, choose }: Props) {
+export function PromptStarters({ role, hasSelection, busy, choose }: Props) {
   return (
     <section className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5">
       <h2 className="comic-type section-title text-xl">Nouvelle demande</h2>
       <p className="mt-2 text-[13px] leading-5 text-pretty text-muted-foreground">
-        Décrivez une scène ou partez d’un exemple. Pour une retouche, sélectionnez un calque sur le canevas.
+        {role === "writer" ? "Décrivez votre idée pour travailler le récit et les dialogues sans générer d’images."
+          : role === "lettering" ? "Sélectionnez les textes ou les bulles à ajuster. Les illustrations seront conservées."
+            : "Décrivez une scène ou partez d’un exemple. Pour une retouche, sélectionnez un calque sur le canevas."}
       </p>
       <ul className="mt-4 divide-y border-y">
-        {starters.map(({ icon: Icon, label, prompt, needsSelection }) => (
+        {starters(role).map(({ icon: Icon, label, prompt, needsSelection }) => (
           <li key={label}>
             <button
               type="button"
@@ -54,6 +74,7 @@ export function PromptStarters({ hasSelection, busy, choose }: Props) {
 }
 
 export function PromptMenu({
+  role,
   hasSelection,
   busy,
   choose,
@@ -79,7 +100,7 @@ export function PromptMenu({
         side="top"
         finalFocus={() => (focusField.current ? (field.current ?? true) : true)}
       >
-        {starters.map(({ icon: Icon, label, prompt, needsSelection }) => (
+        {starters(role).map(({ icon: Icon, label, prompt, needsSelection }) => (
           <DropdownMenuItem
             key={label}
             disabled={needsSelection && !hasSelection}

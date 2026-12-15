@@ -204,6 +204,15 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     updateConversation(true);
     expect(getByRole("textbox", message).disabled).toBe(false);
     expect(queryByRole("button", connect)).toBeNull();
+    const rolePicker = getByRole("button", { name: "Rôle de l’agent · Généraliste" });
+    expect(rolePicker.disabled).toBe(false);
+    responses["agent/studio:get"].settings = { ...defaultOptions, role: "writer" };
+    updateConversation(true);
+    expect(getByRole("button", { name: "Rôle de l’agent · Scénariste" })).toBe(rolePicker);
+    expect(getByRole("button", { name: "Écrire un dialogue" })).toBeTruthy();
+    expect(queryByRole("button", { name: "Générer une image" })).toBeNull();
+    responses["agent/studio:get"].settings = defaultOptions;
+    updateConversation(true);
     const composer = getByRole("form", { name: "Écrire à l’agent" });
     const attachments = getByRole("button", { name: "Ajouter une pièce jointe" });
     const mode = getByRole("switch", { name: "Application directe" });
@@ -277,7 +286,15 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(getByRole("button", { name: "Valider et générer 2 images" })).toBeTruthy();
     expect(queryByRole("list", illustrations)).toBeNull();
 
-    updateConversation(true, [{ ...active, status: "planning", plan: undefined }], active._id);
+    updateConversation(true, [{
+      ...active, status: "planning", plan: undefined, partial: "J’ai repéré deux cases",
+      calls: 2, activity: ["Lecture de la planche"], tokens: 320,
+    }], active._id);
+    expect(rolePicker.disabled).toBe(true);
+    expect(getByText("J’ai repéré deux cases").getAttribute("aria-busy")).toBe("true");
+    expect(getByText("Lecture de la planche")).toBeTruthy();
+    expect(getByText("2 appels de chat")).toBeTruthy();
+    expect(queryByRole("button", { name: "Appliquer" })).toBeNull();
     expect(getByRole("textbox", message)).toBe(field);
     expect(field.disabled).toBe(false);
     expect(sendButton().disabled).toBe(true);
@@ -329,6 +346,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       updateConversation(false, [
         {
           _id: "turn",
+          settings: defaultOptions,
           status: "answered",
           text: "Mon échange précédent",
           plan: JSON.stringify({ message: "Voici la suite.", commands: [] }),

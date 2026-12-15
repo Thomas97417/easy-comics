@@ -39,8 +39,15 @@ async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, statu
   });
 }
 
-async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string) {
-  await ctx.db.patch(turn._id, { status: "failed", running: false, error });
+function imageTotals(turn: Doc<"agentTurns">, cost?: number) {
+  return { spent: turn.spent + (cost ?? 0), costKnown: turn.costKnown && cost !== undefined };
+}
+
+async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string, imageCost?: number) {
+  await ctx.db.patch(turn._id, {
+    status: "failed", running: false, partial: undefined, error,
+    ...(turn.status === "drawing" && turn.running && imageTotals(turn, imageCost)),
+  });
   await reportCompletion(ctx, turn, "failed");
 }
 
@@ -70,11 +77,31 @@ export const take = internalMutation({
   },
 });
 
-export const fail = internalMutation({
-  args: { ...ticket, error: v.string() },
-  handler: async (ctx, { id, step, error }) => {
+// Only the worker holding this step may publish. Totals are absolute so a repeated
+// progress event cannot charge twice. Validation of the final plan comes later.
+export const progress = internalMutation({
+  args: {
+    ...ticket,
+    partial: v.string(),
+    activity: v.array(v.string()),
+    calls: v.number(),
+    tokens: v.number(),
+    spent: v.number(),
+    costKnown: v.boolean(),
+  },
+  handler: async (ctx, { id, step, ...update }): Promise<boolean> => {
     const turn = await ctx.db.get(id);
-    if (current(turn, step)) await failTurn(ctx, turn, error);
+    if (!current(turn, step) || turn.status !== "planning" || !turn.running) return false;
+    await ctx.db.patch(id, update);
+    return true;
+  },
+});
+
+export const fail = internalMutation({
+  args: { ...ticket, error: v.string(), imageCost: v.optional(v.number()) },
+  handler: async (ctx, { id, step, error, imageCost }) => {
+    const turn = await ctx.db.get(id);
+    if (current(turn, step)) await failTurn(ctx, turn, error, imageCost);
   },
 });
 
@@ -89,16 +116,11 @@ export const complete = internalMutation({
   handler: async (ctx, { id, step, cost, imagePrice, plan, storage }): Promise<boolean> => {
     const turn = await ctx.db.get(id);
     if (!current(turn, step) || !turn.running) return false;
-    const totals = {
-      spent: turn.spent + (cost ?? 0),
-      costKnown: turn.costKnown && cost !== undefined,
-      running: false,
-    };
     if (turn.status === "planning" && plan && !storage) {
       const parsed = planSchema.parse(JSON.parse(plan));
       const { drawings } = validatePlan(parsed, contextSchema.parse(JSON.parse(turn.context)));
       const status = drawings.length ? "approval" : parsed.commands.length ? "ready" : "answered";
-      await ctx.db.patch(id, { ...totals, plan, status, imagePrice });
+      await ctx.db.patch(id, { running: false, partial: undefined, plan, status, imagePrice });
       await reportCompletion(ctx, turn, status);
       return true;
     }
@@ -111,7 +133,13 @@ export const complete = internalMutation({
     });
     const outputs = [...turn.outputs, file];
     const done = outputs.length === drawings.length;
-    await ctx.db.patch(id, { ...totals, outputs, status: done ? "ready" : "drawing", step: step + 1 });
+    await ctx.db.patch(id, {
+      ...imageTotals(turn, cost),
+      running: false,
+      outputs,
+      status: done ? "ready" : "drawing",
+      step: step + 1,
+    });
     if (done) await reportCompletion(ctx, turn, "ready");
     else await schedule(ctx, id, step + 1);
     return true;

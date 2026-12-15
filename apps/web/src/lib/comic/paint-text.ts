@@ -1,25 +1,10 @@
+import { wrapLine } from "@my-better-t-app/backend/agent/lettering";
 import { textFont } from "./fonts";
 import { clamp } from "./geometry";
 import type { Geometry, TextLayer } from "./model";
 
 export function shouldFitText(layer: TextLayer) {
   return layer.kind === "bubble" && (!!layer.bubbleStyle || layer.textStroke?.enabled === true);
-}
-
-function wrapLine(context: CanvasRenderingContext2D, line: string, width: number) {
-  if (context.measureText(line).width <= width) return [line];
-  const lines: string[] = [];
-  let current = "";
-  for (const word of line.trim().split(/\s+/)) {
-    const next = current ? `${current} ${word}` : word;
-    if (current && context.measureText(next).width > width) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = next;
-    }
-  }
-  return [...lines, current];
 }
 
 function measureText(
@@ -31,7 +16,7 @@ function measureText(
 ) {
   const font = textFont(layer.font, size);
   context.font = font;
-  const lines = paragraphs.flatMap((line) => wrapLine(context, line, width));
+  const lines = paragraphs.flatMap((line) => wrapLine(line, width, (text) => context.measureText(text).width));
   const lineHeight = size * 1.15;
   let top = Infinity;
   let bottom = -Infinity;

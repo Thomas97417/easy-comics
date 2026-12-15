@@ -70,22 +70,38 @@ export async function setup() {
   return { t, alice, bob, state, queued, timeouts };
 }
 
+export function routerChunk(delta, finish_reason, usage, id = "turn") {
+  return `data: ${JSON.stringify({
+    id, object: "chat.completion.chunk", created: 123, model: "google/gemini-3.5-flash",
+    choices: [{ index: 0, delta, finish_reason }], usage,
+  })}\n\n`;
+}
+
+export function routerStream(delta, cost = 0.01) {
+  const part = routerChunk(delta, delta.tool_calls ? "tool_calls" : "stop", {
+    prompt_tokens: 120, completion_tokens: 30, total_tokens: 150, cost,
+  });
+  return new Response(part + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+}
+
 export function provider(plan = sample, failAt) {
   const calls = [];
-  spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
+  spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    const url = request.url;
     if (url.endsWith("/endpoints")) {
       return Response.json({
         endpoints: [{ pricing: [{ unit: "image", billable: "output_image", cost_usd: 0.04 }] }],
       });
     }
-    const body = JSON.parse(options.body);
+    const body = await request.clone().json();
     if (url.endsWith("/chat/completions")) {
-      expect(body.response_format).toEqual({ type: "json_object" });
-      expect(body.messages[0].content).toContain('"updateLayer"');
-      return Response.json({
-        choices: [{ message: { content: JSON.stringify(plan) } }],
-        usage: { cost: 0.01 },
-      });
+      expect(body.response_format.type).toBe("json_schema");
+      expect(body.response_format.json_schema.strict).toBe(true);
+      expect(body.stream).toBe(true);
+      expect(body.messages[0].content).toContain("updateLayer");
+      expect(request.headers.get("authorization")).toBe("Bearer test-only");
+      return routerStream({ content: JSON.stringify(plan) });
     }
     if (!url.endsWith("/images")) throw new Error("Appel inattendu");
     calls.push(body.prompt);

@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Check, ChevronUp, LoaderCircle, Sparkles, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
-import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { agentRoles, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { GeneratedImages, MessageAttachments } from "./message-images";
 import { money, Storyboard } from "./storyboard";
+import { PlanningActivity } from "./planning-activity";
 import { TurnActivity } from "./turn-activity";
 import type { Conversation, OpenConnections, Turn } from "./types";
 import type { useProposal } from "./use-proposal";
@@ -27,7 +28,7 @@ type Props = {
 
 function TurnSummary({ turn }: { turn: Turn }) {
   const completed = turn.status === "applied" || turn.status === "dismissed";
-  const hasCosts = turn.spent > 0 || !turn.costKnown;
+  const hasCosts = turn.status !== "planning" && (turn.spent > 0 || !turn.costKnown);
   const Icon = turn.status === "applied" ? Check : X;
   if (!completed && !hasCosts) return null;
 
@@ -76,7 +77,7 @@ export function Messages({
   useEffect(() => {
     const scroll = viewport.current;
     if (visible && !hidden && scroll && keepLatestInView.current) scroll.scrollTop = scroll.scrollHeight;
-  }, [visible, hidden, latest, active?.status, active?.outputs.length]);
+  }, [visible, hidden, latest, active?.status, active?.outputs.length, active?.partial, active?.calls]);
 
   return (
     <div
@@ -127,8 +128,12 @@ export function Messages({
               <article aria-label="Réponse de l’agent" className="space-y-2.5">
                 <h3 className="flex items-center gap-1.5 text-xs font-semibold">
                   <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
-                  Agent IA
+                  {turn.settings.role ? agentRoles[turn.settings.role] : "Agent IA"}
                 </h3>
+                <PlanningActivity turn={turn} />
+                {current && turn.status === "planning" && turn.partial && (
+                  <p className="whitespace-pre-wrap" aria-busy="true">{turn.partial}</p>
+                )}
                 {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
                 <GeneratedImages draftKey={draftKey} outputs={turn.outputs} />
                 {hasActions && plan && (
