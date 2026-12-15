@@ -20,7 +20,9 @@ export function ComicPageIntro({ title, children, actions }: { title: string; ch
     <header className="print-panel border-b">
       <div className={cn(comicWidth, "flex flex-wrap items-end justify-between gap-5 py-9 sm:py-12")}>
         <div className="min-w-0 max-w-3xl space-y-3">
-          <h1 className={cn(comicHeadline, "text-[clamp(2.5rem,8vw,5.25rem)] wrap-anywhere")}>{title}</h1>
+          <h1 className={cn(comicHeadline, "text-[clamp(2.5rem,8vw,5.25rem)] wrap-anywhere")}>
+            {title}<span className="text-brand">.</span>
+          </h1>
           {children}
         </div>
         {actions}

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, Layers3 } from "lucide-react";
+import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { comicChapters, comicPages } from "@/lib/comic/format";
@@ -10,7 +11,7 @@ import { ComicEmpty } from "../comic-layout";
 import { DiscoverFeatureCover, DiscoverFeatureCoverLoading } from "./discover-feature-cover";
 
 export const featureFrame = "overflow-hidden rounded-xl border bg-card";
-const featureLayout = "grid min-w-0 grow md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]";
+const featureLayout = "grid min-w-0 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]";
 const featureCopy = "flex min-w-0 flex-col items-start justify-center p-5 sm:p-7 lg:p-9";
 const featureAction = cn(buttonVariants({ variant: "brand" }), "h-11 gap-2 rounded-md px-4 text-sm font-bold");
 const placeholder = "rounded-sm bg-foreground/8 motion-reduce:animate-none";
@@ -30,7 +31,47 @@ export function DiscoverFeatureEmpty({ series }: { series: boolean }) {
   );
 }
 
-export function DiscoverFeatureSlide({ item, active }: { item: ComicCardData; active: boolean }) {
+export function DiscoverFeature({ items, activeItem, children }: {
+  items: ComicCardData[];
+  activeItem: ComicCardData;
+  children: ReactNode;
+}) {
+  return (
+    <div className={featureLayout}>
+      <div className="grid min-w-0 grid-cols-1">
+        {items.map((slide) => (
+          <div
+            key={slide._id}
+            inert={slide !== activeItem}
+            data-active={slide === activeItem ? "" : undefined}
+            className="discover-feature-slide grid min-w-0 inert:invisible"
+          >
+            <DiscoverFeatureCover key={slide.cover} item={slide} active={slide === activeItem} />
+          </div>
+        ))}
+        {children}
+      </div>
+      <div className="grid min-w-0 grid-cols-1">
+        {items.map((slide, position) => (
+          <div
+            key={slide._id}
+            role="group"
+            aria-roledescription={items.length > 1 ? "diapositive" : undefined}
+            aria-label={items.length > 1 ? `${position + 1} sur ${items.length}` : undefined}
+            aria-hidden={slide !== activeItem}
+            inert={slide !== activeItem}
+            data-active={slide === activeItem ? "" : undefined}
+            className={cn(featureCopy, "discover-feature-slide inert:invisible")}
+          >
+            <DiscoverFeatureDetails item={slide} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DiscoverFeatureDetails({ item }: { item: ComicCardData }) {
   const isSeries = "chapterCount" in item;
   const length = isSeries ? comicChapters(item.chapterCount) : comicPages(item.pageCount);
   const chapterSeries = isSeries ? null : item.series;
@@ -41,51 +82,50 @@ export function DiscoverFeatureSlide({ item, active }: { item: ComicCardData; ac
   );
 
   return (
-    <div className={featureLayout}>
-      <DiscoverFeatureCover key={item.cover ?? item._id} item={item} active={active} />
-      <div className={featureCopy}>
+    <>
+      {isSeries && (
         <p className="mb-2.5 flex items-center gap-2 font-mono text-xs font-bold tracking-widest text-primary uppercase">
-          <span className="h-0.5 w-4 bg-brand" aria-hidden="true" /> {isSeries ? "Série à la une" : "Chapitre récent"}
+          <span className="h-0.5 w-4 bg-brand" aria-hidden="true" /> Série à la une
         </p>
-        {isSeries ? title : (
-          <ChapterSeriesLink chapter={item} className="max-w-full rounded-sm hover:text-primary">{title}</ChapterSeriesLink>
-        )}
-        {!isSeries && (
-          <p className="mt-2 flex max-w-full items-baseline gap-1.5 text-sm font-semibold text-muted-foreground">
-            <ChapterNumberLink chapter={item} className="shrink-0 text-primary" />
-            {chapterSeries && chapterSeries.title !== item.title && <span className="truncate">· {chapterSeries.title}</span>}
-          </p>
-        )}
-        <p className="mt-3 flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-medium wrap-anywhere text-muted-foreground">
-          {item.creator && (
-            <span>
-              Par <Link
-                to="/createurs/$creatorId" params={{ creatorId: item.creator._id }}
-                className="font-bold text-foreground hover:text-primary hover:underline"
-              >
-                {item.creator.name}
-              </Link>
-            </span>
-          )}
-          <span className={cn(item.creator && "before:mr-2 before:content-['·']")}>{length}</span>
-          {item.genre && <span className="before:mr-2 before:content-['·']">{item.genre}</span>}
+      )}
+      {isSeries ? title : (
+        <ChapterSeriesLink chapter={item} className="max-w-full rounded-sm hover:text-primary">{title}</ChapterSeriesLink>
+      )}
+      {!isSeries && (
+        <p className="mt-2 flex max-w-full items-baseline gap-1.5 text-sm font-semibold text-muted-foreground">
+          <ChapterNumberLink chapter={item} className="shrink-0 text-primary" />
+          {chapterSeries && chapterSeries.title !== item.title && <span className="truncate">· {chapterSeries.title}</span>}
         </p>
-        {item.description?.trim() && (
-          <p className="mt-3 line-clamp-3 max-w-lg text-sm leading-6 wrap-anywhere text-muted-foreground sm:text-base">
-            {item.description}
-          </p>
+      )}
+      <p className="mt-3 flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-medium wrap-anywhere text-muted-foreground">
+        {item.creator && (
+          <span>
+            Par <Link
+              to="/createurs/$creatorId" params={{ creatorId: item.creator._id }}
+              className="font-bold text-foreground hover:text-primary hover:underline"
+            >
+              {item.creator.name}
+            </Link>
+          </span>
         )}
-        {isSeries ? (
-          <Link to="/series/$seriesId" params={{ seriesId: item._id }} className={cn(featureAction, "mt-5")}>
-            Explorer la série <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        ) : (
-          <Link to="/publications/$publicationId" params={{ publicationId: item._id }} className={cn(featureAction, "mt-5")}>
-            Lire le chapitre <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        )}
-      </div>
-    </div>
+        <span className={cn(item.creator && "before:mr-2 before:content-['·']")}>{length}</span>
+        {item.genre && <span className="before:mr-2 before:content-['·']">{item.genre}</span>}
+      </p>
+      {item.description?.trim() && (
+        <p className="mt-3 line-clamp-3 max-w-lg text-sm leading-6 wrap-anywhere text-muted-foreground sm:text-base">
+          {item.description}
+        </p>
+      )}
+      {isSeries ? (
+        <Link to="/series/$seriesId" params={{ seriesId: item._id }} className={cn(featureAction, "mt-5")}>
+          Explorer la série <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      ) : (
+        <Link to="/publications/$publicationId" params={{ publicationId: item._id }} className={cn(featureAction, "mt-5")}>
+          Lire le chapitre <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      )}
+    </>
   );
 }
 
@@ -95,7 +135,7 @@ export function DiscoverFeatureLoading({ series }: { series: boolean }) {
       <span className="sr-only">{series ? "Chargement des séries…" : "Chargement des chapitres…"}</span>
       <DiscoverFeatureCoverLoading />
       <div aria-hidden="true" className={featureCopy}>
-        <Skeleton className={cn(placeholder, "mb-2.5 h-4 w-28")} />
+        {series && <Skeleton className={cn(placeholder, "mb-2.5 h-4 w-28")} />}
         <Skeleton className={cn(placeholder, "h-9 w-full max-w-[26rem] md:h-14")} />
         {!series && <Skeleton className={cn(placeholder, "mt-2 h-5 w-24")} />}
         <Skeleton className={cn(placeholder, "mt-3 h-5 w-3/4 max-w-64")} />
