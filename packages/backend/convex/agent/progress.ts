@@ -1,6 +1,6 @@
 "use node";
 import { parsePartialJSON, type ChatMiddleware } from "@tanstack/ai";
-import { maxPlanningCalls } from "../../agent/models";
+import { maxPlanningCalls, providerForModel } from "../../agent/models";
 import type { Doc } from "../_generated/dataModel";
 import { ProviderError } from "./generation";
 
@@ -22,6 +22,7 @@ type Progress = {
   tokens: number;
   spent: number;
   costKnown: boolean;
+  usageCost?: number;
 };
 export type Publish = (progress: Progress) => Promise<boolean>;
 
@@ -36,10 +37,12 @@ export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish): ChatMi
   let nextUpdate = 0;
   let updates = 0;
 
-  async function send() {
+  const included = providerForModel(turn.settings.chatModel) === "trame";
+  async function send(usageCost?: number) {
     const active = await publish({
       activity: [...activity], partial, calls: (turn.calls ?? 0) + calls,
-      spent, tokens, costKnown: turn.costKnown && priced === calls,
+      spent: included ? turn.spent : spent, tokens, costKnown: turn.costKnown && (included || priced === calls),
+      usageCost: included ? usageCost : undefined,
     });
     if (!active) throw new ProviderError("Demande interrompue.");
   }
@@ -82,7 +85,7 @@ export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish): ChatMi
         priced++;
       }
       tokens += usage.totalTokens ?? 0;
-      await send();
+      await send(usage.cost);
     },
   };
 }

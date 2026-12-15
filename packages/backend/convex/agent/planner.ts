@@ -27,7 +27,7 @@ export async function planRequest(
   const role = turn.settings.role ?? "general";
   const remember = narrativeTargets(turn.narrative).length > 0;
   const outputSchema = providerSchema(role, remember);
-  const router = model.provider === "openrouter";
+  const router = model.provider === "openrouter" || model.provider === "trame";
   const toolSchema = router ? undefined : remember ? providerSchema(role) : outputSchema;
   const middleware = [trackPlanning(turn, publish)];
   const systemPrompts = [
@@ -65,7 +65,7 @@ export async function planRequest(
     wrapFetch: (next: typeof fetch) => async (input: RequestInfo | URL, init?: RequestInit) => {
       const response = await next(input, init);
       httpStatus = response.ok ? undefined : response.status;
-      if (model.provider === "openrouter" && httpStatus === 400) {
+      if (router && httpStatus === 400) {
         const detail = await response.clone().text().catch(() => "");
         routerError = openRouterError(httpStatus, undefined, detail);
       }
@@ -77,7 +77,7 @@ export async function planRequest(
   };
   const timeout = setTimeout(() => abortController.abort(), providerTimeout);
   try {
-    const stream = model.provider === "openrouter"
+    const stream = router
       ? chat({
           ...options,
           adapter: createOpenRouterText(model.model, key, {
@@ -106,7 +106,7 @@ export async function planRequest(
         if (routerError) throw routerError;
         if (String(event.code).startsWith("structured-output")) throw new ProviderError("Réponse incomplète. Réduisez le nombre de cases.");
         const status = httpStatus ?? Number(event.code);
-        if (model.provider === "openrouter" && status) {
+        if (router && status) {
           throw openRouterError(status, undefined, JSON.stringify(event.rawEvent ?? event.message));
         }
         throw Object.assign(new Error(event.message), { code: event.code, status });

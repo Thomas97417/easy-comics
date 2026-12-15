@@ -133,7 +133,7 @@ R2_SECRET_ACCESS_KEY
 
 ### Agent IA de l’atelier
 
-L’agent utilise le compte API de chaque créateur. Convex utilise TanStack AI pour les conversations avec Google Gemini, OpenAI et OpenRouter. Les illustrations passent par TanStack AI pour Gemini et OpenAI et par l’API dédiée aux images pour OpenRouter. La [connexion OAuth PKCE d’OpenRouter](https://openrouter.ai/docs/guides/overview/auth/oauth) revient sur `/api/openrouter`. Pour OpenRouter, configurer `SITE_URL` sur Convex avec l’origine exacte de l’application, en HTTPS en production.
+L’agent accepte les comptes API personnels et, en option, [l’abonnement Trame via Polar](#abonnements-trame-avec-polar). Les créateurs peuvent choisir séparément le fournisseur de la conversation et celui des illustrations. Convex utilise TanStack AI pour les conversations avec Google Gemini, OpenAI et OpenRouter. Les illustrations passent par TanStack AI pour Gemini et OpenAI et par l’API dédiée aux images pour OpenRouter. La [connexion OAuth PKCE d’OpenRouter](https://openrouter.ai/docs/guides/overview/auth/oauth) revient sur `/api/openrouter`. Pour OpenRouter, configurer `SITE_URL` sur Convex avec l’origine exacte de l’application, en HTTPS en production.
 
 Avant la première connexion, il est recommandé de définir un secret dédié dans le déploiement Convex. Depuis `packages/backend`, exécuter une seule fois
 
@@ -147,7 +147,7 @@ Le serveur chiffre les clés avec AES-256-GCM et une clé dérivée par compte e
 2. Choisir le rôle au-dessus du champ de message. **Généraliste** et **Illustrateur** peuvent proposer des illustrations. **Scénariste** et **Lettrage** travaillent sans génération d’images. Le choix est propre à chaque conversation.
 3. À l’envoi, le modèle reçoit les échanges récents, la mémoire narrative, la liste des pages, un résumé des calques de la page active, la sélection, jusqu’à huit fiches, quatre pièces jointes et les quatre premières images sélectionnées en taille réduite. Les outils consultent cet instantané et peuvent agrandir les aperçus transmis. L’estimation de la place du texte et la détection des chevauchements hors rotation sont indicatives. Les illustrations utilisent les fiches et les pièces jointes, ainsi que l’image source pour chaque retouche.
 4. Le panneau affiche progressivement le message et l’activité de l’agent. Chaque tentative peut entraîner jusqu’à trois appels de conversation facturés et huit consultations d’outils locaux. Le dernier appel sert à finaliser la réponse. Seul un plan complet validé peut modifier le projet. Le coût de conversation communiqué par OpenRouter est conservé même si le plan est refusé.
-5. Vérifier le découpage, le fournisseur et le nombre d’images avant de confirmer, y compris en mode **Automatique**. Le chat est facturé séparément. Chaque demande peut concerner quatre planches et seize illustrations au maximum. Le détail affiche une estimation quand le tarif par image est connu. Les appels directs s’affichent à coût variable et leur montant figure dans la facturation du fournisseur.
+5. Vérifier le découpage, le fournisseur et le nombre d’images avant de confirmer, y compris en mode **Automatique**. Chaque demande peut concerner quatre planches et seize illustrations au maximum. Avec Trame, l’estimation indique la part de la limite hebdomadaire d’images. Avec un compte personnel, le fournisseur facture le chat et les images séparément. Le détail affiche une estimation quand le tarif par image est connu.
 6. Après une erreur du chat, **Réessayer** reprend la demande, les pages et les références d’origine avec les outils de l’atelier. La relance est manuelle. Pour Gemini via OpenRouter, le format JSON du plan est décrit dans les instructions et vérifié par Convex. Google Vertex refuse la combinaison de `response_format` et des outils sur cette route.
 7. Convex poursuit la génération après fermeture de l’onglet. **Reprendre** conserve les illustrations terminées. Après une interruption réseau, vérifier la facturation avant de relancer un appel sans réponse.
 8. La conversation privée suit le brouillon lors du premier enregistrement. Après réouverture ou modification du projet, examiner la proposition sur le canevas. L’application crée une seule entrée dans l’historique. Enregistrer manuellement pour synchroniser les calques et les images avec le projet en ligne (100 pages et 80 Mio maximum).
@@ -168,7 +168,34 @@ Pour créer une suite, ouvrir la dernière planche et décrire la scène dans **
 - Le chat reçoit les résumés disponibles, des extraits de texte et jusqu’à quatre aperçus automatiques en plus des pièces jointes manuelles. L’atelier privilégie la dernière planche illustrée, les numéros de page cités et les planches à résumer. Les extraits des anciennes pages résumées restent consultables par l’agent. En l’absence de page jointe, le modèle d’illustration reçoit pour chaque nouveau dessin la dernière planche illustrée et, le cas échéant, une page antérieure citée par numéro. Les retouches conservent leurs références habituelles.
 - Le modèle résume jusqu’à quatre pages par réponse. Sur un long projet, la mémoire s’enrichit au fil des demandes. Le contenu supplémentaire peut augmenter la consommation de jetons. Aucun appel de fond payant n’est lancé. Une planche modifiée retrouve son extrait à jour et sera à nouveau résumée. Les corrections manuelles sont liées à la version de la planche.
 
-Les tests de l’agent se lancent avec `bun test` à la racine. Ils simulent les trois fournisseurs sans utiliser de crédits.
+Les tests de l’agent se lancent avec `bun test` à la racine. Ils simulent les appels aux services externes.
+
+### Abonnements Trame avec Polar
+
+L’intégration est facultative. Le [composant Convex Polar](https://www.convex.dev/components/polar) gère les clients, les produits, le paiement hébergé, le portail et la synchronisation des abonnements. Seules les fonctions de l’atelier utilisent la clé OpenRouter de Trame. Les comptes personnels restent disponibles sans abonnement.
+
+1. Utiliser une organisation Polar de test et un déploiement Convex de développement. Créer **Trame Pro** et **Trame Studio**, chacun avec un seul prix fixe mensuel actif, sans essai. Activer les changements d’offre et la résiliation dans le portail client. Limiter les abonnements simultanés dans Polar.
+2. Créer un jeton d’organisation avec les permissions du [guide du composant](https://www.convex.dev/components/polar). Ajouter un webhook au format Polar, version `2026-10`, vers `https://<déploiement>.convex.site/polar/events`. Sélectionner `product.created`, `product.updated`, `subscription.created` et `subscription.updated`.
+3. Renseigner les variables suivantes sur **le déploiement Convex**. Utiliser le tableau de bord ou `bunx --bun convex env set NOM` depuis `packages/backend`. Conserver les secrets côté serveur, sans préfixe `VITE_`.
+
+| Variable | Valeur |
+| --- | --- |
+| `SITE_URL` | Origine de Trame pour les retours du paiement et du portail |
+| `POLAR_SERVER` | `sandbox` par défaut, `production` sur le déploiement de production |
+| `POLAR_ORGANIZATION_TOKEN` | Jeton de l’organisation Polar |
+| `POLAR_WEBHOOK_SECRET` | Secret de signature du webhook |
+| `POLAR_PRO_PRODUCT_ID`, `POLAR_STUDIO_PRODUCT_ID` | Deux identifiants de produits distincts de cette organisation |
+| `TRAME_OPENROUTER_KEY` | Clé dédiée à Trame avec un plafond de dépenses chez OpenRouter |
+| `TRAME_WEEKLY_CHAT_USD`, `TRAME_WEEKLY_IMAGES_USD` | Budgets internes hebdomadaires par abonné Pro, en dollars, nombres positifs avec point décimal |
+
+4. Lancer `bun run dev` à la racine. Pour importer les produits créés avant l’activation du webhook, exécuter `bunx --bun convex run billing/polar:syncProducts` depuis `packages/backend`.
+5. Avec une adresse vérifiée, ouvrir **Paramètres → Abonnement**. Vérifier les prix, payer en mode test, puis contrôler l’activation après réception du webhook signé. Tester un changement d’offre et une résiliation depuis le portail. **Les générations OpenRouter restent payantes en mode test Polar.**
+
+Les limites **Assistant** et **Images** reviennent à 100 % tous les sept jours à partir du début de l’abonnement, sans cumul. Studio multiplie les deux budgets par quatre. Un changement d’offre sur le même abonnement conserve la consommation de la semaine. Une résiliation en fin de période laisse l’accès ouvert jusqu’à l’échéance. Le retour du paiement ne donne aucun droit à lui seul.
+
+Convex réserve une estimation avant chaque appel, y compris les échanges intermédiaires de l’agent. Le coût renvoyé par OpenRouter ajuste cette réservation. Si le coût reste inconnu, l’estimation est conservée. Le dernier appel peut coûter davantage que prévu, sans supplément pour l’abonné. Calibrer les budgets et les [estimations par modèle](packages/backend/convex/billing/quota.ts) avant ouverture. Aucun basculement automatique sur un compte personnel n’a lieu.
+
+Avant la mise en production, faire valider l’activité par Polar selon sa [politique d’utilisation](https://polar.sh/legal/acceptable-use-policy), vérifier les [conditions OpenRouter](https://openrouter.ai/terms) et celles des modèles, puis utiliser les identifiants, produits et webhook propres à la production.
 
 ## Limitation des requêtes
 

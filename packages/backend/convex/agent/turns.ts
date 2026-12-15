@@ -9,7 +9,7 @@ import {
   annotation, annotationSources, maxAnnotatedPlans, maxRequestLength, requestLength, validateAnnotations,
 } from "../../agent/annotations";
 import { contextSchema, maxAgentAttachments, planSchema } from "../../agent/commands";
-import { providerForModel } from "../../agent/models";
+import { optionsSchema } from "../../agent/models";
 import { revisePlan, validatePlan } from "../../agent/validate";
 import { activeFor, annotatedTurn, cardsFor, identity, owned, threadFor } from "./access";
 import { requireProvider } from "./credentials";
@@ -25,7 +25,7 @@ export async function schedule(ctx: MutationCtx, id: Id<"agentTurns">, step: num
   await ctx.scheduler.runAfter(300_000, internal.agent.steps.fail, {
     id,
     step,
-    error: "Délai dépassé. Vérifiez la facturation du fournisseur avant de reprendre.",
+    error: "Délai dépassé. Vérifiez votre consommation avant de reprendre.",
   });
 }
 
@@ -34,6 +34,7 @@ export const send = mutation({
     ...conversationArgs,
     requestId: v.string(),
     text: v.string(),
+    expectedModels: v.optional(v.object({ chatModel: v.string(), imageModel: v.string() })),
     context: v.string(),
     narrative: v.optional(v.array(narrativeInput)),
     revisionOf: v.optional(v.id("agentTurns")),
@@ -45,7 +46,7 @@ export const send = mutation({
     ctx,
     {
       draftKey, conversationKey, requestId, text, context, narrative, attachments, referencePages, sources,
-      revisionOf, annotations, changes,
+      revisionOf, annotations, changes, expectedModels,
     },
   ): Promise<Id<"agentTurns">> => {
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
@@ -97,7 +98,10 @@ export const send = mutation({
       });
       await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
     }
-    await requireProvider(ctx, scope.ownerId, providerForModel(thread.settings.chatModel));
+    if (expectedModels && (thread.settings.chatModel !== expectedModels.chatModel ||
+        thread.settings.imageModel !== expectedModels.imageModel))
+      throw new ConvexError("Les modèles de la conversation ont changé. Vérifiez-les avant de renvoyer.");
+    await requireProvider(ctx, scope.ownerId, thread.settings.chatModel, "chat");
     if (
       context.length > 100_000 ||
       requestId.length > 64 ||
@@ -165,10 +169,10 @@ export const send = mutation({
 
 export const approve = mutation({
   args: {
-    id: v.id("agentTurns"), changes: planChanges,
+    id: v.id("agentTurns"), changes: planChanges, imageModel: v.optional(v.string()),
     excluded: v.optional(v.array(v.string())), sources: v.optional(references.sources),
   },
-  handler: async (ctx, { id, changes, excluded = [], sources = [] }) => {
+  handler: async (ctx, { id, changes, excluded = [], sources = [], imageModel }) => {
     const { thread, turn } = await activeFor(ctx, id);
     if (turn.status !== "approval" || !turn.plan) throw new ConvexError("Découpage déjà validé.");
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
@@ -181,24 +185,28 @@ export const approve = mutation({
       await ctx.db.patch(thread._id, { working: false, completion: undefined });
       return;
     }
-    await requireProvider(ctx, turn.ownerId, providerForModel(turn.settings.imageModel));
-    await ctx.db.patch(id, { plan, sources: inputs, status: "drawing", step: turn.step + 1 });
+    const settings = optionsSchema.parse({ ...turn.settings, imageModel: imageModel ?? turn.settings.imageModel });
+    const imagePrice = settings.imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
+    await requireProvider(ctx, turn.ownerId, settings.imageModel, "images", imagePrice, checked.drawings.length);
+    await ctx.db.patch(id, { settings, imagePrice, plan, sources: inputs, status: "drawing", step: turn.step + 1 });
     await ctx.db.patch(thread._id, { working: true });
     await schedule(ctx, id, turn.step + 1);
   },
 });
 
 export const resume = mutation({
-  args: { id: v.id("agentTurns") },
-  handler: async (ctx, { id }) => {
+  args: { id: v.id("agentTurns"), model: v.optional(v.string()) },
+  handler: async (ctx, { id, model }) => {
     const { thread, turn } = await activeFor(ctx, id);
     if (turn.status !== "failed") throw new ConvexError("Demande déjà en cours.");
-    const model = turn.plan ? turn.settings.imageModel : turn.settings.chatModel;
-    await requireProvider(ctx, turn.ownerId, providerForModel(model));
+    const field = turn.plan ? "imageModel" : "chatModel";
+    const settings = optionsSchema.parse({ ...turn.settings, [field]: model ?? turn.settings[field] });
+    const imagePrice = settings.imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
+    await requireProvider(ctx, turn.ownerId, settings[field], turn.plan ? "images" : "chat", imagePrice);
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
     await ctx.db.patch(id, {
       status: turn.plan ? "drawing" : "planning",
-      openRouterCompatibility: undefined,
+      settings, imagePrice, openRouterCompatibility: undefined,
       error: undefined,
       step: turn.step + 1,
     });

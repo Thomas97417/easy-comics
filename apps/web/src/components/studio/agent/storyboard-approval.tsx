@@ -1,5 +1,7 @@
-import { imageModels, providerNames, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
+import { percent } from "@/components/subscription/usage";
+import { TurnModel, useTurnModel } from "./turn-model";
 import { ConnectProvider } from "./connections";
 import type { OpenConnections, Turn } from "./types";
 
@@ -9,6 +11,8 @@ export function money(cost: number) {
 
 type Props = {
   turn: Turn;
+  imageModel: string;
+  setImageModel: (value: string) => void;
   count: number;
   busy: boolean;
   invalid: boolean;
@@ -18,7 +22,10 @@ type Props = {
   confirm: () => void;
 };
 
-export function Approval({ turn, count, busy, connections, openConnections, confirm, invalid, retouch }: Props) {
+export function Approval({
+  turn, imageModel, setImageModel, count, busy, connections, openConnections, confirm, invalid, retouch,
+}: Props) {
+  const { estimate, insufficient } = useTurnModel(turn, imageModel, count);
   if (!count) return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 p-3 sm:px-6">
       <span className="text-xs text-muted-foreground">{invalid ? "Complétez les champs retenus." : "Aucune image à générer"}</span>
@@ -27,8 +34,8 @@ export function Approval({ turn, count, busy, connections, openConnections, conf
       </Button>
     </div>
   );
-  const model = imageModels[turn.settings.imageModel as keyof typeof imageModels];
-  const provider = model?.provider ?? "openrouter";
+  const provider = providerForModel(imageModel);
+  const price = imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
   const connected = connections[provider];
   return (
     <div className="@container shrink-0 border-t bg-muted/40">
@@ -37,12 +44,17 @@ export function Approval({ turn, count, busy, connections, openConnections, conf
           <div className="flex flex-wrap justify-between gap-x-2 text-xs @lg:justify-start">
             <span>Estimation</span>
             <span className="font-mono font-semibold tabular-nums">
-              {turn.imagePrice !== undefined ? "≈ " + money(turn.imagePrice * count) : "Coût variable"}
+              {provider === "trame"
+                ? estimate ? "≈ " + percent(estimate) + " de la limite images" : "Abonnement requis"
+                : price !== undefined ? "≈ " + money(price * count) : "Coût variable"}
             </span>
           </div>
-          <p className="text-[11px] leading-4 text-muted-foreground">
-            {model ? `${model.label} via ${providerNames[model.provider]}` : turn.settings.imageModel} · hors chat
-          </p>
+          <TurnModel image value={imageModel} change={setImageModel} connections={connections} busy={busy} />
+          {insufficient && (
+            <p role="status" className="text-xs text-primary">
+              Capacité insuffisante. Retirez des images ou sélectionnez un autre modèle ci-dessus.
+            </p>
+          )}
           {retouch && <p className="text-[11px] leading-4 text-muted-foreground">Chaque retouche transmet son image source au fournisseur.</p>}
           {!connected && (
             <ConnectProvider provider={provider} openConnections={openConnections}>
@@ -53,7 +65,7 @@ export function Approval({ turn, count, busy, connections, openConnections, conf
         </div>
         <Button
           variant="brand"
-          disabled={busy || !connected || invalid}
+          disabled={busy || !connected || insufficient || invalid}
           className="rounded-md font-semibold disabled:shadow-none @lg:h-9 @lg:px-4"
           onClick={confirm}
         >

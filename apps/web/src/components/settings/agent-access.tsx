@@ -56,7 +56,7 @@ function OpenRouterAccess({ connected, keyHash }: { connected: boolean; keyHash?
 }
 
 export function AgentAccess() {
-  const connection = useQuery(api.agent.keys.connection);
+  const connection = useQuery(api.agent.keys.connection, {});
 
   return (
     <section aria-labelledby="security-ai-title" className="space-y-3">

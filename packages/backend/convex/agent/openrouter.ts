@@ -1,6 +1,7 @@
 "use node";
 import type { FinishInfo } from "@tanstack/ai";
 import type { Doc } from "../_generated/dataModel";
+import { imageModels } from "../../agent/models";
 import type { Drawing } from "../../agent/validate";
 import {
   closestRatio, drawingPrompt, imageRatios, ProviderError, providerTimeout,
@@ -69,7 +70,7 @@ function dataUrl(reference: Reference) {
 }
 
 export async function draw(key: string, turn: Turn, drawing: Drawing, references: Reference[]): Promise<DrawingResponse> {
-  const model = turn.settings.imageModel;
+  const { model } = imageModels[turn.settings.imageModel as keyof typeof imageModels];
   const { result, cost } = await imageRequest(key, {
     model,
     n: 1,

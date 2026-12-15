@@ -1,18 +1,32 @@
 import { z } from "zod";
 
 export const providerNames = {
+  trame: "Trame",
   openrouter: "OpenRouter",
   gemini: "Google Gemini",
   openai: "OpenAI",
 } as const;
 
 export type AgentProvider = keyof typeof providerNames;
-export type DirectProvider = Exclude<AgentProvider, "openrouter">;
+export type DirectProvider = Exclude<AgentProvider, "openrouter" | "trame">;
 export type ProviderConnections = Record<AgentProvider, boolean>;
 
 type AgentModel = { label: string; provider: AgentProvider; model: string };
 
+// The Trame catalogue is deliberately opt-in. The stored id identifies the
+// payer even when the underlying OpenRouter model is the same.
+export const trameChat = {
+  "trame/flash": { label: "Gemini 3.5 Flash", provider: "trame", model: "google/gemini-3.5-flash", usage: "Standard" },
+  "trame/flash-lite": { label: "Gemini 3.1 Flash Lite", provider: "trame", model: "google/gemini-3.1-flash-lite", usage: "Économique" },
+} as const;
+
+export const trameImages = {
+  "trame/seedream": { label: "Seedream 4.5", provider: "trame", model: "bytedance-seed/seedream-4.5", usage: "Standard" },
+  "trame/nano-banana": { label: "Nano Banana 2.1", provider: "trame", model: "google/gemini-nano-banana-2.1", usage: "Élevée" },
+} as const;
+
 export const chatModels = {
+  ...trameChat,
   "google/gemini-3.5-flash": { label: "Gemini 3.5 Flash", provider: "openrouter", model: "google/gemini-3.5-flash" },
   "google/gemini-3.1-flash-lite": { label: "Gemini 3.1 Flash Lite", provider: "openrouter", model: "google/gemini-3.1-flash-lite" },
   "gemini/gemini-3.8-flash": { label: "Gemini 3.8 Flash", provider: "gemini", model: "gemini-3.8-flash" },
@@ -20,6 +34,7 @@ export const chatModels = {
 } as const satisfies Record<string, AgentModel>;
 
 export const imageModels = {
+  ...trameImages,
   "bytedance-seed/seedream-4.5": { label: "Seedream 4.5", provider: "openrouter", model: "bytedance-seed/seedream-4.5" },
   "google/gemini-nano-banana-2.1": { label: "Nano Banana 2.1", provider: "openrouter", model: "google/gemini-nano-banana-2.1" },
   "gemini/gemini-nano-banana-2.1": { label: "Nano Banana 2.1", provider: "gemini", model: "gemini-nano-banana-2.1" },
@@ -53,6 +68,7 @@ export const defaultOptions: AgentOptions = {
 };
 
 export const defaultOptionsByProvider: Record<AgentProvider, AgentOptions> = {
+  trame: { direct: false, chatModel: "trame/flash", imageModel: "trame/seedream" },
   openrouter: defaultOptions,
   gemini: { direct: false, chatModel: "gemini/gemini-3.8-flash", imageModel: "gemini/gemini-nano-banana-2.1" },
   openai: { direct: false, chatModel: "openai/gpt-6.1-sol", imageModel: "openai/gpt-image-2.6-flare" },

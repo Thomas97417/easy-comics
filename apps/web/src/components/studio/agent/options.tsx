@@ -3,62 +3,22 @@ import { useMutation } from "convex/react";
 import { BookOpen, Link2, SlidersHorizontal } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import {
-  chatModels, imageModels, optionsSchema, providerNames,
-  type AgentOptions, type AgentProvider, type ProviderConnections,
+  chatModels, imageModels, optionsSchema,
+  type AgentOptions, type ProviderConnections,
 } from "@my-better-t-app/backend/agent/models";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import {
   DropdownMenu,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { IconButton, StudioMenu } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
+import { ModelChoices } from "./model-choices";
 import { ApplicationMode } from "./application-mode";
 import type { ConversationKey, OpenConnections } from "./types";
-
-function ModelChoices<T extends string>({
-  label,
-  models,
-  connections,
-  value,
-  disabled,
-  onSelect,
-}: {
-  label: string;
-  models: Record<T, { label: string; provider: AgentProvider }>;
-  connections: ProviderConnections;
-  value: T;
-  disabled: boolean;
-  onSelect: (model: T) => void;
-}) {
-  return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-[11px]">{label}</DropdownMenuLabel>
-      <DropdownMenuRadioGroup value={value} onValueChange={onSelect} disabled={disabled}>
-        {(Object.keys(models) as T[]).map((model) => {
-          const { label, provider } = models[model];
-          return (
-            <DropdownMenuRadioItem key={model} value={model} closeOnClick>
-              <span className="flex flex-col leading-tight">
-                {label}
-                <span className="text-[11px] text-muted-foreground">
-                  {providerNames[provider]}{connections[provider] ? "" : " · À connecter"}
-                </span>
-              </span>
-            </DropdownMenuRadioItem>
-          );
-        })}
-      </DropdownMenuRadioGroup>
-    </DropdownMenuGroup>
-  );
-}
 
 export function useAgentSettings(draftKey: string, conversationKey: ConversationKey, settings: AgentOptions) {
   const configure = useMutation(api.agent.studio.configure).withOptimisticUpdate((store, args) => {

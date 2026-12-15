@@ -33,6 +33,12 @@ import type * as agent_turns from "../agent/turns.js";
 import type * as agent_vault from "../agent/vault.js";
 import type * as agent_worker from "../agent/worker.js";
 import type * as auth from "../auth.js";
+import type * as billing_account from "../billing/account.js";
+import type * as billing_client from "../billing/client.js";
+import type * as billing_config from "../billing/config.js";
+import type * as billing_polar from "../billing/polar.js";
+import type * as billing_quota from "../billing/quota.js";
+import type * as billing_tables from "../billing/tables.js";
 import type * as comicCreations from "../comicCreations.js";
 import type * as comicCreators from "../comicCreators.js";
 import type * as comicInteractions from "../comicInteractions.js";
@@ -99,6 +105,12 @@ declare const fullApi: ApiFromModules<{
   "agent/vault": typeof agent_vault;
   "agent/worker": typeof agent_worker;
   auth: typeof auth;
+  "billing/account": typeof billing_account;
+  "billing/client": typeof billing_client;
+  "billing/config": typeof billing_config;
+  "billing/polar": typeof billing_polar;
+  "billing/quota": typeof billing_quota;
+  "billing/tables": typeof billing_tables;
   comicCreations: typeof comicCreations;
   comicCreators: typeof comicCreators;
   comicInteractions: typeof comicInteractions;
@@ -161,6 +173,7 @@ export declare const internal: FilterApi<
 >;
 
 export declare const components: {
+  polar: import("@convex-dev/polar/_generated/component.js").ComponentApi<"polar">;
   betterAuth: import("@convex-dev/better-auth/_generated/component.js").ComponentApi<"betterAuth">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
   resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;

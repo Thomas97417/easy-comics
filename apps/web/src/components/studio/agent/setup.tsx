@@ -6,6 +6,7 @@ import { directProviders, ProviderPanelContent, providerPanelAction } from "@/co
 import { OpenRouterConnect } from "@/components/openrouter-connect";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { SubscriptionLink } from "./subscription-access";
 import type { OpenConnections } from "./types";
 
 export function AgentSetup({ mode, provider = "openrouter", canChooseModel = false, openConnections }: {
@@ -18,14 +19,14 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
   const keysTitle = useId();
   const signIn = mode === "sign-in";
   const reconnect = mode === "reconnect";
-  const openrouter = provider === "openrouter";
-  const providers = openrouter ? directProviders : [provider];
+  const openrouter = provider === "openrouter" || provider === "trame";
+  const providers = provider === "openrouter" || provider === "trame" ? directProviders : [provider];
   return (
     <section
       className={cn("min-h-0 overflow-y-auto px-4", reconnect ? "border-b bg-card py-3" : "flex-1 py-5")}
     >
       <h2 className={cn("comic-type section-title", reconnect ? "text-base" : "text-[1.35rem]")}>
-        {signIn ? "Compte Trame" : reconnect ? `${providerNames[provider]} à connecter` : "Connecter un fournisseur IA"}
+        {signIn ? "Compte Trame" : provider === "trame" ? "Abonnement Trame inactif" : reconnect ? `${providerNames[provider]} à connecter` : "Connecter un fournisseur IA"}
       </h2>
       {signIn && (
         <p className="mt-2.5 text-[13px] leading-5 text-pretty text-muted-foreground">
@@ -33,6 +34,7 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
         </p>
       )}
       <div className={cn("grid gap-3 pe-0.5", reconnect ? "mt-2" : "mt-4")}>
+        {!signIn && <SubscriptionLink />}
         {signIn ? (
           <Link
             to="/sign-in"
@@ -86,7 +88,7 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
       </div>
       {mode === "connect" && (
         <p className="mt-4 text-xs leading-5 text-pretty text-muted-foreground">
-          Les appels sont facturés sur votre compte chez le fournisseur choisi.
+          Avec une connexion personnelle, les appels sont facturés par le fournisseur choisi.
         </p>
       )}
       {canChooseModel && (

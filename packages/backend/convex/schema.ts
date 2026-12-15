@@ -1,12 +1,14 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { agentTables } from "./agent/tables";
+import { billingTables } from "./billing/tables";
 import { readingTables } from "./comics/reading";
 
 const notificationFields = { recipientId: v.string(), publishedAt: v.number(), read: v.boolean() };
 
 export default defineSchema({
   ...agentTables,
+  ...billingTables,
   ...readingTables,
   comicCreationCounts: defineTable({
     ownerId: v.string(),

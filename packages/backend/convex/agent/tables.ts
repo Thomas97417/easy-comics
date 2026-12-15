@@ -1,6 +1,7 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 import { annotation } from "../../agent/annotations";
+import { reservation } from "../billing/tables";
 
 export const scope = { ownerId: v.string(), draftKey: v.string() };
 export const conversationKey = v.optional(v.string());
@@ -109,6 +110,7 @@ export const agentTables = {
     step: v.number(),
     running: v.boolean(),
     spent: v.number(),
+    reservation: v.optional(reservation),
     imagePrice: v.optional(v.number()),
     costKnown: v.boolean(),
   })

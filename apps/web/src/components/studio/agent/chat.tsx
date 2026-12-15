@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from "react";
+import { useContext, useId, useMemo, useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
@@ -11,6 +11,8 @@ import { compose } from "@/lib/comic/agent/compose";
 import { readProject } from "@/lib/comic/agent/project";
 import { prepareNarrative, storyPages } from "@/lib/comic/agent/narrative";
 import { uploadPageReference, uploadReference } from "@/lib/comic/agent/files";
+import { BillingContext } from "@/components/subscription/access";
+import { SubscriptionAccess } from "./subscription-access";
 import { Composer } from "./composer";
 import { Messages } from "./messages";
 import { Options, useAgentSettings } from "./options";
@@ -46,6 +48,9 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const chatProvider = providerForModel(thread.settings.chatModel);
   const change = useAgentSettings(draftKey, conversationKey, thread.settings);
   const chatConnected = connections[chatProvider];
+  const subscription = useContext(BillingContext)?.subscription;
+  const available = subscription?.chatAvailable;
+  const exhausted = available && available[thread.settings.chatModel as keyof typeof available] === false;
   const showReferences = connected && referencesOpen;
 
   function closeReferences() {
@@ -110,6 +115,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
         draftKey,
         conversationKey,
         requestId,
+        expectedModels: { chatModel: thread.settings.chatModel, imageModel: thread.settings.imageModel },
         text,
         context: JSON.stringify(context),
         narrative,
@@ -130,6 +136,8 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
 
   return (
     <TooltipProvider delay={300}>
+      <SubscriptionAccess connections={connections} settings={thread.settings} change={change}
+        openConnections={openConnections} disabled={proposal.working || busy} />
       {!chatConnected && (
         <AgentSetup
           mode={connected || thread.turns.length ? "reconnect" : "connect"}
@@ -181,7 +189,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
           chatProvider={chatProvider}
           role={thread.settings.role ?? "general"}
           chooseRole={(role) => change({ role })}
-          needsConnection={!chatConnected}
+          needsConnection={!chatConnected || !!exhausted}
           reuseAttachments={!!draft.revisionOf && !!active?.attachments.length}
           submit={submit}
           stop={proposal.working ? () => run(proposal.dismiss) : undefined}
@@ -196,7 +204,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
               referencesOpen={showReferences}
               referencesTrigger={referencesTrigger}
               count={thread.cards.length}
-              disabled={!!active || busy}
+              disabled={proposal.working || busy}
             />
           }
         />

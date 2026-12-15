@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
-import { ChevronRight, Monitor, ShieldCheck, UserRound } from "lucide-react";
+import { ChevronRight, CreditCard, Monitor, ShieldCheck, UserRound } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { AppearancePanel } from "./appearance-panel";
@@ -8,6 +8,7 @@ import { AgentAccess } from "./agent-access";
 import ChangePasswordCard from "./change-password-card";
 import { ProfilePanel } from "./profile-panel";
 import SessionsCard from "./sessions-card";
+import { SubscriptionPanel } from "../subscription/panel";
 import { SettingsPanel } from "./settings-card";
 import "./settings.css";
 
@@ -22,6 +23,11 @@ const sections = {
     description: "Gérez vos connexions IA, votre mot de passe et vos appareils connectés.",
     Icon: ShieldCheck,
   },
+  subscription: {
+    label: "Abonnement",
+    description: "Utilisez l’IA dans l’atelier sans clé API et suivez votre consommation de la semaine.",
+    Icon: CreditCard,
+  },
   appearance: {
     label: "Apparence",
     description: "Choisissez le thème de Trame sur cet appareil.",
@@ -32,7 +38,7 @@ const sections = {
 export type SettingsSection = keyof typeof sections;
 const sectionIds = Object.keys(sections) as SettingsSection[];
 
-export function SettingsPage({ section }: { section: SettingsSection }) {
+export function SettingsPage({ section, checkout }: { section: SettingsSection; checkout?: boolean }) {
   const user = useCurrentUser();
   const { isLoading } = useConvexAuth();
   const { label, description } = sections[section];
@@ -40,7 +46,7 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
   return (
     <main className="mx-auto grid w-full max-w-[76rem] items-start gap-5 px-5 py-7 sm:px-8 sm:py-10 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-8 lg:px-10 xl:gap-10">
       <nav aria-label="Rubriques des paramètres" className="border-b pb-3 lg:border-b-0 lg:pb-0 lg:sticky lg:top-6">
-        <ul className="grid grid-cols-3 gap-1 lg:grid-cols-1">
+        <ul className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-1">
           {sectionIds.map((id) => {
             const { label, Icon } = sections[id];
             return (
@@ -72,6 +78,7 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
 
         {user ? (
           <>
+            {section === "subscription" && <SubscriptionPanel ownerId={user._id} checkout={checkout} />}
             <ProfilePanel
               active={section === "profile"}
               image={user.image ?? undefined}

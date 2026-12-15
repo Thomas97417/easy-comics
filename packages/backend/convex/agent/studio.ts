@@ -7,7 +7,8 @@ import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { contextSchema, isImageCommand, planSchema } from "../../agent/commands";
-import { optionsSchema } from "../../agent/models";
+import { imageEstimate } from "../billing/quota";
+import { optionsSchema, providerForModel } from "../../agent/models";
 import { storyboardLayers } from "../../agent/storyboard";
 import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
 import { initialOptions } from "./credentials";
@@ -136,7 +137,7 @@ export const messages = query({
     const result = await historyFor(ctx, scope).paginate(paginationOpts);
     return {
       ...result,
-      page: result.page.map((turn) => {
+      page: await Promise.all(result.page.map(async (turn) => {
         const pending = turn.status === "ready" || turn.status === "approval";
         const sourcePlan = turn.plan ? planSchema.safeParse(JSON.parse(turn.plan)).data : undefined;
         const existing = sourcePlan?.commands.some((c) => c.tool === "editImage" || c.tool === "updateLayer");
@@ -184,7 +185,10 @@ export const messages = query({
           error,
           spent,
           costKnown,
-          imagePrice,
+          imagePrice: providerForModel(settings.imageModel) === "trame" ? undefined : imagePrice,
+          imageQuota: (status === "approval" || (status === "failed" && !!plan)) &&
+            providerForModel(settings.imageModel) === "trame"
+            ? await imageEstimate(ctx, turn) : undefined,
           retryPages: status === "failed" && !plan ? turn.narrative?.length : undefined,
           scope: pending && context ? { active: context.active, selection: context.selection } : { active: "", selection: [] },
           excluded: turn.excluded,
@@ -195,7 +199,7 @@ export const messages = query({
               targets.has(layer.id) || layer.kind === "group" || layer.kind === "image" || layer.kind === "panel")),
           } : undefined,
         };
-      }),
+      })),
     };
   },
 });

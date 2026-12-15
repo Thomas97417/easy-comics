@@ -7,6 +7,7 @@ import { ProviderKeyPanels } from "@/components/agent-access/provider-key-panels
 import { ProviderPanelContent, providerPanelAction } from "@/components/agent-access/provider-panel";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { IconButton } from "../studio-controls";
+import { SubscriptionLink } from "./subscription-access";
 import type { OpenConnections } from "./types";
 
 export function AgentConnections({ connections, keyPreviews, provider, close }: {
@@ -42,6 +43,7 @@ export function AgentConnections({ connections, keyPreviews, provider, close }: 
       </header>
       <div className="studio-scroll-area min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
         <div className="grid gap-2.5 pe-0.5">
+          <SubscriptionLink />
           <ProviderKeyPanels connections={connections} keyPreviews={keyPreviews} initialProvider={provider} />
           <div className="agent-provider-frame" data-provider="openrouter">
             <Link
@@ -66,6 +68,7 @@ export function ConnectProvider({ provider, openConnections, children }: {
   openConnections: OpenConnections;
   children: ReactNode;
 }) {
+  if (provider === "trame") return <SubscriptionLink />;
   return provider === "openrouter" ? (
     <Link to="/settings" search={{ section: "security" }} className="block text-xs font-medium text-primary underline">
       {children}

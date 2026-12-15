@@ -1,5 +1,6 @@
 import { httpRouter } from "convex/server";
 import { serve } from "./agent/files";
+import { polar } from "./billing/client";
 
 import { authComponent, createAuth } from "./auth";
 import { comicFilePreflight, downloadComicDraft, publishComic, uploadComicDraft } from "./comics/httpFiles";
@@ -7,6 +8,7 @@ import { comicFilePreflight, downloadComicDraft, publishComic, uploadComicDraft 
 const http = httpRouter();
 
 authComponent.registerRoutes(http, createAuth);
+if (process.env.POLAR_WEBHOOK_SECRET) polar.registerRoutes(http);
 http.route({ path: "/comics/agent", method: "OPTIONS", handler: comicFilePreflight });
 http.route({ path: "/comics/agent", method: "GET", handler: serve });
 http.route({ path: "/comics/agent", method: "POST", handler: serve });

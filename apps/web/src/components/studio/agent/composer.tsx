@@ -255,12 +255,13 @@ export function Composer({
         <details className="group mt-2 text-[11px] leading-4 text-muted-foreground">
           <summary className="flex cursor-pointer items-center gap-1.5 rounded-sm hover:text-foreground [&::-webkit-details-marker]:hidden">
             <Info aria-hidden="true" className="size-3.5 shrink-0" />
-            <span>Chat facturé via {providerNames[chatProvider]}</span>
+            <span>{chatProvider === "trame" ? "Assistant inclus avec Trame" : "Chat facturé via " + providerNames[chatProvider]}</span>
             <span className="shrink-0">· {maxPlanningCalls} appels max.</span>
             <ChevronDown aria-hidden="true" className="ml-auto size-3.5 shrink-0 group-open:rotate-180" />
           </summary>
           <p className="pt-1.5">
-            L’agent peut effectuer jusqu’à {maxPlanningCalls} appels de chat facturés par tentative pour consulter les outils.
+            L’agent peut effectuer jusqu’à {maxPlanningCalls} appels par tentative pour consulter les outils.
+            {chatProvider === "trame" && " Chaque appel utilise la limite de l’assistant."}
             Le contexte du projet, les fiches et les pièces jointes accompagnent votre message.
             {memory && includeMemory && story.length > 0 && " La mémoire partage le même appel et peut augmenter le coût en jetons."}
             {!!selectedImages && " Jusqu’à quatre images de la sélection sont également transmises."}
