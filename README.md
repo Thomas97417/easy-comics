@@ -183,6 +183,16 @@ bunx --bun convex run comics/migrateSeries:linkStandaloneChapters
 
 Relancer la commande tant que `hasMore` vaut `true`. Chaque passage traite jusqu’à 32 BD et conserve leurs dates, leurs liens et leurs interactions.
 
+## Préparer les tris de la page Découvrir
+
+Sur un déploiement qui contient déjà des séries, lancer cette commande depuis `packages/backend` après la mise à jour des fonctions Convex et avant de publier le frontend.
+
+```bash
+bunx --bun convex run comicSeries:backfillCatalog
+```
+
+La commande indexe les séries publiques par lots de 32 et programme automatiquement la suite. Elle peut être relancée sans créer de doublons. Les publications, les changements de visibilité, les lectures et les mentions « J’aime » actualisent ensuite les classements dans la même transaction.
+
 ## Indexer les titres, les noms et la visibilité pour la recherche
 
 Après la mise à jour des fonctions Convex, lancer une fois cette commande depuis `packages/backend` sur chaque déploiement qui contient déjà des séries, des chapitres ou des créateurs.

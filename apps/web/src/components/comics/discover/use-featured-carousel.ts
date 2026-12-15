@@ -18,14 +18,12 @@ function watchMotionPreference(update: () => void) {
 
 export function useFeaturedCarousel(items: readonly Pick<ComicCardData, "_id">[], isReading: boolean) {
   const [selection, setSelection] = useState<{ id?: ComicCardData["_id"]; manual: boolean }>({ manual: false });
-  const [playback, setPlayback] = useState<boolean>();
   const pageVisible = useSyncExternalStore(watchVisibility, () => document.visibilityState === "visible", () => false);
   const reducedMotion = useSyncExternalStore(watchMotionPreference, () => window.matchMedia(reducedMotionQuery).matches, () => false);
-  const isPlaying = playback ?? !reducedMotion;
   const index = Math.max(0, items.findIndex((item) => item._id === selection.id));
   const activeId = items[index]?._id;
   const nextId = (items[index + 1] ?? items[0])?._id;
-  const canRotate = items.length > 1 && isPlaying && pageVisible && !isReading;
+  const canRotate = items.length > 1 && !reducedMotion && pageVisible && !isReading;
 
   useEffect(() => {
     if (!canRotate) return;
@@ -40,8 +38,5 @@ export function useFeaturedCarousel(items: readonly Pick<ComicCardData, "_id">[]
     if (item) setSelection({ id: item._id, manual: true });
   }
 
-  return {
-    index, isPlaying, selectedManually: selection.manual, showSlide,
-    togglePlayback: () => setPlayback((previous) => !(previous ?? !reducedMotion)),
-  };
+  return { index, selectedManually: selection.manual, showSlide };
 }

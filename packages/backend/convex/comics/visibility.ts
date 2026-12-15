@@ -11,6 +11,20 @@ export function publicSeriesChapters(ctx: QueryCtx, seriesId: Id<"series">) {
     .withIndex("by_series_and_visibility_and_chapter", (q) => q.eq("seriesId", seriesId).eq("isPrivate", undefined));
 }
 
+// Le nombre de chapitres publics peut différer du dernier numéro publié.
+export async function latestChapterNumber(ctx: QueryCtx, series: Doc<"series">) {
+  if (!series.privateChapterCount) return series.chapterCount;
+  const latest = await publicSeriesChapters(ctx, series._id).order("desc").first();
+  return latest?.chapter ?? 0;
+}
+
+export function nextPublicChapter(ctx: QueryCtx, seriesId: Id<"series">, chapter: number) {
+  return ctx.db.query("publications")
+    .withIndex("by_series_and_visibility_and_chapter", (q) => q
+      .eq("seriesId", seriesId).eq("isPrivate", undefined).gt("chapter", chapter))
+    .first();
+}
+
 // Le dernier chapitre est déterminé sur l’ensemble des séries du créateur.
 export async function creatorSearchFields(ctx: QueryCtx, creatorId: Id<"creators">) {
   const latest = await ctx.db.query("publications")

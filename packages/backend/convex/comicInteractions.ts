@@ -2,6 +2,7 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { maxCommentLength } from "../comic-file";
 import { mutation, query } from "./_generated/server";
+import { updateCatalogCount } from "./comics/seriesCatalog";
 import { authorName, comicText, creatorRelationship, publicationLike, requireComicUser, seriesLike } from "./comics/shared";
 import { publicChapterCount } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
@@ -32,7 +33,9 @@ export const likeSeries = mutation({
     await rateLimiter.limit(ctx, "reaction", { key: user._id, throws: true });
     if (existing) await ctx.db.delete(existing._id);
     else await ctx.db.insert("seriesLikes", { seriesId, userId: user._id });
-    await ctx.db.patch(seriesId, { likeCount: series.likeCount + (liked ? 1 : -1) });
+    const likeCount = series.likeCount + (liked ? 1 : -1);
+    await ctx.db.patch(seriesId, { likeCount });
+    await updateCatalogCount(ctx, seriesId, { likeCount });
   },
 });
 

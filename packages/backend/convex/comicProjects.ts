@@ -6,6 +6,7 @@ import type { Doc } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
+import { syncSeriesCatalog } from "./comics/seriesCatalog";
 import { requireComicUser } from "./comics/shared";
 import { setChapterPublished } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
@@ -72,6 +73,7 @@ export const setPublished = mutation({
 
     await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
     await setChapterPublished(ctx, publication, published);
+    if (publication.seriesId) await syncSeriesCatalog(ctx, publication.seriesId);
     await ctx.db.patch(projectId, { publicationIsPrivate: published ? undefined : true });
     await recordCreations(ctx, user._id, project.counted ? (published ? 1 : -1) : 0);
   },

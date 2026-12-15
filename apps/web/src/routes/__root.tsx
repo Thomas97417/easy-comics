@@ -17,6 +17,7 @@ import {
   createRootRouteWithContext,
   redirect,
   useLocation,
+  useMatch,
   useRouteContext,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
@@ -134,6 +135,11 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 });
 
 function RootDocument({ children }: { children: ReactNode }) {
+  const isReader = useMatch({
+    from: "/publications/$publicationId",
+    shouldThrow: false,
+    select: (match) => match.status === "success",
+  });
   const isStudio = useLocation({
     select: ({ pathname }) => pathname.replace(/\/+$/, "").toLowerCase() === "/atelier",
   });
@@ -170,8 +176,8 @@ function RootDocument({ children }: { children: ReactNode }) {
             <PrivatePrefetchSession prefetch={privatePrefetch} />
             <AgentNotifications>
               {isStudio ? children : (
-                <div className="grid min-h-svh grid-rows-[auto_1fr_auto]">
-                  <Header />
+                <div className={isReader ? "grid min-h-svh grid-rows-[1fr_auto]" : "grid min-h-svh grid-rows-[auto_1fr_auto]"}>
+                  {!isReader && <Header />}
                   <div className="flex min-w-0 flex-col">{children}</div>
                   <SiteFooter />
                 </div>

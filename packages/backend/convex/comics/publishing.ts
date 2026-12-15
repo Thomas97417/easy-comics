@@ -3,6 +3,7 @@ import { maxComicTitleLength } from "../../comic-file";
 import { internal } from "../_generated/api";
 import { internalMutation } from "../_generated/server";
 import { recordCreations } from "../comicCreations";
+import { syncSeriesCatalog } from "./seriesCatalog";
 import { chapterSeries, createSeriesForFirstChapter, ensureCreator, normalizeSearchText } from "./shared";
 import { scheduleThumbnail } from "./thumbnails";
 import { syncCreatorSearch } from "./visibility";
@@ -60,6 +61,7 @@ export const publish = internalMutation({
       });
       await ctx.scheduler.runAfter(0, internal.comicNotifications.deliver, { publicationId, source: "series", cursor: null });
     }
+    await syncSeriesCatalog(ctx, seriesId);
     await ctx.scheduler.runAfter(0, internal.comicNotifications.deliver, { publicationId, source: "creator", cursor: null });
     return { publicationId, usedUpload: true };
   },

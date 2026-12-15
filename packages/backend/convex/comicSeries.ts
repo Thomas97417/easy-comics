@@ -1,15 +1,18 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
-import { mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
+import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
+import { rankedSeries, seriesSort, syncSeriesCatalog } from "./comics/seriesCatalog";
 import {
   comicText, creatorRelationship, normalizeSearchText, publicationCard,
   publicCreatorSeries, requireComicUser, seriesCard, seriesLike,
 } from "./comics/shared";
 import { getViewCounter } from "./comics/views";
-import { publicChapterCount, publicSeriesChapters } from "./comics/visibility";
+import { latestChapterNumber, publicChapterCount, publicSeriesChapters } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
 
 export const create = mutation({
@@ -54,14 +57,39 @@ export const listMine = query({
   },
 });
 
+async function seriesCardWithViews(ctx: QueryCtx, entry: Doc<"series">) {
+  const [card, views] = await Promise.all([seriesCard(ctx, entry), getViewCounter(ctx, entry._id)]);
+  return { ...card, viewCount: views?.count ?? 0 };
+}
+
 export const list = query({
-  args: { paginationOpts: paginationOptsValidator },
-  handler: async (ctx, { paginationOpts }) => {
-    const result = await ctx.db.query("series")
-      .withIndex("by_last_publication", (q) => q.gt("lastPublishedAt", undefined))
-      .order("desc")
-      .paginate(paginationOpts);
-    return { ...result, page: await Promise.all(result.page.map((entry) => seriesCard(ctx, entry))) };
+  args: { paginationOpts: paginationOptsValidator, sort: v.optional(seriesSort) },
+  handler: async (ctx, { paginationOpts, sort = "recentes" }) => {
+    if (sort === "recentes" || sort === "anciennes") {
+      const result = await ctx.db.query("series")
+        .withIndex("by_last_publication", (q) => q.gt("lastPublishedAt", undefined))
+        .order(sort === "recentes" ? "desc" : "asc")
+        .paginate(paginationOpts);
+      return { ...result, page: await Promise.all(result.page.map((entry) => seriesCardWithViews(ctx, entry))) };
+    }
+    const result = await rankedSeries(ctx, sort).paginate(paginationOpts);
+    const cards = await Promise.all(result.page.map(async ({ seriesId, viewCount }) => {
+      const series = await ctx.db.get(seriesId);
+      if (!series || series.lastPublishedAt === undefined || !publicChapterCount(series)) return null;
+      return { ...await seriesCard(ctx, series), viewCount };
+    }));
+    return { ...result, page: cards.filter((card) => card !== null) };
+  },
+});
+
+export const backfillCatalog = internalMutation({
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, { cursor }) => {
+    const result = await ctx.db.query("series").paginate({ cursor: cursor ?? null, numItems: 32 });
+    await Promise.all(result.page.map(({ _id }) => syncSeriesCatalog(ctx, _id)));
+    if (!result.isDone) {
+      await ctx.scheduler.runAfter(0, internal.comicSeries.backfillCatalog, { cursor: result.continueCursor });
+    }
   },
 });
 
@@ -82,15 +110,15 @@ export const get = query({
       : await ctx.db.query("series").withIndex("by_slug", (q) => q.eq("slug", seriesId)).unique();
     if (!entry?.creatorId || !publicChapterCount(entry)) return null;
     const viewer = await authComponent.safeGetAuthUser(ctx);
-    const [card, like, follow, views] = await Promise.all([
-      seriesCard(ctx, entry),
+    const [card, like, follow, latestChapter] = await Promise.all([
+      seriesCardWithViews(ctx, entry),
       viewer ? seriesLike(ctx, entry._id, viewer._id) : null,
       viewer ? creatorRelationship(ctx, entry.creatorId, viewer._id) : null,
-      getViewCounter(ctx, entry._id),
+      latestChapterNumber(ctx, entry),
     ]);
     return {
       ...card,
-      viewCount: views?.count ?? 0,
+      latestChapter,
       viewer: viewer ? { liked: !!like, following: !!follow, own: viewer._id === entry.ownerId } : null,
     };
   },
