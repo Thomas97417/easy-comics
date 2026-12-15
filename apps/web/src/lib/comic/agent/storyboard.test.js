@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { revisePlan } from "@my-better-t-app/backend/agent/validate";
-import { layoutPanels, newPage, newPanel, newText } from "../model";
+import { storyboardLayers } from "@my-better-t-app/backend/agent/storyboard";
+import { fillFrame, layoutPanels, newPage, newPanel, newText } from "../model";
+import { readProject } from "./project";
 import { organizeStoryboard } from "./storyboard";
 
 const create = { tool: "createPage", pageId: "p5", name: "Page 5", width: 1000, height: 1400 };
@@ -9,6 +11,8 @@ const grid = {
   frames: ["a", "b", "c", "d"].map((id) => ({ id })),
 };
 const image = (id, pageId = "p5") => ({ tool: "generateImage", pageId, id, prompt: "Scène " + id });
+const retouch = (id) => ({ ...image(id), tool: "editImage" });
+const modify = (id, patch) => ({ tool: "updateLayer", pageId: "p5", id, patch });
 const bubble = (id, x, y) => ({
   tool: "addBubble", pageId: "p5", id, preset: "dialogue", text: "Réplique " + id,
   bounds: { x, y, width: 180, height: 90 },
@@ -89,4 +93,46 @@ test("le plan identifie les calques existants et reste consultable après suppre
   const [missing] = organizeStoryboard(commands, []);
   expect(missing.size).toBeUndefined();
   expect(missing.sections[0].steps).toHaveLength(2);
+});
+
+test("la retouche isolée de la case 3 garde son numéro, son image et la bulle de son groupe dans l’historique", () => {
+  const page = { ...newPage("Page 5"), id: "p5" };
+  const frame = layoutPanels(page, "strips")[2];
+  const picture = { ...fillFrame(frame, new Blob()), id: "img", name: "Case 3" };
+  const speech = { ...newText(page, "bubble"), id: "line", x: 40, y: 120 };
+  const nested = { kind: "group", id: "words", name: "Textes", layers: [speech], locked: false };
+  page.layers = [{ kind: "group", id: "g", name: "La porte", layers: [picture, nested], locked: false }];
+  const commands = [retouch("img"), modify("line", { text: "Mais à quel prix ?", preset: "thought" })];
+  const context = readProject({ title: "Test", pages: [page] }, page, new Set(["g"]));
+  const source = { ...context.pages[0], layers: storyboardLayers(context.layers, new Set(context.selection)) };
+  const live = organizeStoryboard(commands, [page])[0];
+  const archived = organizeStoryboard(commands, [], source)[0];
+  expect(archived).toEqual(live);
+  expect(archived.sections).toHaveLength(1);
+  expect(archived.sections[0]).toMatchObject({
+    frameId: "img", number: 3, bounds: { x: frame.x, y: frame.y, width: frame.width, height: frame.height },
+    steps: [{ index: 0, illustration: 1, target: "Case 3" }, { index: 1, target: "Bulle" }],
+  });
+  picture.y = 0;
+  expect(organizeStoryboard(commands, [page], source)[0]).toEqual(archived);
+});
+
+test("les retouches suivent les cases, les fichiers suivent les commandes et les textes leur position finale", () => {
+  const page = { ...newPage("Page 5"), id: "p5" };
+  const images = layoutPanels(page, "split").map((frame, i) => ({
+    ...fillFrame(frame, new Blob()), id: "img" + i, name: "Case " + (i + 1),
+  }));
+  const label = { ...newText(page, "text"), id: "label", x: 620, y: 200, width: 100 };
+  page.layers = [{ kind: "group", id: "g", name: "Ensemble", locked: false, layers: [...images, label] }];
+  const [sheet] = organizeStoryboard([
+    modify("img1", { x: 540 }), retouch("img1"), modify("label", { x: 120 }), retouch("img0"),
+    modify("img1", { width: 420 }), bubble("suite", 600, 300), bubble("entre", 410, 600),
+  ], [page]);
+  const [first, second, rest] = sheet.sections;
+  expect(first.steps.map((step) => step.index)).toEqual([2, 3]);
+  expect(first.steps[1].illustration).toBe(2);
+  expect(second.steps.map((step) => step.index)).toEqual([0, 1, 4, 5]);
+  expect(second.steps[1].illustration).toBe(1);
+  expect(second.bounds).toMatchObject({ x: 540, width: 420 });
+  expect(rest.steps.map((step) => step.index)).toEqual([6]);
 });

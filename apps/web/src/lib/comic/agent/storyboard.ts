@@ -1,4 +1,5 @@
 import { isImageCommand, type AgentCommand } from "@my-better-t-app/backend/agent/commands";
+import { storyboardLayers, type StoryboardSource } from "@my-better-t-app/backend/agent/storyboard";
 import { layerLocations } from "../layer-stack";
 import { layoutBounds, layouts, type ComicPage, type Geometry } from "../model";
 
@@ -36,18 +37,53 @@ function containingCase(sections: StoryboardSection[], box: Bounds) {
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage): StoryboardPage {
+function pageLayers(existing?: ComicPage, source?: StoryboardSource) {
+  const live = layerLocations(existing?.layers ?? []).map(({ entry, ancestors }) => ({
+    id: entry.id, kind: entry.kind, name: entry.name, parent: ancestors.at(-1)?.id,
+    bounds: entry.kind === "group" ? undefined : {
+      x: entry.x, y: entry.y, width: entry.width, height: entry.height,
+    },
+  }));
+  const layers = new Map(storyboardLayers(live).map((layer) => [layer.id, layer]));
+  for (const layer of source?.layers ?? []) {
+    layers.set(layer.id, { ...layer, bounds: layer.bounds ?? layers.get(layer.id)?.bounds });
+  }
+  return layers;
+}
+
+function caseNumber(name?: string) {
+  const match = name?.trim().match(/^case\s+([1-9]\d*)$/i);
+  if (match && Number.isSafeInteger(Number(match[1]))) return Number(match[1]);
+}
+
+// A single retouch of Case 3 stays Case 3, even if it is the first (or only) output.
+function numberCases(sections: StoryboardSection[]) {
+  const used = new Set<number>();
+  for (const section of sections) {
+    if (section.number && !used.has(section.number)) used.add(section.number);
+    else section.number = undefined;
+  }
+  let next = 1;
+  for (const section of sections) {
+    if (section.number) continue;
+    while (used.has(next)) next++;
+    section.number = next++;
+  }
+  sections.sort((a, b) => a.number! - b.number!);
+}
+
+function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage, source?: StoryboardSource): StoryboardPage {
   const creation = steps.find(({ command }) => command.tool === "createPage");
-  const page = creation?.command.tool === "createPage" ? creation.command : existing;
-  const layers = new Map(layerLocations(existing?.layers ?? []).map(({ entry }) => [entry.id, entry]));
+  const page = creation?.command.tool === "createPage" ? creation.command : source ?? existing;
+  const layers = pageLayers(existing, source);
   const sections: StoryboardSection[] = [];
   const byId = new Map<string, StoryboardSection>();
   const layoutNames: string[] = [];
   const boxes = new Map<string, Bounds>();
   const other: StoryboardSection = { steps: [] };
 
-  function addCase(key: string, bounds?: Bounds) {
-    const section: StoryboardSection = { frameId: key, number: sections.length + 1, bounds, steps: [] };
+  function addCase(key: string, bounds?: Bounds, number?: number) {
+    const section: StoryboardSection = { frameId: key, number, bounds, steps: [] };
     sections.push(section);
     byId.set(key, section);
   }
@@ -58,15 +94,15 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage)
       const preset = page && c.layout !== "custom" ? layoutBounds(page, c.layout) : undefined;
       layoutNames.push(layouts.find((layout) => layout.id === c.layout)?.name ?? "Mise en page personnalisée");
       c.frames.forEach((frame, i) => addCase(frame.id, preset?.[i] ?? frame.bounds));
-    } else if (c.tool === "generateImage" && !byId.has(c.id)) {
+    } else if (isImageCommand(c) && !byId.has(c.id)) {
       const layer = layers.get(c.id);
-      addCase(c.id, boxes.get(c.id) ?? (layer?.kind === "panel" ? layer : c.bounds));
+      const bounds = boxes.get(c.id) ?? layer?.bounds ?? (c.tool === "generateImage" ? c.bounds : undefined);
+      addCase(c.id, bounds, caseNumber(layer?.name) ?? caseNumber(layer?.groupName));
     } else if (c.tool === "addBubble" || c.tool === "addText") {
       boxes.set(c.id, c.bounds);
     } else if (c.tool === "updateLayer") {
       const section = byId.get(c.id);
-      const layer = layers.get(c.id);
-      const box = section?.bounds ?? boxes.get(c.id) ?? (layer?.kind !== "group" ? layer : undefined);
+      const box = section?.bounds ?? boxes.get(c.id) ?? layers.get(c.id)?.bounds;
       if (box) {
         const updated = { ...box, ...c.patch };
         if (section) section.bounds = updated;
@@ -74,6 +110,8 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage)
       }
     }
   }
+
+  numberCases(sections);
 
   // An explicit group wins over geometry, even when a caption sits outside its frame.
   for (const { command: c } of steps) {
@@ -99,8 +137,10 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage)
     const c = step.command;
     if (c.tool === "createPage" || c.tool === "createLayout" || c.tool === "groupLayers") continue;
     const box = boxes.get(c.id);
-    const section = byId.get(c.id) ?? (box && containingCase(sections, box)) ?? other;
-    section.steps.push({ ...step, target: layers.get(c.id)?.name });
+    const layer = layers.get(c.id);
+    const parent = layer?.frameId ? byId.get(layer.frameId) : box && containingCase(sections, box);
+    const section = byId.get(c.id) ?? parent ?? other;
+    section.steps.push({ ...step, target: layer?.name });
   }
   if (other.steps.length) sections.push(other);
   return {
@@ -109,7 +149,7 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage)
   };
 }
 
-export function organizeStoryboard(commands: AgentCommand[], pages: ComicPage[]) {
+export function organizeStoryboard(commands: AgentCommand[], pages: ComicPage[], source?: StoryboardSource) {
   // Edits use original command indices. Files use the global order of image commands only.
   const steps = new Map<string, StoryboardStep[]>();
   let illustrations = 0;
@@ -118,5 +158,7 @@ export function organizeStoryboard(commands: AgentCommand[], pages: ComicPage[])
     page.push({ command, index, illustration: isImageCommand(command) ? ++illustrations : undefined });
     steps.set(command.pageId, page);
   });
-  return [...steps].map(([id, items]) => organizePage(id, items, pages.find((page) => page.id === id)));
+  return [...steps].map(([id, items]) =>
+    organizePage(id, items, pages.find((page) => page.id === id), source?.id === id ? source : undefined),
+  );
 }

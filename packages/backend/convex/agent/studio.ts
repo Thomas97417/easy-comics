@@ -8,6 +8,7 @@ import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { contextSchema, isImageCommand, planSchema } from "../../agent/commands";
 import { optionsSchema } from "../../agent/models";
+import { storyboardLayers } from "../../agent/storyboard";
 import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
 import { initialOptions } from "./credentials";
 import { memoryFor } from "./memory";
@@ -136,10 +137,12 @@ export const messages = query({
     return {
       ...result,
       page: result.page.map((turn) => {
-        const { active, selection } =
-          turn.status === "ready" || turn.status === "approval"
-            ? contextSchema.parse(JSON.parse(turn.context))
-            : { active: "", selection: [] };
+        const pending = turn.status === "ready" || turn.status === "approval";
+        const sourcePlan = turn.sources.length && turn.plan ? planSchema.safeParse(JSON.parse(turn.plan)).data : undefined;
+        const retouch = sourcePlan?.commands.some((command) => command.tool === "editImage");
+        const context = pending ? contextSchema.parse(JSON.parse(turn.context))
+          : retouch ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined;
+        const original = retouch && context?.pages.find((page) => page.id === context.active);
         const {
           _id,
           requestId,
@@ -180,7 +183,11 @@ export const messages = query({
           costKnown,
           imagePrice,
           retryPages: status === "failed" && !plan ? turn.narrative?.length : undefined,
-          scope: { active, selection },
+          scope: pending && context ? { active: context.active, selection: context.selection } : { active: "", selection: [] },
+          // editImage refers to an existing layer by id, so the plan itself has no placement.
+          storyboardSource: original && context ? {
+            ...original, layers: storyboardLayers(context.layers, new Set(context.selection)),
+          } : undefined,
         };
       }),
     };

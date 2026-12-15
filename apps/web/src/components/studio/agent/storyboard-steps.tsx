@@ -18,6 +18,7 @@ import { bubblePresets } from "@/lib/comic/bubbles/presets";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { IconButton } from "../studio-controls";
 import { AnnotationBlock } from "./storyboard-annotation";
+import { ImageGallery } from "./image-gallery";
 import type { StoryboardDraft } from "./use-storyboard-draft";
 
 const stepIcons = {
@@ -85,10 +86,11 @@ export type StepProps = {
   draft?: StoryboardDraft;
 };
 
-export function StoryboardSteps({ steps, pageName, section, outputs, draftKey, editing, draft }: StepProps & {
+export function StoryboardSteps({ steps, pageName, section, onMap, outputs, draftKey, editing, draft }: StepProps & {
   steps: StoryboardStep[];
   pageName: string;
   section?: string;
+  onMap: boolean;
 }) {
   const changes = draft?.changes ?? {};
   const occurrences = new Map<string, number>();
@@ -133,6 +135,18 @@ export function StoryboardSteps({ steps, pageName, section, outputs, draftKey, e
                 </div>
               }
             >
+              {output && command.tool === "editImage" && (
+                <ImageGallery
+                  kind="illustrations"
+                  className={onMap ? "md:hidden" : undefined}
+                  images={[{
+                    id: output,
+                    source: { kind: "saved", draftKey, file: output },
+                    title: "Retouche · " + (section ?? pageName),
+                    variant: "illustration",
+                  }]}
+                />
+              )}
               {value !== undefined && (editing ? (
                 <Textarea
                   className="field-sizing-content min-h-16 rounded-lg bg-background text-[13px] leading-5"

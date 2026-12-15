@@ -26,6 +26,7 @@ const previous = Object.fromEntries(Object.keys(env).map((key) => [key, process.
 Object.assign(process.env, env);
 const { default: AgentPanel } = await import("./panel");
 const { StoryboardSteps } = await import("./storyboard-steps");
+const { StoryboardPageView } = await import("./storyboard-page");
 const { useStoryboardDraft, draftForTurn } = await import("./use-storyboard-draft");
 const { Composer } = await import("./composer");
 const { AgentAccess } = await import("@/components/settings/agent-access");
@@ -72,6 +73,46 @@ test("le téléchargement d’une case suit le fichier généré même si les im
   } finally {
     cleanup();
     fetchImage.mockRestore();
+    restore();
+  }
+});
+
+test("la vue d’ensemble affiche la retouche à son emplacement et regroupe le dialogue sous la case 3", async () => {
+  const { window } = new JSDOM("<!doctype html><html><body></body></html>");
+  const restore = installDom(window);
+  const client = new QueryClient();
+  client.setQueryData(["agent-image", "sample", "edited"], new Blob(["image"], { type: "image/png" }));
+  const [page] = organizeStoryboard([
+    { tool: "editImage", pageId: "p3", id: "img", prompt: "Les portes blindées" },
+    { tool: "updateLayer", pageId: "p3", id: "speech", patch: { text: "Mais à quel prix ?" } },
+  ], [], {
+    id: "p3", name: "Page 3", width: 1000, height: 1400,
+    layers: [
+      { id: "img", name: "Case 3", kind: "image", bounds: { x: 50, y: 980, width: 900, height: 350 } },
+      { id: "speech", name: "Bulle", kind: "bubble", bounds: { x: 90, y: 1020, width: 280, height: 100 } },
+    ],
+  });
+  function Review() {
+    const draft = useStoryboardDraft(undefined, false);
+    return createElement(StoryboardPageView, {
+      page, draftKey: "sample", outputs: ["edited"], draft: draftForTurn(draft, { _id: "history" }),
+    });
+  }
+  try {
+    const ui = render(createElement(QueryClientProvider, { client }, createElement(Review)));
+    const map = ui.getByRole("button", { name: "Aller à la case 3" });
+    expect(map.style.top).toBe("70%");
+    expect(map.style.width).toBe("90%");
+    await waitFor(() => expect(map.querySelector("img")?.src).toStartWith("blob:"));
+    expect(ui.queryByText("Éléments de la planche")).toBeNull();
+    const section = within(ui.getByRole("heading", { name: "Case 3" }).closest("li"));
+    expect(section.getByText("Les portes blindées")).toBeTruthy();
+    expect(section.getByText("Mais à quel prix ?")).toBeTruthy();
+    expect(section.getByRole("button", { name: "Annoter · Page 3 · Case 3" })).toBeTruthy();
+    expect(section.getByRole("button", { name: "Télécharger l’illustration 1" })).toBeTruthy();
+  } finally {
+    cleanup();
+    client.clear();
     restore();
   }
 });

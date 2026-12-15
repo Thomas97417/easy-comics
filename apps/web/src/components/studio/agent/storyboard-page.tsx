@@ -184,6 +184,7 @@ export function StoryboardPageView({ page, ...props }: StepProps & { page: Story
               {section.steps.length > 0 && (
                 <StoryboardSteps
                   pageName={pageName}
+                  onMap={!!size && !!section.bounds}
                   section={section.number ? `Case ${section.number}` : section.group?.name}
                   steps={section.steps}
                   {...props}

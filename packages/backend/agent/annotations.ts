@@ -1,5 +1,5 @@
 import { ConvexError, v, type Infer } from "convex/values";
-import type { AgentPlan } from "./commands";
+import { isImageCommand, type AgentPlan } from "./commands";
 
 export const maxRequestLength = 6000;
 export const maxAnnotationLength = 1200;
@@ -35,7 +35,7 @@ function hasTarget({ commands }: AgentPlan, { pageId, sectionId, commandIndex }:
     if (command.pageId !== pageId) return false;
     if (sectionId === undefined) return true;
     if (command.tool === "createLayout") return command.frames.some((frame) => frame.id === sectionId);
-    return (command.tool === "generateImage" || command.tool === "groupLayers") && command.id === sectionId;
+    return (isImageCommand(command) || command.tool === "groupLayers") && command.id === sectionId;
   });
 }
 

@@ -79,7 +79,10 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, check, run, bus
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(0);
   const approve = useMutation(api.agent.turns.approve);
-  const sheets = useMemo(() => organizeStoryboard(plan.commands, pages), [plan.commands, pages]);
+  const sheets = useMemo(
+    () => organizeStoryboard(plan.commands, pages, turn.storyboardSource),
+    [plan.commands, pages, turn.storyboardSource],
+  );
   const page = sheets.find((sheet) => sheet.id === draft?.focus?.pageId) ?? sheets[selected] ?? sheets[0];
   const count = plan.commands.filter(isImageCommand).length;
   const cases = sheets.reduce((sum, sheet) => sum + sheet.sections.filter((section) => section.number).length, 0);

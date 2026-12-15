@@ -320,7 +320,20 @@ test("les images sources et fiches sont reprises pour la seule retouche confirm�
   expect(calls).toHaveLength(1);
   expect(calls[0]).toContain("Référence 1 : Calque portrait");
   expect(calls[0]).toContain("Référence 2 : Aya");
-  const output = (await state()).turns[0].outputs[0];
+  await alice.mutation(agent.turns.finish, { id, applied: true });
+  const [applied] = (await state()).turns;
+  const output = applied.outputs[0];
+  expect(applied.storyboardSource).toMatchObject({
+    ...context.pages[0],
+    layers: [{ id: "portrait", bounds: context.layers[0].bounds }],
+  });
+  await alice.mutation(agent.turns.send, {
+    ...sendArgs, requestId: crypto.randomUUID(), text: "",
+    annotations: [{
+      sourceTurnId: id, pageId: "p1", sectionId: "portrait", label: "Page 1 · Case 1", text: "Resserre le cadrage.",
+    }],
+  });
+  expect(calls).toHaveLength(1);
   expect(
     await t.query(internal.agent.files.lookup, { draftKey, ownerId: "alice", fileId: output }),
   ).toBeTruthy();
