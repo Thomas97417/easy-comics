@@ -1,5 +1,7 @@
+import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LogOut, SlidersHorizontal } from "lucide-react";
+import { useConvexAuth, useQuery } from "convex/react";
+import { LogOut, SlidersHorizontal, UserRound } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -20,6 +22,21 @@ import { authClient } from "@/lib/auth-client";
 import "./user-menu.css";
 
 const actionClassName = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 text-sm font-medium";
+
+function ProfileMenuItem() {
+  const { isAuthenticated } = useConvexAuth();
+  const creatorId = useQuery(api.comicCreators.myCreatorId, isAuthenticated ? {} : "skip");
+  let link;
+  if (creatorId) link = <Link to="/createurs/$creatorId" params={{ creatorId }} />;
+  else if (creatorId === null) link = <Link to="/settings" search={{}} />;
+
+  return (
+    <DropdownMenuItem render={link} disabled={!link} className={actionClassName}>
+      <UserRound aria-hidden="true" className="size-[17px]" />
+      Mon profil
+    </DropdownMenuItem>
+  );
+}
 
 export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
   const { data: session } = authClient.useSession();
@@ -69,6 +86,7 @@ export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
         </DropdownMenuGroup>
         <DropdownMenuSeparator className="mx-1 my-1.5" />
         <DropdownMenuGroup aria-label="Actions du compte">
+          <ProfileMenuItem />
           <DropdownMenuItem render={<Link to="/settings" />} className={actionClassName}>
             <SlidersHorizontal aria-hidden="true" className="size-[17px]" />
             Paramètres
