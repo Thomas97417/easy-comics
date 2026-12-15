@@ -92,7 +92,7 @@ const sections = [
       <>
         <p>
           L’assistant de l’atelier est facultatif. Il utilise votre compte chez le fournisseur choisi.
-          Les conversations et les illustrations peuvent entraîner des frais distincts selon les tarifs
+          Les dictées, les conversations et les illustrations peuvent entraîner des frais distincts selon les tarifs
           de ce fournisseur. Une génération peut continuer après la fermeture de l’onglet.
         </p>
         <p>
