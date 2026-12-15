@@ -9,7 +9,9 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as PolicyRouteImport } from './routes/policy'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as MesCreationsRouteImport } from './routes/mes-creations'
 import { Route as DecouvrirRouteImport } from './routes/decouvrir'
@@ -27,9 +29,19 @@ import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-pass
 import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-password'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PolicyRoute = PolicyRouteImport.update({
+  id: '/policy',
+  path: '/policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NotificationsRoute = NotificationsRouteImport.update({
@@ -119,7 +131,9 @@ export interface FileRoutesByFullPath {
   '/decouvrir': typeof DecouvrirRoute
   '/mes-creations': typeof MesCreationsRoute
   '/notifications': typeof NotificationsRoute
+  '/policy': typeof PolicyRoute
   '/settings': typeof SettingsRoute
+  '/terms': typeof TermsRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/reset-password': typeof AuthResetPasswordRoute
   '/sign-in': typeof AuthSignInRoute
@@ -137,7 +151,9 @@ export interface FileRoutesByTo {
   '/decouvrir': typeof DecouvrirRoute
   '/mes-creations': typeof MesCreationsRoute
   '/notifications': typeof NotificationsRoute
+  '/policy': typeof PolicyRoute
   '/settings': typeof SettingsRoute
+  '/terms': typeof TermsRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/reset-password': typeof AuthResetPasswordRoute
   '/sign-in': typeof AuthSignInRoute
@@ -157,7 +173,9 @@ export interface FileRoutesById {
   '/decouvrir': typeof DecouvrirRoute
   '/mes-creations': typeof MesCreationsRoute
   '/notifications': typeof NotificationsRoute
+  '/policy': typeof PolicyRoute
   '/settings': typeof SettingsRoute
+  '/terms': typeof TermsRoute
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute
   '/_auth/reset-password': typeof AuthResetPasswordRoute
   '/_auth/sign-in': typeof AuthSignInRoute
@@ -177,7 +195,9 @@ export interface FileRouteTypes {
     | '/decouvrir'
     | '/mes-creations'
     | '/notifications'
+    | '/policy'
     | '/settings'
+    | '/terms'
     | '/forgot-password'
     | '/reset-password'
     | '/sign-in'
@@ -195,7 +215,9 @@ export interface FileRouteTypes {
     | '/decouvrir'
     | '/mes-creations'
     | '/notifications'
+    | '/policy'
     | '/settings'
+    | '/terms'
     | '/forgot-password'
     | '/reset-password'
     | '/sign-in'
@@ -214,7 +236,9 @@ export interface FileRouteTypes {
     | '/decouvrir'
     | '/mes-creations'
     | '/notifications'
+    | '/policy'
     | '/settings'
+    | '/terms'
     | '/_auth/forgot-password'
     | '/_auth/reset-password'
     | '/_auth/sign-in'
@@ -234,7 +258,9 @@ export interface RootRouteChildren {
   DecouvrirRoute: typeof DecouvrirRoute
   MesCreationsRoute: typeof MesCreationsRoute
   NotificationsRoute: typeof NotificationsRoute
+  PolicyRoute: typeof PolicyRoute
   SettingsRoute: typeof SettingsRoute
+  TermsRoute: typeof TermsRoute
   ApiOpenrouterRoute: typeof ApiOpenrouterRoute
   CreateursCreatorIdRoute: typeof CreateursCreatorIdRoute
   PublicationsPublicationIdRoute: typeof PublicationsPublicationIdRoute
@@ -244,11 +270,25 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/policy': {
+      id: '/policy'
+      path: '/policy'
+      fullPath: '/policy'
+      preLoaderRoute: typeof PolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notifications': {
@@ -391,7 +431,9 @@ const rootRouteChildren: RootRouteChildren = {
   DecouvrirRoute: DecouvrirRoute,
   MesCreationsRoute: MesCreationsRoute,
   NotificationsRoute: NotificationsRoute,
+  PolicyRoute: PolicyRoute,
   SettingsRoute: SettingsRoute,
+  TermsRoute: TermsRoute,
   ApiOpenrouterRoute: ApiOpenrouterRoute,
   CreateursCreatorIdRoute: CreateursCreatorIdRoute,
   PublicationsPublicationIdRoute: PublicationsPublicationIdRoute,
