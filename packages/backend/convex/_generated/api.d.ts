@@ -44,6 +44,7 @@ import type * as comics_importCollection from "../comics/importCollection.js";
 import type * as comics_migrateSeries from "../comics/migrateSeries.js";
 import type * as comics_publishing from "../comics/publishing.js";
 import type * as comics_reading from "../comics/reading.js";
+import type * as comics_seriesCatalog from "../comics/seriesCatalog.js";
 import type * as comics_shared from "../comics/shared.js";
 import type * as comics_thumbnailWorker from "../comics/thumbnailWorker.js";
 import type * as comics_thumbnails from "../comics/thumbnails.js";
@@ -101,6 +102,7 @@ declare const fullApi: ApiFromModules<{
   "comics/migrateSeries": typeof comics_migrateSeries;
   "comics/publishing": typeof comics_publishing;
   "comics/reading": typeof comics_reading;
+  "comics/seriesCatalog": typeof comics_seriesCatalog;
   "comics/shared": typeof comics_shared;
   "comics/thumbnailWorker": typeof comics_thumbnailWorker;
   "comics/thumbnails": typeof comics_thumbnails;

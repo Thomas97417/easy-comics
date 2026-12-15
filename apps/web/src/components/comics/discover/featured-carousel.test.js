@@ -43,9 +43,17 @@ test("la mise en avant repart après une navigation manuelle puis reprend son ry
     });
     advance(16_000);
     expect(result.current.index).toBe(2);
-    act(() => result.current.togglePlayback());
-    advance(8_000);
+    act(() => result.current.showSlide(0));
+    advance(16_000);
     expect(result.current.index).toBe(0);
+    act(() => {
+      motion.matches = false;
+      motion.dispatchEvent(new dom.window.Event("change"));
+    });
+    advance(16_000);
+    expect(result.current.index).toBe(1);
+    advance(8_000);
+    expect(result.current.index).toBe(2);
   } finally {
     cleanup();
     jest.useRealTimers();

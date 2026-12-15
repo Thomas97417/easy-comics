@@ -6,6 +6,7 @@ import { internalMutation, type QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
 import { recordCreations } from "../comicCreations";
 import { creatorByUser } from "./creatorProfile";
+import { syncSeriesCatalog } from "./seriesCatalog";
 import { createSeriesForFirstChapter, ensureCreator, normalizeSearchText } from "./shared";
 import { scheduleThumbnail } from "./thumbnails";
 import { syncCreatorSearch } from "./visibility";
@@ -62,6 +63,7 @@ export const publish = internalMutation({
         chapterCount: chapters.length, likeCount: 0, lastPublishedAt: Date.now(),
       });
       await scheduleThumbnail(ctx, seriesId, cover);
+      await syncSeriesCatalog(ctx, seriesId);
       seriesIds.set(album.slug, seriesId);
     }
     for (const { slug, title, genre, transcript, seriesSlug, chapter } of publications) {
@@ -70,6 +72,7 @@ export const publish = internalMutation({
         ownerId, creatorId, slug, title, genre, description: "", cover, lastPublishedAt: Date.now(),
       });
       if (!seriesId) throw new ConvexError(`La série du chapitre ${slug} est introuvable.`);
+      if (!seriesSlug) await syncSeriesCatalog(ctx, seriesId);
       const publicationId = await ctx.db.insert("publications", {
         creatorId, slug, title, genre, description: "", seriesId, chapter: chapter ?? 1,
         searchText: normalizeSearchText(title),

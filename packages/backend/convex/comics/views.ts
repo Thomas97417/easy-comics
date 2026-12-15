@@ -59,8 +59,10 @@ export async function recordChapterView(ctx: MutationCtx, chapter: Doc<"publicat
 
   if (chapter.seriesId) {
     const series = await getViewCounter(ctx, chapter.seriesId);
-    if (series) await ctx.db.patch(series._id, { count: series.count + 1 });
-    else await ctx.db.insert("comicViewCounts", { targetId: chapter.seriesId, count: 1 });
+    const count = (series?.count ?? 0) + 1;
+    if (series) await ctx.db.patch(series._id, { count });
+    else await ctx.db.insert("comicViewCounts", { targetId: chapter.seriesId, count });
+    return { seriesId: chapter.seriesId, count };
   }
 }
 
