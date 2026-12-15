@@ -6,7 +6,7 @@ import { comicChapters, comicPages, comicStatsTitle, formatComicDate, formatComi
 import { cn } from "@/lib/utils";
 import { ChapterNumberLink, ChapterSeriesLink } from "./chapter-links";
 import type { RecentChapterData, SeriesCardData } from "./comic-cards";
-import { ComicLikes, ComicViews, PublicationStats } from "./comic-stats";
+import { PublicationStats } from "./comic-stats";
 import { PortraitCover } from "./publication-portrait";
 
 type Item = SeriesCardData | RecentChapterData;
@@ -73,14 +73,7 @@ function RowActions({ item }: { item: Item }) {
   const views = formatComicViews(item.viewCount);
   return (
     <div className="@container/actions col-span-full flex flex-wrap items-center justify-between gap-2 border-t pt-3 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:flex-col lg:justify-center lg:gap-4 lg:self-stretch lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-      {series ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium tabular-nums sm:text-[13px] lg:justify-center">
-          <ComicViews count={item.viewCount} showLabel />
-          <ComicLikes count={item.likeCount} showLabel />
-        </div>
-      ) : (
-        <PublicationStats publication={item} className="gap-x-3 sm:gap-x-5 sm:text-sm lg:justify-center lg:gap-x-3 lg:text-[13px]" />
-      )}
+      <PublicationStats publication={item} className="gap-x-3 sm:gap-x-5 sm:text-sm lg:justify-center lg:gap-x-3 lg:text-[13px]" />
       {series ? (
         <Link
           to="/series/$seriesId" params={{ seriesId: item._id }}
@@ -108,10 +101,10 @@ export function ComicListRow({ item, creatorPage }: RowProps) {
     <article title={comicStatsTitle(item)} className={cn(
       "group relative isolate grid min-w-0 grid-cols-[clamp(5rem,24vw,7.5rem)_minmax(0,1fr)] items-center gap-3 rounded-xl border bg-card p-3",
       "hover:border-primary/40 focus-within:border-ring motion-safe:transition-colors sm:gap-5 sm:p-4 lg:gap-6 lg:pr-6",
-      series ? "lg:grid-cols-[8rem_minmax(0,1fr)_15rem]" : "sm:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[clamp(13rem,20vw,17rem)_minmax(0,1fr)_15rem]",
+      "sm:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[clamp(13rem,20vw,17rem)_minmax(0,1fr)_15rem]",
     )}>
       {!series && <ChapterSeriesLink chapter={item} className={rowLink} />}
-      <PortraitCover cover={item.cover} series={series} className={cn("rounded-lg", !series && "aspect-[4/5] sm:aspect-[16/10]")} />
+      <PortraitCover cover={item.cover} series={series} wide className="rounded-lg" />
       <div className="contents min-w-0 sm:block">
         <RowInfo item={item} creatorPage={creatorPage} />
         {item.description?.trim() && (
