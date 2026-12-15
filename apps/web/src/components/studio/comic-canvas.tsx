@@ -134,7 +134,8 @@ export function ComicCanvas({
     <div
       ref={viewport}
       className={cn(
-        "relative overflow-auto overscroll-contain",
+        "studio-scroll-area relative overflow-auto overscroll-contain [scrollbar-gutter:auto]!",
+        "lg:border-x-[0.75rem] lg:border-transparent",
         tool === "pan" && "touch-none cursor-grab",
         panning && "cursor-grabbing",
       )}
@@ -157,7 +158,7 @@ export function ComicCanvas({
       }}
       onDrop={handleDrop}
     >
-      <div className="grid h-max min-h-full w-max min-w-full place-items-center px-5 py-5 sm:px-8">
+      <div className="grid h-max min-h-full w-max min-w-full place-items-center p-5 sm:max-lg:px-8">
         <div
           ref={artboard}
           className="studio-paper relative isolate touch-none"

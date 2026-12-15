@@ -80,7 +80,8 @@ export function Workspace({
   useLayoutEffect(() => {
     const view = viewport.current;
     if (!view) return;
-    const resize = () => setSize({ width: view.clientWidth, height: view.clientHeight });
+    // Include the space reserved for the resize handles in the page margins.
+    const resize = () => setSize({ width: view.offsetWidth, height: view.clientHeight });
     const observer = new ResizeObserver(resize);
     observer.observe(view);
     resize();

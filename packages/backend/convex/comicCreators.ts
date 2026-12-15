@@ -2,9 +2,20 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { maxCreatorBioLength } from "../comic-file";
 import { mutation, query } from "./_generated/server";
+import { authComponent } from "./auth";
 import { creatorByUser } from "./comics/creatorProfile";
 import { comicText, publicCreatorSeries, requireComicUser, seriesCover } from "./comics/shared";
 import { rateLimiter } from "./rateLimits";
+
+export const myCreatorId = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    if (!user) return null;
+    const creator = await creatorByUser(ctx, user._id);
+    return creator?._id ?? null;
+  },
+});
 
 export const updateBio = mutation({
   args: { bio: v.string() },

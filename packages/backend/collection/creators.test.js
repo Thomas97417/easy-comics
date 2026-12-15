@@ -52,6 +52,14 @@ async function createAuthor(t, name) {
   });
 }
 
+test("le menu retrouve uniquement le profil créateur du compte connecté", async () => {
+  const { t } = setup();
+  const { creatorId } = await createAuthor(t, "Camille");
+  expect(await t.query(api.comicCreators.myCreatorId)).toBeNull();
+  expect(await t.withIdentity({ subject: "lecteur" }).query(api.comicCreators.myCreatorId)).toBeNull();
+  expect(await t.withIdentity({ subject: "Camille" }).query(api.comicCreators.myCreatorId)).toBe(creatorId);
+});
+
 test("les vues uniques de chaque chapitre comptent 7 jours dans le classement hebdomadaire et restent au général", async () => {
   const { t, rank, view, profile } = setup();
   const a = await createAuthor(t, "Camille");
