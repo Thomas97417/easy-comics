@@ -1,0 +1,19 @@
+import type { api } from "@my-better-t-app/backend/convex/_generated/api";
+import type { FunctionReturnType } from "convex/server";
+import { clamp } from "./geometry";
+
+export type Publication = NonNullable<FunctionReturnType<typeof api.comicPublications.get>>;
+export type ReadingMode = "page" | "spread" | "scroll";
+
+export function readingPosition(mode: ReadingMode, index: number, count: number) {
+  const size = mode === "spread" ? 2 : 1;
+  const first = Math.floor(clamp(index, 0, count - 1) / size) * size;
+  const last = Math.min(first + size, count) - 1;
+  return {
+    first, last, step: size,
+    lastStart: Math.floor((count - 1) / size) * size,
+    previous: first === 0 ? null : first - size,
+    next: last + 1 >= count ? null : last + 1,
+    label: first === last ? `${first + 1}` : `${first + 1}–${last + 1}`,
+  };
+}
