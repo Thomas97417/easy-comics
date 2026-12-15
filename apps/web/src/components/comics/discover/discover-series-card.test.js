@@ -5,10 +5,22 @@ import { ConvexProvider } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
+import { RecentChapterCard } from "../comic-cards";
 import { DiscoverSeriesCard } from "./discover-series-card";
 import { useSeriesCatalog } from "./use-series-catalog";
 
 const series = { _id: "mars", title: "Mars", cover: null, genre: "Science-fiction", likeCount: 1, chapterCount: 2, viewCount: 0 };
+const creator = { _id: "alice", name: "Alice" };
+const publishedAt = Date.UTC(2026, 1, 3);
+
+function catalogRouter() {
+  const root = createRootRoute();
+  const paths = ["/decouvrir", "/series/$seriesId", "/publications/$publicationId", "/createurs/$creatorId"];
+  return createRouter({
+    routeTree: root.addChildren(paths.map((path) => createRoute({ path, getParentRoute: () => root }))),
+    history: createMemoryHistory({ initialEntries: ["/decouvrir?vue=series"] }),
+  });
+}
 
 function withDom(run) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost:3001/decouvrir?vue=series" });
@@ -25,19 +37,47 @@ function withDom(run) {
 
 test("les cartes présentent les compteurs sans genre en grille et en liste", () => {
   withDom(() => {
-    const root = createRootRoute();
-    const router = createRouter({
-      routeTree: root.addChildren([createRoute({ path: "/series/$seriesId", getParentRoute: () => root })]),
-      history: createMemoryHistory({ initialEntries: ["/decouvrir?vue=series"] }),
-    });
-    const card = (layout) => createElement(RouterContextProvider, { router }, createElement(DiscoverSeriesCard, { layout, series }));
+    const router = catalogRouter();
+    const details = { ...series, creator, description: "Mission sur Mars", lastPublishedAt: publishedAt };
+    const card = (layout) => createElement(RouterContextProvider, { router }, createElement(DiscoverSeriesCard, { layout, series: details }));
     const { container, rerender } = render(card("grid"));
     const ui = within(container);
     for (const layout of ["grid", "list"]) {
       rerender(card(layout));
       expect(ui.getByRole("link", { name: /Mars.*0 vue, 1 mention J’aime, 2 chapitres/ }).getAttribute("href")).toBe("/series/mars");
       expect(ui.queryByText(series.genre)).toBeNull();
+      expect(Boolean(ui.queryByText(details.description))).toBe(layout === "list");
     }
+    expect(ui.getByRole("link", { name: creator.name }).getAttribute("href")).toBe("/createurs/alice");
+    expect(ui.getByRole("time").dateTime).toBe(new Date(publishedAt).toISOString());
+  });
+});
+
+test("la liste distingue les liens du chapitre, de sa série et de son créateur", () => {
+  withDom(() => {
+    const router = catalogRouter();
+    const chapter = {
+      _id: "voyage", title: "Le voyage", description: "Départ imminent", creator, publishedAt,
+      cover: null, pageCount: 4, likeCount: 2, commentCount: 1,
+    };
+    const card = (parent) => createElement(RouterContextProvider, { router }, createElement(RecentChapterCard, {
+      layout: "list", variant: "discover", chapter: { ...chapter, series: parent },
+    }));
+    const { container, rerender } = render(card({ _id: series._id, title: series.title, chapter: 2 }));
+    const ui = within(container);
+    const href = (name) => ui.getByRole("link", { name }).getAttribute("href");
+    expect(href("Voir la série Mars")).toBe("/series/mars");
+    expect(href("Chapitre 2 · Mars")).toBe("/publications/voyage");
+    expect(href("Lire le chapitre 2 · Mars")).toBe("/publications/voyage");
+    expect(href(creator.name)).toBe("/createurs/alice");
+    expect(ui.getByRole("time").dateTime).toBe(new Date(publishedAt).toISOString());
+    expect(ui.getByText("4 pages")).toBeTruthy();
+    expect(ui.getByText(chapter.title)).toBeTruthy();
+    expect(ui.getByText(chapter.description)).toBeTruthy();
+
+    rerender(card(null));
+    expect(href("Lire Le voyage")).toBe("/publications/voyage");
+    expect(ui.queryByRole("link", { name: /Voir la série/ })).toBeNull();
   });
 });
 

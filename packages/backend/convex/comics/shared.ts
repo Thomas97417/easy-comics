@@ -111,6 +111,7 @@ export async function seriesCard(ctx: QueryCtx, series: Doc<"series">, size: Cov
     title: series.title,
     genre: series.genre,
     description: series.description,
+    lastPublishedAt: series.lastPublishedAt,
     chapterCount: publicChapterCount(series),
     likeCount: series.likeCount,
     creator: creator ? { _id: creator._id, name: creator.name } : null,

@@ -7,12 +7,11 @@ import type { PublicationCardData } from "./comic-cards";
 export const publicationPortraitFrame = "aspect-[5/7] overflow-hidden rounded-xl border border-foreground/10 bg-muted";
 export const seriesPortraitFrame = cn(publicationPortraitFrame, "max-sm:aspect-[2/3]");
 export const portraitImage = "size-full min-h-0 min-w-0 object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.035]";
-export const portraitList = "grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6";
 
-export function PortraitCover({ cover, series = false }: { cover: string | null; series?: boolean }) {
+export function PortraitCover({ cover, series = false, className }: { cover: string | null; series?: boolean; className?: string }) {
   const Icon = series ? Layers3 : BookOpen;
   return (
-    <div className={cn(series ? seriesPortraitFrame : publicationPortraitFrame, "grid place-items-center text-muted-foreground")}>
+    <div className={cn(series ? seriesPortraitFrame : publicationPortraitFrame, "grid place-items-center text-muted-foreground", className)}>
       {cover ? (
         <img
           src={cover} alt="" loading="lazy" decoding="async"

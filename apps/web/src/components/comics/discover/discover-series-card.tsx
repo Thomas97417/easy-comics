@@ -3,15 +3,15 @@ import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { BookOpen, Eye, Heart } from "lucide-react";
 import { comicChapters, comicNumber, formatComicViews } from "@/lib/comic/format";
-import { cn } from "@/lib/utils";
 import type { CollectionLayout } from "../layout-toggle";
-import { PortraitCaption, PortraitCover, portraitList } from "../publication-portrait";
+import { PortraitCaption, PortraitCover } from "../publication-portrait";
+import { DiscoverListRow } from "./discover-list-row";
 
-type DiscoverSeries = FunctionReturnType<typeof api.comicSeries.list>["page"][number];
+export type DiscoverSeries = FunctionReturnType<typeof api.comicSeries.list>["page"][number];
 
 export function DiscoverSeriesCard({ series, layout }: { series: DiscoverSeries; layout: CollectionLayout }) {
+  if (layout === "list") return <DiscoverListRow item={series} />;
   const { _id, cover, title, viewCount, likeCount, chapterCount } = series;
-  const list = layout === "list";
   const views = viewCount === undefined ? "Vues indisponibles" : formatComicViews(viewCount);
   const likes = `${comicNumber.format(likeCount)} mention${likeCount > 1 ? "s" : ""} J’aime`;
   const chapters = comicChapters(chapterCount);
@@ -19,13 +19,10 @@ export function DiscoverSeriesCard({ series, layout }: { series: DiscoverSeries;
   return (
     <Link
       to="/series/$seriesId" params={{ seriesId: _id }}
-      className={cn(
-        "group block min-w-0 rounded-xl focus-visible:outline-offset-4",
-        list ? portraitList : "text-center",
-      )}
+      className="group block min-w-0 rounded-xl text-center focus-visible:outline-offset-4"
     >
       <PortraitCover cover={cover} series />
-      <PortraitCaption title={title} list={list}>
+      <PortraitCaption title={title} list={false}>
         <span className="sr-only">{views}, {likes}, {chapters}</span>
         <span aria-hidden="true" title={views} className="inline-flex items-center gap-1">
           <Eye className="size-4" /> {viewCount === undefined ? "–" : comicNumber.format(viewCount)}

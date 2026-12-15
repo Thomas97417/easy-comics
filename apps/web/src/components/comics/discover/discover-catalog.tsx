@@ -29,7 +29,7 @@ export function DiscoverCatalog({ series, sort = "recentes", layout, onLayoutCha
   const loadingFeatured = series ? catalog.loadingFeatured : loading;
   const featured = series ? catalog.featured : chapters.results.slice(0, 3);
   const grid = layout === "grid";
-  const listing = grid ? (series ? seriesGrid : chapterGrid) : cn("grid", series ? "gap-5" : "gap-3");
+  const listing = grid ? (series ? seriesGrid : chapterGrid) : "grid grid-cols-1 gap-4";
 
   return (
     <>
@@ -68,7 +68,7 @@ export function DiscoverCatalog({ series, sort = "recentes", layout, onLayoutCha
 function CatalogLoading({ grid, series }: { grid: boolean; series: boolean }) {
   if (!grid) {
     return Array.from({ length: 4 }, (_, index) => (
-      <Skeleton key={index} aria-hidden="true" className={cn("rounded-xl motion-reduce:animate-none", series ? "h-36 sm:h-44" : "h-28")} />
+      <Skeleton key={index} aria-hidden="true" className="h-52 rounded-xl motion-reduce:animate-none lg:h-48" />
     ));
   }
   return Array.from({ length: series ? 4 : 7 }, (_, index) => (

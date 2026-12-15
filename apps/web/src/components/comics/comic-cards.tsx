@@ -5,6 +5,7 @@ import { ArrowUpRight, BookOpen, Heart, Layers3, MessageCircle } from "lucide-re
 import { comicChapters, comicPages } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ChapterNumberLink, ChapterSeriesLink } from "./chapter-links";
+import { DiscoverListRow } from "./discover/discover-list-row";
 import type { CollectionLayout } from "./layout-toggle";
 import { PublicationPortrait } from "./publication-portrait";
 
@@ -112,11 +113,12 @@ export function PublicationCard({ publication, ...options }: CardOptions & { pub
 }
 
 export function RecentChapterCard({ chapter, ...options }: CardOptions & { chapter: PublicationCardData }) {
-  const discover = options.variant === "discover";
-  if (discover && options.layout !== "list") return <PublicationPortrait chapter={chapter} />;
+  if (options.variant === "discover") {
+    return options.layout === "list" ? <DiscoverListRow item={chapter} /> : <PublicationPortrait chapter={chapter} />;
+  }
 
   return (
-    <div className={cn("group relative isolate min-w-0", discover && discoverCardFrame)}>
+    <div className="group relative isolate min-w-0">
       <ChapterSeriesLink chapter={chapter} className="absolute inset-0 z-10 rounded-xl focus-visible:-outline-offset-2" />
       <CardContent item={chapter} {...options} linkToSeries />
     </div>
