@@ -1,10 +1,11 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Keyboard, MessageCircle, Minus, Plus } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Keyboard, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import type { readingPosition } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
 import { ComicDialogContent } from "../comic-dialog";
+import { ReaderCommentsLink } from "./reader-comments-link";
 
 const shortcuts = [
   ["Reculer ou avancer", "←", "→"],
@@ -96,9 +97,7 @@ export function ReaderControls({ count, comments, position, goTo, previous, next
           <>
             <Shortcuts />
             <span className="mx-1.5 h-5 border-l" />
-            <a href="#commentaires" aria-label={`Commentaires (${comments})`} className="inline-flex h-10 items-center gap-1.5 px-2 text-[13px] font-medium hover:text-foreground">
-              <MessageCircle aria-hidden="true" className="size-[17px]" /> {comments}
-            </a>
+            <ReaderCommentsLink count={comments} />
           </>
         )}
       </div>
