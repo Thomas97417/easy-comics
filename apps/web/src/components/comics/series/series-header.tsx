@@ -22,7 +22,7 @@ const seriesAction = cn(
 );
 
 function SeriesDetails({ series }: { series: Series }) {
-  const { creator, genre, chapterCount, viewCount, lastPublishedAt } = series;
+  const { creator, genre, tags, chapterCount, viewCount, lastPublishedAt } = series;
   return (
     <>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -49,7 +49,18 @@ function SeriesDetails({ series }: { series: Series }) {
         )}
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium tabular-nums max-[380px]:gap-x-2 sm:text-[13px]">
-        {genre && <span className="rounded-md border bg-card px-2.5 py-1 text-xs font-semibold wrap-anywhere">{genre}</span>}
+        {tags?.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {tags.map((tag) => (
+              <Link
+                key={tag} to="/decouvrir" search={{ vue: "series", tags: tag }}
+                className="rounded-md border bg-card px-2.5 py-1.5 text-xs font-semibold hover:border-primary hover:text-primary"
+              >
+                {tag}
+              </Link>
+            ))}
+          </div>
+        ) : genre && <span className="rounded-md border bg-card px-2.5 py-1 text-xs font-semibold wrap-anywhere">{genre}</span>}
         <span className="inline-flex items-center gap-1.5">
           <BookOpen className="size-4 text-muted-foreground" aria-hidden="true" /><CompactCount count={chapterCount} format={comicChapters} />
         </span>

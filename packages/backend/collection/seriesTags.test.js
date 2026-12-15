@@ -1,0 +1,100 @@
+import { afterAll, afterEach, beforeAll, beforeEach, expect, jest, mock, spyOn, test } from "bun:test";
+import { api, internal } from "../convex/_generated/api";
+import { authComponent } from "../convex/auth";
+import * as env from "../convex/env";
+import { createConvexTest } from "../testing/convex";
+
+const originalEnv = { ...env };
+const paginationOpts = { cursor: null, numItems: 12 };
+const draft = { title: "Mars", description: "" };
+const tags = ["Aventure", "Science-fiction", "Humour"];
+
+const origin = "http://localhost:3001";
+beforeAll(() => {
+  mock.module("../convex/env", () => ({ ...originalEnv, SITE_URL: origin, BETTER_AUTH_URL: origin }));
+});
+afterAll(() => mock.module("../convex/env", () => originalEnv));
+beforeEach(() => {
+  jest.useFakeTimers();
+  spyOn(authComponent, "safeGetAuthUser").mockImplementation(async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    return identity && { _id: identity.subject, name: "Camille" };
+  });
+});
+afterEach(() => {
+  jest.clearAllTimers();
+  jest.useRealTimers();
+  mock.restore();
+});
+
+async function setup() {
+  const t = createConvexTest({
+    "./http.ts": () => import("../convex/http"),
+    "./comicProjects.ts": () => import("../convex/comicProjects"),
+    "./comicSeries.ts": () => import("../convex/comicSeries"),
+    "./comicViews.ts": () => import("../convex/comicViews"),
+    "./comicInteractions.ts": () => import("../convex/comicInteractions"),
+    "./comics/publishing.ts": () => import("../convex/comics/publishing"),
+  });
+  const author = t.withIdentity({ subject: "author" });
+  const reader = t.withIdentity({ subject: "reader" });
+  const chapter = await t.run(async (ctx) => {
+    const original = await ctx.storage.store(new Blob(["test"]));
+    const projectId = await ctx.db.insert("comicProjects", {
+      title: "Départ", ownerId: "author", draftKey: "test", pageCount: 1, original, revision: 1, updatedAt: 0,
+    });
+    return { ownerId: "author", name: "Camille", projectId, description: "", revision: 1, pages: [original] };
+  });
+  const list = async (tags, sort) => (await t.query(api.comicSeries.list, { tags, sort, paginationOpts })).page;
+  return { t, author, reader, chapter, list };
+}
+
+test("les deux créations et la modification refusent les tags inconnus, répétés ou trop nombreux", async () => {
+  const { t, author, chapter } = await setup();
+  const { _id: seriesId } = await author.mutation(api.comicSeries.create, draft);
+  for (const invalid of [["Spam"], ["Action", "Action"], [...tags, "Action"]]) {
+    await expect(author.mutation(api.comicSeries.create, { ...draft, tags: invalid })).rejects.toThrow("tags");
+    await expect(author.mutation(api.comicSeries.setTags, { seriesId, tags: invalid })).rejects.toThrow("tags");
+    const result = await t.mutation(internal.comics.publishing.publish, { ...chapter, tags: invalid });
+    expect(result).toMatchObject({ status: 400 });
+  }
+  expect((await author.query(api.comicSeries.listMine, { paginationOpts })).page).toMatchObject([{ tags: [] }]);
+});
+
+test("la publication HTTP associe les tags à la nouvelle série dès son premier chapitre", async () => {
+  const { author, chapter, list } = await setup();
+  const form = new FormData();
+  form.set("seriesTitle", draft.title);
+  for (const tag of tags) form.append("tag", tag);
+  form.append("page", new Blob([new Uint8Array([255, 216, 255])], { type: "image/jpeg" }), "page.jpg");
+  const response = await author.fetch(`/comics/publication?projectId=${chapter.projectId}&revision=1`, {
+    method: "POST", body: form,
+  });
+  expect(response.status).toBe(200);
+  expect(await list(["Humour", "Aventure"])).toMatchObject([{ title: draft.title, tags }]);
+  expect(await list(["Humour", "Fantasy"])).toEqual([]);
+});
+
+test("seul l’auteur peut modifier les tags et les filtres suivent visibilité, vues et mentions J’aime", async () => {
+  const { t, author, reader, chapter, list } = await setup();
+  const { _id: seriesId } = await author.mutation(api.comicSeries.create, { ...draft, tags });
+  expect(await list(tags)).toEqual([]);
+  const { publicationId } = await t.mutation(internal.comics.publishing.publish, { ...chapter, seriesId, tags: ["Sport"] });
+  expect(await reader.query(api.comicSeries.get, { seriesId })).toMatchObject({ tags });
+  await reader.mutation(api.comicViews.record, { publicationId, visitorKey: "a".repeat(64) });
+  await reader.mutation(api.comicInteractions.likeSeries, { seriesId, liked: true });
+  expect(await list(tags, "vues")).toMatchObject([{ viewCount: 1, likeCount: 1 }]);
+  const change = { seriesId, tags: ["Sport", "Humour"] };
+  await expect(reader.mutation(api.comicSeries.setTags, change)).rejects.toThrow("introuvable");
+  await author.mutation(api.comicSeries.setTags, change);
+  expect(await list(tags)).toEqual([]);
+  expect(await list(["Humour"], "suivies")).toMatchObject([{ tags: change.tags, likeCount: 1 }]);
+  const visibility = (published) => author.mutation(api.comicProjects.setPublished, { projectId: chapter.projectId, published });
+  await visibility(false);
+  expect(await list(change.tags)).toEqual([]);
+  await visibility(true);
+  expect(await list(change.tags)).toMatchObject([{ _id: seriesId }]);
+  await author.mutation(api.comicSeries.setTags, { seriesId, tags: [] });
+  expect(await list(["Sport"])).toEqual([]);
+  expect(await list([], "titre")).toMatchObject([{ tags: [] }]);
+});

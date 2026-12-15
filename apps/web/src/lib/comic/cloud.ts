@@ -2,6 +2,7 @@ import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { maxComicFileSize, maxPublicationPageSize } from "@my-better-t-app/backend/comic-file";
 import { isRateLimitError, rateLimitNotice } from "@my-better-t-app/backend/rate-limit";
+import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { env } from "@my-better-t-app/env/web";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
@@ -10,6 +11,7 @@ import type { Comic } from "./model";
 import { decodeComicFile, encodeComicFile } from "./project-file";
 
 export type SavedProject = NonNullable<FunctionReturnType<typeof api.comicProjects.getMine>>;
+export type OwnedSeries = FunctionReturnType<typeof api.comicSeries.listMine>["page"][number];
 
 export class ComicRequestError extends Error {
   constructor(message: string, readonly status: number) {
@@ -56,7 +58,7 @@ export async function loadComicDraft(project: Pick<SavedProject, "_id" | "revisi
 
 export async function publishSavedComic(
   project: SavedProject,
-  options: { seriesId?: Id<"series">; seriesTitle?: string; description: string },
+  options: { seriesId?: Id<"series">; seriesTitle?: string; tags?: SeriesTag[]; description: string },
   onProgress: (completed: number) => void,
 ): Promise<{ publicationId: Id<"publications"> }> {
   const comic = await loadComicDraft(project);
@@ -65,6 +67,7 @@ export async function publishSavedComic(
   form.set("description", options.description);
   if (options.seriesId) form.set("seriesId", options.seriesId);
   if (options.seriesTitle !== undefined) form.set("seriesTitle", options.seriesTitle);
+  for (const tag of options.tags ?? []) form.append("tag", tag);
   let size = 0;
   for (const [index, page] of comic.pages.entries()) {
     const image = await pageImage(page, "image/jpeg", { maxSide: 2400, quality: 0.92 });

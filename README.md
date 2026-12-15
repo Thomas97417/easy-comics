@@ -191,7 +191,7 @@ bunx --bun convex run comics/migrateSeries:linkStandaloneChapters
 
 Relancer la commande tant que `hasMore` vaut `true`. Chaque passage traite jusqu’à 32 BD et conserve leurs dates, leurs liens et leurs interactions.
 
-## Préparer les tris de la page Découvrir
+## Préparer les tris et les filtres par tags de la page Découvrir
 
 Sur un déploiement qui contient déjà des séries, lancer cette commande depuis `packages/backend` après la mise à jour des fonctions Convex et avant de publier le frontend.
 
@@ -199,7 +199,9 @@ Sur un déploiement qui contient déjà des séries, lancer cette commande depui
 bunx --bun convex run comicSeries:backfillCatalog
 ```
 
-La commande indexe les séries publiques par lots de 32 et programme automatiquement la suite. Elle peut être relancée sans créer de doublons. Les publications, les changements de visibilité, les lectures et les mentions « J’aime » actualisent ensuite les classements dans la même transaction.
+La commande indexe les séries publiques par lots de 32 et programme automatiquement la suite. Relancez-la à l’ajout des filtres pour que les anciens genres reconnus soient aussi indexés comme tags. Elle ne crée pas de doublons. Les publications, les changements de visibilité ou de tags, les lectures et les mentions « J’aime » actualisent ensuite les classements dans la même transaction.
+
+Une série accepte jusqu’à trois tags de la [liste commune](packages/backend/series-tags.ts). Les filtres se cumulent. Le catalogue indexe chaque combinaison pour les six tris, soit au maximum huit entrées par série en comptant celle sans filtre.
 
 ## Indexer les titres, les noms et la visibilité pour la recherche
 

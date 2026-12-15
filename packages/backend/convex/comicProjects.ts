@@ -38,7 +38,7 @@ async function projectPublication(ctx: QueryCtx, project: Doc<"comicProjects">) 
   return {
     seriesTitle: series?.title,
     chapter: chapter.chapter,
-    genre: chapter.genre ?? series?.genre,
+    genre: chapter.genre ?? (series?.tags ? series.tags[0] : series?.genre),
     description: chapter.description,
     viewCount: views?.count ?? 0,
     likeCount: chapter.likeCount,

@@ -1,4 +1,5 @@
 import { ConvexError } from "convex/values";
+import { tagsForSeries } from "../../series-tags";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
@@ -40,7 +41,7 @@ export function comicText(value: string, maximum: number, label: string, require
 }
 
 type FirstChapterSeries = Pick<Doc<"series">,
-  "ownerId" | "title" | "description" | "slug" | "genre" | "cover" | "searchThumbnail"
+  "ownerId" | "title" | "description" | "slug" | "genre" | "tags" | "cover" | "searchThumbnail"
   | "coverIsPrivate" | "privateChapterCount" | "lastPublishedAt"
 > & {
   creatorId: Id<"creators">;
@@ -109,7 +110,8 @@ export async function seriesCard(ctx: QueryCtx, series: Doc<"series">, size: Cov
   return {
     _id: series._id,
     title: series.title,
-    genre: series.genre,
+    genre: series.tags ? series.tags[0] : series.genre,
+    tags: tagsForSeries(series),
     description: series.description,
     lastPublishedAt: series.lastPublishedAt,
     chapterCount: publicChapterCount(series),

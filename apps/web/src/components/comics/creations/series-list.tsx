@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
-import { ChevronRight, Layers3, Plus } from "lucide-react";
+import { ChevronRight, Layers3, Plus, Tags } from "lucide-react";
 import { useState } from "react";
 import { CompactCount } from "@/components/compact-count";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { useRouteList } from "@/hooks/use-route-list";
+import type { OwnedSeries } from "@/lib/comic/cloud";
 import { ownSeries } from "@/lib/comic/route-lists";
 import { comicChapters, comicStatsTitle } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
@@ -16,12 +17,12 @@ import { SeriesForm } from "./series-form";
 export function MySeries({ count }: { count?: number }) {
   const { isAuthenticated } = useConvexAuth();
   const { results, status, loadMore } = useRouteList(ownSeries, isAuthenticated ? {} : "skip");
-  const [creating, setCreating] = useState(false);
+  const [dialog, setDialog] = useState<"create" | OwnedSeries>();
   const loading = status === "LoadingFirstPage";
   const create = (
     <Button
       type="button" className={cn(publishButton, "gap-1.5 px-4")} disabled={!isAuthenticated}
-      onClick={() => setCreating(true)}
+      onClick={() => setDialog("create")}
     >
       <Plus className="size-4" strokeWidth={3} aria-hidden="true" /> Créer une série
     </Button>
@@ -52,7 +53,16 @@ export function MySeries({ count }: { count?: number }) {
                       </Link>
                     ) : <span className="line-clamp-2">{series.title}</span>}
                   </h3>
-                  <p className="mt-1 text-xs text-muted-foreground"><CompactCount count={series.chapterCount} format={comicChapters} /></p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    <CompactCount count={series.chapterCount} format={comicChapters} />
+                  </p>
+                  <Button
+                    type="button" variant="link" aria-label={`Modifier les tags de ${series.title}`}
+                    onClick={() => setDialog(series)} className="relative mt-0.5 h-auto min-h-7 max-w-full px-0 text-left whitespace-normal"
+                  >
+                    <Tags aria-hidden="true" className="size-3.5" />
+                    {series.tags?.length ? series.tags.join(" · ") : "Ajouter des tags"}
+                  </Button>
                 </div>
               </li>
             ))}
@@ -63,12 +73,13 @@ export function MySeries({ count }: { count?: number }) {
         <ComicEmpty icon={Layers3} title="Aucune série" detail="Réunissez les chapitres d’une même histoire." action={create} />
       )}
       <ComicLoadMore status={status} onMore={loadMore} />
-      {creating && (
+      {dialog && (
         <SeriesForm
-          onCancel={() => setCreating(false)}
-          onCreated={() => {
-            toast.success("Série créée.");
-            setCreating(false);
+          series={dialog === "create" ? undefined : dialog}
+          onCancel={() => setDialog(undefined)}
+          onSaved={() => {
+            toast.success(dialog === "create" ? "Série créée." : "Tags mis à jour.");
+            setDialog(undefined);
           }}
         />
       )}
