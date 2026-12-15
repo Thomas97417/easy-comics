@@ -48,6 +48,11 @@ test("les cartes présentent les compteurs sans genre en grille et en liste", ()
       expect(ui.queryByText(series.genre)).toBeNull();
       expect(Boolean(ui.queryByText(details.description))).toBe(layout === "list");
     }
+    expect(ui.getByText("2 chapitres")).toBeTruthy();
+    expect(ui.getByTitle("0 vue")).toBeTruthy();
+    expect(ui.getByTitle("1 mention J’aime")).toBeTruthy();
+    expect(ui.queryByText("J’aime")).toBeNull();
+    expect(ui.queryByTitle(/commentaire/)).toBeNull();
     expect(ui.getByRole("link", { name: creator.name }).getAttribute("href")).toBe("/createurs/alice");
     expect(ui.getByRole("time").dateTime).toBe(new Date(publishedAt).toISOString());
   });
@@ -87,6 +92,7 @@ test("le profil affiche le genre et les vues de la série sans répéter le lien
       expect(ui.queryByText(creator.name)).toBeNull();
     }
     expect(ui.getByRole("link", { name: /Voir la série Mars/ })).toBeTruthy();
+    expect(ui.getByText("J’aime")).toBeTruthy();
     expect(ui.getByText(details.description)).toBeTruthy();
     expect(ui.getByRole("time").dateTime).toBe(new Date(publishedAt).toISOString());
   });

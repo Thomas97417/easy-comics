@@ -3,7 +3,7 @@ import { formatComicComments, formatComicLikes, formatComicViews } from "@/lib/c
 import { compactNumber } from "@/lib/format-count";
 import { cn } from "@/lib/utils";
 
-type Stats = { viewCount: number; likeCount: number; commentCount: number };
+type Stats = { viewCount: number; likeCount: number; commentCount?: number };
 
 function Counter({ icon: Icon, count, label, suffix }: {
   icon: LucideIcon;
@@ -36,13 +36,17 @@ export function ComicComments({ count }: { count: number }) {
   return <Counter icon={MessageCircle} count={count} label={formatComicComments(count)} />;
 }
 
-export function PublicationStats({ publication, className }: { publication: Stats; className?: string }) {
+export function PublicationStats({ publication, showLabels, className }: {
+  publication: Stats;
+  showLabels?: boolean;
+  className?: string;
+}) {
   const { viewCount, likeCount, commentCount } = publication;
   return (
     <div className={cn("flex flex-wrap gap-y-1 text-xs font-medium tabular-nums", className)}>
-      <ComicViews count={viewCount} />
-      <ComicLikes count={likeCount} />
-      <ComicComments count={commentCount} />
+      <ComicViews count={viewCount} showLabel={showLabels} />
+      <ComicLikes count={likeCount} showLabel={showLabels} />
+      {commentCount !== undefined && <ComicComments count={commentCount} />}
     </div>
   );
 }
