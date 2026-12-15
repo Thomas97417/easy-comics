@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
 import { ImagePlus, LoaderCircle, UserRound } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { useProfileImage } from "@/hooks/use-profile-image";
 import { authClient } from "@/lib/auth-client";
 import { comicActionMessage } from "@/lib/comic/cloud";

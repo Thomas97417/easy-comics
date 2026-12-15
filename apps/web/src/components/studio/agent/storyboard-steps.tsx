@@ -9,9 +9,9 @@ import {
   ScanLine,
   Type,
 } from "lucide-react";
-import { toast } from "sonner";
 import { isImageCommand, toolLabels, type AgentCommand } from "@my-better-t-app/backend/agent/commands";
 import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/components/ui/toast";
 import { fetchImage, type FileId } from "@/lib/comic/agent/files";
 import { bubblePresets } from "@/lib/comic/bubbles/presets";
 import { comicActionMessage } from "@/lib/comic/cloud";

@@ -1,13 +1,13 @@
 import type { Ref } from "react";
 import { useMutation } from "convex/react";
 import { BookOpen, Link2, SlidersHorizontal, Zap } from "lucide-react";
-import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import {
   chatModels, imageModels, optionsSchema, providerNames,
   type AgentOptions, type AgentProvider, type ProviderConnections,
 } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import {
   DropdownMenu,

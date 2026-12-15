@@ -2,8 +2,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useConvexAuth, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode } from "react";
-import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { toast } from "@/components/ui/toast";
 import { agentCompletionMessages, agentConversationLink } from "@/lib/comic/agent/notifications";
 import type { ConversationKey } from "./types";
 
@@ -40,13 +40,14 @@ export function AgentNotifications({ children }: { children: ReactNode }) {
     const { id, status, draftKey, conversationKey, title } = completion;
     const studio = panel.current;
     if (!completion.unread || (studio?.visible && studio.draftKey === draftKey && studio.selected === conversationKey)) return;
-    const show = status === "failed" ? toast.error : toast.info;
-    show(agentCompletionMessages[status], {
+    toast.add({
       id: `agent:${id}`,
-      position: "bottom-left",
+      type: status === "failed" ? "error" : "info",
+      title: agentCompletionMessages[status],
       description: title,
-      action: {
-        label: "Ouvrir",
+      data: { position: "bottom-left" },
+      actionProps: {
+        children: "Ouvrir",
         onClick: () => {
           const current = panel.current;
           if (current?.draftKey === draftKey) current.openConversation(conversationKey);

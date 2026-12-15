@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import { ImagePlus, LoaderCircle, X } from "lucide-react";
-import { toast } from "sonner";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { uploadReference } from "@/lib/comic/agent/files";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { IconButton } from "../studio-controls";
