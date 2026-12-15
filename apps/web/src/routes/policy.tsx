@@ -78,8 +78,9 @@ const sections = [
     content: (
       <>
         <p>
-          Des cookies maintiennent votre session ouverte. Votre navigateur conserve le thème choisi
-          et, dès la première lecture, un identifiant aléatoire. Vous pouvez les effacer avec les données du site.
+          Des cookies maintiennent votre session ouverte. Votre navigateur conserve le thème et le mode de lecture
+          choisis, votre progression dans chaque série et, dès la première lecture, un identifiant aléatoire.
+          Vous pouvez les effacer avec les données du site.
         </p>
         <p>
           Le navigateur utilise cet identifiant pour calculer une clé différente par chapitre.

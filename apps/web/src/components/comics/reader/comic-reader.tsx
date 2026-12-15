@@ -1,6 +1,7 @@
-import { useNavigate } from "@tanstack/react-router";
-import { useState, type CSSProperties } from "react";
+import { useHydrated, useNavigate } from "@tanstack/react-router";
+import { useMemo, useState, type CSSProperties } from "react";
 import type { Publication, ReadingMode } from "@/lib/comic/reader";
+import { parseProgress, readMode, readReaderValue, saveMode, seriesProgressKey } from "@/lib/comic/reading-progress";
 import { cn } from "@/lib/utils";
 import { useChapterView } from "../use-chapter-view";
 import { ReaderControls, TurnButton } from "./reader-controls";
@@ -9,6 +10,7 @@ import { ReaderPage } from "./reader-page";
 import { useReaderFullscreen } from "./use-reader-fullscreen";
 import { useReaderInput } from "./use-reader-input";
 import { useReaderPosition } from "./use-reader-position";
+import { useReadingProgress } from "./use-reading-progress";
 import "./reader.css";
 
 type ChapterProps = Pick<ReturnType<typeof useReaderFullscreen>, "reader" | "fullscreen" | "toggleFullscreen"> & {
@@ -17,13 +19,20 @@ type ChapterProps = Pick<ReturnType<typeof useReaderFullscreen>, "reader" | "ful
   changeMode: (mode: ReadingMode) => void;
   openChapter: (id: string, fromEnd: boolean) => void;
   startAtEnd: boolean;
+  storageKey?: string;
 };
 
-function ReaderChapter({ publication, mode, changeMode, openChapter, startAtEnd, reader, fullscreen, toggleFullscreen }: ChapterProps) {
+function ReaderChapter({ publication, mode, changeMode, openChapter, startAtEnd, storageKey, reader, fullscreen, toggleFullscreen }: ChapterProps) {
   const { _id, title, pages, previousChapter, nextChapter } = publication;
   const count = pages.length;
   const trackView = useChapterView(_id);
-  const { viewport, onScroll, goTo, position, zoom, changeZoom } = useReaderPosition(mode, count, fullscreen, startAtEnd);
+  const [initial] = useState(() => {
+    if (!storageKey || startAtEnd) return;
+    const saved = parseProgress(readReaderValue(storageKey));
+    if (saved?.publicationId === _id) return saved;
+  });
+  const { viewport, onScroll, goTo, position, index, zoom, changeZoom } = useReaderPosition(mode, count, fullscreen, startAtEnd, initial);
+  useReadingProgress({ storageKey, viewport, initial, publicationId: _id, index, mode, zoom, fullscreen });
   const previous = position.previous ?? previousChapter;
   const next = position.next ?? nextChapter;
 
@@ -43,10 +52,8 @@ function ReaderChapter({ publication, mode, changeMode, openChapter, startAtEnd,
       <ReaderHeader
         publication={publication} mode={mode} fullscreen={fullscreen} toggleFullscreen={toggleFullscreen}
         changeMode={(value) => {
-          if (value !== mode) {
-            changeZoom(100);
-            changeMode(value);
-          }
+          if (value !== mode) changeZoom(100);
+          changeMode(value);
         }}
       />
       <div className="reader-stage" data-navigation={count > 1 || previousChapter || nextChapter ? "" : undefined}>
@@ -78,8 +85,17 @@ function ReaderChapter({ publication, mode, changeMode, openChapter, startAtEnd,
 export function ComicReader({ publication }: { publication: Publication }) {
   const navigate = useNavigate();
   const { reader, fullscreen, idle, toggleFullscreen } = useReaderFullscreen(publication._id);
-  const [mode, setMode] = useState<ReadingMode>("page");
+  const hydrated = useHydrated();
+  const [selection, setSelection] = useState<ReadingMode>();
+  const preference = useMemo(() => hydrated ? readMode() : "page", [hydrated]);
+  const mode = selection ?? preference;
+  const storageKey = publication.series ? seriesProgressKey(publication.series._id) : `trame:reading:chapter:${publication._id}`;
   const [lastPageOf, setLastPageOf] = useState<string>();
+
+  function changeMode(value: ReadingMode) {
+    setSelection(value);
+    saveMode(value);
+  }
 
   function openChapter(publicationId: string, fromEnd: boolean) {
     setLastPageOf(fromEnd ? publicationId : undefined);
@@ -93,8 +109,9 @@ export function ComicReader({ publication }: { publication: Publication }) {
       className={cn("grid h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-background", fullscreen && "reader-fullscreen")}
     >
       <ReaderChapter
-        key={publication._id} publication={publication} openChapter={openChapter}
-        mode={mode === "spread" && publication.pageCount < 2 ? "page" : mode} changeMode={setMode}
+        key={`${publication._id}:${hydrated}`} publication={publication} openChapter={openChapter}
+        storageKey={hydrated ? storageKey : undefined}
+        mode={mode === "spread" && publication.pageCount < 2 ? "page" : mode} changeMode={changeMode}
         reader={reader} fullscreen={fullscreen} toggleFullscreen={toggleFullscreen} startAtEnd={lastPageOf === publication._id}
       />
     </section>

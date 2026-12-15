@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { clamp } from "@/lib/comic/geometry";
 import { readingPosition, type ReadingMode } from "@/lib/comic/reader";
+import type { ReadingProgress } from "@/lib/comic/reading-progress";
 
-export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: boolean, startAtEnd: boolean) {
+export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: boolean, startAtEnd: boolean, initial?: ReadingProgress) {
   const viewport = useRef<HTMLDivElement>(null);
-  const [index, setIndex] = useState(startAtEnd ? count - 1 : 0);
-  const [zoom, setZoom] = useState(100);
+  const [index, setIndex] = useState(startAtEnd ? count - 1 : Math.min(initial?.index ?? 0, count - 1));
+  const [zoom, setZoom] = useState(initial?.mode === mode ? initial.zoom : 100);
   const position = readingPosition(mode, index, count);
   const anchor = useRef<{ x: number; y: number } | null>(null);
 
@@ -70,5 +71,5 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
     anchor.current = null;
   }, [zoom]);
 
-  return { viewport, onScroll, goTo, position, zoom, changeZoom };
+  return { viewport, onScroll, goTo, position, index, zoom, changeZoom };
 }

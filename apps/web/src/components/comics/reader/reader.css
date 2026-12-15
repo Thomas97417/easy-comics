@@ -22,6 +22,7 @@
   container-type: size;
   height: 100%;
   overflow: auto;
+  overflow-anchor: none;
   scrollbar-width: thin;
   scrollbar-color: var(--input) transparent;
 }
