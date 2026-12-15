@@ -26,6 +26,7 @@ function syncError() {
 
 export function useReaderStorage(publication: Publication, account: ReadingAccount, startAtEnd: boolean) {
   const { _id, series } = publication;
+  const hasNext = !!publication.nextChapter;
   const key = series ? seriesProgressKey(series._id) : `trame:reading:chapter:${_id}`;
   const expectedUserId = account?.userId;
   const save = useMutation(api.comicReading.save);
@@ -56,9 +57,9 @@ export function useReaderStorage(publication: Publication, account: ReadingAccou
     if (expectedUserId) {
       void save({ expectedUserId, reachedEnd, progress: { ...progress, publicationId: _id } }).catch(syncError);
     } else {
-      saveProgress(key, progress, series?.chapter, reachedEnd);
+      saveProgress(key, progress, series?.chapter, reachedEnd, hasNext);
     }
-  }, [_id, expectedUserId, key, save, series?.chapter]);
+  }, [_id, expectedUserId, key, save, series?.chapter, hasNext]);
 
   return {
     mode: preference === "spread" && publication.pageCount < 2 ? "page" : preference,

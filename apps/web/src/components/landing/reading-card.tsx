@@ -19,8 +19,8 @@ export function ReadingCard({ item }: { item: Reading }) {
   const finalPage = page === pageCount && (!chapterCount || chapter === chapterCount);
   const pagesRead = finalPage ? page - 1 + clamp(item.pageOffset ?? 0, 0, 1) : page;
   const value = (chapterCount ? chapter - 1 : 0) + (item.completedThrough ? 0 : pagesRead / pageCount);
-  const action = item.completedThrough ? "Lire la suite" : "Reprendre";
-  const label = item.completedThrough ? `Lire la suite de ${title}, Nouveau chapitre` : `Reprendre ${title}`;
+  const action = item.isNewChapter ? "Lire la suite" : "Reprendre";
+  const label = item.isNewChapter ? `Lire la suite de ${title}, Nouveau chapitre` : `Reprendre ${title}`;
 
   return (
     <li className="@container">
@@ -36,7 +36,7 @@ export function ReadingCard({ item }: { item: Reading }) {
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-2.5 px-4 py-3 @sm:px-6 @3xl:flex-row @3xl:items-center @3xl:justify-between @3xl:gap-8 @3xl:px-8">
           <div className="min-w-0 @3xl:flex-1">
-            {item.completedThrough && <p className="mb-1 text-xs font-semibold text-primary">Nouveau chapitre</p>}
+            {item.isNewChapter && <p className="mb-1 text-xs font-semibold text-primary">Nouveau chapitre</p>}
             <h3 id={`reading-${seriesId}`} className="line-clamp-2 text-lg leading-tight font-bold tracking-tight wrap-anywhere group-hover:text-primary @3xl:text-2xl">
               {title}
             </h3>

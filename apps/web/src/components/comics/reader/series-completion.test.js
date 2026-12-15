@@ -53,13 +53,43 @@ function showPage(reader, bottom = 500, right = 600) {
   fireEvent.scroll(window);
 }
 
-test("un chapitre intermédiaire ou une dernière page indisponible ne termine pas la série", () => {
-  const first = renderReader(["1"], "album", "ch1", undefined, { nextChapter: { _id: "ch2", title: "Suite" } });
-  showPage(first);
+test("la reprise invitée passe au chapitre disponible sans le signaler comme une nouveauté", () => {
+  const first = renderReader(["1", "2"], "album", "ch1", undefined, { nextChapter: { _id: "ch2", title: "Suite" } });
+  first.key("ArrowRight");
   expect(saved().completedThrough).toBeNull();
+  showPage(first);
+  expect(first.images()).toEqual(["2"]);
+  expect(saved()).toMatchObject({ completedThrough: 1, nextWasAvailable: true });
   first.unmount();
-  const second = renderReader(["1"], "album", "ch2", undefined, { chapter: 2 });
-  fireEvent.error(second.getByRole("img"));
+
+  const cards = [{ ...card, chapter: 2, publicationId: "ch2", pageCount: 3 }];
+  const client = {
+    watchQuery(query, args) {
+      expect(getFunctionName(query)).toBe("comicReading:chapters");
+      expect(args).toEqual({ publicationIds: [], after: [{ seriesId: "album", chapter: 1 }] });
+      return { localQueryResult: () => cards, onUpdate: () => () => {} };
+    },
+  };
+  const home = renderWithRouter(createElement(ContinueReading), client);
+  expect(home.queryByText("Nouveau chapitre")).toBeNull();
+  const link = home.getByRole("link", { name: /Reprendre L’envol, Chapitre 2 sur 2, Page 1 sur 3/ });
+  expect(link.getAttribute("href")).toBe("/publications/ch2");
+  expect(home.getByRole("progressbar").position).toBe(0.5);
+  home.unmount();
+
+  const detail = renderWithRouter(createElement(SeriesReadLink, { series, chapters: [], hasMore: true }), client);
+  expect(detail.getByRole("link", { name: /Lire la suite Chapitre 2 · Page 1 sur 3/ }).getAttribute("href"))
+    .toBe("/publications/ch2");
+  detail.unmount();
+  const second = renderReader(["A", "B", "C"], "album", "ch2", undefined, { chapter: 2 });
+  expect(second.images()).toEqual(["A"]);
+  second.key("ArrowRight");
+  expect(saved()).toMatchObject({ publicationId: "ch2", index: 1, completedThrough: null });
+});
+
+test("une dernière page indisponible ne fait pas avancer au chapitre suivant", () => {
+  const reader = renderReader(["1"], "album", "ch1", undefined, { nextChapter: { _id: "ch2", title: "Suite" } });
+  fireEvent.error(reader.getByRole("img"));
   fireEvent.scroll(window);
   expect(saved().completedThrough).toBeNull();
 });

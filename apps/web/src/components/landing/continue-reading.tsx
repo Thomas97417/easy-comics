@@ -1,5 +1,5 @@
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { showsLastPage } from "@my-better-t-app/backend/reading-position";
+import { resumePosition, showsLastPage } from "@my-better-t-app/backend/reading-position";
 import { useHydrated } from "@tanstack/react-router";
 import { useConvexAuth, usePaginatedQuery, useQueries, type PaginationStatus, type RequestForQueries } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -61,16 +61,16 @@ function GuestReadings() {
     if (page instanceof Error) continue;
     for (const card of page) chapters.set(card.seriesId, card);
   }
-  const items = visible.flatMap<Reading>(({ seriesId, publicationId, index, pageOffset, completedThrough, legacy }) => {
+  const items = visible.flatMap<Reading>((bookmark) => {
+    const { seriesId, publicationId, completedThrough, nextWasAvailable, legacy } = bookmark;
     const card = chapters.get(seriesId);
     if (!card || (completedThrough ? card.chapter <= completedThrough : card.publicationId !== publicationId)) return [];
     if (legacy && showsLastPage(legacy, card.pageCount)) {
       if (!card.next) return [];
-      if (card.next.publishedAt > (legacy.updatedAt ?? 0)) {
-        return [{ ...card.next, index: 0, pageOffset: 0, completedThrough: card.chapter }];
-      }
+      const available = card.next.publishedAt <= (legacy.updatedAt ?? 0);
+      return [{ ...card.next, ...resumePosition(bookmark, card.chapter, available) }];
     }
-    return [{ ...card, index: completedThrough ? 0 : index, pageOffset: completedThrough ? 0 : pageOffset, completedThrough }];
+    return [{ ...card, ...resumePosition(bookmark, completedThrough, nextWasAvailable) }];
   });
   const status = loading ? "LoadingMore" : count < bookmarks.length ? "CanLoadMore" : "Exhausted";
   return <ReadingShelf items={items} status={status} loadMore={() => setCount(count + pageSize)} />;
@@ -88,7 +88,7 @@ function ReadingShelf({ items, status, loadMore }: ShelfProps) {
   const ToggleIcon = expanded ? ChevronUp : ChevronDown;
   // Une parution récente peut concerner une série lue il y a longtemps.
   const ordered = [...items].sort((a, b) =>
-    (b.completedThrough ? b.publishedAt : 0) - (a.completedThrough ? a.publishedAt : 0));
+    (b.isNewChapter ? b.publishedAt : 0) - (a.isNewChapter ? a.publishedAt : 0));
   const shown = expanded ? ordered : ordered.slice(0, previewSize);
   return (
     <section aria-labelledby="resume-title" className="border-b">

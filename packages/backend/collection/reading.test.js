@@ -121,11 +121,32 @@ test("l’accueil classe les séries du compte par dernière lecture et exclut l
   expect(cards[0]).not.toHaveProperty("index");
 });
 
+test("la fin d’un chapitre reprend au premier chapitre public suivant, sans perdre la position en cours", async () => {
+  const { t, series, first, second, list, save, read } = await setup();
+  const third = await t.run(async (ctx) => {
+    const { _id, _creationTime, ...entry } = await ctx.db.get(second);
+    await ctx.db.patch(series, { chapterCount: 3, privateChapterCount: 1 });
+    await ctx.db.patch(second, { isPrivate: true });
+    return ctx.db.insert("publications", { ...entry, chapter: 3 });
+  });
+  const progress = { ...position, publicationId: first };
+  await save(progress);
+  expect(await list()).toMatchObject([{ publicationId: first, index: 1, pageOffset: -0.12 }]);
+  await save(progress, "alice", true);
+  expect((await read(series)).completedThrough).toBe(1);
+  const target = { publicationId: third, index: 0, pageOffset: 0, isNewChapter: false };
+  expect(await list()).toMatchObject([target]);
+  await save({ ...progress, index: 0 });
+  expect(await list()).toMatchObject([target]);
+  await save({ ...progress, publicationId: third, y: 0.3 });
+  expect(await list()).toMatchObject([{ publicationId: third, index: 1, pageOffset: 0.3, isNewChapter: false }]);
+});
+
 test("seule la fin visible du dernier chapitre public termine la série pour ce compte", async () => {
   const { series, first, second, list, save, viewer, read } = await setup();
   const progress = { ...position, publicationId: second };
   await save({ ...progress, publicationId: first }, "alice", true);
-  expect(await list()).toHaveLength(1);
+  expect(await list()).toMatchObject([{ publicationId: second, index: 0, isNewChapter: false }]);
   await save({ ...progress, index: 0 }, "alice", true);
   expect(await list()).toHaveLength(1);
   await save(progress);
@@ -163,7 +184,7 @@ test("le premier inédit public réactive la série même si l’ancien chapitre
     await ctx.db.patch(series, { chapterCount: 4, privateChapterCount: 1 });
     return ctx.db.insert("publications", { ...entry, chapter: 4 });
   });
-  expect(await list()).toMatchObject([{ publicationId: third, index: 0, completedThrough: 2 }]);
+  expect(await list()).toMatchObject([{ publicationId: third, index: 0, completedThrough: 2, isNewChapter: true }]);
   expect(await next()).toMatchObject([{ publicationId: third, chapter: 3 }]);
   await save({ ...position, publicationId: third });
   expect((await read(series)).completedThrough).toBeUndefined();
@@ -184,7 +205,7 @@ test("les anciennes doubles pages à jour sont masquées puis reprennent au nouv
     await ctx.db.patch(series, { chapterCount: 3 });
     return ctx.db.insert("publications", { ...entry, chapter: 3 });
   });
-  expect(await list()).toMatchObject([{ publicationId: third, index: 0, completedThrough: 2 }]);
+  expect(await list()).toMatchObject([{ publicationId: third, index: 0, completedThrough: 2, isNewChapter: true }]);
   const cards = await t.query(api.comicReading.chapters, { publicationIds: [second], includeNext: true });
   expect(cards[0].next).toMatchObject({ publicationId: third, chapter: 3 });
 });

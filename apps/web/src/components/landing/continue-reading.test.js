@@ -69,7 +69,7 @@ test("les marque-pages invités antérieurs reconnaissent une fin en pleine page
   });
   expect(ui.queryByText("Série A")).toBeNull();
   expect(ui.getByRole("link", { name: /Série B, Nouveau chapitre/ }).getAttribute("href")).toBe("/publications/suite-B");
-  expect(ui.getByRole("link", { name: /Série C, Chapitre/ }).getAttribute("href")).toBe("/publications/ch-C");
+  expect(ui.getByRole("link", { name: /Série C, Chapitre 3 sur 4, Page 1 sur 6/ }).getAttribute("href")).toBe("/publications/suite-C");
 });
 
 test("un nouveau chapitre reste visible dans les deux premières reprises", () => {

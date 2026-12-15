@@ -31,7 +31,7 @@ function ReaderChapter({
   const { viewport, onScroll, goTo, position, index, zoom, changeZoom } = useReaderPosition(mode, count, fullscreen, startAtEnd, initial);
   useReadingProgress({
     persist, viewport, openedChapter, initial, publicationId: _id, index, mode, zoom, fullscreen,
-    lastPage: publication.series && !nextChapter && position.last === count - 1 ? position.last : undefined,
+    lastPage: publication.series && position.last === count - 1 ? position.last : undefined,
   });
   const previous = position.previous ?? previousChapter;
   const next = position.next ?? nextChapter;

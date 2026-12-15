@@ -86,6 +86,19 @@ test("un autre appareil retrouve le chapitre, la page, le zoom et la position sa
   expect(window.localStorage.length).toBe(0);
 });
 
+test("sur un autre appareil la suite commence à la page 1 dans le mode choisi, sans le zoom du chapitre terminé", () => {
+  const client = readerClient({
+    userId: "alice", mode: "spread", completedThrough: 1,
+    progress: { publicationId: "ch1", index: 3, mode: "spread", x: 1, y: 0.6, zoom: 200 },
+  });
+  const reader = renderReader(pages, "album", "ch2", client, { chapter: 2 });
+  expect(reader.images()).toEqual(["1", "2"]);
+  expect(reader.getByRole("button", { name: "Réinitialiser le zoom" }).textContent).toBe("100 %");
+  expect(client.writes.at(-1)).toMatchObject(["comicReading:save", {
+    expectedUserId: "alice", progress: { publicationId: "ch2", mode: "spread", index: 0, y: 0 },
+  }]);
+});
+
 test("la reprise attend la réponse du compte et ne déplace pas une lecture active", () => {
   const client = readerClient();
   const reader = renderReader(pages, "album", "ch1", client);

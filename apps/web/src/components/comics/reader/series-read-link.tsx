@@ -1,4 +1,5 @@
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { legacyFullPage, showsLastPage } from "@my-better-t-app/backend/reading-position";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { Bookmark, BookOpen } from "lucide-react";
@@ -21,33 +22,37 @@ export function SeriesReadLink({ series, chapters, hasMore }: Props) {
   const raw = useSyncExternalStore(subscribeToProgress, () => account === null ? readReaderValue(key) : null, () => null);
   const local = parseProgress(raw);
   const saved = account === null ? local : account?.progress;
-  const completedThrough = account === null ? local?.completedThrough ?? undefined : account?.completedThrough;
-  const hasNew = completedThrough !== undefined && completedThrough < series.latestChapter;
-  const next = useQuery(api.comicReading.chapters, hasNew ? {
-    publicationIds: [], after: [{ seriesId: series._id, chapter: completedThrough }],
-  } : "skip");
+  const completedThrough = account === null ? local?.completedThrough : account?.completedThrough;
   const listed = chapters.find((chapter) => chapter._id === saved?.publicationId);
   // Une série longue peut avoir un marque-page au-delà des chapitres déjà chargés.
-  const missing = !hasNew && saved && !listed && hasMore ? saved.publicationId : undefined;
+  const needSaved = !completedThrough || completedThrough >= series.latestChapter;
+  const missing = needSaved && saved && !listed && hasMore ? saved.publicationId : undefined;
   const other = useQuery(api.comicPublications.get, missing ? { publicationId: missing } : "skip");
-  if (account === undefined || (hasNew && !next) || (missing && other === undefined)) return null;
-  const fresh = next?.[0];
   const resume = listed ?? (other?.series?._id === series._id ? other : null);
-  const publicationId = fresh?.publicationId ?? resume?._id ?? chapters[0]?._id;
+  const legacyEnd = local && local.completedThrough === undefined && resume &&
+    legacyFullPage(local) && showsLastPage(local, resume.pageCount);
+  const through = legacyEnd ? resume.series?.chapter : completedThrough;
+  const hasNext = through != null && through < series.latestChapter;
+  const next = useQuery(api.comicReading.chapters, hasNext ? {
+    publicationIds: [], after: [{ seriesId: series._id, chapter: through }],
+  } : "skip");
+  if (account === undefined || (hasNext && !next) || (missing && other === undefined)) return null;
+  const upcoming = next?.[0];
+  const publicationId = upcoming?.publicationId ?? resume?._id ?? chapters[0]?._id;
   if (!publicationId) return null;
-  const number = fresh?.chapter ?? resume?.series?.chapter ?? 1;
-  const pages = fresh?.pageCount ?? resume?.pageCount ?? 1;
-  const page = fresh ? 1 : Math.min((saved?.index ?? 0) + 1, pages);
+  const number = upcoming?.chapter ?? resume?.series?.chapter ?? 1;
+  const pages = upcoming?.pageCount ?? resume?.pageCount ?? 1;
+  const page = upcoming ? 1 : Math.min((saved?.index ?? 0) + 1, pages);
   return (
     <Link
       to="/publications/$publicationId" params={{ publicationId }}
       className={cn(buttonVariants({ variant: "brand" }), "mb-[3px] h-11 gap-2 rounded-md px-4 text-sm font-semibold")}
     >
-      {fresh || resume ? (
+      {upcoming || resume ? (
         <>
           <Bookmark aria-hidden="true" className="size-[18px]" />
           <span className="flex flex-col text-left leading-tight">
-            {fresh ? "Lire la suite" : completedThrough ? "Relire" : "Reprendre la lecture"}
+            {upcoming ? "Lire la suite" : through ? "Relire" : "Reprendre la lecture"}
             <span className="text-xs font-medium">
               Chapitre {number}{pages > 1 && ` · Page ${page} sur ${pages}`}
             </span>

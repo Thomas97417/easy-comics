@@ -19,6 +19,7 @@ export type ReadingProgress = z.infer<typeof progress>;
 const localProgress = progress.extend({
   updatedAt: z.number().optional(),
   completedThrough: z.int().positive().nullish(),
+  nextWasAvailable: z.boolean().optional(),
 });
 
 export function seriesProgressKey(seriesId: string) {
@@ -60,10 +61,10 @@ export function parseProgress(value: string | null) {
   }
 }
 
-export function saveProgress(key: string, value: ReadingProgress, chapter?: number, reachedEnd = false) {
-  const previous = parseProgress(readReaderValue(key))?.completedThrough;
-  const completedThrough = completionAfterRead(previous, chapter, reachedEnd);
-  const saved = writeReaderValue(key, JSON.stringify({ ...value, updatedAt: Date.now(), completedThrough }));
+export function saveProgress(key: string, value: ReadingProgress, chapter?: number, reachedEnd = false, hasNext = false) {
+  const previous = parseProgress(readReaderValue(key));
+  const status = completionAfterRead(previous, chapter, reachedEnd, hasNext);
+  const saved = writeReaderValue(key, JSON.stringify({ ...value, updatedAt: Date.now(), ...status }));
   // L’événement storage ne se déclenche que dans les autres onglets.
   if (saved) window.dispatchEvent(new window.Event(progressEvent));
 }
@@ -80,8 +81,9 @@ export function localSeriesProgress() {
         seriesId: key.slice(seriesPrefix.length),
         publicationId: saved.publicationId,
         index: saved.index,
-        pageOffset: saved.y,
+        y: saved.y,
         completedThrough: saved.completedThrough ?? undefined,
+        nextWasAvailable: saved.nextWasAvailable,
         legacy: saved.completedThrough === undefined && legacyFullPage(saved) ? saved : undefined,
         updatedAt: saved.updatedAt ?? 0,
       });

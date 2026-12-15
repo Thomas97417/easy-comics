@@ -23,6 +23,7 @@ export const readingTables = {
     progress: readingProgress,
     // null pour les lectures en cours, absent sur les anciens marque-pages.
     completedThrough: v.optional(v.union(v.number(), v.null())),
+    nextWasAvailable: v.optional(v.boolean()),
     updatedAt: v.optional(v.number()),
   })
     .index("by_user_and_target", ["userId", "targetId"])

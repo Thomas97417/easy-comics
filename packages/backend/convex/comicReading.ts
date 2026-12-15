@@ -1,6 +1,6 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import { completionAfterRead, legacyFullPage, showsLastPage } from "../reading-position";
+import { completionAfterRead, legacyFullPage, resumePosition, showsLastPage } from "../reading-position";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -20,12 +20,11 @@ function bookmark(ctx: QueryCtx, userId: string, targetId: Id<"series"> | Id<"pu
     .unique();
 }
 
-async function completion(ctx: QueryCtx, saved: Doc<"comicReadingProgress">, chapter: Doc<"publications"> | null) {
+function completion(saved: Doc<"comicReadingProgress">, chapter: Doc<"publications"> | null) {
   if (saved.completedThrough !== undefined) return saved.completedThrough ?? undefined;
   if (!chapter?.seriesId || !chapter.chapter || chapter.isPrivate ||
     !legacyFullPage(saved.progress) || !showsLastPage(saved.progress, chapter.pages.length)) return;
-  const next = await nextPublicChapter(ctx, chapter.seriesId, chapter.chapter);
-  if (!next || next._creationTime > (saved.updatedAt ?? saved._creationTime)) return chapter.chapter;
+  return chapter.chapter;
 }
 
 export const get = query({
@@ -42,7 +41,7 @@ export const get = query({
       userId: user._id,
       mode: settings?.mode ?? null,
       progress: available && saved ? saved.progress : null,
-      completedThrough: saved ? await completion(ctx, saved, chapter) : undefined,
+      completedThrough: saved ? completion(saved, chapter) : undefined,
     };
   },
 });
@@ -83,10 +82,13 @@ export const list = query({
     const cards = await Promise.all(result.page.map(async (saved) => {
       const { targetId, progress } = saved;
       const chapter = saved.completedThrough ? null : await ctx.db.get(progress.publicationId);
-      const completedThrough = await completion(ctx, saved, chapter);
+      const completedThrough = completion(saved, chapter);
       const card = completedThrough ? await nextCard(ctx, targetId, completedThrough) : await chapterCard(ctx, chapter);
       if (!card || card.seriesId !== targetId) return null;
-      return { ...card, completedThrough, index: completedThrough ? 0 : progress.index, pageOffset: completedThrough ? 0 : progress.y };
+      const nextWasAvailable = saved.completedThrough === undefined
+        ? card.publishedAt <= (saved.updatedAt ?? saved._creationTime)
+        : saved.nextWasAvailable;
+      return { ...card, ...resumePosition(progress, completedThrough, nextWasAvailable) };
     }));
     return { ...result, page: cards.filter((card) => card !== null) };
   },
@@ -151,10 +153,11 @@ export const save = mutation({
 
     const targetId = chapter.seriesId ?? publicationId;
     const existing = await bookmark(ctx, userId, targetId);
-    const finished = !!(reachedEnd && chapter.seriesId && chapter.chapter &&
-      showsLastPage(progress, chapter.pages.length) && !await nextPublicChapter(ctx, chapter.seriesId, chapter.chapter));
-    const completedThrough = completionAfterRead(existing?.completedThrough, chapter.chapter, finished);
-    const data = { progress, completedThrough, updatedAt: Date.now() };
+    const finished = !!reachedEnd && showsLastPage(progress, chapter.pages.length);
+    const next = finished && chapter.seriesId && chapter.chapter
+      ? await nextPublicChapter(ctx, chapter.seriesId, chapter.chapter) : null;
+    const status = completionAfterRead(existing, chapter.chapter, finished && !!chapter.seriesId, !!next);
+    const data = { progress, ...status, updatedAt: Date.now() };
     if (existing) await ctx.db.patch(existing._id, data);
     else await ctx.db.insert("comicReadingProgress", { userId, targetId, ...data });
   },
