@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { PencilLine } from "lucide-react";
 import { comicWidth } from "@/components/comics/comic-layout";
 import { Button } from "@/components/ui/button";
+import { ContinueReading } from "./continue-reading";
 import { LandingFeatures } from "./landing-features";
 import { ReadingPicks } from "./reading-picks";
 import "./landing.css";
@@ -37,6 +38,7 @@ export function LandingPage() {
         </div>
         <div className="hero-art" aria-hidden="true" />
       </section>
+      <ContinueReading />
       <LandingFeatures />
       <ReadingPicks />
     </main>

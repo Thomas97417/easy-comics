@@ -35,6 +35,7 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
   createSeries: perMinute(6, 5),
   creatorEdit: perMinute(20, 8),
   chapterView: perMinute(300, 100),
+  reading: perMinute(300, 100),
 
   r2Upload: perMinute(10, 5),
   r2Sync: perMinute(20, 10),

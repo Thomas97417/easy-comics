@@ -1,0 +1,38 @@
+import { ImageOff } from "lucide-react";
+import { useState, type CSSProperties, type RefCallback } from "react";
+import type { Publication } from "@/lib/comic/reader";
+
+type Props = {
+  page: Publication["pages"][number];
+  index: number;
+  title: string;
+  trackView?: RefCallback<HTMLImageElement>;
+};
+
+export function ReaderPage({ page, index, title, trackView }: Props) {
+  const [failed, setFailed] = useState(false);
+  const [ratio, setRatio] = useState<number>();
+  const image = typeof page === "string" ? { src: page } : page;
+  const alt = image && "alt" in image ? image.alt : `${title}, page ${index + 1}`;
+  const size = image && "width" in image ? image.width / image.height : ratio;
+  return (
+    <div data-page={index} className="reader-sheet" style={{ "--ratio": size ?? 5 / 7 } as CSSProperties}>
+      {image && !failed ? (
+        <img
+          ref={trackView}
+          src={image.src} alt={alt} draggable={false}
+          loading={trackView ? "eager" : "lazy"} fetchPriority={trackView ? "high" : "auto"}
+          decoding="async" className="size-full object-contain select-none"
+          onLoad={({ currentTarget }) => setRatio(currentTarget.naturalWidth / currentTarget.naturalHeight)}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <div className="grid size-full place-content-center justify-items-center gap-3 overflow-auto bg-card p-4 text-center text-sm text-muted-foreground">
+          <ImageOff className="size-6" aria-hidden="true" />
+          <p>Page {index + 1} indisponible.</p>
+          {image && <p className="max-w-prose">{alt}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
