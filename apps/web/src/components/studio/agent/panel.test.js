@@ -16,6 +16,7 @@ import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-libra
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
 import { newPage } from "@/lib/comic/model";
+import { organizeStoryboard } from "@/lib/comic/agent/storyboard";
 
 const env = {
   VITE_CONVEX_URL: "http://localhost:3210",
@@ -24,6 +25,7 @@ const env = {
 const previous = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
 Object.assign(process.env, env);
 const { default: AgentPanel } = await import("./panel");
+const { StoryboardSteps } = await import("./storyboard-steps");
 const { AgentAccess } = await import("@/components/settings/agent-access");
 const agentFiles = await import("@/lib/comic/agent/files");
 for (const [key, value] of Object.entries(previous)) {
@@ -34,6 +36,43 @@ for (const [key, value] of Object.entries(previous)) {
 function previewText(scope, suffix) {
   return scope.getByText(suffix).parentElement.textContent;
 }
+
+function installDom(window) {
+  const globals = { window, document: window.document, Element: window.Element, HTMLElement: window.HTMLElement };
+  const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, globals);
+  return () => {
+    window.close();
+    Object.assign(globalThis, previous);
+  };
+}
+
+test("le téléchargement d’une case suit le fichier généré même si les images sont proposées dans le désordre", async () => {
+  const { window } = new JSDOM("<!doctype html><html><body></body></html>");
+  const restore = installDom(window);
+  const fetchImage = spyOn(agentFiles, "fetchImage").mockResolvedValue(new Blob(["image"], { type: "image/png" }));
+  const names = [];
+  window.HTMLAnchorElement.prototype.click = function () { names.push(this.download); };
+  try {
+    const [page] = organizeStoryboard([
+      { tool: "createLayout", pageId: "p", layout: "split", frames: [{ id: "a" }, { id: "b" }] },
+      { tool: "generateImage", pageId: "p", id: "b", prompt: "Le quai" },
+      { tool: "generateImage", pageId: "p", id: "a", prompt: "Le train" },
+    ], []);
+    const props = { section: "Case 1", steps: page.sections[0].steps, changes: {}, draftKey: "test" };
+    const ui = render(createElement(StoryboardSteps, { ...props, outputs: ["quai"] }));
+    expect(ui.getByText("Le train")).toBeTruthy();
+    expect(ui.queryByRole("button")).toBeNull();
+    ui.rerender(createElement(StoryboardSteps, { ...props, outputs: ["quai", "train"] }));
+    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Télécharger l’illustration 2" })));
+    expect(fetchImage).toHaveBeenCalledWith("test", "train");
+    expect(names).toEqual(["Illustration 2.png"]);
+  } finally {
+    cleanup();
+    fetchImage.mockRestore();
+    restore();
+  }
+});
 
 test("le champ de message suit la connexion à OpenRouter et l’état de la demande", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -54,18 +93,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     fireEvent.change(input, { target: { value } });
     fireEvent.keyUp(input, { key: "v", ctrlKey: true });
   }
-  const previous = {
-    window: globalThis.window,
-    document: globalThis.document,
-    Element: globalThis.Element,
-    HTMLElement: globalThis.HTMLElement,
-  };
-  Object.assign(globalThis, {
-    window: dom.window,
-    document: dom.window.document,
-    Element: dom.window.Element,
-    HTMLElement: dom.window.HTMLElement,
-  });
+  const restore = installDom(dom.window);
   const fetchImage = spyOn(agentFiles, "fetchImage").mockImplementation(async (draftKey, file) =>
     new Blob([draftKey, file], { type: "image/jpeg" }),
   );
@@ -295,6 +323,8 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(sendButton().type).toBe("submit");
     expect(sendButton().textContent).toBe("");
     expect(getByRole("button", { name: "Valider et générer 2 images" })).toBeTruthy();
+    expect(getByRole("button", { name: "Ouvrir le découpage" }).getAttribute("aria-haspopup")).toBe("dialog");
+    expect(getByText("1 planche · 2 cases · 2 illustrations")).toBeTruthy();
     expect(queryByRole("list", illustrations)).toBeNull();
 
     updateConversation(true, [{
@@ -522,7 +552,6 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     queryClient.clear();
     fetchImage.mockRestore();
     drawingBlob.mockRestore();
-    dom.window.close();
-    Object.assign(globalThis, previous);
+    restore();
   }
 });

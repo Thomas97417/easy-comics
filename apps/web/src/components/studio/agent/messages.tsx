@@ -3,6 +3,7 @@ import { Check, ChevronUp, LoaderCircle, Sparkles, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { agentRoles, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
+import type { ComicPage } from "@/lib/comic/model";
 import { GeneratedImages, MessageAttachments } from "./message-images";
 import { money, Storyboard } from "./storyboard";
 import { PlanningActivity } from "./planning-activity";
@@ -12,6 +13,7 @@ import type { useProposal } from "./use-proposal";
 
 type Props = {
   draftKey: string;
+  pages: ComicPage[];
   active?: Turn;
   turns: Conversation["turns"];
   loadEarlier?: () => void;
@@ -53,6 +55,7 @@ function TurnSummary({ turn }: { turn: Turn }) {
 
 export function Messages({
   draftKey,
+  pages,
   active,
   turns,
   loadEarlier,
@@ -139,6 +142,7 @@ export function Messages({
                 {hasActions && plan && (
                   <Storyboard
                     draftKey={draftKey}
+                    pages={pages}
                     turn={turn}
                     plan={plan}
                     check={check}

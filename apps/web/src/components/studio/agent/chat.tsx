@@ -134,6 +134,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
       {thread.turns.length > 0 && (
         <Messages
           draftKey={draftKey}
+          pages={comic.pages}
           turns={thread.turns}
           loadEarlier={thread.loadEarlier}
           loadingEarlier={thread.loadingEarlier}
