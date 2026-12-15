@@ -21,7 +21,7 @@ export function ThemeSwitcher() {
             className="peer sr-only" aria-label={label}
             checked={hydrated && theme === value} onChange={() => setTheme(value)}
           />
-          <span className="grid size-8 place-items-center rounded-full text-white/75 hover:text-white peer-checked:bg-white peer-checked:text-black peer-focus-visible:outline-2 peer-focus-visible:outline-brand sm:size-9">
+          <span className="grid size-8 place-items-center rounded-full text-white/75 peer-not-checked:hover:text-white peer-checked:bg-white peer-checked:text-black peer-focus-visible:outline-2 peer-focus-visible:outline-brand sm:size-9">
             <Icon className="size-4" aria-hidden="true" />
           </span>
         </label>

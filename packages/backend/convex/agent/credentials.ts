@@ -1,5 +1,6 @@
 import { ConvexError } from "convex/values";
 import {
+  connectedPersonalProvider,
   defaultOptionsByProvider,
   providerNames, providerForModel,
   type AgentProvider,
@@ -50,9 +51,7 @@ export async function providerAccess(ctx: QueryCtx, ownerId: string) {
 export async function initialOptions(ctx: QueryCtx, ownerId: string) {
   const { connections } = await providerAccess(ctx, ownerId);
   if (connections.trame) return defaultOptionsByProvider.trame;
-  if (connections.openrouter) return defaultOptionsByProvider.openrouter;
-  if (connections.gemini) return defaultOptionsByProvider.gemini;
-  return defaultOptionsByProvider[connections.openai ? "openai" : "openrouter"];
+  return defaultOptionsByProvider[connectedPersonalProvider(connections) ?? "openrouter"];
 }
 
 export async function sealedProviderKey(ctx: QueryCtx, ownerId: string, provider: AgentProvider) {

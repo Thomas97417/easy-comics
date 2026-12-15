@@ -118,6 +118,11 @@ const sections = [
           les images sélectionnées, les fiches de personnages et les pièces jointes, même pour un projet privé.
         </p>
         <p>
+          Si vous dictez via un fournisseur IA, Trame lui transmet l’enregistrement pour obtenir le texte et ne
+          conserve pas le fichier audio. Si vous choisissez Web Speech API ou si aucun fournisseur n’est connecté,
+          le navigateur traite la dictée et peut envoyer votre voix à son propre service de reconnaissance vocale.
+        </p>
+        <p>
           Trame conserve vos conversations avec le projet et chiffre vos clés d’API sur le serveur.
           Déconnecter un fournisseur dans la rubrique « Sécurité » des paramètres supprime sa clé de Trame.
         </p>

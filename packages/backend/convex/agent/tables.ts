@@ -7,6 +7,7 @@ export const scope = { ownerId: v.string(), draftKey: v.string() };
 export const conversationKey = v.optional(v.string());
 export const conversationArgs = { draftKey: v.string(), conversationKey };
 export const directProvider = v.union(v.literal("gemini"), v.literal("openai"));
+export const agentProvider = v.union(v.literal("openrouter"), directProvider);
 export const directKeyPreview = v.union(
   v.object({ prefix: v.string(), suffix: v.string(), maskedLength: v.optional(v.number()) }),
   v.null(),
@@ -16,6 +17,7 @@ export const settings = v.object({
   role: v.optional(v.union(v.literal("general"), v.literal("writer"), v.literal("illustrator"), v.literal("lettering"))),
   chatModel: v.string(),
   imageModel: v.string(),
+  dictation: v.optional(v.union(v.literal("auto"), v.literal("browser"), agentProvider)),
 });
 export const card = {
   kind: v.union(v.literal("style"), v.literal("character")),

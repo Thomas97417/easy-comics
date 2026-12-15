@@ -6,6 +6,7 @@ import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/c
 import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { reviewPlan } from "@my-better-t-app/backend/agent/review";
 import { revisePlan } from "@my-better-t-app/backend/agent/validate";
+import { CompactCount } from "@/components/compact-count";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { uploadRetouches } from "@/lib/comic/agent/files";
@@ -88,7 +89,7 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, proposal, check
     });
   }
 
-  const annotationCount = notes + (notes === 1 ? " annotation" : " annotations");
+  const annotationCount = <><CompactCount count={notes} /> {notes === 1 ? "annotation" : "annotations"}</>;
   const approval = editable && draft && !notes && retained.length > 0 && (
     <Approval
       turn={turn}

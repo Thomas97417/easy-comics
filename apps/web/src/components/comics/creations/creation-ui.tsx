@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CompactCount } from "@/components/compact-count";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { comicButton } from "../comic-layout";
@@ -21,7 +22,7 @@ export function SectionHeading({ id, title, count, children }: {
           {title}
         </h2>
         <span role="status" className="min-w-[2ch] font-mono text-sm leading-none font-bold text-muted-foreground">
-          {count !== undefined && <><span className="sr-only">{title} </span>{count}</>}
+          {count !== undefined && <><span className="sr-only">{title} </span><CompactCount count={count} /></>}
         </span>
       </div>
       {children}

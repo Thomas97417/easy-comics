@@ -3,6 +3,7 @@ import { createConvexTest } from "../testing/convex";
 import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
 import { comicFileType } from "../comic-file";
+import { maxSeriesTags, validSeriesTags } from "../series-tags";
 import { filenames } from "./manifest";
 
 const owner = { ownerId: "author", expectedName: "Thomas" };
@@ -75,6 +76,20 @@ test("l’import vérifie le compte, crée les projets et ne duplique pas la col
   const { page: authorSeries } = await t.query(api.comicSeries.listByCreator, { creatorId: result.creatorId, paginationOpts });
   expect(authorSeries.find(({ title }) => title === "La graine de Mars")).toMatchObject({ chapterCount: 1 });
   expect((await t.query(api.comicSeries.listMine, { paginationOpts })).page).toHaveLength(0);
+});
+
+test("les neuf séries importées ont trois tags distincts et apparaissent dans les filtres combinés", async () => {
+  const { t, files } = await setup();
+  await t.mutation(collection.publish, { ...owner, files });
+  const { page } = await t.query(api.comicSeries.list, { paginationOpts });
+  expect(page).toHaveLength(9);
+  for (const { tags, genre } of page) {
+    expect(validSeriesTags(tags)).toBe(true);
+    expect(tags).toHaveLength(maxSeriesTags);
+    expect(tags[0]).toBe(genre);
+  }
+  const matches = await t.query(api.comicSeries.list, { tags: ["Humour", "Jeunesse"], paginationOpts });
+  expect(matches.page.map(({ title }) => title).sort()).toEqual(["Cosmo Chat", "L’affaire des miettes", "Taxi du ciel"]);
 });
 
 test("Mes créations compte les collections entières et filtre les projets avant pagination", async () => {

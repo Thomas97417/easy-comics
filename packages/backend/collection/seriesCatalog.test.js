@@ -1,14 +1,14 @@
-import { afterEach, expect, jest, test } from "bun:test";
+import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 import { api, internal } from "../convex/_generated/api";
 import { createConvexTest } from "../testing/convex";
 
+beforeEach(() => jest.useFakeTimers());
 afterEach(() => {
   jest.clearAllTimers();
   jest.useRealTimers();
 });
 
 test("les six tris paginent tout le catalogue public, y compris les ex æquo et les séries sans vues", async () => {
-  jest.useFakeTimers();
   const t = createConvexTest({ "./comicSeries.ts": () => import("../convex/comicSeries") });
   const series = await t.run(async (ctx) => {
     const ownerId = "author";
@@ -23,12 +23,13 @@ test("les six tris paginent tout le catalogue public, y compris les ex æquo et 
       const chapterCount = 1 + i % 4;
       const likeCount = i % 3;
       const privateChapterCount = i % 2;
+      const tags = i % 2 ? ["Humour", "Aventure", "Action"] : ["Humour"];
       const _id = await ctx.db.insert("series", {
         ...base, title, likeCount, chapterCount: chapterCount + privateChapterCount,
-        privateChapterCount, lastPublishedAt: i,
+        privateChapterCount, lastPublishedAt: i, tags,
       });
       if (viewCount) await ctx.db.insert("comicViewCounts", { targetId: _id, count: viewCount });
-      entries.push({ _id, title, chapterCount, viewCount, likeCount });
+      entries.push({ _id, title, chapterCount, viewCount, likeCount, tags });
     }
     return entries;
   });
@@ -48,12 +49,28 @@ test("les six tris paginent tout le catalogue public, y compris les ex æquo et 
     titre: [...recent].sort((a, b) => a.title.localeCompare(b.title, "fr", { numeric: true, sensitivity: "base" })),
   };
   for (const [sort, order] of Object.entries(expected)) {
-    let cursor = null;
-    for (let start = 0; start < order.length; start += 12) {
-      const result = await t.query(api.comicSeries.list, { sort, paginationOpts: { cursor, numItems: 12 } });
-      expect(result.page).toMatchObject(order.slice(start, start + 12));
-      expect(result.isDone).toBe(start + 12 >= order.length);
-      cursor = result.continueCursor;
+    for (const tags of [[], ["Aventure"], ["Humour", "Action"], ["Action", "Humour", "Aventure"]]) {
+      const filtered = order.filter((entry) => tags.every((tag) => entry.tags.includes(tag)));
+      let cursor = null;
+      for (let start = 0; start < filtered.length; start += 12) {
+        const result = await t.query(api.comicSeries.list, { sort, tags, paginationOpts: { cursor, numItems: 12 } });
+        expect(result.page).toMatchObject(filtered.slice(start, start + 12));
+        expect(result.isDone).toBe(start + 12 >= filtered.length);
+        cursor = result.continueCursor;
+      }
     }
   }
+});
+
+test("la reprise du catalogue utilise le genre des anciennes séries, même après plusieurs passages", async () => {
+  const t = createConvexTest({ "./comicSeries.ts": () => import("../convex/comicSeries") });
+  const seriesId = await t.run((ctx) => ctx.db.insert("series", {
+    ownerId: "author", title: "L’orbite", genre: "Science-fiction", description: "",
+    chapterCount: 1, likeCount: 0, lastPublishedAt: 1,
+  }));
+  await t.mutation(internal.comicSeries.backfillCatalog, {});
+  await t.mutation(internal.comicSeries.backfillCatalog, {});
+  const tags = ["Science-fiction"];
+  const result = await t.query(api.comicSeries.list, { tags, paginationOpts: { cursor: null, numItems: 12 } });
+  expect(result.page).toMatchObject([{ _id: seriesId, tags }]);
 });

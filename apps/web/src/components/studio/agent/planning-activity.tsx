@@ -1,4 +1,5 @@
 import { ChevronRight, Wrench } from "lucide-react";
+import { CompactCount } from "@/components/compact-count";
 import type { Turn } from "./types";
 
 export function PlanningActivity({ turn }: { turn: Turn }) {
@@ -7,8 +8,8 @@ export function PlanningActivity({ turn }: { turn: Turn }) {
   if (!calls && !activity.length) return null;
   const usage = (
     <span className="flex flex-wrap items-center gap-x-1.5 tabular-nums">
-      {calls && <span>{calls} appel{calls > 1 ? "s" : ""} de chat</span>}
-      {!!tokens && <span>· {tokens.toLocaleString("fr-FR")} tokens</span>}
+      {calls && <span><CompactCount count={calls} /> appel{calls > 1 ? "s" : ""} de chat</span>}
+      {!!tokens && <span>· <CompactCount count={tokens} /> tokens</span>}
     </span>
   );
   return (

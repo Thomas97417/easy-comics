@@ -1,5 +1,6 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
+import type { Doc } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { creatorRelationship, publicationCard, publicationLike, publicCreatorSeries } from "./comics/shared";
@@ -8,6 +9,11 @@ import { nextPublicChapter, publicSeriesChapters } from "./comics/visibility";
 
 function publicPublications(ctx: QueryCtx) {
   return ctx.db.query("publications").withIndex("by_visibility", (q) => q.eq("isPrivate", undefined)).order("desc");
+}
+
+async function publicationCardWithViews(ctx: QueryCtx, publication: Doc<"publications">) {
+  const [card, views] = await Promise.all([publicationCard(ctx, publication), getViewCounter(ctx, publication._id)]);
+  return { ...card, viewCount: views?.count ?? 0 };
 }
 
 // Une série et un créateur ne sont référencés que via leurs chapitres publics.
@@ -42,7 +48,7 @@ export const latestBySeries = query({
       return chapter?._id;
     })));
     const chapters = result.page.filter(({ _id, seriesId }) => !seriesId || latestIds.has(_id));
-    return { ...result, page: await Promise.all(chapters.map((chapter) => publicationCard(ctx, chapter))) };
+    return { ...result, page: await Promise.all(chapters.map((chapter) => publicationCardWithViews(ctx, chapter))) };
   },
 });
 
@@ -65,16 +71,15 @@ export const get = query({
       ? await ctx.db.get(id)
       : await ctx.db.query("publications").withIndex("by_slug", (q) => q.eq("slug", publicationId)).unique();
     if (!publication || publication.isPrivate) return null;
-    const [viewer, creator, card, pages, views] = await Promise.all([
+    const [viewer, creator, card, pages] = await Promise.all([
       authComponent.safeGetAuthUser(ctx),
       ctx.db.get(publication.creatorId),
-      publicationCard(ctx, publication),
+      publicationCardWithViews(ctx, publication),
       Promise.all(publication.pages.map(async (page, index) => {
         const src = await ctx.storage.getUrl(page);
         const info = publication.pageInfo?.[index];
         return src && info ? { src, ...info } : src;
       })),
-      getViewCounter(ctx, publication._id),
     ]);
     const { seriesId, chapter } = publication;
     const [previous, next, like, follow] = await Promise.all([
@@ -90,7 +95,6 @@ export const get = query({
     return {
       ...card,
       pages,
-      viewCount: views?.count ?? 0,
       previousChapter: previous ? { _id: previous._id, title: previous.title } : null,
       nextChapter: next ? { _id: next._id, title: next.title } : null,
       viewer: viewer ? { liked: !!like, following: !!follow, own: viewer._id === creator?.userId } : null,
@@ -120,7 +124,7 @@ export const creator = query({
       firstPublishedAt: chapters[0]?._creationTime,
       seriesCount: series.length,
       chapterCount: chapters.length,
-      genres: [...new Set(series.flatMap(({ genre }) => genre ? [genre] : []))],
+      genres: [...new Set(series.flatMap(({ tags, genre }) => tags ?? (genre ? [genre] : [])))],
       followerCount: followers.length,
       viewCount: views?.count ?? 0,
       weeklyViewCount: views?.weeklyCount ?? 0,

@@ -1,15 +1,21 @@
 import { z } from "zod";
 
-export const providerNames = {
-  trame: "Trame",
+const personalProviderNames = {
   openrouter: "OpenRouter",
   gemini: "Google Gemini",
   openai: "OpenAI",
 } as const;
 
+export const providerNames = { trame: "Trame", ...personalProviderNames } as const;
+export type PersonalProvider = keyof typeof personalProviderNames;
 export type AgentProvider = keyof typeof providerNames;
-export type DirectProvider = Exclude<AgentProvider, "openrouter" | "trame">;
+export type DirectProvider = Exclude<PersonalProvider, "openrouter">;
 export type ProviderConnections = Record<AgentProvider, boolean>;
+
+export function connectedPersonalProvider(connections: ProviderConnections, preferred?: PersonalProvider) {
+  if (preferred && connections[preferred]) return preferred;
+  return (Object.keys(personalProviderNames) as PersonalProvider[]).find((provider) => connections[provider]);
+}
 
 type AgentModel = { label: string; provider: AgentProvider; model: string };
 
@@ -57,6 +63,7 @@ export const optionsSchema = z.strictObject({
   role: z.enum(optionKeys(agentRoles)).optional(),
   chatModel: z.enum(optionKeys(chatModels)),
   imageModel: z.enum(optionKeys(imageModels)),
+  dictation: z.enum(["auto", "browser", ...optionKeys(personalProviderNames)]).optional(),
 });
 
 export type AgentOptions = z.infer<typeof optionsSchema>;

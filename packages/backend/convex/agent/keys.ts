@@ -4,8 +4,19 @@ import { internal } from "../_generated/api";
 import { internalMutation, internalQuery, mutation, query } from "../_generated/server";
 import { requireComicUser } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
-import { directKeyFor, directKeysFor, openRouterKeyFor, providerAccess } from "./credentials";
-import { directKeyPreview, directProvider } from "./tables";
+import { directKeyFor, directKeysFor, missingConnection, openRouterKeyFor, providerAccess, sealedProviderKey } from "./credentials";
+import { agentProvider, directKeyPreview, directProvider } from "./tables";
+
+export const forDictation = internalMutation({
+  args: { provider: agentProvider },
+  handler: async (ctx, { provider }) => {
+    const { _id: ownerId } = await requireComicUser(ctx);
+    const sealed = await sealedProviderKey(ctx, ownerId, provider);
+    if (!sealed) throw new ConvexError(missingConnection(provider));
+    await rateLimiter.limit(ctx, "agentDictation", { key: ownerId, throws: true });
+    return { ownerId, sealed };
+  },
+});
 
 export const connection = query({
   // Clients renew their reactive read at a week or billing boundary. Time is always server-side.

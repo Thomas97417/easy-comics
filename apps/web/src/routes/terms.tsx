@@ -92,7 +92,7 @@ const sections = [
       <>
         <p>
           L’assistant est facultatif. Avec une connexion personnelle, le fournisseur choisi facture
-          les conversations et les illustrations selon ses tarifs. Avec un modèle Trame, chaque appel
+          les dictées, les conversations et les illustrations selon ses tarifs. Avec un modèle Trame, chaque appel
           passe par OpenRouter et utilise la capacité incluse dans l’abonnement. Vous pouvez choisir
           séparément les modèles de conversation et d’illustration.
         </p>

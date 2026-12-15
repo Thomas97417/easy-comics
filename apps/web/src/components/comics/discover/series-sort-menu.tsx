@@ -12,10 +12,10 @@ export function SeriesSortMenu({ sort }: { sort: SeriesSort }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Trier les séries, ${seriesSortLabels[sort]}`}
-        render={<Button type="button" variant="outline" className="h-[2.875rem] gap-2 rounded-lg px-3 text-sm font-semibold max-sm:flex-1" />}
+        render={<Button type="button" variant="outline" className="h-[2.875rem] min-w-0 gap-2 rounded-lg px-3 text-sm font-semibold max-sm:flex-1" />}
       >
-        <ArrowDownWideNarrow aria-hidden="true" />
-        {seriesSortLabels[sort]}
+        <ArrowDownWideNarrow aria-hidden="true" className="max-[480px]:hidden" />
+        <span className="truncate">{seriesSortLabels[sort]}</span>
         <ChevronDown aria-hidden="true" className="ml-auto text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48 rounded-lg border p-1">
@@ -24,7 +24,7 @@ export function SeriesSortMenu({ sort }: { sort: SeriesSort }) {
           onValueChange={(value) => {
             if (!isSeriesSort(value) || value === sort) return;
             void navigate({
-              search: value === "recentes" ? { vue: "series" } : { vue: "series", tri: value },
+              search: (previous) => ({ ...previous, tri: value === "recentes" ? undefined : value }),
               resetScroll: false,
             });
           }}

@@ -152,6 +152,17 @@ Le serveur chiffre les clés avec AES-256-GCM et une clé dérivée par compte e
 7. Convex poursuit la génération après fermeture de l’onglet. **Reprendre** conserve les illustrations terminées. Après une interruption réseau, vérifier la facturation avant de relancer un appel sans réponse.
 8. La conversation privée suit le brouillon lors du premier enregistrement. Après réouverture ou modification du projet, examiner la proposition sur le canevas. L’application crée une seule entrée dans l’historique. Enregistrer manuellement pour synchroniser les calques et les images avec le projet en ligne (100 pages et 80 Mio maximum).
 
+### Dictée vocale
+
+Dans **Atelier → Agents IA**, cliquer sur le micro à côté de la flèche d’envoi et autoriser l’accès au microphone. Le bouton ✓ termine la dictée. Le texte s’ajoute au brouillon et reste modifiable avant l’envoi. Le bouton × ou la touche Échap annule la dictée. Le micro nécessite HTTPS ou localhost.
+
+- Dans **Modèles et réglages → Dictée vocale**, choisir **Automatique**, **Web Speech API** ou le modèle d’un fournisseur connecté. Le choix est propre à la conversation et indépendant du modèle d’illustration.
+- Avec un modèle de conversation Trame, **Automatique** utilise la dictée du navigateur. Pour utiliser un compte personnel avec ce modèle, sélectionnez-le explicitement pour la dictée.
+- Avec un modèle personnel, **Automatique** suit le fournisseur du chat. S’il est déconnecté, Trame choisit le premier compte disponible dans l’ordre OpenRouter, Google Gemini, OpenAI. Si un fournisseur choisi manuellement se déconnecte, Trame ne bascule pas sur un autre compte IA.
+- Pour la dictée via un fournisseur IA, à la validation ou après deux minutes, l’action Convex `agent/dictation:transcribe` transmet l’extrait au fournisseur indiqué. OpenRouter utilise Whisper Large V3 Turbo, Google Gemini utilise Gemini Transcribe 1 et OpenAI utilise GPT-Transcribe. La limite est de 3 Mio par extrait. La transcription peut être facturée même si le message n’est jamais envoyé. Une fois la requête partie, annuler ignore le résultat.
+- **Web Speech API** permet de préparer une demande en français sur les navigateurs compatibles, même avec un compte IA connecté. Trame l’utilise aussi quand aucun fournisseur n’est connecté. Le navigateur peut utiliser un service distant. Il faut connecter un fournisseur pour envoyer le texte à l’agent.
+- Trame ne joint pas l’audio à la conversation et ne l’enregistre ni dans le stockage de fichiers Convex ni dans R2. La transcription a son propre quota par compte. Une erreur ne déclenche aucun nouvel appel automatique.
+
 ### Examiner les changements
 
 L’agent peut modifier les calques déverrouillés de la planche active. Indiquer une case, citer un dialogue ou annoter une bulle suffit si la cible est identifiable. La sélection sur le canevas reste facultative. Un groupe verrouillé protège tous ses descendants.
@@ -218,7 +229,7 @@ bunx --bun convex run comics/migrateSeries:linkStandaloneChapters
 
 Relancer la commande tant que `hasMore` vaut `true`. Chaque passage traite jusqu’à 32 BD et conserve leurs dates, leurs liens et leurs interactions.
 
-## Préparer les tris de la page Découvrir
+## Préparer les tris et les filtres par tags de la page Découvrir
 
 Sur un déploiement qui contient déjà des séries, lancer cette commande depuis `packages/backend` après la mise à jour des fonctions Convex et avant de publier le frontend.
 
@@ -226,7 +237,9 @@ Sur un déploiement qui contient déjà des séries, lancer cette commande depui
 bunx --bun convex run comicSeries:backfillCatalog
 ```
 
-La commande indexe les séries publiques par lots de 32 et programme automatiquement la suite. Elle peut être relancée sans créer de doublons. Les publications, les changements de visibilité, les lectures et les mentions « J’aime » actualisent ensuite les classements dans la même transaction.
+La commande indexe les séries publiques par lots de 32 et programme automatiquement la suite. Relancez-la à l’ajout des filtres pour que les anciens genres reconnus soient aussi indexés comme tags. Elle ne crée pas de doublons. Les publications, les changements de visibilité ou de tags, les lectures et les mentions « J’aime » actualisent ensuite les classements dans la même transaction.
+
+Une série accepte jusqu’à trois tags de la [liste commune](packages/backend/series-tags.ts). Les filtres se cumulent. Le catalogue indexe chaque combinaison pour les six tris, soit au maximum huit entrées par série en comptant celle sans filtre.
 
 ## Indexer les titres, les noms et la visibilité pour la recherche
 

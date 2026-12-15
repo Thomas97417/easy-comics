@@ -5,10 +5,23 @@ import { ConvexProvider } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
+import { parseSeriesTags } from "@/lib/comic/series-sort";
+import { RecentChapterCard, SeriesCard } from "../comic-cards";
 import { DiscoverSeriesCard } from "./discover-series-card";
 import { useSeriesCatalog } from "./use-series-catalog";
 
 const series = { _id: "mars", title: "Mars", cover: null, genre: "Science-fiction", likeCount: 1, chapterCount: 2, viewCount: 0 };
+const creator = { _id: "alice", name: "Alice" };
+const publishedAt = Date.UTC(2026, 1, 3);
+
+function catalogRouter() {
+  const root = createRootRoute();
+  const paths = ["/decouvrir", "/series/$seriesId", "/publications/$publicationId", "/createurs/$creatorId"];
+  return createRouter({
+    routeTree: root.addChildren(paths.map((path) => createRoute({ path, getParentRoute: () => root }))),
+    history: createMemoryHistory({ initialEntries: ["/decouvrir?vue=series"] }),
+  });
+}
 
 function withDom(run) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost:3001/decouvrir?vue=series" });
@@ -25,19 +38,98 @@ function withDom(run) {
 
 test("les cartes présentent les compteurs sans genre en grille et en liste", () => {
   withDom(() => {
-    const root = createRootRoute();
-    const router = createRouter({
-      routeTree: root.addChildren([createRoute({ path: "/series/$seriesId", getParentRoute: () => root })]),
-      history: createMemoryHistory({ initialEntries: ["/decouvrir?vue=series"] }),
-    });
-    const card = (layout) => createElement(RouterContextProvider, { router }, createElement(DiscoverSeriesCard, { layout, series }));
+    const router = catalogRouter();
+    const details = { ...series, creator, description: "Mission sur Mars", lastPublishedAt: publishedAt };
+    const card = (layout) => createElement(RouterContextProvider, { router }, createElement(DiscoverSeriesCard, { layout, series: details }));
     const { container, rerender } = render(card("grid"));
     const ui = within(container);
     for (const layout of ["grid", "list"]) {
       rerender(card(layout));
       expect(ui.getByRole("link", { name: /Mars.*0 vue, 1 mention J’aime, 2 chapitres/ }).getAttribute("href")).toBe("/series/mars");
       expect(ui.queryByText(series.genre)).toBeNull();
+      expect(Boolean(ui.queryByText(details.description))).toBe(layout === "list");
     }
+    expect(ui.getByText("2 chapitres")).toBeTruthy();
+    expect(ui.getByTitle("0 vue")).toBeTruthy();
+    expect(ui.getByTitle("1 mention J’aime")).toBeTruthy();
+    expect(ui.queryByText("J’aime")).toBeNull();
+    expect(ui.queryByTitle(/commentaire/)).toBeNull();
+    expect(ui.getByRole("link", { name: creator.name }).getAttribute("href")).toBe("/createurs/alice");
+    expect(ui.getByRole("time").dateTime).toBe(new Date(publishedAt).toISOString());
+  });
+});
+
+test("la grille et la liste abrègent les mêmes totaux sans arrondir le nom accessible du lien", () => {
+  withDom(() => {
+    const router = catalogRouter();
+    const details = { ...series, viewCount: 1_234_567, likeCount: 950_000, chapterCount: 1_298 };
+    const card = (layout) => createElement(RouterContextProvider, { router }, createElement(DiscoverSeriesCard, { layout, series: details }));
+    const { container, rerender } = render(card("grid"));
+    const ui = within(container);
+    for (const layout of ["grid", "list"]) {
+      rerender(card(layout));
+      expect(ui.getByText("1,2 M")).toBeTruthy();
+      expect(ui.getByText("950 k")).toBeTruthy();
+      expect(ui.getByText("1,3 k chapitres")).toBeTruthy();
+      expect(ui.getByRole("link", { name: /1\s234\s567 vues, 950\s000 mentions J’aime, 1\s298 chapitres/ })).toBeTruthy();
+    }
+  });
+});
+
+test("le profil affiche le genre et les vues de la série sans répéter le lien du créateur", () => {
+  withDom(() => {
+    const router = catalogRouter();
+    const details = { ...series, creator, viewCount: 19, lastPublishedAt: publishedAt, description: "Mission sur Mars" };
+    const card = (layout) => createElement(RouterContextProvider, { router }, createElement(SeriesCard, {
+      layout, series: details, variant: "creator",
+    }));
+    const { container, rerender } = render(card("grid"));
+    const ui = within(container);
+    for (const layout of ["grid", "list"]) {
+      rerender(card(layout));
+      expect(ui.getByRole("link").getAttribute("href")).toBe("/series/mars");
+      expect(ui.getByText(series.genre)).toBeTruthy();
+      expect(ui.getByTitle("19 vues")).toBeTruthy();
+      expect(ui.queryByText(creator.name)).toBeNull();
+    }
+    expect(ui.getByRole("link", { name: /Voir la série Mars · 19 vues, 1 mention J’aime, 2 chapitres/ })).toBeTruthy();
+    expect(ui.getByTitle("1 mention J’aime")).toBeTruthy();
+    expect(ui.queryByText("vues")).toBeNull();
+    expect(ui.queryByText("J’aime")).toBeNull();
+    expect(ui.getByText(details.description)).toBeTruthy();
+    expect(ui.getByRole("time").dateTime).toBe(new Date(publishedAt).toISOString());
+  });
+});
+
+test("la liste distingue les liens du chapitre, de sa série et de son créateur", () => {
+  withDom(() => {
+    const router = catalogRouter();
+    const chapter = {
+      _id: "voyage", title: "Le voyage", description: "Départ imminent", creator, publishedAt,
+      cover: null, pageCount: 4, viewCount: 7, likeCount: 2, commentCount: 1,
+    };
+    const card = (parent, layout = "list") => createElement(RouterContextProvider, { router }, createElement(RecentChapterCard, {
+      layout, variant: "discover", chapter: { ...chapter, series: parent },
+    }));
+    const { container, rerender } = render(card({ _id: series._id, title: series.title, chapter: 2 }));
+    const ui = within(container);
+    const href = (name) => ui.getByRole("link", { name }).getAttribute("href");
+    expect(href("Voir la série Mars")).toBe("/series/mars");
+    expect(href("Chapitre 2 · Mars")).toBe("/publications/voyage");
+    expect(href("Lire le chapitre 2 · Mars")).toBe("/publications/voyage");
+    expect(href(creator.name)).toBe("/createurs/alice");
+    expect(ui.getByRole("time").dateTime).toBe(new Date(publishedAt).toISOString());
+    expect(ui.getByText("4 pages")).toBeTruthy();
+    expect(ui.getByTitle("7 vues")).toBeTruthy();
+    expect(ui.getByTitle("1 commentaire")).toBeTruthy();
+    expect(ui.getByText(chapter.title)).toBeTruthy();
+    expect(ui.getByText(chapter.description)).toBeTruthy();
+
+    rerender(card(null));
+    expect(href("Lire Le voyage")).toBe("/publications/voyage");
+    expect(ui.queryByRole("link", { name: /Voir la série/ })).toBeNull();
+    rerender(card(null, "grid"));
+    expect(ui.getByTitle("7 vues")).toBeTruthy();
   });
 });
 
@@ -99,5 +191,35 @@ test("un changement de tri ne charge que la première page et conserve les nouve
     rerender("recentes");
     expect([...active]).toEqual(["recentes/12/début"]);
     expect(result.current.results).toEqual(page);
+  });
+});
+
+test("les tags de l’URL filtrent les pages du catalogue en conservant le tri et les séries à la une", () => {
+  withDom(() => {
+    const tags = parseSeriesTags("Humour,Inconnu,Humour,Enquête,Action,Romance");
+    expect(tags).toEqual(["Humour", "Enquête", "Action"]);
+    expect(parseSeriesTags({ tag: "Action" })).toEqual([]);
+    const requests = [];
+    const client = {
+      watchQuery(query, args) {
+        requests.push(args);
+        const page = args.tags ? [] : [series];
+        const data = { page, continueCursor: "suite", isDone: !!args.paginationOpts.cursor };
+        return { localQueryResult: () => data, onUpdate: () => () => {} };
+      },
+    };
+    const { result, rerender } = renderHook((filters) => useSeriesCatalog(true, "vues", filters), {
+      initialProps: [],
+      wrapper: ({ children }) => createElement(ConvexProvider, { client }, children),
+    });
+    act(() => result.current.loadMore());
+    rerender(tags);
+    expect(requests.at(-1)).toEqual({ sort: "vues", tags, paginationOpts: { cursor: null, numItems: 12 } });
+    expect(result.current.featured).toEqual([series]);
+    act(() => result.current.loadMore());
+    expect(requests.at(-1)).toEqual({ sort: "vues", tags, paginationOpts: { cursor: "suite", numItems: 12 } });
+    expect(result.current.results).toEqual([]);
+    rerender([]);
+    expect(result.current.results).toEqual([series]);
   });
 });

@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { seriesTags } from "../series-tags";
 import { agentTables } from "./agent/tables";
 import { billingTables } from "./billing/tables";
 import { readingTables } from "./comics/reading";
@@ -50,6 +51,7 @@ export default defineSchema({
     counted: v.optional(v.literal(true)),
     slug: v.optional(v.string()),
     genre: v.optional(v.string()),
+    tags: v.optional(v.array(v.union(...seriesTags.map((tag) => v.literal(tag))))),
     title: v.string(),
     searchText: v.optional(v.string()),
     isSearchable: v.optional(v.boolean()),
@@ -71,6 +73,7 @@ export default defineSchema({
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
   seriesCatalog: defineTable({
     seriesId: v.id("series"),
+    tagKey: v.optional(v.string()),
     lastPublishedAt: v.number(),
     seriesCreatedAt: v.number(),
     viewCount: v.number(),
@@ -80,10 +83,11 @@ export default defineSchema({
     titleTieBreak: v.array(v.number()),
   })
     .index("by_series", ["seriesId"])
-    .index("by_views", ["viewCount", "lastPublishedAt", "seriesCreatedAt"])
-    .index("by_follows", ["likeCount", "lastPublishedAt", "seriesCreatedAt"])
-    .index("by_chapters", ["chapterCount", "lastPublishedAt", "seriesCreatedAt"])
-    .index("by_title", ["titleKey", "titleTieBreak"]),
+    .index("by_tags_and_publication", ["tagKey", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_tags_and_views", ["tagKey", "viewCount", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_tags_and_follows", ["tagKey", "likeCount", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_tags_and_chapters", ["tagKey", "chapterCount", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_tags_and_title", ["tagKey", "titleKey", "titleTieBreak"]),
   publications: defineTable({
     creatorId: v.id("creators"),
     slug: v.optional(v.string()),

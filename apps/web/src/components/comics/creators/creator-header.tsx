@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { BookOpen, Eye, Layers3, PenTool, TrendingUp, Trophy, UsersRound } from "lucide-react";
-import { comicNumber, formatComicDate } from "@/lib/comic/format";
+import { CompactCount } from "@/components/compact-count";
+import { formatComicDate } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import type { SeriesCardData } from "../comic-cards";
 import { comicHeadline, comicWidth } from "../comic-layout";
@@ -77,7 +78,7 @@ function CreatorStats({ creator }: { creator: Creator }) {
           <dt className="text-xs text-muted-foreground sm:text-sm">{label}</dt>
           <dd className="comic-type flex max-w-full items-center gap-2 text-2xl wrap-anywhere tabular-nums sm:text-3xl">
             <Icon className="size-4 shrink-0 text-brand sm:size-5" aria-hidden="true" />
-            {comicNumber.format(count)}
+            <CompactCount count={count} />
           </dd>
         </div>
       ))}

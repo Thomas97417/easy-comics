@@ -1,14 +1,16 @@
+import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { useState } from "react";
 import { useRouteList } from "@/hooks/use-route-list";
 import { featuredSeries, recentSeries } from "@/lib/comic/route-lists";
-import type { SeriesSort } from "@/lib/comic/series-sort";
+import { seriesListArgs, type SeriesSort } from "@/lib/comic/series-sort";
 
-export function useSeriesCatalog(enabled: boolean, sort: SeriesSort) {
-  const recent = sort === "recentes";
-  const catalog = useRouteList(recentSeries, enabled ? (recent ? {} : { sort }) : "skip");
-  // Le tri par défaut fournit déjà les trois nouveautés du carrousel.
-  const latest = useRouteList(featuredSeries, enabled && !recent ? {} : "skip");
-  const source = recent ? catalog : latest;
+export function useSeriesCatalog(enabled: boolean, sort: SeriesSort, tags: SeriesTag[] = []) {
+  const args = seriesListArgs(sort, tags);
+  const catalog = useRouteList(recentSeries, enabled ? args : "skip");
+  // Seul le catalogue sans filtre ni tri fournit déjà les trois nouveautés du carrousel.
+  const separateFeatured = !!(args.sort || args.tags);
+  const latest = useRouteList(featuredSeries, enabled && separateFeatured ? {} : "skip");
+  const source = separateFeatured ? latest : catalog;
   const loading = source.status === "LoadingFirstPage";
   const featured = source.results.slice(0, featuredSeries.numItems);
   // Garder le carrousel monté quand ses trois séries passent d’une requête à l’autre.

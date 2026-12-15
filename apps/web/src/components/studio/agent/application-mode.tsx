@@ -30,8 +30,8 @@ export function ApplicationMode({ direct, disabled, onChange }: Props) {
             : "text-muted-foreground",
         )}
       >
-        <Icon aria-hidden="true" className="size-3.5" />
-        {label}
+        <Icon aria-hidden="true" className="size-3.5 @min-[268px]:@max-[296px]:hidden" />
+        <span className="@max-[268px]:sr-only">{label}</span>
         <ChevronDown aria-hidden="true" className="size-3 opacity-75" />
       </DropdownMenuTrigger>
       <StudioMenu side="top" align="end" className="w-68 max-w-[calc(100vw-2rem)]">

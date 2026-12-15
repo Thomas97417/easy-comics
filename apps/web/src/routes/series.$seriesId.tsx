@@ -4,12 +4,10 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { ArrowLeft } from "lucide-react";
 import { comicGrid, PublicationCard } from "@/components/comics/comic-cards";
-import { ComicLoading, ComicLoadMore, ComicMissing, comicHeadline, comicWidth } from "@/components/comics/comic-layout";
-import { FollowCreator, SeriesLike } from "@/components/comics/community-actions";
-import { SeriesReadLink } from "@/components/comics/reader/series-read-link";
+import { ComicLoading, ComicLoadMore, ComicMissing, comicWidth } from "@/components/comics/comic-layout";
+import { SeriesHeader } from "@/components/comics/series/series-header";
 import { useRouteList } from "@/hooks/use-route-list";
 import { prefetchLifetime, seriesChapters } from "@/lib/comic/route-lists";
-import { comicChapters, formatComicViews } from "@/lib/comic/format";
 import { seriesMetadata } from "@/lib/seo/catalog";
 import { publicHead } from "@/lib/seo/head";
 import { cn } from "@/lib/utils";
@@ -43,32 +41,9 @@ function SeriesPage() {
   const { results: chapters, status, loadMore } = useRouteList(seriesChapters, series ? { seriesId: series._id } : "skip");
   if (!series) return <ComicMissing title="Série introuvable" />;
 
-  const { creator, genre } = series;
   return (
     <main>
-      <header className="print-panel border-b bg-muted/50">
-        <div className={cn(comicWidth, "flex flex-col items-center gap-6 py-8 sm:flex-row sm:gap-9 sm:py-12 lg:gap-14")}>
-          {series.cover && (
-            <img src={series.cover} alt={`Couverture de la série « ${series.title} »`} fetchPriority="high" className="aspect-[3/4] w-36 shrink-0 rounded-md object-cover object-top shadow-lg sm:w-48 lg:w-60" />
-          )}
-          <div className="w-full min-w-0 space-y-4">
-            <h1 className={cn(comicHeadline, "text-[clamp(2.5rem,6vw,5rem)] wrap-anywhere")}>{series.title}</h1>
-            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm wrap-anywhere text-muted-foreground">
-              {creator && <>Par <Link to="/createurs/$creatorId" params={{ creatorId: creator._id }} className="font-bold text-foreground hover:underline">{creator.name}</Link> <span aria-hidden="true">·</span></>}
-              {genre && <>{genre} <span aria-hidden="true">·</span></>}
-              <span>{comicChapters(series.chapterCount)}</span>
-              <span aria-hidden="true">·</span>
-              <span>{formatComicViews(series.viewCount)}</span>
-            </p>
-            {series.description && <p className="max-w-2xl text-sm leading-6 wrap-break-word whitespace-pre-wrap sm:text-base">{series.description}</p>}
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <SeriesReadLink series={series} chapters={chapters} hasMore={status !== "Exhausted"} />
-              <SeriesLike seriesId={series._id} liked={!!series.viewer?.liked} count={series.likeCount} className="h-[calc(2.75rem_+_3px)]" />
-              {creator && <FollowCreator creatorId={creator._id} viewer={series.viewer} />}
-            </div>
-          </div>
-        </div>
-      </header>
+      <SeriesHeader series={series} chapters={chapters} hasMore={status !== "Exhausted"} />
       <section aria-labelledby="series-chapters" className={cn(comicWidth, "space-y-6 py-8 sm:py-12")}>
         <div className="flex items-center justify-between gap-2">
           <h2 id="series-chapters" className="comic-type section-title text-2xl sm:text-4xl">Chapitres</h2>

@@ -8,6 +8,7 @@ import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
 import { syncSeriesCatalog } from "./comics/seriesCatalog";
 import { requireComicUser } from "./comics/shared";
+import { getViewCounter } from "./comics/views";
 import { setChapterPublished } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
 
@@ -23,6 +24,25 @@ function projectSummary(project: Doc<"comicProjects">) {
     publicationId: project.publicationId,
     publicationIsPrivate: project.publicationIsPrivate,
     ownerId: project.ownerId,
+  };
+}
+
+async function projectPublication(ctx: QueryCtx, project: Doc<"comicProjects">) {
+  if (!project.publicationId) return null;
+  const chapter = await ctx.db.get(project.publicationId);
+  if (!chapter) return null;
+  const [series, views] = await Promise.all([
+    chapter.seriesId ? ctx.db.get(chapter.seriesId) : null,
+    getViewCounter(ctx, chapter._id),
+  ]);
+  return {
+    seriesTitle: series?.title,
+    chapter: chapter.chapter,
+    genre: chapter.genre ?? (series?.tags ? series.tags[0] : series?.genre),
+    description: chapter.description,
+    viewCount: views?.count ?? 0,
+    likeCount: chapter.likeCount,
+    commentCount: chapter.commentCount,
   };
 }
 
@@ -56,7 +76,12 @@ export const listMine = query({
       });
     }
     const result = await projects.paginate(paginationOpts);
-    return { ...result, page: result.page.map(projectSummary) };
+    const page = await Promise.all(result.page.map(async (project) => ({
+      ...projectSummary(project),
+      createdAt: project._creationTime,
+      publication: await projectPublication(ctx, project),
+    })));
+    return { ...result, page };
   },
 });
 

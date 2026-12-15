@@ -1,4 +1,5 @@
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
+import { maxSeriesTags, tagsForSeries, type SeriesTag } from "../../series-tags";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { normalizeSearchText } from "./creatorProfile";
@@ -10,14 +11,29 @@ export const seriesSort = v.union(
   v.literal("suivies"), v.literal("chapitres"), v.literal("titre"),
 );
 
-export function rankedSeries(ctx: QueryCtx, sort: "vues" | "suivies" | "chapitres" | "titre") {
+export function rankedSeries(ctx: QueryCtx, sort: Infer<typeof seriesSort>, tags: SeriesTag[]) {
   const catalog = ctx.db.query("seriesCatalog");
+  const tagKey = [...tags].sort().join(",") || undefined;
   switch (sort) {
-    case "vues": return catalog.withIndex("by_views").order("desc");
-    case "suivies": return catalog.withIndex("by_follows").order("desc");
-    case "chapitres": return catalog.withIndex("by_chapters").order("desc");
-    case "titre": return catalog.withIndex("by_title").order("asc");
+    case "recentes":
+    case "anciennes":
+      return catalog.withIndex("by_tags_and_publication", (q) => q.eq("tagKey", tagKey))
+        .order(sort === "recentes" ? "desc" : "asc");
+    case "vues": return catalog.withIndex("by_tags_and_views", (q) => q.eq("tagKey", tagKey)).order("desc");
+    case "suivies": return catalog.withIndex("by_tags_and_follows", (q) => q.eq("tagKey", tagKey)).order("desc");
+    case "chapitres": return catalog.withIndex("by_tags_and_chapters", (q) => q.eq("tagKey", tagKey)).order("desc");
+    case "titre": return catalog.withIndex("by_tags_and_title", (q) => q.eq("tagKey", tagKey)).order("asc");
   }
+}
+
+// Une entrée sans filtre et une par combinaison de tags (8 au maximum).
+// Chaque tri peut ainsi paginer les résultats exacts, même pour des tags rares.
+function catalogKeys(tags: SeriesTag[]) {
+  const keys: (string | undefined)[] = [undefined];
+  for (const tag of tags.slice(0, maxSeriesTags).sort()) {
+    keys.push(...keys.map((key) => key ? `${key},${tag}` : tag));
+  }
+  return keys;
 }
 
 function titleKey(title: string) {
@@ -28,16 +44,16 @@ function titleKey(title: string) {
   });
 }
 
-function catalogEntry(ctx: QueryCtx, seriesId: Id<"series">) {
-  return ctx.db.query("seriesCatalog").withIndex("by_series", (q) => q.eq("seriesId", seriesId)).unique();
+function catalogEntries(ctx: QueryCtx, seriesId: Id<"series">) {
+  return ctx.db.query("seriesCatalog").withIndex("by_series", (q) => q.eq("seriesId", seriesId)).collect();
 }
 
 // Seules les séries publiques ont une entrée. Les compteurs et les clés de tri
 // sont actualisés dans la transaction qui modifie la série ou son audience.
 export async function syncSeriesCatalog(ctx: MutationCtx, seriesId: Id<"series">) {
-  const [series, entry] = await Promise.all([ctx.db.get(seriesId), catalogEntry(ctx, seriesId)]);
+  const [series, entries] = await Promise.all([ctx.db.get(seriesId), catalogEntries(ctx, seriesId)]);
   if (!series || series.lastPublishedAt === undefined || publicChapterCount(series) < 1) {
-    if (entry) await ctx.db.delete(entry._id);
+    await Promise.all(entries.map((entry) => ctx.db.delete(entry._id)));
     return;
   }
   const views = await getViewCounter(ctx, seriesId);
@@ -52,14 +68,17 @@ export async function syncSeriesCatalog(ctx: MutationCtx, seriesId: Id<"series">
     // Pour les titres équivalents, la dernière publication reste prioritaire.
     titleTieBreak: [-series.lastPublishedAt, -series._creationTime],
   };
-  if (entry) await ctx.db.replace(entry._id, values);
-  else await ctx.db.insert("seriesCatalog", values);
+  const keys = new Set(catalogKeys(tagsForSeries(series)));
+  await Promise.all(entries.map((entry) => keys.delete(entry.tagKey)
+    ? ctx.db.replace(entry._id, { ...values, tagKey: entry.tagKey })
+    : ctx.db.delete(entry._id)));
+  await Promise.all([...keys].map((tagKey) => ctx.db.insert("seriesCatalog", { ...values, tagKey })));
 }
 
 export async function updateCatalogCount(
   ctx: MutationCtx, seriesId: Id<"series">, counter: { viewCount: number } | { likeCount: number },
 ) {
-  const entry = await catalogEntry(ctx, seriesId);
-  if (entry) await ctx.db.patch(entry._id, counter);
+  const entries = await catalogEntries(ctx, seriesId);
+  if (entries.length) await Promise.all(entries.map((entry) => ctx.db.patch(entry._id, counter)));
   else await syncSeriesCatalog(ctx, seriesId);
 }

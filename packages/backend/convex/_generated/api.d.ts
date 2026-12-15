@@ -10,6 +10,7 @@
 
 import type * as agent_access from "../agent/access.js";
 import type * as agent_credentials from "../agent/credentials.js";
+import type * as agent_dictation from "../agent/dictation.js";
 import type * as agent_direct from "../agent/direct.js";
 import type * as agent_files from "../agent/files.js";
 import type * as agent_generation from "../agent/generation.js";
@@ -82,6 +83,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   "agent/access": typeof agent_access;
   "agent/credentials": typeof agent_credentials;
+  "agent/dictation": typeof agent_dictation;
   "agent/direct": typeof agent_direct;
   "agent/files": typeof agent_files;
   "agent/generation": typeof agent_generation;

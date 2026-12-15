@@ -1,8 +1,9 @@
 import { useContext, useId, useMemo, useRef, useState } from "react";
-import { useMutation } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { contextSchema } from "@my-better-t-app/backend/agent/commands";
+import { resolveDictation } from "@my-better-t-app/backend/agent/dictation";
 import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "@/components/ui/toast";
@@ -42,10 +43,12 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const active = thread.turns.find((t) => t._id === thread.active);
   const draft = useStoryboardDraft(active, busy);
   const proposal = useProposal(props, active);
+  const transcribe = useAction(api.agent.dictation.transcribe);
   const send = useMutation(api.agent.turns.send);
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").slice(0, 4);
-  const connected = Object.values(connections).some(Boolean);
   const chatProvider = providerForModel(thread.settings.chatModel);
+  const connected = Object.values(connections).some(Boolean);
+  const { provider, disconnected } = resolveDictation(thread.settings, connections);
   const change = useAgentSettings(draftKey, conversationKey, thread.settings);
   const chatConnected = connections[chatProvider];
   const subscription = useContext(BillingContext)?.subscription;
@@ -176,39 +179,40 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
           close={closeReferences}
         />
       )}
-      {(connected || proposal.working || !!draft.id || !!draft.notes.length) && (
-        <Composer
-          editor={editor}
-          draft={draft.id || draft.notes.length ? draft : undefined}
-          story={story}
-          memory={thread.memory}
-          empty={thread.turns.length === 0}
-          referencesOpen={showReferences}
-          busy={busy}
-          active={!!thread.active}
-          chatProvider={chatProvider}
-          role={thread.settings.role ?? "general"}
-          chooseRole={(role) => change({ role })}
-          needsConnection={!chatConnected || !!exhausted}
-          reuseAttachments={!!draft.revisionOf && !!active?.attachments.length}
-          submit={submit}
-          stop={proposal.working ? () => run(proposal.dismiss) : undefined}
-          options={
-            <Options
-              change={change}
-              settings={thread.settings}
-              connections={connections}
-              openConnections={openConnections}
-              toggleReferences={() => setReferencesOpen((open) => !open)}
-              referencesId={referencesId}
-              referencesOpen={showReferences}
-              referencesTrigger={referencesTrigger}
-              count={thread.cards.length}
-              disabled={proposal.working || busy}
-            />
-          }
-        />
-      )}
+      <Composer
+        editor={editor}
+        connected={connected}
+        dictation={{ provider, disconnected, transcribe, visible }}
+        draft={draft.id || draft.notes.length ? draft : undefined}
+        story={story}
+        memory={thread.memory}
+        empty={thread.turns.length === 0}
+        referencesOpen={showReferences}
+        busy={busy}
+        active={!!thread.active}
+        chatProvider={chatProvider}
+        role={thread.settings.role ?? "general"}
+        chooseRole={(role) => change({ role })}
+        needsConnection={!chatConnected}
+        exhausted={exhausted}
+        reuseAttachments={!!draft.revisionOf && !!active?.attachments.length}
+        submit={submit}
+        stop={proposal.working ? () => run(proposal.dismiss) : undefined}
+        options={connected && (
+          <Options
+            change={change}
+            settings={thread.settings}
+            connections={connections}
+            openConnections={openConnections}
+            toggleReferences={() => setReferencesOpen((open) => !open)}
+            referencesId={referencesId}
+            referencesOpen={showReferences}
+            referencesTrigger={referencesTrigger}
+            count={thread.cards.length}
+            disabled={proposal.working || busy}
+          />
+        )}
+      />
     </TooltipProvider>
   );
 }

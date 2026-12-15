@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, BookOpen, Eye } from "lucide-react";
+import { CompactCount } from "@/components/compact-count";
 import { comicPages, formatComicDate, formatComicViews } from "@/lib/comic/format";
 import type { Publication } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
@@ -46,8 +47,8 @@ export function PublicationDetails({ publication }: { publication: Publication }
             <span className="wrap-anywhere">Par <Link to="/createurs/$creatorId" params={{ creatorId: creator._id }} className="font-bold text-foreground hover:underline">{creator.name}</Link></span>
             {genre && <span>{genre}</span>}
             <time dateTime={new Date(publishedAt).toISOString()}>{formatComicDate(publishedAt)}</time>
-            <span>{comicPages(publication.pageCount)}</span>
-            <span className="inline-flex items-center gap-1"><Eye className="size-4" aria-hidden="true" />{formatComicViews(publication.viewCount)}</span>
+            <span><CompactCount count={publication.pageCount} format={comicPages} /></span>
+            <span className="inline-flex items-center gap-1"><Eye className="size-4" aria-hidden="true" /><CompactCount count={publication.viewCount} format={formatComicViews} /></span>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
