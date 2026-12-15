@@ -1,10 +1,13 @@
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
+import { completionAfterRead, legacyFullPage, showsLastPage } from "../reading-position";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { readingMode, readingProgress, readingTarget } from "./comics/reading";
-import { requireComicUser } from "./comics/shared";
+import { publicationCover, requireComicUser, seriesCover } from "./comics/shared";
+import { nextPublicChapter } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
 
 function preference(ctx: QueryCtx, userId: string) {
@@ -15,6 +18,14 @@ function bookmark(ctx: QueryCtx, userId: string, targetId: Id<"series"> | Id<"pu
   return ctx.db.query("comicReadingProgress")
     .withIndex("by_user_and_target", (q) => q.eq("userId", userId).eq("targetId", targetId))
     .unique();
+}
+
+async function completion(ctx: QueryCtx, saved: Doc<"comicReadingProgress">, chapter: Doc<"publications"> | null) {
+  if (saved.completedThrough !== undefined) return saved.completedThrough ?? undefined;
+  if (!chapter?.seriesId || !chapter.chapter || chapter.isPrivate ||
+    !legacyFullPage(saved.progress) || !showsLastPage(saved.progress, chapter.pages.length)) return;
+  const next = await nextPublicChapter(ctx, chapter.seriesId, chapter.chapter);
+  if (!next || next._creationTime > (saved.updatedAt ?? saved._creationTime)) return chapter.chapter;
 }
 
 export const get = query({
@@ -31,7 +42,79 @@ export const get = query({
       userId: user._id,
       mode: settings?.mode ?? null,
       progress: available && saved ? saved.progress : null,
+      completedThrough: saved ? await completion(ctx, saved, chapter) : undefined,
     };
+  },
+});
+
+async function chapterCard(ctx: QueryCtx, chapter: Doc<"publications"> | null) {
+  if (!chapter?.seriesId || chapter.isPrivate || !chapter.pages.length) return null;
+  const series = await ctx.db.get(chapter.seriesId);
+  if (!series) return null;
+  return {
+    seriesId: series._id,
+    title: series.title,
+    cover: await seriesCover(ctx, series, "search") ?? await publicationCover(ctx, chapter, "search"),
+    publicationId: chapter._id,
+    chapterTitle: chapter.title,
+    publishedAt: chapter._creationTime,
+    chapter: chapter.chapter ?? 1,
+    // Les numéros des chapitres ne sont pas recalculés après un retrait.
+    chapterCount: series.privateChapterCount ? null : series.chapterCount,
+    pageCount: chapter.pages.length,
+  };
+}
+
+async function nextCard(ctx: QueryCtx, id: string, after: number) {
+  const seriesId = ctx.db.normalizeId("series", id);
+  if (!seriesId || !Number.isSafeInteger(after) || after < 1) return null;
+  return chapterCard(ctx, await nextPublicChapter(ctx, seriesId, after));
+}
+
+export const list = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    if (!user) return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db.query("comicReadingProgress")
+      .withIndex("by_user_and_update", (q) => q.eq("userId", user._id))
+      .order("desc")
+      .paginate(paginationOpts);
+    const cards = await Promise.all(result.page.map(async (saved) => {
+      const { targetId, progress } = saved;
+      const chapter = saved.completedThrough ? null : await ctx.db.get(progress.publicationId);
+      const completedThrough = await completion(ctx, saved, chapter);
+      const card = completedThrough ? await nextCard(ctx, targetId, completedThrough) : await chapterCard(ctx, chapter);
+      if (!card || card.seriesId !== targetId) return null;
+      return { ...card, completedThrough, index: completedThrough ? 0 : progress.index, pageOffset: completedThrough ? 0 : progress.y };
+    }));
+    return { ...result, page: cards.filter((card) => card !== null) };
+  },
+});
+
+// Les positions dans les planches des visiteurs restent dans leur navigateur.
+export const chapters = query({
+  args: {
+    publicationIds: v.array(v.string()),
+    includeNext: v.optional(v.boolean()),
+    after: v.optional(v.array(v.object({ seriesId: v.string(), chapter: v.number() }))),
+  },
+  handler: async (ctx, { publicationIds, includeNext, after = [] }) => {
+    if (publicationIds.length + after.length > 24) throw new ConvexError("Trop de chapitres demandés.");
+    const cards = await Promise.all([
+      ...publicationIds.map(async (value) => {
+        const id = ctx.db.normalizeId("publications", value);
+        const card = id ? await chapterCard(ctx, await ctx.db.get(id)) : null;
+        if (!card) return null;
+        const next = includeNext ? await nextCard(ctx, card.seriesId, card.chapter) : undefined;
+        return { ...card, next };
+      }),
+      ...after.map(async ({ seriesId, chapter }) => {
+        const card = await nextCard(ctx, seriesId, chapter);
+        return card && { ...card, next: undefined };
+      }),
+    ]);
+    return cards.filter((card) => card !== null);
   },
 });
 
@@ -54,8 +137,8 @@ export const setMode = mutation({
 });
 
 export const save = mutation({
-  args: { expectedUserId: v.string(), progress: readingProgress },
-  handler: async (ctx, { expectedUserId, progress }) => {
+  args: { expectedUserId: v.string(), progress: readingProgress, reachedEnd: v.optional(v.boolean()) },
+  handler: async (ctx, { expectedUserId, progress, reachedEnd }) => {
     const userId = await readerId(ctx, expectedUserId);
     const { publicationId, index, zoom, x, y } = progress;
     const chapter = await ctx.db.get(publicationId);
@@ -68,8 +151,12 @@ export const save = mutation({
 
     const targetId = chapter.seriesId ?? publicationId;
     const existing = await bookmark(ctx, userId, targetId);
-    if (existing) await ctx.db.patch(existing._id, { progress });
-    else await ctx.db.insert("comicReadingProgress", { userId, targetId, progress });
+    const finished = !!(reachedEnd && chapter.seriesId && chapter.chapter &&
+      showsLastPage(progress, chapter.pages.length) && !await nextPublicChapter(ctx, chapter.seriesId, chapter.chapter));
+    const completedThrough = completionAfterRead(existing?.completedThrough, chapter.chapter, finished);
+    const data = { progress, completedThrough, updatedAt: Date.now() };
+    if (existing) await ctx.db.patch(existing._id, data);
+    else await ctx.db.insert("comicReadingProgress", { userId, targetId, ...data });
   },
 });
 

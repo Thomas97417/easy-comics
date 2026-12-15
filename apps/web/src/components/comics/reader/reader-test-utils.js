@@ -45,10 +45,10 @@ export function renderWithRouter(children, client = {}) {
     createElement(ConvexProviderWithAuth, { client, useAuth }, children))));
 }
 
-export function renderReader(pages, seriesId = "album", publicationId = "test", client) {
+export function renderReader(pages, seriesId = "album", publicationId = "test", client, { chapter = 1, nextChapter = null } = {}) {
   const publication = {
-    _id: publicationId, title: "L’envol", series: { _id: seriesId, title: "Ciel", chapter: 1 },
-    pages, pageCount: pages.length, previousChapter: null, nextChapter: null, commentCount: 0,
+    _id: publicationId, title: "L’envol", series: { _id: seriesId, title: "Ciel", chapter },
+    pages, pageCount: pages.length, previousChapter: null, nextChapter, commentCount: 0,
   };
   const ui = renderWithRouter(createElement(ComicReader, { publication }), client);
   const viewport = () => ui.getByRole("region", { name: "Planches" });

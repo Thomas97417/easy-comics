@@ -21,5 +21,10 @@ export const readingTables = {
     userId: v.string(),
     targetId: readingTarget,
     progress: readingProgress,
-  }).index("by_user_and_target", ["userId", "targetId"]),
+    // null pour les lectures en cours, absent sur les anciens marque-pages.
+    completedThrough: v.optional(v.union(v.number(), v.null())),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_user_and_target", ["userId", "targetId"])
+    .index("by_user_and_update", ["userId", "updatedAt"]),
 };

@@ -29,7 +29,10 @@ function ReaderChapter({
   const trackView = useChapterView(_id);
   const { initial, mode, changeMode, persist } = useReaderStorage(publication, account, startAtEnd);
   const { viewport, onScroll, goTo, position, index, zoom, changeZoom } = useReaderPosition(mode, count, fullscreen, startAtEnd, initial);
-  useReadingProgress({ persist, viewport, openedChapter, initial, publicationId: _id, index, mode, zoom, fullscreen });
+  useReadingProgress({
+    persist, viewport, openedChapter, initial, publicationId: _id, index, mode, zoom, fullscreen,
+    lastPage: publication.series && !nextChapter && position.last === count - 1 ? position.last : undefined,
+  });
   const previous = position.previous ?? previousChapter;
   const next = position.next ?? nextChapter;
 

@@ -4,22 +4,13 @@ import { useQuery } from "convex/react";
 import { Bookmark, BookOpen } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { buttonVariants } from "@/components/ui/button";
-import { parseProgress, readReaderValue, seriesProgressKey } from "@/lib/comic/reading-progress";
+import { parseProgress, readReaderValue, seriesProgressKey, subscribeToProgress } from "@/lib/comic/reading-progress";
 import { cn } from "@/lib/utils";
 import type { PublicationCardData, SeriesCardData } from "../comic-cards";
 import { useReadingAccount } from "./use-reader-storage";
 
-function subscribe(refresh: () => void) {
-  window.addEventListener("storage", refresh);
-  window.addEventListener("pageshow", refresh);
-  return () => {
-    window.removeEventListener("storage", refresh);
-    window.removeEventListener("pageshow", refresh);
-  };
-}
-
 type Props = {
-  series: Pick<SeriesCardData, "_id" | "chapterCount">;
+  series: Pick<SeriesCardData, "_id" | "chapterCount"> & { latestChapter: number };
   chapters: PublicationCardData[];
   hasMore: boolean;
 };
@@ -27,29 +18,38 @@ type Props = {
 export function SeriesReadLink({ series, chapters, hasMore }: Props) {
   const account = useReadingAccount(series._id);
   const key = seriesProgressKey(series._id);
-  const raw = useSyncExternalStore(subscribe, () => account === null ? readReaderValue(key) : null, () => null);
-  const saved = account === null ? parseProgress(raw) : account?.progress;
+  const raw = useSyncExternalStore(subscribeToProgress, () => account === null ? readReaderValue(key) : null, () => null);
+  const local = parseProgress(raw);
+  const saved = account === null ? local : account?.progress;
+  const completedThrough = account === null ? local?.completedThrough ?? undefined : account?.completedThrough;
+  const hasNew = completedThrough !== undefined && completedThrough < series.latestChapter;
+  const next = useQuery(api.comicReading.chapters, hasNew ? {
+    publicationIds: [], after: [{ seriesId: series._id, chapter: completedThrough }],
+  } : "skip");
   const listed = chapters.find((chapter) => chapter._id === saved?.publicationId);
   // Une série longue peut avoir un marque-page au-delà des chapitres déjà chargés.
-  const missing = saved && !listed && hasMore ? saved.publicationId : undefined;
+  const missing = !hasNew && saved && !listed && hasMore ? saved.publicationId : undefined;
   const other = useQuery(api.comicPublications.get, missing ? { publicationId: missing } : "skip");
-  if (account === undefined || (missing && other === undefined)) return null;
+  if (account === undefined || (hasNew && !next) || (missing && other === undefined)) return null;
+  const fresh = next?.[0];
   const resume = listed ?? (other?.series?._id === series._id ? other : null);
-  const chapter = resume ?? chapters[0];
-  if (!chapter) return null;
+  const publicationId = fresh?.publicationId ?? resume?._id ?? chapters[0]?._id;
+  if (!publicationId) return null;
+  const number = fresh?.chapter ?? resume?.series?.chapter ?? 1;
+  const pages = fresh?.pageCount ?? resume?.pageCount ?? 1;
+  const page = fresh ? 1 : Math.min((saved?.index ?? 0) + 1, pages);
   return (
     <Link
-      to="/publications/$publicationId" params={{ publicationId: chapter._id }}
+      to="/publications/$publicationId" params={{ publicationId }}
       className={cn(buttonVariants({ variant: "brand" }), "mb-[3px] h-11 gap-2 rounded-md px-4 text-sm font-semibold")}
     >
-      {resume && saved ? (
+      {fresh || resume ? (
         <>
           <Bookmark aria-hidden="true" className="size-[18px]" />
           <span className="flex flex-col text-left leading-tight">
-            Reprendre la lecture
+            {fresh ? "Lire la suite" : completedThrough ? "Relire" : "Reprendre la lecture"}
             <span className="text-xs font-medium">
-              Chapitre {resume.series?.chapter ?? 1}
-              {resume.pageCount > 1 && ` · Page ${Math.min(saved.index + 1, resume.pageCount)} sur ${resume.pageCount}`}
+              Chapitre {number}{pages > 1 && ` · Page ${page} sur ${pages}`}
             </span>
           </span>
         </>

@@ -52,13 +52,13 @@ export function useReaderStorage(publication: Publication, account: ReadingAccou
     else if (expectedUserId) void setMode({ expectedUserId, mode }).catch(syncError);
   }
 
-  const persist = useCallback((progress: ReadingProgress) => {
+  const persist = useCallback((progress: ReadingProgress, reachedEnd?: boolean) => {
     if (expectedUserId) {
-      void save({ expectedUserId, progress: { ...progress, publicationId: _id } }).catch(syncError);
+      void save({ expectedUserId, reachedEnd, progress: { ...progress, publicationId: _id } }).catch(syncError);
     } else {
-      saveProgress(key, progress);
+      saveProgress(key, progress, series?.chapter, reachedEnd);
     }
-  }, [_id, expectedUserId, key, save]);
+  }, [_id, expectedUserId, key, save, series?.chapter]);
 
   return {
     mode: preference === "spread" && publication.pageCount < 2 ? "page" : preference,
