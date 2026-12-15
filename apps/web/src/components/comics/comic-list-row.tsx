@@ -67,19 +67,13 @@ function RowInfo({ item, creatorPage }: RowProps) {
   );
 }
 
-function RowActions({ item, creatorPage }: RowProps) {
+function RowActions({ item }: { item: Item }) {
   const series = "chapterCount" in item;
   const likes = formatComicLikes(item.likeCount);
   const views = formatComicViews(item.viewCount);
   return (
     <div className="@container/actions col-span-full flex flex-wrap items-center justify-between gap-2 border-t pt-3 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:flex-col lg:justify-center lg:gap-4 lg:self-stretch lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-      <PublicationStats
-        publication={item}
-        showLabels={creatorPage}
-        className={creatorPage
-          ? "items-center gap-x-4 sm:text-[13px] lg:justify-center"
-          : "gap-x-3 sm:gap-x-5 sm:text-sm lg:justify-center lg:gap-x-3 lg:text-[13px]"}
-      />
+      <PublicationStats publication={item} className="gap-x-3 sm:gap-x-5 sm:text-sm lg:justify-center lg:gap-x-3 lg:text-[13px]" />
       {series ? (
         <Link
           to="/series/$seriesId" params={{ seriesId: item._id }}
@@ -107,10 +101,10 @@ export function ComicListRow({ item, creatorPage }: RowProps) {
     <article title={comicStatsTitle(item)} className={cn(
       "group relative isolate grid min-w-0 grid-cols-[clamp(5rem,24vw,7.5rem)_minmax(0,1fr)] items-center gap-3 rounded-xl border bg-card p-3",
       "hover:border-primary/40 focus-within:border-ring motion-safe:transition-colors sm:gap-5 sm:p-4 lg:gap-6 lg:pr-6",
-      creatorPage ? "lg:grid-cols-[8rem_minmax(0,1fr)_15rem]" : "sm:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[clamp(13rem,20vw,17rem)_minmax(0,1fr)_15rem]",
+      "sm:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[clamp(13rem,20vw,17rem)_minmax(0,1fr)_15rem]",
     )}>
       {!series && <ChapterSeriesLink chapter={item} className={rowLink} />}
-      <PortraitCover cover={item.cover} series={series} wide={!creatorPage} className="rounded-lg" />
+      <PortraitCover cover={item.cover} series={series} wide className="rounded-lg" />
       <div className="contents min-w-0 sm:block">
         <RowInfo item={item} creatorPage={creatorPage} />
         {item.description?.trim() && (
@@ -119,7 +113,7 @@ export function ComicListRow({ item, creatorPage }: RowProps) {
           </p>
         )}
       </div>
-      <RowActions item={item} creatorPage={creatorPage} />
+      <RowActions item={item} />
     </article>
   );
 }

@@ -91,8 +91,10 @@ test("le profil affiche le genre et les vues de la série sans répéter le lien
       expect(ui.getByTitle("19 vues")).toBeTruthy();
       expect(ui.queryByText(creator.name)).toBeNull();
     }
-    expect(ui.getByRole("link", { name: /Voir la série Mars/ })).toBeTruthy();
-    expect(ui.getByText("J’aime")).toBeTruthy();
+    expect(ui.getByRole("link", { name: /Voir la série Mars · 19 vues, 1 mention J’aime, 2 chapitres/ })).toBeTruthy();
+    expect(ui.getByTitle("1 mention J’aime")).toBeTruthy();
+    expect(ui.queryByText("vues")).toBeNull();
+    expect(ui.queryByText("J’aime")).toBeNull();
     expect(ui.getByText(details.description)).toBeTruthy();
     expect(ui.getByRole("time").dateTime).toBe(new Date(publishedAt).toISOString());
   });
