@@ -97,7 +97,7 @@ export const listByCreator = query({
   args: { creatorId: v.id("creators"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { creatorId, paginationOpts }) => {
     const result = await publicCreatorSeries(ctx, creatorId).paginate(paginationOpts);
-    return { ...result, page: await Promise.all(result.page.map((entry) => seriesCard(ctx, entry))) };
+    return { ...result, page: await Promise.all(result.page.map((entry) => seriesCardWithViews(ctx, entry))) };
   },
 });
 

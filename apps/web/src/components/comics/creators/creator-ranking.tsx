@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowRight, ArrowUpRight, Eye, Trophy } from "lucide-react";
+import { CompactCount } from "@/components/compact-count";
 import { buttonVariants } from "@/components/ui/button";
 import { useRouteList } from "@/hooks/use-route-list";
 import { creatorRanking } from "@/lib/comic/route-lists";
@@ -89,7 +90,7 @@ function LeadingCreator({ creator, tied }: { creator: RankedCreator; tied: boole
           <Link to="/createurs/$creatorId" params={{ creatorId: creator._id }} className="hover:text-primary">{creator.name}</Link>
         </h3>
         <p className="mt-2 flex items-center gap-2 font-semibold tabular-nums">
-          <Eye aria-hidden="true" className="size-5 text-brand" /> {formatComicViews(creator.viewCount)}
+          <Eye aria-hidden="true" className="size-5 text-brand" /> <CompactCount count={creator.viewCount} format={formatComicViews} />
         </p>
         <p className="mt-3 line-clamp-2 text-sm leading-6 wrap-anywhere text-muted-foreground">
           {creator.bio || creator.series.map(({ title }) => title).join(" · ")}
@@ -123,7 +124,7 @@ function CreatorRow({ creator, rank }: { creator: RankedCreator; rank: number })
         ))}
       </div>
       <span className="flex items-center justify-end gap-1.5 text-xs font-semibold tabular-nums sm:min-w-28 sm:text-sm">
-        <Eye aria-hidden="true" className="size-4 text-brand" />{formatComicViews(creator.viewCount)}
+        <Eye aria-hidden="true" className="size-4 text-brand" /><CompactCount count={creator.viewCount} format={formatComicViews} />
       </span>
       <ArrowUpRight aria-hidden="true" className="hidden size-5 group-hover:text-primary sm:block" />
     </Link>

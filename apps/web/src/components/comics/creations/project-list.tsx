@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useRouteList } from "@/hooks/use-route-list";
 import { projects } from "@/lib/comic/route-lists";
-import { cn } from "@/lib/utils";
 import { ComicEmpty, ComicLoading, ComicLoadMore } from "../comic-layout";
 import type { CollectionLayout } from "../layout-toggle";
 import { creationButton, publishButton, SectionHeading } from "./creation-ui";
@@ -47,24 +46,22 @@ export function ProjectList({ counts }: { counts?: Record<ProjectVisibility, num
     projects, !isAuthenticated ? "skip" : visibility === "all" ? {} : { visibility },
   );
   const loading = status === "LoadingFirstPage";
-  const single = results.length === 1;
-  const gallery = !single && layout === "grid";
   return (
     <section aria-labelledby="own-projects" className="@container/projects min-w-0 space-y-5">
       <SectionHeading id="own-projects" title="Mes projets" count={counts?.[visibility]}>
         <ProjectControls
           visibility={visibility} onVisibilityChange={setVisibility}
-          layout={loading || results.length > 1 ? layout : undefined} onLayoutChange={setLayout}
+          layout={loading || results.length > 0 ? layout : undefined} onLayoutChange={setLayout}
         />
       </SectionHeading>
       {loading ? <ComicLoading label="Chargement de vos projets…" /> : !results.length ? (
         <EmptyProjects visibility={visibility} onReset={() => setVisibility("all")} />
       ) : (
-        <ul className={cn(
-          "grid gap-4",
-          gallery && "@min-[30rem]/projects:grid-cols-2 @min-[49rem]/projects:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] @min-[49rem]/projects:gap-5",
-        )}>
-          {results.map((project) => <ProjectCard key={project._id} project={project} layout={single ? "single" : layout} />)}
+        <ul className={layout === "grid"
+          ? "grid gap-x-3 gap-y-7 @min-[17.25rem]/projects:grid-cols-2 @min-[36rem]/projects:grid-cols-3 @min-[36rem]/projects:gap-x-5 @min-[36rem]/projects:gap-y-9"
+          : "grid gap-4"
+        }>
+          {results.map((project) => <ProjectCard key={project._id} project={project} layout={layout} />)}
         </ul>
       )}
       <ComicLoadMore status={status} onMore={loadMore} />

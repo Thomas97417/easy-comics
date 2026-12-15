@@ -2,11 +2,12 @@ import { Link } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
 import { ChevronRight, Layers3, Plus } from "lucide-react";
 import { useState } from "react";
+import { CompactCount } from "@/components/compact-count";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { useRouteList } from "@/hooks/use-route-list";
 import { ownSeries } from "@/lib/comic/route-lists";
-import { comicChapters } from "@/lib/comic/format";
+import { comicChapters, comicStatsTitle } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ComicEmpty, ComicLoading, ComicLoadMore } from "../comic-layout";
 import { publishButton, SectionHeading } from "./creation-ui";
@@ -42,12 +43,16 @@ export function MySeries({ count }: { count?: number }) {
                 <div className="min-w-0 flex-1">
                   <h3 title={series.title} className="text-base leading-tight font-bold tracking-tight wrap-anywhere">
                     {series.publishedChapterCount ? (
-                      <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="flex items-center gap-2 after:absolute after:inset-0">
+                      <Link
+                        to="/series/$seriesId" params={{ seriesId: series._id }}
+                        title={comicStatsTitle({ chapterCount: series.chapterCount })}
+                        className="flex items-center gap-2 after:absolute after:inset-0"
+                      >
                         <span className="line-clamp-2 min-w-0 flex-1">{series.title}</span><ChevronRight className="size-5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
                       </Link>
                     ) : <span className="line-clamp-2">{series.title}</span>}
                   </h3>
-                  <p className="mt-1 text-xs text-muted-foreground">{comicChapters(series.chapterCount)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground"><CompactCount count={series.chapterCount} format={comicChapters} /></p>
                 </div>
               </li>
             ))}

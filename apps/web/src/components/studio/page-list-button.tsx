@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CompactCount } from "@/components/compact-count";
 import type { ComicPage } from "@/lib/comic/model";
 import { flattenLayers } from "@/lib/comic/layer-stack";
 import { cn } from "@/lib/utils";
@@ -63,7 +64,7 @@ export function PageListButton({ page, current, change, onSelect }: {
           </span>
         ) : (
           <span className="mt-1 block text-[11px] text-muted-foreground">
-            {layerCount} {layerCount === 1 ? "calque" : "calques"}
+            <CompactCount count={layerCount} /> {layerCount === 1 ? "calque" : "calques"}
           </span>
         )}
       </span>
