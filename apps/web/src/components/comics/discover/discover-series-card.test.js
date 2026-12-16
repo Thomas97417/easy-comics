@@ -46,9 +46,9 @@ test("le carrousel regroupe les trois statistiques et affiche le format de la s�
     const { container, rerender } = render(feature({ ...series, creator, webtoon: true }));
     const ui = within(container);
     const stats = ui.getByRole("heading", { name: series.title }).nextElementSibling;
-    expect(within(stats).getByTitle("0 vue")).toBeTruthy();
-    expect(within(stats).getByTitle("1 mention J’aime")).toBeTruthy();
-    expect(within(stats).getByTitle("2 chapitres")).toBeTruthy();
+    expect(within(stats).getAllByTitle(/./).map((counter) => counter.title)).toEqual([
+      "2 chapitres", "0 vue", "1 mention J’aime",
+    ]);
     const details = within(stats.nextElementSibling);
     expect(details.getByRole("link", { name: creator.name })).toBeTruthy();
     expect(details.getByText("Webtoon")).toBeTruthy();
@@ -68,7 +68,9 @@ test("le carrousel conserve le numéro et la série du chapitre avec les vues, l
     const { container } = render(createElement(RouterContextProvider, { router: catalogRouter("") },
       createElement(DiscoverFeature, { items: [chapter], activeItem: chapter })));
     const ui = within(container);
-    expect(ui.getByRole("link", { name: "Chapitre 2 · Mars" }).getAttribute("href")).toBe("/publications/voyage");
+    const chapterLink = ui.getByRole("link", { name: "Chapitre 2 · Mars" });
+    expect(chapterLink.getAttribute("href")).toBe("/publications/voyage");
+    expect(chapterLink.querySelector("svg.lucide-book-open")).toBeTruthy();
     expect(ui.getByText("· Mars")).toBeTruthy();
     expect(ui.getByTitle(/1\s234 vues/)).toBeTruthy();
     expect(ui.getByTitle("2 mentions J’aime")).toBeTruthy();

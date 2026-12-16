@@ -25,7 +25,7 @@ export function ChapterSeriesLink({ chapter, className, children }: ChapterLinkP
   );
 }
 
-export function ChapterNumberLink({ chapter, className }: ChapterLinkProps) {
+export function ChapterNumberLink({ chapter, className, icon }: ChapterLinkProps & { icon?: ReactNode }) {
   const label = `Chapitre ${chapter.series?.chapter ?? 1}`;
   return (
     <Link
@@ -34,7 +34,7 @@ export function ChapterNumberLink({ chapter, className }: ChapterLinkProps) {
       aria-label={`${label} · ${chapter.series?.title ?? chapter.title}`}
       className={cn("rounded-sm underline underline-offset-3 hover:text-foreground", className)}
     >
-      {label}
+      {icon}{label}
     </Link>
   );
 }

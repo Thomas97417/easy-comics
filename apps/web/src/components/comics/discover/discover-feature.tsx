@@ -93,17 +93,21 @@ function DiscoverFeatureDetails({ item }: { item: FeaturedItem }) {
       )}
       <div className="mt-2 flex max-w-full flex-wrap items-center gap-x-5 gap-y-1.5 text-sm font-semibold">
         {!isSeries && (
-          <p className="flex min-w-0 items-baseline gap-1.5 text-muted-foreground">
-            <ChapterNumberLink chapter={item} className="shrink-0 text-primary" />
+          <p className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+            <ChapterNumberLink
+              chapter={item} icon={<BookOpen className="size-4" aria-hidden="true" />}
+              className="inline-flex shrink-0 items-center gap-1.5 text-primary"
+            />
             {chapterSeries && chapterSeries.title !== item.title && (
               <span className="truncate" title={chapterSeries.title}>· {chapterSeries.title}</span>
             )}
           </p>
         )}
         <div className="flex gap-4 whitespace-nowrap tabular-nums @max-[18rem]:gap-2 @max-[18rem]:text-xs [&_svg]:text-primary">
+          {isSeries && <ComicChapters count={item.chapterCount} />}
           <ComicViews count={item.viewCount} />
           <ComicLikes count={item.likeCount} />
-          {isSeries ? <ComicChapters count={item.chapterCount} /> : <ComicComments count={item.commentCount} />}
+          {!isSeries && <ComicComments count={item.commentCount} />}
         </div>
       </div>
       <p className="mt-3 flex max-w-full items-baseline gap-2 text-sm font-medium whitespace-nowrap text-muted-foreground">
