@@ -44,11 +44,12 @@ const summary = z.object({
 
 const savedTab = z.object({
   id: z.string(),
+  openingIndex: z.number().int().nonnegative().optional(),
   search: z.record(z.string(), z.unknown()).transform(validateStudioSearch),
   info: summary.optional(),
 });
 
-export type StoredTab = z.infer<typeof savedTab>;
+export type StoredTab = z.infer<typeof savedTab> & { openingIndex: number };
 
 export function studioSessionKey(ownerId?: string) {
   return `trame:studio:tabs:v1:${ownerId ? `user:${ownerId}` : "guest"}`;
@@ -66,7 +67,7 @@ export function readStudioSession(key: string) {
       const tab = savedTab.safeParse(entry).data;
       if (!tab || tab.id !== projectKey(tab.search) || seen.has(tab.id)) continue;
       seen.add(tab.id);
-      tabs.push(tab);
+      tabs.push({ ...tab, openingIndex: tab.openingIndex ?? tabs.length });
     }
     const active = tabs.find((tab) => tab.id === saved.active) ?? tabs[0];
     return { tabs, active };
@@ -79,8 +80,8 @@ export function readStudioSession(key: string) {
 export function serializeStudioSession(tabs: StoredTab[], active: string) {
   return JSON.stringify({
     active,
-    tabs: tabs.map(({ id, search, info }) => ({
-      id, search: validateStudioSearch(search), info: info && summary.safeParse(info).data,
+    tabs: tabs.map(({ id, openingIndex, search, info }) => ({
+      id, openingIndex, search: validateStudioSearch(search), info: info && summary.safeParse(info).data,
     })),
   });
 }

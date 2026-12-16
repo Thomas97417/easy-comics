@@ -18,6 +18,7 @@ function installDom() {
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    MutationObserver: window.MutationObserver,
     ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
     indexedDB: new IDBFactory(), IDBKeyRange,
   };

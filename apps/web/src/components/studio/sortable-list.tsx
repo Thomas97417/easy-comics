@@ -39,13 +39,14 @@ const mouseOptions = { activationConstraint: { distance: 5 } };
 // Let a swipe scroll the list before a long press starts dragging.
 const touchOptions = { activationConstraint: { delay: 180, tolerance: 6 } };
 
-export function useListSensors(keyboardCoordinates: KeyboardCoordinateGetter, scrollBehavior: ScrollBehavior = "smooth") {
-  const coordinateGetter = useEventCallback(keyboardCoordinates);
+export function useListSensors(keyboardCoordinates?: KeyboardCoordinateGetter, scrollBehavior: ScrollBehavior = "smooth") {
+  const coordinateGetter = useEventCallback(keyboardCoordinates ?? (() => {}));
   const keyboardOptions = useMemo(() => ({ coordinateGetter, scrollBehavior }), [coordinateGetter, scrollBehavior]);
+  const keyboard = useSensor(KeyboardSensor, keyboardOptions);
   return useSensors(
     useSensor(MouseSensor, mouseOptions),
     useSensor(TouchSensor, touchOptions),
-    useSensor(KeyboardSensor, keyboardOptions),
+    keyboardCoordinates ? keyboard : null,
   );
 }
 

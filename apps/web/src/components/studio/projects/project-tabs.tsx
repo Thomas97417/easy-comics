@@ -3,6 +3,7 @@ import { memo, useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { mainConversation } from "@/lib/comic/agent/notifications";
+import { moveById } from "@/lib/comic/order";
 import { projectKey, readStudioSession, serializeStudioSession, studioSessionKey } from "@/lib/comic/studio-session";
 import { writeLocalValue } from "@/lib/local-storage";
 import { CloseProject } from "./close-project";
@@ -61,9 +62,11 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
 
   const target = resume ?? search;
   const closing = tabs.find((tab) => tab.id === closingId);
+  // Déplacer les onglets laisse les éditeurs en place et les titres homonymes numérotés par ordre d’ouverture.
+  const panels = useMemo(() => [...tabs].sort((a, b) => a.openingIndex - b.openingIndex), [tabs]);
   // Les liens directs et les notifications rejoignent les mêmes onglets que le sélecteur.
   const current = findTab(tabs, target);
-  const active = current ?? { id: projectKey(target), search: target };
+  const active = current ?? { id: projectKey(target), search: target, openingIndex: (panels.at(-1)?.openingIndex ?? -1) + 1 };
   if (!current) setTabs([...tabs, active]);
 
   const serialized = useMemo(() => serializeStudioSession(tabs, active.id), [tabs, active.id]);
@@ -105,8 +108,11 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
       }}
       className="grid h-svh grid-cols-1 grid-rows-[52px_38px_minmax(0,1fr)] gap-0 overflow-hidden bg-background sm:grid-rows-[60px_38px_minmax(0,1fr)]"
     >
-      <ProjectTabBar tabs={tabs} active={active} onOpen={open} onClose={close} openDialog={setDialog} />
-      {tabs.map((tab) => (
+      <ProjectTabBar
+        tabs={tabs} panels={panels} active={active} onOpen={open} onClose={close} openDialog={setDialog}
+        onMove={(id, target) => setTabs((previous) => moveById(previous, id, target))}
+      />
+      {panels.map((tab) => (
         <ProjectPanel
           key={tab.id} id={tab.id} search={tab.search} active={tab === active}
           conversation={tab === active ? target.conversation : undefined}

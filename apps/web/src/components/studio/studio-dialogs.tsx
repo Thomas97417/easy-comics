@@ -71,6 +71,7 @@ function Rename({ editor, onClose }: Omit<Props, "dialog">) {
 
 const shortcuts = [
   ["Changer de projet dans la barre d’onglets", "← / →"],
+  ["Déplacer l’onglet ciblé", "Maj + ← / →"],
   ["Fermer l’onglet ciblé", "Suppr"],
   ["Annuler", "Ctrl / Cmd + Z"],
   ["Rétablir", "Ctrl / Cmd + Maj + Z"],
