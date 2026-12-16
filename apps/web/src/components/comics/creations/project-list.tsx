@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
-import { Globe, LockKeyhole, PanelsTopLeft } from "lucide-react";
+import { ArrowDown, Globe, LockKeyhole, PanelsTopLeft } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useRouteList } from "@/hooks/use-route-list";
@@ -51,6 +51,13 @@ export function ProjectList({ counts }: { counts?: Record<ProjectVisibility, num
   return (
     <section aria-labelledby="own-projects" className="@container/projects min-w-0 space-y-5">
       <SectionHeading id="own-projects" title="Mes projets" count={format ? undefined : counts?.[visibility]}>
+        <a
+          href="#own-series" aria-label="Aller à mes séries"
+          className="flex min-h-10 items-center gap-1 text-[13px] font-semibold text-primary hover:underline lg:hidden"
+        >
+          Séries
+          <ArrowDown aria-hidden="true" className="size-3.5 @max-[19rem]/projects:hidden" />
+        </a>
         <ProjectControls
           format={format} onFormatChange={setFormat}
           visibility={visibility} onVisibilityChange={setVisibility}

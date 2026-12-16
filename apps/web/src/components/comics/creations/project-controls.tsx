@@ -21,8 +21,8 @@ export function ProjectControls({ format, onFormatChange, visibility, onVisibili
 }) {
   return (
     <>
-      <div className="order-last flex w-full flex-wrap items-center justify-between gap-2 @min-[45rem]/projects:order-none @min-[45rem]/projects:ml-3 @min-[45rem]/projects:flex-1">
-        <div role="group" aria-label="Visibilité des projets" className="flex gap-4 @sm/projects:gap-6">
+      <div className="order-last flex w-full flex-wrap items-center justify-between gap-2 lg:order-none lg:flex-1 lg:max-xl:@container xl:ml-3">
+        <div role="group" aria-label="Visibilité des projets" className="flex gap-4 @sm/projects:gap-6 lg:max-xl:gap-4">
           {visibilities.map(({ id, label }) => (
             <Button
               key={id} type="button" variant="ghost" aria-pressed={visibility === id}
