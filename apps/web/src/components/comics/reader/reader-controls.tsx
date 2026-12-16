@@ -96,7 +96,8 @@ export function ReaderControls({ count, comments, details, position, goTo, previ
   const showEnd = last && !details?.inDetails;
   const detailsLabel = details?.inDetails ? "Retour aux planches" : showEnd ? "Fin du chapitre" : "Détails du chapitre";
   return (
-    <div className="reader-bar relative bottom-0 flex items-center justify-between gap-1 border-t bg-background px-2 py-2 sm:px-5 sm:py-2.5 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4 lg:px-7">
+    <div data-return={details?.fromShortcut || undefined}
+      className="reader-bar reader-controls relative bottom-0 flex items-center justify-between gap-1 border-t bg-background px-2 py-2 sm:px-5 sm:py-2.5 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4 lg:px-7">
       {count > position.step && (
         <div aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-border sm:hidden">
           <div className="h-full bg-brand" style={{ width: `${100 * (position.last + 1) / count}%` }} />

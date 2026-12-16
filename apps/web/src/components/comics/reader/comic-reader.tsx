@@ -47,6 +47,11 @@ function ReaderChapter({
     lastPage: publication.series && (vertical || position.last === count - 1) ? count - 1 : undefined,
   });
 
+  // Le recentrage du zoom ne doit pas faire disparaître les commandes en cours d’utilisation.
+  useLayoutEffect(() => {
+    if (continuous && !vertical) lastScrollTop.current = viewport.current?.scrollTop ?? 0;
+  }, [continuous, vertical, viewport, zoom]);
+
   // La résolution du compte remonte le chapitre après le défilement du routeur.
   useLayoutEffect(() => {
     if (!window.location.hash) return;
@@ -67,7 +72,7 @@ function ReaderChapter({
     if (top > 0 && Math.abs(delta) < 12) return;
     lastScrollTop.current = top;
     // Laisser le lien de retour dégagé tant que les commentaires sont à l’écran.
-    if (delta < 0 && top > chapterScrollEnd(view)) return;
+    if (delta < 0 && (vertical || !continuous) && top > chapterScrollEnd(view)) return;
     setHeaderHidden(top > 80 && delta > 0);
   }
 
@@ -99,7 +104,7 @@ function ReaderChapter({
     <section
       id={sharedScroll ? undefined : "haut-de-page"} ref={reader} aria-label="Lecteur de bande dessinée" tabIndex={-1}
       data-webtoon={vertical || undefined}
-      data-reader-scroll={sharedScroll || undefined}
+      data-reader-scroll={sharedScroll ? mode : undefined}
       data-header-hidden={(sharedScroll && headerHidden) || undefined}
       data-idle={idle || undefined}
       className={cn("comic-reader grid h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-background", fullscreen && "reader-fullscreen")}

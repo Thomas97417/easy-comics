@@ -13,7 +13,7 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
   const sharedScroll = mode === "scroll" || zoom > 100 || (fullscreen && position.last === count - 1);
   const anchor = useRef<Point | null>(null);
   const detailsOrigin = useRef<Point | null>(null);
-  const [inDetails, setInDetails] = useState(false);
+  const [detailsAccess, setDetailsAccess] = useState<"scroll" | "shortcut" | null>(null);
 
   // Un saut depuis la barre de lecture doit permettre de retrouver la planche
   // exacte sans marquer les pages intermédiaires comme lues.
@@ -68,8 +68,11 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
     const end = chapterScrollEnd(view);
     if (!webtoon) {
       const pastEnd = scrollTop > end + 1;
-      setInDetails(pastEnd);
-      if (pastEnd && detailsOrigin.current !== null) return;
+      if (pastEnd && detailsOrigin.current !== null) {
+        setDetailsAccess("shortcut");
+        return;
+      }
+      setDetailsAccess(pastEnd ? "scroll" : null);
       detailsOrigin.current = null;
     }
     // Dans une planche agrandie, le défilement déplace la vue sans tourner la page.
@@ -105,7 +108,7 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
     if (!view) return;
     anchor.current = null;
     detailsOrigin.current = null;
-    setInDetails(false);
+    setDetailsAccess(null);
     view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
     if (mode === "scroll") goTo(position.first);
     else view.scrollTop = 0;
@@ -128,13 +131,15 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
     const view = viewport.current;
     if (!view || !anchor.current) return;
     detailsOrigin.current = null;
-    setInDetails(false);
+    setDetailsAccess(null);
     view.scrollLeft = anchor.current.x * view.scrollWidth - view.clientWidth / 2;
     view.scrollTop = Math.min(chapterScrollEnd(view), anchor.current.y * chapterHeight(view) - view.clientHeight / 2);
     anchor.current = null;
   }, [zoom]);
 
-  const details = sharedScroll && !webtoon ? { inDetails, rememberPosition, returnToReading } : undefined;
+  const details = sharedScroll && !webtoon ? {
+    inDetails: detailsAccess !== null, fromShortcut: detailsAccess === "shortcut", rememberPosition, returnToReading,
+  } : undefined;
   return { viewport, onScroll, goTo, restart, position, index, zoom, changeZoom, sharedScroll, details, detailsOrigin };
 }
 

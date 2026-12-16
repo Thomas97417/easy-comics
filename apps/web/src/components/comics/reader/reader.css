@@ -181,20 +181,34 @@ html:has(.reader-fullscreen) {
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
-[data-reader-scroll]:not(.reader-fullscreen) > header {
+/* Superposer les deux barres sans redimensionner les planches ni faire défiler la fenêtre. */
+[data-reader-scroll="scroll"]:not([data-webtoon], .reader-fullscreen) {
+  overflow: clip;
+}
+
+/* Laisser les derniers liens accessibles même si la barre de retour reste visible. */
+[data-reader-scroll="scroll"]:not([data-webtoon]) .reader-details footer {
+  padding-bottom: 2rem;
+}
+
+[data-reader-scroll]:not(.reader-fullscreen) > header,
+[data-reader-scroll="scroll"]:not(.reader-fullscreen) > .reader-controls {
   position: absolute;
   z-index: 1;
   width: 100%;
-}
 
-@media (prefers-reduced-motion: no-preference) {
-  [data-reader-scroll]:not(.reader-fullscreen) > header {
+  @media (prefers-reduced-motion: no-preference) {
     transition: translate 180ms ease;
   }
 }
 
 [data-header-hidden]:not(.reader-fullscreen) > header:not(:focus-within) {
   translate: 0 -105%;
+}
+
+/* Garder le retour aux planches, la navigation au clavier et le curseur de page accessibles. */
+[data-reader-scroll="scroll"][data-header-hidden]:not(.reader-fullscreen) > .reader-controls:not([data-return], :active, :has(:focus-visible)) {
+  translate: 0 105%;
 }
 
 [data-reader-scroll]:not(.reader-fullscreen) .reader-viewport {
