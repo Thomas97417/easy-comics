@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { chatModels, imageModels, trameChat, trameImages } from "./catalog";
 
-export { chatModels, imageModels, trameChat, trameImages, studioOnly } from "./catalog";
+export { chatModels, imageModels, trameChat, trameImages, studioOnly, type ModelUsage } from "./catalog";
 
 const personalProviderNames = {
   openrouter: "OpenRouter",

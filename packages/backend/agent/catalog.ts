@@ -43,33 +43,49 @@ export const trameImages = {
 } as const;
 
 const included = { ...trameChat, ...trameImages };
+type IncludedModel = (typeof included)[keyof typeof included];
+export type ModelUsage = IncludedModel["usage"];
+
 export function studioOnly(id: string) {
   return included[id as keyof typeof included]?.tier === "studio";
 }
 
-// A personal model has its own payer ID and never inherits the subscription gate.
-function personalModels<T extends { label: string; model: string }>(models: Record<string, T>) {
-  return Object.fromEntries(Object.values(models).map(({ model, label }) => [
-    model, { label, model, provider: "openrouter" },
-  ])) as Record<T["model"], { label: string; model: T["model"]; provider: "openrouter" }>;
+// Usage is a relative estimate for display. A personal model never inherits the subscription gate.
+function personalModels<T extends IncludedModel>(models: Record<string, T>) {
+  return Object.fromEntries(Object.values(models).map(({ model, label, usage }) => [
+    model, { label, model, usage, provider: "openrouter" },
+  ])) as Record<T["model"], Pick<T, "label" | "model" | "usage"> & { provider: "openrouter" }>;
 }
+
+const sol = { label: "GPT‑6.1 Sol", usage: "Élevée" } as const;
+const flare = { label: "GPT Image 2.6 Flare", usage: "Élevée" } as const;
 
 export const chatModels = {
   ...trameChat,
   ...personalModels(trameChat),
   // Keep the old OpenRouter models, and distinguish GPT via OpenRouter from the direct OpenAI key.
-  "openrouter/gpt-6.1-sol": { label: "GPT‑6.1 Sol", provider: "openrouter", model: "openai/gpt-6.1-sol" },
-  "google/gemini-3.5-flash": { label: "Gemini 3.5 Flash", provider: "openrouter", model: "google/gemini-3.5-flash" },
-  "google/gemini-3.1-flash-lite": { label: "Gemini 3.1 Flash Lite", provider: "openrouter", model: "google/gemini-3.1-flash-lite" },
-  "gemini/gemini-3.8-flash": { label: "Gemini 3.8 Flash", provider: "gemini", model: "gemini-3.8-flash" },
-  "openai/gpt-6.1-sol": { label: "GPT‑6.1 Sol", provider: "openai", model: "gpt-6.1-sol" },
+  "openrouter/gpt-6.1-sol": { ...sol, provider: "openrouter", model: "openai/gpt-6.1-sol" },
+  "google/gemini-3.5-flash": {
+    label: "Gemini 3.5 Flash", provider: "openrouter", model: "google/gemini-3.5-flash", usage: "Élevée",
+  },
+  "google/gemini-3.1-flash-lite": {
+    label: "Gemini 3.1 Flash Lite", provider: "openrouter", model: "google/gemini-3.1-flash-lite", usage: "Économique",
+  },
+  "gemini/gemini-3.8-flash": {
+    label: "Gemini 3.8 Flash", provider: "gemini", model: "gemini-3.8-flash", usage: trameChat["trame/flash"].usage,
+  },
+  "openai/gpt-6.1-sol": { ...sol, provider: "openai", model: "gpt-6.1-sol" },
 } as const;
 
 export const imageModels = {
   ...trameImages,
   ...personalModels(trameImages),
-  "openrouter/gpt-image-2.6-flare": { label: "GPT Image 2.6 Flare", provider: "openrouter", model: "openai/gpt-image-2.6-flare" },
-  "bytedance-seed/seedream-4.5": { label: "Seedream 4.5", provider: "openrouter", model: "bytedance-seed/seedream-4.5" },
-  "gemini/gemini-nano-banana-2.1": { label: "Nano Banana 2.1", provider: "gemini", model: "gemini-nano-banana-2.1" },
-  "openai/gpt-image-2.6-flare": { label: "GPT Image 2.6 Flare", provider: "openai", model: "gpt-image-2.6-flare" },
+  "openrouter/gpt-image-2.6-flare": { ...flare, provider: "openrouter", model: "openai/gpt-image-2.6-flare" },
+  "bytedance-seed/seedream-4.5": {
+    label: "Seedream 4.5", provider: "openrouter", model: "bytedance-seed/seedream-4.5", usage: "Standard",
+  },
+  "gemini/gemini-nano-banana-2.1": {
+    label: "Nano Banana 2.1", provider: "gemini", model: "gemini-nano-banana-2.1", usage: trameImages["trame/nano-banana"].usage,
+  },
+  "openai/gpt-image-2.6-flare": { ...flare, provider: "openai", model: "gpt-image-2.6-flare" },
 } as const;

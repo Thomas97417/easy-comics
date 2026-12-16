@@ -3,6 +3,7 @@ import { ChevronDown, type LucideIcon } from "lucide-react";
 import { DropdownMenuGroup, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { ModelChoices, type Choice } from "./model-choices";
+import { ModelUsageIndicator } from "./model-usage";
 
 type Props<T extends string> = {
   label: string;
@@ -43,6 +44,7 @@ export function ModelSection<T extends string>({ label, icon: Icon, value, choic
             {warning && " · " + warning}
           </span>
         </span>
+        {current.usage && <ModelUsageIndicator usage={current.usage} compact />}
         <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground motion-safe:transition-transform group-aria-expanded:rotate-180" />
       </DropdownMenuItem>
       {open && (

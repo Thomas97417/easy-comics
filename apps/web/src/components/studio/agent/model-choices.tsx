@@ -1,22 +1,24 @@
 import { Fragment, useContext, useState, type Ref } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, LockKeyhole } from "lucide-react";
-import { providerNames, studioOnly, type AgentProvider, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { providerNames, studioOnly, type AgentProvider, type ModelUsage, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { BillingContext } from "@/components/subscription/access";
 import { DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { ModelUsageIndicator } from "./model-usage";
 
 export type Choice<T extends string> = {
   value: T;
   label: string;
   detail: string;
+  usage?: ModelUsage;
   summary?: string;
   unavailable?: string;
   group?: string;
   locked?: string;
 };
 
-type Model = { label: string; provider: AgentProvider; usage?: string; benefit?: string };
+export type Model = { label: string; provider: AgentProvider; usage: ModelUsage; benefit?: string };
 
 export function useModelChoices<T extends string>(
   models: Record<T, Model>, connections: ProviderConnections, current: T,
@@ -29,11 +31,28 @@ export function useModelChoices<T extends string>(
     const studio = studioOnly(value);
     const group = trame ? (studio ? "Modèles Studio" : "Abonnement Trame")
       : provider === "openrouter" ? "OpenRouter · Compte personnel" : "Clés API personnelles";
-    const detail = providerNames[provider] + (usage ? " · " + usage : "");
+    const detail = providerNames[provider];
     const unavailable = connections[provider] ? undefined : trame ? "Abonnement requis" : "À connecter";
     const locked = studio && sub?.tier === "pro" ? benefit ?? "Ce modèle fait partie de Trame Studio." : undefined;
-    return [{ value, label, group, detail, unavailable, locked }];
+    return [{ value, label, group, detail, usage, unavailable, locked }];
   });
+}
+
+function ChoiceLabel({ choice }: { choice: Choice<string> }) {
+  return (
+    <span className="grid min-w-0 flex-1 leading-4">
+      <span className="font-medium">{choice.label}</span>
+      <span className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground">
+        {choice.detail}
+        {choice.usage && (
+          <>
+            <span aria-hidden="true">·</span>
+            <ModelUsageIndicator usage={choice.usage} />
+          </>
+        )}
+      </span>
+    </span>
+  );
 }
 
 export function ModelChoices<T extends string>({ choices, value, onSelect, disabled, label, id, selected, closeOnClick = false }: {
@@ -68,10 +87,7 @@ export function ModelChoices<T extends string>({ choices, value, onSelect, disab
                 onClick={() => setExpanded(expanded === choice.value ? undefined : choice.value)}
                 className="min-h-11 justify-between gap-1 py-1.5 aria-expanded:bg-accent"
               >
-                <span className="grid leading-4">
-                  <span className="font-medium">{choice.label}</span>
-                  <span className="text-[11px] text-muted-foreground">{choice.detail}</span>
-                </span>
+                <ChoiceLabel choice={choice} />
                 <span className="flex shrink-0 items-center gap-1 rounded-sm border border-primary/25 bg-accent px-1.5 py-1 text-[10px] font-semibold text-accent-foreground">
                   <LockKeyhole aria-hidden="true" className="size-3" /> Studio
                 </span>
@@ -97,10 +113,7 @@ export function ModelChoices<T extends string>({ choices, value, onSelect, disab
               closeOnClick={closeOnClick}
               className="min-h-11 cursor-pointer gap-1.5 py-1.5 pr-7 focus:bg-muted focus:text-foreground focus:**:text-inherit focus-visible:ring-1 focus-visible:ring-ring data-checked:bg-accent data-checked:text-accent-foreground data-[disabled]:opacity-75"
             >
-              <span className="grid min-w-0 flex-1 leading-4">
-                <span className="font-medium">{choice.label}</span>
-                <span className="text-[11px] text-muted-foreground">{choice.detail}</span>
-              </span>
+              <ChoiceLabel choice={choice} />
               {choice.unavailable && (
                 <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">{choice.unavailable}</span>
               )}

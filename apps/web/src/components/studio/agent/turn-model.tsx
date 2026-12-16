@@ -1,13 +1,13 @@
 import { useContext } from "react";
 import { ChevronDown } from "lucide-react";
 import {
-  chatModels, imageModels, providerNames, studioOnly, type AgentProvider, type ProviderConnections,
+  chatModels, imageModels, providerNames, studioOnly, type ProviderConnections,
 } from "@my-better-t-app/backend/agent/models";
 import { BillingContext } from "@/components/subscription/access";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { StudioMenu } from "../studio-controls";
-import { ModelChoices, useModelChoices } from "./model-choices";
+import { ModelChoices, useModelChoices, type Model } from "./model-choices";
 import type { Turn } from "./types";
 
 export function useTurnModel(turn: Turn, selected: string, count = 1) {
@@ -29,7 +29,7 @@ export function TurnModel({ image, value, change, connections, busy }: {
   connections: ProviderConnections;
   busy: boolean;
 }) {
-  const models: Record<string, { label: string; provider: AgentProvider }> = image ? imageModels : chatModels;
+  const models: Record<string, Model> = image ? imageModels : chatModels;
   const choices = useModelChoices(models, connections, value);
   const model = models[value];
   if (!model) return null;

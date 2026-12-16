@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import * as effects from "@base-ui/utils/useIsoLayoutEffect";
-import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react/pure";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
 import { JSDOM } from "jsdom";
 import { createElement, useLayoutEffect, useState } from "react";
 import { RouterContextProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
@@ -86,6 +86,24 @@ test("les choix de dictée, chat et image restent indépendants et modifiables d
   expect(section(/Dictée vocale Automatique · OpenAI/)).toBeTruthy();
   fireEvent.click(section(/Gérer les connexions IA/));
   expect(openConnections).toHaveBeenCalledTimes(1);
+});
+
+test("la consommation estimée suit le modèle choisi et reste distincte de la dictée", async () => {
+  const { section, option } = await openMenu(false, "pro");
+  const indicator = (row) => within(row).getByRole("img", { name: /Consommation estimée/ });
+  expect(indicator(section(/^Conversation/)).getAttribute("aria-label")).toContain("Économique");
+  fireEvent.click(section(/^Conversation/));
+  expect(indicator(option(/Claude Haiku 5.5 Trame/)).textContent).toBe("Économique");
+  expect(indicator(option(/Gemini 3.8 Flash Trame/)).textContent).toBe("Standard");
+  expect(indicator(section(/Claude Sonnet 5.5 Trame/)).textContent).toBe("Élevée");
+  fireEvent.click(option(/Claude Sonnet 5.5 OpenRouter/));
+  expect(indicator(section(/^Conversation/)).getAttribute("aria-label")).toContain("Élevée");
+  fireEvent.click(section(/^Illustration/));
+  expect(indicator(option(/Seedream 5.0 Flash Trame/)).textContent).toBe("Économique");
+  expect(indicator(option(/Nano Banana 2.1 OpenRouter/)).textContent).toBe("Standard");
+  expect(indicator(option(/GPT Image 2.6 Flare OpenAI/)).textContent).toBe("Élevée");
+  fireEvent.click(section(/^Dictée vocale/));
+  expect(within(option(/Automatique/)).queryByRole("img")).toBeNull();
 });
 
 test("l’ouverture au clavier suit le choix actif et le menu signale les services indisponibles", async () => {
