@@ -186,16 +186,16 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     fireEvent.click(ui.getByRole("button", { name: "Agents IA" }));
     await ui.findByRole("textbox", { name: "Message à l’agent" });
     const memory = () => ui.getByRole("button", { name: /Mémoire narrative/ });
-    const quickToggle = () => ui.getByRole("switch", { name: "Inclure la mémoire narrative dans cette demande" });
+    const quickToggle = () => ui.getByRole("switch", { name: "Inclure la mémoire narrative dans cette conversation" });
+    const dialogToggle = () => ui.getByRole("switch", { name: "Inclure dans cette conversation" });
     expect(quickToggle().getAttribute("aria-checked")).toBe("true");
     fireEvent.click(quickToggle());
     expect(ui.queryByRole("dialog")).toBeNull();
     expect(memory().textContent).toContain("Désactivée");
     fireEvent.click(memory());
     await ui.findByText("Direction le port !");
-    const dialogToggle = ui.getByRole("switch", { name: "Inclure dans cette demande" });
-    expect(dialogToggle.getAttribute("aria-checked")).toBe("false");
-    fireEvent.click(dialogToggle);
+    expect(dialogToggle().getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(dialogToggle());
     const edit = () => ui.findByRole("button", { name: "Modifier le résumé · Page 1" });
     const saveSummary = () => ui.getByRole("button", { name: "Enregistrer le résumé" });
     const summaryField = () => ui.getByRole("textbox", { name: "Résumé de la page" });
@@ -214,20 +214,21 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(saveSummary().disabled).toBe(true);
     fireEvent.click(ui.getByRole("button", { name: "Annuler" }));
     expect(ui.getByText("Extrait")).toBeTruthy();
-    expect(ui.getByRole("switch", { name: "Inclure dans cette demande" }).getAttribute("aria-checked")).toBe("true");
+    expect(dialogToggle().getAttribute("aria-checked")).toBe("true");
     fireEvent.click(ui.getByRole("button", { name: "Terminé" }));
     await ui.findByRole("button", { name: /Mémoire narrative.*1 page/ });
     expect(quickToggle().getAttribute("aria-checked")).toBe("true");
     fireEvent.click(quickToggle());
     await send("Préparer le décor");
     expect(agent.memories).toEqual([undefined]);
-    expect(quickToggle().getAttribute("aria-checked")).toBe("true");
+    expect(quickToggle().getAttribute("aria-checked")).toBe("false");
     typeMessage("Brouillon du décor");
     expect(ui.queryByRole("button", { name: "Envoyer" })).toBeNull();
     expect(ui.getByRole("button", { name: "Arrêter après cet appel" }).disabled).toBe(false);
 
     await act(async () => fireEvent.click(ui.getByRole("button", { name: "Nouvelle conversation" })));
     expect(field().value).toBe("");
+    expect(quickToggle().getAttribute("aria-checked")).toBe("true");
     await send("Écrire le dialogue");
     await waitFor(() => expect(agent.memories[1]).toMatchObject([{ pageId: page.id, excerpt: "Direction le port !" }]));
     expect(within(ui.getByRole("article", { name: "Votre message" })).getByText("Écrire le dialogue")).toBeTruthy();
@@ -254,6 +255,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     fireEvent.click(saveSummary());
     await ui.findByText("En route vers le port");
     expect(ui.getByText("Votre résumé")).toBeTruthy();
+    expect(dialogToggle().getAttribute("aria-checked")).toBe("false");
     fireEvent.click(ui.getByRole("button", { name: "Terminé" }));
     await ui.findByRole("textbox", { name: "Message à l’agent" });
     expect(field().value).toBe("Brouillon du décor");
@@ -272,8 +274,10 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(ui.getByRole("complementary", { name: "Agents IA" }).classList.contains("flex")).toBe(true);
     expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le dialogue est prêt.")).toBeTruthy();
 
+    fireEvent.click(quickToggle());
     await send("Réviser le dialogue");
     await waitFor(() => expect(agent.memories).toHaveLength(3));
+    expect(agent.memories[2]).toBeUndefined();
     act(() => agent.finish(second, "Le dialogue est révisé."));
     expect(agent.read).toEqual([main, second, second]);
     expect(notifications).toHaveBeenCalledTimes(2);
@@ -281,6 +285,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
 
     await send("Préparer la chute");
     await waitFor(() => expect(agent.memories).toHaveLength(4));
+    expect(agent.memories[3]).toBeUndefined();
+    expect(quickToggle().getAttribute("aria-checked")).toBe("false");
     await act(async () => router.navigate({ to: "/decouvrir" }));
     expect(ui.getByRole("heading", { name: "Découvrir" })).toBeTruthy();
     act(() => agent.finish(second, "La chute est prête."));

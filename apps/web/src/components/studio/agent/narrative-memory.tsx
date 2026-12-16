@@ -60,8 +60,8 @@ export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledCha
         <Switch
           {...toggle}
           className="mx-3"
-          aria-label="Inclure la mémoire narrative dans cette demande"
-          title="Inclure la mémoire narrative dans cette demande"
+          aria-label="Inclure la mémoire narrative dans cette conversation"
+          title="Inclure la mémoire narrative dans cette conversation"
         />
       </div>
       <DialogContent
@@ -96,9 +96,9 @@ export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledCha
         ) : (
           <footer className="flex shrink-0 items-center justify-between gap-3 border-t bg-muted/30 px-4 py-3 sm:px-6">
             <label className="flex cursor-pointer items-center gap-2.5">
-              <Switch {...toggle} aria-label="Inclure dans cette demande" />
+              <Switch {...toggle} aria-label="Inclure dans cette conversation" />
               <span className="font-medium">
-                Inclure dans cette demande
+                Inclure dans cette conversation
                 <span className="block text-[11px] font-normal text-muted-foreground">
                   Le récit et jusqu’à {maxNarrativePreviews} aperçus
                 </span>

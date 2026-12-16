@@ -140,7 +140,6 @@ export function Composer({
               : await submit(text.trim(), attachments, includeMemory);
             if (!sent) return;
             setShareSeries(false);
-            setIncludeMemory(true);
             setText((current) => (current === text ? "" : current));
             setAttachments([]);
           } catch (error) {
