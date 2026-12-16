@@ -11,15 +11,25 @@ export type LocalComicDraft = {
   comic: Comic;
   draftKey: string;
   cloud?: CloudRevision & { clean: boolean };
+  updatedAt?: number;
+};
+
+export type DraftSummary = {
+  draftId?: string;
+  title: string;
+  webtoon?: boolean;
+  pageCount: number;
+  updatedAt?: number;
 };
 
 const storeName = "drafts";
 const draftIndex = "by_draft_key";
+const draftPrefix = "draft:";
 export const currentDraftKey = "current";
 let connection: Promise<IDBDatabase> | undefined;
 
 export function draftStorageKey(draftKey: string) {
-  return `draft:${draftKey}`;
+  return draftPrefix + draftKey;
 }
 
 function database() {
@@ -41,6 +51,9 @@ function database() {
       };
       resolve(db);
     };
+  }).catch((error) => {
+    connection = undefined;
+    throw error;
   });
   return connection;
 }
@@ -70,6 +83,33 @@ export async function readDraft(key: string) {
   return "comic" in stored ? stored : { comic: stored, draftKey: crypto.randomUUID() };
 }
 
+export async function listLocalDrafts() {
+  const db = await database();
+  return new Promise<DraftSummary[]>((resolve, reject) => {
+    const summaries: DraftSummary[] = [];
+    // Parcourir les brouillons un par un, sans charger les miniatures ni les copies du compte.
+    const range = IDBKeyRange.bound(currentDraftKey, draftStorageKey("\uffff"));
+    const request = db.transaction(storeName).objectStore(storeName).openCursor(range);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) {
+        resolve(summaries.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)));
+        return;
+      }
+      const entry: LocalComicDraft | Comic = cursor.value;
+      const key = String(cursor.key);
+      const { comic, cloud, updatedAt } = "comic" in entry ? entry : { comic: entry, cloud: undefined, updatedAt: undefined };
+      if (!cloud && comic.pages.length && (key === currentDraftKey || key.startsWith(draftPrefix))) {
+        // Les anciens brouillons remplacés sur place peuvent avoir changé de draftKey.
+        const draftId = key === currentDraftKey ? undefined : key.slice(draftPrefix.length);
+        summaries.push({ draftId, title: comic.title, webtoon: comic.webtoon, pageCount: comic.pages.length, updatedAt });
+      }
+      cursor.continue();
+    };
+  });
+}
+
 export async function findLocalDraft(draftKey: string) {
   const db = await database();
   const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
@@ -79,7 +119,7 @@ export async function findLocalDraft(draftKey: string) {
   });
   const exact = draftStorageKey(draftKey);
   const storageKey = keys.includes(exact) ? exact : keys.find((key): key is string =>
-    typeof key === "string" && (key === currentDraftKey || key.startsWith("draft:")),
+    typeof key === "string" && (key === currentDraftKey || key.startsWith(draftPrefix)),
   );
   if (!storageKey) return;
   const draft = await readDraft(storageKey);
@@ -105,7 +145,7 @@ export function watchDraft(draftKey: string, onChange: () => void) {
 }
 
 export async function writeDraft(key: string, draft: LocalComicDraft) {
-  await writeEntry(key, draft);
+  await writeEntry(key, { ...draft, updatedAt: Date.now() });
   draftUpdates()?.postMessage(draft.draftKey);
 }
 

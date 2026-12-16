@@ -9,6 +9,7 @@ import { PagesPanel } from "./pages-panel";
 import { IconButton } from "./studio-controls";
 import { StudioSectionSplit } from "./studio-section-split";
 import type { LayerPanel } from "./use-layer-panel";
+import { useStudioIds } from "./studio-ids";
 
 type Props = {
   editor: ComicEditor;
@@ -28,9 +29,10 @@ type Props = {
 export function LayersPanel({
   editor, layerPanel, review, pendingPages, page, layerChanges, readOnly, open, onClose, onSelectionChange, onSelectPage, onImport,
 }: Props) {
+  const ids = useStudioIds();
   return (
     <aside
-      id="studio-layers"
+      id={ids.left}
       aria-label={editor.comic.webtoon ? "Séquences et calques" : "Pages et calques"}
       className={cn(
         "absolute inset-y-0 left-0 z-30 min-h-0 w-64 flex-col border-r bg-background shadow-lg lg:static lg:z-auto lg:flex lg:w-auto lg:shadow-none",

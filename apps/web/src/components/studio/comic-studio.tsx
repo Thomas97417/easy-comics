@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { useComicProject, type ComicProjectOptions } from "@/hooks/use-comic-project";
+import { Activity, useEffect, useId, useRef, useState } from "react";
+import { useComicProject, type ComicProject, type ComicProjectOptions } from "@/hooks/use-comic-project";
+import { StudioIdContext } from "./studio-ids";
+import { useProjectTab } from "./projects/project-tab";
 import { LayersPanel } from "./layers-panel";
 import { StudioSidebar } from "./agent/sidebar";
 import { useAgentConversations } from "./agent/use-agent-conversations";
@@ -16,10 +18,23 @@ import { Workspace } from "./workspace";
 import type { StudioPanel } from "./workspace";
 import type { CanvasTool } from "./comic-canvas";
 
-type Props = ComicProjectOptions & { openSeparateDraft?: (example: boolean, webtoon?: boolean) => void; conversation?: string | null };
+type Props = ComicProjectOptions & { conversation?: string | null };
 
-export function ComicStudio({ openSeparateDraft, conversation, ...options }: Props) {
+export function ComicStudio({ conversation, ...options }: Props) {
   const project = useComicProject(options);
+  const tab = useProjectTab(project, options.storageKey);
+  const id = useId();
+  // Garder les sauvegardes actives, suspendre les raccourcis et les effets du canevas masqué.
+  return (
+    <StudioIdContext value={id}>
+      <Activity mode={tab && !tab.active ? "hidden" : "visible"}>
+        <StudioEditor project={project} conversation={conversation} />
+      </Activity>
+    </StudioIdContext>
+  );
+}
+
+function StudioEditor({ project, conversation }: { project: ComicProject; conversation?: string | null }) {
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
   const [panel, setPanel] = useState<StudioPanel | null>(conversation === undefined ? null : "properties");
@@ -94,7 +109,7 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
   });
 
   return (
-    <div className="grid h-svh grid-rows-[52px_minmax(0,1fr)] overflow-hidden bg-background sm:grid-rows-[60px_minmax(0,1fr)]">
+    <>
       <StudioHeader editor={editor} openDialog={setDialog} />
       <StudioLayout
         left={(
@@ -185,9 +200,8 @@ export function ComicStudio({ openSeparateDraft, conversation, ...options }: Pro
           editor={editor}
           dialog={dialog}
           onClose={() => setDialog(null)}
-          openSeparateDraft={openSeparateDraft}
         />
       )}
-    </div>
+    </>
   );
 }

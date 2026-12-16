@@ -20,6 +20,7 @@ import {
 import { screenReaderInstructions, useListSensors } from "./sortable-list";
 import type { LayerPanel } from "./use-layer-panel";
 import { useLayerWindow } from "./use-layer-window";
+import { useStudioIds } from "./studio-ids";
 
 function pointerFraction({ activatorEvent, active, over }: DragMoveEvent) {
   const { initial, translated } = active.rect.current;
@@ -32,6 +33,7 @@ function pointerFraction({ activatorEvent, active, over }: DragMoveEvent) {
 }
 
 export function useLayerTreeDrag(tree: LayerIndex, layerPanel: LayerPanel, dropLayer?: ComicEditor["dropLayer"]) {
+  const ids = useStudioIds();
   const dropAnnouncement = useRef("");
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [destination, setDestination] = useState<LayerDestination>();
@@ -154,7 +156,7 @@ export function useLayerTreeDrag(tree: LayerIndex, layerPanel: LayerPanel, dropL
   }
 
   const dragProps: DndContextProps = {
-    id: "layers-title-sort",
+    id: `${ids.layers}-sort`,
     sensors,
     measuring: { droppable: { strategy: MeasuringStrategy.WhileDragging } },
     collisionDetection: collisions,

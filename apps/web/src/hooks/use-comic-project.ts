@@ -18,7 +18,7 @@ export type ComicProjectOptions = { storageKey?: string; initialDraft?: LocalCom
 
 type Action =
   | { type: "change"; update: (comic: Comic) => Comic }
-  | { type: "replace" | "restore"; draft: Draft }
+  | { type: "restore"; draft: Draft }
   | { type: "undo" | "redo"; allow?: HistoryGuard };
 
 function addToHistory({ current, past }: History, draft: Draft): History {
@@ -32,8 +32,6 @@ function updateHistory(history: History, action: Action): History {
       const comic = action.update(current.comic);
       return comic === current.comic ? history : addToHistory(history, { ...current, comic });
     }
-    case "replace":
-      return addToHistory(history, action.draft);
     case "undo": {
       const previous = past.at(-1);
       if (!previous || action.allow?.(current, previous) === false) return history;
@@ -65,6 +63,7 @@ export function useComicProject({ storageKey = currentDraftKey, initialDraft }: 
     current: draft ?? { comic: sampleComic, draftKey: crypto.randomUUID() },
     past: [], future: [],
   }));
+  const [savingToCloud, setSavingToCloud] = useState(false);
   const [cloudSaves, setCloudSaves] = useState<CloudSaves>({});
   const [storage, setStorage] = useState<"opening" | "ready" | "failed">("opening");
   const [saved, setSaved] = useState<Draft>();
@@ -127,11 +126,11 @@ export function useComicProject({ storageKey = currentDraftKey, initialDraft }: 
     cloud: cloudSave?.reference,
     isCloudCurrent: cloudSave?.comic === comic,
     saveStatus,
+    savingToCloud,
+    setSavingToCloud,
     recordCloudSave: (key: string, snapshot: Comic, reference: CloudRevision) =>
       setCloudSaves((previous) => ({ ...previous, [key]: { reference, comic: snapshot } })),
     change: (update: (comic: Comic) => Comic) => dispatch({ type: "change", update }),
-    replace: (replacement: Comic) =>
-      dispatch({ type: "replace", draft: { comic: replacement, draftKey: crypto.randomUUID() } }),
     undo: (allow?: HistoryGuard) => dispatch({ type: "undo", allow }),
     redo: (allow?: HistoryGuard) => dispatch({ type: "redo", allow }),
     previousDraft: history.past.at(-1),

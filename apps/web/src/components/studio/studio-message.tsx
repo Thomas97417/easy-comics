@@ -1,12 +1,16 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { BrandLink } from "@/components/brand-link";
 import { buttonVariants } from "@/components/ui/button";
 
 export function StudioMessage({ children }: { children: ReactNode }) {
   return (
-    <main className="grid min-h-svh place-items-center px-6 text-center">
-      <div className="space-y-4">{children}</div>
-    </main>
+    <>
+      <header className="flex items-center border-b px-2.5 sm:px-5"><BrandLink compact /></header>
+      <main className="row-start-3 grid place-items-center px-6 text-center">
+        <div className="space-y-4">{children}</div>
+      </main>
+    </>
   );
 }
 

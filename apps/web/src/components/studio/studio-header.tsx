@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
@@ -8,6 +8,7 @@ import {
   FileImage,
   FilePlus2,
   FileText,
+  FolderOpen,
   Keyboard,
   LibraryBig,
   LoaderCircle,
@@ -27,11 +28,12 @@ import { toast } from "@/components/ui/toast";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { ExportFormat } from "@/lib/comic/export";
 import { authClient } from "@/lib/auth-client";
+import { ProjectTabContext } from "./projects/project-tab";
 import { StudioCloudSave } from "./studio-cloud-save";
 import { StudioMenu } from "./studio-controls";
 import { StudioSaveStatus } from "./studio-save-status";
 
-export type StudioDialog = "adapt" | "rename" | "new" | "sample" | "preview" | "shortcuts";
+export type StudioDialog = "adapt" | "rename" | "preview" | "shortcuts";
 
 const formats = [
   { format: "png", name: "Image PNG", scope: "Page active · sans perte", Icon: FileImage },
@@ -46,6 +48,7 @@ export function StudioHeader({
   editor: ComicEditor;
   openDialog: (dialog: StudioDialog) => void;
 }) {
+  const tab = useContext(ProjectTabContext);
   const [exporting, setExporting] = useState(false);
   const { data: session } = authClient.useSession();
   const ownerId = session?.user.id;
@@ -77,7 +80,7 @@ export function StudioHeader({
                 type="button"
                 variant="ghost"
                 disabled={!editor.ready}
-                className="h-8 min-w-0 cursor-pointer gap-1 rounded-md px-1.5 text-xs font-semibold sm:gap-2 sm:px-2 sm:text-[13px]"
+                className="h-8 min-w-0 shrink cursor-pointer gap-1 rounded-md px-1.5 text-xs font-semibold sm:gap-2 sm:px-2 sm:text-[13px]"
               />
             }
           >
@@ -88,15 +91,18 @@ export function StudioHeader({
             <DropdownMenuItem onClick={() => openDialog("rename")}>
               <Pencil /> Renommer le projet
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => openDialog("new")}>
+            <DropdownMenuItem onClick={() => tab?.openDialog("new")}>
               <FilePlus2 /> Nouveau projet
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => tab?.openDialog("open")}>
+              <FolderOpen /> Ouvrir un projet
             </DropdownMenuItem>
             {!editor.comic.webtoon && (
               <DropdownMenuItem onClick={() => openDialog("adapt")}>
                 <Smartphone /> Adapter en webtoon
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem onClick={() => openDialog("sample")}>
+            <DropdownMenuItem onClick={() => tab?.openDialog("sample")}>
               <BookOpen /> Ouvrir un exemple
             </DropdownMenuItem>
             <DropdownMenuSeparator />

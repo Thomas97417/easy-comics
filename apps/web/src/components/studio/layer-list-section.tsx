@@ -7,6 +7,7 @@ import { LayerToolbar } from "./layer-toolbar";
 import { LayerTree } from "./layer-tree";
 import { SidebarSection } from "./sidebar-section";
 import type { LayerPanel } from "./use-layer-panel";
+import { useStudioIds } from "./studio-ids";
 
 type Props = {
   editor: ComicEditor;
@@ -19,10 +20,11 @@ type Props = {
 };
 
 export function LayerListSection({ editor, page, changes, readOnly, layerPanel, onImport, onSelectionChange }: Props) {
+  const ids = useStudioIds();
   return (
     <SidebarSection
       title="Calques"
-      titleId="layers-title"
+      titleId={ids.layers}
       addLabel="Ajouter un calque"
       addDisabled={readOnly}
       addItems={

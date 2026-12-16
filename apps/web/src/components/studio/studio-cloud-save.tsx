@@ -17,7 +17,7 @@ export function StudioCloudSave({ editor, ownerId }: { editor: ComicEditor; owne
   const { isAuthenticated, isLoading } = useConvexAuth();
   const navigate = useNavigate();
   const returnTo = useLocation({ select: (location) => location.href });
-  const [saving, setSaving] = useState(false);
+  const { savingToCloud: saving, setSavingToCloud: setSaving } = editor;
   const [conflictedDraft, setConflictedDraft] = useState<string>();
   const pending = useRef(false);
   const conflicted = conflictedDraft === editor.draftKey;
