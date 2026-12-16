@@ -86,11 +86,6 @@ function DiscoverFeatureDetails({ item }: { item: ComicCardData }) {
 
   return (
     <>
-      {isSeries && (
-        <p className="mb-2.5 flex items-center gap-2 font-mono text-xs font-bold tracking-widest text-primary uppercase">
-          <span className="h-0.5 w-4 bg-brand" aria-hidden="true" /> Série à la une
-        </p>
-      )}
       {isSeries ? title : (
         <ChapterSeriesLink chapter={item} className="max-w-full rounded-sm hover:text-primary">{title}</ChapterSeriesLink>
       )}
@@ -138,7 +133,6 @@ export function DiscoverFeatureLoading({ series }: { series: boolean }) {
       <span className="sr-only">{series ? "Chargement des séries…" : "Chargement des chapitres…"}</span>
       <DiscoverFeatureCoverLoading />
       <div aria-hidden="true" className={featureCopy}>
-        {series && <Skeleton className={cn(placeholder, "mb-2.5 h-4 w-28")} />}
         <Skeleton className={cn(placeholder, "h-9 w-full max-w-[26rem] md:h-14")} />
         {!series && <Skeleton className={cn(placeholder, "mt-2 h-5 w-24")} />}
         <Skeleton className={cn(placeholder, "mt-3 h-5 w-3/4 max-w-64")} />
