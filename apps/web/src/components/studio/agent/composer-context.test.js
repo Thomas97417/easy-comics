@@ -69,7 +69,9 @@ test("retirer le repère conserve le brouillon, la portée et le réglage de mé
     fireEvent.click(button("Sélectionner la bulle"));
     expect(ui.getByText("Repère pour l’agent")).toBeTruthy();
     expect(ui.getByText(bubble.name)).toBeTruthy();
-    expect(ui.getByText("Tous les calques modifiables")).toBeTruthy();
+    expect(ui.getByText(page.name)).toBeTruthy();
+    expect(ui.queryByText("Planche active")).toBeNull();
+    expect(ui.queryByText("Tous les calques modifiables")).toBeNull();
     typeMessage("Déplace cette bulle.");
     await act(async () => fireEvent.click(button("Envoyer")));
     const first = JSON.parse(sent[0].context);
@@ -90,7 +92,7 @@ test("retirer le repère conserve le brouillon, la portée et le réglage de mé
     expect(ui.queryByText("Repère pour l’agent")).toBeNull();
     expect(ui.queryByText("Image jointe au message")).toBeNull();
     expect(toggle().getAttribute("aria-checked")).toBe("false");
-    expect(ui.getByText("Tous les calques modifiables")).toBeTruthy();
+    expect(ui.getByRole("textbox", { description: page.name })).toBe(input);
     expect(input.value).toBe(text);
     expect(window.document.activeElement).toBe(input);
     await act(async () => fireEvent.click(button("Envoyer")));
