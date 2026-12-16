@@ -156,28 +156,32 @@ html:has(.reader-fullscreen) {
   object-fit: fill;
 }
 
-@media (width < 48rem) {
-  [data-webtoon]:not(.reader-fullscreen) {
-    position: relative;
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
+[data-webtoon]:not(.reader-fullscreen) {
+  --reader-header-height: 4.5rem;
+  position: relative;
+  grid-template-rows: minmax(0, 1fr);
+}
 
+[data-webtoon]:not(.reader-fullscreen) > header {
+  position: absolute;
+  z-index: 1;
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
   [data-webtoon]:not(.reader-fullscreen) > header {
-    position: absolute;
-    z-index: 1;
-    width: 100%;
     transition: translate 180ms ease;
   }
+}
 
-  [data-webtoon]:not(.reader-fullscreen):has(.reader-stage[data-hidden]) > header:not(:focus-within) {
-    translate: 0 -105%;
-  }
+[data-webtoon][data-header-hidden]:not(.reader-fullscreen) > header:not(:focus-within) {
+  translate: 0 -105%;
+}
 
-  [data-webtoon]:not(.reader-fullscreen) .reader-viewport {
-    padding-top: 4.5rem;
-  }
+[data-webtoon]:not(.reader-fullscreen) .reader-viewport {
+  padding-top: var(--reader-header-height);
+}
 
-  [data-webtoon]:not(.reader-fullscreen) .reader-sheets {
-    scroll-margin-top: 4.5rem;
-  }
+[data-webtoon]:not(.reader-fullscreen) .reader-sheets {
+  scroll-margin-top: var(--reader-header-height);
 }

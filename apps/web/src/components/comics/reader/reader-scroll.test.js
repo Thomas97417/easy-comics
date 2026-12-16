@@ -7,6 +7,39 @@ import { renderReader, setupReaderTests } from "./reader-test-utils";
 
 setupReaderTests();
 
+test("l’en-tête du webtoon se masque à la descente et revient en remontant ou en touchant une case", () => {
+  const reader = renderReader(["1", "2"], "serie", "ep1", undefined, { webtoon: true });
+  const { view } = reader;
+  const section = reader.getByRole("region", { name: "Lecteur de bande dessinée" });
+  Object.defineProperties(view, { clientHeight: { value: 500 }, scrollHeight: { value: 3000 } });
+  Object.defineProperty(view.querySelector(".reader-details"), "offsetTop", { value: 2000 });
+  const scroll = (scrollTop) => fireEvent.scroll(view, { target: { scrollTop } });
+  const hidden = () => section.hasAttribute("data-header-hidden");
+
+  scroll(40);
+  expect(hidden()).toBe(false);
+  scroll(300);
+  expect(hidden()).toBe(true);
+  scroll(298);
+  expect(hidden()).toBe(true);
+  scroll(250);
+  expect(hidden()).toBe(false);
+  scroll(450);
+  expect(hidden()).toBe(true);
+  fireEvent.click(view.querySelector("img"));
+  expect(hidden()).toBe(false);
+
+  scroll(2540);
+  scroll(2500);
+  expect(hidden()).toBe(true);
+  scroll(1600);
+  expect(hidden()).toBe(true);
+  scroll(1400);
+  expect(hidden()).toBe(false);
+  scroll(0);
+  expect(hidden()).toBe(false);
+});
+
 function scrollingReader() {
   const children = createElement(Fragment, null,
     createElement("div", { id: "publication" }, createElement("section", { id: "commentaires" }, "Discussion")),

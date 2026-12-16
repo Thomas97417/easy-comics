@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import type { Publication } from "@/lib/comic/reader";
+import { clamp } from "@/lib/comic/geometry";
+import { chapterScrollEnd, type Publication } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
 import { CommentDraftProvider } from "../publication-comments";
 import { useChapterView } from "../use-chapter-view";
@@ -34,7 +35,8 @@ function ReaderChapter({
   const count = pages.length;
   const vertical = publication.webtoon;
   const reader = useRef<HTMLElement>(null);
-  const [hidden, setHidden] = useState(false);
+  const [headerHidden, setHeaderHidden] = useState(false);
+  const lastScrollTop = useRef(0);
   const trackView = useChapterView(_id);
   const { initial, mode, changeMode, persist } = useReaderStorage(publication, account, startAtEnd);
   const continuous = mode === "scroll";
@@ -58,6 +60,17 @@ function ReaderChapter({
   const previous = position.previous ?? previousChapter;
   const next = position.next ?? nextChapter;
 
+  function updateHeader(view: HTMLDivElement) {
+    // Ignorer le rebond en bout de chapitre et les petits mouvements du pavé tactile.
+    const top = clamp(view.scrollTop, 0, view.scrollHeight - view.clientHeight);
+    const delta = top - lastScrollTop.current;
+    if (top > 0 && Math.abs(delta) < 12) return;
+    lastScrollTop.current = top;
+    // Laisser le lien de retour dégagé tant que les commentaires sont à l’écran.
+    if (delta < 0 && top > chapterScrollEnd(view)) return;
+    setHeaderHidden(top > 80 && delta > 0);
+  }
+
   function turn(direction: -1 | 1, byScreen = false) {
     const target = direction === -1 ? previous : next;
     if (vertical || byScreen) {
@@ -76,6 +89,7 @@ function ReaderChapter({
     <section
       id={sharedScroll ? undefined : "haut-de-page"} ref={reader} aria-label="Lecteur de bande dessinée" tabIndex={-1}
       data-webtoon={vertical}
+      data-header-hidden={headerHidden || undefined}
       data-idle={idle || undefined}
       className={cn("grid h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-background", fullscreen && "reader-fullscreen")}
     >
@@ -87,7 +101,7 @@ function ReaderChapter({
           changeMode(value);
         }}
       />
-      <div className="reader-stage" data-hidden={hidden || undefined} data-scroll={sharedScroll || undefined}
+      <div className="reader-stage" data-scroll={sharedScroll || undefined}
         data-navigation={!vertical && (count > 1 || previousChapter || nextChapter) ? "" : undefined}>
         <div
           ref={viewport} role="region" aria-label={vertical ? "Chapitre" : "Planches"} tabIndex={0}
@@ -96,11 +110,11 @@ function ReaderChapter({
           onTouchStart={vertical ? undefined : input.onTouchStart}
           onTouchEnd={vertical ? undefined : input.onTouchEnd}
           onClick={vertical ? (event) => {
-            if (event.target instanceof Element && !event.target.closest(".reader-details")) setHidden(false);
+            if (event.target instanceof Element && !event.target.closest(".reader-details")) setHeaderHidden(false);
           } : undefined}
           onScroll={(event) => {
             onScroll();
-            if (vertical) setHidden(event.currentTarget.scrollTop > 80);
+            if (vertical) updateHeader(event.currentTarget);
           }}
         >
           <div id={sharedScroll ? "haut-de-page" : undefined} className="reader-sheets" data-mode={mode} style={{ "--scale": zoom / 100 } as CSSProperties}>
