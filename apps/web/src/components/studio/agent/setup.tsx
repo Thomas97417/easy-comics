@@ -1,13 +1,35 @@
-import { useId } from "react";
+import { useContext, useId } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, KeyRound } from "lucide-react";
 import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
 import { directProviders, ProviderPanelContent, providerPanelAction } from "@/components/agent-access/provider-panel";
 import { OpenRouterConnect } from "@/components/openrouter-connect";
+import { BillingContext } from "@/components/subscription/access";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SubscriptionLink } from "./subscription-access";
+import { TrameOffer } from "./trame-offer";
 import type { OpenConnections } from "./types";
+
+function SignIn() {
+  const returnTo = useLocation({ select: (location) => location.href });
+  return (
+    <section className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
+      <h2 className="comic-type section-title text-[1.35rem]">Compte Trame</h2>
+      <p className="mt-2.5 text-[13px] leading-5 text-pretty text-muted-foreground">
+        Connectez-vous à Trame pour utiliser l’agent dans l’atelier.
+      </p>
+      <Link
+        to="/sign-in"
+        search={{ retour: returnTo }}
+        className={cn(buttonVariants({ variant: "brand", size: "lg" }), "mt-4 w-full justify-between rounded-md px-3 font-semibold")}
+      >
+        Se connecter à Trame
+        <ArrowRight aria-hidden="true" />
+      </Link>
+    </section>
+  );
+}
 
 export function AgentSetup({ mode, provider = "openrouter", canChooseModel = false, openConnections }: {
   mode: "sign-in" | "connect" | "reconnect";
@@ -15,87 +37,79 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
   canChooseModel?: boolean;
   openConnections?: OpenConnections;
 }) {
-  const returnTo = useLocation({ select: (location) => location.href });
+  const billing = useContext(BillingContext);
   const keysTitle = useId();
-  const signIn = mode === "sign-in";
+  if (mode === "sign-in") return <SignIn />;
+
   const reconnect = mode === "reconnect";
-  const openrouter = provider === "openrouter" || provider === "trame";
-  const providers = provider === "openrouter" || provider === "trame" ? directProviders : [provider];
+  const showOffer = !reconnect && billing?.enabled && !billing.subscription;
+  const showRouter = !reconnect || provider === "openrouter" || provider === "trame";
+  const providers = showRouter ? directProviders : [provider];
+  const routerButton = showRouter && (
+    <OpenRouterConnect
+      className="h-10 w-full flex-row-reverse justify-between rounded-sm border-input px-3 text-[13px]"
+      variant="outline"
+    />
+  );
   return (
-    <section
-      className={cn("min-h-0 overflow-y-auto px-4", reconnect ? "border-b bg-card py-3" : "flex-1 py-5")}
-    >
-      <h2 className={cn("comic-type section-title", reconnect ? "text-base" : "text-[1.35rem]")}>
-        {signIn ? "Compte Trame" : provider === "trame" ? "Abonnement Trame inactif" : reconnect ? `${providerNames[provider]} à connecter` : "Connecter un fournisseur IA"}
-      </h2>
-      {signIn && (
-        <p className="mt-2.5 text-[13px] leading-5 text-pretty text-muted-foreground">
-          Connectez-vous à Trame pour utiliser l’agent dans l’atelier.
-        </p>
-      )}
-      <div className={cn("grid gap-3 pe-0.5", reconnect ? "mt-2" : "mt-4")}>
-        {!signIn && <SubscriptionLink />}
-        {signIn ? (
-          <Link
-            to="/sign-in"
-            search={{ retour: returnTo }}
-            className={cn(
-              buttonVariants({ variant: "brand", size: "lg" }),
-              "w-full justify-between rounded-md px-3 font-semibold",
-            )}
-          >
-            Se connecter à Trame
-            <ArrowRight aria-hidden="true" />
-          </Link>
-        ) : openrouter ? (
-          <OpenRouterConnect
-            className={cn(
-              "agent-provider-print print-panel comic-type w-full flex-row-reverse justify-between rounded-[2px] px-3 text-base",
-              reconnect ? "h-9 border-foreground/70" : "h-11",
-            )}
-            variant={reconnect ? "outline" : "brand"}
-          />
-        ) : null}
-        {!signIn && openConnections && (
-          <div className="grid gap-2">
-            {openrouter && (
-              <h3 id={keysTitle} className="text-xs leading-5 font-semibold text-muted-foreground">
-                Connexion par clé API
-              </h3>
-            )}
-            <ul
-              aria-labelledby={openrouter ? keysTitle : undefined}
-              className={cn("grid gap-2.5", openrouter && "grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))]")}
-            >
-              {providers.map((name) => (
-                <li key={name} className="agent-provider-frame" data-provider={name}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className={cn(
-                      providerPanelAction,
-                      openrouter && "min-h-17 flex-col items-start gap-1 px-2.5 [&>svg]:self-end",
-                    )}
-                    onClick={() => openConnections(name)}
-                  >
-                    <ProviderPanelContent provider={name} detail={openrouter ? undefined : "Configurer la clé API"} />
-                  </Button>
-                </li>
-              ))}
-            </ul>
+    <div className={cn("min-h-0 overflow-y-auto px-4", reconnect ? "border-b bg-card py-3" : "flex-1 py-5")}>
+      {showOffer && (
+        <>
+          <TrameOffer />
+          <div aria-hidden="true" className="my-5 flex items-center gap-3 text-xs font-medium text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />ou<span className="h-px flex-1 bg-border" />
           </div>
+        </>
+      )}
+      <section>
+        <h2 className={cn("comic-type section-title", reconnect ? "text-base" : "text-lg")}>
+          {reconnect
+            ? provider === "trame" ? "Abonnement Trame inactif" : providerNames[provider] + " à connecter"
+            : "Utiliser mon fournisseur IA"}
+        </h2>
+        {!reconnect && (
+          <p className="mt-2 text-xs leading-5 text-pretty text-muted-foreground">
+            Votre fournisseur facture les appels de l’agent.
+          </p>
         )}
-      </div>
-      {mode === "connect" && (
-        <p className="mt-4 text-xs leading-5 text-pretty text-muted-foreground">
-          Avec une connexion personnelle, les appels sont facturés par le fournisseur choisi.
-        </p>
-      )}
-      {canChooseModel && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Vous pouvez aussi choisir un fournisseur connecté dans Modèles et réglages.
-        </p>
-      )}
-    </section>
+        <div className={cn("grid gap-3 pe-0.5", reconnect ? "mt-2" : "mt-3")}>
+          {reconnect && <SubscriptionLink />}
+          {reconnect && routerButton}
+          {openConnections && (
+            <div className="grid gap-2">
+              {showRouter && (
+                <h3 id={keysTitle} className="flex items-center gap-1.5 text-xs font-semibold">
+                  <KeyRound aria-hidden="true" className="size-3.5" />
+                  Avec une clé API
+                </h3>
+              )}
+              <ul
+                aria-labelledby={showRouter ? keysTitle : undefined}
+                className={cn("grid gap-2.5", showRouter && "grid-cols-[repeat(auto-fit,minmax(min(100%,8.125rem),1fr))]")}
+              >
+                {providers.map((name) => (
+                  <li key={name} className="agent-provider-frame" data-provider={name}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className={cn(providerPanelAction, showRouter && "h-full min-h-11 gap-1 px-2.5")}
+                      onClick={() => openConnections(name)}
+                    >
+                      <ProviderPanelContent provider={name} detail={showRouter ? undefined : "Configurer la clé API"} />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {!reconnect && routerButton}
+        </div>
+        {canChooseModel && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Vous pouvez aussi choisir un fournisseur connecté dans Modèles et réglages.
+          </p>
+        )}
+      </section>
+    </div>
   );
 }

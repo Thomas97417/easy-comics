@@ -343,6 +343,16 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     isAuthenticated = true;
     rerender(renderPanel());
     expect(getByRole("button", connect)).toBeTruthy();
+    const subscriptionLink = { name: "Voir les abonnements" };
+    expect(queryByRole("link", subscriptionLink)).toBeNull();
+    updateConversation(false, [], undefined, { billing: { enabled: true, subscription: null } });
+    const offer = getByRole("link", subscriptionLink);
+    expect(offer.getAttribute("href")).toBe("/settings?section=subscription");
+    expect(getByRole("heading", { name: "Abonnement Trame" })).toBeTruthy();
+    expect(getByText("Sans clé API")).toBeTruthy();
+    for (const name of ["Google Gemini", "OpenAI", connect.name]) {
+      expect(offer.compareDocumentPosition(getByRole("button", { name })) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
     const prepared = getByRole("textbox", message);
     dom.window.webkitSpeechRecognition = class {
       start() {
@@ -393,6 +403,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     }
 
     updateConversation(true);
+    expect(queryByRole("link", subscriptionLink)).toBeNull();
     expect(getByRole("textbox", message).value).toBe("Une page de nuit.");
     expect(getByRole("button", { name: "Envoyer" }).disabled).toBe(false);
     typeText(prepared, "");
