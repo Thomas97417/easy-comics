@@ -173,7 +173,9 @@ Avant la génération, retirer les illustrations inutiles pour ajuster le nombre
 
 ### Mémoire narrative
 
-Pour créer une suite, ouvrir la dernière planche et décrire la scène dans **Agents IA**. Par exemple, « Prépare une page 5 en quatre cases. Fais revenir le drone de la page 1. » Déplier **Mémoire narrative** pour relire les extraits et les résumés, corriger un résumé avec le crayon ou désactiver la mémoire pour un envoi.
+Pour créer une suite, ouvrir la dernière planche et décrire la scène dans **Agents IA**. Par exemple, « Prépare une page 5 en quatre cases. Fais revenir le drone de la page 1. »
+
+Ouvrir **Mémoire narrative** pour relire les pages dans l’ordre du récit. Choisir **Modifier** sur une page pour rédiger un résumé à partir de son extrait, même avant le premier envoi, ou modifier un résumé existant. **Enregistrer le résumé** conserve le texte (400 caractères maximum) sans modifier la planche ni envoyer de message. Décocher **Inclure dans cette demande** pour désactiver la mémoire le temps d’un envoi.
 
 - Les conversations et les rôles d’un même compte partagent les résumés de ce brouillon dans Convex. À chaque demande, l’atelier tient compte des pages du canevas jusqu’à la page active incluse, même avant enregistrement. Les planches vides et les calques masqués sont exclus de la mémoire. Une proposition entre dans le récit une fois appliquée au projet.
 - Le chat reçoit les résumés disponibles, des extraits de texte et jusqu’à quatre aperçus automatiques en plus des pièces jointes manuelles. L’atelier privilégie la dernière planche illustrée, les numéros de page cités et les planches à résumer. Les extraits des anciennes pages résumées restent consultables par l’agent. En l’absence de page jointe, le modèle d’illustration reçoit pour chaque nouveau dessin la dernière planche illustrée et, le cas échéant, une page antérieure citée par numéro. Les retouches conservent leurs références habituelles.

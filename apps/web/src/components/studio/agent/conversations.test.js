@@ -1,11 +1,13 @@
 import { expect, spyOn, test } from "bun:test";
+import * as effects from "@base-ui/utils/useIsoLayoutEffect";
 import { ConvexProviderWithAuth } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { Link, RouterContextProvider, createMemoryHistory, createRootRoute, createRoute, createRouter, useLocation } from "@tanstack/react-router";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
+import { maxNarrativeSummary } from "@my-better-t-app/backend/agent/narrative";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
 import { JSDOM } from "jsdom";
-import { createElement, useState } from "react";
+import { createElement, useLayoutEffect, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { mainConversation } from "@/lib/comic/agent/notifications";
 import { newPage, newText } from "@/lib/comic/model";
@@ -103,6 +105,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
   dom.window.HTMLElement.prototype.attachEvent = () => {};
   dom.window.HTMLElement.prototype.detachEvent = () => {};
   dom.window.PointerEvent ??= dom.window.MouseEvent;
+  dom.window.HTMLCanvasElement.prototype.getContext = () => null;
+  Object.defineProperty(dom.window.document, "fonts", { value: { load: async () => [] } });
   const globals = {
     window: dom.window, document: dom.window.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement,
     Node: dom.window.Node, getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
@@ -111,6 +115,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
   };
   const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, globals);
+  // Base UI is loaded before JSDOM and otherwise skips mounting the dialog portal.
+  const layoutEffect = spyOn(effects, "useIsoLayoutEffect").mockImplementation(useLayoutEffect);
   const notifications = spyOn(toast, "add").mockImplementation(() => "toast");
   const draftKey = crypto.randomUUID();
   const agent = mockConversations(draftKey);
@@ -182,8 +188,27 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     const memory = () => ui.getByRole("button", { name: /Mémoire narrative/ });
     fireEvent.click(memory());
     await ui.findByText("Direction le port !");
+    const edit = () => ui.findByRole("button", { name: "Modifier le résumé · Page 1" });
+    const saveSummary = () => ui.getByRole("button", { name: "Enregistrer le résumé" });
+    const summaryField = () => ui.getByRole("textbox", { name: "Résumé de la page" });
+    function typeSummary(value) {
+      const input = summaryField();
+      fireEvent.focusIn(input);
+      fireEvent.change(input, { target: { value } });
+      fireEvent.keyUp(input, { key: "End" });
+    }
+    fireEvent.click(await edit());
+    expect(summaryField().value).toBe("Direction le port !");
+    expect(saveSummary().disabled).toBe(false);
+    typeSummary("x".repeat(maxNarrativeSummary + 1));
+    expect(saveSummary().disabled).toBe(true);
+    typeSummary("  ");
+    expect(saveSummary().disabled).toBe(true);
+    fireEvent.click(ui.getByRole("button", { name: "Annuler" }));
+    expect(ui.getByText("Extrait")).toBeTruthy();
     fireEvent.click(ui.getByRole("checkbox", { name: "Inclure dans cette demande" }));
-    fireEvent.click(memory());
+    fireEvent.click(ui.getByRole("button", { name: "Terminé" }));
+    await ui.findByRole("button", { name: /Mémoire narrative.*Désactivée/ });
     await send("Préparer le décor");
     expect(agent.memories).toEqual([undefined]);
     typeMessage("Brouillon du décor");
@@ -211,17 +236,17 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     await waitFor(() => expect(field().value).toBe("Brouillon du décor"));
     expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(false);
     fireEvent.click(memory());
-    fireEvent.click(await ui.findByRole("button", { name: "Corriger le résumé · Page 1" }));
-    const correction = await ui.findByRole("textbox", { name: "Résumé de la page" });
-    expect(correction.value).toBe("Au port");
-    fireEvent.focusIn(correction);
-    fireEvent.change(correction, { target: { value: "En route vers le port" } });
-    fireEvent.keyUp(correction, { key: "End" });
-    fireEvent.click(ui.getByRole("button", { name: "Enregistrer le résumé" }));
+    fireEvent.click(await edit());
+    expect(summaryField().value).toBe("Au port");
+    expect(saveSummary().disabled).toBe(true);
+    typeSummary("En route vers le port");
+    fireEvent.click(saveSummary());
     await ui.findByText("En route vers le port");
+    expect(ui.getByText("Votre résumé")).toBeTruthy();
+    fireEvent.click(ui.getByRole("button", { name: "Terminé" }));
+    await ui.findByRole("textbox", { name: "Message à l’agent" });
     expect(field().value).toBe("Brouillon du décor");
     expect(agent.memories).toHaveLength(2);
-    fireEvent.click(memory());
     expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
     expect(agent.read).toEqual([main]);
 
@@ -263,7 +288,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: mainConversation });
     expect(within(await ui.findByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
   } finally {
-    cleanup();
+    await act(async () => cleanup());
+    layoutEffect.mockRestore();
     notifications.mockRestore();
     dom.window.close();
     Object.assign(globalThis, previous);

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import { agent, draftKey, provider, restoreMocks, routerPlanSchema, routerStream, routerText, sendArgs, setup } from "./fixtures";
-import { maxNarrativeExcerpt } from "./narrative";
+import { maxNarrativeExcerpt, maxNarrativeSummary } from "./narrative";
 
 afterEach(restoreMocks);
 
@@ -152,6 +152,43 @@ test("seules la dernière planche et la page citée guident l’illustration apr
   await t.mutation(internal.agent.keys.removeUser, { ownerId: "alice" });
   expect((await state()).memory).toEqual([]);
   expect(await t.run((ctx) => ctx.db.get(preview))).toBeNull();
+});
+
+test("un résumé manuel peut précéder le premier envoi et reste privé et prioritaire", async () => {
+  const { alice, bob, queued, state, t } = await setup();
+  const first = { draftKey, pageId: "p1", fingerprint: "a".repeat(64), summary: "  Le port  " };
+  for (const invalid of [{ pageId: "" }, { fingerprint: "x" }, { summary: " " }, { summary: "x".repeat(maxNarrativeSummary + 1) }]) {
+    await expect(alice.mutation(agent.memory.correct, { ...first, ...invalid })).rejects.toThrow();
+  }
+  await alice.mutation(agent.memory.correct, first);
+  await expect(alice.mutation(agent.memory.correct, first)).rejects.toThrow("changé");
+  await alice.mutation(agent.memory.correct, { ...first, pageId: "p2", summary: "Le retour" });
+  expect(queued).toHaveLength(0);
+  expect((await bob.query(agent.studio.get, { draftKey })).memory).toEqual([]);
+  expect((await state()).memory).toMatchObject([
+    { pageId: "p1", summary: "Le port", corrected: true }, { pageId: "p2", summary: "Le retour", corrected: true },
+  ]);
+  const id = await alice.mutation(agent.turns.send, request([entry("p1")], { context: context(["p1", "p2"], "p1") }));
+  expect((await t.run((ctx) => ctx.db.get(id))).narrative).toMatchObject([{ summary: "Le port", corrected: true }]);
+  expect((await state()).memory[1].summary).toBe("Le retour");
+});
+
+test("un extrait modifié pendant la génération garde son résumé et seul l’aperçu à jour est réutilisé", async () => {
+  const { alice, queued, state, t } = await setup();
+  const preview = await savePreview(t, "alice");
+  provider({ message: "OK", commands: [], memory: [{ page: 1, summary: "Trop tard" }] });
+  await alice.mutation(agent.turns.send, request([{ ...entry("p1"), illustrated: true, preview }]));
+  const edit = { draftKey, pageId: "p1", fingerprint: "a".repeat(64), previousFingerprint: "a".repeat(64), summary: "Iris" };
+  await alice.mutation(agent.memory.correct, edit);
+  await queued.shift()();
+  expect((await state()).memory[0]).toMatchObject({ summary: "Iris", corrected: true, preview });
+
+  const revised = { ...edit, fingerprint: "b".repeat(64), previous: edit.summary, summary: "Iris repart." };
+  await alice.mutation(agent.memory.correct, revised);
+  expect((await state()).memory[0]).toEqual({
+    pageId: "p1", fingerprint: revised.fingerprint, summary: revised.summary, corrected: true,
+  });
+  await expect(alice.mutation(agent.memory.correct, { ...revised, previous: revised.summary })).rejects.toThrow("changé");
 });
 
 test("les corrections sont privées, versionnées et prioritaires dans les autres conversations", async () => {

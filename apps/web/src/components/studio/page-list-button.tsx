@@ -7,7 +7,7 @@ import { ComicSurface } from "./comic-surface";
 
 export type PageChange = "new" | "modified";
 
-function PageThumbnail({ page }: { page: ComicPage }) {
+export function PageThumbnail({ page, className }: { page: ComicPage; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -20,13 +20,13 @@ function PageThumbnail({ page }: { page: ComicPage }) {
       if (!entry.isIntersecting) return;
       setVisible(true);
       observer.disconnect();
-    }, { root: element.closest("ul"), rootMargin: "100px 0px" });
+    }, { root: element.closest("ul, ol"), rootMargin: "100px 0px" });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
 
   return (
-    <span ref={ref} className="flex h-[54px] w-[41px] shrink-0 items-center justify-center">
+    <span ref={ref} className={cn("flex h-[54px] w-[41px] shrink-0 items-center justify-center", className)}>
       {visible && (
         <ComicSurface
           page={page}
