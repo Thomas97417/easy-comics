@@ -1,25 +1,8 @@
 import { expect, spyOn, test } from "bun:test";
 import { act, fireEvent, waitFor } from "@testing-library/react/pure";
-import { chapters, mockSeries, mount, series, setupProjectTabs } from "./project-tabs-test-utils";
+import { chapters, delayedPage, mockSeries, mount, series, setupProjectTabs } from "./project-tabs-test-utils";
 
 setupProjectTabs();
-
-function delayedPage() {
-  const listeners = new Set();
-  let result;
-  return {
-    listeners,
-    localQueryResult: () => result,
-    onUpdate(update) {
-      listeners.add(update);
-      return () => listeners.delete(update);
-    },
-    resolve(page) {
-      result = { page, isDone: true, continueCursor: "" };
-      listeners.forEach((update) => update());
-    },
-  };
-}
 
 test("les trois listes démarrent avant le clic et le menu s’affiche complet dès la première ouverture", async () => {
   await mockSeries();

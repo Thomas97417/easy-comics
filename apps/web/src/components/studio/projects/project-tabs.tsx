@@ -124,15 +124,15 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
       {closing?.info && (
         <CloseProject title={closing.info.title} onClose={() => void close(closing, true)} onCancel={() => setClosingId(undefined)} />
       )}
-      {dialog && (
-        <Dialog open onOpenChange={(visible) => { if (!visible) setDialog(undefined); }}>
-          {dialog === "open" ? (
-            <OpenProject tabs={tabs} active={active} onOpen={open} onSample={() => setDialog("sample")} />
-          ) : (
-            <NewProject dialog={dialog} initialWebtoon={active.info?.webtoon} onOpen={open} />
-          )}
-        </Dialog>
-      )}
+      <Dialog open={!!dialog} onOpenChange={(visible) => { if (!visible) setDialog(undefined); }}>
+        <OpenProject
+          open={dialog === "open"} ownerId={ownerId} tabs={tabs} active={active}
+          onOpen={open} onSample={() => setDialog("sample")}
+        />
+        {dialog && dialog !== "open" && (
+          <NewProject dialog={dialog} initialWebtoon={active.info?.webtoon} onOpen={open} />
+        )}
+      </Dialog>
     </Tabs>
   );
 }

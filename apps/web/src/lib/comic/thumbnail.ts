@@ -18,10 +18,10 @@ export function thumbnailQuery(client: ConvexReactClient, project: SavedProject)
 }
 
 export function prefetchThumbnails(
-  queries: QueryClient, client: ConvexReactClient, owner: string, projects: SavedProject[],
+  queries: QueryClient, client: ConvexReactClient, owner: string, projects: SavedProject[], limit = 3,
 ) {
   // Les anciens projets peuvent nécessiter le transfert du brouillon entier.
-  for (const project of projects.slice(0, 3)) {
+  for (const project of projects.slice(0, limit)) {
     if (project.ownerId === owner && project.hasThumbnail) {
       void queries.prefetchQuery(thumbnailQuery(client, project));
     }

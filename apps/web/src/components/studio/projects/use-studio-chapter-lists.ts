@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import { useRouteList } from "@/hooks/use-route-list";
 import type { OwnedSeries } from "@/lib/comic/cloud";
 import { studioChapters, studioDrafts } from "@/lib/comic/route-lists";
-import { listLocalDrafts, watchSeriesDrafts, type DraftSummary } from "@/lib/comic/storage";
+import { listLocalDrafts, watchDraftWrites, type DraftSummary } from "@/lib/comic/storage";
 
 export function useStudioChapterLists(seriesId: OwnedSeries["_id"], draftKey: string, ownerId?: string) {
   const chapters = useRouteList(studioChapters, { seriesId });
@@ -20,9 +20,9 @@ export function useStudioChapterLists(seriesId: OwnedSeries["_id"], draftKey: st
     // Au retour sur un onglet, ses effets reprennent après les sauvegardes des autres éditeurs.
     setLocal(undefined);
     void refresh();
-    const unsubscribe = watchSeriesDrafts(seriesId, (key) => {
+    const unsubscribe = watchDraftWrites((write) => {
       // L’éditeur fournit déjà le titre et les pages du brouillon actif.
-      if (key !== draftKey) void refresh();
+      if (write.seriesId === seriesId && write.draftKey !== draftKey) void refresh();
     });
     return () => {
       version++;

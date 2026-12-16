@@ -87,6 +87,20 @@ export async function readDraft(key: string) {
   return "comic" in stored ? stored : { comic: stored, draftKey: crypto.randomUUID() };
 }
 
+function draftSummary(key: string, entry: LocalComicDraft | Comic, ownerId?: string): DraftSummary | undefined {
+  const { comic, cloud, draftKey, updatedAt } = "comic" in entry
+    ? entry : { comic: entry, cloud: undefined, draftKey: undefined, updatedAt: undefined };
+  if (!comic.pages.length) return;
+  // Seul le menu d’une série a besoin des copies modifiées des projets du compte.
+  if (cloud ? cloud.ownerId !== ownerId || cloud.clean : key !== currentDraftKey && !key.startsWith(draftPrefix)) return;
+  // Les anciens brouillons remplacés sur place peuvent avoir changé de draftKey.
+  const draftId = key.startsWith(draftPrefix) ? key.slice(draftPrefix.length) : undefined;
+  return {
+    draftId, draftKey, projectId: cloud?.projectId, title: comic.title,
+    webtoon: comic.webtoon, pageCount: comic.pages.length, updatedAt,
+  };
+}
+
 export async function listLocalDrafts(series?: { seriesId: string; ownerId?: string }) {
   const db = await database();
   return new Promise<DraftSummary[]>((resolve, reject) => {
@@ -103,21 +117,8 @@ export async function listLocalDrafts(series?: { seriesId: string; ownerId?: str
         resolve(summaries.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)));
         return;
       }
-      const entry: LocalComicDraft | Comic = cursor.value;
-      const key = String(cursor.primaryKey);
-      const { comic, cloud, updatedAt } = "comic" in entry ? entry : { comic: entry, cloud: undefined, updatedAt: undefined };
-      // Une copie modifiée peut préciser le titre d’un projet du compte, jamais son statut de publication.
-      const include = cloud
-        ? series && cloud.ownerId === series.ownerId && !cloud.clean
-        : key === currentDraftKey || key.startsWith(draftPrefix);
-      if (include && comic.pages.length) {
-        // Les anciens brouillons remplacés sur place peuvent avoir changé de draftKey.
-        const draftId = key.startsWith(draftPrefix) ? key.slice(draftPrefix.length) : undefined;
-        summaries.push({
-          draftId, draftKey: "comic" in entry ? entry.draftKey : undefined, projectId: cloud?.projectId,
-          title: comic.title, webtoon: comic.webtoon, pageCount: comic.pages.length, updatedAt,
-        });
-      }
+      const summary = draftSummary(String(cursor.primaryKey), cursor.value, series?.ownerId);
+      if (summary) summaries.push(summary);
       cursor.continue();
     };
   });
@@ -157,31 +158,28 @@ export function watchDraft(draftKey: string, onChange: () => void) {
   return () => channel?.removeEventListener("message", receive);
 }
 
-type SeriesWrite = { seriesId: string; draftKey: string };
-const seriesListeners = new Set<(write: SeriesWrite) => void>();
+type DraftWrite = { key: string; seriesId?: string; draftKey: string; local?: DraftSummary };
+const draftListeners = new Set<(write: DraftWrite) => void>();
 
-export function watchSeriesDrafts(seriesId: string, onChange: (draftKey: string) => void) {
+export function watchDraftWrites(notify: (write: DraftWrite) => void) {
   const channel = draftUpdates();
-  function notify(write: SeriesWrite) {
-    if (write.seriesId === seriesId) onChange(write.draftKey);
-  }
-  function receive(event: MessageEvent<SeriesWrite | string>) {
+  function receive(event: MessageEvent<DraftWrite | string>) {
     if (typeof event.data !== "string") notify(event.data);
   }
   // BroadcastChannel ne reçoit pas les sauvegardes des autres éditeurs de ce même atelier.
-  seriesListeners.add(notify);
+  draftListeners.add(notify);
   channel?.addEventListener("message", receive);
   return () => {
-    seriesListeners.delete(notify);
+    draftListeners.delete(notify);
     channel?.removeEventListener("message", receive);
   };
 }
 
 export async function writeDraft(key: string, draft: LocalComicDraft) {
-  await writeEntry(key, { ...draft, updatedAt: Date.now() });
-  const seriesId = draft.comic.targetSeries;
-  const change = seriesId ? { seriesId, draftKey: draft.draftKey } : draft.draftKey;
-  if (typeof change !== "string") seriesListeners.forEach((notify) => notify(change));
+  const entry = { ...draft, updatedAt: Date.now() };
+  await writeEntry(key, entry);
+  const change = { key, seriesId: draft.comic.targetSeries, draftKey: draft.draftKey, local: draftSummary(key, entry) };
+  draftListeners.forEach((notify) => notify(change));
   draftUpdates()?.postMessage(change);
 }
 

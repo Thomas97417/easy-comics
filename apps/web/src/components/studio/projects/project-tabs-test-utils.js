@@ -39,6 +39,23 @@ function installDom() {
   };
 }
 
+export function delayedPage() {
+  const listeners = new Set();
+  let result;
+  return {
+    listeners,
+    localQueryResult: () => result,
+    onUpdate(update) {
+      listeners.add(update);
+      return () => listeners.delete(update);
+    },
+    resolve(page) {
+      result = { page, isDone: true, continueCursor: "" };
+      listeners.forEach((update) => update());
+    },
+  };
+}
+
 function mockClient(project, { series, chapters = [], drafts = [], queries = {} }) {
   const projects = { page: chapters.length ? [...chapters, ...drafts] : [project], isDone: true, continueCursor: "" };
   const draftList = {
