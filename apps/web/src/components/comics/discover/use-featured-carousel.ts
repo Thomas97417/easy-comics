@@ -1,5 +1,6 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { ComicCardData } from "../comic-cards";
+import type { FeaturedItem } from "./discover-feature";
 
 const rotationDelay = 8_000;
 const manualRotationDelay = 16_000;
@@ -41,4 +42,33 @@ export function useFeaturedCarousel(items: readonly Pick<ComicCardData, "_id">[]
   }
 
   return { index, selectedManually: selection.manual, showSlide };
+}
+
+type SlideLayers = { current?: FeaturedItem; previous?: FeaturedItem };
+
+function slideKey(item: FeaturedItem) {
+  return `${item._id}-${item.cover}`;
+}
+
+export function useFeaturedSlides(items: FeaturedItem[], activeItem?: FeaturedItem) {
+  const [{ current, previous }, setLayers] = useState<SlideLayers>({});
+  const show = useCallback((item: FeaturedItem) => {
+    setLayers((layers) => {
+      if (layers.current && slideKey(layers.current) === slideKey(item)) return layers;
+      return { current: item, previous: layers.current };
+    });
+  }, []);
+
+  // Conserver la diapositive complète pendant le chargement de l’autre onglet et le fondu.
+  const mounted = new Map(items.map((item) => [slideKey(item), item]));
+  for (const layer of [current, previous]) {
+    if (layer && !mounted.has(slideKey(layer))) mounted.set(slideKey(layer), layer);
+  }
+  const slides = Array.from(mounted, ([key, item]) => {
+    const active = item === activeItem;
+    const front = current ? key === slideKey(current) : active;
+    const leaving = !!previous && key === slideKey(previous);
+    return { key, item, active, visible: front || leaving, interactive: active && front, entering: front && !!previous, leaving };
+  });
+  return { slides, show, finish: () => setLayers({ current }) };
 }

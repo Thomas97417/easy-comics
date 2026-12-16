@@ -10,12 +10,13 @@ import { ChapterNumberLink, ChapterSeriesLink } from "../chapter-links";
 import type { RecentChapterData, SeriesCardData } from "../comic-cards";
 import { ComicEmpty } from "../comic-layout";
 import { ComicChapters, ComicComments, ComicLikes, ComicViews } from "../comic-stats";
-import { DiscoverFeatureCovers } from "./discover-feature-cover";
+import { DiscoverFeatureCover, DiscoverFeatureCoverLoading } from "./discover-feature-cover";
+import { useFeaturedSlides } from "./use-featured-carousel";
 
 export type FeaturedItem = RecentChapterData | SeriesCardData;
 
 export const featureFrame = "overflow-hidden rounded-xl border bg-card";
-const featureLayout = "grid min-w-0 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]";
+const featureLayout = "grid min-w-0 grid-cols-1 grid-rows-[auto_auto] md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:grid-rows-1";
 // Les deux carrousels et leur chargement réservent le même espace au-dessus des onglets.
 const featureCopy = "@container flex h-84 min-w-0 flex-col items-start justify-center px-5 sm:px-7 md:h-88 lg:h-92 lg:px-9 xl:h-96";
 const featureAction = cn(buttonVariants({ variant: "brand" }), "h-11 gap-2 rounded-md px-4 text-sm font-bold");
@@ -42,29 +43,41 @@ export function DiscoverFeature({ items, activeItem, series, children }: {
   series: boolean;
   children: ReactNode;
 }) {
+  const { slides, show, finish } = useFeaturedSlides(items, activeItem);
+
   return (
     <div className={featureLayout}>
-      <div className="grid min-w-0 grid-cols-1">
-        <DiscoverFeatureCovers items={items} activeItem={activeItem} />
-        {children}
-      </div>
-      <div className="grid min-w-0 grid-cols-1">
-        {!activeItem && <DiscoverFeatureLoading series={series} />}
-        {items.map((slide, position) => (
-          <div
-            key={slide._id}
-            role="group"
-            aria-roledescription={items.length > 1 ? "diapositive" : undefined}
-            aria-label={items.length > 1 ? `${position + 1} sur ${items.length}` : undefined}
-            aria-hidden={slide !== activeItem}
-            inert={slide !== activeItem}
-            data-active={slide === activeItem ? "" : undefined}
-            className={cn(featureCopy, "discover-feature-slide inert:invisible")}
-          >
-            <DiscoverFeatureDetails item={slide} />
+      {!slides.length && (
+        <>
+          <DiscoverFeatureCoverLoading />
+          <DiscoverFeatureLoading series={series} />
+        </>
+      )}
+      {slides.map(({ key, item, active, visible, interactive, entering, leaving }, position) => (
+        <div
+          key={key}
+          role="group"
+          aria-roledescription={items.length > 1 ? "diapositive" : undefined}
+          aria-label={interactive && items.length > 1 ? `${position + 1} sur ${items.length}` : undefined}
+          aria-hidden={!interactive}
+          inert={!interactive}
+          data-active={interactive ? "" : undefined}
+          className={cn(
+            "col-span-full row-span-full grid min-w-0 grid-cols-subgrid grid-rows-subgrid bg-card",
+            !visible && "invisible",
+            entering && "discover-feature-enter z-10",
+          )}
+          onAnimationEnd={(event) => {
+            if (entering && event.target === event.currentTarget) finish();
+          }}
+        >
+          <DiscoverFeatureCover item={item} active={active} visible={visible} onReady={show} />
+          <div className={cn(featureCopy, entering && "discover-copy-enter", leaving && "discover-copy-leave")}>
+            <DiscoverFeatureDetails item={item} />
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
+      {children}
     </div>
   );
 }

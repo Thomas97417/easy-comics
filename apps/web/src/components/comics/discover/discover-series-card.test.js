@@ -56,7 +56,7 @@ test("le carrousel attend les dimensions avant d’afficher une couverture verti
   });
 });
 
-test("l’ancienne couverture reste visible et inactive jusqu’à la fin du fondu entre onglets", () => {
+test("le texte et la couverture changent ensemble dès que l’image de l’autre onglet est prête", () => {
   withDom(() => {
     const router = catalogRouter();
     const feature = (item) => createElement(RouterContextProvider, { router },
@@ -70,16 +70,27 @@ test("l’ancienne couverture reste visible et inactive jusqu’à la fin du fon
     }
 
     const first = loadCover("Mars");
+    const firstTitle = within(container).getByRole("heading", { name: "Mars" });
     rerender(feature());
     expect(first.closest("[inert]")).toBeTruthy();
+    expect(firstTitle.closest("[inert]")).toBe(first.closest("[inert]"));
     rerender(feature({ _id: "lune", title: "Lune", cover: "lune.webp", pageCount: 4, likeCount: 0, commentCount: 0 }));
     expect(first.isConnected).toBe(true);
     expect(first.closest(".invisible")).toBeNull();
-    expect(container.querySelector(".discover-cover-enter")).toBeNull();
+    expect(container.querySelector(".discover-feature-enter")).toBeNull();
+    expect(within(container).queryByRole("heading", { name: "Lune" })).toBeNull();
     const next = loadCover("Lune");
+    const incoming = next.closest(".discover-feature-enter");
+    expect(firstTitle.closest(".discover-copy-leave")).toBeTruthy();
+    const title = within(incoming).getByRole("heading", { name: "Lune" });
+    expect(title.closest(".discover-copy-enter")).toBeTruthy();
+    expect(within(incoming).getByRole("link", { name: /Lire le chapitre/ })).toBeTruthy();
     expect(container.querySelectorAll("img.blur-xl")).toHaveLength(2);
-    fireEvent.animationEnd(next.closest(".discover-cover-enter"));
+    fireEvent.animationEnd(title.closest(".discover-copy-enter"));
+    expect(firstTitle.isConnected).toBe(true);
+    fireEvent.animationEnd(incoming);
     expect(first.isConnected).toBe(false);
+    expect(firstTitle.isConnected).toBe(false);
     expect(next.isConnected).toBe(true);
   });
 });

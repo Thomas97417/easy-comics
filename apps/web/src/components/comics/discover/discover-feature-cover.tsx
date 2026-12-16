@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { BookOpen, Layers3 } from "lucide-react";
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ChapterSeriesLink } from "../chapter-links";
@@ -9,57 +9,11 @@ import type { FeaturedItem } from "./discover-feature";
 const coverSlot = "relative isolate grid aspect-video min-w-0 place-items-center overflow-hidden border-b bg-muted text-muted-foreground md:aspect-auto md:min-h-72 md:border-r md:border-b-0 lg:min-h-80";
 const coverPlaceholder = "absolute inset-0 bg-foreground/6 motion-reduce:animate-none";
 
-type CoverLayers = { current?: FeaturedItem; previous?: FeaturedItem };
-
-function coverKey(item: FeaturedItem) {
-  return `${item._id}-${item.cover}`;
+export function DiscoverFeatureCoverLoading() {
+  return <div aria-hidden="true" className={coverSlot}><Skeleton className={coverPlaceholder} /></div>;
 }
 
-export function DiscoverFeatureCovers({ items, activeItem }: { items: FeaturedItem[]; activeItem?: FeaturedItem }) {
-  const [{ current, previous }, setLayers] = useState<CoverLayers>({});
-  const show = useCallback((item: FeaturedItem) => {
-    setLayers((layers) => {
-      if (layers.current && coverKey(layers.current) === coverKey(item)) return layers;
-      return { current: item, previous: layers.current };
-    });
-  }, []);
-
-  // Un changement d’onglet remplace toute la liste. Garder les images du fondu montées.
-  const covers = new Map(items.map((item) => [coverKey(item), item]));
-  for (const layer of [current, previous]) {
-    if (layer && !covers.has(coverKey(layer))) covers.set(coverKey(layer), layer);
-  }
-  if (!covers.size) {
-    return <div aria-hidden="true" className={coverSlot}><Skeleton className={coverPlaceholder} /></div>;
-  }
-
-  return Array.from(covers, ([key, item]) => {
-    const active = item === activeItem;
-    const front = current ? key === coverKey(current) : active;
-    const visible = front || (!!previous && key === coverKey(previous));
-    const interactive = active && front;
-    return (
-      <div
-        key={key}
-        inert={!interactive}
-        aria-hidden={interactive ? undefined : true}
-        data-active={active ? "" : undefined}
-        className={cn(
-          "col-start-1 row-start-1 grid min-w-0",
-          !visible && "invisible",
-          front && previous && "discover-cover-enter z-10",
-        )}
-        onAnimationEnd={(event) => {
-          if (event.target === event.currentTarget && front && previous) setLayers({ current });
-        }}
-      >
-        <DiscoverFeatureCover item={item} active={active} visible={visible} onReady={show} />
-      </div>
-    );
-  });
-}
-
-function DiscoverFeatureCover({ item, active, visible, onReady }: {
+export function DiscoverFeatureCover({ item, active, visible, onReady }: {
   item: FeaturedItem;
   active: boolean;
   visible: boolean;
