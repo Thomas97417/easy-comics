@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { BookOpen, ChevronRight, List } from "lucide-react";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { useRouteList } from "@/hooks/use-route-list";
@@ -63,19 +63,26 @@ function Chapters({ series, currentId }: Props) {
   );
 }
 
-export function EpisodeList({ series, currentId, primary, className }: Props & { primary: boolean; className: string }) {
+export function EpisodeList({ series, currentId, primary, className, children }: Props & {
+  primary?: boolean;
+  className: string;
+  children?: ReactNode;
+}) {
   // En plein écran natif, le navigateur ne montre que les descendants du lecteur.
   const host = useRef<HTMLElement>(null);
   return (
     <Dialog onOpenChange={(open) => {
       if (open) host.current = document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : null;
     }}>
-      <DialogTrigger aria-label="Tous les chapitres" render={<Button variant={primary ? "default" : "outline"} className={className} />}>
+      <DialogTrigger aria-label="Tous les chapitres" title="Tous les chapitres"
+        render={<Button variant={primary ? "default" : "outline"} className={className} />}>
         <List aria-hidden="true" />
-        {primary ? "Tous les chapitres" : "Chapitres"}
+        {children ?? (primary ? "Tous les chapitres" : "Chapitres")}
       </DialogTrigger>
       <ComicDialogContent
         title="Tous les chapitres" description={`Chapitre ${series.chapter ?? 1} · ${series.title}`}
+        // Après un clic, le focus sur le bouton empêcherait l’en-tête de se masquer.
+        finalFocus={(interaction) => interaction === "keyboard"}
         portalContainer={host} className="max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden"
       >
         <Chapters series={series} currentId={currentId} />

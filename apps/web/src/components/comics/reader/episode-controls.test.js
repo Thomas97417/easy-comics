@@ -4,7 +4,7 @@ import { act, fireEvent, within } from "@testing-library/react/pure";
 import { getFunctionName } from "convex/server";
 import { createElement, useLayoutEffect } from "react";
 import { EpisodeEnd } from "./episode-controls";
-import { renderWithRouter, setupReaderTests } from "./reader-test-utils";
+import { renderReader, renderWithRouter, setupReaderTests } from "./reader-test-utils";
 
 setupReaderTests();
 
@@ -38,10 +38,10 @@ test("les flèches ouvrent le début du chapitre public voisin et disparaissent 
   expect(last.getByRole("button", { name: "Tous les chapitres" })).toBeTruthy();
 });
 
-test("la liste charge les chapitres à l’ouverture, repère le chapitre actuel et permet d’afficher la suite", async () => {
+test("l’en-tête ouvre la liste à la demande avec le chapitre actuel et les liens vers la suite", async () => {
   using layout = spyOn(effects, "useIsoLayoutEffect").mockImplementation(useLayoutEffect);
   const cursors = new Set();
-  const ui = renderEnd(1, {
+  const ui = renderReader(["1", "2"], "serie", "ep3", {
     watchQuery(query, { seriesId, paginationOpts: { cursor } }) {
       expect(getFunctionName(query)).toBe("comicSeries:chapters");
       expect(seriesId).toBe("serie");
@@ -49,9 +49,10 @@ test("la liste charge les chapitres à l’ouverture, repère le chapitre actuel
       const result = { page: cursor ? chapters.slice(2) : chapters.slice(0, 2), isDone: !!cursor, continueCursor: "suite" };
       return { localQueryResult: () => result, onUpdate: () => () => {} };
     },
-  });
+  }, { webtoon: true, chapter: 3, nextChapter: chapters[2] });
   expect(cursors.size).toBe(0);
-  fireEvent.click(ui.getByRole("button", { name: "Tous les chapitres" }));
+  const header = within(ui.container.querySelector("header"));
+  fireEvent.click(header.getByRole("button", { name: "Tous les chapitres" }));
   const dialog = await ui.findByRole("dialog", { name: "Tous les chapitres" });
   const list = within(dialog);
   expect((await list.findByRole("link", { name: /Chapitre 1/ })).getAttribute("href")).toBe("/publications/ep1");
@@ -60,4 +61,13 @@ test("la liste charge les chapitres à l’ouverture, repère le chapitre actuel
   expect((await list.findByRole("link", { name: /Chapitre 4/ })).getAttribute("href")).toBe("/publications/ep4");
   expect(list.queryByRole("button", { name: "Afficher la suite" })).toBeNull();
   await act(async () => ui.unmount());
+});
+
+test("le bouton des chapitres est réservé aux webtoons avec plusieurs chapitres publiés", () => {
+  const single = renderReader(["1"], "serie", "ep1", undefined, { webtoon: true });
+  expect(single.queryByRole("button", { name: "Tous les chapitres" })).toBeNull();
+  single.unmount();
+  const comic = renderReader(["1", "2"], "serie", "ep1", undefined, { nextChapter: chapters[1] });
+  expect(comic.queryByRole("button", { name: "Tous les chapitres" })).toBeNull();
+  expect(comic.getByRole("group", { name: "Mode de lecture" })).toBeTruthy();
 });

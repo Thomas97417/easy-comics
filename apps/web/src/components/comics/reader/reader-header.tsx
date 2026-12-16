@@ -4,6 +4,7 @@ import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import type { Publication, ReadingMode } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
+import { EpisodeList } from "./episode-list";
 
 type Props = {
   publication: Publication;
@@ -73,6 +74,18 @@ function ReaderTitle({ title, series, creator, webtoon, season }: Publication) {
   );
 }
 
+function WebtoonNavigation({ series, _id, previousChapter, nextChapter }: Publication) {
+  if (!series || (!previousChapter && !nextChapter)) {
+    return <span className="hidden text-xs font-bold tracking-widest text-primary uppercase sm:block">Webtoon</span>;
+  }
+  return (
+    <EpisodeList series={series} currentId={_id}
+      className="size-9 gap-2 rounded-md px-0 text-[13px] font-semibold sm:h-10 sm:w-auto sm:px-4 [&>svg]:size-[18px] [&>svg]:text-primary">
+      <span className="hidden sm:inline">Chapitres</span>
+    </EpisodeList>
+  );
+}
+
 export function ReaderHeader({ publication, mode, changeMode, fullscreen, toggleFullscreen }: Props) {
   const { resolvedTheme, setTheme } = useTheme();
   const Expand = fullscreen ? Minimize : Maximize;
@@ -81,7 +94,9 @@ export function ReaderHeader({ publication, mode, changeMode, fullscreen, toggle
   return (
     <header className="reader-bar top-0 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b bg-background px-2 py-2 sm:gap-5 sm:px-5 sm:py-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-7">
       <ReaderTitle {...publication} />
-      {publication.webtoon ? <span className="hidden text-xs font-bold tracking-widest text-primary uppercase sm:block">Webtoon</span> : <ReadingModes mode={mode} changeMode={changeMode} multiple={publication.pageCount > 1} />}
+      {publication.webtoon
+        ? <WebtoonNavigation {...publication} />
+        : <ReadingModes mode={mode} changeMode={changeMode} multiple={publication.pageCount > 1} />}
       <div className="flex items-center justify-end gap-3 lg:gap-5">
         <Button
           type="button" variant="ghost" size="icon" className="hidden size-10 rounded-full sm:inline-flex"
