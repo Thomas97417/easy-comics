@@ -1,0 +1,51 @@
+import type { SavedProject } from "./cloud";
+import type { DraftSummary } from "./storage";
+import { projectKey, type StudioSearch } from "./studio-session";
+
+type Project = SavedProject | DraftSummary;
+type Series = { _id: string; title: string };
+
+export type PickerProject = {
+  project: Project;
+  search: StudioSearch;
+  chapter?: number;
+  draft: boolean;
+};
+
+export type ProjectGroup = {
+  key: string;
+  series?: Series;
+  items: PickerProject[];
+};
+
+export function groupProjects(saved: SavedProject[], local: DraftSummary[], series: Series[]) {
+  const titles = new Map(series.map((item) => [item._id, item]));
+  const groups = new Map<string, ProjectGroup>();
+  const onAccount = new Set(saved.map((item) => item.draftKey));
+  const projects: Project[] = [...saved, ...local.filter((item) => !item.draftKey || !onAccount.has(item.draftKey))];
+
+  // La première occurrence place la série à la date de son projet le plus récent.
+  projects.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+  for (const project of projects) {
+    const cloud = "_id" in project;
+    const draft = !cloud || (!project.publicationId && !project.scheduledAt && !!project.targetSeries);
+    const seriesId = cloud && !draft ? project.seriesId : project.targetSeries;
+    const collection = seriesId ? titles.get(seriesId) : undefined;
+    const search: StudioSearch = cloud ? { projet: project._id } : { brouillon: project.draftId };
+    if (!cloud && collection) {
+      search.serie = collection._id;
+      search.webtoon = project.webtoon;
+    }
+    const key = collection ? `series:${collection._id}` : projectKey(search);
+    const group: ProjectGroup = groups.get(key) ?? { key, series: collection, items: [] };
+    group.items.push({ project, search, chapter: cloud ? project.chapter : undefined, draft });
+    groups.set(key, group);
+  }
+
+  for (const group of groups.values()) {
+    // Les chapitres programmés précèdent les brouillons, qui restent triés par date.
+    group.items.sort((a, b) => Number(a.draft) - Number(b.draft) ||
+      (a.chapter ?? Number.MAX_SAFE_INTEGER) - (b.chapter ?? Number.MAX_SAFE_INTEGER));
+  }
+  return [...groups.values()];
+}

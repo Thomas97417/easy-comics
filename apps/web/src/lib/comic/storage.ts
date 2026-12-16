@@ -17,6 +17,7 @@ export type LocalComicDraft = {
 export type DraftSummary = {
   draftId?: string;
   draftKey?: string;
+  targetSeries?: string;
   projectId?: string;
   title: string;
   webtoon?: boolean;
@@ -97,7 +98,7 @@ function draftSummary(key: string, entry: LocalComicDraft | Comic, ownerId?: str
   const draftId = key.startsWith(draftPrefix) ? key.slice(draftPrefix.length) : undefined;
   return {
     draftId, draftKey, projectId: cloud?.projectId, title: comic.title,
-    webtoon: comic.webtoon, pageCount: comic.pages.length, updatedAt,
+    webtoon: comic.webtoon, targetSeries: comic.targetSeries, pageCount: comic.pages.length, updatedAt,
   };
 }
 

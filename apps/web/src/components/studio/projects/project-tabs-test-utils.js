@@ -49,8 +49,8 @@ export function delayedPage() {
       listeners.add(update);
       return () => listeners.delete(update);
     },
-    resolve(page) {
-      result = { page, isDone: true, continueCursor: "" };
+    resolve(page, continueCursor = "") {
+      result = { page, isDone: !continueCursor, continueCursor };
       listeners.forEach((update) => update());
     },
   };
@@ -58,6 +58,7 @@ export function delayedPage() {
 
 function mockClient(project, { series, chapters = [], drafts = [], queries = {} }) {
   const projects = { page: chapters.length ? [...chapters, ...drafts] : [project], isDone: true, continueCursor: "" };
+  const seriesList = { page: series ? [series] : [], isDone: true, continueCursor: "" };
   const draftList = {
     page: drafts.map(({ _id, title, draftKey, pageCount, updatedAt }) => ({ projectId: _id, title, draftKey, pageCount, updatedAt })),
     isDone: true, continueCursor: "",
@@ -67,14 +68,19 @@ function mockClient(project, { series, chapters = [], drafts = [], queries = {} 
     isDone: true, continueCursor: "",
   };
   const conversations = [];
+  function queryKey(reference, args) {
+    const cursor = args.paginationOpts?.cursor;
+    return getFunctionName(reference) + (cursor ? ":" + cursor : "");
+  }
   return {
     setAuth: (_, ready) => ready(!!project),
     clearAuth: () => {},
-    watchQuery: (reference, args) => queries[getFunctionName(reference)] ?? ({
+    watchQuery: (reference, args) => queries[queryKey(reference, args)] ?? ({
       onUpdate: () => () => {},
       localQueryResult() {
         switch (getFunctionName(reference)) {
-          case "comicProjects:listMine": return projects;
+          case "comicProjects:studioList": return projects;
+          case "comicSeries:studioList": return seriesList;
           case "comicProjects:getMine": return projects.page.find((item) => item?._id === args.projectId) ?? null;
           case "comicSeries:getMine": return args.seriesId === series?._id ? series : null;
           case "comicSeries:studioChapters": return chapterList;

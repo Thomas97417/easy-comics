@@ -10,7 +10,7 @@ test("Ouvrir attend les deux listes préchargées et réutilise les résultats �
   const local = Promise.withResolvers();
   const read = spyOn(storage, "listLocalDrafts").mockReturnValue(local.promise);
   const account = delayedPage();
-  const { ui, button } = await mount(project, "/atelier", "L’orage", { queries: { "comicProjects:listMine": account } });
+  const { ui, button } = await mount(project, "/atelier", "L’orage", { queries: { "comicProjects:studioList": account } });
   expect(read).toHaveBeenCalled();
   expect(account.listeners.size).toBeGreaterThan(0);
   const reads = read.mock.calls.length;

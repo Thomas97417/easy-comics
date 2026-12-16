@@ -233,6 +233,18 @@ export const chapters = query({
   },
 });
 
+// Les brouillons locaux peuvent viser une série qui n’a encore aucun projet enregistré sur le compte.
+export const studioList = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    if (!user) return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db.query("series")
+      .withIndex("by_owner", (q) => q.eq("ownerId", user._id)).paginate(paginationOpts);
+    return { ...result, page: result.page.map(({ _id, title }) => ({ _id, title })) };
+  },
+});
+
 export const studioDrafts = query({
   args: { seriesId: v.id("series"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { seriesId, paginationOpts }) => {

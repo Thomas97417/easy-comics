@@ -44,6 +44,17 @@ test("l’atelier ne propose que les projets éditables de la série, dans l’o
     const author = t.withIdentity({ subject: ownerId });
     const current = await author.query(api.comicProjects.getMine, { projectId: second });
     expect(current).toMatchObject({ seriesId, chapter: 2 });
+    const paginationOpts = { cursor: null, numItems: 10 };
+    const index = await author.query(api.comicSeries.studioList, { paginationOpts });
+    expect(index.page).toHaveLength(2);
+    expect(index.page).toContainEqual({ _id: seriesId, title: "Dragon" });
+    const projects = await author.query(api.comicProjects.studioList, { paginationOpts });
+    expect(projects.page.find(({ _id }) => _id === second)).toEqual(current);
+    expect(projects.page.find(({ _id }) => _id === first)).toMatchObject({ seriesId, chapter: 1, publicationIsPrivate: true });
+    for (const other of [t, t.withIdentity({ subject: "bob" })]) {
+      expect((await other.query(api.comicProjects.studioList, { paginationOpts })).page).toEqual([]);
+      expect((await other.query(api.comicSeries.studioList, { paginationOpts })).page).toEqual([]);
+    }
     const list = (client, cursor = null, numItems = 12) => client.query(api.comicSeries.studioChapters, {
       seriesId, paginationOpts: { cursor, numItems },
     });
@@ -91,6 +102,10 @@ test("les brouillons de série sont privés, paginés par date et distincts des 
       seriesId, paginationOpts: { cursor, numItems: 1 },
     });
     const author = t.withIdentity({ subject: ownerId });
+    const { page: projects } = await author.query(api.comicProjects.studioList, { paginationOpts: { cursor: null, numItems: 10 } });
+    expect(projects.find(({ title }) => title === "Programmé")).toMatchObject({ seriesId, scheduledAt: expect.any(Number) });
+    expect(projects.find(({ _id }) => _id === first)).toMatchObject({ targetSeries: seriesId });
+    expect(projects.some(({ title }) => title === "Autre auteur")).toBe(false);
     const page = await list(author);
     expect(page.page).toEqual([{ projectId: last, draftKey: "Dernier", title: "Dernier", updatedAt: 2, pageCount: 1 }]);
     const next = await list(author, page.continueCursor);

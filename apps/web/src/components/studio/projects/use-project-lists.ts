@@ -2,11 +2,12 @@ import { QueryClientContext } from "@tanstack/react-query";
 import { useConvex, useConvexAuth } from "convex/react";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { useRouteList } from "@/hooks/use-route-list";
-import { projects } from "@/lib/comic/route-lists";
+import { groupProjects } from "@/lib/comic/project-groups";
+import { studioProjects, studioSeries } from "@/lib/comic/route-lists";
 import { currentDraftKey, draftStorageKey, listLocalDrafts, watchDraftWrites, type DraftSummary } from "@/lib/comic/storage";
 import { prefetchThumbnails } from "@/lib/comic/thumbnail";
 
-const visibleRows = 6;
+const visibleRows = 7;
 
 function useLocalProjects() {
   const [drafts, setDrafts] = useState<DraftSummary[] | null>();
@@ -47,22 +48,34 @@ function useLocalProjects() {
 
 export function useProjectLists(ownerId?: string) {
   const { isAuthenticated, isLoading } = useConvexAuth();
-  const account = useRouteList(projects, isAuthenticated ? {} : "skip");
+  const account = useRouteList(studioProjects, isAuthenticated ? {} : "skip");
+  const series = useRouteList(studioSeries, isAuthenticated ? {} : "skip");
+  // Ne pas couper une série entre deux pages, ni exclure ses anciens chapitres de la recherche.
+  useEffect(() => {
+    if (account.status === "CanLoadMore") account.loadMore();
+    if (series.status === "CanLoadMore") series.loadMore();
+  }, [account, series]);
   const drafts = useLocalProjects();
+  const ready = !isLoading && drafts !== undefined &&
+    (!isAuthenticated || (account.status === "Exhausted" && series.status === "Exhausted"));
+  const groups = ready ? groupProjects(account.results, drafts ?? [], series.results) : [];
   const client = useConvex();
   const queries = useContext(QueryClientContext);
-  const covers = account.results.slice(0, visibleRows)
-    .map((item) => item.hasThumbnail ? `${item._id}:${item.revision}` : "").join();
+  const previews = groups.slice(0, visibleRows).flatMap(({ items }) => {
+    const { project } = items[0]!;
+    return "_id" in project && project.hasThumbnail ? [project] : [];
+  });
+  const covers = previews.map((item) => `${item._id}:${item.revision}`).join();
   const preload = useEffectEvent(() => {
     if (queries && isAuthenticated && ownerId) {
-      prefetchThumbnails(queries, client, ownerId, account.results, visibleRows);
+      prefetchThumbnails(queries, client, ownerId, previews, visibleRows);
     }
   });
   // La liste est recréée à chaque rendu de l’atelier, même quand les couvertures n’ont pas changé.
   useEffect(() => { preload(); }, [queries, client, ownerId, isAuthenticated, covers]);
 
-  if (isLoading || drafts === undefined || (isAuthenticated && account.status === "LoadingFirstPage")) return;
-  return { account: isAuthenticated ? account : null, drafts };
+  if (!ready) return;
+  return { groups, isAuthenticated, localUnavailable: drafts === null };
 }
 
 export type ProjectLists = NonNullable<ReturnType<typeof useProjectLists>>;

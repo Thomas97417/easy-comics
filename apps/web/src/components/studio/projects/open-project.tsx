@@ -1,12 +1,11 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { BookOpen, ChevronDown, Cloud, FolderOpen, HardDrive, Search } from "lucide-react";
+import { BookOpen, Cloud, FolderOpen, NotebookPen, Search } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { currentDraftKey } from "@/lib/comic/storage";
 import { cn } from "@/lib/utils";
-import { OpenProjectRow } from "./open-project-row";
+import { OpenProjectRow, OpenSeriesRow, type ProjectRow } from "./open-project-row";
 import { findTab, type ProjectTab, type StudioSearch } from "./project-tab";
 import { useProjectLists, type ProjectLists } from "./use-project-lists";
 
@@ -20,7 +19,7 @@ type Props = {
 const sources = [
   { id: "all", label: "Tous", icon: null },
   { id: "account", label: "Mes créations", icon: Cloud },
-  { id: "local", label: "Brouillons", icon: HardDrive },
+  { id: "drafts", label: "Brouillons", icon: NotebookPen },
 ] as const;
 
 export function OpenProject({ open, ownerId, ...props }: Props & { open: boolean; ownerId?: string }) {
@@ -28,7 +27,7 @@ export function OpenProject({ open, ownerId, ...props }: Props & { open: boolean
   return open && lists ? <ProjectPicker {...props} {...lists} /> : null;
 }
 
-function ProjectPicker({ account, drafts, tabs, active, onOpen, onSample }: Props & ProjectLists) {
+function ProjectPicker({ groups, isAuthenticated, localUnavailable, tabs, active, onOpen, onSample }: Props & ProjectLists) {
   const returnTo = useLocation({ select: (location) => location.href });
   const [source, setSource] = useState<typeof sources[number]["id"]>("all");
   const [filter, setFilter] = useState("");
@@ -37,37 +36,41 @@ function ProjectPicker({ account, drafts, tabs, active, onOpen, onSample }: Prop
   useLayoutEffect(() => {
     if (list.current) list.current.scrollTop = 0;
   }, [source, query]);
-  const saved = source !== "local" ? account?.results ?? [] : [];
-  const local = source !== "account" ? drafts ?? [] : [];
-  const items = [...saved, ...local]
-    .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
-    .map((project) => {
-      const tab = findTab(tabs, "_id" in project ? { projet: project._id } : { brouillon: project.draftId });
-      return { project, tab, title: tab?.info?.title ?? project.title };
-    })
-    .filter(({ title, project }) => title.toLowerCase().includes(query) || project.title.toLowerCase().includes(query));
-  const more = source !== "local" && account && account.status !== "Exhausted";
-  const unavailable = source !== "account" && drafts === null;
-  const plural = items.length > 1 ? "s" : "";
+  const visible = groups.map(({ key, series, items }) => {
+    const matchesSeries = series?.title.toLowerCase().includes(query);
+    const rows: ProjectRow[] = [];
+    for (const item of items) {
+      if (source === "account" && !item.search.projet) continue;
+      if (source === "drafts" && !item.draft) continue;
+      const tab = findTab(tabs, item.search);
+      const title = tab?.info?.title ?? item.project.title;
+      const number = item.chapter === undefined ? "" : `chapitre ${item.chapter} ch. ${item.chapter}`;
+      if (query && !matchesSeries && ![title, item.project.title, number].some((text) => text.toLowerCase().includes(query))) continue;
+      rows.push({ ...item, title, state: tab === active ? "Actif" : tab ? "Ouvert" : undefined });
+    }
+    return { key, series, rows };
+  }).filter(({ rows }) => rows.length);
+  const count = visible.reduce((total, { rows }) => total + rows.length, 0);
+  const unavailable = source !== "account" && localUnavailable;
   function emptyMessage() {
-    if (!account && source === "account") return "Connectez-vous pour retrouver vos créations.";
-    if (query) return more ? "Aucun résultat dans les projets chargés." : "Aucun projet correspondant.";
-    return source === "local" ? "Aucun brouillon sur cet appareil." : "Aucun projet enregistré.";
+    if (!isAuthenticated && source === "account") return "Connectez-vous pour retrouver vos créations.";
+    if (query) return "Aucun projet correspondant.";
+    return source === "drafts" ? "Aucun brouillon." : "Aucun projet enregistré.";
   }
 
   return (
-    <DialogContent className="h-[min(30rem,calc(100dvh-1.5rem))] max-w-[min(27rem,calc(100vw-1.5rem))] grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-xl p-0 shadow-xl sm:max-w-[27rem]">
+    <DialogContent className="h-[min(30rem,calc(100dvh-1.5rem))] max-w-[min(27rem,calc(100vw-1.5rem))] grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-xl p-0 shadow-xl sm:max-w-[27rem] lg:h-[min(33.125rem,calc(100dvh-1.5rem))] lg:max-w-[31rem]">
       <DialogHeader className="gap-3 px-4 pt-3.5">
         <DialogTitle className="flex items-center gap-2 pr-7 text-[15px] leading-5 font-semibold">
           <FolderOpen aria-hidden="true" className="size-[18px] text-primary" /> Ouvrir un projet
         </DialogTitle>
         <DialogDescription className="sr-only">
-          Recherchez un projet de votre compte ou un brouillon sur cet appareil pour l’ouvrir dans un onglet.
+          Dépliez une série pour ouvrir un chapitre ou un brouillon dans un onglet.
         </DialogDescription>
         <div className="relative">
           <Search aria-hidden="true" className="absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
           <Input
-            type="search" aria-label="Rechercher un projet" placeholder="Rechercher par titre…"
+            type="search" aria-label="Rechercher un projet" placeholder="Rechercher une série, un chapitre, un projet…"
             className="h-[34px] rounded-lg pl-8" value={filter} onChange={(event) => setFilter(event.target.value)}
           />
         </div>
@@ -85,34 +88,30 @@ function ProjectPicker({ account, drafts, tabs, active, onOpen, onSample }: Prop
       </DialogHeader>
       <div ref={list} className="studio-scroll-area flex min-h-0 flex-col overflow-y-auto overscroll-contain px-2 py-1.5">
         {unavailable && <p role="alert" className="p-2 text-muted-foreground">Brouillons locaux indisponibles.</p>}
-        {items.map(({ project, tab, title }) => (
-          <OpenProjectRow
-            key={"_id" in project ? project._id : project.draftId ?? currentDraftKey}
-            project={project} title={title} onOpen={onOpen} state={tab === active ? "Actif" : tab ? "Ouvert" : undefined}
+        {visible.map(({ key, series, rows }) => series ? (
+          <OpenSeriesRow
+            key={query ? `search:${key}` : key} title={series.title} items={rows} onOpen={onOpen} defaultOpen={!!query}
           />
+        ) : (
+          <OpenProjectRow key={key} item={rows[0]!} onOpen={onOpen} />
         ))}
-        {!items.length && !unavailable && (
+        {!count && !unavailable && (
           <p role="status" className="grid flex-1 place-items-center px-4 text-center text-muted-foreground">
             {emptyMessage()}
           </p>
-        )}
-        {account && more && (
-          <Button type="button" variant="ghost" className="my-1 self-center rounded-md text-primary" disabled={account.status === "LoadingMore"} onClick={account.loadMore}>
-            {account.status === "LoadingMore" ? "Chargement…" : "Afficher la suite"} <ChevronDown />
-          </Button>
         )}
       </div>
       <div className="flex h-12 items-center justify-between gap-1 border-t px-2">
         <Button type="button" variant="ghost" size="sm" className="gap-1.5 rounded-md" onClick={onSample}>
           <BookOpen /> Ouvrir un exemple
         </Button>
-        {!account ? (
+        {!isAuthenticated ? (
           <Link to="/sign-in" search={{ retour: returnTo }} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "rounded-md text-primary")}>
             Se connecter
           </Link>
         ) : (
           <span className="pr-2 text-[11px] text-muted-foreground tabular-nums" aria-live="polite">
-            {items.length} {query ? "résultat" : "projet"}{plural}{!query && more && ` chargé${plural}`}
+            {count} {query ? "résultat" : "projet"}{count > 1 && "s"}
           </span>
         )}
       </div>
