@@ -162,4 +162,8 @@ html:has(.reader-fullscreen) {
   [data-webtoon]:not(.reader-fullscreen) .reader-viewport {
     padding-top: 4.5rem;
   }
+
+  [data-webtoon]:not(.reader-fullscreen) .reader-sheets {
+    scroll-margin-top: 4.5rem;
+  }
 }

@@ -5,6 +5,16 @@ import { clamp } from "./geometry";
 export type Publication = NonNullable<FunctionReturnType<typeof api.comicPublications.get>>;
 export type ReadingMode = "page" | "spread" | "scroll";
 
+// Le webtoon et ses commentaires défilent ensemble. Seule la partie qui
+// précède les détails de publication compte pour les commandes de lecture.
+export function chapterHeight(view: HTMLElement) {
+  return view.querySelector<HTMLElement>(".reader-details")?.offsetTop || view.scrollHeight;
+}
+
+export function chapterScrollEnd(view: HTMLElement) {
+  return Math.max(0, chapterHeight(view) - view.clientHeight);
+}
+
 export function readingPosition(mode: ReadingMode, index: number, count: number) {
   const size = mode === "spread" ? 2 : 1;
   const first = Math.floor(clamp(index, 0, count - 1) / size) * size;

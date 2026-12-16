@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, type PointerEvent, type RefObject, type Touch, type TouchEvent } from "react";
+import { chapterScrollEnd } from "@/lib/comic/reader";
 
 type Props = {
   reader: RefObject<HTMLElement | null>;
@@ -24,17 +25,18 @@ export function useReaderInput({ reader, episode, fullscreen, toggleFullscreen, 
     if (event.ctrlKey || event.metaKey || event.altKey || (event.shiftKey && event.key !== "+")) return;
     if (event.target instanceof Element) {
       if (event.target !== document.body && !element.contains(event.target)) return;
-      if (event.target.closest("input:not([type=range]), textarea, select, [contenteditable], [role=dialog], [role=menu]")) return;
+      if (event.target.closest(".reader-details, input:not([type=range]), textarea, select, [contenteditable], [role=dialog], [role=menu]")) return;
       // Le curseur gère lui-même les flèches et les touches Début et Fin.
       if (event.target.closest("input[type=range], [role=slider]") && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     }
     if (!fullscreen && element.getBoundingClientRect().bottom < window.innerHeight / 2) return;
 
-    // Le défilement d’un chapitre s’effectue dans le lecteur, même avant le
-    // premier clic. Laisser la page défiler vers les commentaires à la fin.
+    // Fin atteint les commandes du chapitre, même avec une longue discussion.
     const view = episode?.current;
     if (view && event.key === "End") {
-      view.scrollTop = view.scrollHeight - view.clientHeight;
+      const end = chapterScrollEnd(view);
+      if (view.scrollTop > end) return;
+      view.scrollTop = end;
       event.preventDefault();
       return;
     }
@@ -81,6 +83,7 @@ export function useReaderInput({ reader, episode, fullscreen, toggleFullscreen, 
     if (Math.abs(dx) > Math.max(50, Math.abs(dy) * 2)) turn(dx < 0 ? 1 : -1);
   }
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.target instanceof Element && event.target.closest(".reader-details")) return;
     if (zoom > 100 && event.pointerType === "mouse" && event.button === 0) {
       event.currentTarget.setPointerCapture(event.pointerId);
     }

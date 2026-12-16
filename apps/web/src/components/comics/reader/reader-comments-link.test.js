@@ -13,10 +13,7 @@ test("le raccourci des commentaires garde le nombre exact dans son nom et son in
   expect(link.textContent.trim()).toBe("15,3\u00a0k");
 });
 
-test("la bulle permet de revenir à la planche et suit la remontée manuelle malgré l’ancre", () => {
-  const comments = document.createElement("section");
-  comments.id = "commentaires";
-  document.body.append(comments);
+function trackVisibility() {
   const targets = new Map();
   window.IntersectionObserver = class {
     constructor(notify) { this.notify = notify; }
@@ -24,6 +21,31 @@ test("la bulle permet de revenir à la planche et suit la remontée manuelle mal
     disconnect() { targets.clear(); }
   };
   const visible = (target, isIntersecting) => act(() => targets.get(target)([{ target, isIntersecting }]));
+  return { targets, visible };
+}
+
+test("un lien direct vers les commentaires du webtoon permet de revenir à la fin du chapitre", () => {
+  const { visible } = trackVisibility();
+  window.history.replaceState(null, "", "#commentaires");
+  let destination;
+  window.HTMLElement.prototype.scrollIntoView = function () { destination = this; };
+  const reader = renderReader(["début", "fin"], "serie", "ep1", undefined, {
+    webtoon: true, children: createElement("section", { id: "commentaires" }),
+  });
+  const comments = reader.view.querySelector("#commentaires");
+  expect(destination).toBe(comments);
+  visible(comments, true);
+  visible(reader.view.querySelector("#fin-du-chapitre"), false);
+  expect(reader.getByRole("link", { name: "Retour à la lecture" }).hash).toBe("#fin-du-chapitre");
+  visible(comments, false);
+  expect(reader.getByRole("link", { name: "Commentaires (0)" }).hash).toBe("#commentaires");
+});
+
+test("la bulle permet de revenir à la planche et suit la remontée manuelle malgré l’ancre", () => {
+  const comments = document.createElement("section");
+  comments.id = "commentaires";
+  document.body.append(comments);
+  const { targets, visible } = trackVisibility();
 
   const reader = renderReader(["1", "2", "3"]);
   reader.key("ArrowRight");

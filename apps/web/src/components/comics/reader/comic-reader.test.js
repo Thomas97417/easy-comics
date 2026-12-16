@@ -182,12 +182,39 @@ test("le webtoon impose le défilement sans écraser la préférence des planche
   expect(classic.getByRole("button", { name: "Double page" }).getAttribute("aria-pressed")).toBe("true");
 });
 
-test("Fin atteint les commandes du chapitre et Relire revient à la première case", () => {
-  const reader = renderReader(["première", "dernière"], "serie", "ep1", undefined, { webtoon: true });
-  Object.defineProperties(reader.view, { clientHeight: { value: 500 }, scrollHeight: { value: 3200 } });
+test("le webtoon, les commentaires et le pied de page défilent ensemble sans rallonger la lecture", () => {
+  const children = createElement("div", { id: "publication" },
+    createElement("section", { id: "commentaires" }, "Discussion"), createElement("footer", null, "Pied de page"));
+  const reader = renderReader(["première", "dernière"], "serie", "ep1", undefined, { webtoon: true, children });
+  const { view } = reader;
+  expect(view.contains(reader.getByText("Discussion"))).toBe(true);
+  expect(view.contains(reader.getByText("Pied de page"))).toBe(true);
+  expect(view.contains(document.getElementById("haut-de-page"))).toBe(true);
+  Object.defineProperties(view, { clientHeight: { value: 500 }, scrollHeight: { value: 5600 } });
+  Object.defineProperty(view.querySelector(".reader-details"), "offsetTop", { value: 3200 });
+  Object.defineProperty(view.querySelector(".reader-sheets"), "clientHeight", { value: 3000 });
+  view.querySelectorAll("[data-page]").forEach((page, index) => {
+    Object.defineProperties(page, { offsetTop: { value: 1500 * index }, offsetHeight: { value: 1500 } });
+  });
+
   reader.key("End");
-  expect(reader.view.scrollTop).toBe(2700);
+  expect(view.scrollTop).toBe(2700);
+  fireEvent.scroll(view);
+  const saved = () => JSON.parse(window.localStorage.getItem("trame:reading:series:serie"));
+  expect(saved()).toMatchObject({ index: 1, y: 0.8 });
+  fireEvent.scroll(view, { target: { scrollTop: 5100 } });
+  fireEvent(window, new window.Event("pagehide"));
+  expect(saved()).toMatchObject({ index: 1, y: 0.8 });
+  const progress = reader.getByRole("progressbar");
+  expect(progress.value).toBe(1);
+  fireEvent.scroll(view, { target: { scrollTop: 1250 } });
+  expect(progress.value).toBe(0.5);
+
+  reader.key("f");
+  expect(view.querySelector(".reader-details").hidden).toBe(true);
+  reader.key("Escape");
+  expect(view.querySelector(".reader-details").hidden).toBe(false);
   reader.click("Relire le chapitre");
-  expect(reader.view.scrollTop).toBe(0);
-  expect(document.activeElement).toBe(reader.view);
+  expect(view.scrollTop).toBe(0);
+  expect(document.activeElement).toBe(view);
 });

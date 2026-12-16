@@ -175,9 +175,9 @@ function RootDocument({ children }: { children: ReactNode }) {
           <ConvexBetterAuthProvider client={convexQueryClient.convexClient} authClient={authClient} initialToken={token}>
             <PrivatePrefetchSession prefetch={privatePrefetch} />
             <AgentNotifications>
-              {isStudio ? children : (
-                <div className={isReader ? "grid min-h-svh grid-rows-[1fr_auto]" : "grid min-h-svh grid-rows-[auto_1fr_auto]"}>
-                  {!isReader && <Header />}
+              {isStudio || isReader ? children : (
+                <div className="grid min-h-svh grid-rows-[auto_1fr_auto]">
+                  <Header />
                   <div className="flex min-w-0 flex-col">{children}</div>
                   <SiteFooter />
                 </div>

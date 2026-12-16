@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { clamp } from "@/lib/comic/geometry";
-import { readingPosition, type ReadingMode } from "@/lib/comic/reader";
+import { chapterHeight, chapterScrollEnd, readingPosition, type ReadingMode } from "@/lib/comic/reader";
 import type { ReadingProgress } from "@/lib/comic/reading-progress";
 
 export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: boolean, startAtEnd: boolean, initial?: ReadingProgress, webtoon = false) {
@@ -15,7 +15,7 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
     const view = viewport.current;
     if (!view || mode !== "scroll") return;
     const sheet = view.querySelector<HTMLElement>(`[data-page="${page}"]`);
-    if (sheet) view.scrollTop = page === 0 ? 0 : sheet.offsetTop;
+    if (sheet) view.scrollTop = page === 0 ? 0 : Math.min(sheet.offsetTop, chapterScrollEnd(view));
   }
 
   function onScroll() {
@@ -63,7 +63,7 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
     if (!view || value === zoom) return;
     anchor.current = {
       x: (view.scrollLeft + view.clientWidth / 2) / view.scrollWidth,
-      y: (view.scrollTop + view.clientHeight / 2) / view.scrollHeight,
+      y: (view.scrollTop + view.clientHeight / 2) / chapterHeight(view),
     };
     setZoom(value);
   }
@@ -72,7 +72,7 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
     const view = viewport.current;
     if (!view || !anchor.current) return;
     view.scrollLeft = anchor.current.x * view.scrollWidth - view.clientWidth / 2;
-    view.scrollTop = anchor.current.y * view.scrollHeight - view.clientHeight / 2;
+    view.scrollTop = anchor.current.y * chapterHeight(view) - view.clientHeight / 2;
     anchor.current = null;
   }, [zoom]);
 

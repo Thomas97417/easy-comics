@@ -3,13 +3,14 @@ import { useEffect, useState } from "react";
 import { compactNumber, fullNumber } from "@/lib/format-count";
 import { cn } from "@/lib/utils";
 
-export function ReaderCommentsLink({ count }: { count: number }) {
+export function ReaderCommentsLink({ count, webtoon }: { count: number; webtoon?: boolean }) {
+  const returnTo = webtoon ? "fin-du-chapitre" : "haut-de-page";
   const [inComments, setInComments] = useState(false);
   const [readerVisible, setReaderVisible] = useState(true);
 
   useEffect(() => {
     const comments = document.getElementById("commentaires");
-    const reader = document.getElementById("haut-de-page");
+    const reader = document.getElementById(returnTo);
     if (!comments || !reader || !window.IntersectionObserver) return;
 
     // L’ancre reste dans l’URL quand on remonte manuellement à la planche.
@@ -23,18 +24,20 @@ export function ReaderCommentsLink({ count }: { count: number }) {
     observer.observe(comments);
     observer.observe(reader);
     return () => observer.disconnect();
-  }, []);
+  }, [returnTo]);
 
   const comments = `Commentaires (${fullNumber.format(count)})`;
   const label = inComments ? "Retour à la lecture" : comments;
+  const floating = inComments && !readerVisible;
   return (
     <a
-      href={inComments ? "#haut-de-page" : "#commentaires"}
+      href={inComments ? `#${returnTo}` : "#commentaires"}
       aria-label={label} title={inComments ? `${label} · ${comments}` : comments}
       className={cn(
         "inline-flex h-10 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium hover:bg-muted hover:text-foreground",
         inComments && "text-primary",
-        inComments && !readerVisible && "fixed top-3 right-4 z-10 border bg-background px-3 shadow-sm",
+        floating && "fixed right-4 z-10 border bg-background px-3 shadow-sm",
+        floating && (webtoon ? "bottom-4" : "top-3"),
       )}
     >
       <MessageCircle aria-hidden="true" className="size-[17px]" /> {compactNumber.format(count)}

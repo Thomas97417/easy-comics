@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { clamp } from "@/lib/comic/geometry";
+import { chapterScrollEnd } from "@/lib/comic/reader";
 import type { ReadingProgress } from "@/lib/comic/reading-progress";
 
 type Props = {
@@ -23,13 +24,16 @@ export function useReadingProgress({
     const sheet = view?.querySelector<HTMLElement>(`[data-page="${index}"]`);
     if (!persist || !view || !sheet) return;
 
+    // Parcourir les commentaires ne doit ni déplacer le marque-page au-delà
+    // du chapitre ni provoquer de nouvelles écritures sur le compte.
+    const readingTop = () => Math.min(view.scrollTop, chapterScrollEnd(view));
     let height = sheet.offsetHeight;
     let width = view.scrollWidth - view.clientWidth;
-    let top = view.scrollTop;
+    let top = readingTop();
     let left = view.scrollLeft;
     // Le décalage vertical est relatif à la planche, pas à la hauteur du chapitre.
     const measure = () => {
-      top = view.scrollTop;
+      top = readingTop();
       left = view.scrollLeft;
       latest.current = {
         publicationId, index, mode, zoom,
@@ -43,8 +47,9 @@ export function useReadingProgress({
       const saved = latest.current;
       if (!saved || saved.index !== index || saved.mode !== mode || saved.zoom !== zoom) return false;
       view.scrollLeft = saved.x * width;
-      view.scrollTop = sheet.offsetTop + saved.y * height;
-      top = view.scrollTop;
+      const end = chapterScrollEnd(view);
+      if (view.scrollTop <= end) view.scrollTop = Math.min(end, sheet.offsetTop + saved.y * height);
+      top = readingTop();
       left = view.scrollLeft;
       return true;
     };
@@ -60,7 +65,7 @@ export function useReadingProgress({
       if (reachedEnd && mode === "scroll" && lastPage !== undefined && lastPage !== index) {
         const last = view.querySelector<HTMLElement>(`[data-page="${lastPage}"]`);
         if (last?.offsetHeight) {
-          persist({ ...current, index: lastPage, y: (view.scrollTop - last.offsetTop) / last.offsetHeight }, true);
+          persist({ ...current, index: lastPage, y: (readingTop() - last.offsetTop) / last.offsetHeight }, true);
           return;
         }
       }
@@ -73,7 +78,7 @@ export function useReadingProgress({
         restore();
         return;
       }
-      if (view.scrollTop === top && view.scrollLeft === left) return;
+      if (readingTop() === top && view.scrollLeft === left) return;
       active.current = true;
       measure();
       window.clearTimeout(timer);
