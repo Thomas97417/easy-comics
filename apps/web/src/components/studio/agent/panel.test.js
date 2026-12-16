@@ -333,7 +333,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       conversations: [{ title: "Conversation 1", working: false }],
       select: () => {},
     }));
-    const { getByRole, queryByRole, getByText, rerender } = render(renderPanel());
+    const { getByRole, queryByRole, getByText, queryByText, rerender } = render(renderPanel());
     const message = { name: "Message à l’agent" };
     const connect = { name: "Connecter OpenRouter" };
 
@@ -349,7 +349,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const offer = getByRole("link", subscriptionLink);
     expect(offer.getAttribute("href")).toBe("/settings?section=subscription");
     expect(getByRole("heading", { name: "Abonnement Trame" })).toBeTruthy();
-    expect(getByText("Sans clé API")).toBeTruthy();
+    expect(queryByText("Sans clé API")).toBeNull();
     for (const name of ["Google Gemini", "OpenAI", connect.name]) {
       expect(offer.compareDocumentPosition(getByRole("button", { name })) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
@@ -373,7 +373,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     configureKeys.focus();
     fireEvent.click(configureKeys);
     const connectionView = within(getByRole("region", { name: "Connexions IA" }));
-    const discovery = connectionView.getByRole("link", { name: /Trame Sans clé API Découvrir Pro et Studio/ });
+    const discovery = connectionView.getByRole("link", { name: "Abonnement Trame Découvrir Pro et Studio" });
     expect(discovery.getAttribute("href")).toBe("/settings?section=subscription");
     const providers = connectionView.getByRole("list", { name: "Fournisseurs avec clé API" });
     expect(discovery.compareDocumentPosition(providers) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

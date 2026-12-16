@@ -34,7 +34,6 @@ export function OfferCover({ tier }: { tier?: keyof typeof planNames }) {
         </span>
         {tier && <span className="comic-type text-[clamp(2.625rem,13cqw,3.75rem)]">{tier}</span>}
       </h2>
-      {!tier && <p className="mt-2 text-xs font-semibold text-primary">Sans clé API</p>}
     </header>
   );
 }
