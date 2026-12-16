@@ -123,8 +123,8 @@ test("Pro et Studio précèdent l’accès gratuit et le choix de Studio ouvre u
     expect(ui.getByText("×4")).toBeTruthy();
     const [proCard, studioCard] = ui.getAllByRole("article");
     expect(ui.getAllByRole("table")).toHaveLength(4);
-    expect(within(proCard).getByText("4 modèles inclus sans clé API")).toBeTruthy();
-    expect(within(studioCard).getByText("Tout Pro + 4 modèles avancés")).toBeTruthy();
+    expect(proCard.textContent).toContain("4 modèles inclus sans clé API");
+    expect(studioCard.textContent).toContain("8 modèles inclus dont 4 modèles avancés");
     for (const [section, models] of [
       ["Scénario et dialogues", ["Claude Haiku 5.5", "Gemini 3.8 Flash", "Claude Sonnet 5.5", "Gemini 4 Hydrogen"]],
       ["Illustration et retouche", ["Seedream 5.0 Flash", "Nano Banana 2.1", "Nano Banana 3", "GPT Image 2.6 Sunburst"]],

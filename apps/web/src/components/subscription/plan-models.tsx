@@ -1,4 +1,4 @@
-import { Check, ImageIcon, LockKeyhole, MessageSquareText, Sparkles } from "lucide-react";
+import { Check, ImageIcon, LockKeyhole, MessageSquareText } from "lucide-react";
 import { trameChat, trameImages } from "@my-better-t-app/backend/agent/models";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,28 @@ const groups = [
   { label: "Scénario et dialogues", icon: MessageSquareText, models: Object.values(trameChat) },
   { label: "Illustration et retouche", icon: ImageIcon, models: Object.values(trameImages) },
 ];
+
+const total = groups.reduce((sum, { models }) => sum + models.length, 0);
+const advanced = groups.reduce((sum, { models }) => sum + models.filter((model) => model.tier === "studio").length, 0);
+
+function ModelSummary({ tier }: { tier: Tier }) {
+  const studio = tier === "studio";
+  return (
+    <p className={cn(
+      "print-panel agent-provider-print flex items-center gap-3.5 overflow-hidden rounded-sm px-4 py-2.5",
+      studio ? "bg-accent text-accent-foreground" : "bg-muted",
+    )}>
+      <strong className="comic-type min-w-[1ch] -skew-x-6 text-center text-4xl">{studio ? total : total - advanced}</strong>{" "}
+      <span aria-hidden="true" className="h-8 w-[3px] shrink-0 -skew-x-[14deg] bg-brand" />
+      <span className="grid gap-0.5">
+        <span className="text-sm leading-5 font-bold text-foreground">modèles inclus</span>{" "}
+        <span className={cn("text-xs leading-4", !studio && "text-muted-foreground")}>
+          {studio ? `dont ${advanced} modèles avancés` : "sans clé API"}
+        </span>
+      </span>
+    </p>
+  );
+}
 
 function ModelRow({ label, included }: { label: string; included: boolean }) {
   const access = included ? "Inclus" : "Réservé à Trame Studio";
@@ -31,15 +53,9 @@ function ModelRow({ label, included }: { label: string; included: boolean }) {
 }
 
 export function PlanModels({ tier }: { tier: Tier }) {
-  const studio = tier === "studio";
-  const count = groups.reduce((total, { models }) => total + models.filter((model) => model.tier === tier).length, 0);
   return (
     <div className="space-y-4">
-      <p className={cn("flex items-center gap-2 border-y py-2 text-[13px] font-semibold",
-        studio && "border-primary/25 text-primary")}>
-        <Sparkles aria-hidden="true" className="size-4 shrink-0" />
-        {studio ? `Tout Pro + ${count} modèles avancés` : `${count} modèles inclus sans clé API`}
-      </p>
+      <ModelSummary tier={tier} />
       <div className="grid gap-x-8 gap-y-4 @min-[33rem]:grid-cols-2">
         {groups.map(({ label, icon: Icon, models }) => (
           <Table key={label} className="caption-top text-[13px] leading-5">
@@ -52,7 +68,7 @@ export function PlanModels({ tier }: { tier: Tier }) {
             </TableCaption>
             <TableBody>
               {models.map((model) => (
-                <ModelRow key={model.model} label={model.label} included={studio || model.tier === "pro"} />
+                <ModelRow key={model.model} label={model.label} included={tier === "studio" || model.tier === "pro"} />
               ))}
             </TableBody>
           </Table>
