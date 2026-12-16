@@ -17,7 +17,7 @@ export function StudioCloudSave({ editor, ownerId }: { editor: ComicEditor; owne
   const { isAuthenticated, isLoading } = useConvexAuth();
   const navigate = useNavigate();
   const returnTo = useLocation({ select: (location) => location.href });
-  const [saving, setSaving] = useState(false);
+  const { savingToCloud: saving, setSavingToCloud: setSaving } = editor;
   const [conflictedDraft, setConflictedDraft] = useState<string>();
   const pending = useRef(false);
   const conflicted = conflictedDraft === editor.draftKey;
@@ -65,7 +65,7 @@ export function StudioCloudSave({ editor, ownerId }: { editor: ComicEditor; owne
         title="Se connecter pour enregistrer"
         className={cn(buttonVariants({ variant: "secondary" }), saveClass)}
       >
-        <CloudUpload className="size-4" /> <span className="hidden min-[460px]:inline">Enregistrer</span>
+        <CloudUpload className="size-4" /> <span className="hidden min-[460px]:inline max-md:group-has-data-series/studio-header:hidden">Enregistrer</span>
       </Link>
     );
   }
@@ -81,7 +81,7 @@ export function StudioCloudSave({ editor, ownerId }: { editor: ComicEditor; owne
       className={saveClass}
     >
       {saving ? <LoaderCircle className="size-4 animate-spin" /> : conflicted ? <CopyPlus className="size-4" /> : <CloudUpload className="size-4" />}
-      <span className="hidden min-[460px]:inline">{conflicted ? "Enregistrer une copie" : "Enregistrer"}</span>
+      <span className="hidden min-[460px]:inline max-md:group-has-data-series/studio-header:hidden">{conflicted ? "Enregistrer une copie" : "Enregistrer"}</span>
     </Button>
   );
 }

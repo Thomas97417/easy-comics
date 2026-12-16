@@ -12,7 +12,7 @@ const options = [
   ["whole", "Conserver les planches entières"],
 ] as const;
 
-export function AdaptDialog({ comic }: { comic: Comic }) {
+export function AdaptDialog({ comic, onClose }: { comic: Comic; onClose: () => void }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -22,7 +22,8 @@ export function AdaptDialog({ comic }: { comic: Comic }) {
     try {
       const draftKey = crypto.randomUUID();
       await writeDraft(draftStorageKey(draftKey), { draftKey, comic: adaptWebtoon(comic, order) });
-      await navigate({ to: "/atelier", search: { brouillon: draftKey, webtoon: true } });
+      await navigate({ to: "/atelier", replace: true, search: { brouillon: draftKey, webtoon: true } });
+      onClose();
     } catch {
       setError(true);
       setBusy(false);

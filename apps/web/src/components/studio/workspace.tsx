@@ -64,6 +64,7 @@ export function Workspace({
   const [guide, setGuide] = useState(false);
   const strip = editor.comic.webtoon && !review?.visible;
   const keepScroll = useRef(false);
+  const lastView = useRef<{ pageId: string; scale: number; guide: boolean; strip: boolean | undefined }>(null);
   const [zoom, setZoom] = useState<number | null>(null);
   const fit = Math.max(
     0.03,
@@ -94,6 +95,10 @@ export function Workspace({
   useLayoutEffect(() => {
     const view = viewport.current;
     if (!view) return;
+    // Au retour dans un onglet, laisser le canevas à l’endroit où on l’a quitté.
+    const last = lastView.current;
+    if (last?.pageId === page.id && last.scale === scale && last.guide === guide && last.strip === strip) return;
+    lastView.current = { pageId: page.id, scale, guide, strip };
     if (strip && keepScroll.current) {
       keepScroll.current = false;
       return;

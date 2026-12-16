@@ -1,3 +1,4 @@
+import { readLocalValue } from "@/lib/local-storage";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { legacyFullPage, showsLastPage } from "@my-better-t-app/backend/reading-position";
 import { Link } from "@tanstack/react-router";
@@ -5,7 +6,7 @@ import { useQuery } from "convex/react";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { buttonVariants } from "@/components/ui/button";
-import { parseProgress, readReaderValue, seriesProgressKey, subscribeToProgress } from "@/lib/comic/reading-progress";
+import { parseProgress, seriesProgressKey, subscribeToProgress } from "@/lib/comic/reading-progress";
 import { cn } from "@/lib/utils";
 import type { PublicationCardData, SeriesCardData } from "../comic-cards";
 import { useReadingAccount } from "./use-reader-storage";
@@ -20,7 +21,7 @@ type Props = {
 export function SeriesReadLink({ series, chapters, hasMore, className }: Props) {
   const account = useReadingAccount(series._id);
   const key = seriesProgressKey(series._id);
-  const raw = useSyncExternalStore(subscribeToProgress, () => account === null ? readReaderValue(key) : null, () => null);
+  const raw = useSyncExternalStore(subscribeToProgress, () => account === null ? readLocalValue(key) : null, () => null);
   const local = parseProgress(raw);
   const saved = account === null ? local : account?.progress;
   const completedThrough = account === null ? local?.completedThrough : account?.completedThrough;

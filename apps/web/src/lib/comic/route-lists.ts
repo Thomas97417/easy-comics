@@ -42,6 +42,10 @@ function publicList<Query extends PaginatedQueryReference>(query: Query, numItem
 }
 
 export const projects = list(api.comicProjects.listMine, 12);
+export const studioProjects = list(api.comicProjects.studioList, 64);
+export const studioSeries = list(api.comicSeries.studioList, 96);
+export const studioChapters = list(api.comicSeries.studioChapters, 24);
+export const studioDrafts = list(api.comicSeries.studioDrafts, 12);
 export const ownSeries = list(api.comicSeries.listMine, 12);
 export const notifications = list(api.comicNotifications.listMine, 20);
 export const recentChapters = publicList(api.comicPublications.latestBySeries, 12);

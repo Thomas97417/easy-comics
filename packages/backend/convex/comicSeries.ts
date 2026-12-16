@@ -232,3 +232,54 @@ export const chapters = query({
     return { ...result, page: await Promise.all(result.page.map((entry) => publicationCard(ctx, entry))) };
   },
 });
+
+// Les brouillons locaux peuvent viser une série qui n’a encore aucun projet enregistré sur le compte.
+export const studioList = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    if (!user) return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db.query("series")
+      .withIndex("by_owner", (q) => q.eq("ownerId", user._id)).paginate(paginationOpts);
+    return { ...result, page: result.page.map(({ _id, title }) => ({ _id, title })) };
+  },
+});
+
+export const studioDrafts = query({
+  args: { seriesId: v.id("series"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { seriesId, paginationOpts }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    const series = user && await chapterSeries(ctx, seriesId, user._id);
+    if (!series) return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db.query("comicProjects")
+      .withIndex("by_series_drafts", (q) => q.eq("ownerId", series.ownerId).eq("targetSeries", seriesId)
+        .eq("publicationId", undefined).eq("scheduled.at", undefined))
+      .order("desc").paginate(paginationOpts);
+    return {
+      ...result,
+      page: result.page.map(({ _id, draftKey, title, updatedAt, pageCount }) => ({
+        projectId: _id, draftKey, title, updatedAt, pageCount,
+      })),
+    };
+  },
+});
+
+// L’auteur peut rouvrir ses chapitres passés en privé. Ne renvoyer que les projets éditables.
+export const studioChapters = query({
+  args: { seriesId: v.id("series"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { seriesId, paginationOpts }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    const series = user && await chapterSeries(ctx, seriesId, user._id);
+    if (!series) return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db.query("publications")
+      .withIndex("by_series_and_chapter", (q) => q.eq("seriesId", seriesId).gt("chapter", undefined))
+      .paginate(paginationOpts);
+    const chapters = await Promise.all(result.page.map(async ({ _id, chapter, isPrivate }) => {
+      if (chapter === undefined) return null;
+      const project = await ctx.db.query("comicProjects").withIndex("by_owner_and_publication", (q) =>
+        q.eq("ownerId", series.ownerId).eq("publicationId", _id)).unique();
+      return project && { projectId: project._id, title: project.title, chapter, isPrivate };
+    }));
+    return { ...result, page: chapters.filter((entry) => entry !== null) };
+  },
+});

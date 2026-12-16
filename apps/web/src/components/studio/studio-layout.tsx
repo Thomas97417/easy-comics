@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { StudioResizeHandle } from "./studio-resize-handle";
 import { useResizeMeasurement } from "./use-resize-measurement";
+import { useStudioIds } from "./studio-ids";
 
 function measureColumns(element: HTMLDivElement) {
   const style = getComputedStyle(element);
@@ -21,6 +22,7 @@ type Props = {
 };
 
 export function StudioLayout({ left, right, children, closePanel }: Props) {
+  const ids = useStudioIds();
   const [ref, { width, minLeft, minRight, minCanvas }] = useResizeMeasurement(
     measureColumns, { width: 0, minLeft: 0, minRight: 0, minCanvas: 0 },
   );
@@ -33,7 +35,7 @@ export function StudioLayout({ left, right, children, closePanel }: Props) {
   return (
     <div
       ref={ref}
-      className="studio-layout relative grid min-h-0 min-w-0 grid-cols-1"
+      className="studio-layout relative row-start-3 grid min-h-0 min-w-0 grid-cols-1"
       style={{ "--studio-left-extra": `${leftExtra}px`, "--studio-right-extra": `${rightExtra}px` } as CSSProperties}
     >
       {left}
@@ -41,7 +43,7 @@ export function StudioLayout({ left, right, children, closePanel }: Props) {
         <StudioResizeHandle
           orientation="vertical"
           label="Redimensionner le panneau de gauche"
-          controls="studio-layers"
+          controls={ids.left}
           min={minLeft}
           max={minLeft + extra - rightExtra}
           value={minLeft + leftExtra}
@@ -52,7 +54,7 @@ export function StudioLayout({ left, right, children, closePanel }: Props) {
         <StudioResizeHandle
           orientation="vertical"
           label="Redimensionner le panneau de droite"
-          controls="studio-properties"
+          controls={ids.right}
           reverse
           min={minRight}
           max={minRight + extra - leftExtra}

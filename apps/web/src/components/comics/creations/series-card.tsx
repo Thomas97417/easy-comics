@@ -5,6 +5,7 @@ import { Thumbnail } from "@/components/thumbnail";
 import { Button } from "@/components/ui/button";
 import type { OwnedSeries } from "@/lib/comic/cloud";
 import { comicChapters, comicStatsTitle } from "@/lib/comic/format";
+import { newChapterSearch } from "@/lib/comic/studio-session";
 
 type Props = { series: OwnedSeries; onEdit: (series: OwnedSeries) => void };
 
@@ -13,7 +14,7 @@ export function OwnedSeriesCard({ series, onEdit }: Props) {
   const { _id, title, cover, chapterCount, publishedChapterCount, tags, webtoon } = series;
 
   function newChapter() {
-    void navigate({ to: "/atelier", search: { brouillon: crypto.randomUUID(), serie: _id, webtoon } });
+    void navigate({ to: "/atelier", search: newChapterSearch(series) });
   }
 
   return (

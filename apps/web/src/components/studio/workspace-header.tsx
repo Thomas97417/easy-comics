@@ -10,6 +10,7 @@ import { PageMarginField } from "./page-margin-field";
 import { IconButton } from "./studio-controls";
 import type { ImageAdjustment } from "./use-image-placement";
 import type { StudioPanel } from "./workspace";
+import { useStudioIds } from "./studio-ids";
 
 type Props = {
   agent: boolean;
@@ -30,17 +31,18 @@ type Props = {
 export function WorkspaceHeader({
   guide, toggleGuide, agent, showProperties, editor, page, review, showReview, panel, togglePanel, editableImage, imageAdjustment, onEditImage,
 }: Props) {
+  const ids = useStudioIds();
   const original = editor.page;
   const reviewing = review?.visible ?? false;
   const toggleReview = review?.visible ? review.hide : showReview ?? review?.show;
   const ReviewIcon = reviewing ? EyeOff : Eye;
   const pagesButton = (
-    <IconButton label={editor.comic.webtoon ? "Séquences et calques" : "Pages et calques"} aria-controls="studio-layers" aria-expanded={panel === "layers"} className="lg:hidden" onClick={() => togglePanel("layers")}>
+    <IconButton label={editor.comic.webtoon ? "Séquences et calques" : "Pages et calques"} aria-controls={ids.left} aria-expanded={panel === "layers"} className="lg:hidden" onClick={() => togglePanel("layers")}>
       <Layers3 aria-hidden="true" />
     </IconButton>
   );
   const propertiesButton = (
-    <IconButton label={agent ? "Agents IA" : "Propriétés"} aria-controls="studio-properties" aria-expanded={panel === "properties"} className="lg:hidden" onClick={() => togglePanel("properties")}>
+    <IconButton label={agent ? "Agents IA" : "Propriétés"} aria-controls={ids.right} aria-expanded={panel === "properties"} className="lg:hidden" onClick={() => togglePanel("properties")}>
       {agent ? <BotMessageSquare aria-hidden="true" /> : <SlidersHorizontal aria-hidden="true" />}
     </IconButton>
   );

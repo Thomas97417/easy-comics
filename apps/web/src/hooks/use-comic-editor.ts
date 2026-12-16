@@ -12,8 +12,7 @@ import type { MoveTarget } from "@/lib/comic/order";
 import { pageMargin } from "@/lib/comic/page-margins";
 import { noProtection, preservesProtectedEdits, protectedLayers } from "@/lib/comic/protected-edits";
 import type { EditProtection } from "@/lib/comic/protected-edits";
-import { blankComic, extendSequence, importSequences, newSequence, sequencePanels, spaceBefore, type SequenceTemplate } from "@/lib/comic/webtoon";
-import { sampleComic, sampleLayerId, sampleWebtoon } from "@/lib/comic/sample";
+import { extendSequence, importSequences, newSequence, sequencePanels, spaceBefore, type SequenceTemplate } from "@/lib/comic/webtoon";
 import { useComicLayers } from "./use-comic-layers";
 import { useComicProject, type ComicProject, type ComicProjectOptions } from "./use-comic-project";
 
@@ -212,17 +211,6 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     importImages,
     rename: (title: string) =>
       edit((current) => (title === current.title ? current : { ...current, title })),
-    newComic: (webtoon?: boolean) => {
-      const blank = blankComic(webtoon);
-      project.replace(blank);
-      selectPage(blank.pages[0].id);
-    },
-    openSample: (webtoon?: boolean) => {
-      const sample = webtoon ? sampleWebtoon : sampleComic;
-      project.replace(sample);
-      setPageId(sample.pages[0].id);
-      layers.selectLayer(webtoon ? null : sampleLayerId, sample.pages[0].id);
-    },
   };
 }
 

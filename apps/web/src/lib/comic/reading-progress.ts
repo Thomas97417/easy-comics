@@ -1,3 +1,4 @@
+import { readLocalValue, writeLocalValue } from "@/lib/local-storage";
 import { completionAfterRead, legacyFullPage } from "@my-better-t-app/backend/reading-position";
 import { z } from "zod";
 import type { ReadingMode } from "./reader";
@@ -26,30 +27,12 @@ export function seriesProgressKey(seriesId: string) {
   return seriesPrefix + seriesId;
 }
 
-export function readReaderValue(key: string) {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeReaderValue(key: string, value: string) {
-  try {
-    window.localStorage.setItem(key, value);
-    return true;
-  } catch {
-    // Le lecteur reste utilisable quand le stockage est désactivé ou plein.
-    return false;
-  }
-}
-
 export function readMode(): ReadingMode {
-  return mode.safeParse(readReaderValue(modeKey)).data ?? "page";
+  return mode.safeParse(readLocalValue(modeKey)).data ?? "page";
 }
 
 export function saveMode(value: ReadingMode) {
-  writeReaderValue(modeKey, value);
+  writeLocalValue(modeKey, value);
 }
 
 export function parseProgress(value: string | null) {
@@ -62,9 +45,9 @@ export function parseProgress(value: string | null) {
 }
 
 export function saveProgress(key: string, value: ReadingProgress, chapter?: number, reachedEnd = false, hasNext = false) {
-  const previous = parseProgress(readReaderValue(key));
+  const previous = parseProgress(readLocalValue(key));
   const status = completionAfterRead(previous, chapter, reachedEnd, hasNext);
-  const saved = writeReaderValue(key, JSON.stringify({ ...value, updatedAt: Date.now(), ...status }));
+  const saved = writeLocalValue(key, JSON.stringify({ ...value, updatedAt: Date.now(), ...status }));
   // L’événement storage ne se déclenche que dans les autres onglets.
   if (saved) window.dispatchEvent(new window.Event(progressEvent));
 }
@@ -76,7 +59,7 @@ export function localSeriesProgress() {
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
       if (!key?.startsWith(seriesPrefix)) continue;
-      const saved = parseProgress(readReaderValue(key));
+      const saved = parseProgress(readLocalValue(key));
       if (saved) series.push({
         seriesId: key.slice(seriesPrefix.length),
         publicationId: saved.publicationId,

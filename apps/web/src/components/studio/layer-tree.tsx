@@ -13,6 +13,7 @@ import { LayerRow } from "./layer-row";
 import { layerIndent, layerListEndId } from "./layer-tree-rows";
 import type { LayerPanel } from "./use-layer-panel";
 import { useLayerTreeDrag } from "./use-layer-tree-drag";
+import { useStudioIds } from "./studio-ids";
 
 type Props = {
   editor: ComicEditor;
@@ -29,6 +30,7 @@ function LayerListEnd({ enabled }: { enabled: boolean }) {
 }
 
 export function LayerTree({ editor, layers, changes, readOnly, layerPanel, onSelectionChange }: Props) {
+  const ids = useStudioIds();
   const { collapsed, toggleGroup } = layerPanel;
   const tree = useMemo(
     () => layers === editor.layerIndex.entries ? editor.layerIndex : indexLayers(layers),
@@ -73,7 +75,7 @@ export function LayerTree({ editor, layers, changes, readOnly, layerPanel, onSel
           onScroll={(event) => viewport.setScrollTop(event.currentTarget.scrollTop)}
           onFocusCapture={(event) => viewport.setFocusId(event.target.closest("li")?.dataset.sortableId ?? null)}
           onBlurCapture={() => viewport.setFocusId(null)}
-          aria-labelledby="layers-title"
+          aria-labelledby={ids.layers}
           tabIndex={0}
           className="studio-scroll-area flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-2 [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&>li]:shrink-0"
         >

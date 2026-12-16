@@ -35,10 +35,12 @@ export function useStudioShortcuts(
       event.isComposing ||
       (event.target instanceof HTMLElement &&
         event.target.closest(
-          "input, textarea, select, [contenteditable], [role='menu'], [role='dialog']",
+          "input, textarea, select, [contenteditable], [role='menu'], [role='dialog'], [role='alertdialog']",
         ))
     )
       return;
+    if (event.target instanceof HTMLElement && event.target.closest("[role='tablist']") &&
+      (event.key.startsWith("Arrow") || event.key === "Delete" || event.key === "Backspace")) return;
     const layerShortcut = matchLayerShortcut(event);
     if (layerShortcut) {
       event.preventDefault();

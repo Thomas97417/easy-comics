@@ -2,10 +2,12 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { clamp } from "@/lib/comic/geometry";
 import { StudioResizeHandle } from "./studio-resize-handle";
 import { useResizeMeasurement } from "./use-resize-measurement";
+import { useStudioIds } from "./studio-ids";
 
 const measureHeight = (element: HTMLDivElement) => element.clientHeight;
 
 export function StudioSectionSplit({ pages, children }: { pages: ReactNode; children: ReactNode }) {
+  const ids = useStudioIds();
   const [ref, height] = useResizeMeasurement(measureHeight, 0);
   const [share, setShare] = useState(0.5);
   const available = Math.max(0, height - 1);
@@ -24,7 +26,7 @@ export function StudioSectionSplit({ pages, children }: { pages: ReactNode; chil
         <StudioResizeHandle
           orientation="horizontal"
           label="Redimensionner les sections Pages et Calques"
-          controls="pages-title-section"
+          controls={`${ids.pages}-section`}
           min={min}
           max={max}
           value={pagesHeight}

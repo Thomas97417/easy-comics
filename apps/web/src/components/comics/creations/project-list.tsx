@@ -19,7 +19,7 @@ function EmptyProjects({ visibility, onReset }: { visibility: ProjectVisibility;
         icon={PanelsTopLeft}
         title="Aucun projet enregistré"
         detail="Cliquez sur « Enregistrer » dans l’atelier pour retrouver votre BD ici."
-        action={<Link to="/atelier" className={publishButton}>Ouvrir mon brouillon local</Link>}
+        action={<Link to="/atelier" search={{ local: true }} className={publishButton}>Ouvrir mon brouillon local</Link>}
       />
     );
   }

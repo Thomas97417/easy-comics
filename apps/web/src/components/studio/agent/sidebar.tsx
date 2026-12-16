@@ -8,6 +8,7 @@ import { UnreadDot } from "./conversation-picker";
 import { AgentLoading } from "./loading";
 import type { RegisterReview } from "./types";
 import type { useAgentConversations } from "./use-agent-conversations";
+import { useStudioIds } from "../studio-ids";
 
 const AgentPanel = lazy(() => import("./panel"));
 
@@ -25,13 +26,14 @@ type Props = ComponentProps<typeof PropertiesPanel> & {
 export function StudioSidebar({
   agent, onMode, open, onClose, readOnly, registerReview, reviewPageId, agentConversations, ...props
 }: Props) {
+  const ids = useStudioIds();
   const [started, setStarted] = useState(agent);
   if (agent && !started) setStarted(true);
   const { conversations, selected, select, unread, visible } = agentConversations;
 
   return (
     <aside
-      id="studio-properties"
+      id={ids.right}
       aria-label={agent ? "Agents IA" : "Propriétés de la sélection"}
       className={cn(
         "absolute inset-y-0 right-0 z-30 min-h-0 w-80 min-w-0 max-w-full flex-col border-l bg-background shadow-lg lg:static lg:z-auto lg:flex lg:w-auto lg:shadow-none",

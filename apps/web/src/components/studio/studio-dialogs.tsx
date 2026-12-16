@@ -1,15 +1,11 @@
-import { useNavigate } from "@tanstack/react-router";
-import { sampleBySlug, webtoonSamples } from "@my-better-t-app/backend/collection/webtoons";
 import { useState } from "react";
 import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
-import { FormatPicker } from "../comics/format-picker";
 import { PagePreview, PreviewDialog } from "@/components/comics/page-preview";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -25,7 +21,6 @@ type Props = {
   editor: ComicEditor;
   dialog: StudioDialog;
   onClose: () => void;
-  openSeparateDraft?: (example: boolean, webtoon?: boolean) => void;
 };
 
 function Preview({ editor }: Pick<Props, "editor">) {
@@ -74,57 +69,10 @@ function Rename({ editor, onClose }: Omit<Props, "dialog">) {
   );
 }
 
-function ReplaceComic({ editor, dialog, onClose, openSeparateDraft }: Props) {
-  const blank = dialog === "new";
-  const navigate = useNavigate();
-  const [webtoon, setWebtoon] = useState(!!editor.comic.webtoon);
-  return (
-    <DialogContent className="rounded-xl p-5">
-      <DialogHeader>
-        <DialogTitle>{blank ? "Nouveau projet" : "Ouvrir un exemple"}</DialogTitle>
-        <DialogDescription>
-          {openSeparateDraft
-            ? "Un nouveau brouillon s’ouvrira dans l’atelier."
-            : "Vous pourrez retrouver le brouillon précédent avec Annuler dans la barre d’outils."}
-        </DialogDescription>
-      </DialogHeader>
-      <FormatPicker webtoon={webtoon} onChange={setWebtoon} />
-      {!blank && webtoon && (
-        <div className="grid gap-2">
-          <p className="text-sm font-medium">Ouvrir une copie dans un nouveau brouillon</p>
-          {webtoonSamples.map((story) => (
-            <Button key={story.slug} type="button" variant="outline" className="justify-between" onClick={() => {
-              onClose();
-              void navigate({ to: "/atelier", search: { brouillon: crypto.randomUUID(), webtoon: true, exemple: story.slug } });
-            }}>
-              {story.title}<span className="truncate text-xs text-muted-foreground">
-                {"chapter" in story ? `${sampleBySlug(story.seriesSlug)?.title} · Ch. ${story.chapter}` : story.tags[0]}
-              </span>
-            </Button>
-          ))}
-        </div>
-      )}
-      <DialogFooter>
-        <DialogClose render={<Button variant="outline" className="rounded-lg" />}>
-          Annuler
-        </DialogClose>
-        <Button
-          className="rounded-lg"
-          onClick={() => {
-            if (openSeparateDraft) openSeparateDraft(!blank, webtoon);
-            else if (blank) editor.newComic(webtoon);
-            else editor.openSample(webtoon);
-            onClose();
-          }}
-        >
-          {blank ? "Créer le projet" : "Ouvrir l’exemple"}
-        </Button>
-      </DialogFooter>
-    </DialogContent>
-  );
-}
-
 const shortcuts = [
+  ["Changer de projet dans la barre d’onglets", "← / →"],
+  ["Déplacer l’onglet ciblé", "Maj + ← / →"],
+  ["Fermer l’onglet ciblé", "Suppr"],
   ["Annuler", "Ctrl / Cmd + Z"],
   ["Rétablir", "Ctrl / Cmd + Maj + Z"],
   ...Object.values(layerShortcuts).map((shortcut) => [shortcut.label, shortcutText(shortcut)]),
@@ -136,7 +84,7 @@ const shortcuts = [
   ["Déplacer la vue", "H"],
 ];
 
-export function StudioDialogs({ editor, dialog, onClose, openSeparateDraft }: Props) {
+export function StudioDialogs({ editor, dialog, onClose }: Props) {
   return (
     <Dialog
       open
@@ -144,12 +92,9 @@ export function StudioDialogs({ editor, dialog, onClose, openSeparateDraft }: Pr
         if (!open) onClose();
       }}
     >
-      {dialog === "adapt" && <AdaptDialog comic={editor.comic} />}
+      {dialog === "adapt" && <AdaptDialog comic={editor.comic} onClose={onClose} />}
       {dialog === "preview" ? <Preview editor={editor} /> : null}
       {dialog === "rename" ? <Rename editor={editor} onClose={onClose} /> : null}
-      {dialog === "new" || dialog === "sample" ? (
-        <ReplaceComic dialog={dialog} editor={editor} onClose={onClose} openSeparateDraft={openSeparateDraft} />
-      ) : null}
       {dialog === "shortcuts" ? (
         <DialogContent className="max-h-[calc(100svh-2rem)] grid-rows-[auto_minmax(0,1fr)] rounded-xl p-5 sm:max-w-md">
           <DialogTitle>Raccourcis clavier</DialogTitle>

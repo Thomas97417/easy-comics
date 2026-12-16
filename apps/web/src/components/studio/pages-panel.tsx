@@ -17,6 +17,7 @@ import { PageListButton, type PageChange } from "./page-list-button";
 import { SidebarSection } from "./sidebar-section";
 import { SortableList, SortableRow } from "./sortable-list";
 import { IconButton, MoveMenuItems, StudioMenu } from "./studio-controls";
+import { useStudioIds } from "./studio-ids";
 
 type Props = {
   editor: ComicEditor;
@@ -28,6 +29,7 @@ type Props = {
 };
 
 export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onClose }: Props) {
+  const ids = useStudioIds();
   const { pages, webtoon } = editor.comic;
   const selectPage = useEventCallback(onSelect);
   const duplicatePage = useEventCallback(editor.duplicatePage);
@@ -40,7 +42,7 @@ export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onC
   return (
     <SidebarSection
       title={webtoon ? "Séquences" : "Pages"}
-      titleId="pages-title"
+      titleId={ids.pages}
       addLabel={webtoon ? "Ajouter une séquence" : "Ajouter une page"}
       addItems={
         <>
@@ -72,7 +74,7 @@ export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onC
       }
     >
       <SortableList
-        labelledBy="pages-title"
+        labelledBy={ids.pages}
         className="studio-scroll-area min-h-0 space-y-1.5 overflow-y-auto"
         items={pages}
         onMove={movePage}

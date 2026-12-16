@@ -126,12 +126,35 @@ export const setPublished = mutation({
   },
 });
 
+async function studioProject(ctx: QueryCtx, project: Doc<"comicProjects">) {
+  // La série choisie à la publication peut différer de celle du brouillon original.
+  const publication = project.publicationId && await ctx.db.get(project.publicationId);
+  const seriesId = publication?.seriesId ?? project.scheduled?.seriesId;
+  return {
+    ...projectSummary(project),
+    ...(seriesId && { seriesId, chapter: publication?.chapter }),
+  };
+}
+
+// Le sélecteur n’a besoin ni des statistiques de lecture ni du contenu des planches.
+export const studioList = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    if (!user) return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db.query("comicProjects")
+      .withIndex("by_owner_and_update", (q) => q.eq("ownerId", user._id))
+      .order("desc").paginate(paginationOpts);
+    return { ...result, page: await Promise.all(result.page.map((item) => studioProject(ctx, item))) };
+  },
+});
+
 export const getMine = query({
   args: { projectId: v.string() },
   handler: async (ctx, { projectId }) => {
     const user = await authComponent.safeGetAuthUser(ctx);
     const project = user && await findOwnedProject(ctx, projectId, user._id);
-    return project ? projectSummary(project) : null;
+    return project ? studioProject(ctx, project) : null;
   },
 });
 
