@@ -7,14 +7,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { comicPages } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ChapterNumberLink, ChapterSeriesLink } from "../chapter-links";
-import type { ComicCardData } from "../comic-cards";
+import type { RecentChapterData, SeriesCardData } from "../comic-cards";
 import { ComicEmpty } from "../comic-layout";
-import { ComicChapters, ComicLikes, ComicViews } from "../comic-stats";
+import { ComicChapters, ComicComments, ComicLikes, ComicViews } from "../comic-stats";
 import { DiscoverFeatureCover, DiscoverFeatureCoverLoading } from "./discover-feature-cover";
+
+export type FeaturedItem = RecentChapterData | SeriesCardData;
 
 export const featureFrame = "overflow-hidden rounded-xl border bg-card";
 const featureLayout = "grid min-w-0 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]";
-const featureCopy = "flex min-w-0 flex-col items-start justify-center p-5 sm:p-7 lg:p-9";
+// Les deux carrousels et leur chargement réservent le même espace au-dessus des onglets.
+const featureCopy = "@container flex h-84 min-w-0 flex-col items-start justify-center px-5 sm:px-7 md:h-88 lg:h-92 lg:px-9 xl:h-96";
 const featureAction = cn(buttonVariants({ variant: "brand" }), "h-11 gap-2 rounded-md px-4 text-sm font-bold");
 const placeholder = "rounded-sm bg-foreground/8 motion-reduce:animate-none";
 
@@ -34,8 +37,8 @@ export function DiscoverFeatureEmpty({ series }: { series: boolean }) {
 }
 
 export function DiscoverFeature({ items, activeItem, children }: {
-  items: ComicCardData[];
-  activeItem: ComicCardData;
+  items: FeaturedItem[];
+  activeItem: FeaturedItem;
   children: ReactNode;
 }) {
   return (
@@ -73,7 +76,7 @@ export function DiscoverFeature({ items, activeItem, children }: {
   );
 }
 
-function DiscoverFeatureDetails({ item }: { item: ComicCardData }) {
+function DiscoverFeatureDetails({ item }: { item: FeaturedItem }) {
   const isSeries = "chapterCount" in item;
   const formatOrPages = item.webtoon ? "Webtoon" : isSeries ? "Planches" : <CompactCount count={item.pageCount} format={comicPages} />;
   const chapterSeries = isSeries ? null : item.series;
@@ -88,21 +91,24 @@ function DiscoverFeatureDetails({ item }: { item: ComicCardData }) {
       {isSeries ? title : (
         <ChapterSeriesLink chapter={item} className="max-w-full rounded-sm hover:text-primary">{title}</ChapterSeriesLink>
       )}
-      {isSeries ? (
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold tabular-nums [&_svg]:text-primary">
+      <div className="mt-2 flex max-w-full flex-wrap items-center gap-x-5 gap-y-1.5 text-sm font-semibold">
+        {!isSeries && (
+          <p className="flex min-w-0 items-baseline gap-1.5 text-muted-foreground">
+            <ChapterNumberLink chapter={item} className="shrink-0 text-primary" />
+            {chapterSeries && chapterSeries.title !== item.title && (
+              <span className="truncate" title={chapterSeries.title}>· {chapterSeries.title}</span>
+            )}
+          </p>
+        )}
+        <div className="flex gap-4 whitespace-nowrap tabular-nums @max-[18rem]:gap-2 @max-[18rem]:text-xs [&_svg]:text-primary">
           <ComicViews count={item.viewCount} />
           <ComicLikes count={item.likeCount} />
-          <ComicChapters count={item.chapterCount} />
+          {isSeries ? <ComicChapters count={item.chapterCount} /> : <ComicComments count={item.commentCount} />}
         </div>
-      ) : (
-        <p className="mt-2 flex max-w-full items-baseline gap-1.5 text-sm font-semibold text-muted-foreground">
-          <ChapterNumberLink chapter={item} className="shrink-0 text-primary" />
-          {chapterSeries && chapterSeries.title !== item.title && <span className="truncate">· {chapterSeries.title}</span>}
-        </p>
-      )}
-      <p className="mt-3 flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-medium wrap-anywhere text-muted-foreground">
+      </div>
+      <p className="mt-3 flex max-w-full items-baseline gap-2 text-sm font-medium whitespace-nowrap text-muted-foreground">
         {item.creator && (
-          <span>
+          <span className="truncate">
             Par <Link
               to="/createurs/$creatorId" params={{ creatorId: item.creator._id }}
               className="font-bold text-foreground hover:text-primary hover:underline"
@@ -112,7 +118,7 @@ function DiscoverFeatureDetails({ item }: { item: ComicCardData }) {
           </span>
         )}
         <span className={cn(item.creator && "before:mr-2 before:content-['·']")}>{formatOrPages}</span>
-        {item.genre && <span className="before:mr-2 before:content-['·']">{item.genre}</span>}
+        {item.genre && <span className="truncate before:mr-2 before:content-['·']">{item.genre}</span>}
       </p>
       {item.description?.trim() && (
         <p className="mt-3 line-clamp-3 max-w-lg text-sm leading-6 wrap-anywhere text-muted-foreground sm:text-base">

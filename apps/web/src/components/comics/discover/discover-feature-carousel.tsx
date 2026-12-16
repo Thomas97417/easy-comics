@@ -2,16 +2,15 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { ComicCardData } from "../comic-cards";
-import { DiscoverFeature, DiscoverFeatureEmpty, featureFrame } from "./discover-feature";
+import { DiscoverFeature, DiscoverFeatureEmpty, featureFrame, type FeaturedItem } from "./discover-feature";
 import { useFeaturedCarousel } from "./use-featured-carousel";
 import "./discover-feature.css";
 
 const controlClass = "rounded-full hover:bg-white/15 hover:text-white focus-visible:ring-white dark:hover:bg-white/15";
 
-export function DiscoverFeatureCarousel({ items, series }: { items: ComicCardData[]; series: boolean }) {
+export function DiscoverFeatureCarousel({ items, series }: { items: FeaturedItem[]; series: boolean }) {
   const [hovering, setHovering] = useState(false);
-  const [focusedSlide, setFocusedSlide] = useState<ComicCardData["_id"]>();
+  const [focusedSlide, setFocusedSlide] = useState<FeaturedItem["_id"]>();
   const reading = hovering || items.some((item) => item._id === focusedSlide);
   const { index, selectedManually, showSlide } = useFeaturedCarousel(items, reading);
   const item = items[index];

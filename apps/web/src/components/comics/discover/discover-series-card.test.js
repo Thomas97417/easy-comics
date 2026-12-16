@@ -58,6 +58,25 @@ test("le carrousel regroupe les trois statistiques et affiche le format de la s�
   });
 });
 
+test("le carrousel conserve le numéro et la série du chapitre avec les vues, les mentions J’aime et les commentaires", () => {
+  withDom(() => {
+    const chapter = {
+      _id: "voyage", title: "Le voyage", creator, cover: null, pageCount: 4,
+      series: { _id: series._id, title: series.title, chapter: 2 },
+      viewCount: 1_234, likeCount: 2, commentCount: 0,
+    };
+    const { container } = render(createElement(RouterContextProvider, { router: catalogRouter("") },
+      createElement(DiscoverFeature, { items: [chapter], activeItem: chapter })));
+    const ui = within(container);
+    expect(ui.getByRole("link", { name: "Chapitre 2 · Mars" }).getAttribute("href")).toBe("/publications/voyage");
+    expect(ui.getByText("· Mars")).toBeTruthy();
+    expect(ui.getByTitle(/1\s234 vues/)).toBeTruthy();
+    expect(ui.getByTitle("2 mentions J’aime")).toBeTruthy();
+    expect(ui.getByTitle("0 commentaire")).toBeTruthy();
+    expect(ui.queryByTitle(/chapitre/)).toBeNull();
+  });
+});
+
 test("les cartes présentent les compteurs sans genre en grille et en liste", () => {
   withDom(() => {
     const router = catalogRouter();
