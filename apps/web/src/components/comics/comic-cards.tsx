@@ -31,12 +31,13 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
   const title = recentChapter?.series?.title ?? item.title;
   const length = isSeries
     ? <CompactCount count={item.chapterCount} format={comicChapters} />
-    : <CompactCount count={item.pageCount} format={comicPages} />;
+    : item.webtoon ? "Webtoon" : <CompactCount count={item.pageCount} format={comicPages} />;
   const list = layout === "list";
   const discover = variant === "discover";
   const showGenre = discover || variant === "creator";
   const series = isSeries ? null : item.series;
-  const chapter = series?.chapter === undefined ? null : `Ch. ${series.chapter}`;
+  const season = !isSeries && item.season ? `S${item.season} · ` : "";
+  const chapter = series?.chapter === undefined ? null : `${season}Ch. ${series.chapter}`;
   const context = series ? (chapter ? `${series.title} · ${chapter}` : series.title) : showGenre ? item.genre : null;
   const CoverIcon = discover && isSeries ? Layers3 : BookOpen;
 
@@ -56,6 +57,9 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
         discover && "bg-accent text-accent-foreground",
         discover && !list && "rounded-none border-b ring-0",
       )}>
+        {isSeries && item.webtoon && (
+          <span className="absolute top-2 left-2 z-10 rounded bg-foreground px-2 py-1 text-[10px] font-bold tracking-wide text-background uppercase">Webtoon</span>
+        )}
         {cover
           ? <img src={cover} alt="" className={cn("size-full min-h-0 object-cover object-top", discover && "motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.035]")} loading="lazy" decoding="async" />
           : <CoverIcon className="size-8" aria-hidden="true" />}

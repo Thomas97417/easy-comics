@@ -11,19 +11,19 @@ export const seriesSort = v.union(
   v.literal("suivies"), v.literal("chapitres"), v.literal("titre"),
 );
 
-export function rankedSeries(ctx: QueryCtx, sort: Infer<typeof seriesSort>, tags: SeriesTag[]) {
+const sortIndexes = {
+  recentes: "publication", anciennes: "publication", vues: "views",
+  suivies: "follows", chapitres: "chapters", titre: "title",
+} as const;
+
+export function rankedSeries(ctx: QueryCtx, sort: Infer<typeof seriesSort>, tags: SeriesTag[], webtoon?: boolean) {
   const catalog = ctx.db.query("seriesCatalog");
   const tagKey = [...tags].sort().join(",") || undefined;
-  switch (sort) {
-    case "recentes":
-    case "anciennes":
-      return catalog.withIndex("by_tags_and_publication", (q) => q.eq("tagKey", tagKey))
-        .order(sort === "recentes" ? "desc" : "asc");
-    case "vues": return catalog.withIndex("by_tags_and_views", (q) => q.eq("tagKey", tagKey)).order("desc");
-    case "suivies": return catalog.withIndex("by_tags_and_follows", (q) => q.eq("tagKey", tagKey)).order("desc");
-    case "chapitres": return catalog.withIndex("by_tags_and_chapters", (q) => q.eq("tagKey", tagKey)).order("desc");
-    case "titre": return catalog.withIndex("by_tags_and_title", (q) => q.eq("tagKey", tagKey)).order("asc");
-  }
+  const index = sortIndexes[sort];
+  const items = webtoon === undefined
+    ? catalog.withIndex(`by_tags_and_${index}`, (q) => q.eq("tagKey", tagKey))
+    : catalog.withIndex(`by_format_${index}`, (q) => q.eq("webtoon", webtoon || undefined).eq("tagKey", tagKey));
+  return items.order(sort === "anciennes" || sort === "titre" ? "asc" : "desc");
 }
 
 // Une entrée sans filtre et une par combinaison de tags (8 au maximum).
@@ -59,6 +59,7 @@ export async function syncSeriesCatalog(ctx: MutationCtx, seriesId: Id<"series">
   const views = await getViewCounter(ctx, seriesId);
   const values = {
     seriesId,
+    webtoon: series.webtoon,
     seriesCreatedAt: series._creationTime,
     lastPublishedAt: series.lastPublishedAt,
     viewCount: views?.count ?? 0,

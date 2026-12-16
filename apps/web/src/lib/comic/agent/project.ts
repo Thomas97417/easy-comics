@@ -11,8 +11,10 @@ export function readProject(comic: Comic, page: ComicPage, selected: ReadonlySet
   return {
     title: comic.title.slice(0, 200),
     active: page.id,
+    ...(comic.webtoon && { webtoon: true as const }),
     selection: [...selection],
-    pages: comic.pages.map(({ id, name, width, height }) => ({
+    pages: comic.pages.map(({ id, name, width, height, gapAfter }) => ({
+      ...(gapAfter && { gapAfter }),
       id,
       name: name.slice(0, 200),
       width,

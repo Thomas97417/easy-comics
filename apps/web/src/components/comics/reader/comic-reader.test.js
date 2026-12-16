@@ -162,3 +162,32 @@ test("une position périmée ou corrompue ne bloque pas la lecture", () => {
   blocked.click("Double page");
   expect(blocked.images()).toEqual(["1", "2"]);
 });
+
+test("le webtoon impose le défilement sans écraser la préférence des planches", () => {
+  window.localStorage.setItem("trame:reading-mode", "spread");
+  const reader = renderReader(["debut", "fin"], "histoire", "ep1", undefined,
+    { webtoon: true, nextChapter: { _id: "ep2", title: "La suite" } });
+  expect(reader.images()).toEqual(["debut", "fin"]);
+  expect(reader.view.querySelector("[data-mode=scroll]")).toBeTruthy();
+  expect(reader.queryByRole("button", { name: "Double page" })).toBeNull();
+  expect(reader.queryByRole("button", { name: "Page suivante" })).toBeNull();
+  expect(reader.getByRole("link", { name: "Vince" }).getAttribute("href")).toBe("/createurs/auteur");
+  expect(reader.getByRole("link", { name: "Voir la série" }).getAttribute("href")).toBe("/series/histoire");
+  expect(reader.getByRole("button", { name: "Lire le chapitre suivant" })).toBeTruthy();
+  expect(reader.getByRole("progressbar", { name: "Progression dans le chapitre" })).toBeTruthy();
+  expect(JSON.parse(window.localStorage.getItem("trame:reading:series:histoire")).mode).toBe("scroll");
+  reader.unmount();
+  const classic = renderReader(["1", "2"]);
+  expect(classic.images()).toEqual(["1", "2"]);
+  expect(classic.getByRole("button", { name: "Double page" }).getAttribute("aria-pressed")).toBe("true");
+});
+
+test("Fin atteint les commandes du chapitre et Relire revient à la première case", () => {
+  const reader = renderReader(["première", "dernière"], "serie", "ep1", undefined, { webtoon: true });
+  Object.defineProperties(reader.view, { clientHeight: { value: 500 }, scrollHeight: { value: 3200 } });
+  reader.key("End");
+  expect(reader.view.scrollTop).toBe(2700);
+  reader.click("Relire le chapitre");
+  expect(reader.view.scrollTop).toBe(0);
+  expect(document.activeElement).toBe(reader.view);
+});

@@ -3,11 +3,13 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
-import { creatorRelationship, publicationCard, publicationLike, publicCreatorSeries } from "./comics/shared";
+import { creatorRelationship, publicationCard, publicationLike, publicCreatorSeries, seriesLike } from "./comics/shared";
 import { getCreatorViews, getViewCounter } from "./comics/views";
 import { nextPublicChapter, publicSeriesChapters } from "./comics/visibility";
 
-function publicPublications(ctx: QueryCtx) {
+function publicPublications(ctx: QueryCtx, webtoon?: boolean) {
+  if (webtoon !== undefined) return ctx.db.query("publications")
+    .withIndex("by_format", (q) => q.eq("webtoon", webtoon || undefined).eq("isPrivate", undefined)).order("desc");
   return ctx.db.query("publications").withIndex("by_visibility", (q) => q.eq("isPrivate", undefined)).order("desc");
 }
 
@@ -31,17 +33,17 @@ export const sitemap = query({
 });
 
 export const list = query({
-  args: { paginationOpts: paginationOptsValidator },
-  handler: async (ctx, { paginationOpts }) => {
-    const result = await publicPublications(ctx).paginate(paginationOpts);
+  args: { paginationOpts: paginationOptsValidator, webtoon: v.optional(v.boolean()) },
+  handler: async (ctx, { paginationOpts, webtoon }) => {
+    const result = await publicPublications(ctx, webtoon).paginate(paginationOpts);
     return { ...result, page: await Promise.all(result.page.map((entry) => publicationCard(ctx, entry))) };
   },
 });
 
 export const latestBySeries = query({
-  args: { paginationOpts: paginationOptsValidator },
-  handler: async (ctx, { paginationOpts }) => {
-    const result = await publicPublications(ctx).paginate(paginationOpts);
+  args: { paginationOpts: paginationOptsValidator, webtoon: v.optional(v.boolean()) },
+  handler: async (ctx, { paginationOpts, webtoon }) => {
+    const result = await publicPublications(ctx, webtoon).paginate(paginationOpts);
     const seriesIds = new Set(result.page.flatMap(({ seriesId }) => seriesId ? [seriesId] : []));
     const latestIds = new Set(await Promise.all(Array.from(seriesIds, async (seriesId) => {
       const chapter = await publicSeriesChapters(ctx, seriesId).order("desc").first();
@@ -82,7 +84,7 @@ export const get = query({
       })),
     ]);
     const { seriesId, chapter } = publication;
-    const [previous, next, like, follow] = await Promise.all([
+    const [previous, next, like, follow, followedSeries] = await Promise.all([
       seriesId && chapter !== undefined
         ? ctx.db.query("publications")
           .withIndex("by_series_and_visibility_and_chapter", (q) => q.eq("seriesId", seriesId).eq("isPrivate", undefined).lt("chapter", chapter))
@@ -91,13 +93,14 @@ export const get = query({
       seriesId && chapter !== undefined ? nextPublicChapter(ctx, seriesId, chapter) : null,
       viewer ? publicationLike(ctx, publication._id, viewer._id) : null,
       viewer ? creatorRelationship(ctx, publication.creatorId, viewer._id) : null,
+      viewer && publication.webtoon && seriesId ? seriesLike(ctx, seriesId, viewer._id) : null,
     ]);
     return {
       ...card,
       pages,
       previousChapter: previous ? { _id: previous._id, title: previous.title } : null,
       nextChapter: next ? { _id: next._id, title: next.title } : null,
-      viewer: viewer ? { liked: !!like, following: !!follow, own: viewer._id === creator?.userId } : null,
+      viewer: viewer ? { liked: !!like, following: !!follow, ...(publication.webtoon && { followedSeries: !!followedSeries }), own: viewer._id === creator?.userId } : null,
     };
   },
 });

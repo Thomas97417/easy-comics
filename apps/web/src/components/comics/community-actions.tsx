@@ -7,7 +7,7 @@ import { useState, type ReactNode } from "react";
 import { CompactCount } from "@/components/compact-count";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
-import { comicActionMessage } from "@/lib/comic/cloud";
+import { comicActionMessage } from "@/lib/comic/errors";
 import { formatComicLikes } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { comicButton } from "./comic-layout";

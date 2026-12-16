@@ -76,7 +76,7 @@ function DiscoverFeatureDetails({ item }: { item: ComicCardData }) {
   const isSeries = "chapterCount" in item;
   const length = isSeries
     ? <CompactCount count={item.chapterCount} format={comicChapters} />
-    : <CompactCount count={item.pageCount} format={comicPages} />;
+    : item.webtoon ? "Webtoon" : <CompactCount count={item.pageCount} format={comicPages} />;
   const chapterSeries = isSeries ? null : item.series;
   const title = (
     <h2 className="comic-type line-clamp-2 text-[clamp(2rem,4.2vw,3.75rem)] wrap-anywhere">

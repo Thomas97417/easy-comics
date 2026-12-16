@@ -24,7 +24,7 @@ export function chapterMetadata(origin: string, story: Story) {
   return {
     path: chapterPath(_id),
     title: `${work} – ${chapter} — Trame`,
-    description: description.trim() || `Lisez « ${title} » par ${creator.name}${collection}. Lecture en ligne sur Trame (${comicPages(pageCount)}).`,
+    description: description.trim() || `Lisez « ${title} » par ${creator.name}${collection}. Lecture en ligne sur Trame (${story.webtoon ? "webtoon" : comicPages(pageCount)}).`,
     image: cover,
     imageAlt: `Couverture de « ${title} »`,
     type: "article",
@@ -44,8 +44,8 @@ export function seriesMetadata(origin: string, series: Series) {
   const by = creator ? ` par ${creator.name}` : "";
   return {
     path: seriesPath(_id),
-    title: `${title} – Série BD${by} — Trame`,
-    description: description.trim() || `Découvrez « ${title} », une série BD${by}. Retrouvez ${comicChapters(chapterCount)} en lecture libre sur Trame.`,
+    title: `${title} – Série ${series.webtoon ? "webtoon" : "BD"}${by} — Trame`,
+    description: description.trim() || `Découvrez « ${title} », une série ${series.webtoon ? "webtoon" : "BD"}${by}. Retrouvez ${comicChapters(chapterCount)} en lecture libre sur Trame.`,
     image: cover,
     imageAlt: `Couverture de la série « ${title} »`,
     schema: {

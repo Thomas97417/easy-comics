@@ -6,12 +6,13 @@ import { useDraftText, type TextFieldDraft } from "./use-studio-text-draft";
 
 type Props = {
   page: ComicPage;
+  webtoon?: boolean;
   layers: Layer[];
   draftLayers: Layer[];
   textDraft?: TextFieldDraft;
 };
 
-export function CanvasArtwork({ page, layers, draftLayers, textDraft }: Props) {
+export function CanvasArtwork({ page, webtoon, layers, draftLayers, textDraft }: Props) {
   const text = useDraftText(textDraft);
   const painted = useMemo(() => {
     if (text === null) return draftLayers;
@@ -35,7 +36,7 @@ export function CanvasArtwork({ page, layers, draftLayers, textDraft }: Props) {
   return (
     <ComicSurface
       {...preview}
-      label={`Planche ${page.name}`}
+      label={webtoon ? page.name : `Planche ${page.name}`}
       className="block size-full"
     />
   );

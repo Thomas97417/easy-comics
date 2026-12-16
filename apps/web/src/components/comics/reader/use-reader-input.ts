@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, type PointerEvent, type RefObject, t
 
 type Props = {
   reader: RefObject<HTMLElement | null>;
+  episode?: RefObject<HTMLDivElement | null>;
   fullscreen: boolean;
   toggleFullscreen: () => void;
   turn: (direction: -1 | 1) => void;
@@ -11,7 +12,7 @@ type Props = {
   changeZoom: (percent: number) => void;
 };
 
-export function useReaderInput({ reader, fullscreen, toggleFullscreen, turn, goTo, count, zoom, changeZoom }: Props) {
+export function useReaderInput({ reader, episode, fullscreen, toggleFullscreen, turn, goTo, count, zoom, changeZoom }: Props) {
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
     const element = reader.current;
     if (fullscreen && event.key === "Escape" && !event.defaultPrevented) {
@@ -29,6 +30,21 @@ export function useReaderInput({ reader, fullscreen, toggleFullscreen, turn, goT
     }
     if (!fullscreen && element.getBoundingClientRect().bottom < window.innerHeight / 2) return;
 
+    // Le défilement d’un chapitre s’effectue dans le lecteur, même avant le
+    // premier clic. Laisser la page défiler vers les commentaires à la fin.
+    const view = episode?.current;
+    if (view && event.key === "End") {
+      view.scrollTop = view.scrollHeight - view.clientHeight;
+      event.preventDefault();
+      return;
+    }
+    if (view && (event.key === "PageDown" || event.key === "PageUp")) {
+      const down = event.key === "PageDown";
+      if (down ? view.scrollTop + view.clientHeight >= view.scrollHeight - 1 : view.scrollTop <= 0) return;
+      turn(down ? 1 : -1);
+      event.preventDefault();
+      return;
+    }
     switch (event.key.toLowerCase()) {
       case "arrowleft": turn(-1); break;
       case "arrowright": turn(1); break;

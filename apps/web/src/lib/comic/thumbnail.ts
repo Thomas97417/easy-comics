@@ -2,6 +2,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import type { ConvexReactClient } from "convex/react";
 import { loadComicDraft, type SavedProject } from "./cloud";
+import { coverPage } from "@/lib/comic/webtoon";
 import type { ComicPage } from "./model";
 import { prefetchLifetime } from "./route-lists";
 import { readThumbnail, writeThumbnail } from "./storage";
@@ -75,7 +76,7 @@ export async function loadThumbnail(client: ConvexReactClient, project: SavedPro
     signal.throwIfAborted();
     const comic = await loadComicDraft(project, signal);
     signal.throwIfAborted();
-    return cacheThumbnail(client, project, comic.pages[0]);
+    return cacheThumbnail(client, project, coverPage(comic));
   });
   pending = task.then(() => undefined, () => undefined);
   return task;

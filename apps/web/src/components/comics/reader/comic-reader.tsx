@@ -4,6 +4,7 @@ import type { Publication } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
 import { useChapterView } from "../use-chapter-view";
 import { ReaderControls, TurnButton } from "./reader-controls";
+import { EpisodeEnd, EpisodeProgress } from "./episode-controls";
 import { ReaderHeader } from "./reader-header";
 import { ReaderPage } from "./reader-page";
 import { useReaderFullscreen } from "./use-reader-fullscreen";
@@ -26,23 +27,29 @@ function ReaderChapter({
 }: ChapterProps) {
   const { _id, title, pages, previousChapter, nextChapter } = publication;
   const count = pages.length;
+  const vertical = publication.webtoon;
+  const [hidden, setHidden] = useState(false);
   const trackView = useChapterView(_id);
   const { initial, mode, changeMode, persist } = useReaderStorage(publication, account, startAtEnd);
-  const { viewport, onScroll, goTo, position, index, zoom, changeZoom } = useReaderPosition(mode, count, fullscreen, startAtEnd, initial);
+  const { viewport, onScroll, goTo, position, index, zoom, changeZoom } = useReaderPosition(mode, count, fullscreen, startAtEnd, initial, vertical);
   useReadingProgress({
     persist, viewport, openedChapter, initial, publicationId: _id, index, mode, zoom, fullscreen,
-    lastPage: publication.series && position.last === count - 1 ? position.last : undefined,
+    lastPage: publication.series && (vertical || position.last === count - 1) ? count - 1 : undefined,
   });
   const previous = position.previous ?? previousChapter;
   const next = position.next ?? nextChapter;
 
   function turn(direction: -1 | 1) {
     const target = direction === -1 ? previous : next;
+    if (vertical) {
+      viewport.current?.scrollBy({ top: direction * viewport.current.clientHeight * 0.85, behavior: "smooth" });
+      return;
+    }
     if (typeof target === "number") goTo(target);
     else if (target) openChapter(target._id, direction === -1);
   }
 
-  const input = useReaderInput({ reader, fullscreen, toggleFullscreen, turn, goTo, count, zoom, changeZoom });
+  const input = useReaderInput({ reader, episode: vertical ? viewport : undefined, fullscreen, toggleFullscreen, turn, goTo, count, zoom, changeZoom });
   const start = mode === "scroll" ? 0 : position.first;
   const end = mode === "scroll" ? count : position.last + 1;
   const upcoming = pages[end];
@@ -56,11 +63,19 @@ function ReaderChapter({
           changeMode(value);
         }}
       />
-      <div className="reader-stage" data-navigation={count > 1 || previousChapter || nextChapter ? "" : undefined}>
+      <div className="reader-stage" data-hidden={hidden || undefined}
+        data-navigation={!vertical && (count > 1 || previousChapter || nextChapter) ? "" : undefined}>
         <div
-          ref={viewport} role="region" aria-label="Planches" tabIndex={0}
+          ref={viewport} role="region" aria-label={vertical ? "Chapitre" : "Planches"} tabIndex={0}
           className={cn("reader-viewport focus-visible:outline-offset-[-2px]", zoom > 100 && "cursor-grab active:cursor-grabbing")}
-          onScroll={onScroll} {...input}
+          {...input}
+          onTouchStart={vertical ? undefined : input.onTouchStart}
+          onTouchEnd={vertical ? undefined : input.onTouchEnd}
+          onClick={vertical ? () => setHidden(false) : undefined}
+          onScroll={(event) => {
+            onScroll();
+            if (vertical) setHidden(event.currentTarget.scrollTop > 80);
+          }}
         >
           <div className="reader-sheets" data-mode={mode} style={{ "--scale": zoom / 100 } as CSSProperties}>
             {pages.slice(start, end).map((page, offset) => (
@@ -70,14 +85,20 @@ function ReaderChapter({
               />
             ))}
           </div>
+          {vertical && <EpisodeEnd publication={publication} openChapter={openChapter} fullscreen={fullscreen}
+            restart={() => {
+              goTo(0);
+              if (!fullscreen) reader.current?.scrollIntoView?.({ block: "start", behavior: "instant" });
+              viewport.current?.focus({ preventScroll: true });
+            }} />}
         </div>
-        <TurnButton side direction={-1} target={previous} turn={turn} />
-        <TurnButton side direction={1} target={next} turn={turn} />
+        {!vertical && <TurnButton side direction={-1} target={previous} turn={turn} />}
+        {!vertical && <TurnButton side direction={1} target={next} turn={turn} />}
       </div>
-      <ReaderControls
+      {vertical ? <EpisodeProgress viewport={viewport} /> : <ReaderControls
         count={count} comments={publication.commentCount} position={position} goTo={goTo}
         previous={previous} next={next} turn={turn} zoom={zoom} changeZoom={changeZoom} fullscreen={fullscreen}
-      />
+      />}
     </>
   );
 }
@@ -98,6 +119,7 @@ export function ComicReader({ publication }: { publication: Publication }) {
   return (
     <section
       id="haut-de-page" ref={reader} aria-label="Lecteur de bande dessinée" tabIndex={-1}
+      data-webtoon={publication.webtoon}
       data-idle={idle || undefined}
       className={cn("grid h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-background", fullscreen && "reader-fullscreen")}
     >

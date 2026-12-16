@@ -122,3 +122,44 @@ html:has(.reader-fullscreen) {
     transition: none;
   }
 }
+
+[data-webtoon] .reader-stage {
+  padding: 0;
+}
+
+[data-webtoon] .reader-sheets[data-mode="scroll"] {
+  width: calc(min(100%, 34rem) * var(--scale));
+  gap: 0;
+  min-height: 0;
+}
+
+[data-webtoon] .reader-sheet {
+  box-shadow: none;
+}
+
+[data-webtoon] .reader-sheet img {
+  display: block;
+  object-fit: fill;
+}
+
+@media (width < 48rem) {
+  [data-webtoon]:not(.reader-fullscreen) {
+    position: relative;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  [data-webtoon]:not(.reader-fullscreen) > header {
+    position: absolute;
+    z-index: 1;
+    width: 100%;
+    transition: translate 180ms ease;
+  }
+
+  [data-webtoon]:not(.reader-fullscreen):has(.reader-stage[data-hidden]) > header:not(:focus-within) {
+    translate: 0 -105%;
+  }
+
+  [data-webtoon]:not(.reader-fullscreen) .reader-viewport {
+    padding-top: 4.5rem;
+  }
+}

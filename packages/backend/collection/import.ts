@@ -1,4 +1,5 @@
 // Depuis packages/backend : bun collection/import.ts <ID Better Auth> "<nom du compte>"
+// Pour les webtoons, ajouter --webtoons <dossier fourni par render-webtoons.ts>.
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import type { FunctionReturnType } from "convex/server";
@@ -8,6 +9,9 @@ import type { internal } from "../convex/_generated/api";
 import { filenames, pageSize, publications } from "./manifest";
 
 const [, , ownerId, expectedName] = process.argv;
+const flag = process.argv.indexOf("--webtoons");
+const dir = flag === -1 ? undefined : process.argv[flag + 1];
+if (flag !== -1 && !dir) throw new Error("Indiquez le répertoire des chapitres exportés.");
 const dryRun = ownerId === "--check";
 if (!dryRun && (!ownerId || !expectedName || !process.env.CONVEX_DEPLOYMENT?.startsWith("dev:"))) {
   throw new Error("Indiquez un ID et un nom de compte sur le déploiement de développement.");
@@ -31,15 +35,18 @@ async function buildFile(name: string) {
 
 function runImport(step: "prepare" | "publish", files?: Record<string, string>) {
   const result = execFileSync("bunx", [
-    "--bun", "convex", "run", `comics/importCollection:${step}`, JSON.stringify({ ownerId, expectedName, files }),
+    "--bun", "convex", "run", `comics/importCollection:${step}`, JSON.stringify({ ownerId, expectedName, sequences, files }),
   ], { encoding: "utf8" });
   return JSON.parse(result);
 }
 
 const blobs = new Map<string, Blob>();
-for (const name of filenames) blobs.set(name, await buildFile(name));
+const sequences = dir ? await (await import("./episode-files")).buildEpisodes(dir, blobs) : undefined;
+if (!sequences) {
+  for (const name of filenames) blobs.set(name, await buildFile(name));
+}
 if (dryRun) {
-  console.log(`${blobs.size} fichiers prêts, dont ${publications.length} projets relus.`);
+  console.log(`${blobs.size} fichiers prêts, dont ${sequences ? Object.keys(sequences).length : publications.length} projets relus.`);
   process.exit(0);
 }
 

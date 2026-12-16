@@ -18,6 +18,7 @@ import { creationInput } from "./creation-ui";
 
 type Props = {
   series?: OwnedSeries;
+  webtoon?: boolean;
   onSelect: (series: OwnedSeries | undefined) => void;
   title: string;
   onTitleChange: (title: string) => void;
@@ -26,9 +27,9 @@ type Props = {
 
 const seriesOption = "cursor-pointer rounded-sm py-2.5 text-sm font-bold data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
-export function ChapterSeriesPicker({ series, onSelect, title, onTitleChange, disabled }: Props) {
+export function ChapterSeriesPicker({ webtoon, series, onSelect, title, onTitleChange, disabled }: Props) {
   const fieldId = useId();
-  const { results, status, loadMore } = usePaginatedQuery(api.comicSeries.listMine, {}, { initialNumItems: 24 });
+  const { results, status, loadMore } = usePaginatedQuery(api.comicSeries.listMine, { webtoon: !!webtoon }, { initialNumItems: 24 });
   const current = results.find((item) => item._id === series?._id);
   const selection = current ?? series;
   const options = series && !current ? [series, ...results] : results;

@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { useEventCallback } from "@/hooks/use-event-callback";
+import { sequenceTemplates } from "@/lib/comic/webtoon";
 import { layouts } from "@/lib/comic/model";
 import type { ComicPage } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
@@ -27,7 +28,7 @@ type Props = {
 };
 
 export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onClose }: Props) {
-  const { pages } = editor.comic;
+  const { pages, webtoon } = editor.comic;
   const selectPage = useEventCallback(onSelect);
   const duplicatePage = useEventCallback(editor.duplicatePage);
   const movePage = useEventCallback(editor.movePage);
@@ -38,9 +39,9 @@ export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onC
   const showing = !!review?.visible;
   return (
     <SidebarSection
-      title="Pages"
+      title={webtoon ? "Séquences" : "Pages"}
       titleId="pages-title"
-      addLabel="Ajouter une page"
+      addLabel={webtoon ? "Ajouter une séquence" : "Ajouter une page"}
       addItems={
         <>
           <DropdownMenuItem
@@ -49,10 +50,14 @@ export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onC
               onClose();
             }}
           >
-            <FilePlus2 /> Page vierge
+            <FilePlus2 /> {webtoon ? "Séquence vierge" : "Page vierge"}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          {layouts.map(({ id, name }) => (
+          {webtoon ? sequenceTemplates.map(({ id, name }) => (
+            <DropdownMenuItem key={id} onClick={() => { editor.addSequence(id); onClose(); }}>
+              <LayoutGrid /> {name}
+            </DropdownMenuItem>
+          )) : layouts.map(({ id, name }) => (
             <DropdownMenuItem
               key={id}
               onClick={() => {
@@ -79,6 +84,7 @@ export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onC
             proposed={proposed.get(page.id)}
             pending={pendingPages?.modified.has(page.id)}
             current={page.id === pageId}
+            webtoon={webtoon}
             pageCount={pages.length}
             protectedPage={editor.isPageProtected(page.id)}
             index={index}
@@ -114,7 +120,7 @@ const PageRow = memo(function PageRow({
   proposed,
   pending,
   current,
-  pageCount,
+  pageCount, webtoon,
   protectedPage,
   duplicatePage,
   movePage,
@@ -128,6 +134,7 @@ const PageRow = memo(function PageRow({
   pending?: boolean;
   current: boolean;
   pageCount: number;
+  webtoon?: boolean;
   protectedPage: boolean;
   index: number;
   showing: boolean;
@@ -152,7 +159,7 @@ const PageRow = memo(function PageRow({
         />
         <StudioMenu align="end">
           <DropdownMenuItem onClick={() => duplicatePage(page)}>
-            <Copy /> Dupliquer la page
+            <Copy /> Dupliquer la {webtoon ? "séquence" : "page"}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <MoveMenuItems
@@ -166,7 +173,7 @@ const PageRow = memo(function PageRow({
             variant="destructive"
             onClick={() => removePage(page.id)}
           >
-            <Trash2 /> Supprimer la page
+            <Trash2 /> Supprimer la {webtoon ? "séquence" : "page"}
           </DropdownMenuItem>
         </StudioMenu>
       </DropdownMenu>

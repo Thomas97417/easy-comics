@@ -35,7 +35,7 @@ export function setupReaderTests() {
 
 export function renderWithRouter(children, client = {}) {
   const root = createRootRoute();
-  const routes = ["/", "/decouvrir", "/publications/$publicationId", "/series/$seriesId"];
+  const routes = ["/", "/decouvrir", "/publications/$publicationId", "/series/$seriesId", "/createurs/$creatorId"];
   const router = createRouter({
     routeTree: root.addChildren(routes.map((path) => createRoute({ path, getParentRoute: () => root }))),
     history: createMemoryHistory({ initialEntries: ["/publications/test"] }),
@@ -45,13 +45,14 @@ export function renderWithRouter(children, client = {}) {
     createElement(ConvexProviderWithAuth, { client, useAuth }, children))));
 }
 
-export function renderReader(pages, seriesId = "album", publicationId = "test", client, { chapter = 1, nextChapter = null } = {}) {
+export function renderReader(pages, seriesId = "album", publicationId = "test", client, { chapter = 1, nextChapter = null, webtoon } = {}) {
   const publication = {
     _id: publicationId, title: "L’envol", series: { _id: seriesId, title: "Ciel", chapter },
-    pages, pageCount: pages.length, previousChapter: null, nextChapter, commentCount: 0,
+    creator: { _id: "auteur", name: "Vince" },
+    webtoon, pages, pageCount: pages.length, previousChapter: null, nextChapter, commentCount: 0,
   };
   const ui = renderWithRouter(createElement(ComicReader, { publication }), client);
-  const viewport = () => ui.getByRole("region", { name: "Planches" });
+  const viewport = () => ui.getByRole("region", { name: webtoon ? "Chapitre" : "Planches" });
   ui.getByRole("region", { name: "Lecteur de bande dessinée" }).getBoundingClientRect = () => ({ bottom: 800 });
   return {
     ...ui, get view() { return viewport(); },

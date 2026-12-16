@@ -42,7 +42,7 @@ export function comicText(value: string, maximum: number, label: string, require
 
 type FirstChapterSeries = Pick<Doc<"series">,
   "ownerId" | "title" | "description" | "slug" | "genre" | "tags" | "cover" | "searchThumbnail"
-  | "coverIsPrivate" | "privateChapterCount" | "lastPublishedAt"
+  | "webtoon" | "coverIsPrivate" | "privateChapterCount" | "lastPublishedAt"
 > & {
   creatorId: Id<"creators">;
 };
@@ -74,12 +74,15 @@ export async function publicationCard(ctx: QueryCtx, publication: Doc<"publicati
   ]);
   return {
     _id: publication._id,
+    webtoon: publication.webtoon,
+    season: publication.season,
     title: publication.title,
     genre: publication.genre,
     description: publication.description,
     publishedAt: publication._creationTime,
     creator: { _id: publication.creatorId, name: creator?.name ?? "Membre Trame" },
-    series: series ? { _id: series._id, title: series.title, chapter: publication.chapter } : null,
+    series: series ? { _id: series._id, title: series.title, chapter: publication.chapter,
+      ...(publication.webtoon && { follows: series.likeCount }) } : null,
     cover,
     pageCount: publication.pages.length,
     likeCount: publication.likeCount,
@@ -109,6 +112,8 @@ export async function seriesCard(ctx: QueryCtx, series: Doc<"series">, size: Cov
   ]);
   return {
     _id: series._id,
+    webtoon: series.webtoon,
+    releaseInfo: series.releaseInfo,
     title: series.title,
     genre: series.tags ? series.tags[0] : series.genre,
     tags: tagsForSeries(series),

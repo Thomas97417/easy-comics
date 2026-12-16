@@ -92,6 +92,7 @@ export const listMine = query({
         creatorName: creator?.name ?? "Membre Trame",
         seriesTitle: series?.title,
         chapter: publication.chapter,
+        webtoon: publication.webtoon,
         publishedAt,
         read,
       };

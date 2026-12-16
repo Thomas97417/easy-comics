@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState } from "react";
-import { useAction, useMutation } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { contextSchema } from "@my-better-t-app/backend/agent/commands";
@@ -9,9 +9,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { compose } from "@/lib/comic/agent/compose";
+import type { ComicPage } from "@/lib/comic/model";
 import { readProject } from "@/lib/comic/agent/project";
 import { prepareNarrative, storyPages } from "@/lib/comic/agent/narrative";
-import { uploadPageReference, uploadReference } from "@/lib/comic/agent/files";
+import { uploadPageReference, uploadReference, type FileId } from "@/lib/comic/agent/files";
 import { Composer } from "./composer";
 import { Messages } from "./messages";
 import { Options, useAgentSettings } from "./options";
@@ -48,6 +49,8 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const connected = Object.values(connections).some(Boolean);
   const { provider, disconnected } = resolveDictation(thread.settings, connections);
   const change = useAgentSettings(draftKey, conversationKey, thread.settings);
+  const previous = useQuery(api.comicSeries.previousEpisodes, connected && visible && comic.targetSeries
+    ? { seriesId: comic.targetSeries, draftKey } : "skip");
   const chatConnected = connections[chatProvider];
   const showReferences = connected && referencesOpen;
 
@@ -79,12 +82,16 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
       setBusy(false);
     }
   }
-  async function submit(text: string, attachments: ComposerAttachment[], includeMemory: boolean) {
+  async function submit(text: string, attachments: ComposerAttachment[], includeMemory: boolean, includeSeries?: boolean) {
     const ok = await run(async () => {
       const requestId = crypto.randomUUID();
-      const context = contextSchema.parse(readProject(comic, page, editor.selectedEntryIds));
+      const recap = includeSeries && previous;
+      const context = contextSchema.parse({
+        ...readProject(comic, page, editor.selectedEntryIds),
+        ...(recap && { previousEpisodes: recap.episodes, seriesNotes: recap.notes }),
+      });
       proposal.origin.current = { requestId, comic, revision: editor.cloud?.revision };
-      const uploaded = await Promise.all(
+      const uploaded: { file: FileId; page?: ComicPage; pageName?: string }[] = await Promise.all(
         attachments.map(async (item) => {
           if (item.kind === "image") return { file: await uploadReference(draftKey, item.file) };
           return {
@@ -94,6 +101,12 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
           };
         }),
       );
+      if (recap && recap.image) {
+        const response = await fetch(recap.image);
+        if (!response.ok) throw new Error("Impossible de charger la fin du chapitre précédent.");
+        const file = await uploadReference(draftKey, await response.blob());
+        uploaded.push({ file, pageName: "Fin du chapitre précédent" });
+      }
       const referencePages = uploaded.flatMap(({ file, pageName }) => pageName ? [{ file, name: pageName }] : []);
       const narrative = includeMemory && thread.memory
         ? await prepareNarrative(
@@ -173,6 +186,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
       )}
       <Composer
         editor={editor}
+        previous={previous}
         connected={connected}
         dictation={{ provider, disconnected, transcribe, visible }}
         draft={draft.id || draft.notes.length ? draft : undefined}

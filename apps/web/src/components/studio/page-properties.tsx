@@ -2,12 +2,14 @@ import { FileText } from "lucide-react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { pageFormats } from "@/lib/comic/model";
 import { ChoiceField, ColorField, NumberField, TextField } from "./inspector-fields";
+import { SequenceControls } from "./sequence-controls";
 import { PageMarginField } from "./page-margin-field";
 
 const formats = pageFormats.map(({ name }) => ({ value: name, name }));
 
 export function PageProperties({ editor }: { editor: ComicEditor }) {
   const { page, updatePage } = editor;
+  const vertical = editor.comic.webtoon;
   const dimensionsProtected = editor.isPageProtected(page.id);
   const selectedFormat = pageFormats.find(
     ({ width, height }) => width === page.width && height === page.height,
@@ -22,19 +24,19 @@ export function PageProperties({ editor }: { editor: ComicEditor }) {
           <div className="min-w-0 flex-1">
             <TextField
               className="h-6 bg-transparent px-1.5 font-semibold"
-              label="Nom de la page"
+              label={vertical ? "Nom de la séquence" : "Nom de la page"}
               value={page.name}
               onCommit={(name) => {
                 if (name.trim() && name.trim() !== page.name) updatePage({ name: name.trim() });
               }}
             />
-            <p className="pl-1.5 text-[11px] leading-none text-muted-foreground">Page</p>
+            <p className="pl-1.5 text-[11px] leading-none text-muted-foreground">{vertical ? "Séquence · Webtoon" : "Page"}</p>
           </div>
         </div>
       </div>
       <section className="space-y-3.5 border-b px-4 py-4">
-        <h3 className="text-[13px] font-semibold">Format de la page</h3>
-        <ChoiceField
+        <h3 className="text-[13px] font-semibold">{vertical ? "Dimensions de la séquence" : "Format de la page"}</h3>
+        {!vertical && <ChoiceField
           label="Format de la page"
           value={selectedFormat?.name ?? ""}
           options={formats}
@@ -44,24 +46,24 @@ export function PageProperties({ editor }: { editor: ComicEditor }) {
             if (format && format !== selectedFormat)
               updatePage({ width: format.width, height: format.height });
           }}
-        />
+        />}
         <div className="grid grid-cols-2 gap-2">
           <NumberField
-            label="Largeur de la page"
+            label={vertical ? "Largeur du chapitre" : "Largeur de la page"}
             prefix="L"
             value={page.width}
             min={200}
             max={4000}
-            disabled={dimensionsProtected}
+            disabled={vertical || dimensionsProtected}
             onCommit={(width) => {
               if (page.width !== width) updatePage({ width });
             }}
           />
           <NumberField
-            label="Hauteur de la page"
+            label={vertical ? "Hauteur de la séquence" : "Hauteur de la page"}
             prefix="H"
             value={page.height}
-            min={200}
+            min={vertical ? 1 : 200}
             max={4000}
             disabled={dimensionsProtected}
             onCommit={(height) => {
@@ -80,8 +82,9 @@ export function PageProperties({ editor }: { editor: ComicEditor }) {
           />
         </div>
       </section>
+      {vertical && <SequenceControls editor={editor} />}
       <section className="space-y-2 border-b px-4 py-4">
-        <h3 className="text-[13px] font-semibold">Marge de page</h3>
+        <h3 className="text-[13px] font-semibold">{vertical ? "Marge de séquence" : "Marge de page"}</h3>
         <PageMarginField page={page} onChange={(margin) => updatePage({ margin })} />
       </section>
     </>

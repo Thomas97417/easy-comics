@@ -53,7 +53,7 @@ function RowInfo({ item, creatorPage }: RowProps) {
         {!series && (
           <span className="inline-flex items-center gap-1.5">
             <Files aria-hidden="true" className="size-3.5" />
-            <CompactCount count={item.pageCount} format={comicPages} />
+            {item.webtoon ? "Webtoon" : <CompactCount count={item.pageCount} format={comicPages} />}
           </span>
         )}
         {date !== undefined && (
@@ -104,7 +104,7 @@ export function ComicListRow({ item, creatorPage }: RowProps) {
       "sm:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[clamp(13rem,20vw,17rem)_minmax(0,1fr)_15rem]",
     )}>
       {!series && <ChapterSeriesLink chapter={item} className={rowLink} />}
-      <PortraitCover cover={item.cover} series={series} wide className="rounded-lg" />
+      <PortraitCover webtoon={item.webtoon} cover={item.cover} series={series} wide className="rounded-lg" />
       <div className="contents min-w-0 sm:block">
         <RowInfo item={item} creatorPage={creatorPage} />
         {item.description?.trim() && (

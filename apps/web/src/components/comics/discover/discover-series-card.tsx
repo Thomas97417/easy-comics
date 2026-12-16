@@ -20,7 +20,7 @@ export function DiscoverSeriesCard({ series, layout }: { series: SeriesCardData;
       to="/series/$seriesId" params={{ seriesId: _id }}
       className="group block min-w-0 rounded-xl text-center focus-visible:outline-offset-4"
     >
-      <PortraitCover cover={cover} series />
+      <PortraitCover webtoon={series.webtoon} cover={cover} series />
       <PortraitCaption title={title} list={false}>
         <span className="sr-only">{views}, {likes}, {chapters}</span>
         <span aria-hidden="true" title={views} className="inline-flex items-center gap-1">
