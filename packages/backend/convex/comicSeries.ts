@@ -232,3 +232,23 @@ export const chapters = query({
     return { ...result, page: await Promise.all(result.page.map((entry) => publicationCard(ctx, entry))) };
   },
 });
+
+// L’auteur peut rouvrir ses chapitres passés en privé. Ne renvoyer que les projets éditables.
+export const studioChapters = query({
+  args: { seriesId: v.id("series"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { seriesId, paginationOpts }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    const series = user && await chapterSeries(ctx, seriesId, user._id);
+    if (!series) return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db.query("publications")
+      .withIndex("by_series_and_chapter", (q) => q.eq("seriesId", seriesId).gt("chapter", undefined))
+      .paginate(paginationOpts);
+    const chapters = await Promise.all(result.page.map(async ({ _id, chapter, isPrivate }) => {
+      if (chapter === undefined) return null;
+      const project = await ctx.db.query("comicProjects").withIndex("by_owner_and_publication", (q) =>
+        q.eq("ownerId", series.ownerId).eq("publicationId", _id)).unique();
+      return project && { projectId: project._id, title: project.title, chapter, isPrivate };
+    }));
+    return { ...result, page: chapters.filter((entry) => entry !== null) };
+  },
+});

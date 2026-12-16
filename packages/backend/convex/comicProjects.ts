@@ -131,7 +131,14 @@ export const getMine = query({
   handler: async (ctx, { projectId }) => {
     const user = await authComponent.safeGetAuthUser(ctx);
     const project = user && await findOwnedProject(ctx, projectId, user._id);
-    return project ? projectSummary(project) : null;
+    if (!project) return null;
+    // La série choisie à la publication peut différer de celle du brouillon original.
+    const publication = project.publicationId && await ctx.db.get(project.publicationId);
+    const seriesId = publication?.seriesId ?? project.scheduled?.seriesId;
+    return {
+      ...projectSummary(project),
+      ...(seriesId && { seriesId, chapter: publication?.chapter }),
+    };
   },
 });
 

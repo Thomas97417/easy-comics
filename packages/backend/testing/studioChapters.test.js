@@ -1,0 +1,53 @@
+import { expect, spyOn, test } from "bun:test";
+import { api } from "../convex/_generated/api";
+import { authComponent } from "../convex/auth";
+import { createConvexTest } from "./convex";
+
+test("l’atelier ne propose que les projets éditables de la série, dans l’ordre des chapitres, même privés", async () => {
+  const t = createConvexTest({
+    "./comicProjects.ts": () => import("../convex/comicProjects"),
+    "./comicSeries.ts": () => import("../convex/comicSeries"),
+  });
+  const auth = spyOn(authComponent, "safeGetAuthUser").mockImplementation(async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    return identity && { _id: identity.subject };
+  });
+  try {
+    const ownerId = "alice";
+    const original = await t.run((ctx) => ctx.storage.store(new Blob(["planche"])));
+    const { seriesId, first, second } = await t.run(async (ctx) => {
+      const creatorId = await ctx.db.insert("creators", { userId: ownerId, name: "Alice" });
+      const album = { ownerId, creatorId, title: "Dragon", description: "", chapterCount: 3, likeCount: 0 };
+      const seriesId = await ctx.db.insert("series", album);
+      const other = await ctx.db.insert("series", album);
+      async function publish(seriesId, chapter, title, isPrivate) {
+        const publicationId = await ctx.db.insert("publications", {
+          creatorId, seriesId, chapter, title, isPrivate, description: "", pages: [original], likeCount: 0, commentCount: 0,
+        });
+        if (chapter === 3) return;
+        return ctx.db.insert("comicProjects", {
+          ownerId, title, original, draftKey: crypto.randomUUID(), revision: 1, updatedAt: 1, pageCount: 1,
+          publicationId, publicationIsPrivate: isPrivate, targetSeries: other,
+        });
+      }
+      const second = await publish(seriesId, 2, "Sous la coquille");
+      await publish(other, 1, "Autre série");
+      const first = await publish(seriesId, 1, "Le sommet des cendres", true);
+      await publish(seriesId, 3, "Sans fichier de travail");
+      return { seriesId, first, second };
+    });
+    const author = t.withIdentity({ subject: ownerId });
+    const current = await author.query(api.comicProjects.getMine, { projectId: second });
+    expect(current).toMatchObject({ seriesId, chapter: 2 });
+    const list = (client, cursor = null, numItems = 12) => client.query(api.comicSeries.studioChapters, {
+      seriesId, paginationOpts: { cursor, numItems },
+    });
+    const page = await list(author, null, 1);
+    expect(page.page).toEqual([{ projectId: first, title: "Le sommet des cendres", chapter: 1, isPrivate: true }]);
+    expect((await list(author, page.continueCursor)).page).toEqual([{ projectId: second, title: "Sous la coquille", chapter: 2 }]);
+    expect((await list(t.withIdentity({ subject: "bob" }))).page).toEqual([]);
+    expect((await list(t)).page).toEqual([]);
+  } finally {
+    auth.mockRestore();
+  }
+});

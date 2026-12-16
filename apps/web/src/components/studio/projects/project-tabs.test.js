@@ -6,12 +6,16 @@ import { mount, project, setupProjectTabs } from "./project-tabs-test-utils";
 
 setupProjectTabs();
 
-test("ouvrir une création du compte depuis le menu télécharge le projet une seule fois", async () => {
+test("ouvrir une création du compte depuis la barre d’onglets télécharge le projet une seule fois", async () => {
   const cloud = await import("@/lib/comic/cloud");
   const download = spyOn(cloud, "loadComicDraft").mockResolvedValue({ title: project.title, pages: [newPage("Départ")] });
   const { ui, button, selected, choose } = await mount(project);
   fireEvent.mouseDown(button("Projet · L’orage"), { button: 0 });
-  fireEvent.click(await ui.findByRole("menuitem", { name: "Ouvrir un projet" }));
+  await ui.findByRole("menuitem", { name: "Renommer le projet" });
+  expect(ui.queryByRole("menuitem", { name: /Nouveau projet|Ouvrir un projet/ })).toBeNull();
+  fireEvent.keyDown(ui.getByRole("menu"), { key: "Escape" });
+  await waitFor(() => expect(ui.queryByRole("menu")).toBeNull());
+  fireEvent.click(button("Ouvrir un projet"));
   const picker = within(await ui.findByRole("dialog"));
   await picker.findByRole("button", { name: /L’orage/ });
   const input = picker.getByRole("searchbox");

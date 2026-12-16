@@ -1,10 +1,10 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
-import { ChevronRight, Cloud, HardDrive, PanelsTopLeft, Search, Smartphone } from "lucide-react";
+import { BookOpen, ChevronRight, Cloud, HardDrive, PanelsTopLeft, Search, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ComicLoading, ComicLoadMore } from "@/components/comics/comic-layout";
 import { ProjectCover } from "@/components/comics/creations/project-cover";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useRouteList } from "@/hooks/use-route-list";
@@ -55,7 +55,7 @@ function ProjectRow({ project, active, tabs, onOpen }: Props & { project: SavedP
   );
 }
 
-export function OpenProject(props: Props) {
+export function OpenProject({ onSample, ...props }: Props & { onSample: () => void }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const returnTo = useLocation({ select: (location) => location.href });
   const { results, status, loadMore } = useRouteList(projects, isAuthenticated ? {} : "skip");
@@ -74,7 +74,7 @@ export function OpenProject(props: Props) {
   const heading = "mb-1.5 flex items-center gap-2 px-2.5 text-xs font-semibold text-muted-foreground";
   const hint = "px-2.5 py-3 text-xs text-muted-foreground";
   return (
-    <DialogContent className="max-h-[calc(100svh-2rem)] grid-cols-1 grid-rows-[auto_auto_minmax(0,1fr)] rounded-xl p-5 sm:max-w-lg">
+    <DialogContent className="max-h-[calc(100svh-2rem)] grid-cols-1 grid-rows-[auto_auto_minmax(0,1fr)_auto] rounded-xl p-5 sm:max-w-lg">
       <DialogHeader>
         <DialogTitle className="text-base font-semibold">Ouvrir un projet</DialogTitle>
         <DialogDescription>Choisissez une création pour l’ouvrir dans un onglet de l’atelier.</DialogDescription>
@@ -115,6 +115,9 @@ export function OpenProject(props: Props) {
           ) : <p className={hint}>{query ? "Aucun brouillon correspondant." : "Aucun brouillon local."}</p>}
         </section>
       </div>
+      <Button type="button" variant="outline" className="gap-2 rounded-lg" onClick={onSample}>
+        <BookOpen /> Ouvrir un exemple
+      </Button>
     </DialogContent>
   );
 }

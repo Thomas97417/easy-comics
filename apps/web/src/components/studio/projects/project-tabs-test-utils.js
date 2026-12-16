@@ -39,18 +39,24 @@ function installDom() {
   };
 }
 
-function mockClient(project) {
-  const projects = { page: [project], isDone: true, continueCursor: "" };
+function mockClient(project, { series, chapters = [] }) {
+  const projects = { page: chapters.length ? chapters : [project], isDone: true, continueCursor: "" };
+  const chapterList = {
+    page: chapters.map(({ _id, title, chapter }) => ({ projectId: _id, title, chapter })),
+    isDone: true, continueCursor: "",
+  };
   const conversations = [];
   return {
     setAuth: (_, ready) => ready(!!project),
     clearAuth: () => {},
-    watchQuery: (reference) => ({
+    watchQuery: (reference, args) => ({
       onUpdate: () => () => {},
       localQueryResult() {
         switch (getFunctionName(reference)) {
           case "comicProjects:listMine": return projects;
-          case "comicProjects:getMine": return project;
+          case "comicProjects:getMine": return projects.page.find((item) => item?._id === args.projectId) ?? null;
+          case "comicSeries:getMine": return args.seriesId === series?._id ? series : null;
+          case "comicSeries:studioChapters": return chapterList;
           case "agent/studio:conversations": return conversations;
         }
       },
@@ -88,7 +94,7 @@ export const project = {
   _id: "cloud-id", draftKey: crypto.randomUUID(), ownerId: "creator", title: "Le rivage", revision: 1, pageCount: 1,
 };
 
-export async function mount(project, url = "/atelier", expected = "L’orage") {
+export async function mount(project, url = "/atelier", expected = "L’orage", collection = {}) {
   const root = createRootRoute();
   const route = createRoute({ path: "/atelier", validateSearch: validateStudioSearch, getParentRoute: () => root });
   const router = createRouter({
@@ -99,7 +105,7 @@ export async function mount(project, url = "/atelier", expected = "L’orage") {
   const auth = { isAuthenticated: !!project, isLoading: false, fetchAccessToken: async () => "test" };
   const Atelier = () => createElement(ProjectTabs, { search: route.useSearch(), ownerId: project?.ownerId });
   const ui = render(createElement(StrictMode, null, createElement(RouterContextProvider, { router },
-    createElement(ConvexProviderWithAuth, { client: mockClient(project), useAuth: () => auth }, createElement(Atelier)),
+    createElement(ConvexProviderWithAuth, { client: mockClient(project, collection), useAuth: () => auth }, createElement(Atelier)),
   )));
   const button = (name) => ui.getByRole("button", { name });
   const selected = (name) => ui.findByRole("tab", { name, selected: true });

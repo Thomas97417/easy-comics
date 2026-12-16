@@ -1,20 +1,11 @@
 import { useContext, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import {
-  BookOpen,
   ChevronDown,
   Download,
   Eye,
   FileImage,
-  FilePlus2,
   FileText,
-  FolderOpen,
-  Keyboard,
-  LibraryBig,
   LoaderCircle,
-  Pencil,
-  Send,
-  Smartphone,
 } from "lucide-react";
 import { BrandLink } from "@/components/brand-link";
 import { Button } from "@/components/ui/button";
@@ -27,8 +18,8 @@ import {
 import { toast } from "@/components/ui/toast";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { ExportFormat } from "@/lib/comic/export";
-import { authClient } from "@/lib/auth-client";
 import { ProjectTabContext } from "./projects/project-tab";
+import { StudioProjectMenu } from "./projects/studio-project-menu";
 import { StudioCloudSave } from "./studio-cloud-save";
 import { StudioMenu } from "./studio-controls";
 import { StudioSaveStatus } from "./studio-save-status";
@@ -48,10 +39,8 @@ export function StudioHeader({
   editor: ComicEditor;
   openDialog: (dialog: StudioDialog) => void;
 }) {
-  const tab = useContext(ProjectTabContext);
   const [exporting, setExporting] = useState(false);
-  const { data: session } = authClient.useSession();
-  const ownerId = session?.user.id;
+  const ownerId = useContext(ProjectTabContext)?.ownerId;
   const cloudProject = editor.cloud?.ownerId === ownerId ? editor.cloud : undefined;
 
   async function download(format: ExportFormat, limit?: number) {
@@ -68,58 +57,11 @@ export function StudioHeader({
   }
 
   return (
-    <header className="relative z-10 flex min-w-0 items-center justify-between gap-2 border-b bg-background px-2.5 sm:gap-4 sm:px-5">
-      <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+    <header className="group/studio-header relative z-10 flex min-w-0 items-center justify-between gap-2 border-b bg-background px-2.5 sm:gap-4 sm:px-5">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
         <BrandLink compact />
         <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border" />
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={`Projet · ${editor.comic.title}`}
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={!editor.ready}
-                className="h-8 min-w-0 shrink cursor-pointer gap-1 rounded-md px-1.5 text-xs font-semibold sm:gap-2 sm:px-2 sm:text-[13px]"
-              />
-            }
-          >
-            <span className="truncate">{editor.comic.title}</span>{" "}
-            <ChevronDown className="size-3.5 text-muted-foreground" />
-          </DropdownMenuTrigger>
-          <StudioMenu>
-            <DropdownMenuItem onClick={() => openDialog("rename")}>
-              <Pencil /> Renommer le projet
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => tab?.openDialog("new")}>
-              <FilePlus2 /> Nouveau projet
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => tab?.openDialog("open")}>
-              <FolderOpen /> Ouvrir un projet
-            </DropdownMenuItem>
-            {!editor.comic.webtoon && (
-              <DropdownMenuItem onClick={() => openDialog("adapt")}>
-                <Smartphone /> Adapter en webtoon
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem onClick={() => tab?.openDialog("sample")}>
-              <BookOpen /> Ouvrir un exemple
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link to="/mes-creations" />}>
-              <LibraryBig /> Mes créations
-            </DropdownMenuItem>
-            {cloudProject && (
-              <DropdownMenuItem render={<Link to="/mes-creations" search={{ publier: cloudProject.projectId }} />}>
-                <Send /> Voir les options de publication
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => openDialog("shortcuts")}>
-              <Keyboard /> Raccourcis clavier
-            </DropdownMenuItem>
-          </StudioMenu>
-        </DropdownMenu>
+        <StudioProjectMenu editor={editor} projectId={cloudProject?.projectId} openDialog={openDialog} />
       </div>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <StudioSaveStatus
@@ -133,7 +75,7 @@ export function StudioHeader({
           className="h-8 cursor-pointer gap-1.5 rounded-md px-2 text-xs font-semibold sm:h-[34px] sm:px-3"
           onClick={() => openDialog("preview")}
         >
-          <Eye className="size-4" /> <span className="hidden sm:inline">Aperçu</span>
+          <Eye className="size-4" /> <span className="hidden sm:inline max-md:group-has-data-series/studio-header:hidden">Aperçu</span>
         </Button>
         <StudioCloudSave editor={editor} ownerId={ownerId} />
         <DropdownMenu>
@@ -153,7 +95,7 @@ export function StudioHeader({
             ) : (
               <Download className="size-3.5" />
             )}
-            <span className="hidden min-[390px]:inline">Exporter</span> <ChevronDown className="size-3 opacity-80" />
+            <span className="hidden min-[390px]:inline max-md:group-has-data-series/studio-header:hidden">Exporter</span> <ChevronDown className="size-3 opacity-80" />
           </DropdownMenuTrigger>
           <StudioMenu align="end" className="min-w-[203px]">
             {editor.comic.webtoon && (

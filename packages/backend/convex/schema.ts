@@ -42,6 +42,7 @@ export default defineSchema({
     publicationIsPrivate: v.optional(v.literal(true)),
   })
     .index("by_owner_and_schedule", ["ownerId", "scheduled.at"])
+    .index("by_owner_and_publication", ["ownerId", "publicationId"])
     .index("by_owner_and_draft", ["ownerId", "draftKey"])
     .index("by_owner_and_counted", ["ownerId", "counted"])
     .index("by_owner_and_update", ["ownerId", "updatedAt"]),
@@ -137,6 +138,7 @@ export default defineSchema({
     .index("by_visibility", ["isPrivate"])
     .index("by_creator_and_visibility", ["creatorId", "isPrivate"])
     .index("by_slug", ["slug"])
+    .index("by_series_and_chapter", ["seriesId", "chapter"])
     .index("by_series_and_visibility_and_chapter", ["seriesId", "isPrivate", "chapter"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["isPrivate"] }),
   comicViewCounts: defineTable({

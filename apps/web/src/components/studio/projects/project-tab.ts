@@ -17,8 +17,9 @@ export function findTab(tabs: ProjectTab[], search: StudioSearch) {
 
 type TabContext = {
   active: boolean;
+  ownerId?: string;
   report: (info?: ProjectInfo) => void;
-  openDialog: (dialog: ProjectDialog) => void;
+  openProject: (search: StudioSearch) => void;
 };
 
 export const ProjectTabContext = createContext<TabContext | null>(null);

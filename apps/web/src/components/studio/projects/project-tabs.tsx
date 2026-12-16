@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { memo, useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { useEventCallback } from "@/hooks/use-event-callback";
 import { mainConversation } from "@/lib/comic/agent/notifications";
 import { moveById } from "@/lib/comic/order";
 import { projectKey, readStudioSession, serializeStudioSession, studioSessionKey } from "@/lib/comic/studio-session";
@@ -18,14 +19,15 @@ import { ProjectTabBar } from "./project-tab-bar";
 
 type PanelProps = {
   id: string;
+  ownerId?: string;
   search: StudioSearch;
   active: boolean;
   conversation?: string;
   update: (id: string, info?: ProjectInfo) => void;
-  openDialog: (dialog: ProjectDialog) => void;
+  openProject: (search: StudioSearch) => void;
 };
 
-const ProjectPanel = memo(function ProjectPanel({ id, search, active, conversation, update, openDialog }: PanelProps) {
+const ProjectPanel = memo(function ProjectPanel({ id, ownerId, search, active, conversation, update, openProject }: PanelProps) {
   // Un onglet restauré attend sa première activation avant de charger ses planches.
   const [visited, setVisited] = useState(active);
   if (active && !visited) setVisited(true);
@@ -36,7 +38,7 @@ const ProjectPanel = memo(function ProjectPanel({ id, search, active, conversati
       value={id}
       className="col-start-1 row-span-3 row-start-1 grid min-h-0 min-w-0 grid-cols-1 grid-rows-subgrid text-base/normal [&[inert]]:hidden"
     >
-      <ProjectTabContext value={{ active, report, openDialog }}>
+      <ProjectTabContext value={{ active, ownerId, report, openProject }}>
         {visited && <ProjectEditor search={search} conversation={conversation === mainConversation ? null : conversation} />}
       </ProjectTabContext>
     </TabsContent>
@@ -78,12 +80,12 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
     setTabs((previous) => previous.map((tab) => tab.id === id ? { ...tab, info } : tab));
   }, []);
 
-  function open(target: StudioSearch) {
+  const open = useEventCallback((target: StudioSearch) => {
     setDialog(undefined);
     const opened = findTab(tabs, target);
     if (opened === active) return;
     return navigate({ to: "/atelier", search: opened?.search ?? target, replace: true, resetScroll: false });
-  }
+  });
 
   async function close(tab: ProjectTab, confirmed = false) {
     if (tabs.length <= 1 || tab.info?.saveStatus === "saving") return;
@@ -114,9 +116,9 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
       />
       {panels.map((tab) => (
         <ProjectPanel
-          key={tab.id} id={tab.id} search={tab.search} active={tab === active}
+          key={tab.id} id={tab.id} ownerId={ownerId} search={tab.search} active={tab === active}
           conversation={tab === active ? target.conversation : undefined}
-          update={update} openDialog={setDialog}
+          update={update} openProject={open}
         />
       ))}
       {closing?.info && (
@@ -125,7 +127,7 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
       {dialog && (
         <Dialog open onOpenChange={(visible) => { if (!visible) setDialog(undefined); }}>
           {dialog === "open" ? (
-            <OpenProject tabs={tabs} active={active} onOpen={open} />
+            <OpenProject tabs={tabs} active={active} onOpen={open} onSample={() => setDialog("sample")} />
           ) : (
             <NewProject dialog={dialog} initialWebtoon={active.info?.webtoon} onOpen={open} />
           )}
