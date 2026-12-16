@@ -21,7 +21,7 @@ export function CreatorRanking({ period }: { period: "week" | "all" }) {
   const { results, status, loadMore } = useRouteList(creatorRanking, { period });
   const week = period === "week";
   return (
-    <section aria-labelledby="creator-ranking" className="space-y-5 border-t pt-6 sm:pt-8 lg:space-y-6">
+    <section aria-labelledby="creator-ranking" className="space-y-5 lg:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 id="creator-ranking" className="comic-type section-title text-[clamp(1.5rem,3.8vw,2.65rem)]">
           Classement des créateurs
