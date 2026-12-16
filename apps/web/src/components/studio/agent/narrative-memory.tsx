@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { BookOpenText, ChevronRight, PencilLine } from "lucide-react";
 import { maxNarrativePreviews } from "@my-better-t-app/backend/agent/narrative";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
@@ -35,6 +35,7 @@ export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledCha
   if (!story.length) return null;
   const count = story.length + (story.length === 1 ? " page" : " pages");
   const Icon = editing ? PencilLine : BookOpenText;
+  const toggle = { checked: enabled, disabled: busy, onCheckedChange: onEnabledChange };
 
   return (
     <Dialog
@@ -46,15 +47,23 @@ export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledCha
         }
       }}
     >
-      <DialogTrigger
-        type="button"
-        className="group mb-2 flex w-full shrink-0 items-center gap-2 rounded-lg border bg-muted/40 px-2.5 py-2 text-xs text-muted-foreground transition-colors hover:border-input hover:bg-muted"
-      >
-        <BookOpenText aria-hidden="true" className={cn("size-4 shrink-0", enabled && "text-primary")} />
-        <span className={cn("truncate font-medium", enabled && "text-foreground")}>Mémoire narrative</span>
-        <span className="ml-auto shrink-0 text-[11px]">{enabled ? count : "Désactivée"}</span>
-        <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 group-hover:text-foreground" />
-      </DialogTrigger>
+      <div className="mb-2 flex shrink-0 items-center rounded-lg border bg-muted/40">
+        <DialogTrigger
+          type="button"
+          className="group flex min-w-0 flex-1 items-center gap-2 rounded-l-lg border-r px-2.5 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted"
+        >
+          <BookOpenText aria-hidden="true" className={cn("size-4 shrink-0", enabled && "text-primary")} />
+          <span className={cn("truncate font-medium", enabled && "text-foreground")}>Mémoire narrative</span>
+          <span className="ml-auto shrink-0 text-[11px]">{enabled ? count : "Désactivée"}</span>
+          <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 group-hover:text-foreground" />
+        </DialogTrigger>
+        <Switch
+          {...toggle}
+          className="mx-3"
+          aria-label="Inclure la mémoire narrative dans cette demande"
+          title="Inclure la mémoire narrative dans cette demande"
+        />
+      </div>
       <DialogContent
         showCloseButton={!editing}
         className="flex max-h-[min(90dvh,46rem)] flex-col gap-0 overflow-hidden rounded-xl border p-0 shadow-xl ring-0 sm:max-w-2xl"
@@ -87,13 +96,7 @@ export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledCha
         ) : (
           <footer className="flex shrink-0 items-center justify-between gap-3 border-t bg-muted/30 px-4 py-3 sm:px-6">
             <label className="flex cursor-pointer items-center gap-2.5">
-              <Checkbox
-                aria-label="Inclure dans cette demande"
-                checked={enabled}
-                disabled={busy}
-                onCheckedChange={onEnabledChange}
-                className="rounded-sm"
-              />
+              <Switch {...toggle} aria-label="Inclure dans cette demande" />
               <span className="font-medium">
                 Inclure dans cette demande
                 <span className="block text-[11px] font-normal text-muted-foreground">

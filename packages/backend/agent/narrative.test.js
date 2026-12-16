@@ -210,6 +210,30 @@ test("les corrections sont privées, versionnées et prioritaires dans les autre
   expect(turn.narrative[0]).toMatchObject({ corrected: true, summary: correction.summary });
   await queued.shift()();
   expect((await state()).memory[0].summary).toBe(correction.summary);
-  await alice.mutation(agent.turns.send, request([entry("p1", "c")]));
-  expect((await state()).memory[0].corrected).toBeUndefined();
+  const revised = { ...entry("p1", "c"), excerpt: "Le train arrive." };
+  const id = await alice.mutation(agent.turns.send, request([revised]));
+  const saved = { fingerprint: revised.fingerprint, corrected: true, summary: correction.summary };
+  expect((await state()).memory[0]).toMatchObject(saved);
+  expect((await t.run((ctx) => ctx.db.get(id))).narrative[0]).toMatchObject({ ...saved, excerpt: revised.excerpt });
+  await queued.shift()();
+  const input = await new Request(...globalThis.fetch.mock.calls.at(-1)).json();
+  const { narrativeMemory } = JSON.parse(input.messages[1].content[0].text);
+  expect(narrativeMemory.pages[0]).toMatchObject({ corrected: true, summary: correction.summary });
+  expect(narrativeMemory.toSummarize).toEqual([]);
+});
+
+test("une planche temporairement vide conserve son résumé manuel jusqu’à sa suppression", async () => {
+  const { alice, state, t } = await setup();
+  await alice.mutation(agent.memory.correct, {
+    draftKey, pageId: "p1", fingerprint: "a".repeat(64), summary: "Le quai",
+  });
+  const empty = await alice.mutation(agent.turns.send, request([]));
+  expect((await t.run((ctx) => ctx.db.get(empty))).narrative).toEqual([]);
+  expect((await state()).memory[0].summary).toBe("Le quai");
+  await alice.mutation(agent.turns.finish, { id: empty, applied: false });
+  const restored = await alice.mutation(agent.turns.send, request([entry("p1", "b")]));
+  expect((await t.run((ctx) => ctx.db.get(restored))).narrative[0].summary).toBe("Le quai");
+  await alice.mutation(agent.turns.finish, { id: restored, applied: false });
+  await alice.mutation(agent.turns.send, request([], { context: context(["p2"]) }));
+  expect((await state()).memory).toEqual([]);
 });

@@ -1,7 +1,7 @@
 import { ConvexError, v, type Infer } from "convex/values";
 import { contextSchema, type AgentContext } from "../../agent/commands";
 import {
-  maxNarrativeExcerpt, maxNarrativePreviews, maxNarrativeSummary, maxNarrativeText, narrativeTargets,
+  maxNarrativeExcerpt, maxNarrativePreviews, maxNarrativeSummary, maxNarrativeText, narrativeTargets, pageMemory,
 } from "../../agent/narrative";
 import { maxComicPages } from "../../comic-file";
 import type { Doc } from "../_generated/dataModel";
@@ -80,18 +80,17 @@ export async function snapshotNarrative(
   const memory = await memoryFor(ctx, { ownerId, draftKey });
   const saved = new Map(memory?.pages.map((p) => [p.pageId, p]));
   const snapshot = input.map((p) => {
-    const prior = saved.get(p.pageId);
-    const match = prior?.fingerprint === p.fingerprint ? prior : undefined;
+    const match = pageMemory(saved.get(p.pageId), p.fingerprint);
     return { ...p, page: positions.get(p.pageId)! + 1, summary: match?.summary, corrected: match?.corrected };
   });
 
-  // Preserve later pages when navigating back. Remove deleted and newly empty pages.
+  // Keep author summaries for temporarily empty pages without sending them to the agent.
   const current = new Map(snapshot.map((p) => [p.pageId, p]));
   const pages = project.pages.flatMap(({ id }, index) => {
     const prior = saved.get(id);
     if (index > active) return prior ? [prior] : [];
     const entry = current.get(id);
-    if (!entry) return [];
+    if (!entry) return prior?.corrected ? [{ ...prior, preview: undefined }] : [];
     const { pageId, fingerprint, summary, corrected } = entry;
     const preview = entry.preview ?? (prior?.fingerprint === fingerprint ? prior.preview : undefined);
     return [{ pageId, fingerprint, summary, corrected, preview }];

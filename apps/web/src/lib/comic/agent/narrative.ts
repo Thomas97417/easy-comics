@@ -1,5 +1,5 @@
 import {
-  maxNarrativeExcerpt, maxNarrativePreviews, maxNarrativeText, mentionedPages,
+  maxNarrativeExcerpt, maxNarrativePreviews, maxNarrativeText, mentionedPages, pageMemory,
 } from "@my-better-t-app/backend/agent/narrative";
 import type { Doc } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { sha256 } from "../../sha256";
@@ -86,7 +86,7 @@ export function matchMemory(entries: Awaited<ReturnType<typeof readStory>>, memo
   const saved = new Map(memory.map((entry) => [entry.pageId, entry]));
   return entries.map((entry) => {
     const prior = saved.get(entry.page.id);
-    return { ...entry, prior, cached: prior?.fingerprint === entry.fingerprint ? prior : undefined };
+    return { ...entry, prior, cached: pageMemory(prior, entry.fingerprint) };
   });
 }
 

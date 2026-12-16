@@ -88,7 +88,7 @@ test("les bulles restent dans leur case même si la réplique de droite est plac
   expect(entry.excerpt).toBe("[Page 1]\nD’abord\n[Page 2]\nEnsuite");
 });
 
-test("après modification de la planche, le nouvel extrait peut remplacer le résumé avant tout envoi", async () => {
+test("après modification de la planche, le résumé manuel reste visible et modifiable avec l’extrait à jour", async () => {
   const { alice, state, queued } = await setup();
   const page = drawnPage(1, "Le quai");
   const read = async () => {
@@ -99,7 +99,7 @@ test("après modification de la planche, le nouvel extrait peut remplacer le ré
   await alice.mutation(agent.memory.correct, { draftKey, pageId: page.id, fingerprint: first.fingerprint, summary: "Au port" });
   page.layers[0].layers[1].text = "La gare";
   const current = await read();
-  expect(current.cached).toBeUndefined();
+  expect(current.cached).toMatchObject({ summary: "Au port", corrected: true });
   expect(current.excerpt).toContain("La gare");
   await alice.mutation(agent.memory.correct, {
     draftKey, pageId: page.id, fingerprint: current.fingerprint, summary: "À la gare",
@@ -107,6 +107,20 @@ test("après modification de la planche, le nouvel extrait peut remplacer le ré
   });
   expect((await read()).cached).toMatchObject({ summary: "À la gare", corrected: true });
   expect(queued).toHaveLength(0);
+});
+
+test("une planche corrigée garde son résumé mais renouvelle son aperçu si son image change", async () => {
+  const page = drawnPage(1);
+  const story = () => storyPages({ pages: [page] }, page.id);
+  const [first] = await prepareNarrative(story(), [], new Map(), async () => "ancien");
+  const memory = [{ ...first, corrected: true, summary: "Le quai" }];
+  const upload = mock(async () => "nouveau");
+  expect((await prepareNarrative(story(), memory, new Map(), upload))[0].preview).toBe("ancien");
+  page.layers[0].layers[0].source = new Blob(["autre image"], { type: "image/png" });
+  const [updated] = await prepareNarrative(story(), memory, new Map(), upload);
+  expect(updated.preview).toBe("nouveau");
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect((await readNarrative(story(), memory))[0].cached.summary).toBe("Le quai");
 });
 
 test("l’ordre, les groupes, les pages vides et les calques masqués suivent le canevas", async () => {
