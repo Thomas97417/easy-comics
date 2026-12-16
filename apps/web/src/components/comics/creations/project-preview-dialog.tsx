@@ -22,7 +22,7 @@ function SavedPages({ project }: { project: SavedProject }) {
     );
   }
 
-  return data ? <PagePreview pages={data.pages} /> : <ComicLoading label="Chargement des planches…" />;
+  return data ? <PagePreview webtoon={data.webtoon} pages={data.pages} /> : <ComicLoading label="Chargement des planches…" />;
 }
 
 export function ProjectPreviewDialog({ project }: { project: SavedProject }) {

@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, CalendarDays, Files, Layers3 } from "lucide-react";
 import { CompactCount } from "@/components/compact-count";
 import { buttonVariants } from "@/components/ui/button";
-import { comicChapters, comicPages, comicStatsTitle, formatComicDate, formatComicLikes, formatComicViews } from "@/lib/comic/format";
+import { comicEpisodes, comicChapters, comicPages, comicStatsTitle, formatComicDate, formatComicLikes, formatComicViews } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ChapterNumberLink, ChapterSeriesLink } from "./chapter-links";
 import type { RecentChapterData, SeriesCardData } from "./comic-cards";
@@ -29,7 +29,7 @@ function RowInfo({ item, creatorPage }: RowProps) {
           <>
             <span className={badge}>
               <Layers3 aria-hidden="true" className="size-3.5" />
-              <CompactCount count={item.chapterCount} format={comicChapters} />
+              <CompactCount count={item.chapterCount} format={item.webtoon ? comicEpisodes : comicChapters} />
             </span>
             {creatorPage && item.genre && <span className="text-xs font-medium text-muted-foreground sm:text-sm">{item.genre}</span>}
           </>
@@ -53,7 +53,7 @@ function RowInfo({ item, creatorPage }: RowProps) {
         {!series && (
           <span className="inline-flex items-center gap-1.5">
             <Files aria-hidden="true" className="size-3.5" />
-            <CompactCount count={item.pageCount} format={comicPages} />
+            {item.webtoon ? "Webtoon" : <CompactCount count={item.pageCount} format={comicPages} />}
           </span>
         )}
         {date !== undefined && (
@@ -77,7 +77,7 @@ function RowActions({ item }: { item: Item }) {
       {series ? (
         <Link
           to="/series/$seriesId" params={{ seriesId: item._id }}
-          aria-label={`Voir la série ${item.title} · ${views}, ${likes}, ${comicChapters(item.chapterCount)}`}
+          aria-label={`Voir la série ${item.title} · ${views}, ${likes}, ${(item.webtoon ? comicEpisodes : comicChapters)(item.chapterCount)}`}
           className={cn(action, "after:absolute after:inset-0 after:z-10 after:rounded-xl")}
         >
           Voir la série <ArrowRight className="size-4" aria-hidden="true" />
@@ -85,7 +85,7 @@ function RowActions({ item }: { item: Item }) {
       ) : (
         <Link
           to="/publications/$publicationId" params={{ publicationId: item._id }}
-          aria-label={`Lire le chapitre ${item.series?.chapter ?? 1} · ${item.series?.title ?? item.title}`}
+          aria-label={`Lire ${item.webtoon ? "l’épisode" : "le chapitre"} ${item.series?.chapter ?? 1} · ${item.series?.title ?? item.title}`}
           className={cn(action, "relative z-20")}
         >
           <BookOpen className="size-4" aria-hidden="true" /><span>Lire<span className="hidden @min-[21rem]/actions:inline lg:inline"> le chapitre</span></span>
@@ -104,7 +104,7 @@ export function ComicListRow({ item, creatorPage }: RowProps) {
       "sm:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[clamp(13rem,20vw,17rem)_minmax(0,1fr)_15rem]",
     )}>
       {!series && <ChapterSeriesLink chapter={item} className={rowLink} />}
-      <PortraitCover cover={item.cover} series={series} wide className="rounded-lg" />
+      <PortraitCover webtoon={item.webtoon} cover={item.cover} series={series} wide className="rounded-lg" />
       <div className="contents min-w-0 sm:block">
         <RowInfo item={item} creatorPage={creatorPage} />
         {item.description?.trim() && (

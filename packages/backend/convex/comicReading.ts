@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
-import { readingMode, readingProgress, readingTarget } from "./comics/reading";
+import { readingMode, readingProgress, readingTarget, recordEpisodeProgress } from "./comics/reading";
 import { publicationCover, requireComicUser, seriesCover } from "./comics/shared";
 import { nextPublicChapter } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
@@ -56,6 +56,7 @@ async function chapterCard(ctx: QueryCtx, chapter: Doc<"publications"> | null) {
     cover: await seriesCover(ctx, series, "search") ?? await publicationCover(ctx, chapter, "search"),
     publicationId: chapter._id,
     chapterTitle: chapter.title,
+    webtoon: chapter.webtoon,
     publishedAt: chapter._creationTime,
     chapter: chapter.chapter ?? 1,
     // Les numéros des chapitres ne sont pas recalculés après un retrait.
@@ -157,7 +158,8 @@ export const save = mutation({
     const next = finished && chapter.seriesId && chapter.chapter
       ? await nextPublicChapter(ctx, chapter.seriesId, chapter.chapter) : null;
     const status = completionAfterRead(existing, chapter.chapter, finished && !!chapter.seriesId, !!next);
-    const data = { progress, ...status, updatedAt: Date.now() };
+    const milestone = await recordEpisodeProgress(ctx, chapter, existing, progress, finished);
+    const data = { progress, milestone, ...status, updatedAt: Date.now() };
     if (existing) await ctx.db.patch(existing._id, data);
     else await ctx.db.insert("comicReadingProgress", { userId, targetId, ...data });
   },

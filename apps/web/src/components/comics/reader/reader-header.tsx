@@ -38,10 +38,10 @@ function ReadingModes({ mode, changeMode, multiple }: Pick<Props, "mode" | "chan
   );
 }
 
-function ReaderTitle({ title, series, creator }: Publication) {
+function ReaderTitle({ title, series, creator, webtoon, season }: Publication) {
   return (
     <div className="flex min-w-0 items-center gap-1 sm:gap-3">
-      <Link to="/decouvrir" aria-label="Retour à Découvrir" title="Retour à Découvrir" className="grid size-9 shrink-0 place-items-center rounded-md hover:bg-muted">
+      <Link to="/decouvrir" search={webtoon ? { format: "webtoon" } : {}} aria-label="Retour à Découvrir" title="Retour à Découvrir" className="grid size-9 shrink-0 place-items-center rounded-md hover:bg-muted">
         <ArrowLeft aria-hidden="true" className="size-5" />
       </Link>
       <Link to="/" aria-label="Trame, accueil" className="hidden shrink-0 border-r pr-4 sm:block">
@@ -50,10 +50,21 @@ function ReaderTitle({ title, series, creator }: Publication) {
       <div className="min-w-0">
         <h1 className="comic-type truncate py-0.5 text-lg sm:text-[22px]" title={title}>{title}</h1>
         {series ? (
-          <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="flex text-xs font-medium text-muted-foreground hover:text-primary">
-            {series.title !== title && <><span className="truncate">{series.title}</span><span className="mx-1.5">·</span></>}
-            <span className="shrink-0">Chapitre {series.chapter ?? 1}</span>
-          </Link>
+          <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="flex min-w-0 hover:text-primary"
+              title={`Voir la série « ${series.title} »`}>
+              {series.title !== title && <><span className="truncate">{series.title}</span><span className="mx-1.5">·</span></>}
+              <span className="shrink-0">{season && `S${season} · `}{webtoon ? "Épisode" : "Chapitre"} {series.chapter ?? 1}</span>
+            </Link>
+            {webtoon && (
+              <>
+                <span aria-hidden="true">·</span>
+                <Link to="/createurs/$creatorId" params={{ creatorId: creator._id }} className="truncate hover:text-primary">
+                  {creator.name}
+                </Link>
+              </>
+            )}
+          </div>
         ) : (
           <Link to="/createurs/$creatorId" params={{ creatorId: creator._id }} className="block truncate text-xs text-muted-foreground hover:text-primary">Par {creator.name}</Link>
         )}
@@ -70,7 +81,7 @@ export function ReaderHeader({ publication, mode, changeMode, fullscreen, toggle
   return (
     <header className="reader-bar top-0 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b bg-background px-2 py-2 sm:gap-5 sm:px-5 sm:py-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-7">
       <ReaderTitle {...publication} />
-      <ReadingModes mode={mode} changeMode={changeMode} multiple={publication.pageCount > 1} />
+      {publication.webtoon ? <span className="hidden text-xs font-bold tracking-widest text-primary uppercase sm:block">Webtoon</span> : <ReadingModes mode={mode} changeMode={changeMode} multiple={publication.pageCount > 1} />}
       <div className="flex items-center justify-end gap-3 lg:gap-5">
         <Button
           type="button" variant="ghost" size="icon" className="hidden size-10 rounded-full sm:inline-flex"

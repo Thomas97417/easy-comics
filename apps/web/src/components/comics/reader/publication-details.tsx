@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils";
 import { FollowCreator, PublicationLike } from "../community-actions";
 import { PublicationComments } from "../publication-comments";
 
-function ChapterLinks({ previousChapter, nextChapter }: Publication) {
+function ChapterLinks({ previousChapter, nextChapter, webtoon }: Publication) {
   if (!previousChapter && !nextChapter) return null;
   return (
-    <nav aria-label="Chapitres de la série" className="grid gap-3 sm:grid-cols-2">
+    <nav aria-label={webtoon ? "Épisodes de la série" : "Chapitres de la série"} className="grid gap-3 sm:grid-cols-2">
       {[previousChapter, nextChapter].map((chapter, i) => chapter && (
         <Link
           key={chapter._id} to="/publications/$publicationId" params={{ publicationId: chapter._id }}
@@ -21,7 +21,7 @@ function ChapterLinks({ previousChapter, nextChapter }: Publication) {
         >
           {i === 0 && <ArrowLeft aria-hidden="true" className="size-5 shrink-0 text-primary" />}
           <span className="min-w-0 wrap-anywhere">
-            <span className="block text-xs text-muted-foreground">{i === 0 ? "Chapitre précédent" : "Chapitre suivant"}</span>
+            <span className="block text-xs text-muted-foreground">{webtoon ? "Épisode" : "Chapitre"} {i === 0 ? "précédent" : "suivant"}</span>
             <strong>{chapter.title}</strong>
           </span>
           {i === 1 && <ArrowRight aria-hidden="true" className="size-5 shrink-0 text-primary" />}
@@ -39,7 +39,7 @@ export function PublicationDetails({ publication }: { publication: Publication }
         <div className="min-w-0 space-y-2.5">
           {series && (
             <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="inline-flex max-w-full items-center gap-2 text-sm font-bold wrap-anywhere text-primary hover:underline">
-              <BookOpen className="size-4 shrink-0" aria-hidden="true" /> {series.title} · Chapitre {series.chapter ?? 1}
+              <BookOpen className="size-4 shrink-0" aria-hidden="true" /> {series.title} · {publication.webtoon ? "Épisode" : "Chapitre"} {series.chapter ?? 1}
             </Link>
           )}
           <h2 className="comic-type print-title text-4xl wrap-anywhere sm:text-5xl">{title}</h2>
@@ -47,7 +47,7 @@ export function PublicationDetails({ publication }: { publication: Publication }
             <span className="wrap-anywhere">Par <Link to="/createurs/$creatorId" params={{ creatorId: creator._id }} className="font-bold text-foreground hover:underline">{creator.name}</Link></span>
             {genre && <span>{genre}</span>}
             <time dateTime={new Date(publishedAt).toISOString()}>{formatComicDate(publishedAt)}</time>
-            <span><CompactCount count={publication.pageCount} format={comicPages} /></span>
+            <span>{publication.webtoon ? "Webtoon" : <CompactCount count={publication.pageCount} format={comicPages} />}</span>
             <span className="inline-flex items-center gap-1"><Eye className="size-4" aria-hidden="true" /><CompactCount count={publication.viewCount} format={formatComicViews} /></span>
           </div>
         </div>

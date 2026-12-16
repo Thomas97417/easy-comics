@@ -1,4 +1,4 @@
-import { BotMessageSquare, Eye, EyeOff, FileText, Layers3, SlidersHorizontal } from "lucide-react";
+import { BotMessageSquare, Eye, EyeOff, FileText, Smartphone, Layers3, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { ComicPage } from "@/lib/comic/model";
@@ -13,6 +13,8 @@ import type { StudioPanel } from "./workspace";
 
 type Props = {
   agent: boolean;
+  guide: boolean;
+  toggleGuide: () => void;
   showProperties: () => void;
   editor: ComicEditor;
   page: ComicPage;
@@ -26,14 +28,14 @@ type Props = {
 };
 
 export function WorkspaceHeader({
-  agent, showProperties, editor, page, review, showReview, panel, togglePanel, editableImage, imageAdjustment, onEditImage,
+  guide, toggleGuide, agent, showProperties, editor, page, review, showReview, panel, togglePanel, editableImage, imageAdjustment, onEditImage,
 }: Props) {
   const original = editor.page;
   const reviewing = review?.visible ?? false;
   const toggleReview = review?.visible ? review.hide : showReview ?? review?.show;
   const ReviewIcon = reviewing ? EyeOff : Eye;
   const pagesButton = (
-    <IconButton label="Pages et calques" aria-controls="studio-layers" aria-expanded={panel === "layers"} className="lg:hidden" onClick={() => togglePanel("layers")}>
+    <IconButton label={editor.comic.webtoon ? "Séquences et calques" : "Pages et calques"} aria-controls="studio-layers" aria-expanded={panel === "layers"} className="lg:hidden" onClick={() => togglePanel("layers")}>
       <Layers3 aria-hidden="true" />
     </IconButton>
   );
@@ -93,7 +95,11 @@ export function WorkspaceHeader({
                 {original.width} × {original.height} px
               </span>
             )}
-            <PageMarginField key={original.id} page={original} inline onChange={(margin) => editor.updatePage({ margin })} />
+            {editor.comic.webtoon ? (
+              <IconButton label="Repère d’écran mobile" aria-pressed={guide} className={guide ? "bg-accent text-primary" : ""} onClick={toggleGuide}>
+                <Smartphone />
+              </IconButton>
+            ) : <PageMarginField key={original.id} page={original} inline onChange={(margin) => editor.updatePage({ margin })} />}
           </div>
           {!toggleReview && propertiesButton}
         </div>

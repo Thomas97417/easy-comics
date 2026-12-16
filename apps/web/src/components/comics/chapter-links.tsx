@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import type { PublicationCardData } from "./comic-cards";
 
 type ChapterLinkProps = {
-  chapter: Pick<PublicationCardData, "_id" | "title" | "series">;
+  chapter: Pick<PublicationCardData, "_id" | "title" | "series" | "webtoon">;
   className?: string;
 };
 
@@ -26,7 +26,7 @@ export function ChapterSeriesLink({ chapter, className, children }: ChapterLinkP
 }
 
 export function ChapterNumberLink({ chapter, className }: ChapterLinkProps) {
-  const label = `Chapitre ${chapter.series?.chapter ?? 1}`;
+  const label = `${chapter.webtoon ? "Épisode" : "Chapitre"} ${chapter.series?.chapter ?? 1}`;
   return (
     <Link
       to="/publications/$publicationId"

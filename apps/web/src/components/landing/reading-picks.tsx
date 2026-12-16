@@ -1,3 +1,5 @@
+import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { useConvexAuth, useQuery } from "convex/react";
 import { convexQuery } from "@convex-dev/react-query";
 import { usePrefetchQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -60,6 +62,7 @@ function CatalogPicks() {
 
   return (
     <div className={cn(comicWidth, "space-y-10 py-8 sm:space-y-14 sm:pt-11 sm:pb-16")}>
+      <SuggestedWebtoons />
       {series.length > 0 && (
         <section aria-labelledby="series-title">
           <PicksTitle series />
@@ -77,5 +80,27 @@ function CatalogPicks() {
         </section>
       )}
     </div>
+  );
+}
+
+function SuggestedWebtoons() {
+  const { isAuthenticated } = useConvexAuth();
+  const picks = useQuery(api.comicSeries.suggestions, isAuthenticated ? {} : "skip");
+  if (!picks?.series.length) return null;
+  return (
+    <section aria-labelledby="webtoon-picks-title">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
+        <h2 id="webtoon-picks-title" className="comic-type section-title text-[clamp(1.35rem,5.75vw,2.4rem)]">
+          Webtoons pour vous
+        </h2>
+        <Link to="/decouvrir" search={{ vue: "series", format: "webtoon", tags: picks.tag }}
+          className="flex items-center gap-2 text-sm font-semibold hover:text-primary">
+          Tout le genre {picks.tag} <ArrowRight className="size-5" aria-hidden="true" />
+        </Link>
+      </div>
+      <div className={cn(seriesGrid, "landing-series")}>
+        {picks.series.map((item) => <SeriesCard key={item._id} series={item} />)}
+      </div>
+    </section>
   );
 }

@@ -89,7 +89,7 @@ export const suggestions = query({
     const [albums, publications, profiles] = await Promise.all([
       Promise.all(series.filter(matches).slice(0, groupSize).map(async (entry) => {
         const { _id, title, creator, cover } = await seriesCard(ctx, entry, "search");
-        return { _id, title, creator: creator?.name, cover };
+        return { _id, title, webtoon: entry.webtoon, creator: creator?.name, cover };
       })),
       Promise.all(chapters.filter(matches).slice(0, groupSize).map(async (entry) => {
         const { _id, title, seriesId, chapter } = entry;
@@ -97,7 +97,7 @@ export const suggestions = query({
           seriesId && ctx.db.get(seriesId),
           publicationCover(ctx, entry, "search"),
         ]);
-        return { _id, title, chapter, series: parent?.title, cover };
+        return { _id, title, webtoon: entry.webtoon, chapter, series: parent?.title, cover };
       })),
       Promise.all(creators.filter(matches).slice(0, groupSize).map(async (creator) => ({
         _id: creator._id, name: creator.name, chapter: creator.latestPublicChapterTitle,

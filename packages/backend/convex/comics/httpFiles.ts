@@ -106,6 +106,7 @@ export const uploadComicDraft = httpAction(async (ctx, request) => {
   try {
     const result = await ctx.runMutation(internal.comicProjects.store, {
       ownerId: user._id, draftKey, revision, title, pageCount: comic.pages.length, original,
+      slices: archive.slices, targetSeries: comic.targetSeries,
     });
     if (!result) return fail("Une autre version de ce projet a été enregistrée. Enregistrez une copie pour conserver vos modifications.", 409);
     usedUpload = result.usedUpload;
@@ -131,10 +132,10 @@ export const publishComic = httpAction(async (ctx, request) => {
     ownerId: user._id,
   });
   if (!project) return fail("Projet introuvable.", 404);
-  if (project.publicationIsPrivate) return fail("Remettez ce chapitre en ligne depuis Mes créations.", 409);
+  if (project.publicationIsPrivate) return fail("Remettez la publication en ligne depuis Mes créations.", 409);
   if (project.publicationId) return json({ publicationId: project.publicationId });
   if (revision !== project.revision) return fail("Le projet a été modifié. Rouvrez la fenêtre de publication.", 409);
-  if (hasOversizedBody(request)) return fail("Les planches dépassent 80 Mio.", 413);
+  if (hasOversizedBody(request)) return fail("La publication dépasse 80 Mio.", 413);
 
   const limited = await limitFileRequest(ctx, "publish", user._id);
   if (limited) return limited;
@@ -149,11 +150,17 @@ export const publishComic = httpAction(async (ctx, request) => {
   const tags = form.getAll("tag");
   if (!validSeriesTags(tags)) return fail(invalidSeriesTags, 400);
   const pages = form.getAll("page");
-  if (pages.length !== project.pageCount || !(await Promise.all(pages.map(isPublicationImage))).every(Boolean)) {
-    return fail("Envoyez une image JPEG de 5 Mio maximum pour chaque page.", 400);
+  const expected = project.slices?.length ?? project.pageCount;
+  if (project.webtoon) {
+    const cover = form.get("cover");
+    if (!cover) return fail("Choisissez une couverture.", 400);
+    pages.push(cover);
+  }
+  if (pages.length !== expected + Number(!!project.webtoon) || !(await Promise.all(pages.map(isPublicationImage))).every(Boolean)) {
+    return fail("Chaque image doit être un JPEG de 5 Mio maximum.", 400);
   }
   const images = pages.filter((page): page is File => typeof page !== "string");
-  if (images.reduce((size, page) => size + page.size, 0) > maxComicFileSize) return fail("Les planches dépassent 80 Mio.", 413);
+  if (images.reduce((size, page) => size + page.size, 0) > maxComicFileSize) return fail("La publication dépasse 80 Mio.", 413);
 
   const uploaded: Id<"_storage">[] = [];
   let usedUpload = false;
@@ -164,11 +171,14 @@ export const publishComic = httpAction(async (ctx, request) => {
       seriesId: typeof seriesId === "string" && seriesId ? seriesId : undefined,
       seriesTitle: seriesTitle ?? undefined,
       tags,
-      pages: uploaded,
+      pages: uploaded.slice(0, expected),
+      cover: uploaded[expected],
+      publishAt: form.has("publishAt") ? Number(form.get("publishAt")) : undefined,
+      season: form.has("season") ? Number(form.get("season")) : undefined,
     });
     if (result.error) return fail(result.error, result.status);
     usedUpload = result.usedUpload ?? false;
-    return json({ publicationId: result.publicationId });
+    return json({ publicationId: result.publicationId, scheduledAt: result.scheduledAt });
   } finally {
     if (!usedUpload) await removeUploads(ctx, uploaded);
   }

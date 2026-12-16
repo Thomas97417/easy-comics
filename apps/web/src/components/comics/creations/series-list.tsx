@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
 import { ChevronRight, Layers3, Plus, Tags } from "lucide-react";
 import { useState } from "react";
@@ -8,15 +8,17 @@ import { toast } from "@/components/ui/toast";
 import { useRouteList } from "@/hooks/use-route-list";
 import type { OwnedSeries } from "@/lib/comic/cloud";
 import { ownSeries } from "@/lib/comic/route-lists";
-import { comicChapters, comicStatsTitle } from "@/lib/comic/format";
+import { comicEpisodes, comicChapters, comicStatsTitle } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ComicEmpty, ComicLoading, ComicLoadMore } from "../comic-layout";
 import { publishButton, SectionHeading } from "./creation-ui";
+import { ReleaseCalendar } from "./release-calendar";
 import { SeriesForm } from "./series-form";
 
 export function MySeries({ count }: { count?: number }) {
   const { isAuthenticated } = useConvexAuth();
   const { results, status, loadMore } = useRouteList(ownSeries, isAuthenticated ? {} : "skip");
+  const navigate = useNavigate();
   const [dialog, setDialog] = useState<"create" | OwnedSeries>();
   const loading = status === "LoadingFirstPage";
   const create = (
@@ -30,6 +32,7 @@ export function MySeries({ count }: { count?: number }) {
 
   return (
     <section aria-labelledby="own-series" className="min-w-0 space-y-5">
+      <ReleaseCalendar />
       <SectionHeading id="own-series" title="Mes séries" count={count} />
       {loading ? <ComicLoading label="Chargement de vos séries…" /> : results.length ? (
         <div className="overflow-hidden rounded-lg border bg-card">
@@ -54,14 +57,21 @@ export function MySeries({ count }: { count?: number }) {
                     ) : <span className="line-clamp-2">{series.title}</span>}
                   </h3>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    <CompactCount count={series.chapterCount} format={comicChapters} />
+                    {series.webtoon && "Webtoon · "}<CompactCount count={series.chapterCount} format={series.webtoon ? comicEpisodes : comicChapters} />
                   </p>
                   <Button
-                    type="button" variant="link" aria-label={`Modifier les tags de ${series.title}`}
+                    type="button" variant="link" aria-label={`Modifier la série ${series.title}`}
                     onClick={() => setDialog(series)} className="relative mt-0.5 h-auto min-h-7 max-w-full px-0 text-left whitespace-normal"
                   >
                     <Tags aria-hidden="true" className="size-3.5" />
-                    {series.tags?.length ? series.tags.join(" · ") : "Ajouter des tags"}
+                    {series.tags?.length ? series.tags.join(" · ") + " · " : ""}Modifier la série
+                  </Button>
+                  <Button type="button" className="relative mt-1 flex h-auto whitespace-normal text-left text-xs" variant="outline"
+                    onClick={() => void navigate({ to: "/atelier", search: {
+                      brouillon: crypto.randomUUID(), serie: series._id, webtoon: series.webtoon,
+                    } })}>
+                    <Plus className="size-4" />
+                    {series.webtoon ? "Créer l’épisode" : "Créer le chapitre"} {series.chapterCount + 1}
                   </Button>
                 </div>
               </li>
@@ -78,7 +88,7 @@ export function MySeries({ count }: { count?: number }) {
           series={dialog === "create" ? undefined : dialog}
           onCancel={() => setDialog(undefined)}
           onSaved={() => {
-            toast.success(dialog === "create" ? "Série créée." : "Tags mis à jour.");
+            toast.success(dialog === "create" ? "Série créée." : "Série mise à jour.");
             setDialog(undefined);
           }}
         />

@@ -4,7 +4,7 @@ import { CompactCount } from "@/components/compact-count";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogFooter } from "@/components/ui/dialog";
 import type { SavedProject } from "@/lib/comic/cloud";
-import { comicPages } from "@/lib/comic/format";
+import { comicSequences, comicPages } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { creationButton, publishButton } from "./creation-ui";
 import { ProjectCover } from "./project-cover";
@@ -20,7 +20,7 @@ export function ChapterDialogLayout({ project, busy, children }: { project: Save
         <div className="min-w-0 p-4 sm:w-full sm:border-t sm:py-5 sm:text-center">
           <h3 title={project.title} className="line-clamp-3 text-base leading-tight font-extrabold tracking-tight wrap-anywhere sm:text-xl">{project.title}</h3>
           <p className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
-            <Files aria-hidden="true" className="size-4" /> <CompactCount count={project.pageCount} format={comicPages} />
+            <Files aria-hidden="true" className="size-4" /> <CompactCount count={project.pageCount} format={project.webtoon ? comicSequences : comicPages} />
           </p>
         </div>
       </div>

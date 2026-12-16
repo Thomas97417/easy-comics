@@ -11,16 +11,17 @@ export type Reading = PaginatedQueryItem<typeof api.comicReading.list>;
 export function ReadingCard({ item }: { item: Reading }) {
   const { seriesId, publicationId, cover, title, chapterTitle, chapter, chapterCount, pageCount } = item;
   const page = Math.min(item.index + 1, pageCount);
-  const chapterLabel = chapterCount ? `Chapitre ${chapter} sur ${chapterCount}` : `Chapitre ${chapter}`;
-  const pageLabel = `Page ${page} sur ${pageCount}`;
+  const chapterLabel = `${item.webtoon ? "Épisode" : "Chapitre"} ${chapter}${chapterCount ? ` sur ${chapterCount}` : ""}`;
+  const pageLabel = item.webtoon ? "Webtoon" : `Page ${page} sur ${pageCount}`;
   // Chaque chapitre occupe la même portion de la barre. Si des numéros
   // manquent, seule la progression dans le chapitre courant est connue.
   // Sur une dernière planche encore en cours, ne compter que la partie déjà parcourue.
   const finalPage = page === pageCount && (!chapterCount || chapter === chapterCount);
-  const pagesRead = finalPage ? page - 1 + clamp(item.pageOffset ?? 0, 0, 1) : page;
+  const pagesRead = item.webtoon || finalPage ? page - 1 + clamp(item.pageOffset ?? 0, 0, 1) : page;
   const value = (chapterCount ? chapter - 1 : 0) + (item.completedThrough ? 0 : pagesRead / pageCount);
   const action = item.isNewChapter ? "Lire la suite" : "Reprendre";
-  const label = item.isNewChapter ? `Lire la suite de ${title}, Nouveau chapitre` : `Reprendre ${title}`;
+  const news = item.webtoon ? "Nouvel épisode" : "Nouveau chapitre";
+  const label = item.isNewChapter ? `Lire la suite de ${title}, ${news}` : `Reprendre ${title}`;
 
   return (
     <li className="@container">
@@ -36,7 +37,7 @@ export function ReadingCard({ item }: { item: Reading }) {
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-2.5 px-4 py-3 @sm:px-6 @3xl:flex-row @3xl:items-center @3xl:justify-between @3xl:gap-8 @3xl:px-8">
           <div className="min-w-0 @3xl:flex-1">
-            {item.isNewChapter && <p className="mb-1 text-xs font-semibold text-primary">Nouveau chapitre</p>}
+            {item.isNewChapter && <p className="mb-1 text-xs font-semibold text-primary">{news}</p>}
             <h3 id={`reading-${seriesId}`} className="line-clamp-2 text-lg leading-tight font-bold tracking-tight wrap-anywhere group-hover:text-primary @3xl:text-2xl">
               {title}
             </h3>
@@ -45,7 +46,7 @@ export function ReadingCard({ item }: { item: Reading }) {
           <div className="space-y-2 @3xl:w-[36%]">
             <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs font-medium tabular-nums @sm:text-sm">
               <span className="hidden @sm:inline">{chapterLabel}</span>
-              <span className="@sm:hidden">Ch. {chapter}{chapterCount && ` / ${chapterCount}`}</span>
+              <span className="@sm:hidden">{item.webtoon ? "Ép." : "Ch."} {chapter}{chapterCount && ` / ${chapterCount}`}</span>
               <span className="text-muted-foreground">{pageLabel}</span>
             </div>
             <progress

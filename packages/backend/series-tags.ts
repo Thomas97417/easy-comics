@@ -1,3 +1,5 @@
+export const maxSeriesNotes = 2400;
+export const seriesStatuses = ["En cours", "En pause", "Terminée"] as const;
 export const maxSeriesTags = 3;
 export const seriesTags = [
   "Action", "Aventure", "Drame", "Enquête", "Fantastique", "Fantasy", "Historique", "Horreur",

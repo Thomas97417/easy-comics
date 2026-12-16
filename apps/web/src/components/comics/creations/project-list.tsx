@@ -4,6 +4,8 @@ import { Globe, LockKeyhole, PanelsTopLeft } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useRouteList } from "@/hooks/use-route-list";
+import { ReadingFormatFilter } from "../format-filter";
+import { formatArgs, type FormatFilter } from "@/lib/comic/series-sort";
 import { projects } from "@/lib/comic/route-lists";
 import { ComicEmpty, ComicLoading, ComicLoadMore } from "../comic-layout";
 import type { CollectionLayout } from "../layout-toggle";
@@ -40,21 +42,25 @@ function EmptyProjects({ visibility, onReset }: { visibility: ProjectVisibility;
 
 export function ProjectList({ counts }: { counts?: Record<ProjectVisibility, number> }) {
   const { isAuthenticated } = useConvexAuth();
+  const [format, setFormat] = useState<FormatFilter>();
   const [visibility, setVisibility] = useState<ProjectVisibility>("all");
   const [layout, setLayout] = useState<CollectionLayout>("grid");
   const { results, status, loadMore } = useRouteList(
-    projects, !isAuthenticated ? "skip" : visibility === "all" ? {} : { visibility },
+    projects, !isAuthenticated ? "skip" : { ...formatArgs(format), ...(visibility !== "all" && { visibility }) },
   );
   const loading = status === "LoadingFirstPage";
   return (
     <section aria-labelledby="own-projects" className="@container/projects min-w-0 space-y-5">
-      <SectionHeading id="own-projects" title="Mes projets" count={counts?.[visibility]}>
+      <SectionHeading id="own-projects" title="Mes projets" count={format ? undefined : counts?.[visibility]}>
         <ProjectControls
           visibility={visibility} onVisibilityChange={setVisibility}
           layout={loading || results.length > 0 ? layout : undefined} onLayoutChange={setLayout}
         />
       </SectionHeading>
-      {loading ? <ComicLoading label="Chargement de vos projets…" /> : !results.length ? (
+      <ReadingFormatFilter format={format} onChange={setFormat} />
+      {loading ? <ComicLoading label="Chargement de vos projets…" /> : !results.length && format ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">Aucun projet pour cette sélection.</p>
+      ) : !results.length ? (
         <EmptyProjects visibility={visibility} onReset={() => setVisibility("all")} />
       ) : (
         <ul className={layout === "grid"

@@ -1,4 +1,4 @@
-import { maxComicPages } from "../comic-file";
+import { maxComicPages, webtoonWidth } from "../comic-file";
 import { planSchema, isImageCommand, type AgentContext, type AgentPlan } from "./commands";
 
 type Kind = AgentContext["layers"][number]["kind"];
@@ -54,6 +54,8 @@ export function validatePlan(value: unknown, context: AgentContext) {
     touched.add(pageId);
     ensure(touched.size <= 4, "Limite de quatre planches par demande.");
     if (c.tool === "createPage") {
+      ensure(context.webtoon || c.gapAfter === undefined, "L’espace entre séquences est réservé aux webtoons.");
+      ensure(!context.webtoon || c.width === webtoonWidth, "Une séquence Webtoon doit faire 1080 px de large.");
       ensure(!pages.has(pageId) && pages.size < maxComicPages);
       pages.set(pageId, { ...c, id: pageId });
       continue;

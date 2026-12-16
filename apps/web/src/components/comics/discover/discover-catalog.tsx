@@ -1,9 +1,10 @@
+import { ReadingFormatFilter } from "../format-filter";
 import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { useNavigate } from "@tanstack/react-router";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRouteList } from "@/hooks/use-route-list";
 import { recentChapters } from "@/lib/comic/route-lists";
-import type { SeriesSort } from "@/lib/comic/series-sort";
+import { formatArgs, type FormatFilter, type SeriesSort } from "@/lib/comic/series-sort";
 import { cn } from "@/lib/utils";
 import { RecentChapterCard } from "../comic-cards";
 import { ComicLoadMore } from "../comic-layout";
@@ -20,15 +21,16 @@ import { useSeriesCatalog } from "./use-series-catalog";
 const chapterGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-5 sm:gap-y-8";
 const seriesGrid = "grid grid-cols-2 items-start gap-x-3 gap-y-7 sm:gap-x-5 sm:gap-y-9 md:grid-cols-3 lg:grid-cols-4";
 
-export function DiscoverCatalog({ series, sort = "recentes", tags, layout, onLayoutChange }: {
+export function DiscoverCatalog({ format, series, sort = "recentes", tags, layout, onLayoutChange }: {
+  format?: FormatFilter;
   series: boolean;
   sort?: SeriesSort;
   tags: SeriesTag[];
   layout: CollectionLayout;
   onLayoutChange: (layout: CollectionLayout) => void;
 }) {
-  const chapters = useRouteList(recentChapters, series ? "skip" : {});
-  const catalog = useSeriesCatalog(series, sort, tags);
+  const chapters = useRouteList(recentChapters, series ? "skip" : formatArgs(format));
+  const catalog = useSeriesCatalog(series, sort, tags, format);
   const navigate = useNavigate({ from: "/decouvrir" });
   const filtered = series && tags.length > 0;
   function filterByTags(next: SeriesTag[]) {
@@ -46,21 +48,30 @@ export function DiscoverCatalog({ series, sort = "recentes", tags, layout, onLay
 
   return (
     <>
-      {loadingFeatured ? <DiscoverFeatureLoading series={series} /> : (
+      <div className="mb-5">
+        <ReadingFormatFilter format={format} onChange={(value) => void navigate({
+          search: (previous) => ({ ...previous, format: value }), resetScroll: false,
+        })} />
+      </div>
+      {format && !loadingFeatured && !featured.length ? (
+        <p role="status" className="rounded-xl border bg-muted/40 py-10 text-center text-sm text-muted-foreground">
+          {format === "webtoon" ? "La communauté n’a pas encore publié de webtoon." : "Aucune œuvre en planches pour le moment."}
+        </p>
+      ) : loadingFeatured ? <DiscoverFeatureLoading series={series} /> : (
         <DiscoverFeatureCarousel key={series ? "series" : "chapters"} items={featured} series={series} />
       )}
       {(filtered || results.length > 0 || status !== "Exhausted") && (
         <section aria-labelledby="discover-list-title" aria-busy={loading} className="mt-8 sm:mt-11">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-5">
             <h2 id="discover-list-title" className="comic-type section-title text-[clamp(1.5rem,3.8vw,2.65rem)]">
-              {series ? "Séries à suivre" : "Derniers chapitres"}
+              {series ? "Séries à suivre" : format === "webtoon" ? "Derniers épisodes" : "Derniers chapitres"}
             </h2>
             {!loadingFeatured && (
               <div className={cn("ml-auto flex items-center gap-2", series && "max-sm:w-full")}>
                 {series && <SeriesTagFilter tags={tags} onChange={filterByTags} />}
                 {series && <SeriesSortMenu sort={sort} />}
                 <div className="rounded-lg border bg-card p-1">
-                  <LayoutToggle label={series ? "Affichage des séries" : "Affichage des chapitres"} value={layout} onChange={onLayoutChange} />
+                  <LayoutToggle label={series ? "Affichage des séries" : format === "webtoon" ? "Affichage des épisodes" : "Affichage des chapitres"} value={layout} onChange={onLayoutChange} />
                 </div>
               </div>
             )}

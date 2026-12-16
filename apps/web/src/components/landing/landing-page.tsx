@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { PencilLine } from "lucide-react";
+import { PencilLine, Smartphone } from "lucide-react";
+import { WebtoonShelf } from "@/components/comics/webtoon-shelf";
 import { comicWidth } from "@/components/comics/comic-layout";
 import { Button } from "@/components/ui/button";
 import { ContinueReading } from "./continue-reading";
@@ -17,15 +19,15 @@ export function LandingPage() {
       <section className="landing-hero print-panel" aria-labelledby="landing-title">
         <div className={comicWidth}>
           <div className="hero-copy">
-            <p className="hero-kicker">BD <span>/</span> Manga <span>/</span> Comics</p>
+            <p className="hero-kicker">BD <span>/</span> Manga <span>/</span> Comics <span>/</span> Webtoon</p>
             <h1 id="landing-title" className="hero-title comic-type print-title">
               Créez vos BD,<br />
               case par case<span className="text-brand">.</span>
             </h1>
             <p className="hero-description">
-              Importez vos dessins, ajoutez des bulles et exportez vos planches en PDF, même sans compte.
+              Composez vos planches et vos webtoons, ajoutez des bulles et exportez vos créations, même sans compte.
             </p>
-            <div className="mt-6 flex lg:mt-8">
+            <div className="mt-6 flex flex-wrap gap-3 lg:mt-8">
               <Button
                 type="button" variant="brand" className={heroButton}
                 onClick={() => void navigate({ to: "/atelier", search: { brouillon: crypto.randomUUID() } })}
@@ -33,12 +35,17 @@ export function LandingPage() {
                 <PencilLine aria-hidden="true" className="size-[1.2em]" />
                 Créer ma BD
               </Button>
+              <Button type="button" variant="outline" className={heroButton}
+                onClick={() => void navigate({ to: "/atelier", search: { brouillon: crypto.randomUUID(), webtoon: true } })}>
+                <Smartphone aria-hidden="true" /> Créer un webtoon
+              </Button>
             </div>
           </div>
         </div>
         <div className="hero-art" aria-hidden="true" />
       </section>
       <ContinueReading />
+      <Suspense fallback={null}><WebtoonShelf className={comicWidth + " py-8 sm:py-11"} /></Suspense>
       <LandingFeatures />
       <ReadingPicks />
     </main>

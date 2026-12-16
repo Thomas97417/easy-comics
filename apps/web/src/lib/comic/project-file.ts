@@ -72,7 +72,7 @@ export async function decodeComicFile(file: Blob): Promise<Comic> {
     throw new Error("Une image du projet est illisible.");
   }
   return {
-    title: manifest.comic.title,
+    ...manifest.comic,
     pages: (manifest.comic.pages as StoredPage[]).map((page) => ({
       ...page, layers: page.layers.map(decodeLayer),
     })),

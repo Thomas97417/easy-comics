@@ -17,7 +17,7 @@ export function hasJpegSignature(bytes: Uint8Array) {
 
 type ComicManifest = {
   version: 1;
-  comic: { title: string; pages: unknown[] };
+  comic: { title: string; pages: unknown[]; webtoon?: true; coverPageId?: string; targetSeries?: string };
   assets: ComicAsset[];
 };
 
@@ -61,5 +61,35 @@ export async function inspectComicFile(file: Blob) {
   if (manifest.assets.reduce((end, image) => end + image.size, offset) !== file.size) {
     throw new Error("Fichiers image incomplets.");
   }
-  return { manifest, offset };
+  const { webtoon, coverPageId, targetSeries } = manifest.comic;
+  if ((webtoon !== undefined && webtoon !== true) ||
+    (coverPageId !== undefined && typeof coverPageId !== "string") ||
+    (targetSeries !== undefined && (typeof targetSeries !== "string" || targetSeries.length > 64))) {
+    throw new Error("Format de projet invalide.");
+  }
+  const slices = webtoon ? manifest.comic.pages.flatMap((page) => sequenceSlices(page)) : undefined;
+  return { manifest, offset, slices };
+}
+
+export const webtoonWidth = 1080;
+export const maxSequenceHeight = 4000;
+export const maxWebtoonGap = 1600;
+
+// Le navigateur et Convex calculent les mêmes tranches à partir du brouillon.
+export function sequenceSlices(page: unknown, limit = 2160) {
+  if (!page || typeof page !== "object" || !("width" in page) || !("height" in page)) {
+    throw new Error("Séquence illisible.");
+  }
+  const { width, height } = page;
+  const gap = "gapAfter" in page ? page.gapAfter ?? 0 : 0;
+  if (width !== webtoonWidth || typeof height !== "number" || !Number.isInteger(height) ||
+    height < 1 || height > maxSequenceHeight || typeof gap !== "number" || !Number.isInteger(gap) ||
+    gap < 0 || gap > maxWebtoonGap || !Number.isInteger(limit) || limit < 1) {
+    throw new Error("Dimensions de séquence invalides.");
+  }
+  const total = height + gap;
+  // Équilibrer les tranches pour éviter un dernier fragment de quelques pixels.
+  const count = Math.ceil(total / limit);
+  return Array.from({ length: count }, (_, i) =>
+    Math.round(total * (i + 1) / count) - Math.round(total * i / count));
 }

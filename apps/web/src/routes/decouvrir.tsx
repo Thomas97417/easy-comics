@@ -6,37 +6,39 @@ import { CreatorRanking } from "@/components/comics/creators/creator-ranking";
 import { DiscoverCatalog } from "@/components/comics/discover/discover-catalog";
 import type { CollectionLayout } from "@/components/comics/layout-toggle";
 import { creatorRanking, featuredSeries, recentChapters, recentSeries } from "@/lib/comic/route-lists";
-import { isSeriesSort, parseSeriesTags, seriesListArgs, type SeriesSort } from "@/lib/comic/series-sort";
+import { formatArgs, type FormatFilter, isSeriesSort, parseSeriesTags, seriesListArgs, type SeriesSort } from "@/lib/comic/series-sort";
 import { discoverMetadata } from "@/lib/seo/discover";
 import { publicHead } from "@/lib/seo/head";
 import { cn } from "@/lib/utils";
 
-type DiscoverSearch = { vue?: "series" | "createurs"; periode?: "global"; tri?: SeriesSort; tags?: string };
+type DiscoverSearch = { format?: FormatFilter; vue?: "series" | "createurs"; periode?: "global"; tri?: SeriesSort; tags?: string };
 
 export const Route = createFileRoute("/decouvrir")({
   validateSearch: (search: Record<string, unknown>): DiscoverSearch => {
     if (search.vue === "createurs") return search.periode === "global"
       ? { vue: "createurs", periode: "global" } : { vue: "createurs" };
-    if (search.vue !== "series") return {};
+    const format = search.format === "webtoon" || search.format === "planches" ? search.format : undefined;
+    if (search.vue !== "series") return format ? { format } : {};
     const tags = parseSeriesTags(search.tags);
     return {
-      vue: "series",
+      vue: "series", ...(format && { format }),
       ...(isSeriesSort(search.tri) && search.tri !== "recentes" && { tri: search.tri }),
       ...(tags.length > 0 && { tags: tags.join(",") }),
     };
   },
-  loaderDeps: ({ search: { vue, periode, tri, tags } }) => ({ vue, periode, tri, tags: parseSeriesTags(tags) }),
+  loaderDeps: ({ search: { vue, periode, tri, tags, format } }) => ({ vue, periode, tri, format, tags: parseSeriesTags(tags) }),
   loader: async ({ context, deps, preload }) => {
     if (context.unmatchedPath) return;
     if (deps.vue === "createurs") {
       return creatorRanking.loadPublic(context, { period: deps.periode === "global" ? "all" : "week" }, preload);
     }
-    if (deps.vue !== "series") return recentChapters.loadPublic(context, {}, preload);
-    const args = seriesListArgs(deps.tri, deps.tags);
+    const filter = formatArgs(deps.format);
+    if (deps.vue !== "series") return recentChapters.loadPublic(context, filter, preload);
+    const args = { ...seriesListArgs(deps.tri, deps.tags), ...filter };
     if (!args.sort && !args.tags) return recentSeries.loadPublic(context, args, preload);
     await Promise.all([
       recentSeries.loadPublic(context, args, preload),
-      featuredSeries.loadPublic(context, {}, preload),
+      featuredSeries.loadPublic(context, filter, preload),
     ]);
   },
   head: ({ match }) => {
@@ -55,7 +57,7 @@ const tabs = [
 ] as const;
 
 function DiscoverPage() {
-  const { vue, periode, tri, tags } = Route.useLoaderDeps();
+  const { vue, periode, tri, tags, format } = Route.useLoaderDeps();
   const [layout, setLayout] = useState<CollectionLayout>("grid");
   return (
     <ComicCollectionPage className="pt-7 pb-14 sm:pt-11 sm:pb-20">
@@ -66,7 +68,7 @@ function DiscoverPage() {
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-pretty text-muted-foreground sm:text-base">
             {vue === "createurs" ? "Découvrez les créateurs dont les chapitres sont les plus lus sur Trame."
-              : "Trouvez votre prochaine lecture parmi les BD de la communauté Trame."}
+              : "Trouvez votre prochaine lecture parmi les BD et webtoons de la communauté Trame."}
           </p>
         </div>
         <nav aria-label="Explorer le catalogue" className="flex shrink-0 justify-between gap-2 border-b sm:justify-start sm:gap-7">
@@ -75,20 +77,20 @@ function DiscoverPage() {
               key={label}
               to="/decouvrir"
               search={tabView === "createurs" ? { vue: tabView, periode }
-                : tabView === "series" ? { vue: tabView, tri, tags: tags.join(",") || undefined } : {}}
+                : tabView === "series" ? { vue: tabView, format, tri, tags: tags.join(",") || undefined } : { format }}
               activeOptions={{ exact: true, includeSearch: true }}
               className="-mb-px flex min-h-11 items-center gap-1.5 border-b-2 border-transparent px-0.5 text-[13px] font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-brand aria-[current=page]:text-primary motion-safe:transition-colors sm:gap-2 sm:text-sm"
             >
               <Icon className="hidden size-4 shrink-0 min-[360px]:block" aria-hidden="true" />
-              <span className={!tabView ? "max-[450px]:hidden" : undefined}>{label}</span>
-              {!tabView && <span className="min-[450px]:hidden">Chapitres</span>}
+              <span className={!tabView ? "max-[450px]:hidden" : undefined}>{!tabView && format === "webtoon" ? "Derniers épisodes" : label}</span>
+              {!tabView && <span className="min-[450px]:hidden">{format === "webtoon" ? "Épisodes" : "Chapitres"}</span>}
             </Link>
           ))}
         </nav>
       </header>
       {vue === "createurs"
         ? <CreatorRanking period={periode === "global" ? "all" : "week"} />
-        : <DiscoverCatalog series={vue === "series"} sort={tri} tags={tags} layout={layout} onLayoutChange={setLayout} />}
+        : <DiscoverCatalog key={format ?? "all"} format={format} series={vue === "series"} sort={tri} tags={tags} layout={layout} onLayoutChange={setLayout} />}
     </ComicCollectionPage>
   );
 }

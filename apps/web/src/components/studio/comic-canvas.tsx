@@ -5,6 +5,8 @@ import type { ComicPage, Layer, LayerEdit } from "@/lib/comic/model";
 import type { ImageImportTarget } from "@/hooks/use-comic-editor";
 import { measureSelection, smartGuideTargets } from "@/lib/comic/smart-guides";
 import { cn } from "@/lib/utils";
+import { GapHandle } from "./gap-handle";
+import { SequenceStrip, type StripProps } from "./sequence-strip";
 import { CanvasArtwork } from "./canvas-artwork";
 import { CanvasGuides } from "./canvas-guides";
 import { CanvasLayerOverlay } from "./canvas-layer-overlay";
@@ -16,6 +18,9 @@ export type CanvasTool = "select" | "pan";
 
 type Props = {
   page: ComicPage;
+  strip?: StripProps;
+  setGap?: (value: number) => void;
+  onImportEpisode?: (files: File[]) => void;
   textDraft?: TextFieldDraft;
   layers: Layer[];
   protectedLayerIds: ReadonlySet<string>;
@@ -36,7 +41,7 @@ type Props = {
 };
 
 export function ComicCanvas({
-  page,
+  page, strip, setGap, onImportEpisode,
   textDraft,
   layers,
   protectedLayerIds,
@@ -55,6 +60,7 @@ export function ComicCanvas({
   onDropImages,
   onImport,
 }: Props) {
+  const filesInput = useRef<HTMLInputElement>(null);
   const artboard = useRef<HTMLDivElement>(null);
   const pan = useRef<{ id: number; x: number; y: number; left: number; top: number }>(null);
   const [panning, setPanning] = useState(false);
@@ -121,6 +127,10 @@ export function ComicCanvas({
     const files = Array.from(event.dataTransfer.files);
     const rect = artboard.current?.getBoundingClientRect();
     if (!files.length || !rect) return;
+    if (onImportEpisode && !layers.length && (files.length > 1 || event.shiftKey)) {
+      onImportEpisode(files);
+      return;
+    }
     const point = { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };
     const frame =
       event.target instanceof Element ? event.target.closest<HTMLElement>("[data-frame-id]") : null;
@@ -130,9 +140,64 @@ export function ComicCanvas({
     });
   }
 
+  const board = (
+    <div
+      ref={artboard}
+      key={page.id}
+      className={cn("relative isolate", strip ? "touch-pan-y" : "studio-paper touch-none")}
+      style={{ width: page.width * scale, height: page.height * scale }}
+      onPointerDown={(event) => {
+        if (canSelect && event.button === 0) onSelect(null);
+      }}
+      onPointerMove={gesture.move}
+      onPointerUp={(event) => gesture.finish(event, true)}
+      onPointerCancel={(event) => gesture.finish(event, false)}
+      onLostPointerCapture={(event) => gesture.finish(event, false)}
+    >
+      <CanvasArtwork
+        webtoon={!!strip}
+        page={page}
+        layers={layers}
+        draftLayers={paintedLayers}
+        textDraft={textDraft}
+      />
+      {canSelect && (
+        <CanvasLayerOverlay
+          layers={layers}
+          protectedLayerIds={protectedLayerIds}
+          selection={selectedLayers}
+          selected={selected}
+          primaryId={primaryId}
+          scale={scale}
+          imageAdjustment={imageAdjustment}
+          startGesture={gesture.start}
+          onSelect={onSelect}
+          onEditImage={onEditImage}
+          onImport={onImport}
+        />
+      )}
+      {setGap && canSelect && <GapHandle gap={page.gapAfter ?? 0} scale={scale} commit={setGap} />}
+      <CanvasGuides guides={[...snapGuides, ...measurements]} page={page} scale={scale} />
+      {!layers.length && canSelect && (
+        <button
+          type="button"
+          className="absolute inset-0 m-auto flex h-fit w-fit max-w-[90%] flex-col items-center gap-2 rounded-xl border border-dashed bg-background/85 px-4 py-4 text-center text-xs font-medium text-muted-foreground hover:border-primary hover:text-primary"
+          onClick={() => onImport()}
+        >
+          <ImagePlus className="size-5 text-primary" />
+          Importer des images
+        </button>
+      )}
+      {!readOnly && dropping && (
+        <div className="pointer-events-none absolute inset-0 z-20 rounded-[2px] bg-primary/10 ring-2 ring-primary" />
+      )}
+    </div>
+  );
+
   return (
     <div
       ref={viewport}
+      data-sequence-viewport={strip ? "" : undefined}
       className={cn(
         "studio-scroll-area relative overflow-auto overscroll-contain [scrollbar-gutter:auto]!",
         "lg:border-x-[0.75rem] lg:border-transparent",
@@ -158,55 +223,24 @@ export function ComicCanvas({
       }}
       onDrop={handleDrop}
     >
+      {onImportEpisode && (
+        <input hidden ref={filesInput} type="file" accept="image/*" multiple onChange={(event) => {
+          onImportEpisode(Array.from(event.target.files ?? []));
+          event.target.value = "";
+        }} />
+      )}
       <div className="grid h-max min-h-full w-max min-w-full place-items-center p-5 sm:max-lg:px-8">
-        <div
-          ref={artboard}
-          className="studio-paper relative isolate touch-none"
-          style={{ width: page.width * scale, height: page.height * scale }}
-          onPointerDown={(event) => {
-            if (canSelect && event.button === 0) onSelect(null);
-          }}
-          onPointerMove={gesture.move}
-          onPointerUp={(event) => gesture.finish(event, true)}
-          onPointerCancel={(event) => gesture.finish(event, false)}
-          onLostPointerCapture={(event) => gesture.finish(event, false)}
-        >
-          <CanvasArtwork
-            page={page}
-            layers={layers}
-            draftLayers={paintedLayers}
-            textDraft={textDraft}
-          />
-          {canSelect && (
-            <CanvasLayerOverlay
-              layers={layers}
-              protectedLayerIds={protectedLayerIds}
-              selection={selectedLayers}
-              selected={selected}
-              primaryId={primaryId}
-              scale={scale}
-              imageAdjustment={imageAdjustment}
-              startGesture={gesture.start}
-              onSelect={onSelect}
-              onEditImage={onEditImage}
-              onImport={onImport}
-            />
-          )}
-          <CanvasGuides guides={[...snapGuides, ...measurements]} page={page} scale={scale} />
-          {!layers.length && canSelect && (
-            <button
-              type="button"
-              className="absolute inset-0 m-auto flex h-fit w-fit max-w-[90%] flex-col items-center gap-2 rounded-xl border border-dashed bg-background/85 px-4 py-4 text-center text-xs font-medium text-muted-foreground hover:border-primary hover:text-primary"
-              onClick={() => onImport()}
-            >
-              <ImagePlus className="size-5 text-primary" />
-              Importer des images
-            </button>
-          )}
-          {!readOnly && dropping && (
-            <div className="pointer-events-none absolute inset-0 z-20 rounded-[2px] bg-primary/10 ring-2 ring-primary" />
-          )}
-        </div>
+        {strip && (
+          <button type="button" className="mb-3 inline-flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-xs font-semibold hover:bg-accent"
+            title="Ajouter des images pleine largeur, dans l’ordre des noms de fichiers" onClick={() => filesInput.current?.click()}>
+            <ImagePlus className="size-4" /> Importer un épisode
+          </button>
+        )}
+        {strip ? (
+          <div style={{ width: page.width * scale }}>
+            <SequenceStrip {...strip}>{board}</SequenceStrip>
+          </div>
+        ) : board}
       </div>
     </div>
   );

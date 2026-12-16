@@ -1,19 +1,21 @@
+import { sequenceSlices } from "@my-better-t-app/backend/comic-file";
 import type { Comic, ComicPage } from "./model";
 import { paintPage, preparePage } from "./paint";
 
-export type ExportFormat = "png" | "jpg" | "pdf";
+export type ExportFormat = "png" | "jpg" | "pdf" | "zip";
 
 export async function pageImage(
   page: ComicPage,
   type: "image/png" | "image/jpeg",
   options?: { maxSide: number; quality: number },
+  top = 0, height = page.height,
 ) {
   await preparePage(page);
   const canvas = document.createElement("canvas");
-  const scale = options ? Math.min(1, options.maxSide / Math.max(page.width, page.height)) : 1;
+  const scale = options ? Math.min(1, options.maxSide / Math.max(page.width, height)) : 1;
   canvas.width = Math.max(1, Math.round(page.width * scale));
-  canvas.height = Math.max(1, Math.round(page.height * scale));
-  if (!paintPage(canvas, page)) throw new Error("Canevas indisponible");
+  canvas.height = Math.max(1, Math.round(height * scale));
+  if (!paintPage(canvas, page, top, height)) throw new Error("Canevas indisponible");
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
@@ -24,6 +26,26 @@ export async function pageImage(
       options?.quality ?? 0.96,
     );
   });
+}
+
+export async function* episodeImages(page: ComicPage, limit?: number) {
+  let top = 0;
+  for (const height of sequenceSlices(page, limit)) {
+    yield await pageImage(page, "image/jpeg", { maxSide: 4000, quality: 0.94 }, top, height);
+    top += height;
+  }
+}
+
+export async function episodeZip(comic: Comic, limit?: number) {
+  const { zipSync } = await import("fflate");
+  const files: Record<string, Uint8Array> = {};
+  let index = 0;
+  for (const page of comic.pages) {
+    for await (const image of episodeImages(page, limit)) {
+      files[`episode-${String(++index).padStart(3, "0")}.jpg`] = new Uint8Array(await image.arrayBuffer());
+    }
+  }
+  return new Blob([Uint8Array.from(zipSync(files, { level: 0 }))], { type: "application/zip" });
 }
 
 async function comicPdf(comic: Comic) {
@@ -40,12 +62,12 @@ async function comicPdf(comic: Comic) {
   return new Blob([Uint8Array.from(await pdf.save())], { type: "application/pdf" });
 }
 
-export async function exportComic(comic: Comic, page: ComicPage, format: ExportFormat) {
-  const blob =
+export async function exportComic(comic: Comic, page: ComicPage, format: ExportFormat, limit?: number) {
+  const blob = format === "zip" ? await episodeZip(comic, limit) :
     format === "pdf"
       ? await comicPdf(comic)
       : await pageImage(page, format === "png" ? "image/png" : "image/jpeg");
-  const title = format === "pdf" ? comic.title : `${comic.title} – ${page.name}`;
+  const title = format === "pdf" || format === "zip" ? comic.title : `${comic.title} – ${page.name}`;
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { sequenceTemplates } from "@/lib/comic/webtoon";
 import { layouts } from "@/lib/comic/model";
 import { BubbleToolbar } from "./bubbles/bubble-toolbar";
 import type { CanvasTool } from "./comic-canvas";
@@ -129,7 +130,11 @@ export function StudioToolbar({
               <Square /> Ajouter une case
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            {layouts.map(({ id, name }) => (
+            {editor.comic.webtoon ? sequenceTemplates.map(({ id, name }) => (
+              <DropdownMenuItem key={id} onClick={() => addToPage(() => editor.addSequenceLayout(id))}>
+                <LayoutGrid /> {name}
+              </DropdownMenuItem>
+            )) : layouts.map(({ id, name }) => (
               <DropdownMenuItem key={id} onClick={() => addToPage(() => editor.addLayout(id))}>
                 <LayoutGrid /> {name}
               </DropdownMenuItem>

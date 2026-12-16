@@ -53,9 +53,9 @@ function MakeProjectPrivate({ project, list }: Props) {
     try {
       await setPublished({ projectId: project._id, published: false });
       setOpen(false);
-      toast.success("Chapitre passé en privé.");
+      toast.success(project.webtoon ? "Épisode passé en privé." : "Chapitre passé en privé.");
     } catch (error) {
-      toast.error(comicActionMessage(error, "Impossible de rendre ce chapitre privé. Réessayez."));
+      toast.error(comicActionMessage(error, "Impossible de rendre cette publication privée. Réessayez."));
     } finally {
       setPending(false);
     }
@@ -73,7 +73,7 @@ function MakeProjectPrivate({ project, list }: Props) {
       >
         <VisibilityLabel list={list} published action="Rendre privé" />
       </AlertDialogTrigger>
-      <ComicDialogContent title="Rendre ce chapitre privé ?" className={chapterDialogWidth} busy={pending} initialFocus={cancelRef}>
+      <ComicDialogContent title={project.webtoon ? "Rendre cet épisode privé ?" : "Rendre ce chapitre privé ?"} className={chapterDialogWidth} busy={pending} initialFocus={cancelRef}>
         <ChapterDialogLayout project={project} busy={pending}>
           <div className="flex flex-1 items-center">
             <DialogDescription className="flex gap-2 text-sm leading-6">
@@ -95,7 +95,7 @@ function MakeProjectPrivate({ project, list }: Props) {
 export function ProjectActions({ project, list }: Props) {
   const { _id, title, publicationId, publicationIsPrivate } = project;
   const published = publicationId && !publicationIsPrivate;
-  const publicationAction = publicationId ? "Republier" : "Publier";
+  const publicationAction = project.scheduledAt ? "Programmation" : publicationId ? "Republier" : "Publier";
 
   return (
     <div className={cn("relative z-20 flex gap-2", list ? "ml-auto" : "@container/actions mt-auto justify-center pt-2.5")}>
@@ -106,7 +106,7 @@ export function ProjectActions({ project, list }: Props) {
           title={list ? publicationAction : undefined}
           className={list ? cn(buttonVariants({ variant: "outline" }), visibilityAction) : outlineAction}
         >
-          <VisibilityLabel list={list} action={publicationAction} />
+          {project.scheduledAt ? "Prévu" : <VisibilityLabel list={list} action={publicationAction} />}
         </Link>
       )}
       <Link
