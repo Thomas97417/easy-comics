@@ -1,8 +1,9 @@
 import { ConvexError, v, type Infer } from "convex/values";
-import type { AgentContext } from "../../agent/commands";
+import { contextSchema, type AgentContext } from "../../agent/commands";
 import {
-  maxNarrativeExcerpt, maxNarrativePreviews, maxNarrativeSummary, maxNarrativeText, narrativeTargets,
+  maxNarrativeExcerpt, maxNarrativePreviews, maxNarrativeSummary, maxNarrativeText, narrativeTargets, pageMemory,
 } from "../../agent/narrative";
+import { maxComicPages } from "../../comic-file";
 import type { Doc } from "../_generated/dataModel";
 import { mutation, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { comicText } from "../comics/shared";
@@ -11,6 +12,7 @@ import { identity, owned } from "./access";
 import type { narrativeInput, narrativeNote } from "./tables";
 
 type Scope = Pick<Doc<"agentMemories">, "ownerId" | "draftKey">;
+const pageFingerprint = /^[a-f0-9]{64}$/;
 
 export function memoryFor(ctx: QueryCtx, { ownerId, draftKey }: Scope) {
   return ctx.db.query("agentMemories")
@@ -20,19 +22,35 @@ export function memoryFor(ctx: QueryCtx, { ownerId, draftKey }: Scope) {
 
 export const correct = mutation({
   args: {
-    draftKey: v.string(), pageId: v.string(), fingerprint: v.string(), previous: v.string(), summary: v.string(),
+    draftKey: v.string(), pageId: v.string(), fingerprint: v.string(), summary: v.string(),
+    previousFingerprint: v.optional(v.string()), previous: v.optional(v.string()),
   },
-  handler: async (ctx, { draftKey, pageId, fingerprint, previous, summary }) => {
+  handler: async (ctx, { draftKey, pageId, fingerprint, previousFingerprint, previous, summary }) => {
     const scope = await identity(ctx, draftKey);
     await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
-    const memory = await memoryFor(ctx, scope);
-    const entry = memory?.pages.find((p) => p.pageId === pageId);
-    if (!memory || !entry || entry.fingerprint !== fingerprint || entry.summary !== previous) {
-      throw new ConvexError("Cette page ou son résumé a changé. Rouvrez la mémoire narrative.");
+    if (!contextSchema.shape.active.safeParse(pageId).success || !pageFingerprint.test(fingerprint)) {
+      throw new ConvexError("Page de mémoire narrative invalide.");
     }
     const text = comicText(summary, maxNarrativeSummary, "Le résumé", true);
-    const pages = memory.pages.map((p) => p === entry ? { ...p, summary: text, corrected: true } : p);
-    await ctx.db.patch(memory._id, { pages });
+    const memory = await memoryFor(ctx, scope);
+    const pages = memory?.pages.slice() ?? [];
+    const index = pages.findIndex((p) => p.pageId === pageId);
+    const entry = pages[index];
+    // An excerpt can come from an unsent page or a newer version of a saved page.
+    // Older clients correcting a summary only send the current fingerprint.
+    const expected = previousFingerprint ?? (previous !== undefined ? fingerprint : undefined);
+    if (entry?.fingerprint !== expected || entry?.summary !== previous) {
+      throw new ConvexError("Cette page ou son résumé a changé. Annulez puis rouvrez le résumé.");
+    }
+    if (!entry && pages.length >= maxComicPages) {
+      throw new ConvexError("La mémoire est pleine. Envoyez une demande pour actualiser la liste des pages.");
+    }
+    pages[index < 0 ? pages.length : index] = {
+      pageId, fingerprint, summary: text, corrected: true,
+      preview: entry?.fingerprint === fingerprint ? entry.preview : undefined,
+    };
+    if (memory) await ctx.db.patch(memory._id, { pages });
+    else await ctx.db.insert("agentMemories", { ...scope, pages });
   },
 });
 
@@ -53,7 +71,7 @@ export async function snapshotNarrative(
   for (const p of input) {
     const index = positions.get(p.pageId);
     if (index === undefined || index <= previous || index > active ||
-        !/^[a-f0-9]{64}$/.test(p.fingerprint) || p.excerpt.length > maxNarrativeExcerpt) {
+        !pageFingerprint.test(p.fingerprint) || p.excerpt.length > maxNarrativeExcerpt) {
       throw new ConvexError("Page de mémoire narrative invalide.");
     }
     previous = index;
@@ -62,18 +80,17 @@ export async function snapshotNarrative(
   const memory = await memoryFor(ctx, { ownerId, draftKey });
   const saved = new Map(memory?.pages.map((p) => [p.pageId, p]));
   const snapshot = input.map((p) => {
-    const prior = saved.get(p.pageId);
-    const match = prior?.fingerprint === p.fingerprint ? prior : undefined;
+    const match = pageMemory(saved.get(p.pageId), p.fingerprint);
     return { ...p, page: positions.get(p.pageId)! + 1, summary: match?.summary, corrected: match?.corrected };
   });
 
-  // Preserve later pages when navigating back. Remove deleted and newly empty pages.
+  // Keep author summaries for temporarily empty pages without sending them to the agent.
   const current = new Map(snapshot.map((p) => [p.pageId, p]));
   const pages = project.pages.flatMap(({ id }, index) => {
     const prior = saved.get(id);
     if (index > active) return prior ? [prior] : [];
     const entry = current.get(id);
-    if (!entry) return [];
+    if (!entry) return prior?.corrected ? [{ ...prior, preview: undefined }] : [];
     const { pageId, fingerprint, summary, corrected } = entry;
     const preview = entry.preview ?? (prior?.fingerprint === fingerprint ? prior.preview : undefined);
     return [{ pageId, fingerprint, summary, corrected, preview }];
