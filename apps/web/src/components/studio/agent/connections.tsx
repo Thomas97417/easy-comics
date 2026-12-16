@@ -43,7 +43,7 @@ export function AgentConnections({ connections, keyPreviews, provider, close }: 
       </header>
       <div className="studio-scroll-area min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
         <div className="grid gap-2.5 pe-0.5">
-          <SubscriptionLink />
+          <SubscriptionLink featured />
           <ProviderKeyPanels connections={connections} keyPreviews={keyPreviews} initialProvider={provider} />
           <div className="agent-provider-frame" data-provider="openrouter">
             <Link

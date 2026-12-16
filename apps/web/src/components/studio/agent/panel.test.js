@@ -373,6 +373,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     configureKeys.focus();
     fireEvent.click(configureKeys);
     const connectionView = within(getByRole("region", { name: "Connexions IA" }));
+    const discovery = connectionView.getByRole("link", { name: /Trame Sans clé API Découvrir Pro et Studio/ });
+    expect(discovery.getAttribute("href")).toBe("/settings?section=subscription");
+    const providers = connectionView.getByRole("list", { name: "Fournisseurs avec clé API" });
+    expect(discovery.compareDocumentPosition(providers) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const geminiForm = within(connectionView.getByRole("form", { name: "Google Gemini" }));
     const geminiKey = geminiForm.getByLabelText("Clé API Google Gemini");
     expect(geminiKey.type).toBe("password");
@@ -620,6 +624,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     fireEvent.click(getByRole("button", { name: "Connecter le fournisseur d’illustrations" }));
     expect(queryByRole("textbox", message)).toBeNull();
     const providerForms = within(getByRole("region", { name: "Connexions IA" }));
+    expect(providerForms.queryByRole("link", { name: /Découvrir Pro et Studio/ })).toBeNull();
     const openai = providerForms.getByRole("form", { name: "OpenAI" });
     const collapsedGemini = providerForms.getByRole("button", { name: /^Google Gemini Clé enregistrée/ });
     const geminiMask = `AQ.${"•".repeat("legacy-gemini-".length)}F9M4`;

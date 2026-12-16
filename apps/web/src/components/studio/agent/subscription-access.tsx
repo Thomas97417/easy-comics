@@ -7,11 +7,13 @@ import {
 import { BillingContext, planNames } from "@/components/subscription/access";
 import { percent, Usage } from "@/components/subscription/usage";
 import { Button } from "@/components/ui/button";
+import { TrameOfferLink } from "./trame-offer";
 import type { OpenConnections } from "./types";
 
-export function SubscriptionLink() {
+export function SubscriptionLink({ featured = false }: { featured?: boolean }) {
   const billing = useContext(BillingContext);
   if (!billing?.enabled) return null;
+  if (featured && !billing.subscription) return <TrameOfferLink />;
   return (
     <Link to="/settings" search={{ section: "subscription" }}
       className="flex items-center justify-between gap-2 rounded-md border bg-accent px-3 py-2.5 text-xs font-semibold hover:underline">
