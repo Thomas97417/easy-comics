@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import { PlanModels } from "./plan-models";
-import type { planNames } from "./access";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 function Detail({ title, children }: { title: string; children: ReactNode }) {
@@ -18,17 +16,9 @@ function Detail({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function SubscriptionDetails({ tier }: { tier?: keyof typeof planNames }) {
+export function SubscriptionDetails() {
   return (
     <div className="divide-y border-y">
-      {tier && (
-        <Detail title="Quels modèles sont inclus dans mon abonnement ?">
-          <div className="@container grid gap-5 text-foreground">
-            <PlanModels tier="pro" />
-            {tier === "studio" && <PlanModels tier="studio" />}
-          </div>
-        </Detail>
-      )}
       <Detail title="Puis-je utiliser mon compte OpenRouter ?">
         Tous les modèles intégrés à Trame, y compris les modèles avancés, sont accessibles sans abonnement
         avec votre compte OpenRouter. Sélectionnez le modèle dans la rubrique OpenRouter de l’agent.

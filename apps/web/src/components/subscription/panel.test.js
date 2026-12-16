@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { ConvexProvider } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { RouterContextProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { act, cleanup, fireEvent, render } from "@testing-library/react/pure";
+import { act, cleanup, fireEvent, render, within } from "@testing-library/react/pure";
 import { createElement, Fragment } from "react";
 import { JSDOM } from "jsdom";
 import { defaultOptionsByProvider } from "@my-better-t-app/backend/agent/models";
@@ -72,6 +72,7 @@ test("le retour du paiement attend Polar avant d’afficher les droits et les de
     ui.rerender(panel(true));
     expect(ui.getByRole("status").textContent).toContain("confirmation de Polar");
     expect(ui.queryByRole("region", { name: "Offres mensuelles" })).toBeNull();
+    expect(ui.queryByRole("table")).toBeNull();
     expect(ui.queryByRole("progressbar")).toBeNull();
     update(subscription);
     expect(ui.getByRole("heading", { name: "Trame Pro" })).toBeTruthy();
@@ -79,12 +80,17 @@ test("le retour du paiement attend Polar avant d’afficher les droits et les de
     expect(ui.getByRole("progressbar", { name: /Images/ }).value).toBe(20);
     expect(ui.getByRole("button", { name: "Gérer mon abonnement" })).toBeTruthy();
     expect(ui.getByRole("button", { name: "Passer à Trame Studio" })).toBeTruthy();
-    expect(ui.getByText("Claude Sonnet 5.5")).toBeTruthy();
+    const upgrade = ui.getByRole("region", { name: "Découvrir Trame Studio" });
+    expect(within(upgrade).getByText("Claude Sonnet 5.5")).toBeTruthy();
+    expect(ui.getByRole("table", { name: /Scénario et dialogues · Trame Pro/ })).toBeTruthy();
+    expect(within(upgrade).getByRole("table", { name: /Illustration et retouche · Trame Studio/ })).toBeTruthy();
     expect(ui.getByText(/Limites réinitialisées/).dateTime).toBe(new Date(subscription.resetsAt).toISOString());
     update({ ...subscription, canceling: true, expiresAt: subscription.resetsAt - 1000 });
     expect(ui.getByText(/Fin de l’abonnement/)).toBeTruthy();
     update({ ...subscription, tier: "studio" });
     expect(ui.getByRole("heading", { name: "Trame Studio" })).toBeTruthy();
+    expect(ui.getAllByRole("table", { name: /Trame Studio/ })).toHaveLength(2);
+    expect(ui.queryByRole("cell", { name: "Réservé à Trame Studio" })).toBeNull();
     expect(ui.queryByRole("button", { name: "Passer à Trame Studio" })).toBeNull();
     expect(ui.queryByRole("button", { name: /Choisir Trame/ })).toBeNull();
   });
@@ -116,12 +122,21 @@ test("Pro et Studio précèdent l’accès gratuit et le choix de Studio ouvre u
     expect(ui.getByText(/42,99\s*€/)).toBeTruthy();
     expect(ui.getByText("×4")).toBeTruthy();
     const [proCard, studioCard] = ui.getAllByRole("article");
-    expect(proCard.querySelector("dd")?.firstElementChild?.textContent).toBe("Claude Haiku 5.5");
-    for (const label of ["Gemini 3.8 Flash", "Seedream 5.0 Flash", "Nano Banana 2.1"])
-      expect(proCard.textContent).toContain(label);
-    for (const label of ["Claude Sonnet 5.5", "Gemini 4 Hydrogen", "Nano Banana 3", "GPT Image 2.6 Sunburst"]) {
-      expect(studioCard.textContent).toContain(label);
-      expect(proCard.textContent).not.toContain(label);
+    expect(ui.getAllByRole("table")).toHaveLength(4);
+    expect(within(proCard).getByText("4 modèles inclus sans clé API")).toBeTruthy();
+    expect(within(studioCard).getByText("Tout Pro + 4 modèles avancés")).toBeTruthy();
+    for (const [section, models] of [
+      ["Scénario et dialogues", ["Claude Haiku 5.5", "Gemini 3.8 Flash", "Claude Sonnet 5.5", "Gemini 4 Hydrogen"]],
+      ["Illustration et retouche", ["Seedream 5.0 Flash", "Nano Banana 2.1", "Nano Banana 3", "GPT Image 2.6 Sunburst"]],
+    ]) {
+      const pro = within(proCard).getByRole("table", { name: section + " · Trame Pro" });
+      const studio = within(studioCard).getByRole("table", { name: section + " · Trame Studio" });
+      for (const table of [pro, studio]) {
+        expect(within(table).getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual(models);
+      }
+      expect(within(pro).getAllByRole("cell").map((cell) => cell.textContent))
+        .toEqual(["Inclus", "Inclus", "Réservé à Trame Studio", "Réservé à Trame Studio"]);
+      expect(within(studio).getAllByRole("cell", { name: "Inclus" })).toHaveLength(4);
     }
     expect(ui.getByRole("link", { name: /Gérer mes fournisseurs/ }).getAttribute("href")).toBe("/settings?section=security");
     const studio = ui.getByRole("button", { name: "Choisir Trame Studio" });

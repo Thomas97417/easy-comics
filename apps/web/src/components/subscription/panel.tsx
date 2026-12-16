@@ -58,13 +58,16 @@ export function SubscriptionPanel({ ownerId, checkout }: { ownerId: string; chec
             </p>
             {portal}
           </div>
-          <section aria-label="Limites hebdomadaires" className="space-y-4 p-5 sm:p-6">
-            <h3 className="comic-type section-title text-xl">Capacité restante cette semaine</h3>
-            <Usage subscription={sub} />
-            <p className="text-sm leading-5 text-muted-foreground">
-              Le portail Polar vous permet de changer d’offre, de consulter vos factures ou de résilier.
-            </p>
-          </section>
+          <div className="space-y-5 p-5 sm:p-6">
+            <section aria-label="Limites hebdomadaires" className="space-y-4">
+              <h3 className="comic-type section-title text-xl">Capacité restante cette semaine</h3>
+              <Usage subscription={sub} />
+              <p className="text-sm leading-5 text-muted-foreground">
+                Le portail Polar vous permet de changer d’offre, de consulter vos factures ou de résilier.
+              </p>
+            </section>
+            <PlanModels tier={sub.tier} />
+          </div>
         </section>
       ) : showPlans ? (
         <Plans plans={offers.plans} busy={busy} visit={visit} portal={portal} />
@@ -102,7 +105,7 @@ export function SubscriptionPanel({ ownerId, checkout }: { ownerId: string; chec
         </section>
       )}
 
-      {(showPlans || sub) && <SubscriptionDetails tier={sub?.tier} />}
+      {(showPlans || sub) && <SubscriptionDetails />}
 
       <section className="space-y-1.5">
         <h2 className="comic-type section-title text-xl">{sub || pending || offers.manageOnly ? "Fournisseurs personnels" : "Trame Gratuit"}</h2>
