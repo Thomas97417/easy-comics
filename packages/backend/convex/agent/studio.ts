@@ -76,17 +76,38 @@ export const conversations = query({
   handler: async (ctx, { draftKey }) => {
     const threads = await threadsFor(ctx, await identity(ctx, draftKey)).collect();
     const main = threads.find((thread) => thread.conversationKey === undefined);
+    const selected = threads.find((thread) => thread.lastSelected) ?? main;
     const additional = threads.filter((thread) => thread.conversationKey !== undefined);
     return Promise.all([main, ...additional].map(async (thread, index) => {
       const turn = thread?.active && !thread.working ? await ctx.db.get(thread.active) : undefined;
       return {
         conversationKey: thread?.conversationKey,
+        lastSelected: thread === selected,
         title: thread?.title ?? `Conversation ${index + 1}`,
         working: thread?.working ?? (turn?.status === "planning" || turn?.status === "drawing"),
         completion: thread?.completion,
         proposal: turn ? summarizeProposal(turn) : undefined,
       };
     }));
+  },
+});
+
+export const selectConversation = mutation({
+  args: conversationArgs,
+  handler: async (ctx, { draftKey, conversationKey }) => {
+    const scope = await identity(ctx, draftKey);
+    const previous = await ctx.db.query("agentThreads")
+      .withIndex("by_selection", (q) =>
+        q.eq("ownerId", scope.ownerId).eq("draftKey", draftKey).eq("lastSelected", true),
+      )
+      .unique();
+    if (previous?.conversationKey === conversationKey) return;
+    if (conversationKey !== undefined) {
+      const next = await findThread(ctx, { ...scope, conversationKey });
+      if (!next) throw new ConvexError("Conversation introuvable.");
+      await ctx.db.patch(next._id, { lastSelected: true });
+    }
+    if (previous) await ctx.db.patch(previous._id, { lastSelected: undefined });
   },
 });
 

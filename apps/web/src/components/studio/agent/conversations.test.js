@@ -66,6 +66,9 @@ function mockConversations(draftKey) {
         case "agent/studio:createConversation":
           summaries = [...summaries, { conversationKey, title: "Conversation 2", working: false }];
           break;
+        case "agent/studio:selectConversation":
+          summaries = summaries.map((item) => ({ ...item, lastSelected: item.conversationKey === conversationKey }));
+          break;
         case "agent/turns:send":
           memories.push(narrative);
           turns.set(conversationKey, {
@@ -189,6 +192,12 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
       expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(false);
       await act(async () => fireEvent.keyDown(field(), { key: "Enter" }));
     }
+    async function reopen() {
+      await act(async () => router.navigate({ to: "/decouvrir" }));
+      await act(async () => router.navigate({ to: "/atelier" }));
+      fireEvent.click(ui.getByRole("button", { name: "Agents IA" }));
+      return within(await ui.findByRole("article", { name: "Réponse de l’agent" }));
+    }
 
     fireEvent.click(ui.getByRole("button", { name: "Agents IA" }));
     await ui.findByRole("textbox", { name: "Message à l’agent" });
@@ -310,13 +319,27 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
 
     // Re-enable only the second conversation, then leave without sending another message.
     fireEvent.click(quickToggle());
+    expect((await reopen()).getByText("La chute est prête.")).toBeTruthy();
+    expect(quickToggle().getAttribute("aria-checked")).toBe("true");
+
+    // An explicit link overrides the saved conversation and becomes the new selection.
     await act(async () => router.navigate({ to: "/decouvrir" }));
     await act(async () => fireEvent.click(ui.getByRole("link", { name: "Découpage à valider" })));
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: mainConversation });
     expect(within(await ui.findByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
     expect(quickToggle().getAttribute("aria-checked")).toBe("false");
+    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Préparer la chute" })));
+    expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: second });
+    expect(quickToggle().getAttribute("aria-checked")).toBe("true");
+    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Préparer le décor" })));
+    expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: mainConversation });
+    expect((await reopen()).getByText("Le décor est prêt.")).toBeTruthy();
     fireEvent.click(ui.getByRole("button", { name: "Préparer la chute" }));
     await waitFor(() => expect(quickToggle().getAttribute("aria-checked")).toBe("true"));
+    expect((await reopen()).getByText("La chute est prête.")).toBeTruthy();
+    fireEvent.click(ui.getByRole("button", { name: "Préparer le décor" }));
+    expect((await reopen()).getByText("Le décor est prêt.")).toBeTruthy();
+    expect(quickToggle().getAttribute("aria-checked")).toBe("false");
     expect(agent.memories).toHaveLength(4);
   } finally {
     await act(async () => cleanup());
