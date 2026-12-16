@@ -37,6 +37,8 @@ test("le classement relie les profils, conserve les ex æquo et change de pério
     const ui = within(container);
     const ranks = () => ui.getAllByRole("listitem").map((item) => item.value);
     await ui.findByText("N° 1 ex æquo");
+    const tabs = within(ui.getByRole("navigation", { name: "Explorer le catalogue" }));
+    expect(tabs.getByRole("link", { name: "Séries" }).getAttribute("href")).toBe("/decouvrir?vue=series");
     expect(ranks()).toEqual([1, 1, 3]);
     expect(ui.getByText("1 vue")).toBeTruthy();
     expect(ui.getByRole("link", { name: "Voir le profil" }).getAttribute("href")).toBe("/createurs/a");

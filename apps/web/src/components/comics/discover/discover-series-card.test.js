@@ -15,12 +15,12 @@ const series = { _id: "mars", title: "Mars", cover: null, genre: "Science-fictio
 const creator = { _id: "alice", name: "Alice" };
 const publishedAt = Date.UTC(2026, 1, 3);
 
-function catalogRouter() {
+function catalogRouter(search = "?vue=series") {
   const root = createRootRoute();
   const paths = ["/decouvrir", "/series/$seriesId", "/publications/$publicationId", "/createurs/$creatorId"];
   return createRouter({
     routeTree: root.addChildren(paths.map((path) => createRoute({ path, getParentRoute: () => root }))),
-    history: createMemoryHistory({ initialEntries: ["/decouvrir?vue=series"] }),
+    history: createMemoryHistory({ initialEntries: [`/decouvrir${search}`] }),
   });
 }
 
@@ -134,9 +134,9 @@ test("la liste distingue les liens du chapitre, de sa série et de son créateur
   });
 });
 
-test("le menu de format reste accessible avec les autres contrôles même sans résultat", () => {
+test("les onglets et le menu de format restent accessibles même sans résultat", () => {
   withDom(() => {
-    const router = catalogRouter();
+    const router = catalogRouter("?vue=series&format=webtoon");
     const empty = { page: [], continueCursor: "", isDone: true };
     const client = {
       watchQuery: () => ({ localQueryResult: () => empty, onUpdate: () => () => {} }),
@@ -150,6 +150,9 @@ test("le menu de format reste accessible avec les autres contrôles même sans r
       rerender(catalog(series));
       const region = within(container).getByRole("region", { name: series ? "Séries à suivre" : "Derniers chapitres" });
       const ui = within(region);
+      const tabs = within(ui.getByRole("navigation", { name: "Explorer le catalogue" }));
+      expect(tabs.getByRole("link", { name: /Derniers chapitres/ }).getAttribute("href")).toBe("/decouvrir?format=webtoon");
+      expect(tabs.getByRole("link", { name: "Créateurs" }).getAttribute("href")).toBe("/decouvrir?vue=createurs");
       expect(ui.getByRole("button", { name: "Format de lecture, Webtoons" })).toBeTruthy();
       expect(ui.getByRole("button", { name: "Afficher en liste" })).toBeTruthy();
       expect(Boolean(ui.queryByRole("button", { name: /Trier les séries/ }))).toBe(series);

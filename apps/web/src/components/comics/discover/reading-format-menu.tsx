@@ -22,15 +22,15 @@ export function ReadingFormatMenu({ format, series }: { format?: FormatFilter; s
         aria-label={`Format de lecture, ${selected.label}`}
         render={<Button type="button" variant="outline" className={cn(
           "h-[2.875rem] gap-2 rounded-lg px-3 text-sm font-semibold max-sm:grow",
-          series && "max-[33rem]:gap-1 max-[33rem]:px-2 max-[33rem]:text-[13px]",
+          series && "@max-[30rem]:gap-1 @max-[30rem]:px-2 @max-[30rem]:text-[13px] @max-[21rem]:px-1.5",
           format && "border-brand/40 bg-accent text-accent-foreground dark:border-brand/50",
         )} />}
       >
-        <selected.icon aria-hidden="true" className={series ? "max-[33rem]:hidden" : undefined} />
+        <selected.icon aria-hidden="true" className={series ? "@max-[36rem]:hidden" : undefined} />
         {series && !format ? (
           <>
-            <span className="max-[33rem]:hidden">{selected.label}</span>
-            <span className="min-[33rem]:hidden">Formats</span>
+            <span className="@max-[36rem]:hidden">{selected.label}</span>
+            <span className="@min-[36rem]:hidden">Formats</span>
           </>
         ) : selected.label}
         <ChevronDown aria-hidden="true" className="ml-auto opacity-65" />

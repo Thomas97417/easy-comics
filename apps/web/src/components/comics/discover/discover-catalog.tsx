@@ -13,6 +13,7 @@ import { publicationPortraitFrame, seriesPortraitFrame } from "../publication-po
 import { DiscoverFeatureEmpty, DiscoverFeatureLoading } from "./discover-feature";
 import { DiscoverFeatureCarousel } from "./discover-feature-carousel";
 import { DiscoverSeriesCard } from "./discover-series-card";
+import { DiscoverTabs } from "./discover-tabs";
 import { ReadingFormatMenu } from "./reading-format-menu";
 import { SeriesSortMenu } from "./series-sort-menu";
 import { ActiveSeriesTags, SeriesTagFilter } from "./series-tag-filter";
@@ -52,17 +53,13 @@ export function DiscoverCatalog({ format, series, sort = "recentes", tags, layou
       {loadingFeatured ? <DiscoverFeatureLoading series={series} /> : hasFeature && (
         <DiscoverFeatureCarousel key={`${series}-${format}`} items={featured} series={series} />
       )}
-      <section aria-labelledby="discover-list-title" aria-busy={loading} className={cn(hasFeature && "mt-8 sm:mt-11")}>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-5">
-          <h2 id="discover-list-title" className="comic-type section-title text-[clamp(1.5rem,3.8vw,2.65rem)]">
-            {series ? "Séries à suivre" : "Derniers chapitres"}
-          </h2>
-          <div className={cn("ml-auto flex items-center gap-2", series ? "max-sm:contents" : "max-[33rem]:w-full")}>
-            <div className={cn("flex items-center gap-2", series ? "max-sm:order-last max-sm:w-full" : "flex-1")}>
-              <ReadingFormatMenu format={format} series={series} />
-              {series && <SeriesTagFilter tags={tags} onChange={filterByTags} />}
-              {series && <SeriesSortMenu sort={sort} />}
-            </div>
+      <section aria-label={series ? "Séries à suivre" : "Derniers chapitres"} aria-busy={loading} className={cn(hasFeature && "mt-5 sm:mt-9")}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-5">
+          <DiscoverTabs />
+          <div className="@container flex min-w-0 items-center justify-end gap-2 max-md:w-full max-[360px]:gap-1 md:flex-1 [&>button]:transition-colors">
+            <ReadingFormatMenu format={format} series={series} />
+            {series && <SeriesTagFilter tags={tags} onChange={filterByTags} />}
+            {series && <SeriesSortMenu sort={sort} />}
             <div className="rounded-lg border bg-card p-1">
               <LayoutToggle label={series ? "Affichage des séries" : "Affichage des chapitres"} value={layout} onChange={onLayoutChange} />
             </div>

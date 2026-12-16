@@ -1,5 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { BookOpen, Layers3, Trophy } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { ComicCollectionPage } from "@/components/comics/comic-layout";
 import { CreatorRanking } from "@/components/comics/creators/creator-ranking";
@@ -49,37 +48,12 @@ export const Route = createFileRoute("/decouvrir")({
   component: DiscoverPage,
 });
 
-const tabs = [
-  { label: "Derniers chapitres", icon: BookOpen, vue: undefined },
-  { label: "Séries", icon: Layers3, vue: "series" },
-  { label: "Créateurs", icon: Trophy, vue: "createurs" },
-] as const;
-
 function DiscoverPage() {
   const { vue, periode, tri, tags, format } = Route.useLoaderDeps();
   const [layout, setLayout] = useState<CollectionLayout>("grid");
   return (
-    <ComicCollectionPage className="pb-14 sm:pb-20">
+    <ComicCollectionPage className="pt-4 pb-14 sm:pt-7 sm:pb-20">
       <h1 className="sr-only">Découvrir</h1>
-      <nav
-        aria-label="Explorer le catalogue"
-        className="flex items-center justify-between gap-2 pt-2 pb-4 sm:justify-center sm:gap-9 sm:pt-3 sm:pb-5"
-      >
-        {tabs.map(({ label, icon: Icon, vue: tabView }) => (
-          <Link
-            key={label}
-            to="/decouvrir"
-            search={tabView === "createurs" ? { vue: tabView, periode }
-              : tabView === "series" ? { vue: tabView, format, tri, tags: tags.join(",") || undefined } : { format }}
-            activeOptions={{ exact: true, includeSearch: true }}
-            className="flex min-h-11 items-center gap-1.5 border-b-[3px] border-transparent px-0.5 text-[13px] font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-brand aria-[current=page]:text-primary motion-safe:transition-colors sm:min-h-12 sm:gap-2 sm:px-1 sm:text-[15px]"
-          >
-            <Icon className="hidden size-4 shrink-0 min-[360px]:block sm:size-[18px]" aria-hidden="true" />
-            <span className={!tabView ? "max-[450px]:hidden" : undefined}>{label}</span>
-            {!tabView && <span className="min-[450px]:hidden">Chapitres</span>}
-          </Link>
-        ))}
-      </nav>
       {vue === "createurs"
         ? <CreatorRanking period={periode === "global" ? "all" : "week"} />
         : <DiscoverCatalog format={format} series={vue === "series"} sort={tri} tags={tags} layout={layout} onLayoutChange={setLayout} />}

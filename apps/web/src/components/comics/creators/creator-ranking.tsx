@@ -9,6 +9,7 @@ import { creatorRanking } from "@/lib/comic/route-lists";
 import { formatComicViews } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ComicEmpty, ComicLoading, ComicLoadMore, comicButton } from "../comic-layout";
+import { DiscoverTabs } from "../discover/discover-tabs";
 import { CreatorArt } from "./creator-art";
 
 type RankedCreator = FunctionReturnType<typeof api.comicCreators.ranking>["page"][number];
@@ -21,12 +22,10 @@ export function CreatorRanking({ period }: { period: "week" | "all" }) {
   const { results, status, loadMore } = useRouteList(creatorRanking, { period });
   const week = period === "week";
   return (
-    <section aria-labelledby="creator-ranking" className="space-y-5 lg:space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 id="creator-ranking" className="comic-type section-title text-[clamp(1.5rem,3.8vw,2.65rem)]">
-          Classement des créateurs
-        </h2>
-        <nav aria-label="Période du classement" className="flex gap-1 rounded-lg border bg-card p-1 max-sm:w-full">
+    <section aria-label="Classement des créateurs" className="space-y-5 lg:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <DiscoverTabs />
+        <nav aria-label="Période du classement" className="ml-auto flex gap-1 rounded-lg border bg-card p-1 max-sm:w-full">
           {periods.map(({ label, value }) => (
             <Link
               key={label} to="/decouvrir" search={{ vue: "createurs", periode: value }} resetScroll={false}
