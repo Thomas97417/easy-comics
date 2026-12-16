@@ -120,11 +120,9 @@ function DiscoverFeatureDetails({ item }: { item: FeaturedItem }) {
         <span className={cn(item.creator && "before:mr-2 before:content-['·']")}>{formatOrPages}</span>
         {item.genre && <span className="truncate before:mr-2 before:content-['·']">{item.genre}</span>}
       </p>
-      {item.description?.trim() && (
-        <p className="mt-3 line-clamp-3 max-w-lg text-sm leading-6 wrap-anywhere text-muted-foreground sm:text-base">
-          {item.description}
-        </p>
-      )}
+      <p className="mt-3 line-clamp-3 h-[3lh] w-full max-w-lg shrink-0 text-sm leading-6 wrap-anywhere text-muted-foreground sm:text-base">
+        {item.description?.trim()}
+      </p>
       {isSeries ? (
         <Link to="/series/$seriesId" params={{ seriesId: item._id }} className={cn(featureAction, "mt-5")}>
           Explorer la série <ArrowRight className="size-4" aria-hidden="true" />
