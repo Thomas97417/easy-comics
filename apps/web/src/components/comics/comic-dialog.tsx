@@ -9,13 +9,15 @@ type Props = {
   className?: string;
   busy?: boolean;
   initialFocus?: ComponentProps<typeof DialogContent>["initialFocus"];
+  portalContainer?: ComponentProps<typeof DialogContent>["portalContainer"];
 };
 
-export function ComicDialogContent({ title, description, children, className, busy, initialFocus }: Props) {
+export function ComicDialogContent({ title, description, children, className, busy, initialFocus, portalContainer }: Props) {
   return (
     <DialogContent
       showCloseButton={!busy}
       initialFocus={initialFocus}
+      portalContainer={portalContainer}
       className={cn(
         "max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] gap-0 overflow-y-auto overscroll-contain rounded-lg border p-0 shadow-xl ring-0 sm:max-w-md",
         "[&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:size-9",

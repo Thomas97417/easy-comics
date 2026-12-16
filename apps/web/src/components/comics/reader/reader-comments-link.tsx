@@ -1,4 +1,4 @@
-import { ChevronUp, MessageCircle } from "lucide-react";
+import { ArrowUp, ChevronUp, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { compactNumber, fullNumber } from "@/lib/format-count";
 import { cn } from "@/lib/utils";
@@ -24,11 +24,33 @@ export function ReaderCommentsLink({ count, webtoon, details }: { count: number;
       }
     }, { rootMargin: "-56px 0px -64px" });
     observer.observe(comments);
-    if (!scrolling) observer.observe(reader);
+    if (!scrolling && !webtoon) observer.observe(reader);
     return () => observer.disconnect();
-  }, [returnTo, scrolling]);
+  }, [returnTo, scrolling, webtoon]);
 
   const comments = `Commentaires (${fullNumber.format(count)})`;
+  // Le bloc de fin et les commentaires peuvent être visibles en même temps.
+  // Garder le compteur en place et proposer le retour séparément.
+  if (webtoon) return (
+    <>
+      <a href="#commentaires" aria-label={comments} title={comments}
+        className="inline-flex h-10 items-center gap-2 rounded-md border px-4 hover:bg-muted max-[460px]:px-2.5 dark:border-input">
+        <MessageCircle aria-hidden="true" className="size-4" />
+        <span className="comic-type text-lg max-[460px]:text-base max-[420px]:sr-only">Commentaires</span>
+        <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-foreground/10 px-1.5 text-xs font-bold tabular-nums">
+          {compactNumber.format(count)}
+        </span>
+      </a>
+      {inComments && (
+        <a href={`#${returnTo}`} aria-label="Retour à la lecture" title="Retour à la lecture"
+          className="fixed right-4 bottom-4 z-10 inline-flex h-11 items-center gap-2 rounded-md border bg-background px-3 text-[13px] font-semibold text-primary shadow-sm hover:bg-muted">
+          <ArrowUp aria-hidden="true" className="size-4" />
+          <span className="hidden sm:inline">Retour à la lecture</span>
+        </a>
+      )}
+    </>
+  );
+
   const label = inComments ? "Retour à la lecture" : comments;
   const floating = !scrolling && inComments && !readerVisible;
   return (
@@ -39,8 +61,7 @@ export function ReaderCommentsLink({ count, webtoon, details }: { count: number;
       className={cn(
         "inline-flex h-10 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium hover:bg-muted hover:text-foreground",
         inComments && "text-primary",
-        floating && "fixed right-4 z-10 border bg-background px-3 shadow-sm",
-        floating && (webtoon ? "bottom-4" : "top-3"),
+        floating && "fixed top-3 right-4 z-10 border bg-background px-3 shadow-sm",
       )}
     >
       <MessageCircle aria-hidden="true" className="size-[17px]" /> {compactNumber.format(count)}

@@ -110,7 +110,9 @@ function ReaderChapter({
           onTouchStart={vertical ? undefined : input.onTouchStart}
           onTouchEnd={vertical ? undefined : input.onTouchEnd}
           onClick={vertical ? (event) => {
-            if (event.target instanceof Element && !event.target.closest(".reader-details")) setHeaderHidden(false);
+            if (event.target === event.currentTarget || (event.target instanceof Element && event.target.closest(".reader-sheets"))) {
+              setHeaderHidden(false);
+            }
           } : undefined}
           onScroll={(event) => {
             onScroll();

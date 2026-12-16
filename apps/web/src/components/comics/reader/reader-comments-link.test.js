@@ -35,9 +35,10 @@ test("un lien direct vers les commentaires du webtoon permet de revenir à la fi
   const comments = reader.view.querySelector("#commentaires");
   expect(destination).toBe(comments);
   visible(comments, true);
-  visible(reader.view.querySelector("#fin-du-chapitre"), false);
+  expect(reader.getByRole("link", { name: "Commentaires (0)" }).hash).toBe("#commentaires");
   expect(reader.getByRole("link", { name: "Retour à la lecture" }).hash).toBe("#fin-du-chapitre");
   visible(comments, false);
+  expect(reader.queryByRole("link", { name: "Retour à la lecture" })).toBeNull();
   expect(reader.getByRole("link", { name: "Commentaires (0)" }).hash).toBe("#commentaires");
 });
 

@@ -26,6 +26,7 @@ export function setupReaderTests() {
       getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
       requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
       cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+      MutationObserver: dom.window.MutationObserver,
       ResizeObserver: class { observe() {} disconnect() {} },
     };
     previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
