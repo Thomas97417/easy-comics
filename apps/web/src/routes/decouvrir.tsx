@@ -90,7 +90,7 @@ function DiscoverPage() {
       </header>
       {vue === "createurs"
         ? <CreatorRanking period={periode === "global" ? "all" : "week"} />
-        : <DiscoverCatalog key={format ?? "all"} format={format} series={vue === "series"} sort={tri} tags={tags} layout={layout} onLayoutChange={setLayout} />}
+        : <DiscoverCatalog format={format} series={vue === "series"} sort={tri} tags={tags} layout={layout} onLayoutChange={setLayout} />}
     </ComicCollectionPage>
   );
 }

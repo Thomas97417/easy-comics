@@ -1,4 +1,3 @@
-import { ReadingFormatFilter } from "../format-filter";
 import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { useNavigate } from "@tanstack/react-router";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,9 +10,10 @@ import { ComicLoadMore } from "../comic-layout";
 import { comicList } from "../comic-list-row";
 import { LayoutToggle, type CollectionLayout } from "../layout-toggle";
 import { publicationPortraitFrame, seriesPortraitFrame } from "../publication-portrait";
-import { DiscoverFeatureLoading } from "./discover-feature";
+import { DiscoverFeatureEmpty, DiscoverFeatureLoading } from "./discover-feature";
 import { DiscoverFeatureCarousel } from "./discover-feature-carousel";
 import { DiscoverSeriesCard } from "./discover-series-card";
+import { ReadingFormatMenu } from "./reading-format-menu";
 import { SeriesSortMenu } from "./series-sort-menu";
 import { ActiveSeriesTags, SeriesTagFilter } from "./series-tag-filter";
 import { useSeriesCatalog } from "./use-series-catalog";
@@ -43,55 +43,52 @@ export function DiscoverCatalog({ format, series, sort = "recentes", tags, layou
   const loading = status === "LoadingFirstPage";
   const loadingFeatured = series ? catalog.loadingFeatured : loading;
   const featured = series ? catalog.featured : chapters.results.slice(0, 3);
+  const hasFeature = loadingFeatured || featured.length > 0;
   const grid = layout === "grid";
   const listing = grid ? (series ? seriesGrid : chapterGrid) : comicList;
 
   return (
     <>
-      <div className="mb-5">
-        <ReadingFormatFilter format={format} onChange={(value) => void navigate({
-          search: (previous) => ({ ...previous, format: value }), resetScroll: false,
-        })} />
-      </div>
-      {format && !loadingFeatured && !featured.length ? (
-        <p role="status" className="rounded-xl border bg-muted/40 py-10 text-center text-sm text-muted-foreground">
-          {format === "webtoon" ? "La communauté n’a pas encore publié de webtoon." : "Aucune œuvre en planches pour le moment."}
-        </p>
-      ) : loadingFeatured ? <DiscoverFeatureLoading series={series} /> : (
-        <DiscoverFeatureCarousel key={series ? "series" : "chapters"} items={featured} series={series} />
+      {loadingFeatured ? <DiscoverFeatureLoading series={series} /> : hasFeature && (
+        <DiscoverFeatureCarousel key={`${series}-${format}`} items={featured} series={series} />
       )}
-      {(filtered || results.length > 0 || status !== "Exhausted") && (
-        <section aria-labelledby="discover-list-title" aria-busy={loading} className="mt-8 sm:mt-11">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-5">
-            <h2 id="discover-list-title" className="comic-type section-title text-[clamp(1.5rem,3.8vw,2.65rem)]">
-              {series ? "Séries à suivre" : "Derniers chapitres"}
-            </h2>
-            {!loadingFeatured && (
-              <div className={cn("ml-auto flex items-center gap-2", series && "max-sm:w-full")}>
-                {series && <SeriesTagFilter tags={tags} onChange={filterByTags} />}
-                {series && <SeriesSortMenu sort={sort} />}
-                <div className="rounded-lg border bg-card p-1">
-                  <LayoutToggle label={series ? "Affichage des séries" : "Affichage des chapitres"} value={layout} onChange={onLayoutChange} />
-                </div>
-              </div>
-            )}
+      <section aria-labelledby="discover-list-title" aria-busy={loading} className={cn(hasFeature && "mt-8 sm:mt-11")}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-5">
+          <h2 id="discover-list-title" className="comic-type section-title text-[clamp(1.5rem,3.8vw,2.65rem)]">
+            {series ? "Séries à suivre" : "Derniers chapitres"}
+          </h2>
+          <div className={cn("ml-auto flex items-center gap-2", series ? "max-sm:contents" : "max-[33rem]:w-full")}>
+            <div className={cn("flex items-center gap-2", series ? "max-sm:order-last max-sm:w-full" : "flex-1")}>
+              <ReadingFormatMenu format={format} series={series} />
+              {series && <SeriesTagFilter tags={tags} onChange={filterByTags} />}
+              {series && <SeriesSortMenu sort={sort} />}
+            </div>
+            <div className="rounded-lg border bg-card p-1">
+              <LayoutToggle label={series ? "Affichage des séries" : "Affichage des chapitres"} value={layout} onChange={onLayoutChange} />
+            </div>
           </div>
-          {filtered && <ActiveSeriesTags tags={tags} onChange={filterByTags} />}
-          {filtered && status === "Exhausted" && !results.length && (
-            <p role="status" className="rounded-lg border bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground">
-              Aucune série ne correspond à votre sélection. Essayez de retirer un tag.
-            </p>
-          )}
-          <div className={listing}>
-            {loading ? <CatalogLoading grid={grid} series={series} /> : results.map((item) => (
-              "chapterCount" in item
-                ? <DiscoverSeriesCard key={item._id} series={item} layout={layout} />
-                : <RecentChapterCard key={item.series?._id ?? item._id} chapter={item} layout={layout} variant="discover" />
-            ))}
-          </div>
-          <ComicLoadMore status={status} onMore={loadMore} />
-        </section>
-      )}
+        </div>
+        {filtered && <ActiveSeriesTags tags={tags} onChange={filterByTags} />}
+        {!hasFeature && !format && <DiscoverFeatureEmpty series={series} />}
+        {!hasFeature && format && (
+          <p role="status" className="rounded-xl border bg-muted/40 py-10 text-center text-sm text-muted-foreground">
+            {format === "webtoon" ? "La communauté n’a pas encore publié de webtoon." : "Aucune œuvre en planches pour le moment."}
+          </p>
+        )}
+        {hasFeature && filtered && status === "Exhausted" && !results.length && (
+          <p role="status" className="rounded-lg border bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground">
+            Aucune série ne correspond à votre sélection. Essayez de retirer un tag.
+          </p>
+        )}
+        <div className={listing}>
+          {loading ? <CatalogLoading grid={grid} series={series} /> : results.map((item) => (
+            "chapterCount" in item
+              ? <DiscoverSeriesCard key={item._id} series={item} layout={layout} />
+              : <RecentChapterCard key={item.series?._id ?? item._id} chapter={item} layout={layout} variant="discover" />
+          ))}
+        </div>
+        <ComicLoadMore status={status} onMore={loadMore} />
+      </section>
     </>
   );
 }

@@ -12,10 +12,11 @@ export function SeriesSortMenu({ sort }: { sort: SeriesSort }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Trier les séries, ${seriesSortLabels[sort]}`}
-        render={<Button type="button" variant="outline" className="h-[2.875rem] min-w-0 gap-2 rounded-lg px-3 text-sm font-semibold max-sm:flex-1" />}
+        render={<Button type="button" variant="outline" className="h-[2.875rem] min-w-0 gap-2 rounded-lg px-3 text-sm font-semibold max-sm:grow max-[33rem]:gap-1 max-[33rem]:px-2 max-[33rem]:text-[13px]" />}
       >
-        <ArrowDownWideNarrow aria-hidden="true" className="max-[480px]:hidden" />
-        <span className="truncate">{seriesSortLabels[sort]}</span>
+        <ArrowDownWideNarrow aria-hidden="true" className="max-[33rem]:hidden" />
+        <span className="truncate max-[360px]:hidden">{seriesSortLabels[sort]}</span>
+        <span className="min-[360px]:hidden">Trier</span>
         <ChevronDown aria-hidden="true" className="ml-auto text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48 rounded-lg border p-1">

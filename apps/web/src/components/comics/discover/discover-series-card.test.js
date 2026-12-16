@@ -7,6 +7,7 @@ import { JSDOM } from "jsdom";
 import { createElement } from "react";
 import { parseSeriesTags } from "@/lib/comic/series-sort";
 import { RecentChapterCard, SeriesCard } from "../comic-cards";
+import { DiscoverCatalog } from "./discover-catalog";
 import { DiscoverSeriesCard } from "./discover-series-card";
 import { useSeriesCatalog } from "./use-series-catalog";
 
@@ -25,8 +26,8 @@ function catalogRouter() {
 
 function withDom(run) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost:3001/decouvrir?vue=series" });
-  const previous = { window: globalThis.window, document: globalThis.document };
-  Object.assign(globalThis, { window: dom.window, document: dom.window.document });
+  const previous = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement };
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement });
   try {
     run();
   } finally {
@@ -130,6 +131,47 @@ test("la liste distingue les liens du chapitre, de sa série et de son créateur
     expect(ui.queryByRole("link", { name: /Voir la série/ })).toBeNull();
     rerender(card(null, "grid"));
     expect(ui.getByTitle("7 vues")).toBeTruthy();
+  });
+});
+
+test("le menu de format reste accessible avec les autres contrôles même sans résultat", () => {
+  withDom(() => {
+    const router = catalogRouter();
+    const empty = { page: [], continueCursor: "", isDone: true };
+    const client = {
+      watchQuery: () => ({ localQueryResult: () => empty, onUpdate: () => () => {} }),
+    };
+    const catalog = (series) => createElement(RouterContextProvider, { router },
+      createElement(ConvexProvider, { client }, createElement(DiscoverCatalog, {
+        series, format: "webtoon", tags: [], layout: "grid", onLayoutChange: () => {},
+      })));
+    const { container, rerender } = render(catalog(true));
+    for (const series of [true, false]) {
+      rerender(catalog(series));
+      const region = within(container).getByRole("region", { name: series ? "Séries à suivre" : "Derniers chapitres" });
+      const ui = within(region);
+      expect(ui.getByRole("button", { name: "Format de lecture, Webtoons" })).toBeTruthy();
+      expect(ui.getByRole("button", { name: "Afficher en liste" })).toBeTruthy();
+      expect(Boolean(ui.queryByRole("button", { name: /Trier les séries/ }))).toBe(series);
+      expect(ui.getByRole("status").textContent).toContain("pas encore publié de webtoon");
+    }
+  });
+});
+
+test("changer de format retire les séries à la une du format précédent pendant le chargement", () => {
+  withDom(() => {
+    const first = { page: [series], continueCursor: "", isDone: true };
+    const client = {
+      watchQuery: (_, args) => ({ localQueryResult: () => args.webtoon ? undefined : first, onUpdate: () => () => {} }),
+    };
+    const { result, rerender } = renderHook((format) => useSeriesCatalog(true, "recentes", [], format), {
+      initialProps: "planches",
+      wrapper: ({ children }) => createElement(ConvexProvider, { client }, children),
+    });
+    expect(result.current.featured).toEqual([series]);
+    rerender("webtoon");
+    expect(result.current.featured).toEqual([]);
+    expect(result.current.loadingFeatured).toBe(true);
   });
 });
 
