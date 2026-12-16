@@ -8,6 +8,7 @@ import { createElement } from "react";
 import { parseSeriesTags } from "@/lib/comic/series-sort";
 import { RecentChapterCard, SeriesCard } from "../comic-cards";
 import { DiscoverCatalog } from "./discover-catalog";
+import { DiscoverFeature } from "./discover-feature";
 import { DiscoverSeriesCard } from "./discover-series-card";
 import { useSeriesCatalog } from "./use-series-catalog";
 
@@ -36,6 +37,20 @@ function withDom(run) {
     Object.assign(globalThis, previous);
   }
 }
+
+test("le carrousel affiche les vues et les mentions J’aime de la série entre le titre et l’auteur", () => {
+  withDom(() => {
+    const item = { ...series, creator };
+    const { container } = render(createElement(RouterContextProvider, { router: catalogRouter() },
+      createElement(DiscoverFeature, { items: [item], activeItem: item })));
+    const ui = within(container);
+    const stats = ui.getByRole("heading", { name: item.title }).nextElementSibling;
+    expect(within(stats).getByTitle("0 vue")).toBeTruthy();
+    expect(within(stats).getByTitle("1 mention J’aime")).toBeTruthy();
+    expect(within(stats.nextElementSibling).getByRole("link", { name: creator.name })).toBeTruthy();
+    expect(ui.getByText("2 chapitres")).toBeTruthy();
+  });
+});
 
 test("les cartes présentent les compteurs sans genre en grille et en liste", () => {
   withDom(() => {

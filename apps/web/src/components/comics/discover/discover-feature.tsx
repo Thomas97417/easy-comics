@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { ChapterNumberLink, ChapterSeriesLink } from "../chapter-links";
 import type { ComicCardData } from "../comic-cards";
 import { ComicEmpty } from "../comic-layout";
+import { PublicationStats } from "../comic-stats";
 import { DiscoverFeatureCover, DiscoverFeatureCoverLoading } from "./discover-feature-cover";
 
 export const featureFrame = "overflow-hidden rounded-xl border bg-card";
@@ -89,7 +90,9 @@ function DiscoverFeatureDetails({ item }: { item: ComicCardData }) {
       {isSeries ? title : (
         <ChapterSeriesLink chapter={item} className="max-w-full rounded-sm hover:text-primary">{title}</ChapterSeriesLink>
       )}
-      {!isSeries && (
+      {isSeries ? (
+        <PublicationStats publication={item} className="mt-2 gap-x-4 text-sm font-semibold [&_svg]:text-primary" />
+      ) : (
         <p className="mt-2 flex max-w-full items-baseline gap-1.5 text-sm font-semibold text-muted-foreground">
           <ChapterNumberLink chapter={item} className="shrink-0 text-primary" />
           {chapterSeries && chapterSeries.title !== item.title && <span className="truncate">· {chapterSeries.title}</span>}
@@ -134,7 +137,7 @@ export function DiscoverFeatureLoading({ series }: { series: boolean }) {
       <DiscoverFeatureCoverLoading />
       <div aria-hidden="true" className={featureCopy}>
         <Skeleton className={cn(placeholder, "h-9 w-full max-w-[26rem] md:h-14")} />
-        {!series && <Skeleton className={cn(placeholder, "mt-2 h-5 w-24")} />}
+        <Skeleton className={cn(placeholder, "mt-2 h-5 w-24")} />
         <Skeleton className={cn(placeholder, "mt-3 h-5 w-3/4 max-w-64")} />
         <Skeleton className={cn(placeholder, "mt-5 h-11 w-36 rounded-md")} />
       </div>
