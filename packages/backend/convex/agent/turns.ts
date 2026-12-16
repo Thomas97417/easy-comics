@@ -141,7 +141,9 @@ export const send = mutation({
       annotations,
       revisionOf,
       context: JSON.stringify(data),
-      narrative: narrative && await snapshotNarrative(ctx, scope, data, narrative),
+      narrative: narrative && thread.settings.includeMemory !== false
+        ? await snapshotNarrative(ctx, scope, data, narrative)
+        : undefined,
       attachments,
       referencePages: referencePages?.map(({ file, name }) => ({
         file,

@@ -1,12 +1,14 @@
 import { expect, test } from "bun:test";
 import { RouterContextProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { act, cleanup, render, renderHook, within } from "@testing-library/react/pure";
+import { act, cleanup, fireEvent, render, renderHook, within } from "@testing-library/react/pure";
 import { ConvexProvider } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
 import { parseSeriesTags } from "@/lib/comic/series-sort";
 import { RecentChapterCard, SeriesCard } from "../comic-cards";
+import { DiscoverCatalog } from "./discover-catalog";
+import { DiscoverFeature } from "./discover-feature";
 import { DiscoverSeriesCard } from "./discover-series-card";
 import { useSeriesCatalog } from "./use-series-catalog";
 
@@ -14,19 +16,19 @@ const series = { _id: "mars", title: "Mars", cover: null, genre: "Science-fictio
 const creator = { _id: "alice", name: "Alice" };
 const publishedAt = Date.UTC(2026, 1, 3);
 
-function catalogRouter() {
+function catalogRouter(search = "?vue=series") {
   const root = createRootRoute();
   const paths = ["/decouvrir", "/series/$seriesId", "/publications/$publicationId", "/createurs/$creatorId"];
   return createRouter({
     routeTree: root.addChildren(paths.map((path) => createRoute({ path, getParentRoute: () => root }))),
-    history: createMemoryHistory({ initialEntries: ["/decouvrir?vue=series"] }),
+    history: createMemoryHistory({ initialEntries: [`/decouvrir${search}`] }),
   });
 }
 
 function withDom(run) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost:3001/decouvrir?vue=series" });
-  const previous = { window: globalThis.window, document: globalThis.document };
-  Object.assign(globalThis, { window: dom.window, document: dom.window.document });
+  const previous = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement };
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement });
   try {
     run();
   } finally {
@@ -35,6 +37,119 @@ function withDom(run) {
     Object.assign(globalThis, previous);
   }
 }
+
+test("le carrousel attend les dimensions avant d’afficher une couverture verticale avec son fond flouté", () => {
+  withDom(() => {
+    const item = { ...series, webtoon: true, cover: "portrait.webp" };
+    const { container } = render(createElement(RouterContextProvider, { router: catalogRouter() },
+      createElement(DiscoverFeature, { items: [item], activeItem: item })));
+    const image = within(container).getByAltText("Couverture de « Mars »");
+    expect(image.classList.contains("invisible")).toBe(true);
+
+    Object.defineProperties(image, { naturalWidth: { value: 600 }, naturalHeight: { value: 800 } });
+    fireEvent.load(image);
+    expect(image.classList.contains("invisible")).toBe(false);
+    expect(image.classList.contains("object-contain")).toBe(true);
+    const backdrop = container.querySelector("img[aria-hidden=true]");
+    expect(backdrop.src).toBe(image.src);
+    expect(backdrop.classList.contains("blur-xl")).toBe(true);
+  });
+});
+
+test("le texte et la couverture changent ensemble dès que l’image de l’autre onglet est prête", () => {
+  withDom(() => {
+    const router = catalogRouter();
+    const feature = (item) => createElement(RouterContextProvider, { router },
+      createElement(DiscoverFeature, { items: item ? [item] : [], activeItem: item, series: !!item?.chapterCount }));
+    const { container, rerender } = render(feature({ ...series, cover: "mars.webp" }));
+    function loadCover(title) {
+      const image = within(container).getByAltText(`Couverture de « ${title} »`);
+      Object.defineProperties(image, { naturalWidth: { value: 600 }, naturalHeight: { value: 800 } });
+      fireEvent.load(image);
+      return image;
+    }
+
+    const first = loadCover("Mars");
+    const firstTitle = within(container).getByRole("heading", { name: "Mars" });
+    rerender(feature());
+    expect(first.closest("[inert]")).toBeTruthy();
+    expect(firstTitle.closest("[inert]")).toBe(first.closest("[inert]"));
+    rerender(feature({ _id: "lune", title: "Lune", cover: "lune.webp", pageCount: 4, likeCount: 0, commentCount: 0 }));
+    expect(first.isConnected).toBe(true);
+    expect(first.closest(".invisible")).toBeNull();
+    expect(container.querySelector(".discover-feature-enter")).toBeNull();
+    expect(within(container).queryByRole("heading", { name: "Lune" })).toBeNull();
+    const next = loadCover("Lune");
+    const incoming = next.closest(".discover-feature-enter");
+    expect(firstTitle.closest(".discover-copy-leave")).toBeTruthy();
+    const title = within(incoming).getByRole("heading", { name: "Lune" });
+    expect(title.closest(".discover-copy-enter")).toBeTruthy();
+    expect(within(incoming).getByRole("link", { name: /Lire le chapitre/ })).toBeTruthy();
+    expect(container.querySelectorAll("img.blur-xl")).toHaveLength(2);
+    fireEvent.animationEnd(title.closest(".discover-copy-enter"));
+    expect(firstTitle.isConnected).toBe(true);
+    fireEvent.animationEnd(incoming);
+    expect(first.isConnected).toBe(false);
+    expect(firstTitle.isConnected).toBe(false);
+    expect(next.isConnected).toBe(true);
+  });
+});
+
+test("une couverture horizontale déjà en cache remplit le cadre dès le premier affichage", () => {
+  withDom(() => {
+    Object.defineProperties(window.HTMLImageElement.prototype, {
+      naturalWidth: { value: 1600 }, naturalHeight: { value: 900 },
+    });
+    const item = { ...series, cover: "paysage.webp" };
+    const { container } = render(createElement(RouterContextProvider, { router: catalogRouter() },
+      createElement(DiscoverFeature, { items: [item], activeItem: item })));
+    const image = within(container).getByAltText("Couverture de « Mars »");
+    expect(image.classList.contains("invisible")).toBe(false);
+    expect(image.classList.contains("object-cover")).toBe(true);
+    expect(container.querySelector("img[aria-hidden=true]")).toBeNull();
+  });
+});
+
+test("le carrousel regroupe les trois statistiques et affiche le format de la série à côté de l’auteur", () => {
+  withDom(() => {
+    const router = catalogRouter();
+    const feature = (item) => createElement(RouterContextProvider, { router },
+      createElement(DiscoverFeature, { items: [item], activeItem: item }));
+    const { container, rerender } = render(feature({ ...series, creator, webtoon: true }));
+    const ui = within(container);
+    const stats = ui.getByRole("heading", { name: series.title }).nextElementSibling;
+    expect(within(stats).getAllByTitle(/./).map((counter) => counter.title)).toEqual([
+      "2 chapitres", "0 vue", "1 mention J’aime",
+    ]);
+    const details = within(stats.nextElementSibling);
+    expect(details.getByRole("link", { name: creator.name })).toBeTruthy();
+    expect(details.getByText("Webtoon")).toBeTruthy();
+    expect(details.queryByText("2 chapitres")).toBeNull();
+    rerender(feature({ ...series, creator }));
+    expect(details.getByText("Planches")).toBeTruthy();
+  });
+});
+
+test("le carrousel conserve le numéro et la série du chapitre avec les vues, les mentions J’aime et les commentaires", () => {
+  withDom(() => {
+    const chapter = {
+      _id: "voyage", title: "Le voyage", creator, cover: null, pageCount: 4,
+      series: { _id: series._id, title: series.title, chapter: 2 },
+      viewCount: 1_234, likeCount: 2, commentCount: 0,
+    };
+    const { container } = render(createElement(RouterContextProvider, { router: catalogRouter("") },
+      createElement(DiscoverFeature, { items: [chapter], activeItem: chapter })));
+    const ui = within(container);
+    const chapterLink = ui.getByRole("link", { name: "Chapitre 2 · Mars" });
+    expect(chapterLink.getAttribute("href")).toBe("/publications/voyage");
+    expect(chapterLink.querySelector("svg.lucide-book-open")).toBeTruthy();
+    expect(ui.getByText("· Mars")).toBeTruthy();
+    expect(ui.getByTitle(/1\s234 vues/)).toBeTruthy();
+    expect(ui.getByTitle("2 mentions J’aime")).toBeTruthy();
+    expect(ui.getByTitle("0 commentaire")).toBeTruthy();
+    expect(ui.queryByTitle(/chapitre/)).toBeNull();
+  });
+});
 
 test("les cartes présentent les compteurs sans genre en grille et en liste", () => {
   withDom(() => {
@@ -130,6 +245,50 @@ test("la liste distingue les liens du chapitre, de sa série et de son créateur
     expect(ui.queryByRole("link", { name: /Voir la série/ })).toBeNull();
     rerender(card(null, "grid"));
     expect(ui.getByTitle("7 vues")).toBeTruthy();
+  });
+});
+
+test("les onglets et le menu de format restent accessibles même sans résultat", () => {
+  withDom(() => {
+    const router = catalogRouter("?vue=series&format=webtoon");
+    const empty = { page: [], continueCursor: "", isDone: true };
+    const client = {
+      watchQuery: () => ({ localQueryResult: () => empty, onUpdate: () => () => {} }),
+    };
+    const catalog = (series) => createElement(RouterContextProvider, { router },
+      createElement(ConvexProvider, { client }, createElement(DiscoverCatalog, {
+        series, format: "webtoon", tags: [], layout: "grid", onLayoutChange: () => {},
+      })));
+    const { container, rerender } = render(catalog(true));
+    for (const series of [true, false]) {
+      rerender(catalog(series));
+      const region = within(container).getByRole("region", { name: series ? "Séries à suivre" : "Derniers chapitres" });
+      const ui = within(region);
+      const tabs = within(ui.getByRole("navigation", { name: "Explorer le catalogue" }));
+      expect(tabs.getByRole("link", { name: /Derniers chapitres/ }).getAttribute("href")).toBe("/decouvrir?format=webtoon");
+      expect(tabs.getByRole("link", { name: "Créateurs" }).getAttribute("href")).toBe("/decouvrir?vue=createurs");
+      expect(ui.getByRole("button", { name: "Format de lecture, Webtoons" })).toBeTruthy();
+      expect(ui.getByRole("button", { name: "Afficher en liste" })).toBeTruthy();
+      expect(Boolean(ui.queryByRole("button", { name: /Trier les séries/ }))).toBe(series);
+      expect(ui.getByRole("status").textContent).toContain("pas encore publié de webtoon");
+    }
+  });
+});
+
+test("changer de format retire les séries à la une du format précédent pendant le chargement", () => {
+  withDom(() => {
+    const first = { page: [series], continueCursor: "", isDone: true };
+    const client = {
+      watchQuery: (_, args) => ({ localQueryResult: () => args.webtoon ? undefined : first, onUpdate: () => () => {} }),
+    };
+    const { result, rerender } = renderHook((format) => useSeriesCatalog(true, "recentes", [], format), {
+      initialProps: "planches",
+      wrapper: ({ children }) => createElement(ConvexProvider, { client }, children),
+    });
+    expect(result.current.featured).toEqual([series]);
+    rerender("webtoon");
+    expect(result.current.featured).toEqual([]);
+    expect(result.current.loadingFeatured).toBe(true);
   });
 });
 

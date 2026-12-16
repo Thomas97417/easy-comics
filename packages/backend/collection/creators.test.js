@@ -60,6 +60,22 @@ test("le menu retrouve uniquement le profil créateur du compte connecté", asyn
   expect(await t.withIdentity({ subject: "Camille" }).query(api.comicCreators.myCreatorId)).toBe(creatorId);
 });
 
+test("les deux classements reprennent la photo publique du profil et sa suppression", async () => {
+  const { t, rank, view } = setup();
+  const { creatorId, first } = await createAuthor(t, "Camille");
+  await view(first);
+  const avatar = await t.run(async (ctx) => {
+    const id = await ctx.storage.store(new Blob(["portrait"], { type: "image/webp" }));
+    await ctx.db.patch(creatorId, { searchAvatar: id });
+    return ctx.storage.getUrl(id);
+  });
+  expect(avatar).toBeTruthy();
+  expect((await rank("week")).page[0].avatar).toBe(avatar);
+  expect((await rank("all")).page[0].avatar).toBe(avatar);
+  await t.run((ctx) => ctx.db.patch(creatorId, { searchAvatar: null }));
+  expect((await rank("week")).page[0].avatar).toBeNull();
+});
+
 test("les vues uniques de chaque chapitre comptent 7 jours dans le classement hebdomadaire et restent au général", async () => {
   const { t, rank, view, profile } = setup();
   const a = await createAuthor(t, "Camille");

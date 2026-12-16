@@ -1,5 +1,5 @@
-import { Eye, Heart, MessageCircle, type LucideIcon } from "lucide-react";
-import { formatComicComments, formatComicLikes, formatComicViews } from "@/lib/comic/format";
+import { BookOpen, Eye, Heart, MessageCircle, type LucideIcon } from "lucide-react";
+import { comicChapters, formatComicComments, formatComicLikes, formatComicViews } from "@/lib/comic/format";
 import { compactNumber } from "@/lib/format-count";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +25,10 @@ export function ComicViews({ count }: { count: number | undefined }) {
 
 export function ComicLikes({ count }: { count: number }) {
   return <Counter icon={Heart} count={count} label={formatComicLikes(count)} />;
+}
+
+export function ComicChapters({ count }: { count: number }) {
+  return <Counter icon={BookOpen} count={count} label={comicChapters(count)} />;
 }
 
 export function ComicComments({ count }: { count: number }) {

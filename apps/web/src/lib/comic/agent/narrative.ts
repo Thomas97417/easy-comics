@@ -1,5 +1,5 @@
 import {
-  maxNarrativeExcerpt, maxNarrativePreviews, maxNarrativeText, mentionedPages,
+  maxNarrativeExcerpt, maxNarrativePreviews, maxNarrativeText, mentionedPages, pageMemory,
 } from "@my-better-t-app/backend/agent/narrative";
 import type { Doc } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { sha256 } from "../../sha256";
@@ -65,8 +65,7 @@ export function storyPages(comic: Comic, active: string) {
 
 export type Story = ReturnType<typeof storyPages>;
 
-export async function readNarrative(story: Story, memory: Memory) {
-  const saved = new Map(memory.map((entry) => [entry.pageId, entry]));
+export async function readStory(story: Story) {
   const older = Math.max(0, story.length - maxNarrativePreviews);
   const remaining = maxNarrativeText - maxNarrativePreviews * maxNarrativeExcerpt;
   const olderLimit = Math.min(maxNarrativeExcerpt, Math.floor(remaining / Math.max(1, older)));
@@ -74,14 +73,27 @@ export async function readNarrative(story: Story, memory: Memory) {
   const entries = [];
   for (const { page, layers, number } of story) {
     const hash = await fingerprint(page, layers);
-    const prior = saved.get(page.id);
-    const match = prior?.fingerprint === hash ? prior : undefined;
     entries.push({
-      page, number, fingerprint: hash, cached: match, illustrated: layers.some((l) => l.kind === "image"),
+      page, number, fingerprint: hash, illustrated: layers.some((l) => l.kind === "image"),
       excerpt: excerpt(page, layers, entries.length < older ? olderLimit : maxNarrativeExcerpt),
     });
   }
   return entries;
+}
+
+// Keep the stored version for conflict detection, even if the canvas has moved on.
+export function matchMemory(entries: Awaited<ReturnType<typeof readStory>>, memory: Memory) {
+  const saved = new Map(memory.map((entry) => [entry.pageId, entry]));
+  return entries.map((entry) => {
+    const prior = saved.get(entry.page.id);
+    return { ...entry, prior, cached: pageMemory(prior, entry.fingerprint) };
+  });
+}
+
+export type NarrativeEntry = ReturnType<typeof matchMemory>[number];
+
+export async function readNarrative(story: Story, memory: Memory) {
+  return matchMemory(await readStory(story), memory);
 }
 
 export async function prepareNarrative(
