@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import { fireEvent, waitFor } from "@testing-library/react/pure";
 import { newPage } from "@/lib/comic/model";
-import { draftStorageKey, readDraft } from "@/lib/comic/storage";
+import { draftStorageKey, readDraft, writeDraft } from "@/lib/comic/storage";
 import { mount, project, setupProjectTabs } from "./project-tabs-test-utils";
 
 setupProjectTabs();
@@ -12,13 +12,76 @@ const chapters = ["Le sommet des cendres", "Sous la coquille"].map((title, index
   seriesId: series._id, publicationId: "chapter-" + index,
 }));
 
-async function mockSeries() {
+async function mockSeries(drafts = []) {
   const cloud = await import("@/lib/comic/cloud");
   return spyOn(cloud, "loadComicDraft").mockImplementation(async ({ _id }) => ({
-    title: chapters.find((item) => item._id === _id).title,
+    title: [...chapters, ...drafts].find((item) => item._id === _id).title,
     pages: [newPage("Départ")],
   }));
 }
+
+test("le menu retrouve le brouillon local fermé avec ses calques après rechargement", async () => {
+  await mockSeries();
+  const [first] = chapters;
+  const collection = { series, chapters };
+  const view = await mount(first, "/atelier?projet=" + first._id, first.title, collection);
+  fireEvent.mouseDown(view.button(/Chapitre 1 ·/), { button: 0 });
+  fireEvent.click(await view.ui.findByRole("menuitem", { name: "Nouveau chapitre" }));
+  await view.selected("Sans titre");
+  const { brouillon } = view.router.state.location.search;
+  fireEvent.click(view.button("Ajouter un texte"));
+  await waitFor(() => expect(view.button("Fermer Sans titre").disabled).toBe(false));
+  fireEvent.click(view.button("Fermer Sans titre"));
+  await view.selected(first.title);
+  await waitFor(() => expect(view.ui.getAllByRole("tab")).toHaveLength(1));
+  view.ui.unmount();
+
+  const other = crypto.randomUUID();
+  await writeDraft(draftStorageKey(other), {
+    draftKey: other, comic: { title: "Série voisine", targetSeries: "autre", pages: [newPage("Page 1")] },
+  });
+  const back = await mount(first, "/atelier", first.title, collection);
+  fireEvent.mouseDown(await back.ui.findByRole("button", { name: /Chapitre 1 ·/ }), { button: 0 });
+  const row = await back.ui.findByRole("menuitem", { name: /Sans titre/ });
+  expect(back.ui.queryByText("Série voisine")).toBeNull();
+  fireEvent.click(row);
+  await back.selected("Sans titre");
+  expect(back.router.state.location.search.brouillon).toBe(brouillon);
+  expect(back.button(/Page 1.*1 calque/)).toBeTruthy();
+  fireEvent.mouseDown(back.button(/Chapitre 3 ·/), { button: 0 });
+  await back.ui.findByRole("menuitem", { name: /Sans titre/ });
+  await waitFor(() => expect(back.ui.queryByText("Chargement des brouillons…")).toBeNull());
+  expect(back.ui.getAllByRole("menuitem", { name: /Sans titre/ })).toHaveLength(1);
+});
+
+test("les brouillons du compte utilisent les titres locaux modifiés et réouvrent les bons projets", async () => {
+  const drafts = [project, { ...project, _id: "suite", draftKey: crypto.randomUUID(), title: "Épilogue" }]
+    .map((item) => ({ ...item, targetSeries: series._id }));
+  const download = await mockSeries(drafts);
+  await writeDraft(draftStorageKey(project.draftKey), {
+    draftKey: project.draftKey,
+    comic: { title: "Titre modifié", targetSeries: series._id, pages: [newPage("Page modifiée")] },
+    cloud: { projectId: project._id, ownerId: project.ownerId, revision: 1, clean: false },
+  });
+  const [first] = chapters;
+  const { ui, router, selected, button } = await mount(first, "/atelier?projet=" + first._id, first.title, { series, chapters, drafts });
+  fireEvent.mouseDown(button(/Chapitre 1 ·/), { button: 0 });
+  const row = await ui.findByRole("menuitem", { name: /Titre modifié/ });
+  expect(ui.queryByRole("menuitem", { name: /Le rivage/ })).toBeNull();
+  fireEvent.click(row);
+  await selected("Titre modifié");
+  expect(router.state.location.search.projet).toBe(project._id);
+  expect(download).toHaveBeenCalledTimes(1);
+  fireEvent.mouseDown(button(/Chapitre 3 ·/), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: /Épilogue/ }));
+  await selected("Épilogue");
+  expect(router.state.location.search.projet).toBe("suite");
+  expect(download).toHaveBeenCalledTimes(2);
+  fireEvent.mouseDown(button(/Chapitre 3 ·/), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: /Titre modifié/ }));
+  await selected("Titre modifié");
+  expect(ui.getAllByRole("tab")).toHaveLength(3);
+});
 
 test("l’en-tête sépare série et chapitre et réutilise l’onglet du chapitre déjà ouvert", async () => {
   const download = await mockSeries();

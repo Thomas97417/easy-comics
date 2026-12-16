@@ -1,9 +1,9 @@
 import { expect, spyOn, test } from "bun:test";
-import { api } from "../convex/_generated/api";
+import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
 import { createConvexTest } from "./convex";
 
-test("l’atelier ne propose que les projets éditables de la série, dans l’ordre des chapitres, même privés", async () => {
+function studio() {
   const t = createConvexTest({
     "./comicProjects.ts": () => import("../convex/comicProjects"),
     "./comicSeries.ts": () => import("../convex/comicSeries"),
@@ -12,6 +12,11 @@ test("l’atelier ne propose que les projets éditables de la série, dans l’o
     const identity = await ctx.auth.getUserIdentity();
     return identity && { _id: identity.subject };
   });
+  return { t, auth };
+}
+
+test("l’atelier ne propose que les projets éditables de la série, dans l’ordre des chapitres, même privés", async () => {
+  const { t, auth } = studio();
   try {
     const ownerId = "alice";
     const original = await t.run((ctx) => ctx.storage.store(new Blob(["planche"])));
@@ -45,6 +50,52 @@ test("l’atelier ne propose que les projets éditables de la série, dans l’o
     const page = await list(author, null, 1);
     expect(page.page).toEqual([{ projectId: first, title: "Le sommet des cendres", chapter: 1, isPrivate: true }]);
     expect((await list(author, page.continueCursor)).page).toEqual([{ projectId: second, title: "Sous la coquille", chapter: 2 }]);
+    expect((await list(t.withIdentity({ subject: "bob" }))).page).toEqual([]);
+    expect((await list(t)).page).toEqual([]);
+  } finally {
+    auth.mockRestore();
+  }
+});
+
+test("les brouillons de série sont privés, paginés par date et distincts des chapitres publiés ou programmés", async () => {
+  const { t, auth } = studio();
+  try {
+    const ownerId = "alice";
+    const original = await t.run((ctx) => ctx.storage.store(new Blob(["planche"])));
+    const { seriesId, first, last } = await t.run(async (ctx) => {
+      const creatorId = await ctx.db.insert("creators", { userId: ownerId, name: "Alice" });
+      const album = { ownerId, creatorId, title: "Dragon", description: "", chapterCount: 1, likeCount: 0 };
+      const seriesId = await ctx.db.insert("series", album);
+      const other = await ctx.db.insert("series", album);
+      const add = (title, updatedAt, overrides = {}) => ctx.db.insert("comicProjects", {
+        targetSeries: seriesId, title, draftKey: title, ownerId, pageCount: 1, original, revision: 1, updatedAt, ...overrides,
+      });
+      const first = await add("Premier", 1);
+      const last = await add("Dernier", 2);
+      await add("Autre série", 3, { targetSeries: other });
+      await add("Autre auteur", 4, { ownerId: "bob" });
+      const publicationId = await ctx.db.insert("publications", {
+        creatorId, seriesId, chapter: 1, title: "Privé", isPrivate: true,
+        description: "", pages: [original], likeCount: 0, commentCount: 0,
+      });
+      await add("Privé", 5, { publicationId, publicationIsPrivate: true });
+      const job = await ctx.scheduler.runAfter(3600000, internal.comics.publishing.release, { projectId: last });
+      await add("Programmé", 6, { scheduled: {
+        job, at: Date.now() + 3600000, seriesId, title: "Programmé", description: "", revision: 1,
+        pages: [original], cover: original, slices: [1080],
+      } });
+      await ctx.scheduler.cancel(job);
+      return { seriesId, first, last };
+    });
+    const list = (client, cursor = null) => client.query(api.comicSeries.studioDrafts, {
+      seriesId, paginationOpts: { cursor, numItems: 1 },
+    });
+    const author = t.withIdentity({ subject: ownerId });
+    const page = await list(author);
+    expect(page.page).toEqual([{ projectId: last, draftKey: "Dernier", title: "Dernier", updatedAt: 2, pageCount: 1 }]);
+    const next = await list(author, page.continueCursor);
+    expect(next.page.map((item) => item.projectId)).toEqual([first]);
+    expect(next.isDone).toBe(true);
     expect((await list(t.withIdentity({ subject: "bob" }))).page).toEqual([]);
     expect((await list(t)).page).toEqual([]);
   } finally {

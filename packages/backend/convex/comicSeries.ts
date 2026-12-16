@@ -233,6 +233,25 @@ export const chapters = query({
   },
 });
 
+export const studioDrafts = query({
+  args: { seriesId: v.id("series"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { seriesId, paginationOpts }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    const series = user && await chapterSeries(ctx, seriesId, user._id);
+    if (!series) return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db.query("comicProjects")
+      .withIndex("by_series_drafts", (q) => q.eq("ownerId", series.ownerId).eq("targetSeries", seriesId)
+        .eq("publicationId", undefined).eq("scheduled.at", undefined))
+      .order("desc").paginate(paginationOpts);
+    return {
+      ...result,
+      page: result.page.map(({ _id, draftKey, title, updatedAt, pageCount }) => ({
+        projectId: _id, draftKey, title, updatedAt, pageCount,
+      })),
+    };
+  },
+});
+
 // L’auteur peut rouvrir ses chapitres passés en privé. Ne renvoyer que les projets éditables.
 export const studioChapters = query({
   args: { seriesId: v.id("series"), paginationOpts: paginationOptsValidator },

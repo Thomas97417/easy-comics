@@ -80,6 +80,7 @@ export function StudioProjectMenu({ editor, projectId, openDialog }: Props) {
             <StudioChapterMenu
               series={series} projectId={projectId} chapter={project?.chapter}
               title={editor.comic.title} scheduled={!!project?.scheduledAt}
+              draftKey={editor.draftKey} pageCount={editor.comic.pages.length}
             />
           </>
         )}

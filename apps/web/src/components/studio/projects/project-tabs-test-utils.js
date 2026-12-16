@@ -39,8 +39,12 @@ function installDom() {
   };
 }
 
-function mockClient(project, { series, chapters = [] }) {
-  const projects = { page: chapters.length ? chapters : [project], isDone: true, continueCursor: "" };
+function mockClient(project, { series, chapters = [], drafts = [] }) {
+  const projects = { page: chapters.length ? [...chapters, ...drafts] : [project], isDone: true, continueCursor: "" };
+  const draftList = {
+    page: drafts.map(({ _id, title, draftKey, pageCount, updatedAt }) => ({ projectId: _id, title, draftKey, pageCount, updatedAt })),
+    isDone: true, continueCursor: "",
+  };
   const chapterList = {
     page: chapters.map(({ _id, title, chapter }) => ({ projectId: _id, title, chapter })),
     isDone: true, continueCursor: "",
@@ -57,6 +61,7 @@ function mockClient(project, { series, chapters = [] }) {
           case "comicProjects:getMine": return projects.page.find((item) => item?._id === args.projectId) ?? null;
           case "comicSeries:getMine": return args.seriesId === series?._id ? series : null;
           case "comicSeries:studioChapters": return chapterList;
+          case "comicSeries:studioDrafts": return draftList;
           case "agent/studio:conversations": return conversations;
         }
       },

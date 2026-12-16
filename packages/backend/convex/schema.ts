@@ -43,6 +43,7 @@ export default defineSchema({
   })
     .index("by_owner_and_schedule", ["ownerId", "scheduled.at"])
     .index("by_owner_and_publication", ["ownerId", "publicationId"])
+    .index("by_series_drafts", ["ownerId", "targetSeries", "publicationId", "scheduled.at", "updatedAt"])
     .index("by_owner_and_draft", ["ownerId", "draftKey"])
     .index("by_owner_and_counted", ["ownerId", "counted"])
     .index("by_owner_and_update", ["ownerId", "updatedAt"]),

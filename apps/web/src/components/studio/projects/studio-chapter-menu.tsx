@@ -10,16 +10,19 @@ import { studioChapters } from "@/lib/comic/route-lists";
 import { newChapterSearch } from "@/lib/comic/studio-session";
 import { StudioMenu } from "../studio-controls";
 import { ProjectTabContext } from "./project-tab";
+import { StudioChapterDrafts } from "./studio-chapter-drafts";
 
 type Props = {
   series: OwnedSeries;
   projectId?: string;
   chapter?: number;
+  draftKey: string;
+  pageCount: number;
   title: string;
   scheduled: boolean;
 };
 
-export function StudioChapterMenu({ series, projectId, chapter, title, scheduled }: Props) {
+export function StudioChapterMenu({ series, projectId, chapter, title, scheduled, draftKey, pageCount }: Props) {
   const tab = useContext(ProjectTabContext);
   const [open, setOpen] = useState(false);
   const { results, status, loadMore } = useRouteList(studioChapters, open ? { seriesId: series._id } : "skip");
@@ -70,7 +73,7 @@ export function StudioChapterMenu({ series, projectId, chapter, title, scheduled
                 </DropdownMenuItem>
               );
             })}
-            {chapter === undefined && (
+            {scheduled && (
               <DropdownMenuItem aria-current="true" className="bg-muted font-semibold">
                 <span className="shrink-0 text-muted-foreground">Ch. {number}</span>
                 <span className="min-w-0 flex-1 wrap-anywhere">{title}</span>
@@ -83,6 +86,10 @@ export function StudioChapterMenu({ series, projectId, chapter, title, scheduled
                 {status === "LoadingMore" ? "Chargement…" : "Afficher plus de chapitres"}
               </DropdownMenuItem>
             )}
+            <StudioChapterDrafts
+              key={series._id} series={series}
+              current={chapter === undefined && !scheduled ? { draftKey, projectId, title, pageCount } : undefined}
+            />
           </DropdownMenuGroup>
           <DropdownMenuSeparator className="my-1 shrink-0" />
           <DropdownMenuItem

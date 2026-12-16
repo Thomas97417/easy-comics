@@ -16,6 +16,8 @@ export type LocalComicDraft = {
 
 export type DraftSummary = {
   draftId?: string;
+  draftKey?: string;
+  projectId?: string;
   title: string;
   webtoon?: boolean;
   pageCount: number;
@@ -24,6 +26,7 @@ export type DraftSummary = {
 
 const storeName = "drafts";
 const draftIndex = "by_draft_key";
+const seriesIndex = "by_target_series";
 const draftPrefix = "draft:";
 export const currentDraftKey = "current";
 let connection: Promise<IDBDatabase> | undefined;
@@ -35,12 +38,13 @@ export function draftStorageKey(draftKey: string) {
 function database() {
   connection ??= new Promise<IDBDatabase>((resolve, reject) => {
     // Garder le nom d’origine pour retrouver les brouillons créés avant le passage à Trame.
-    const request = indexedDB.open("easy-comics", 2);
+    const request = indexedDB.open("easy-comics", 3);
     request.onupgradeneeded = (event) => {
       const store = event.oldVersion === 0
         ? request.result.createObjectStore(storeName)
         : request.transaction!.objectStore(storeName);
-      store.createIndex(draftIndex, "draftKey");
+      if (event.oldVersion < 2) store.createIndex(draftIndex, "draftKey");
+      store.createIndex(seriesIndex, "comic.targetSeries");
     };
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
@@ -83,13 +87,15 @@ export async function readDraft(key: string) {
   return "comic" in stored ? stored : { comic: stored, draftKey: crypto.randomUUID() };
 }
 
-export async function listLocalDrafts() {
+export async function listLocalDrafts(series?: { seriesId: string; ownerId?: string }) {
   const db = await database();
   return new Promise<DraftSummary[]>((resolve, reject) => {
     const summaries: DraftSummary[] = [];
-    // Parcourir les brouillons un par un, sans charger les miniatures ni les copies du compte.
-    const range = IDBKeyRange.bound(currentDraftKey, draftStorageKey("\uffff"));
-    const request = db.transaction(storeName).objectStore(storeName).openCursor(range);
+    // L’index évite de relire les planches des autres séries à chaque ouverture du menu.
+    const store = db.transaction(storeName).objectStore(storeName);
+    const request = series
+      ? store.index(seriesIndex).openCursor(series.seriesId)
+      : store.openCursor(IDBKeyRange.bound(currentDraftKey, draftStorageKey("\uffff")));
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const cursor = request.result;
@@ -98,12 +104,19 @@ export async function listLocalDrafts() {
         return;
       }
       const entry: LocalComicDraft | Comic = cursor.value;
-      const key = String(cursor.key);
+      const key = String(cursor.primaryKey);
       const { comic, cloud, updatedAt } = "comic" in entry ? entry : { comic: entry, cloud: undefined, updatedAt: undefined };
-      if (!cloud && comic.pages.length && (key === currentDraftKey || key.startsWith(draftPrefix))) {
+      // Une copie modifiée peut préciser le titre d’un projet du compte, jamais son statut de publication.
+      const include = cloud
+        ? series && cloud.ownerId === series.ownerId && !cloud.clean
+        : key === currentDraftKey || key.startsWith(draftPrefix);
+      if (include && comic.pages.length) {
         // Les anciens brouillons remplacés sur place peuvent avoir changé de draftKey.
-        const draftId = key === currentDraftKey ? undefined : key.slice(draftPrefix.length);
-        summaries.push({ draftId, title: comic.title, webtoon: comic.webtoon, pageCount: comic.pages.length, updatedAt });
+        const draftId = key.startsWith(draftPrefix) ? key.slice(draftPrefix.length) : undefined;
+        summaries.push({
+          draftId, draftKey: "comic" in entry ? entry.draftKey : undefined, projectId: cloud?.projectId,
+          title: comic.title, webtoon: comic.webtoon, pageCount: comic.pages.length, updatedAt,
+        });
       }
       cursor.continue();
     };
