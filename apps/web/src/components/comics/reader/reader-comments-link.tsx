@@ -4,6 +4,19 @@ import { compactNumber, fullNumber } from "@/lib/format-count";
 import { cn } from "@/lib/utils";
 import type { ReaderDetails } from "./use-reader-position";
 
+export function ChapterCommentsButton({ count, label }: { count: number; label: string }) {
+  return (
+    <a href="#commentaires" aria-label={label} title={label}
+      className="inline-flex h-10 items-center gap-2 rounded-md border px-4 hover:bg-muted max-[460px]:px-2.5 dark:border-input">
+      <MessageCircle aria-hidden="true" className="size-4" />
+      <span className="comic-type text-lg max-[460px]:text-base max-[420px]:sr-only">Commentaires</span>
+      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-foreground/10 px-1.5 text-xs font-bold tabular-nums">
+        {compactNumber.format(count)}
+      </span>
+    </a>
+  );
+}
+
 export function ReaderCommentsLink({ count, webtoon, details }: { count: number; webtoon?: boolean; details?: ReaderDetails }) {
   const returnTo = webtoon ? "fin-du-chapitre" : "haut-de-page";
   const [inComments, setInComments] = useState(false);
@@ -33,14 +46,7 @@ export function ReaderCommentsLink({ count, webtoon, details }: { count: number;
   // Garder le compteur en place et proposer le retour séparément.
   if (webtoon) return (
     <>
-      <a href="#commentaires" aria-label={comments} title={comments}
-        className="inline-flex h-10 items-center gap-2 rounded-md border px-4 hover:bg-muted max-[460px]:px-2.5 dark:border-input">
-        <MessageCircle aria-hidden="true" className="size-4" />
-        <span className="comic-type text-lg max-[460px]:text-base max-[420px]:sr-only">Commentaires</span>
-        <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-foreground/10 px-1.5 text-xs font-bold tabular-nums">
-          {compactNumber.format(count)}
-        </span>
-      </a>
+      <ChapterCommentsButton count={count} label={comments} />
       {inComments && (
         <a href={`#${returnTo}`} aria-label="Retour à la lecture" title="Retour à la lecture"
           className="fixed right-4 bottom-4 z-10 inline-flex h-11 items-center gap-2 rounded-md border bg-background px-3 text-[13px] font-semibold text-primary shadow-sm hover:bg-muted">

@@ -63,11 +63,31 @@ test("l’en-tête ouvre la liste à la demande avec le chapitre actuel et les l
   await act(async () => ui.unmount());
 });
 
-test("le bouton des chapitres est réservé aux webtoons avec plusieurs chapitres publiés", () => {
+test("les séries de BD conservent leurs modes de lecture à côté de la liste des chapitres", () => {
   const single = renderReader(["1"], "serie", "ep1", undefined, { webtoon: true });
   expect(single.queryByRole("button", { name: "Tous les chapitres" })).toBeNull();
   single.unmount();
   const comic = renderReader(["1", "2"], "serie", "ep1", undefined, { nextChapter: chapters[1] });
-  expect(comic.queryByRole("button", { name: "Tous les chapitres" })).toBeNull();
+  expect(comic.getByRole("button", { name: "Tous les chapitres" })).toBeTruthy();
   expect(comic.getByRole("group", { name: "Mode de lecture" })).toBeTruthy();
 });
+
+for (const mode of ["Page entière", "Double page"]) {
+  test(`${mode} affiche les actions après la dernière planche et permet de relire la BD`, () => {
+    const comic = renderReader(["1", "2", "3", "4"], "serie", "ep1", undefined, { nextChapter: chapters[1] });
+    const end = () => comic.container.querySelector("#fin-du-chapitre");
+    comic.click(mode);
+    expect(end()).toBeNull();
+    expect(comic.getByRole("link", { name: "Détails du chapitre" }).hash).toBe("#publication");
+    comic.key("End");
+    expect(comic.getByRole("link", { name: "Fin du chapitre" }).hash).toBe("#fin-du-chapitre");
+    expect(comic.view.contains(end())).toBe(false);
+    expect(within(end()).getByRole("button", { name: "Lire le chapitre suivant" })).toBeTruthy();
+    comic.click("Zoom avant");
+    expect(comic.view.contains(end())).toBe(true);
+    comic.click("Relire le chapitre");
+    expect(comic.images()[0]).toBe("1");
+    expect(end()).toBeNull();
+    expect(document.activeElement).toBe(comic.view);
+  });
+}

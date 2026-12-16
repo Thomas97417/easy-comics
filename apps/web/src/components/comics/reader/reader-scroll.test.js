@@ -73,6 +73,22 @@ test("en défilement, les planches, les commentaires et le pied de page partagen
   expect(view.contains(reader.getByText("Pied de page"))).toBe(false);
 });
 
+test("en défilement, la barre de la BD s’efface et la fin du chapitre précède les commentaires", () => {
+  const reader = scrollingReader();
+  const { view } = reader;
+  const section = reader.getByRole("region", { name: "Lecteur de bande dessinée" });
+  const end = view.querySelector("#fin-du-chapitre");
+  expect(end.compareDocumentPosition(reader.getByText("Discussion")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.scroll(view, { target: { scrollTop: 1400 } });
+  expect(section.hasAttribute("data-header-hidden")).toBe(true);
+  fireEvent.scroll(view, { target: { scrollTop: 1200 } });
+  expect(section.hasAttribute("data-header-hidden")).toBe(false);
+  fireEvent.scroll(view, { target: { scrollTop: 2800 } });
+  reader.click("Relire le chapitre");
+  expect(view.scrollTop).toBe(0);
+  expect(reader.getByRole("status").textContent).toContain("1 / 3");
+});
+
 test("le raccourci des commentaires préserve le marque-page et retourne au même endroit", () => {
   const reader = scrollingReader();
   const { view } = reader;

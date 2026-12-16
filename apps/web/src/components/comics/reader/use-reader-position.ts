@@ -9,8 +9,8 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
   const viewport = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(startAtEnd ? count - 1 : Math.min(initial?.index ?? 0, count - 1));
   const [zoom, setZoom] = useState(initial?.mode === mode ? initial.zoom : 100);
-  const sharedScroll = mode === "scroll" || zoom > 100;
   const position = readingPosition(mode, index, count);
+  const sharedScroll = mode === "scroll" || zoom > 100 || (fullscreen && position.last === count - 1);
   const anchor = useRef<Point | null>(null);
   const detailsOrigin = useRef<Point | null>(null);
   const [inDetails, setInDetails] = useState(false);
@@ -25,13 +25,17 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
     }
   }
 
+  // Un rechargement après le retour doit reprendre la lecture, sans rouvrir l’ancre.
+  function clearHash() {
+    if (window.location.hash) void navigate({ hash: "", replace: true, resetScroll: false });
+  }
+
   function returnToReading(event: MouseEvent<HTMLAnchorElement>) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const view = viewport.current;
     if (!view) return;
     event.preventDefault();
-    // Un rechargement après le retour doit reprendre la lecture, sans rouvrir l’ancre.
-    if (window.location.hash) void navigate({ hash: "", replace: true, resetScroll: false });
+    clearHash();
     if (detailsOrigin.current) view.scrollLeft = detailsOrigin.current.x;
     view.scrollTop = detailsOrigin.current?.y ?? chapterScrollEnd(view);
     view.focus({ preventScroll: true });
@@ -43,6 +47,18 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
     if (!view || mode !== "scroll") return;
     const sheet = view.querySelector<HTMLElement>(`[data-page="${page}"]`);
     if (sheet) view.scrollTop = page === 0 ? 0 : Math.min(sheet.offsetTop, chapterScrollEnd(view));
+  }
+
+  function restart() {
+    const view = viewport.current;
+    if (!view) return;
+    clearHash();
+    detailsOrigin.current = null;
+    setIndex(0);
+    view.scrollTop = 0;
+    view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
+    if (!sharedScroll) view.closest(".comic-reader")?.scrollIntoView?.({ block: "start" });
+    view.focus({ preventScroll: true });
   }
 
   function onScroll() {
@@ -119,7 +135,7 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
   }, [zoom]);
 
   const details = sharedScroll && !webtoon ? { inDetails, rememberPosition, returnToReading } : undefined;
-  return { viewport, onScroll, goTo, position, index, zoom, changeZoom, sharedScroll, details, detailsOrigin };
+  return { viewport, onScroll, goTo, restart, position, index, zoom, changeZoom, sharedScroll, details, detailsOrigin };
 }
 
 export type ReaderDetails = ReturnType<typeof useReaderPosition>["details"];

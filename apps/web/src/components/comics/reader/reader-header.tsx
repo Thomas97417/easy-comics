@@ -25,7 +25,10 @@ function ReadingModes({ mode, changeMode, multiple }: Pick<Props, "mode" | "chan
       {modes.map(({ id, icon: Icon, label }) => (multiple || id !== "spread") && (
         <Button
           key={id} type="button" variant="ghost" aria-label={label} title={label}
-          aria-pressed={mode === id} onClick={() => changeMode(id)}
+          aria-pressed={mode === id} onClick={(event) => {
+            if (event.detail > 0) event.currentTarget.blur();
+            changeMode(id);
+          }}
           className={cn(
             "h-8 gap-2 rounded-md px-2 text-[13px] font-semibold sm:h-9 sm:px-3",
             mode === id ? "bg-card shadow-sm hover:bg-card dark:hover:bg-card" : "text-muted-foreground hover:text-foreground",
@@ -52,10 +55,17 @@ function ReaderTitle({ title, series, creator, webtoon, season }: Publication) {
         <h1 className="comic-type truncate py-0.5 text-lg sm:text-[22px]" title={title}>{title}</h1>
         {series ? (
           <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="flex min-w-0 hover:text-primary"
+            <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="flex min-w-0 overflow-hidden hover:text-primary"
               title={`Voir la série « ${series.title} »`}>
-              {series.title !== title && <><span className="truncate">{series.title}</span><span className="mx-1.5">·</span></>}
-              <span className="shrink-0">{season && `S${season} · `}Chapitre {series.chapter ?? 1}</span>
+              {series.title !== title && (
+                <span className={cn("flex min-w-0", !webtoon && "max-[480px]:hidden")}>
+                  <span className="truncate">{series.title}</span><span className="mx-1.5">·</span>
+                </span>
+              )}
+              <span className="shrink-0">
+                {season && `S${season} · `}<span className={!webtoon ? "max-[380px]:sr-only" : undefined}>Chapitre </span>
+                {!webtoon && <span aria-hidden="true" className="min-[380px]:hidden">Ch. </span>}{series.chapter ?? 1}
+              </span>
             </Link>
             {webtoon && (
               <>
@@ -74,30 +84,28 @@ function ReaderTitle({ title, series, creator, webtoon, season }: Publication) {
   );
 }
 
-function WebtoonNavigation({ series, _id, previousChapter, nextChapter }: Publication) {
-  if (!series || (!previousChapter && !nextChapter)) {
-    return <span className="hidden text-xs font-bold tracking-widest text-primary uppercase sm:block">Webtoon</span>;
-  }
-  return (
-    <EpisodeList series={series} currentId={_id}
-      className="size-9 gap-2 rounded-md px-0 text-[13px] font-semibold sm:h-10 sm:w-auto sm:px-4 [&>svg]:size-[18px] [&>svg]:text-primary">
-      <span className="hidden sm:inline">Chapitres</span>
-    </EpisodeList>
-  );
-}
-
 export function ReaderHeader({ publication, mode, changeMode, fullscreen, toggleFullscreen }: Props) {
   const { resolvedTheme, setTheme } = useTheme();
   const Expand = fullscreen ? Minimize : Maximize;
   const label = fullscreen ? "Quitter le plein écran" : "Plein écran";
+  const { _id, series, previousChapter, nextChapter, webtoon } = publication;
+  const chapters = series && (previousChapter || nextChapter) && (
+    <EpisodeList series={series} currentId={_id} className={cn(
+      "size-9 gap-2 rounded-md px-0 text-[13px] font-semibold sm:size-10 [&>svg]:size-[18px] [&>svg]:text-primary",
+      webtoon ? "sm:w-auto sm:px-4" : "xl:w-auto xl:px-4",
+    )}>
+      <span className={webtoon ? "hidden sm:inline" : "hidden xl:inline"}>Chapitres</span>
+    </EpisodeList>
+  );
 
   return (
     <header className="reader-bar top-0 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b bg-background px-2 py-2 sm:gap-5 sm:px-5 sm:py-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-7">
       <ReaderTitle {...publication} />
-      {publication.webtoon
-        ? <WebtoonNavigation {...publication} />
+      {webtoon
+        ? chapters ?? <span className="hidden text-xs font-bold tracking-widest text-primary uppercase sm:block">Webtoon</span>
         : <ReadingModes mode={mode} changeMode={changeMode} multiple={publication.pageCount > 1} />}
-      <div className="flex items-center justify-end gap-3 lg:gap-5">
+      <div className="flex items-center justify-end gap-2 xl:gap-4">
+        {!webtoon && chapters}
         <Button
           type="button" variant="ghost" size="icon" className="hidden size-10 rounded-full sm:inline-flex"
           aria-label="Changer le thème" title="Changer le thème"

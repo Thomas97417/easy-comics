@@ -6,7 +6,7 @@ import type { Publication } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
 import { SeriesLike } from "../community-actions";
 import { EpisodeList } from "./episode-list";
-import { ReaderCommentsLink } from "./reader-comments-link";
+import { ChapterCommentsButton, ReaderCommentsLink } from "./reader-comments-link";
 
 export function EpisodeProgress() {
   const progress = useRef<HTMLProgressElement>(null);
@@ -47,7 +47,7 @@ export function EpisodeEnd({ publication, openChapter, fullscreen, restart }: {
   fullscreen: boolean;
   restart: () => void;
 }) {
-  const { series, nextChapter, previousChapter, viewer } = publication;
+  const { series, nextChapter, previousChapter, viewer, commentCount, webtoon } = publication;
   const multiple = previousChapter || nextChapter;
   const like = series?.follows !== undefined && !viewer?.own && (
     <SeriesLike seriesId={series._id} liked={!!viewer?.followedSeries} count={series.follows} />
@@ -55,7 +55,7 @@ export function EpisodeEnd({ publication, openChapter, fullscreen, restart }: {
   return (
     <div id="fin-du-chapitre" className="mx-auto max-w-[34rem] scroll-mt-[40dvh] bg-background px-4 py-8 text-center sm:px-7 sm:py-10">
       <h2 className="comic-type flex items-center justify-center gap-4 text-3xl before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border sm:text-4xl">
-        <span>Fin du chapitre {series?.chapter}<span aria-hidden="true" className="text-brand">.</span></span>
+        <span>{series ? `Fin du chapitre ${series.chapter ?? 1}` : "Fin de la lecture"}<span aria-hidden="true" className="text-brand">.</span></span>
       </h2>
       {previousChapter && !nextChapter && <p className="mt-2 text-sm text-muted-foreground">Dernier chapitre disponible</p>}
       {series && multiple && (
@@ -78,7 +78,7 @@ export function EpisodeEnd({ publication, openChapter, fullscreen, restart }: {
       <div className={cn("flex items-center justify-center gap-2", multiple ? "mt-2" : "mt-6")}>
         <Button variant={multiple ? "ghost" : "outline"} onClick={restart}
           className={multiple ? secondaryButton : chapterButton}>
-          <RotateCcw aria-hidden="true" /> Relire le chapitre
+          <RotateCcw aria-hidden="true" /> {series ? "Relire le chapitre" : "Relire"}
         </Button>
         {series && <>
           {multiple && <span aria-hidden="true" className="h-4 w-px bg-border" />}
@@ -91,7 +91,9 @@ export function EpisodeEnd({ publication, openChapter, fullscreen, restart }: {
       {(like || !fullscreen) && (
         <div className="mt-4 flex min-h-16 flex-wrap items-center justify-center gap-3 border-t pt-5">
           {like}
-          {!fullscreen && <ReaderCommentsLink count={publication.commentCount} webtoon />}
+          {!fullscreen && (webtoon
+            ? <ReaderCommentsLink count={commentCount} webtoon />
+            : <ChapterCommentsButton count={commentCount} label="Voir les commentaires du chapitre" />)}
         </div>
       )}
     </div>

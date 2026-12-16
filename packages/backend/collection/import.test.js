@@ -148,7 +148,10 @@ test("un lecteur peut aimer, commenter et recevoir le chapitre suivant d’une s
   const followed = await t.query(api.comicSeries.list, { sort: "suivies", paginationOpts });
   expect(followed.page[0]).toMatchObject({ _id: seriesId, likeCount: 1 });
   const first = await reader.query(api.comicPublications.get, { publicationId: "neon-rush-1" });
-  expect(first).toMatchObject({ _id: publicationId, likeCount: 1, commentCount: 1, viewer: { liked: true, own: false } });
+  expect(first).toMatchObject({
+    _id: publicationId, likeCount: 1, commentCount: 1, series: { follows: 1 },
+    viewer: { liked: true, followedSeries: true, own: false },
+  });
   expect(first.nextChapter._id).toBe(chapters[1]._id);
   const comments = await reader.query(api.comicInteractions.listComments, { publicationId, paginationOpts });
   expect(comments.page[0]).toMatchObject({ authorName: "Camille", body: "Quelle panne !" });
