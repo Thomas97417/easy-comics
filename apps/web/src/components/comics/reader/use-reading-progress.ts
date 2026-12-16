@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
-import { clamp } from "@/lib/comic/geometry";
+import { clamp, type Point } from "@/lib/comic/geometry";
 import { chapterScrollEnd } from "@/lib/comic/reader";
 import type { ReadingProgress } from "@/lib/comic/reading-progress";
 
 type Props = {
   persist?: (progress: ReadingProgress, reachedEnd?: boolean) => void;
   viewport: RefObject<HTMLDivElement | null>;
-  detailsOrigin: RefObject<number | null>;
+  detailsOrigin: RefObject<Point | null>;
   openedChapter: RefObject<string | null>;
   initial?: ReadingProgress;
   lastPage?: number;

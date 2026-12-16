@@ -37,8 +37,8 @@ function ReaderChapter({
   const [hidden, setHidden] = useState(false);
   const trackView = useChapterView(_id);
   const { initial, mode, changeMode, persist } = useReaderStorage(publication, account, startAtEnd);
-  const scrolling = mode === "scroll";
-  const { viewport, onScroll, goTo, position, index, zoom, changeZoom, details, detailsOrigin } =
+  const continuous = mode === "scroll";
+  const { viewport, onScroll, goTo, position, index, zoom, changeZoom, sharedScroll, details, detailsOrigin } =
     useReaderPosition(mode, count, fullscreen, startAtEnd, initial, vertical);
   useReadingProgress({
     persist, viewport, detailsOrigin, openedChapter, initial, publicationId: _id, index, mode, zoom, fullscreen,
@@ -68,13 +68,13 @@ function ReaderChapter({
     else if (target) openChapter(target._id, direction === -1);
   }
 
-  const input = useReaderInput({ reader, scrollView: scrolling ? viewport : undefined, fullscreen, toggleFullscreen, turn, goTo, count, zoom, changeZoom });
-  const start = scrolling ? 0 : position.first;
-  const end = scrolling ? count : position.last + 1;
+  const input = useReaderInput({ reader, scrollView: sharedScroll ? viewport : undefined, fullscreen, toggleFullscreen, turn, goTo, count, zoom, changeZoom });
+  const start = continuous ? 0 : position.first;
+  const end = continuous ? count : position.last + 1;
   const upcoming = pages[end];
   const chapter = (
     <section
-      id={scrolling ? undefined : "haut-de-page"} ref={reader} aria-label="Lecteur de bande dessinée" tabIndex={-1}
+      id={sharedScroll ? undefined : "haut-de-page"} ref={reader} aria-label="Lecteur de bande dessinée" tabIndex={-1}
       data-webtoon={vertical}
       data-idle={idle || undefined}
       className={cn("grid h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-background", fullscreen && "reader-fullscreen")}
@@ -87,7 +87,7 @@ function ReaderChapter({
           changeMode(value);
         }}
       />
-      <div className="reader-stage" data-hidden={hidden || undefined} data-scroll={scrolling || undefined}
+      <div className="reader-stage" data-hidden={hidden || undefined} data-scroll={sharedScroll || undefined}
         data-navigation={!vertical && (count > 1 || previousChapter || nextChapter) ? "" : undefined}>
         <div
           ref={viewport} role="region" aria-label={vertical ? "Chapitre" : "Planches"} tabIndex={0}
@@ -103,11 +103,11 @@ function ReaderChapter({
             if (vertical) setHidden(event.currentTarget.scrollTop > 80);
           }}
         >
-          <div id={scrolling ? "haut-de-page" : undefined} className="reader-sheets" data-mode={mode} style={{ "--scale": zoom / 100 } as CSSProperties}>
+          <div id={sharedScroll ? "haut-de-page" : undefined} className="reader-sheets" data-mode={mode} style={{ "--scale": zoom / 100 } as CSSProperties}>
             {pages.slice(start, end).map((page, offset) => (
               <ReaderPage
                 key={start + offset} page={page} title={title} index={start + offset}
-                trackView={!scrolling || offset === position.first ? trackView : undefined}
+                trackView={!continuous || offset === position.first ? trackView : undefined}
               />
             ))}
           </div>
@@ -121,7 +121,7 @@ function ReaderChapter({
               <EpisodeProgress />
             </>
           )}
-          {scrolling && (
+          {sharedScroll && (
             <div className="reader-details sticky left-0 cursor-auto bg-background" hidden={fullscreen}>
               {children}
             </div>
@@ -136,7 +136,7 @@ function ReaderChapter({
       />}
     </section>
   );
-  return <CommentDraftProvider>{chapter}{!scrolling && children}</CommentDraftProvider>;
+  return <CommentDraftProvider>{chapter}{!sharedScroll && children}</CommentDraftProvider>;
 }
 
 export function ComicReader({ publication, children }: ReaderProps) {

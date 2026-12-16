@@ -29,28 +29,31 @@
 }
 
 .reader-sheets {
+  --page-height: calc(100cqh - 2 * var(--sheet-padding, 0px));
   display: flex;
   align-items: center;
   justify-content: center;
   width: max-content;
   min-width: 100%;
   min-height: 100%;
+  padding-block: var(--sheet-padding, 0px);
   gap: 4px;
 }
 
 .reader-sheet {
   flex: none;
-  width: calc(min(100cqw, 100cqh * var(--ratio)) * var(--scale));
+  width: calc(min(var(--page-width, 100cqw), var(--page-height) * var(--ratio)) * var(--scale));
   aspect-ratio: var(--ratio);
   box-shadow: 0 2px 6px #0001, 0 8px 24px #0002;
 }
 
 .reader-sheets[data-mode="spread"] .reader-sheet:not(:only-child) {
-  width: calc(min(50cqw - 2px, 100cqh * var(--ratio)) * var(--scale));
+  width: calc(min(var(--page-width, 100cqw) / 2 - 2px, var(--page-height) * var(--ratio)) * var(--scale));
 }
 
 /* Les marges des planches ne doivent pas réduire la largeur des commentaires. */
 .reader-stage[data-scroll] {
+  --sheet-padding: var(--page-padding);
   padding: 0;
 }
 
@@ -60,7 +63,6 @@
   width: calc(min(var(--page-width, 100%), 56rem) * var(--scale));
   min-width: 0;
   margin-inline: auto;
-  padding-block: var(--page-padding);
 }
 
 .reader-sheets[data-mode="scroll"] .reader-sheet {
@@ -77,7 +79,7 @@
   }
 
   .reader-stage[data-navigation][data-scroll] {
-    --page-width: calc(100% - 2 * var(--gutter));
+    --page-width: calc(100cqw - 2 * var(--gutter));
   }
 }
 
