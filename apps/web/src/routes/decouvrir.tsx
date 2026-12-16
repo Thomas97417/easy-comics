@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { ComicCollectionPage } from "@/components/comics/comic-layout";
-import { CreatorRanking } from "@/components/comics/creators/creator-ranking";
 import { DiscoverCatalog } from "@/components/comics/discover/discover-catalog";
 import type { CollectionLayout } from "@/components/comics/layout-toggle";
 import { creatorRanking, featuredSeries, recentChapters, recentSeries } from "@/lib/comic/route-lists";
@@ -28,7 +27,11 @@ export const Route = createFileRoute("/decouvrir")({
   loader: async ({ context, deps, preload }) => {
     if (context.unmatchedPath) return;
     if (deps.vue === "createurs") {
-      return creatorRanking.loadPublic(context, { period: deps.periode === "global" ? "all" : "week" }, preload);
+      await Promise.all([
+        creatorRanking.loadPublic(context, { period: "week" }, preload),
+        deps.periode === "global" && creatorRanking.loadPublic(context, { period: "all" }, preload),
+      ]);
+      return;
     }
     const filter = formatArgs(deps.format);
     if (deps.vue !== "series") return recentChapters.loadPublic(context, filter, preload);
@@ -54,9 +57,10 @@ function DiscoverPage() {
   return (
     <ComicCollectionPage className="pt-4 pb-14 sm:pt-7 sm:pb-20">
       <h1 className="sr-only">Découvrir</h1>
-      {vue === "createurs"
-        ? <CreatorRanking period={periode === "global" ? "all" : "week"} />
-        : <DiscoverCatalog format={format} series={vue === "series"} sort={tri} tags={tags} layout={layout} onLayoutChange={setLayout} />}
+      <DiscoverCatalog
+        creatorPeriod={vue === "createurs" ? (periode === "global" ? "all" : "week") : undefined}
+        format={format} series={vue === "series"} sort={tri} tags={tags} layout={layout} onLayoutChange={setLayout}
+      />
     </ComicCollectionPage>
   );
 }

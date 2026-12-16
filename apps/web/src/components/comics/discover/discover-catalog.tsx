@@ -2,12 +2,15 @@ import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { useNavigate } from "@tanstack/react-router";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRouteList } from "@/hooks/use-route-list";
+import type { CreatorPeriod } from "@/lib/comic/creator-ranking";
 import { recentChapters } from "@/lib/comic/route-lists";
 import { formatArgs, type FormatFilter, type SeriesSort } from "@/lib/comic/series-sort";
 import { cn } from "@/lib/utils";
 import { RecentChapterCard } from "../comic-cards";
 import { ComicLoadMore } from "../comic-layout";
 import { comicList } from "../comic-list-row";
+import { CreatorRanking } from "../creators/creator-ranking";
+import { useCreatorRanking } from "../creators/use-creator-ranking";
 import { LayoutToggle, type CollectionLayout } from "../layout-toggle";
 import { publicationPortraitFrame, seriesPortraitFrame } from "../publication-portrait";
 import { DiscoverFeatureEmpty } from "./discover-feature";
@@ -22,7 +25,8 @@ import { useSeriesCatalog } from "./use-series-catalog";
 const chapterGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-5 sm:gap-y-8";
 const seriesGrid = "grid grid-cols-2 items-start gap-x-3 gap-y-7 sm:gap-x-5 sm:gap-y-9 md:grid-cols-3 lg:grid-cols-4";
 
-export function DiscoverCatalog({ format, series, sort = "recentes", tags, layout, onLayoutChange }: {
+export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recentes", tags, layout, onLayoutChange }: {
+  creatorPeriod?: CreatorPeriod;
   format?: FormatFilter;
   series: boolean;
   sort?: SeriesSort;
@@ -30,8 +34,9 @@ export function DiscoverCatalog({ format, series, sort = "recentes", tags, layou
   layout: CollectionLayout;
   onLayoutChange: (layout: CollectionLayout) => void;
 }) {
-  const chapters = useRouteList(recentChapters, series ? "skip" : formatArgs(format));
+  const chapters = useRouteList(recentChapters, series || creatorPeriod ? "skip" : formatArgs(format));
   const catalog = useSeriesCatalog(series, sort, tags, format);
+  const ranking = useCreatorRanking(creatorPeriod);
   const navigate = useNavigate({ from: "/decouvrir" });
   const filtered = series && tags.length > 0;
   function filterByTags(next: SeriesTag[]) {
@@ -42,15 +47,25 @@ export function DiscoverCatalog({ format, series, sort = "recentes", tags, layou
   }
   const { results, status, loadMore } = series ? catalog : chapters;
   const loading = status === "LoadingFirstPage";
-  const loadingFeatured = series ? catalog.loadingFeatured : loading;
-  const featured = series ? catalog.featured : chapters.results.slice(0, 3);
+  const highlights = creatorPeriod ? ranking : series ? catalog : null;
+  const loadingFeatured = highlights?.loadingFeatured ?? loading;
+  const featured = highlights?.featured ?? chapters.results.slice(0, 3);
   const hasFeature = loadingFeatured || featured.length > 0;
+  const carousel = hasFeature && (
+    <DiscoverFeatureCarousel key={format} items={featured} kind={creatorPeriod ? "creator" : series ? "series" : "chapter"} />
+  );
+  if (creatorPeriod) return (
+    <>
+      {carousel}
+      <CreatorRanking period={creatorPeriod} ranking={ranking} hasFeature={hasFeature} />
+    </>
+  );
   const grid = layout === "grid";
   const listing = grid ? (series ? seriesGrid : chapterGrid) : comicList;
 
   return (
     <>
-      {hasFeature && <DiscoverFeatureCarousel key={format} items={featured} series={series} />}
+      {carousel}
       <section aria-label={series ? "Séries à suivre" : "Derniers chapitres"} aria-busy={loading} className={cn(hasFeature && "mt-5 sm:mt-9")}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-5">
           <DiscoverTabs />

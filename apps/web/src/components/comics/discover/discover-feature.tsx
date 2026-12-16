@@ -4,20 +4,23 @@ import type { ReactNode } from "react";
 import { CompactCount } from "@/components/compact-count";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { FeaturedCreator } from "@/lib/comic/creator-ranking";
 import { comicPages } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ChapterNumberLink, ChapterSeriesLink } from "../chapter-links";
 import type { RecentChapterData, SeriesCardData } from "../comic-cards";
 import { ComicEmpty } from "../comic-layout";
 import { ComicChapters, ComicComments, ComicLikes, ComicViews } from "../comic-stats";
+import { CreatorFeatureDetails } from "../creators/creator-feature-details";
 import { DiscoverFeatureCover, DiscoverFeatureCoverLoading } from "./discover-feature-cover";
 import { useFeaturedSlides } from "./use-featured-carousel";
 
-export type FeaturedItem = RecentChapterData | SeriesCardData;
+export type FeaturedItem = RecentChapterData | SeriesCardData | FeaturedCreator;
+export type FeatureKind = "chapter" | "series" | "creator";
 
 export const featureFrame = "overflow-hidden rounded-xl border bg-card";
 const featureLayout = "grid min-w-0 grid-cols-1 grid-rows-[auto_auto] md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:grid-rows-1";
-// Les deux carrousels et leur chargement réservent le même espace au-dessus des onglets.
+// Les trois carrousels et leur chargement réservent le même espace au-dessus des onglets.
 const featureCopy = "@container flex h-84 min-w-0 flex-col items-start justify-center px-5 sm:px-7 md:h-88 lg:h-92 lg:px-9 xl:h-96";
 const featureAction = cn(buttonVariants({ variant: "brand" }), "h-11 gap-2 rounded-md px-4 text-sm font-bold");
 const placeholder = "rounded-sm bg-foreground/8 motion-reduce:animate-none";
@@ -37,10 +40,10 @@ export function DiscoverFeatureEmpty({ series }: { series: boolean }) {
   );
 }
 
-export function DiscoverFeature({ items, activeItem, series, children }: {
+export function DiscoverFeature({ items, activeItem, kind, children }: {
   items: FeaturedItem[];
   activeItem: FeaturedItem | undefined;
-  series: boolean;
+  kind: FeatureKind;
   children: ReactNode;
 }) {
   const { slides, show, finish } = useFeaturedSlides(items, activeItem);
@@ -50,7 +53,7 @@ export function DiscoverFeature({ items, activeItem, series, children }: {
       {!slides.length && (
         <>
           <DiscoverFeatureCoverLoading />
-          <DiscoverFeatureLoading series={series} />
+          <DiscoverFeatureLoading kind={kind} />
         </>
       )}
       {slides.map(({ key, item, active, visible, interactive, entering, leaving }, position) => (
@@ -83,6 +86,7 @@ export function DiscoverFeature({ items, activeItem, series, children }: {
 }
 
 function DiscoverFeatureDetails({ item }: { item: FeaturedItem }) {
+  if ("rank" in item) return <CreatorFeatureDetails creator={item} actionClass={featureAction} />;
   const isSeries = "chapterCount" in item;
   const formatOrPages = item.webtoon ? "Webtoon" : isSeries ? "Planches" : <CompactCount count={item.pageCount} format={comicPages} />;
   const chapterSeries = isSeries ? null : item.series;
@@ -146,10 +150,11 @@ function DiscoverFeatureDetails({ item }: { item: FeaturedItem }) {
   );
 }
 
-function DiscoverFeatureLoading({ series }: { series: boolean }) {
+function DiscoverFeatureLoading({ kind }: { kind: FeatureKind }) {
+  const content = { series: "séries", chapter: "chapitres", creator: "créateurs" };
   return (
     <div role="status" className={featureCopy}>
-      <span className="sr-only">{series ? "Chargement des séries…" : "Chargement des chapitres…"}</span>
+      <span className="sr-only">Chargement des {content[kind]}…</span>
       <Skeleton className={cn(placeholder, "h-9 w-full max-w-[26rem] md:h-14")} />
       <Skeleton className={cn(placeholder, "mt-2 h-5 w-24")} />
       <Skeleton className={cn(placeholder, "mt-3 h-5 w-3/4 max-w-64")} />

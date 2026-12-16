@@ -2,13 +2,19 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DiscoverFeature, featureFrame, type FeaturedItem } from "./discover-feature";
+import { DiscoverFeature, featureFrame, type FeaturedItem, type FeatureKind } from "./discover-feature";
 import { useFeaturedCarousel } from "./use-featured-carousel";
 import "./discover-feature.css";
 
 const controlClass = "rounded-full hover:bg-white/15 hover:text-white focus-visible:ring-white dark:hover:bg-white/15";
 
-export function DiscoverFeatureCarousel({ items, series }: { items: FeaturedItem[]; series: boolean }) {
+const labels = {
+  chapter: { title: "Chapitres récents à la une", previous: "Chapitre précédent", next: "Chapitre suivant" },
+  series: { title: "Séries récentes à la une", previous: "Série précédente", next: "Série suivante" },
+  creator: { title: "Créateurs à la une", previous: "Créateur précédent", next: "Créateur suivant" },
+};
+
+export function DiscoverFeatureCarousel({ items, kind }: { items: FeaturedItem[]; kind: FeatureKind }) {
   const [hovering, setHovering] = useState(false);
   const [focusedSlide, setFocusedSlide] = useState<FeaturedItem["_id"]>();
   const reading = hovering || items.some((item) => item._id === focusedSlide);
@@ -19,7 +25,7 @@ export function DiscoverFeatureCarousel({ items, series }: { items: FeaturedItem
 
   return (
     <section
-      aria-label={series ? "Séries récentes à la une" : "Chapitres récents à la une"}
+      aria-label={labels[kind].title}
       aria-busy={!item}
       aria-roledescription={hasControls ? "carrousel" : undefined}
       className={featureFrame}
@@ -28,7 +34,7 @@ export function DiscoverFeatureCarousel({ items, series }: { items: FeaturedItem
       onFocusCapture={(event) => { if (event.target.closest("a")) setFocusedSlide(item?._id); }}
       onBlurCapture={() => setFocusedSlide(undefined)}
     >
-      <DiscoverFeature items={items} activeItem={item} series={series}>
+      <DiscoverFeature items={items} activeItem={item} kind={kind}>
         {hasControls && (
           <div
             role="group" aria-label="Navigation de la mise en avant"
@@ -36,7 +42,7 @@ export function DiscoverFeatureCarousel({ items, series }: { items: FeaturedItem
           >
             <Button
               type="button" variant="ghost" size="icon-lg" className={controlClass}
-              aria-label={series ? "Série précédente" : "Chapitre précédent"}
+              aria-label={labels[kind].previous}
               onClick={() => showSlide((index + count - 1) % count)}
             >
               <ChevronLeft aria-hidden="true" />
@@ -56,7 +62,7 @@ export function DiscoverFeatureCarousel({ items, series }: { items: FeaturedItem
             ))}
             <Button
               type="button" variant="ghost" size="icon-lg" className={controlClass}
-              aria-label={series ? "Série suivante" : "Chapitre suivant"}
+              aria-label={labels[kind].next}
               onClick={() => showSlide((index + 1) % count)}
             >
               <ChevronRight aria-hidden="true" />

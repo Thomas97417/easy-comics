@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import type { ComicCardData } from "../comic-cards";
 import type { FeaturedItem } from "./discover-feature";
 
 const rotationDelay = 8_000;
@@ -17,8 +16,8 @@ function watchMotionPreference(update: () => void) {
   return () => media.removeEventListener("change", update);
 }
 
-export function useFeaturedCarousel(items: readonly Pick<ComicCardData, "_id">[], isReading: boolean) {
-  const [selection, setSelection] = useState<{ id?: ComicCardData["_id"]; manual: boolean }>({ manual: false });
+export function useFeaturedCarousel(items: readonly Pick<FeaturedItem, "_id">[], isReading: boolean) {
+  const [selection, setSelection] = useState<{ id?: FeaturedItem["_id"]; manual: boolean }>({ manual: false });
   const pageVisible = useSyncExternalStore(watchVisibility, () => document.visibilityState === "visible", () => false);
   const reducedMotion = useSyncExternalStore(watchMotionPreference, () => window.matchMedia(reducedMotionQuery).matches, () => false);
   const selectedIndex = items.findIndex((item) => item._id === selection.id);
@@ -47,7 +46,8 @@ export function useFeaturedCarousel(items: readonly Pick<ComicCardData, "_id">[]
 type SlideLayers = { current?: FeaturedItem; previous?: FeaturedItem };
 
 function slideKey(item: FeaturedItem) {
-  return `${item._id}-${item.cover}`;
+  const artwork = "rank" in item ? item.series.map(({ cover }) => cover).join("|") : item.cover;
+  return `${item._id}-${artwork}`;
 }
 
 export function useFeaturedSlides(items: FeaturedItem[], activeItem?: FeaturedItem) {
