@@ -13,11 +13,11 @@ import { CreatorRanking } from "../creators/creator-ranking";
 import { useCreatorRanking } from "../creators/use-creator-ranking";
 import { LayoutToggle, type CollectionLayout } from "../layout-toggle";
 import { publicationPortraitFrame, seriesPortraitFrame } from "../publication-portrait";
+import { ReadingFormatMenu } from "../reading-format-menu";
 import { DiscoverFeatureEmpty } from "./discover-feature";
 import { DiscoverFeatureCarousel } from "./discover-feature-carousel";
 import { DiscoverSeriesCard } from "./discover-series-card";
 import { DiscoverTabs } from "./discover-tabs";
-import { ReadingFormatMenu } from "./reading-format-menu";
 import { SeriesSortMenu } from "./series-sort-menu";
 import { ActiveSeriesTags, SeriesTagFilter } from "./series-tag-filter";
 import { useSeriesCatalog } from "./use-series-catalog";
@@ -70,7 +70,10 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
         <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-5">
           <DiscoverTabs />
           <div className="@container flex min-w-0 items-center justify-end gap-2 max-md:w-full max-[360px]:gap-1 md:flex-1 [&>button]:transition-colors">
-            <ReadingFormatMenu format={format} series={series} />
+            <ReadingFormatMenu
+              format={format} compact={series}
+              onChange={(format) => void navigate({ search: (previous) => ({ ...previous, format }), resetScroll: false })}
+            />
             {series && <SeriesTagFilter tags={tags} onChange={filterByTags} />}
             {series && <SeriesSortMenu sort={sort} />}
             <div className="rounded-lg border bg-card p-1">

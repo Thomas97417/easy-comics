@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown, LibraryBig, PanelsTopLeft, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,8 +12,11 @@ const formats = [
   { value: "webtoon", label: "Webtoons", icon: Smartphone, detail: "Défilement vertical" },
 ] as const;
 
-export function ReadingFormatMenu({ format, series }: { format?: FormatFilter; series: boolean }) {
-  const navigate = useNavigate({ from: "/decouvrir" });
+export function ReadingFormatMenu({ format, onChange, compact = false }: {
+  format?: FormatFilter;
+  onChange: (format?: FormatFilter) => void;
+  compact?: boolean;
+}) {
   const selected = formats.find(({ value }) => value === format) ?? formats[0];
   return (
     <DropdownMenu>
@@ -22,12 +24,12 @@ export function ReadingFormatMenu({ format, series }: { format?: FormatFilter; s
         aria-label={`Format de lecture, ${selected.label}`}
         render={<Button type="button" variant="outline" className={cn(
           "h-[2.875rem] gap-2 rounded-lg px-3 text-sm font-semibold max-sm:grow",
-          series && "@max-[30rem]:gap-1 @max-[30rem]:px-2 @max-[30rem]:text-[13px] @max-[21rem]:px-1.5",
+          compact && "@max-[30rem]:gap-1 @max-[30rem]:px-2 @max-[30rem]:text-[13px] @max-[21rem]:px-1.5",
           format && "border-brand/40 bg-accent text-accent-foreground dark:border-brand/50",
         )} />}
       >
-        <selected.icon aria-hidden="true" className={series ? "@max-[36rem]:hidden" : undefined} />
-        {series && !format ? (
+        <selected.icon aria-hidden="true" className={compact ? "@max-[36rem]:hidden" : undefined} />
+        {compact && !format ? (
           <>
             <span className="@max-[36rem]:hidden">{selected.label}</span>
             <span className="@min-[36rem]:hidden">Formats</span>
@@ -39,11 +41,7 @@ export function ReadingFormatMenu({ format, series }: { format?: FormatFilter; s
         <DropdownMenuRadioGroup
           aria-label="Format de lecture" value={selected.value}
           onValueChange={(value) => {
-            if (value === selected.value) return;
-            void navigate({
-              search: (previous) => ({ ...previous, format: value === "all" ? undefined : value }),
-              resetScroll: false,
-            });
+            if (value !== selected.value) onChange(value === "all" ? undefined : value);
           }}
         >
           {formats.map(({ value, label, icon: Icon, detail }) => (

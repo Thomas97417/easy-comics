@@ -4,7 +4,6 @@ import { Globe, LockKeyhole, PanelsTopLeft } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useRouteList } from "@/hooks/use-route-list";
-import { ReadingFormatFilter } from "../format-filter";
 import { formatArgs, type FormatFilter } from "@/lib/comic/series-sort";
 import { projects } from "@/lib/comic/route-lists";
 import { ComicEmpty, ComicLoading, ComicLoadMore } from "../comic-layout";
@@ -53,11 +52,11 @@ export function ProjectList({ counts }: { counts?: Record<ProjectVisibility, num
     <section aria-labelledby="own-projects" className="@container/projects min-w-0 space-y-5">
       <SectionHeading id="own-projects" title="Mes projets" count={format ? undefined : counts?.[visibility]}>
         <ProjectControls
+          format={format} onFormatChange={setFormat}
           visibility={visibility} onVisibilityChange={setVisibility}
           layout={loading || results.length > 0 ? layout : undefined} onLayoutChange={setLayout}
         />
       </SectionHeading>
-      <ReadingFormatFilter format={format} onChange={setFormat} />
       {loading ? <ComicLoading label="Chargement de vos projets…" /> : !results.length && format ? (
         <p className="py-8 text-center text-sm text-muted-foreground">Aucun projet pour cette sélection.</p>
       ) : !results.length ? (
