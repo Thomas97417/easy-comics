@@ -1,10 +1,10 @@
-import { useId, useMemo, useRef, useState } from "react";
+import { useContext, useId, useMemo, useRef, useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { contextSchema } from "@my-better-t-app/backend/agent/commands";
 import { resolveDictation } from "@my-better-t-app/backend/agent/dictation";
-import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { providerForModel, studioOnly, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
@@ -13,6 +13,8 @@ import type { ComicPage } from "@/lib/comic/model";
 import { readProject } from "@/lib/comic/agent/project";
 import { prepareNarrative, storyPages } from "@/lib/comic/agent/narrative";
 import { uploadPageReference, uploadReference, type FileId } from "@/lib/comic/agent/files";
+import { BillingContext } from "@/components/subscription/access";
+import { SubscriptionAccess } from "./subscription-access";
 import { Composer } from "./composer";
 import { Messages } from "./messages";
 import { Options, useAgentSettings } from "./options";
@@ -52,6 +54,9 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const previous = useQuery(api.comicSeries.previousEpisodes, connected && visible && comic.targetSeries
     ? { seriesId: comic.targetSeries, draftKey } : "skip");
   const chatConnected = connections[chatProvider];
+  const subscription = useContext(BillingContext)?.subscription;
+  const exhausted = subscription?.chatAvailable[thread.settings.chatModel] === false ||
+    (subscription?.tier === "pro" && studioOnly(thread.settings.chatModel));
   const showReferences = connected && referencesOpen;
 
   function closeReferences() {
@@ -126,6 +131,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
         draftKey,
         conversationKey,
         requestId,
+        expectedModels: { chatModel: thread.settings.chatModel, imageModel: thread.settings.imageModel },
         text,
         context: JSON.stringify(context),
         narrative,
@@ -146,6 +152,8 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
 
   return (
     <TooltipProvider delay={300}>
+      <SubscriptionAccess connections={connections} settings={thread.settings} change={change}
+        openConnections={openConnections} disabled={proposal.working || busy} />
       {!chatConnected && (
         <AgentSetup
           mode={connected || thread.turns.length ? "reconnect" : "connect"}
@@ -200,6 +208,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
         role={thread.settings.role ?? "general"}
         chooseRole={(role) => change({ role })}
         needsConnection={!chatConnected}
+        exhausted={exhausted}
         reuseAttachments={!!draft.revisionOf && !!active?.attachments.length}
         submit={submit}
         stop={proposal.working ? () => run(proposal.dismiss) : undefined}
@@ -214,7 +223,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
             referencesOpen={showReferences}
             referencesTrigger={referencesTrigger}
             count={thread.cards.length}
-            disabled={!!active || busy}
+            disabled={proposal.working || busy}
           />
         )}
       />

@@ -3,7 +3,7 @@
 import { ConvexError, v } from "convex/values";
 import { z } from "zod";
 import { dictationModels, maxDictationBytes, type DictationFormat } from "../../agent/dictation";
-import { providerNames, type AgentProvider } from "../../agent/models";
+import { providerNames, type PersonalProvider } from "../../agent/models";
 import { internal } from "../_generated/api";
 import { action } from "../_generated/server";
 import { agentProvider } from "./tables";
@@ -17,7 +17,7 @@ const interaction = z.object({
   })),
 });
 
-function readText(provider: AgentProvider, data: unknown) {
+function readText(provider: PersonalProvider, data: unknown) {
   if (provider !== "gemini") return transcript.parse(data).text;
   return interaction.parse(data).steps
     .filter((step) => step.type === "model_output")
@@ -27,7 +27,7 @@ function readText(provider: AgentProvider, data: unknown) {
     .join("");
 }
 
-function requestTranscript(provider: AgentProvider, key: string, audio: ArrayBuffer, format: DictationFormat) {
+function requestTranscript(provider: PersonalProvider, key: string, audio: ArrayBuffer, format: DictationFormat) {
   const signal = AbortSignal.timeout(60_000);
   const { model } = dictationModels[provider];
   if (provider === "gemini") {

@@ -19,12 +19,14 @@ export const forDictation = internalMutation({
 });
 
 export const connection = query({
-  args: {},
+  // Clients renew their reactive read at a week or billing boundary. Time is always server-side.
+  args: { refresh: v.optional(v.number()) },
   handler: async (ctx) => {
     const user = await requireComicUser(ctx);
-    const { connections, keyHash, keyPreviews } = await providerAccess(ctx, user._id);
+    const { connections, keyHash, keyPreviews, billing } = await providerAccess(ctx, user._id);
     return {
       connected: connections.openrouter,
+      billing,
       keyHash,
       gemini: connections.gemini || undefined,
       openai: connections.openai || undefined,
@@ -89,6 +91,12 @@ export const removeUser = internalMutation({
     const key = await openRouterKeyFor(ctx, ownerId);
     if (key) await ctx.db.delete(key._id);
     for (const direct of await directKeysFor(ctx, ownerId).collect()) await ctx.db.delete(direct._id);
+    const usage = await ctx.db.query("trameUsage").withIndex("by_owner", (q) => q.eq("ownerId", ownerId)).take(10);
+    for (const item of usage) await ctx.db.delete(item._id);
+    if (usage.length === 10) {
+      await ctx.scheduler.runAfter(0, internal.agent.keys.removeUser, { ownerId });
+      return;
+    }
     for (const table of ["agentTurns", "agentCards", "agentThreads", "agentMemories"] as const) {
       const batch = await ctx.db
         .query(table)

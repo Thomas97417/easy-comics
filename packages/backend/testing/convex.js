@@ -12,6 +12,7 @@ async function component(name, entry) {
 }
 
 const rateLimiter = await component("rate-limiter", "lib");
+const polar = await component("polar", "lib");
 const betterAuth = await component("better-auth", "adapter");
 
 export function createConvexTest(modules) {
@@ -21,5 +22,6 @@ export function createConvexTest(modules) {
   });
   t.registerComponent("rateLimiter", ...rateLimiter);
   t.registerComponent("betterAuth", ...betterAuth);
+  t.registerComponent("polar", ...polar);
   return t;
 }

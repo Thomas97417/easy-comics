@@ -35,11 +35,13 @@ export function restoreMocks() {
   else process.env.AGENT_ENCRYPTION_KEY = savedSecret;
 }
 
-export async function setup() {
+export async function setup(http) {
   process.env.AGENT_ENCRYPTION_KEY = "x".repeat(32);
   const t = createConvexTest({
     "./comicNotifications.ts": () => import("../convex/comicNotifications"),
     "./comicProjects.ts": () => import("../convex/comicProjects"),
+    "./http.ts": () => ({ default: http }),
+    "./billing/polar.ts": () => import("../convex/billing/polar"),
     "./auth.ts": () => import("../convex/auth"),
     "./agent/turns.ts": () => import("../convex/agent/turns"),
     "./agent/keys.ts": () => import("../convex/agent/keys"),
@@ -60,7 +62,7 @@ export async function setup() {
   });
   spyOn(authComponent, "safeGetAuthUser").mockImplementation(async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
-    return identity && { _id: identity.subject, name: "Test" };
+    return identity && { _id: identity.subject, name: "Test", emailVerified: true, email: identity.subject + "@example.org" };
   });
   await t.run((ctx) => ctx.db.insert("agentKeys", { ownerId: "alice", sealed: seal("alice", "test-only") }));
   const alice = t.withIdentity({ subject: "alice" });
@@ -86,16 +88,22 @@ export function routerStream(delta, cost = 0.01) {
   return new Response(part + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
 }
 
+// Anthropic sends cached messages as content blocks.
+export function routerText({ content }) {
+  return Array.isArray(content) ? content.map((part) => part.text).join("\n") : content;
+}
+
 export function routerPlanSchema(request) {
   expect(request.stream).toBe(true);
   expect(request.response_format).toBeUndefined();
   expect(request.tools.length).toBeGreaterThan(0);
-  const system = request.messages[0].content;
+  const system = routerText(request.messages[0]);
+  expect(system).toContain("updateLayer");
   expect(system).toContain("objet JSON");
   return JSON.parse(system.trim().split("\n").at(-1));
 }
 
-export function provider(plan = sample, failAt) {
+export function provider(plan = sample, failAt, expectedKey = "test-only") {
   const calls = [];
   spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const request = new Request(input, init);
@@ -108,8 +116,7 @@ export function provider(plan = sample, failAt) {
     const body = await request.clone().json();
     if (url.endsWith("/chat/completions")) {
       expect(routerPlanSchema(body).required).toContain("commands");
-      expect(body.messages[0].content).toContain("updateLayer");
-      expect(request.headers.get("authorization")).toBe("Bearer test-only");
+      expect(request.headers.get("authorization")).toBe("Bearer " + expectedKey);
       return routerStream({ content: JSON.stringify(plan) });
     }
     if (!url.endsWith("/images")) throw new Error("Appel inattendu");

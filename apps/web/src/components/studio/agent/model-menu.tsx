@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { ArrowUpRight, Image, Link2, MessageSquareText, Mic, SlidersHorizontal } from "lucide-react";
 import {
-  chatModels, imageModels, providerForModel, providerNames, type AgentOptions, type AgentProvider, type ProviderConnections,
+  chatModels, imageModels, providerForModel, providerNames, type AgentOptions,
+  type PersonalProvider, type ProviderConnections,
 } from "@my-better-t-app/backend/agent/models";
 import { dictationModels, resolveDictation } from "@my-better-t-app/backend/agent/dictation";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { speechRecognition } from "@/lib/comic/agent/dictation";
 import { IconButton, StudioMenu } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
-import { ModelSection, type Choice } from "./model-section";
+import { useModelChoices, type Choice } from "./model-choices";
+import { ModelSection } from "./model-section";
 import type { OpenConnections } from "./types";
 
 type Props = {
@@ -19,15 +21,6 @@ type Props = {
   disabled: boolean;
 };
 
-function modelChoices<T extends string>(
-  models: Record<T, { label: string; provider: AgentProvider }>, connections: ProviderConnections,
-): Choice<T>[] {
-  return (Object.keys(models) as T[]).map((value) => {
-    const { label, provider } = models[value];
-    return { value, label, detail: providerNames[provider], unavailable: connections[provider] ? undefined : "À connecter" };
-  });
-}
-
 function dictationChoices(settings: AgentOptions, connections: ProviderConnections): Choice<NonNullable<AgentOptions["dictation"]>>[] {
   const { automatic } = resolveDictation(settings, connections);
   const channel = automatic ? providerNames[automatic] : "Navigateur";
@@ -35,13 +28,13 @@ function dictationChoices(settings: AgentOptions, connections: ProviderConnectio
   return [
     {
       value: "auto", label: "Automatique", summary: "Automatique · " + channel,
-      detail: followsChat ? "Même fournisseur que le chat" : "Compte disponible · " + channel,
+      detail: !automatic ? "Navigateur · Sans clé API" : followsChat ? "Même fournisseur que le chat" : "Compte disponible · " + channel,
     },
     {
       value: "browser", label: "Web Speech API", detail: "Navigateur · Sans clé API",
       summary: "Web Speech API · Navigateur", unavailable: speechRecognition() ? undefined : "Incompatible",
     },
-    ...(Object.keys(dictationModels) as AgentProvider[]).map((provider) => ({
+    ...(Object.keys(dictationModels) as PersonalProvider[]).map((provider) => ({
       value: provider,
       label: dictationModels[provider].label,
       detail: providerNames[provider],
@@ -52,6 +45,8 @@ function dictationChoices(settings: AgentOptions, connections: ProviderConnectio
 
 export function ModelMenu({ settings, change, connections, openConnections, disabled }: Props) {
   const [section, setSection] = useState<"chat" | "image" | "dictation" | null>(null);
+  const chat = useModelChoices(chatModels, connections, settings.chatModel);
+  const images = useModelChoices(imageModels, connections, settings.imageModel);
   function toggle(key: typeof section) {
     setSection((current) => current === key ? null : key);
   }
@@ -75,7 +70,7 @@ export function ModelMenu({ settings, change, connections, openConnections, disa
           icon={MessageSquareText}
           open={section === "chat"}
           toggle={() => toggle("chat")}
-          choices={modelChoices(chatModels, connections)}
+          choices={chat}
           value={settings.chatModel}
           disabled={disabled}
           select={(chatModel) => change({ chatModel })}
@@ -85,7 +80,7 @@ export function ModelMenu({ settings, change, connections, openConnections, disa
           icon={Image}
           open={section === "image"}
           toggle={() => toggle("image")}
-          choices={modelChoices(imageModels, connections)}
+          choices={images}
           value={settings.imageModel}
           disabled={disabled}
           select={(imageModel) => change({ imageModel })}

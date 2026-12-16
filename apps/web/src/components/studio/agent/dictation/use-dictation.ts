@@ -2,13 +2,13 @@ import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { FunctionArgs } from "convex/server";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { maxDictationSeconds } from "@my-better-t-app/backend/agent/dictation";
-import type { AgentProvider } from "@my-better-t-app/backend/agent/models";
+import type { PersonalProvider } from "@my-better-t-app/backend/agent/models";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { DictationError, recognizeDictation, recordDictation, type Recording } from "@/lib/comic/agent/dictation";
 
 type Transcribe = (args: FunctionArgs<typeof api.agent.dictation.transcribe>) => Promise<string>;
-export type Dictation = { provider?: AgentProvider; disconnected?: boolean; transcribe: Transcribe; visible: boolean };
+export type Dictation = { provider?: PersonalProvider; disconnected?: boolean; transcribe: Transcribe; visible: boolean };
 
 type State =
   | { phase: "requesting" | "transcribing" }

@@ -21,6 +21,15 @@ test("la dictée suit le chat, puis le premier compte connecté et enfin le navi
   expect(resolveDictation(settings, keys).provider).toBeUndefined();
 });
 
+test("avec Trame, la dictée automatique reste sur le navigateur même si une clé personnelle existe", () => {
+  const keys = { trame: true, openrouter: true, gemini: false, openai: false };
+  const settings = defaultOptionsByProvider.trame;
+  expect(resolveDictation(settings, keys).provider).toBeUndefined();
+  expect(resolveDictation({ ...settings, dictation: "openrouter" }, keys).provider).toBe("openrouter");
+  keys.openrouter = false;
+  expect(resolveDictation(defaultOptions, keys).provider).toBeUndefined();
+});
+
 test("un choix explicite prime sur le chat et ne bascule pas sur un autre compte payant", () => {
   const keys = { openrouter: true, gemini: true, openai: false };
   const choice = (dictation) => resolveDictation({ ...defaultOptions, dictation }, keys);

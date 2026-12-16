@@ -1,6 +1,7 @@
 "use node";
 import type { FinishInfo } from "@tanstack/ai";
 import type { Doc } from "../_generated/dataModel";
+import { imageModels } from "../../agent/models";
 import type { Drawing } from "../../agent/validate";
 import {
   closestRatio, drawingPrompt, imageRatios, ProviderError, providerTimeout,
@@ -69,12 +70,14 @@ function dataUrl(reference: Reference) {
 }
 
 export async function draw(key: string, turn: Turn, drawing: Drawing, references: Reference[]): Promise<DrawingResponse> {
-  const model = turn.settings.imageModel;
+  const { model } = imageModels[turn.settings.imageModel as keyof typeof imageModels];
   const { result, cost } = await imageRequest(key, {
     model,
     n: 1,
-    // Seedream 4.5 requires at least its 2K tier in the provider API.
-    resolution: model === "bytedance-seed/seedream-4.5" ? "2K" : "1K",
+    // GPT Image takes a quality tier instead of a resolution. Keep both Seedream versions at 2K.
+    ...(model.startsWith("openai/gpt-image-")
+      ? { quality: "medium" }
+      : { resolution: model.startsWith("bytedance-seed/") ? "2K" : "1K" }),
     aspect_ratio: closestRatio(drawing.aspect, imageRatios),
     prompt: drawingPrompt(turn, drawing, references),
     ...(references.length && {

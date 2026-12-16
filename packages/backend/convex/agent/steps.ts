@@ -1,4 +1,5 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { reserve, settle } from "../billing/quota";
 import { internalMutation, type MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { annotationSources } from "../../agent/annotations";
@@ -13,7 +14,7 @@ import { narrativeNote } from "./tables";
 import { schedule } from "./turns";
 
 const ticket = { id: v.id("agentTurns"), step: v.number() };
-function current(turn: Doc<"agentTurns"> | null, step: number): turn is Doc<"agentTurns"> {
+function current(turn: Doc<"agentTurns"> | null, step: number): turn is Doc<"agentTurns"> & { status: "planning" | "drawing" } {
   return !!turn && turn.step === step && (turn.status === "planning" || turn.status === "drawing");
 }
 
@@ -44,15 +45,28 @@ async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, statu
 }
 
 function imageTotals(turn: Doc<"agentTurns">, cost?: number) {
+  if (providerForModel(turn.settings.imageModel) === "trame") return {};
   return { spent: turn.spent + (cost ?? 0), costKnown: turn.costKnown && cost !== undefined };
 }
 
 async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string, imageCost?: number) {
+  await settle(ctx, turn, imageCost);
   await ctx.db.patch(turn._id, {
     status: "failed", running: false, partial: undefined, error,
     ...(turn.status === "drawing" && turn.running && imageTotals(turn, imageCost)),
   });
   await reportCompletion(ctx, turn, "failed");
+}
+
+async function admit(ctx: MutationCtx, turn: Doc<"agentTurns">, bucket: "images" | "chat") {
+  try {
+    await reserve(ctx, turn, bucket);
+    return true;
+  } catch (error) {
+    if (!(error instanceof ConvexError)) throw error;
+    await failTurn(ctx, turn, String(error.data));
+    return false;
+  }
 }
 
 async function planningHistory(ctx: MutationCtx, turn: Doc<"agentTurns">) {
@@ -90,7 +104,9 @@ export const take = internalMutation({
     const model = turn.status === "planning" ? turn.settings.chatModel : turn.settings.imageModel;
     const provider = providerForModel(model);
     const sealed = await sealedProviderKey(ctx, turn.ownerId, provider);
-    if (!sealed) {
+    if (provider === "trame") {
+      if (turn.status === "drawing" && !await admit(ctx, turn, "images")) return null;
+    } else if (!sealed) {
       await failTurn(ctx, turn, missingConnection(provider));
       return null;
     }
@@ -111,10 +127,16 @@ export const progress = internalMutation({
     tokens: v.number(),
     spent: v.number(),
     costKnown: v.boolean(),
+    usageCost: v.optional(v.number()),
   },
-  handler: async (ctx, { id, step, ...update }): Promise<boolean> => {
+  handler: async (ctx, { id, step, usageCost, ...update }): Promise<boolean> => {
     const turn = await ctx.db.get(id);
-    if (!current(turn, step) || turn.status !== "planning" || !turn.running) return false;
+    if (!turn || turn.step !== step || update.calls < (turn.calls ?? 0)) return false;
+    if (turn.reservation?.bucket === "chat" && usageCost !== undefined) await settle(ctx, turn, usageCost);
+    if (turn.status !== "planning" || !turn.running) return false;
+    if (providerForModel(turn.settings.chatModel) === "trame" && update.calls > (turn.calls ?? 0)) {
+      if (!await admit(ctx, turn, "chat")) return false;
+    }
     await ctx.db.patch(id, update);
     return true;
   },
@@ -125,6 +147,7 @@ export const fail = internalMutation({
   handler: async (ctx, { id, step, error, imageCost }) => {
     const turn = await ctx.db.get(id);
     if (current(turn, step)) await failTurn(ctx, turn, error, imageCost);
+    else if (turn?.step === step && turn.status === "dismissed") await settle(ctx, turn, imageCost);
   },
 });
 
@@ -139,7 +162,12 @@ export const complete = internalMutation({
   },
   handler: async (ctx, { id, step, cost, imagePrice, plan, notes, storage }): Promise<boolean> => {
     const turn = await ctx.db.get(id);
+    if (turn?.step === step && turn.status === "dismissed") {
+      await settle(ctx, turn, cost);
+      return false;
+    }
     if (!current(turn, step) || !turn.running) return false;
+    await settle(ctx, turn, cost);
     if (turn.status === "planning" && plan && !storage) {
       const parsed = planSchema.parse(JSON.parse(plan));
       const { drawings } = validatePlan(parsed, contextSchema.parse(JSON.parse(turn.context)));

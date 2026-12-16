@@ -3,6 +3,7 @@ import { useConvexAuth, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { ProviderKeyPreviews } from "@my-better-t-app/backend/agent/key-preview";
 import type { DirectProvider, ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { BillingContext, useAgentAccess } from "@/components/subscription/access";
 import { Chat, type ChatProps } from "./chat";
 import { AgentConnections } from "./connections";
 import { ConversationPicker } from "./conversation-picker";
@@ -19,21 +20,23 @@ type Props = AgentProps & {
 export default function AgentPanel(props: Props) {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const user = useQuery(api.auth.getCurrentUser, isAuthenticated ? {} : "skip");
-  const connection = useQuery(api.agent.keys.connection, isAuthenticated ? {} : "skip");
+  const connection = useAgentAccess(user?._id);
   const { editor, conversations } = props;
   if (!editor.ready || isLoading || (isAuthenticated && (!conversations || !user || !connection))) {
     return <AgentLoading />;
   }
   if (!isAuthenticated || !user || !connection || !conversations) return <AgentSetup mode="sign-in" />;
-  const connections = { openrouter: connection.connected, gemini: !!connection.gemini, openai: !!connection.openai };
+  const connections = { trame: !!connection.billing?.subscription, openrouter: connection.connected, gemini: !!connection.gemini, openai: !!connection.openai };
   return (
-    <Chats
-      key={user._id}
-      {...props}
-      conversations={conversations}
-      connections={connections}
-      keyPreviews={connection.keyPreviews}
-    />
+    <BillingContext.Provider value={connection.billing}>
+      <Chats
+        key={user._id}
+        {...props}
+        conversations={conversations}
+        connections={connections}
+        keyPreviews={connection.keyPreviews}
+      />
+    </BillingContext.Provider>
   );
 }
 

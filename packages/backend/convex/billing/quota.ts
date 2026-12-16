@@ -1,0 +1,123 @@
+import { ConvexError } from "convex/values";
+import { studioOnly, trameChat, trameImages } from "../../agent/catalog";
+import type { Doc } from "../_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { activeSubscription, usageFor } from "./account";
+import { micros, configured, week, weeklyLimits } from "./config";
+
+// Conservative admission estimates, not the final price. Reconcile against
+// usage.cost for each individual request, including intermediate tool calls.
+const estimates = {
+  "trame/flash": 0.02,
+  "trame/flash-lite": 0.005,
+  "trame/sonnet": 0.04,
+  "trame/hydrogen": 0.03,
+  "trame/seedream": 0.018,
+  "trame/nano-banana": 0.10,
+  "trame/nano-banana-3": 0.10,
+  "trame/sunburst": 0.15,
+} satisfies Record<keyof typeof trameChat | keyof typeof trameImages, number>;
+
+type Model = keyof typeof estimates;
+type Bucket = "chat" | "images";
+type Turn = Doc<"agentTurns">;
+const studioRequired = "Ce modèle nécessite Trame Studio. Choisissez un modèle Pro ou utilisez votre compte OpenRouter.";
+
+export async function checkModelSelection(ctx: QueryCtx, ownerId: string, before: Turn["settings"], after: Turn["settings"]) {
+  const selectingStudio = (["chatModel", "imageModel"] as const)
+    .some((field) => before[field] !== after[field] && studioOnly(after[field]));
+  if (selectingStudio && (await activeSubscription(ctx, ownerId))?.tier !== "studio")
+    throw new ConvexError(studioRequired);
+}
+
+function estimate(model: string, price?: number) {
+  const dollars = price && price > 0 ? price : estimates[model as Model];
+  return Math.max(1, Math.ceil(dollars * micros));
+}
+
+async function access(ctx: QueryCtx, ownerId: string) {
+  const sub = await activeSubscription(ctx, ownerId);
+  if (!sub) return;
+  const limits = weeklyLimits(sub.tier);
+  if (!limits) return;
+  const usage = await usageFor(ctx, ownerId, sub.id);
+  const counters = usage?.weekStart === sub.weekStart
+    ? { weekStart: sub.weekStart, chat: usage.chat, images: usage.images }
+    : { weekStart: sub.weekStart, chat: 0, images: 0 };
+  return { usage, sub, limits, counters };
+}
+
+export async function billingStatus(ctx: QueryCtx, ownerId: string) {
+  if (!configured()) return;
+  const state = await access(ctx, ownerId);
+  if (!state) return { enabled: !!weeklyLimits("pro"), subscription: null };
+  const { limits, counters, sub } = state;
+  function remaining(bucket: Bucket) {
+    return Math.max(0, 100 * (limits[bucket] - counters[bucket]) / limits[bucket]);
+  }
+  const included = (id: string) => sub.tier === "studio" || !studioOnly(id);
+  return {
+    enabled: true,
+    subscription: {
+      tier: sub.tier, canceling: sub.canceling, expiresAt: sub.expiresAt,
+      resetsAt: counters.weekStart + week, chat: remaining("chat"), images: remaining("images"),
+      imageRates: Object.fromEntries(Object.keys(trameImages).filter(included)
+        .map((id) => [id, 100 * estimate(id) / limits.images])),
+      chatAvailable: Object.fromEntries(Object.keys(trameChat).filter(included)
+        .map((id) => [id, limits.chat - counters.chat >= estimate(id)])),
+    },
+  };
+}
+
+export async function imageEstimate(ctx: QueryCtx, turn: Turn) {
+  if (!turn.imagePrice) return;
+  const sub = await activeSubscription(ctx, turn.ownerId);
+  const limits = sub && weeklyLimits(sub.tier);
+  if (limits && (sub.tier === "studio" || !studioOnly(turn.settings.imageModel)))
+    return 100 * estimate(turn.settings.imageModel, turn.imagePrice) / limits.images;
+}
+
+export async function checkQuota(
+  ctx: QueryCtx, ownerId: string, bucket: Bucket, model: string, price?: number, count = 1,
+) {
+  const state = await access(ctx, ownerId);
+  if (!state) throw new ConvexError("Abonnement Trame indisponible. Choisissez un fournisseur personnel.");
+  if (!Object.prototype.hasOwnProperty.call(bucket === "chat" ? trameChat : trameImages, model))
+    throw new ConvexError("Modèle Trame indisponible.");
+  if (state.sub.tier !== "studio" && studioOnly(model)) throw new ConvexError(studioRequired);
+  const amount = estimate(model, price);
+  if (!Number.isSafeInteger(amount) || state.counters[bucket] + count * amount > state.limits[bucket]) {
+    const label = bucket === "chat" ? "de l’assistant" : "des illustrations";
+    throw new ConvexError("Limite hebdomadaire " + label + " insuffisante. Choisissez un autre modèle ou un fournisseur personnel.");
+  }
+  return { ...state, amount };
+}
+
+export async function reserve(ctx: MutationCtx, turn: Turn, bucket: Bucket) {
+  const chat = bucket === "chat";
+  const { usage, sub, counters, amount } = await checkQuota(ctx, turn.ownerId, bucket,
+    chat ? turn.settings.chatModel : turn.settings.imageModel, chat ? undefined : turn.imagePrice);
+  const values = { ...counters, [bucket]: counters[bucket] + amount };
+  const usageId = usage?._id ?? await ctx.db.insert("trameUsage", {
+    ownerId: turn.ownerId, subscriptionId: sub.id, ...values,
+  });
+  if (usage) await ctx.db.patch(usageId, values);
+  await ctx.db.patch(turn._id, {
+    reservation: { usageId, bucket, weekStart: counters.weekStart, amount },
+  });
+}
+
+// A missing price on a successful or indeterminate call keeps the estimate.
+// A definitely unbilled rejection releases it. A late reply cannot touch a new week.
+export async function settle(ctx: MutationCtx, turn: Turn, cost?: number) {
+  const hold = turn.reservation;
+  if (!hold) return;
+  await ctx.db.patch(turn._id, { reservation: undefined });
+  if (cost === undefined || !Number.isFinite(cost) || cost < 0) return;
+  const account = await ctx.db.get(hold.usageId);
+  if (account && account.weekStart === hold.weekStart) {
+    await ctx.db.patch(account._id, {
+      [hold.bucket]: Math.max(0, account[hold.bucket] - hold.amount + Math.ceil(cost * micros)),
+    });
+  }
+}

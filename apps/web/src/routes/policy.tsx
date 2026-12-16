@@ -113,7 +113,8 @@ const sections = [
       <>
         <p>
           Si vous utilisez l’assistant de l’atelier, Trame transmet votre demande au fournisseur choisi
-          (Google Gemini, OpenAI ou OpenRouter). Le contexte peut inclure vos échanges récents, vos calques,
+          (Google Gemini, OpenAI ou OpenRouter). Les modèles inclus dans l’abonnement passent par OpenRouter.
+          Le contexte peut inclure vos échanges récents, vos calques,
           les images sélectionnées, les fiches de personnages et les pièces jointes, même pour un projet privé.
         </p>
         <p>
@@ -126,6 +127,21 @@ const sections = [
           Déconnecter un fournisseur dans la rubrique « Sécurité » des paramètres supprime sa clé de Trame.
         </p>
       </>
+    ),
+  },
+  {
+    id: "abonnement",
+    title: "Paiement et abonnement",
+    content: (
+      <p>
+        Pour ouvrir un abonnement, Trame utilise votre adresse e-mail et votre identifiant de compte
+        pour vous associer à un client Polar. Vous saisissez vos informations de paiement chez Polar.
+        Le composant Polar de Convex synchronise les informations de facturation et d’abonnement.
+        Trame enregistre la consommation hebdomadaire de l’assistant et des illustrations pour
+        appliquer les limites de votre offre. Consultez la{" "}
+        <a href="https://polar.sh/legal/privacy-policy">politique de confidentialité de Polar</a>
+        {" "}pour connaître le traitement de vos données de paiement.
+      </p>
     ),
   },
   {

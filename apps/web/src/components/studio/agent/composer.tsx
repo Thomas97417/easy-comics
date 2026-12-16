@@ -38,6 +38,7 @@ type Props = Pick<AgentProps, "editor"> & {
   role: AgentRole;
   chooseRole: (role: AgentRole) => void;
   needsConnection: boolean;
+  exhausted?: boolean;
   draft?: StoryboardDraft;
   reuseAttachments?: boolean;
   busy?: boolean;
@@ -59,6 +60,7 @@ export function Composer({
   role,
   chooseRole,
   needsConnection,
+  exhausted,
   draft,
   reuseAttachments,
   busy,
@@ -85,7 +87,7 @@ export function Composer({
     setText((current) => current && !/\s$/.test(current) ? current + " " + transcript : current + transcript);
     field.current?.focus({ preventScroll: true });
   });
-  const canSend = !voice.state && !needsConnection && !busy && !stop && (!active || revising) && !draft?.invalid
+  const canSend = !voice.state && !needsConnection && !exhausted && !busy && !stop && (!active || revising) && !draft?.invalid
     && !tooManyPlans && excess <= 0 && !!(text.trim() || draft?.notes.length);
   const disabled = stop ? busy : !canSend;
 

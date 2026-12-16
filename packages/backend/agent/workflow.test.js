@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import { seal, unseal } from "../convex/agent/vault";
 import { defaultOptions } from "./commands";
-import { agent, draftKey, messageArgs, sendArgs, restoreMocks, setup, provider } from "./fixtures";
+import { agent, draftKey, messageArgs, sendArgs, restoreMocks, routerText, setup, provider } from "./fixtures";
 
 afterEach(restoreMocks);
 
@@ -196,9 +196,8 @@ test("les annotations révisent le plan retouché en une demande sans lancer les
     .filter((request) => request.url.endsWith("/chat/completions"));
   expect(chats).toHaveLength(2);
   const { messages } = await chats.at(-1).json();
-  expect(messages[0].content).toContain("commandIndex");
-  const content = messages[1].content;
-  const input = JSON.parse(typeof content === "string" ? content : content[0].text);
+  expect(routerText(messages[0])).toContain("commandIndex");
+  const input = JSON.parse(routerText(messages[1]));
   expect(input).toMatchObject({ request: turn.text, annotations });
   expect(JSON.parse(input.history.at(-1).response).commands[1].prompt).toBe("Un quai désert");
   expect(images).toHaveLength(0);
@@ -265,7 +264,7 @@ test("une page jointe reste nommée dans le scénario et la génération après 
   const imageRequests = await requestsTo("/images");
   expect(imageRequests).toHaveLength(2);
   expect(imageRequests[1]).toMatchObject({
-    model: "bytedance-seed/seedream-4.5",
+    model: "bytedance-seed/seedream-5-0-flash",
     resolution: "2K",
     aspect_ratio: "21:9",
     input_references: [{ type: "image_url", image_url: { url: image } }],

@@ -41,6 +41,7 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
   r2Sync: perMinute(20, 10),
 
   openRouterConnect: perMinute(5, 3),
+  billing: perMinute(6, 3),
   agentDictation: perMinute(12, 6),
   agentRequest: perMinute(12, 6),
   agentEdit: perMinute(40, 12),

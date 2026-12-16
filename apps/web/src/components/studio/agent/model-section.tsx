@@ -1,17 +1,9 @@
 import { useId, useRef } from "react";
 import { ChevronDown, type LucideIcon } from "lucide-react";
-import {
-  DropdownMenuGroup, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuGroup, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-
-export type Choice<T extends string> = {
-  value: T;
-  label: string;
-  detail: string;
-  summary?: string;
-  unavailable?: string;
-};
+import { ModelChoices, type Choice } from "./model-choices";
+import { ModelUsageIndicator } from "./model-usage";
 
 type Props<T extends string> = {
   label: string;
@@ -28,7 +20,7 @@ export function ModelSection<T extends string>({ label, icon: Icon, value, choic
   const id = useId();
   const selected = useRef<HTMLDivElement>(null);
   const current = choices.find((choice) => choice.value === value)!;
-  const ordered = [...choices].sort((a, b) => Number(!!a.unavailable) - Number(!!b.unavailable));
+  const warning = current.locked ? "Studio requis" : current.unavailable;
   return (
     <DropdownMenuGroup aria-label={label}>
       <DropdownMenuItem
@@ -47,41 +39,17 @@ export function ModelSection<T extends string>({ label, icon: Icon, value, choic
         </span>
         <span className="grid min-w-0 flex-1 gap-0.5">
           <span className="text-[13px] leading-4 font-semibold">{label}</span>
-          <span className={cn("text-[11px] leading-4 text-muted-foreground", current.unavailable && "text-primary")}>
+          <span className={cn("text-[11px] leading-4 text-muted-foreground", warning && "text-primary")}>
             {current.summary ?? current.label + " · " + current.detail}
-            {current.unavailable && " · " + current.unavailable}
+            {warning && " · " + warning}
           </span>
         </span>
+        {current.usage && <ModelUsageIndicator usage={current.usage} compact />}
         <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground motion-safe:transition-transform group-aria-expanded:rotate-180" />
       </DropdownMenuItem>
       {open && (
-        <DropdownMenuRadioGroup
-          id={id}
-          aria-label={label}
-          value={value}
-          onValueChange={select}
-          disabled={disabled}
-          className="my-1 ml-6 space-y-0.5 border-l border-input pl-2"
-        >
-          {ordered.map((choice) => (
-            <DropdownMenuRadioItem
-              key={choice.value}
-              ref={choice === current ? selected : undefined}
-              value={choice.value}
-              disabled={!!choice.unavailable}
-              closeOnClick={false}
-              className="min-h-11 cursor-pointer gap-1.5 py-1.5 pr-7 focus:bg-muted focus:text-foreground focus:**:text-inherit focus-visible:ring-1 focus-visible:ring-ring data-checked:bg-accent data-checked:text-accent-foreground data-[disabled]:opacity-75"
-            >
-              <span className="grid min-w-0 flex-1 leading-4">
-                <span className="font-medium">{choice.label}</span>
-                <span className="text-[11px] text-muted-foreground">{choice.detail}</span>
-              </span>
-              {choice.unavailable && (
-                <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">{choice.unavailable}</span>
-              )}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
+        <ModelChoices id={id} label={label} choices={choices} selected={selected}
+          value={value} onSelect={select} disabled={disabled} />
       )}
     </DropdownMenuGroup>
   );

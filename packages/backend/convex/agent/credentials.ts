@@ -1,12 +1,13 @@
 import { ConvexError } from "convex/values";
 import {
-  connectedProvider,
+  connectedPersonalProvider,
   defaultOptionsByProvider,
-  providerNames,
+  providerNames, providerForModel,
   type AgentProvider,
   type DirectProvider,
   type ProviderConnections,
 } from "../../agent/models";
+import { billingStatus, checkQuota } from "../billing/quota";
 import type { QueryCtx } from "../_generated/server";
 
 export function openRouterKeyFor(ctx: QueryCtx, ownerId: string) {
@@ -30,27 +31,31 @@ export function directKeyFor(ctx: QueryCtx, ownerId: string, provider: DirectPro
 }
 
 export async function providerAccess(ctx: QueryCtx, ownerId: string) {
-  const [openrouter, direct] = await Promise.all([
+  const [openrouter, direct, billing] = await Promise.all([
     openRouterKeyFor(ctx, ownerId),
     directKeysFor(ctx, ownerId).collect(),
+    billingStatus(ctx, ownerId),
   ]);
   const gemini = direct.find(({ provider }) => provider === "gemini");
   const openai = direct.find(({ provider }) => provider === "openai");
   const connections: ProviderConnections = {
+    trame: !!billing?.subscription,
     openrouter: !!openrouter?.sealed,
     gemini: !!gemini,
     openai: !!openai,
   };
   const keyPreviews = direct.length ? { gemini: gemini?.preview, openai: openai?.preview } : undefined;
-  return { connections, keyHash: openrouter?.keyHash, keyPreviews };
+  return { connections, billing, keyHash: openrouter?.keyHash, keyPreviews };
 }
 
 export async function initialOptions(ctx: QueryCtx, ownerId: string) {
   const { connections } = await providerAccess(ctx, ownerId);
-  return defaultOptionsByProvider[connectedProvider(connections) ?? "openrouter"];
+  if (connections.trame) return defaultOptionsByProvider.trame;
+  return defaultOptionsByProvider[connectedPersonalProvider(connections) ?? "openrouter"];
 }
 
 export async function sealedProviderKey(ctx: QueryCtx, ownerId: string, provider: AgentProvider) {
+  if (provider === "trame") return;
   const entry = provider === "openrouter"
     ? await openRouterKeyFor(ctx, ownerId)
     : await directKeyFor(ctx, ownerId, provider);
@@ -63,7 +68,14 @@ export function missingConnection(provider: AgentProvider) {
     : `Ajoutez votre clé API ${providerNames[provider]} dans Paramètres → Sécurité.`;
 }
 
-export async function requireProvider(ctx: QueryCtx, ownerId: string, provider: AgentProvider) {
+export async function requireProvider(
+  ctx: QueryCtx, ownerId: string, model: string, bucket: "chat" | "images", price?: number, count?: number,
+) {
+  const provider = providerForModel(model);
+  if (provider === "trame") {
+    await checkQuota(ctx, ownerId, bucket, model, price, count);
+    return;
+  }
   if (!(await sealedProviderKey(ctx, ownerId, provider))) {
     throw new ConvexError(missingConnection(provider));
   }

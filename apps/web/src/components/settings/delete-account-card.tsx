@@ -1,4 +1,6 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "convex/react";
+import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useState } from "react";
 import { LoaderCircle, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +22,7 @@ import { SettingsPanel, SettingsRow, settingsAction } from "./settings-card";
 
 export default function DeleteAccountCard() {
   const navigate = useNavigate();
+  const subscription = useQuery(api.agent.keys.connection, {})?.billing?.subscription;
   const [deleting, setDeleting] = useState(false);
 
   async function deleteAccount() {
@@ -54,6 +57,13 @@ export default function DeleteAccountCard() {
               <AlertDialogTitle>Supprimer votre compte ?</AlertDialogTitle>
               <AlertDialogDescription>
                 La suppression de votre compte Trame est définitive.
+                {subscription && !subscription.canceling && (
+                  <> Elle ne met pas fin à la facturation. Pensez à{" "}
+                    <Link to="/settings" search={{ section: "subscription" }} className="font-semibold underline">
+                      résilier votre abonnement sur Polar
+                    </Link> avant de fermer votre compte.
+                  </>
+                )}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

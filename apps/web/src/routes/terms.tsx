@@ -91,13 +91,43 @@ const sections = [
     content: (
       <>
         <p>
-          L’assistant de l’atelier est facultatif. Il utilise votre compte chez le fournisseur choisi.
-          Les dictées, les conversations et les illustrations peuvent entraîner des frais distincts selon les tarifs
-          de ce fournisseur. Une génération peut continuer après la fermeture de l’onglet.
+          L’assistant est facultatif. Avec une connexion personnelle, le fournisseur choisi facture
+          les dictées, les conversations et les illustrations selon ses tarifs. Avec un modèle Trame, chaque appel
+          passe par OpenRouter et utilise la capacité incluse dans l’abonnement. Vous pouvez choisir
+          séparément les modèles de conversation et d’illustration.
         </p>
         <p>
-          Vérifiez les fichiers transmis et le nombre d’images demandé avant de confirmer.
+          Vérifiez le fournisseur, les fichiers transmis et le nombre d’images avant de confirmer.
+          Une génération peut continuer après la fermeture de l’onglet.
           Vous restez responsable des textes et des images que vous choisissez de publier.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "abonnement",
+    title: "Abonnement Trame",
+    content: (
+      <>
+        <p>
+          Polar encaisse les paiements et revend l’abonnement. Le prix est indiqué avant confirmation.
+          L’abonnement se renouvelle chaque mois jusqu’à résiliation. Vous pouvez le gérer ou le résilier
+          depuis <Link to="/settings" search={{ section: "subscription" }}>Paramètres → Abonnement</Link>.
+          La date de fin d’accès s’affiche après la résiliation.
+        </p>
+        <p>
+          L’assistant et les illustrations ont chacun une limite. Les capacités se renouvellent tous
+          les sept jours à partir de la souscription, sans report. La consommation varie selon les
+          modèles et les demandes. Si le coût d’un appel reste inconnu, Trame conserve son estimation.
+          Quand la capacité est insuffisante, vous pouvez attendre le renouvellement ou choisir votre
+          propre fournisseur. Trame ne facture aucun dépassement.
+        </p>
+        <p>
+          L’utilisation des modèles via Trame implique de respecter les{" "}
+          <a href="https://openrouter.ai/terms">conditions d’OpenRouter</a> et celles du modèle choisi.
+          Pour toute question de paiement ou de remboursement, consultez les{" "}
+          <a href="https://polar.sh/legal/checkout-buyer-terms">conditions d’achat de Polar</a>
+          {" "}ou contactez-nous.
         </p>
       </>
     ),
@@ -108,7 +138,8 @@ const sections = [
     content: (
       <p>
         Avant de fermer votre compte, exportez les planches à conserver et rendez privés les chapitres
-        que vous souhaitez retirer. La suppression depuis les <Link to="/settings">paramètres du compte</Link>{" "}
+        que vous souhaitez retirer. Résiliez votre abonnement dans le portail Polar pour arrêter les renouvellements.
+        La suppression depuis les <Link to="/settings">paramètres du compte</Link>{" "}
         est définitive et vous fait perdre l’accès à vos projets en ligne.
       </p>
     ),

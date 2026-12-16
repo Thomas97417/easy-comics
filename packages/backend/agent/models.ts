@@ -1,35 +1,24 @@
 import { z } from "zod";
+import { chatModels, imageModels, trameChat, trameImages } from "./catalog";
 
-export const providerNames = {
+export { chatModels, imageModels, trameChat, trameImages, studioOnly, type ModelUsage } from "./catalog";
+
+const personalProviderNames = {
   openrouter: "OpenRouter",
   gemini: "Google Gemini",
   openai: "OpenAI",
 } as const;
 
+export const providerNames = { trame: "Trame", ...personalProviderNames } as const;
+export type PersonalProvider = keyof typeof personalProviderNames;
 export type AgentProvider = keyof typeof providerNames;
-export type DirectProvider = Exclude<AgentProvider, "openrouter">;
+export type DirectProvider = Exclude<PersonalProvider, "openrouter">;
 export type ProviderConnections = Record<AgentProvider, boolean>;
 
-export function connectedProvider(connections: ProviderConnections, preferred?: AgentProvider) {
+export function connectedPersonalProvider(connections: ProviderConnections, preferred?: PersonalProvider) {
   if (preferred && connections[preferred]) return preferred;
-  return (Object.keys(providerNames) as AgentProvider[]).find((provider) => connections[provider]);
+  return (Object.keys(personalProviderNames) as PersonalProvider[]).find((provider) => connections[provider]);
 }
-
-type AgentModel = { label: string; provider: AgentProvider; model: string };
-
-export const chatModels = {
-  "google/gemini-3.5-flash": { label: "Gemini 3.5 Flash", provider: "openrouter", model: "google/gemini-3.5-flash" },
-  "google/gemini-3.1-flash-lite": { label: "Gemini 3.1 Flash Lite", provider: "openrouter", model: "google/gemini-3.1-flash-lite" },
-  "gemini/gemini-3.8-flash": { label: "Gemini 3.8 Flash", provider: "gemini", model: "gemini-3.8-flash" },
-  "openai/gpt-6.1-sol": { label: "GPT‑6.1 Sol", provider: "openai", model: "gpt-6.1-sol" },
-} as const satisfies Record<string, AgentModel>;
-
-export const imageModels = {
-  "bytedance-seed/seedream-4.5": { label: "Seedream 4.5", provider: "openrouter", model: "bytedance-seed/seedream-4.5" },
-  "google/gemini-nano-banana-2.1": { label: "Nano Banana 2.1", provider: "openrouter", model: "google/gemini-nano-banana-2.1" },
-  "gemini/gemini-nano-banana-2.1": { label: "Nano Banana 2.1", provider: "gemini", model: "gemini-nano-banana-2.1" },
-  "openai/gpt-image-2.6-flare": { label: "GPT Image 2.6 Flare", provider: "openai", model: "gpt-image-2.6-flare" },
-} as const satisfies Record<string, AgentModel>;
 
 const optionKeys = <T extends string>(models: Record<T, unknown>) => Object.keys(models) as T[];
 
@@ -47,18 +36,25 @@ export const optionsSchema = z.strictObject({
   role: z.enum(optionKeys(agentRoles)).optional(),
   chatModel: z.enum(optionKeys(chatModels)),
   imageModel: z.enum(optionKeys(imageModels)),
-  dictation: z.enum(["auto", "browser", ...optionKeys(providerNames)]).optional(),
+  dictation: z.enum(["auto", "browser", ...optionKeys(personalProviderNames)]).optional(),
 });
 
 export type AgentOptions = z.infer<typeof optionsSchema>;
 
+const trameDefaults = {
+  direct: false,
+  chatModel: "trame/flash-lite",
+  imageModel: "trame/seedream",
+} satisfies AgentOptions;
+
 export const defaultOptions: AgentOptions = {
   direct: false,
-  chatModel: "google/gemini-3.5-flash",
-  imageModel: "bytedance-seed/seedream-4.5",
+  chatModel: trameChat[trameDefaults.chatModel].model,
+  imageModel: trameImages[trameDefaults.imageModel].model,
 };
 
 export const defaultOptionsByProvider: Record<AgentProvider, AgentOptions> = {
+  trame: trameDefaults,
   openrouter: defaultOptions,
   gemini: { direct: false, chatModel: "gemini/gemini-3.8-flash", imageModel: "gemini/gemini-nano-banana-2.1" },
   openai: { direct: false, chatModel: "openai/gpt-6.1-sol", imageModel: "openai/gpt-image-2.6-flare" },

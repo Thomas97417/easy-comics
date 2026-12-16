@@ -39,6 +39,7 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, proposal, check
   const changes = draft?.changes ?? {};
   const editable = turn.status === "approval" && draft?.id === turn._id;
   const notes = draft?.notes.length ?? 0;
+  const [imageModel, setImageModel] = useState(turn.settings.imageModel);
   const [editing, setEditing] = useState(false);
   const [localOpen, setLocalOpen] = useState(false);
   const review = proposal?.review ?? (turn.excluded?.length ? reviewPlan(plan, turn.storyboardSource, turn.excluded) : undefined);
@@ -83,7 +84,7 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, proposal, check
       const selected = reviewPlan(revisePlan(plan, edits), turn.storyboardSource, excluded).plan;
       check(selected);
       const sources = await uploadRetouches(draftKey, pages, selected, turn.sourceIds);
-      await approve({ id: turn._id, changes: edits, excluded, sources });
+      await approve({ id: turn._id, changes: edits, excluded, sources, imageModel });
       close();
     });
   }
@@ -92,6 +93,8 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, proposal, check
   const approval = editable && draft && !notes && retained.length > 0 && (
     <Approval
       turn={turn}
+      imageModel={imageModel}
+      setImageModel={setImageModel}
       count={retained.filter(isImageCommand).length}
       retouch={retained.some((c) => c.tool === "editImage")}
       busy={busy}

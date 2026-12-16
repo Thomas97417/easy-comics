@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import { rateLimiter } from "../convex/rateLimits";
 import { defaultOptions } from "./commands";
-import { agent, draftKey, messageArgs, provider, routerStream, restoreMocks, sendArgs, setup } from "./fixtures";
+import { agent, draftKey, messageArgs, provider, routerStream, routerText, restoreMocks, sendArgs, setup } from "./fixtures";
 
 afterEach(restoreMocks);
 
@@ -31,7 +31,7 @@ test("deux conversations traitent leurs demandes et conservent leurs historiques
   const requests = new Map();
   spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const body = await new Request(input, init).json();
-    const { request, history } = JSON.parse(body.messages[1].content);
+    const { request, history } = JSON.parse(routerText(body.messages[1]));
     requests.set(request, history);
     await replies.get(request);
     return routerStream({ content: JSON.stringify({ message: "Voici la réponse.", commands: [] }) });

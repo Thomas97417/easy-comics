@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { agent, draftKey, provider, restoreMocks, sendArgs, setup } from "./fixtures";
+import { agent, draftKey, provider, restoreMocks, routerText, sendArgs, setup } from "./fixtures";
 
 afterEach(restoreMocks);
 
@@ -37,7 +37,7 @@ async function illustratedPreview() {
 async function lastChat() {
   const requests = globalThis.fetch.mock.calls.map(([url, init]) => new Request(url, init));
   const body = await requests.findLast((request) => request.url.endsWith("/chat/completions")).json();
-  return JSON.parse(body.messages[1].content);
+  return JSON.parse(routerText(body.messages[1]));
 }
 
 test("annoter un aperçu généré remplace seulement la proposition et garde les illustrations", async () => {

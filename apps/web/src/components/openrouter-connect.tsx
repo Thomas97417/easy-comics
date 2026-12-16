@@ -12,7 +12,7 @@ export function OpenRouterConnect({
   variant = "secondary",
 }: {
   className?: string;
-  variant?: "brand" | "outline" | "secondary";
+  variant?: "brand" | "ghost" | "secondary";
 }) {
   const begin = useAction(api.agent.oauth.begin);
   const [busy, setBusy] = useState(false);

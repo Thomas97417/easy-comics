@@ -29,7 +29,7 @@ type Turn = Doc<"agentTurns">;
 
 export async function draw(key: string, turn: Turn, drawing: Drawing, references: Reference[]): Promise<DrawingResponse> {
   const model = imageModels[turn.settings.imageModel as keyof typeof imageModels];
-  if (!model || model.provider === "openrouter") throw new ProviderError("Modèle d’illustration indisponible.");
+  if (!model || model.provider === "openrouter" || model.provider === "trame") throw new ProviderError("Modèle d’illustration indisponible.");
   const text = drawingPrompt(turn, drawing, references);
   const prompt = references.length ? [{ type: "text", content: text } as const, ...references.map(inlineImage)] : text;
   const options = { prompt, threadId: turn._id, numberOfImages: 1, timeout: providerTimeout, debug: false };

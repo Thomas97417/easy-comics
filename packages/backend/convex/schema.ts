@@ -2,6 +2,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { seriesTags } from "../series-tags";
 import { agentTables } from "./agent/tables";
+import { billingTables } from "./billing/tables";
 import { releaseInfo } from "./comics/seriesInfo";
 import { readingTables } from "./comics/reading";
 
@@ -9,6 +10,7 @@ const notificationFields = { recipientId: v.string(), publishedAt: v.number(), r
 
 export default defineSchema({
   ...agentTables,
+  ...billingTables,
   ...readingTables,
   comicCreationCounts: defineTable({
     ownerId: v.string(),
