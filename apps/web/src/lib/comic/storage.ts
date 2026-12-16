@@ -151,15 +151,38 @@ function draftUpdates() {
 export function watchDraft(draftKey: string, onChange: () => void) {
   const channel = draftUpdates();
   function receive(event: MessageEvent) {
-    if (event.data === draftKey) onChange();
+    if (event.data === draftKey || event.data?.draftKey === draftKey) onChange();
   }
   channel?.addEventListener("message", receive);
   return () => channel?.removeEventListener("message", receive);
 }
 
+type SeriesWrite = { seriesId: string; draftKey: string };
+const seriesListeners = new Set<(write: SeriesWrite) => void>();
+
+export function watchSeriesDrafts(seriesId: string, onChange: (draftKey: string) => void) {
+  const channel = draftUpdates();
+  function notify(write: SeriesWrite) {
+    if (write.seriesId === seriesId) onChange(write.draftKey);
+  }
+  function receive(event: MessageEvent<SeriesWrite | string>) {
+    if (typeof event.data !== "string") notify(event.data);
+  }
+  // BroadcastChannel ne reçoit pas les sauvegardes des autres éditeurs de ce même atelier.
+  seriesListeners.add(notify);
+  channel?.addEventListener("message", receive);
+  return () => {
+    seriesListeners.delete(notify);
+    channel?.removeEventListener("message", receive);
+  };
+}
+
 export async function writeDraft(key: string, draft: LocalComicDraft) {
   await writeEntry(key, { ...draft, updatedAt: Date.now() });
-  draftUpdates()?.postMessage(draft.draftKey);
+  const seriesId = draft.comic.targetSeries;
+  const change = seriesId ? { seriesId, draftKey: draft.draftKey } : draft.draftKey;
+  if (typeof change !== "string") seriesListeners.forEach((notify) => notify(change));
+  draftUpdates()?.postMessage(change);
 }
 
 type Thumbnail = { revision: number; image: Blob };

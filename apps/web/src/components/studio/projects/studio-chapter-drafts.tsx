@@ -1,34 +1,24 @@
 import { Check, Cloud, HardDrive } from "lucide-react";
-import { useContext, useEffect, useState } from "react";
+import { useContext } from "react";
 import {
   DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { useRouteList } from "@/hooks/use-route-list";
 import type { OwnedSeries } from "@/lib/comic/cloud";
 import { comicPages, comicSequences, comicTime, formatComicDate } from "@/lib/comic/format";
-import { studioDrafts } from "@/lib/comic/route-lists";
-import { listLocalDrafts, type DraftSummary } from "@/lib/comic/storage";
+import type { DraftSummary } from "@/lib/comic/storage";
 import { ProjectTabContext } from "./project-tab";
+import type { StudioChapterLists } from "./use-studio-chapter-lists";
 
 type Props = {
   series: OwnedSeries;
   current?: DraftSummary;
+  drafts: StudioChapterLists["drafts"];
+  local: DraftSummary[] | null;
 };
 
-export function StudioChapterDrafts({ series, current }: Props) {
+export function StudioChapterDrafts({ series, current, local, drafts: { results, status, loadMore } }: Props) {
   const tab = useContext(ProjectTabContext);
-  const ownerId = tab?.ownerId;
   const seriesId = series._id;
-  const { results, status, loadMore } = useRouteList(studioDrafts, { seriesId });
-  const [local, setLocal] = useState<DraftSummary[] | null>();
-  useEffect(() => {
-    let active = true;
-    void listLocalDrafts({ seriesId, ownerId }).then(
-      (drafts) => { if (active) setLocal(drafts); },
-      () => { if (active) setLocal(null); },
-    );
-    return () => { active = false; };
-  }, [seriesId, ownerId]);
 
   // Seul le compte confirme qu’un projet enregistré n’a pas déjà été publié ou programmé.
   const copies = new Map(local?.filter((item) => item.projectId).map((item) => [item.projectId, item]));
@@ -43,7 +33,7 @@ export function StudioChapterDrafts({ series, current }: Props) {
   // Garder le brouillon en cours visible dès sa création, avant sa première sauvegarde.
   if (current) drafts.unshift(current);
 
-  if (!drafts.length && local && status === "Exhausted") return null;
+  if (!drafts.length && local !== null) return null;
   return (
     <DropdownMenuGroup>
       <DropdownMenuSeparator className="my-1" />
@@ -74,9 +64,6 @@ export function StudioChapterDrafts({ series, current }: Props) {
           </DropdownMenuItem>
         );
       })}
-      {(local === undefined || status === "LoadingFirstPage") && (
-        <p role="status" className="p-2 text-xs text-muted-foreground">Chargement des brouillons…</p>
-      )}
       {local === null && <p role="alert" className="p-2 text-xs text-muted-foreground">Brouillons locaux indisponibles.</p>}
       {(status === "CanLoadMore" || status === "LoadingMore") && (
         <DropdownMenuItem closeOnClick={false} disabled={status === "LoadingMore"} onClick={loadMore}>

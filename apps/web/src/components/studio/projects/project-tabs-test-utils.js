@@ -39,7 +39,7 @@ function installDom() {
   };
 }
 
-function mockClient(project, { series, chapters = [], drafts = [] }) {
+function mockClient(project, { series, chapters = [], drafts = [], queries = {} }) {
   const projects = { page: chapters.length ? [...chapters, ...drafts] : [project], isDone: true, continueCursor: "" };
   const draftList = {
     page: drafts.map(({ _id, title, draftKey, pageCount, updatedAt }) => ({ projectId: _id, title, draftKey, pageCount, updatedAt })),
@@ -53,7 +53,7 @@ function mockClient(project, { series, chapters = [], drafts = [] }) {
   return {
     setAuth: (_, ready) => ready(!!project),
     clearAuth: () => {},
-    watchQuery: (reference, args) => ({
+    watchQuery: (reference, args) => queries[getFunctionName(reference)] ?? ({
       onUpdate: () => () => {},
       localQueryResult() {
         switch (getFunctionName(reference)) {
@@ -98,6 +98,20 @@ export function setupProjectTabs() {
 export const project = {
   _id: "cloud-id", draftKey: crypto.randomUUID(), ownerId: "creator", title: "Le rivage", revision: 1, pageCount: 1,
 };
+
+export const series = { _id: "dragon", title: "Le Dernier Dragon", chapterCount: 2, publishedChapterCount: 2 };
+export const chapters = ["Le sommet des cendres", "Sous la coquille"].map((title, index) => ({
+  ...project, title, _id: "project-" + index, draftKey: crypto.randomUUID(), chapter: index + 1,
+  seriesId: series._id, publicationId: "chapter-" + index,
+}));
+
+export async function mockSeries(drafts = []) {
+  const cloud = await import("@/lib/comic/cloud");
+  return spyOn(cloud, "loadComicDraft").mockImplementation(async ({ _id }) => ({
+    title: [...chapters, ...drafts].find((item) => item._id === _id).title,
+    pages: [newPage("Départ")],
+  }));
+}
 
 export async function mount(project, url = "/atelier", expected = "L’orage", collection = {}) {
   const root = createRootRoute();

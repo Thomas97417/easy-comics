@@ -4,13 +4,12 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useRouteList } from "@/hooks/use-route-list";
 import type { OwnedSeries } from "@/lib/comic/cloud";
-import { studioChapters } from "@/lib/comic/route-lists";
 import { newChapterSearch } from "@/lib/comic/studio-session";
 import { StudioMenu } from "../studio-controls";
 import { ProjectTabContext } from "./project-tab";
 import { StudioChapterDrafts } from "./studio-chapter-drafts";
+import { useStudioChapterLists } from "./use-studio-chapter-lists";
 
 type Props = {
   series: OwnedSeries;
@@ -25,7 +24,7 @@ type Props = {
 export function StudioChapterMenu({ series, projectId, chapter, title, scheduled, draftKey, pageCount }: Props) {
   const tab = useContext(ProjectTabContext);
   const [open, setOpen] = useState(false);
-  const { results, status, loadMore } = useRouteList(studioChapters, open ? { seriesId: series._id } : "skip");
+  const lists = useStudioChapterLists(series._id, draftKey, tab?.ownerId);
   const nextChapter = series.chapterCount + 1;
   const number = chapter ?? nextChapter;
   const draft = scheduled ? "Programmé" : "Brouillon";
@@ -35,6 +34,7 @@ export function StudioChapterMenu({ series, projectId, chapter, title, scheduled
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
         aria-label={label} title={label}
+        aria-busy={open && !lists || undefined}
         render={
           <Button
             type="button" variant="ghost"
@@ -51,13 +51,12 @@ export function StudioChapterMenu({ series, projectId, chapter, title, scheduled
         <ChevronDown className="size-3.5 text-muted-foreground" />
       </DropdownMenuTrigger>
       {/* L’éditeur masqué suspend les animations. Démonter le menu avant le changement d’onglet. */}
-      {open && (
+      {open && lists && (
         <StudioMenu className="flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden">
           <DropdownMenuGroup className="studio-scroll-area min-h-0 overflow-y-auto">
             <DropdownMenuLabel className="truncate">{series.title}</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {status === "LoadingFirstPage" && <p role="status" className="p-2 text-xs text-muted-foreground">Chargement des chapitres…</p>}
-            {results.map((item) => {
+            {lists.chapters.results.map((item) => {
               const current = item.projectId === projectId;
               return (
                 <DropdownMenuItem
@@ -81,13 +80,13 @@ export function StudioChapterMenu({ series, projectId, chapter, title, scheduled
                 <Check className="size-4 text-primary" aria-label="Chapitre actif" />
               </DropdownMenuItem>
             )}
-            {(status === "CanLoadMore" || status === "LoadingMore") && (
-              <DropdownMenuItem closeOnClick={false} disabled={status === "LoadingMore"} onClick={loadMore}>
-                {status === "LoadingMore" ? "Chargement…" : "Afficher plus de chapitres"}
+            {(lists.chapters.status === "CanLoadMore" || lists.chapters.status === "LoadingMore") && (
+              <DropdownMenuItem closeOnClick={false} disabled={lists.chapters.status === "LoadingMore"} onClick={lists.chapters.loadMore}>
+                {lists.chapters.status === "LoadingMore" ? "Chargement…" : "Afficher plus de chapitres"}
               </DropdownMenuItem>
             )}
             <StudioChapterDrafts
-              key={series._id} series={series}
+              series={series} drafts={lists.drafts} local={lists.local}
               current={chapter === undefined && !scheduled ? { draftKey, projectId, title, pageCount } : undefined}
             />
           </DropdownMenuGroup>

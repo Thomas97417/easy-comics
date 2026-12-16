@@ -1,24 +1,10 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { fireEvent, waitFor } from "@testing-library/react/pure";
 import { newPage } from "@/lib/comic/model";
 import { draftStorageKey, readDraft, writeDraft } from "@/lib/comic/storage";
-import { mount, project, setupProjectTabs } from "./project-tabs-test-utils";
+import { chapters, mockSeries, mount, project, series, setupProjectTabs } from "./project-tabs-test-utils";
 
 setupProjectTabs();
-
-const series = { _id: "dragon", title: "Le Dernier Dragon", chapterCount: 2, publishedChapterCount: 2 };
-const chapters = ["Le sommet des cendres", "Sous la coquille"].map((title, index) => ({
-  ...project, title, _id: "project-" + index, draftKey: crypto.randomUUID(), chapter: index + 1,
-  seriesId: series._id, publicationId: "chapter-" + index,
-}));
-
-async function mockSeries(drafts = []) {
-  const cloud = await import("@/lib/comic/cloud");
-  return spyOn(cloud, "loadComicDraft").mockImplementation(async ({ _id }) => ({
-    title: [...chapters, ...drafts].find((item) => item._id === _id).title,
-    pages: [newPage("Départ")],
-  }));
-}
 
 test("le menu retrouve le brouillon local fermé avec ses calques après rechargement", async () => {
   await mockSeries();
@@ -34,6 +20,8 @@ test("le menu retrouve le brouillon local fermé avec ses calques après recharg
   fireEvent.click(view.button("Fermer Sans titre"));
   await view.selected(first.title);
   await waitFor(() => expect(view.ui.getAllByRole("tab")).toHaveLength(1));
+  fireEvent.mouseDown(view.button(/Chapitre 1 ·/), { button: 0 });
+  expect((await view.ui.findByRole("menu")).textContent).toContain("Sans titre");
   view.ui.unmount();
 
   const other = crypto.randomUUID();
@@ -48,9 +36,12 @@ test("le menu retrouve le brouillon local fermé avec ses calques après recharg
   await back.selected("Sans titre");
   expect(back.router.state.location.search.brouillon).toBe(brouillon);
   expect(back.button(/Page 1.*1 calque/)).toBeTruthy();
+  const second = crypto.randomUUID();
+  await writeDraft(draftStorageKey(second), {
+    draftKey: second, comic: { title: "Autre brouillon", targetSeries: series._id, pages: [newPage("Page 1")] },
+  });
   fireEvent.mouseDown(back.button(/Chapitre 3 ·/), { button: 0 });
-  await back.ui.findByRole("menuitem", { name: /Sans titre/ });
-  await waitFor(() => expect(back.ui.queryByText("Chargement des brouillons…")).toBeNull());
+  await back.ui.findByRole("menuitem", { name: /Autre brouillon/ });
   expect(back.ui.getAllByRole("menuitem", { name: /Sans titre/ })).toHaveLength(1);
 });
 
