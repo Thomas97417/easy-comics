@@ -38,17 +38,23 @@ function withDom(run) {
   }
 }
 
-test("le carrousel affiche les vues et les mentions J’aime de la série entre le titre et l’auteur", () => {
+test("le carrousel regroupe les trois statistiques et affiche le format de la série à côté de l’auteur", () => {
   withDom(() => {
-    const item = { ...series, creator };
-    const { container } = render(createElement(RouterContextProvider, { router: catalogRouter() },
-      createElement(DiscoverFeature, { items: [item], activeItem: item })));
+    const router = catalogRouter();
+    const feature = (item) => createElement(RouterContextProvider, { router },
+      createElement(DiscoverFeature, { items: [item], activeItem: item }));
+    const { container, rerender } = render(feature({ ...series, creator, webtoon: true }));
     const ui = within(container);
-    const stats = ui.getByRole("heading", { name: item.title }).nextElementSibling;
+    const stats = ui.getByRole("heading", { name: series.title }).nextElementSibling;
     expect(within(stats).getByTitle("0 vue")).toBeTruthy();
     expect(within(stats).getByTitle("1 mention J’aime")).toBeTruthy();
-    expect(within(stats.nextElementSibling).getByRole("link", { name: creator.name })).toBeTruthy();
-    expect(ui.getByText("2 chapitres")).toBeTruthy();
+    expect(within(stats).getByTitle("2 chapitres")).toBeTruthy();
+    const details = within(stats.nextElementSibling);
+    expect(details.getByRole("link", { name: creator.name })).toBeTruthy();
+    expect(details.getByText("Webtoon")).toBeTruthy();
+    expect(details.queryByText("2 chapitres")).toBeNull();
+    rerender(feature({ ...series, creator }));
+    expect(details.getByText("Planches")).toBeTruthy();
   });
 });
 

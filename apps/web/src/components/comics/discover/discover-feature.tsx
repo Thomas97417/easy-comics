@@ -4,12 +4,12 @@ import type { ReactNode } from "react";
 import { CompactCount } from "@/components/compact-count";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { comicChapters, comicPages } from "@/lib/comic/format";
+import { comicPages } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ChapterNumberLink, ChapterSeriesLink } from "../chapter-links";
 import type { ComicCardData } from "../comic-cards";
 import { ComicEmpty } from "../comic-layout";
-import { PublicationStats } from "../comic-stats";
+import { ComicChapters, ComicLikes, ComicViews } from "../comic-stats";
 import { DiscoverFeatureCover, DiscoverFeatureCoverLoading } from "./discover-feature-cover";
 
 export const featureFrame = "overflow-hidden rounded-xl border bg-card";
@@ -75,9 +75,7 @@ export function DiscoverFeature({ items, activeItem, children }: {
 
 function DiscoverFeatureDetails({ item }: { item: ComicCardData }) {
   const isSeries = "chapterCount" in item;
-  const length = isSeries
-    ? <CompactCount count={item.chapterCount} format={comicChapters} />
-    : item.webtoon ? "Webtoon" : <CompactCount count={item.pageCount} format={comicPages} />;
+  const formatOrPages = item.webtoon ? "Webtoon" : isSeries ? "Planches" : <CompactCount count={item.pageCount} format={comicPages} />;
   const chapterSeries = isSeries ? null : item.series;
   const title = (
     <h2 className="comic-type line-clamp-2 text-[clamp(2rem,4.2vw,3.75rem)] wrap-anywhere">
@@ -91,7 +89,11 @@ function DiscoverFeatureDetails({ item }: { item: ComicCardData }) {
         <ChapterSeriesLink chapter={item} className="max-w-full rounded-sm hover:text-primary">{title}</ChapterSeriesLink>
       )}
       {isSeries ? (
-        <PublicationStats publication={item} className="mt-2 gap-x-4 text-sm font-semibold [&_svg]:text-primary" />
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold tabular-nums [&_svg]:text-primary">
+          <ComicViews count={item.viewCount} />
+          <ComicLikes count={item.likeCount} />
+          <ComicChapters count={item.chapterCount} />
+        </div>
       ) : (
         <p className="mt-2 flex max-w-full items-baseline gap-1.5 text-sm font-semibold text-muted-foreground">
           <ChapterNumberLink chapter={item} className="shrink-0 text-primary" />
@@ -109,7 +111,7 @@ function DiscoverFeatureDetails({ item }: { item: ComicCardData }) {
             </Link>
           </span>
         )}
-        <span className={cn(item.creator && "before:mr-2 before:content-['·']")}>{length}</span>
+        <span className={cn(item.creator && "before:mr-2 before:content-['·']")}>{formatOrPages}</span>
         {item.genre && <span className="before:mr-2 before:content-['·']">{item.genre}</span>}
       </p>
       {item.description?.trim() && (
