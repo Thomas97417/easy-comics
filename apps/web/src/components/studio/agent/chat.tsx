@@ -202,6 +202,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
         memory={thread.memory}
         empty={thread.turns.length === 0}
         referencesOpen={showReferences}
+        selectedImageCount={selectedImages.length}
         busy={busy}
         active={!!thread.active}
         chatProvider={chatProvider}
