@@ -91,7 +91,7 @@ test("les choix de dictée, chat et image restent indépendants et modifiables d
 test("l’ouverture au clavier suit le choix actif et le menu signale les services indisponibles", async () => {
   const { option, section, change } = await openMenu();
   fireEvent.click(section(/^Conversation/), { detail: 0 });
-  await waitFor(() => expect(document.activeElement === option(/Gemini 3.8 Flash OpenRouter/)).toBe(true));
+  await waitFor(() => expect(document.activeElement === option(/Claude Haiku 5.5 OpenRouter/)).toBe(true));
   fireEvent.click(section(/^Dictée vocale/), { detail: 0 });
   await waitFor(() => expect(document.activeElement === option(/Automatique/)).toBe(true));
   expect(option(/Web Speech API/).getAttribute("aria-disabled")).toBe("true");
@@ -110,6 +110,7 @@ test("les réglages restent consultables pendant une demande sans pouvoir change
 test("Pro présente Studio sans changer de modèle et permet de payer le même modèle via OpenRouter", async () => {
   const { option, section, change, ui } = await openMenu(false, "pro");
   fireEvent.click(section(/^Conversation/));
+  expect(ui.getAllByRole("menuitemradio")[0]).toBe(option(/Claude Haiku 5.5 Trame/));
   fireEvent.click(section(/Claude Sonnet 5.5 Trame .*Studio/));
   expect(change).not.toHaveBeenCalled();
   expect(ui.getByText(/Affinez le rythme/)).toBeTruthy();
@@ -124,8 +125,9 @@ test("Pro présente Studio sans changer de modèle et permet de payer le même m
 });
 
 test("Studio sélectionne les modèles avancés sur son abonnement", async () => {
-  const { option, section, change } = await openMenu(false, "studio");
+  const { option, section, change, ui } = await openMenu(false, "studio");
   fireEvent.click(section(/^Conversation/));
+  expect(ui.getAllByRole("menuitemradio")[0]).toBe(option(/Claude Haiku 5.5 Trame/));
   fireEvent.click(option(/Gemini 4 Hydrogen Trame/));
   expect(change).toHaveBeenLastCalledWith({ chatModel: "trame/hydrogen" });
   fireEvent.click(section(/^Illustration/));

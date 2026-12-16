@@ -88,13 +88,16 @@ export function routerStream(delta, cost = 0.01) {
   return new Response(part + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
 }
 
+// Anthropic sends cached messages as content blocks.
+export function routerText({ content }) {
+  return Array.isArray(content) ? content.map((part) => part.text).join("\n") : content;
+}
+
 export function routerPlanSchema(request) {
   expect(request.stream).toBe(true);
   expect(request.response_format).toBeUndefined();
   expect(request.tools.length).toBeGreaterThan(0);
-  // Anthropic uses content blocks for cached system instructions.
-  const content = request.messages[0].content;
-  const system = Array.isArray(content) ? content.map((part) => part.text).join("\n") : content;
+  const system = routerText(request.messages[0]);
   expect(system).toContain("updateLayer");
   expect(system).toContain("objet JSON");
   return JSON.parse(system.trim().split("\n").at(-1));

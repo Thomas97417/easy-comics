@@ -122,6 +122,17 @@ test("la signature, les doublons et les événements Polar désordonnés sont tr
   expect(await access()).toBeNull();
 });
 
+test.each(["Pro", "Studio"])("Trame %s utilise Haiku par défaut et conserve les choix enregistrés", async (tier) => {
+  const { alice } = await subscriber({ productId: tier === "Pro" ? env.POLAR_PRO_PRODUCT_ID : env.POLAR_STUDIO_PRODUCT_ID });
+  const { settings } = await alice.query(agent.studio.get, { draftKey });
+  expect(settings.chatModel).toBe("trame/flash-lite");
+  await alice.mutation(agent.studio.configure, { draftKey, settings: { ...settings, chatModel: "trame/flash" } });
+  const other = { draftKey, conversationKey: crypto.randomUUID() };
+  await alice.mutation(agent.studio.createConversation, other);
+  expect((await alice.query(agent.studio.get, other)).settings.chatModel).toBe("trame/flash-lite");
+  expect((await alice.query(agent.studio.get, { draftKey })).settings.chatModel).toBe("trame/flash");
+});
+
 test("clé Trame, appels d’outils et illustrations consomment deux limites indépendantes", async () => {
   const { alice, bob, usage, queued, state, update } = await subscriber();
   expect(await usage()).toMatchObject({ chat: 100, images: 100, resetsAt: start + week * 3 });
@@ -141,7 +152,10 @@ test("clé Trame, appels d’outils et illustrations consomment deux limites ind
   expect(calls).toHaveLength(2);
   expect(await usage()).toMatchObject({ chat: 75, images: 60 });
   for (const [input, init] of globalThis.fetch.mock.calls) {
-    const request = new Request(input, init);
+    const request = new Request(input instanceof Request ? input.clone() : input, init);
+    if (request.url.endsWith("/chat/completions")) {
+      expect((await request.json()).model).toBe("anthropic/claude-haiku-5.5");
+    }
     if (!request.url.endsWith("/images")) continue;
     expect(request.headers.get("authorization")).toBe("Bearer trame-only");
     expect((await request.json()).model).toBe("bytedance-seed/seedream-5-0-flash");
@@ -155,7 +169,7 @@ test("clé Trame, appels d’outils et illustrations consomment deux limites ind
 });
 
 test("deux conversations ne peuvent pas dépenser la même réserve et la semaine suivante repart à 100 %", async () => {
-  process.env.TRAME_WEEKLY_CHAT_USD = "0.02";
+  process.env.TRAME_WEEKLY_CHAT_USD = "0.005";
   const { t, alice, usage, update } = await subscriber();
   const id = await alice.mutation(agent.turns.send, sendArgs);
   const other = await alice.mutation(agent.turns.send, { ...sendArgs, draftKey: crypto.randomUUID() });
@@ -166,8 +180,8 @@ test("deux conversations ne peuvent pas dépenser la même réserve et la semain
   expect(await t.mutation(steps.progress, { ...progress, id: other })).toBe(false);
   expect((await usage()).chat).toBe(0);
   await expect(alice.mutation(agent.turns.send, { ...sendArgs, draftKey: crypto.randomUUID() })).rejects.toThrow("Limite");
-  await t.mutation(steps.progress, { ...progress, id, usageCost: 0.01 });
-  await t.mutation(steps.progress, { ...progress, id, usageCost: 0.01 });
+  await t.mutation(steps.progress, { ...progress, id, usageCost: 0.0025 });
+  await t.mutation(steps.progress, { ...progress, id, usageCost: 0.0025 });
   expect((await usage()).chat).toBe(50);
   await update({ currentPeriodStart: iso(now), currentPeriodEnd: iso(now + week * 4) });
   expect((await usage()).chat).toBe(50);
@@ -204,14 +218,14 @@ test("une réponse tardive après annulation ne modifie pas la limite de la nouv
   };
   const first = await startCall(crypto.randomUUID());
   await alice.mutation(agent.turns.finish, { id: first, applied: false });
-  expect((await usage()).chat).toBe(80);
+  expect((await usage()).chat).toBe(95);
   const clock = spyOn(Date, "now").mockReturnValue(now + week);
   try {
     const second = await startCall(crypto.randomUUID());
     expect(await t.mutation(steps.progress, { ...progress, id: first, usageCost: 0.06 })).toBe(false);
-    expect((await usage()).chat).toBe(80);
+    expect((await usage()).chat).toBe(95);
     await t.mutation(steps.fail, { id: second, step: 0, error: "Délai dépassé" });
-    expect((await usage()).chat).toBe(80);
+    expect((await usage()).chat).toBe(95);
   } finally {
     clock.mockRestore();
   }

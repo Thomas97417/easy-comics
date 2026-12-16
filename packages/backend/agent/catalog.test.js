@@ -5,6 +5,19 @@ import { chatModels, imageModels, optionsSchema, providerForModel, studioOnly, t
 
 afterEach(restoreMocks);
 
+test("OpenRouter personnel démarre avec Haiku et conserve les choix des conversations existantes", async () => {
+  const { alice } = await setup();
+  const { settings } = await alice.query(agent.studio.get, { draftKey });
+  expect(settings.chatModel).toBe("anthropic/claude-haiku-5.5");
+  expect(providerForModel(settings.chatModel)).toBe("openrouter");
+  const gemini = { ...settings, chatModel: "google/gemini-3.8-flash" };
+  await alice.mutation(agent.studio.configure, { draftKey, settings: gemini });
+  const other = { draftKey, conversationKey: crypto.randomUUID() };
+  await alice.mutation(agent.studio.createConversation, other);
+  expect((await alice.query(agent.studio.get, other)).settings).toEqual(settings);
+  expect((await alice.query(agent.studio.get, { draftKey })).settings).toEqual(gemini);
+});
+
 test("chaque modèle intégré est disponible avec une clé OpenRouter personnelle sans abonnement", async () => {
   const { alice } = await setup();
   const personal = (models) => Object.entries(models).filter(([, model]) => model.provider === "openrouter");

@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import sharp from "sharp";
 import { internal } from "../convex/_generated/api";
 import { planRequest } from "../convex/agent/planner";
-import { agent, draftKey, restoreMocks, routerChunk, routerPlanSchema, routerStream, sendArgs, setup } from "./fixtures";
+import { agent, draftKey, restoreMocks, routerChunk, routerPlanSchema, routerStream, routerText, sendArgs, setup } from "./fixtures";
 import { defaultOptions, maxPlanningCalls } from "./models";
 
 afterEach(restoreMocks);
@@ -60,8 +60,8 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
   expect(JSON.parse(turn.plan).commands[0].patch).toEqual({ x: 280 });
   expect(requests).toHaveLength(3);
   const [first, second, final] = requests;
-  expect(first.messages[0].content).toContain("spécialiste du lettrage");
-  expect(first.messages[1].content).not.toContain("Salut");
+  expect(routerText(first.messages[0])).toContain("spécialiste du lettrage");
+  expect(routerText(first.messages[1])).not.toContain("Salut");
   expect(first.tools.map((t) => t.function.name)).not.toContain("getPagePreview");
   const schema = JSON.stringify(routerPlanSchema(first));
   expect(first).toMatchObject({ stream: true, max_completion_tokens: 16000 });
@@ -74,7 +74,7 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
   expect(schema).not.toContain("generateImage");
   expect(final.tool_choice).toBe("none");
   const result = (body, name) =>
-    JSON.parse(body.messages.find((m) => m.tool_call_id === "call_" + name).content);
+    JSON.parse(routerText(body.messages.find((m) => m.tool_call_id === "call_" + name)));
   expect(result(second, "inspectLayer")).toMatchObject({ editable: false, layer: { text: "Salut" } });
   expect(result(second, "inspectSelection").count).toBe(1);
   expect(result(final, "validateLayout").overlaps).toEqual([["speech", "other"]]);
@@ -95,9 +95,9 @@ test("les outils retrouvent et modifient une bulle déverrouillée sans sélecti
   });
   await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify({ ...context, selection: [] }) });
   await queued.shift()();
-  expect(requests[0].messages[1].content).toContain("Bonjour");
+  expect(routerText(requests[0].messages[1])).toContain("Bonjour");
   const result = (name) =>
-    JSON.parse(requests[1].messages.find((m) => m.tool_call_id === "call_" + name).content);
+    JSON.parse(routerText(requests[1].messages.find((m) => m.tool_call_id === "call_" + name)));
   expect(result("inspectLayer")).toMatchObject({ editable: true });
   expect(result("proposeChanges")).toMatchObject({ valid: true, images: 0 });
   expect((await state()).turns[0]).toMatchObject({ status: "ready", outputs: [] });
@@ -152,7 +152,7 @@ test("seule la réponse finale peut fournir un plan, même si le brouillon de l�
   await queued.shift()();
   const [input, init] = calls.mock.calls[1];
   const { messages } = await new Request(input, init).json();
-  expect(JSON.parse(messages.at(-1).content)).toEqual({ valid: true, commands: 1, images: 0 });
+  expect(JSON.parse(routerText(messages.at(-1)))).toEqual({ valid: true, commands: 1, images: 0 });
   expect((await state()).turns[0]).toMatchObject({ status: "answered", plan: answer, calls: 2 });
 });
 

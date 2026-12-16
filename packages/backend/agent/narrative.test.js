@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
-import { agent, draftKey, provider, restoreMocks, routerPlanSchema, routerStream, sendArgs, setup } from "./fixtures";
+import { agent, draftKey, provider, restoreMocks, routerPlanSchema, routerStream, routerText, sendArgs, setup } from "./fixtures";
 import { maxNarrativeExcerpt } from "./narrative";
 
 afterEach(restoreMocks);
@@ -71,7 +71,7 @@ test("après le 400 Vertex, la reprise consulte les quatre pages avec les outils
   expect(final.tools).toEqual(retry.tools);
   expect(final.response_format).toBeUndefined();
   expect(final.messages.at(-1)).toMatchObject({ role: "tool", tool_call_id: "inspect4" });
-  expect(JSON.parse(final.messages.at(-1).content).page.id).toBe("p4");
+  expect(JSON.parse(routerText(final.messages.at(-1))).page.id).toBe("p4");
   const result = await state();
   expect(result.turns[0]).toMatchObject({
     status: "approval", activity: ["Lecture de la planche"], calls: 5, spent: 0.02, tokens: 300, attachments: [],

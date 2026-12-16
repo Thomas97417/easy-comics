@@ -1,13 +1,13 @@
-// Trame IDs are persisted in conversations. Keep the original default and
-// economy slots stable when upgrading the underlying OpenRouter models.
+// The agent menu and subscription page follow the catalog order.
+// Keep IDs stable because conversations persist them.
 export const trameChat = {
-  "trame/flash": {
-    label: "Gemini 3.8 Flash", model: "google/gemini-3.8-flash",
-    provider: "trame", tier: "pro", usage: "Standard",
-  },
   "trame/flash-lite": {
     label: "Claude Haiku 5.5", model: "anthropic/claude-haiku-5.5",
     provider: "trame", tier: "pro", usage: "Économique",
+  },
+  "trame/flash": {
+    label: "Gemini 3.8 Flash", model: "google/gemini-3.8-flash",
+    provider: "trame", tier: "pro", usage: "Standard",
   },
   "trame/sonnet": {
     label: "Claude Sonnet 5.5", model: "anthropic/claude-sonnet-5.5",

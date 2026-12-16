@@ -41,14 +41,20 @@ export const optionsSchema = z.strictObject({
 
 export type AgentOptions = z.infer<typeof optionsSchema>;
 
+const trameDefaults = {
+  direct: false,
+  chatModel: "trame/flash-lite",
+  imageModel: "trame/seedream",
+} satisfies AgentOptions;
+
 export const defaultOptions: AgentOptions = {
   direct: false,
-  chatModel: trameChat["trame/flash"].model,
-  imageModel: trameImages["trame/seedream"].model,
+  chatModel: trameChat[trameDefaults.chatModel].model,
+  imageModel: trameImages[trameDefaults.imageModel].model,
 };
 
 export const defaultOptionsByProvider: Record<AgentProvider, AgentOptions> = {
-  trame: { direct: false, chatModel: "trame/flash", imageModel: "trame/seedream" },
+  trame: trameDefaults,
   openrouter: defaultOptions,
   gemini: { direct: false, chatModel: "gemini/gemini-3.8-flash", imageModel: "gemini/gemini-nano-banana-2.1" },
   openai: { direct: false, chatModel: "openai/gpt-6.1-sol", imageModel: "openai/gpt-image-2.6-flare" },

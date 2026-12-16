@@ -116,7 +116,8 @@ test("Pro et Studio précèdent l’accès gratuit et le choix de Studio ouvre u
     expect(ui.getByText(/42,99\s*€/)).toBeTruthy();
     expect(ui.getByText("×4")).toBeTruthy();
     const [proCard, studioCard] = ui.getAllByRole("article");
-    for (const label of ["Claude Haiku 5.5", "Gemini 3.8 Flash", "Seedream 5.0 Flash", "Nano Banana 2.1"])
+    expect(proCard.querySelector("dd")?.firstElementChild?.textContent).toBe("Claude Haiku 5.5");
+    for (const label of ["Gemini 3.8 Flash", "Seedream 5.0 Flash", "Nano Banana 2.1"])
       expect(proCard.textContent).toContain(label);
     for (const label of ["Claude Sonnet 5.5", "Gemini 4 Hydrogen", "Nano Banana 3", "GPT Image 2.6 Sunburst"]) {
       expect(studioCard.textContent).toContain(label);
@@ -166,7 +167,7 @@ test("une limite épuisée ne bloque que le modèle concerné et le changement d
     expect(edits).toHaveLength(0);
     fireEvent.click(ui.getByRole("button", { name: "Assistant via OpenRouter" }));
     expect(edits).toEqual([{ chatModel: defaultOptionsByProvider.openrouter.chatModel }]);
-    ui.rerender(view({ ...subscription, images: 15, chat: 100, chatAvailable: { "trame/flash": true } }));
+    ui.rerender(view({ ...subscription, images: 15, chat: 100, chatAvailable: { [settings.chatModel]: true } }));
     expect(generate().disabled).toBe(true);
     expect(ui.getByText(/Capacité insuffisante/)).toBeTruthy();
     expect(edits).toHaveLength(1);
