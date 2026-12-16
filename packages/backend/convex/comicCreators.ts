@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { maxCreatorBioLength } from "../comic-file";
 import { mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
+import { creatorAvatar } from "./comics/avatars";
 import { creatorByUser } from "./comics/creatorProfile";
 import { comicText, publicCreatorSeries, requireComicUser, seriesCover } from "./comics/shared";
 import { rateLimiter } from "./rateLimits";
@@ -42,14 +43,19 @@ export const ranking = query({
         publicCreatorSeries(ctx, creatorId).take(3),
       ]);
       if (!profile) return null;
+      const [avatar, works] = await Promise.all([
+        creatorAvatar(ctx, profile).catch(() => null),
+        Promise.all(series.map(async (entry) => ({
+          _id: entry._id, title: entry.title, cover: await seriesCover(ctx, entry),
+        }))),
+      ]);
       return {
         _id: profile._id,
         name: profile.name,
+        avatar,
         bio: profile.bio,
         viewCount: period === "week" ? weeklyCount : count,
-        series: await Promise.all(series.map(async (entry) => ({
-          _id: entry._id, title: entry.title, cover: await seriesCover(ctx, entry),
-        }))),
+        series: works,
       };
     }));
     return { ...result, page: entries.filter((entry) => entry !== null) };

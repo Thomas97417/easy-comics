@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight, Eye, Trophy } from "lucide-react";
 import { CompactCount } from "@/components/compact-count";
+import { ProfileAvatar } from "@/components/thumbnail";
 import { buttonVariants } from "@/components/ui/button";
 import type { CreatorPeriod, RankedCreator } from "@/lib/comic/creator-ranking";
 import { formatComicViews } from "@/lib/comic/format";
@@ -62,19 +63,20 @@ export function CreatorRanking({ period, ranking, hasFeature }: {
 }
 
 function CreatorRow({ creator }: { creator: RankedCreator }) {
-  const { _id, name, rank, series, viewCount } = creator;
+  const { _id, name, avatar, rank, series, viewCount } = creator;
   return (
     <li value={rank}>
       <Link
         to="/createurs/$creatorId" params={{ creatorId: _id }}
-        className="group flex min-h-20 items-center gap-3 px-3 py-3 hover:bg-muted/50 focus-visible:-outline-offset-2 sm:min-h-24 sm:gap-6 sm:px-6"
+        className="group flex min-h-20 items-center gap-2.5 px-3 py-3 hover:bg-muted/50 focus-visible:-outline-offset-2 sm:min-h-24 sm:gap-4 sm:px-6"
       >
         <span className={cn(
-          "comic-type grid size-8 shrink-0 place-items-center text-xl tabular-nums sm:size-10 sm:text-2xl",
+          "comic-type grid size-7 shrink-0 place-items-center text-xl tabular-nums sm:mr-2 sm:size-10 sm:text-2xl",
           rank === 1 ? "-rotate-3 rounded-sm bg-brand text-brand-foreground shadow-[2px_2px_0_var(--foreground)]" : "text-muted-foreground",
         )}>
           {rank}
         </span>
+        <ProfileAvatar name={name} src={avatar} className="size-10 bg-brand/15 text-primary ring-1 ring-foreground/10 sm:size-12 sm:text-lg" />
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-base font-bold group-hover:text-primary sm:text-lg">{name}</h3>
           {series.length > 0 && (

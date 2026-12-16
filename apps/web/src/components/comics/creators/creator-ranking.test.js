@@ -82,6 +82,24 @@ test("les créateurs à la une restent ceux de la semaine quand le classement ch
   expect(slide.getByRole("link", { name: "Voir le profil" }).getAttribute("href")).toBe("/createurs/b");
 });
 
+test("le carrousel et le classement partagent la photo du profil et gardent son initiale en cas d’erreur", () => {
+  const author = { ...authors[0], avatar: "/anne.webp", bio: "Illustratrice" };
+  const { ui, ladder } = renderRanking([author], []);
+  const hero = within(ui.getByRole("region", { name: "Créateurs à la une" }));
+  for (const section of [hero, ladder]) {
+    const heading = section.getByRole("heading", { name: author.name });
+    const photo = section.getAllByAltText("").find((image) => image.getAttribute("src") === author.avatar);
+    expect(photo).toBeTruthy();
+    fireEvent.error(photo);
+    expect(section.getByText("A")).toBeTruthy();
+    expect(heading.textContent).toBe(author.name);
+  }
+  expect(hero.getByText(author.bio)).toBeTruthy();
+  const work = hero.getByRole("link", { name: "L’envol" });
+  expect(work.getAttribute("href")).toBe("/series/s");
+  expect(work.querySelector("img").getAttribute("src")).toBe("/cover.webp");
+});
+
 test("sans vues récentes, le carrousel indique le total et le classement hebdomadaire reste vide", () => {
   const { ui, ladder } = renderRanking([], [{ ...authors[2], viewCount: 20, bio: "Autrice de BD" }]);
   const hero = within(ui.getByRole("region", { name: "Créateurs à la une" }));

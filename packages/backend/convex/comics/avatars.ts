@@ -1,10 +1,21 @@
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
-import type { Id } from "../_generated/dataModel";
-import { internalMutation, internalQuery, type MutationCtx } from "../_generated/server";
+import type { Doc, Id } from "../_generated/dataModel";
+import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
 import { r2 } from "../r2";
 import { isOwnedAvatar, isProviderAvatar, syncAvatar } from "./avatarSync";
+
+export async function creatorAvatar(ctx: QueryCtx, { userId, searchAvatar }: Doc<"creators">) {
+  if (searchAvatar !== undefined) return searchAvatar ? ctx.storage.getUrl(searchAvatar) : null;
+  // Pendant la génération et pour les anciens profils, conserver la photo d’origine.
+  const image = (await authComponent.getAnyUserById(ctx, userId))?.image;
+  if (!image) return null;
+  if (/^https?:\/\//i.test(image)) return image;
+
+  if (!isOwnedAvatar(userId, image)) return null;
+  return (await r2.getMetadata(ctx, image))?.url ?? null;
+}
 
 export const source = internalQuery({
   args: { creatorId: v.id("creators") },
