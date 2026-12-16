@@ -9,7 +9,7 @@ import { useLayerSelection } from "@/hooks/use-layer-selection";
 import { indexLayers } from "@/lib/comic/layer-index";
 import { newImage, newPage, newText } from "@/lib/comic/model";
 
-test("le repère suit la sélection de l’atelier et son retrait conserve le brouillon et la portée", async () => {
+test("retirer le repère conserve le brouillon, la portée et le réglage de mémoire narrative", async () => {
   const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
   const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   const { window } = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -26,7 +26,9 @@ test("le repère suit la sélection de l’atelier et son retrait conserve le br
   page.layers.push(bubble, image);
   const index = indexLayers(page.layers);
   const comic = { title: "Le départ", pages: [page] };
-  const thread = { settings: defaultOptionsByProvider.openrouter, cards: [], turns: [] };
+  const thread = {
+    settings: { ...defaultOptionsByProvider.openrouter, includeMemory: false }, memory: [], cards: [], turns: [],
+  };
   const sent = [];
   const client = {
     mutation: async (mutation, args) => {
@@ -43,6 +45,7 @@ test("le repère suit la sélection de l’atelier et son retrait conserve le br
       return createElement("div", null,
         createElement("button", { onClick: () => selection.selectLayer(bubble.id) }, "Sélectionner la bulle"),
         createElement("button", { onClick: () => selection.selectLayer(image.id) }, "Sélectionner l’image"),
+        createElement("button", { onClick: () => selection.selectEntries([bubble.id, image.id]) }, "Sélectionner les deux"),
         createElement(Chat, {
           editor: { page, comic, draftKey: "repere", ...selection },
           thread, visible: true, selected: true, conversationKey: null,
@@ -54,6 +57,7 @@ test("le repère suit la sélection de l’atelier et son retrait conserve le br
     const ui = render(createElement(ConvexProvider, { client }, createElement(StudioChat)));
     const input = ui.getByRole("textbox", { name: "Message à l’agent" });
     const button = (name) => ui.getByRole("button", { name });
+    const toggle = () => ui.getByRole("switch", { name: "Inclure la mémoire narrative dans cette conversation" });
     function typeMessage(text) {
       input.focus();
       fireEvent.change(input, { target: { value: text } });
@@ -61,30 +65,40 @@ test("le repère suit la sélection de l’atelier et son retrait conserve le br
     }
 
     expect(ui.queryByText("Repère pour l’agent")).toBeNull();
+    expect(toggle().getAttribute("aria-checked")).toBe("false");
     fireEvent.click(button("Sélectionner la bulle"));
     expect(ui.getByText("Repère pour l’agent")).toBeTruthy();
     expect(ui.getByText(bubble.name)).toBeTruthy();
-    expect(ui.getByText("Tous les calques modifiables")).toBeTruthy();
+    expect(ui.getByText(page.name)).toBeTruthy();
+    expect(ui.queryByText("Planche active")).toBeNull();
+    expect(ui.queryByText("Tous les calques modifiables")).toBeNull();
     typeMessage("Déplace cette bulle.");
     await act(async () => fireEvent.click(button("Envoyer")));
     const first = JSON.parse(sent[0].context);
+    expect(sent[0].narrative).toBeUndefined();
     expect(first.active).toBe(page.id);
     expect(first.selection).toEqual([bubble.id]);
     expect(first.layers.map(({ id }) => id)).toEqual([bubble.id, image.id]);
 
     fireEvent.click(button("Sélectionner l’image"));
     expect(ui.getByText("Image jointe au message")).toBeTruthy();
+    fireEvent.click(button("Sélectionner les deux"));
+    expect(ui.getByText("2 calques")).toBeTruthy();
+    expect(ui.getByRole("textbox", { description: /Repère pour l’agent.*2 calques.*Image jointe au message/ })).toBe(input);
+    expect(button(/Mémoire narrative.*Désactivée/)).toBeTruthy();
     const text = "Décale tous les calques.";
     typeMessage(text);
     fireEvent.click(button("Retirer le repère"));
     expect(ui.queryByText("Repère pour l’agent")).toBeNull();
     expect(ui.queryByText("Image jointe au message")).toBeNull();
-    expect(ui.getByText("Tous les calques modifiables")).toBeTruthy();
+    expect(toggle().getAttribute("aria-checked")).toBe("false");
+    expect(ui.getByRole("textbox", { description: page.name })).toBe(input);
     expect(input.value).toBe(text);
     expect(window.document.activeElement).toBe(input);
     await act(async () => fireEvent.click(button("Envoyer")));
     expect(sent[1].text).toBe(text);
     expect(sent[1].sources).toEqual([]);
+    expect(sent[1].narrative).toBeUndefined();
     expect(JSON.parse(sent[1].context)).toMatchObject({
       active: page.id, selection: [], layers: [expect.objectContaining({ id: bubble.id }), expect.objectContaining({ id: image.id })],
     });

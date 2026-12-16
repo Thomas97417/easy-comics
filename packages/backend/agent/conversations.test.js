@@ -6,6 +6,38 @@ import { agent, draftKey, messageArgs, provider, routerStream, routerText, resto
 
 afterEach(restoreMocks);
 
+test("la dernière conversation sélectionnée est propre au compte et à la BD, même sans message", async () => {
+  const { alice, bob, queued } = await setup();
+  const second = { draftKey, conversationKey: crypto.randomUUID() };
+  const third = { draftKey, conversationKey: crypto.randomUUID() };
+  const other = { draftKey: crypto.randomUUID(), conversationKey: crypto.randomUUID() };
+  async function selected(user, key = draftKey) {
+    const list = await user.query(agent.studio.conversations, { draftKey: key });
+    return list.filter((item) => item.lastSelected).map((item) => item.conversationKey);
+  }
+
+  for (const conversation of [second, third, other]) {
+    await alice.mutation(agent.studio.createConversation, conversation);
+  }
+  await bob.mutation(agent.studio.createConversation, second);
+  expect(await selected(alice)).toEqual([undefined]);
+  await alice.mutation(agent.studio.selectConversation, second);
+  await alice.mutation(agent.studio.selectConversation, other);
+  expect(await selected(alice)).toEqual([second.conversationKey]);
+  expect(await selected(bob)).toEqual([undefined]);
+
+  await alice.mutation(agent.studio.selectConversation, third);
+  await alice.mutation(agent.studio.selectConversation, third);
+  await expect(bob.mutation(agent.studio.selectConversation, third)).rejects.toThrow("introuvable");
+  await expect(alice.mutation(agent.studio.selectConversation, { ...other, draftKey })).rejects.toThrow("introuvable");
+  expect(await selected(alice)).toEqual([third.conversationKey]);
+
+  await alice.mutation(agent.studio.selectConversation, { draftKey });
+  expect(await selected(alice)).toEqual([undefined]);
+  expect(await selected(alice, other.draftKey)).toEqual([other.conversationKey]);
+  expect(queued).toHaveLength(0);
+});
+
 test("l’agent limite les nouveaux appels sur tous les brouillons sans bloquer une demande déjà reçue", async () => {
   const { t, alice, queued, state } = await setup();
   const calls = provider();

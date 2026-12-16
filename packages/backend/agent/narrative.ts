@@ -4,6 +4,12 @@ export const maxNarrativeExcerpt = 1800;
 export const maxNarrativeText = 18_000;
 export const maxNarrativeSummary = 400;
 
+// Author summaries follow the page. Previews and automatic summaries follow its content.
+export function pageMemory<T extends { fingerprint: string; corrected?: boolean }>(prior: T | undefined, fingerprint: string) {
+  if (prior?.fingerprint === fingerprint) return prior;
+  if (prior?.corrected) return { ...prior, fingerprint, preview: undefined };
+}
+
 export function mentionedPages(request: string) {
   const mentions = request.matchAll(/\b(?:page|planche)\s*(?:n[°º]\s*)?(\d{1,3})\b/gi);
   return new Set(Array.from(mentions, (match) => Number(match[1])));
