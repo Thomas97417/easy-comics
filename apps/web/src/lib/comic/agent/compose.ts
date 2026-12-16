@@ -43,6 +43,7 @@ export function compose(
   for (const c of plan.commands) {
     if (c.tool === "createPage") {
       const page = newPage(c.name, c);
+      if (comic.webtoon && c.gapAfter !== undefined) page.gapAfter = c.gapAfter;
       page.id = previousIds?.pageIds.get(c.pageId) ?? page.id;
       pages.set(c.pageId, page);
       continue;

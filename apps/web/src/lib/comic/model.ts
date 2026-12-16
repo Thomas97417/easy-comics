@@ -85,11 +85,19 @@ export type ComicPage = {
   width: number;
   height: number;
   margin?: number;
+  gapAfter?: number;
+  coverOffset?: number;
   background: string;
   layers: LayerEntry[];
 };
 
-export type Comic = { title: string; pages: ComicPage[] };
+export type Comic = {
+  title: string;
+  pages: ComicPage[];
+  webtoon?: true;
+  coverPageId?: string;
+  targetSeries?: string;
+};
 
 export const layerLabels = {
   image: "Image",

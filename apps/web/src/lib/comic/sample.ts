@@ -105,3 +105,32 @@ export const sampleComic: Comic = {
     },
   ],
 };
+
+export const sampleWebtoon: Comic = {
+  title: "La Cité d’Apex · Le signal",
+  webtoon: true,
+  pages: [
+    {
+      id: "ville", name: "La ville basse", width: 1080, height: 1530, background: "#fff4df", gapAfter: 120,
+      layers: [
+        text("chapter", "Chapitre", "CHAPITRE 01  /  LE SIGNAL", { x: 60, y: 80, width: 960, height: 76 },
+          { color: "#a03929", font: "caption", fontSize: 44 }),
+        text("title", "Titre", "LA CITÉ D’APEX", { x: 60, y: 182, width: 960, height: 200 },
+          { color: "#191820", font: "display", fontSize: 146 }),
+        image("la-ville-basse", "La ville basse", { x: 0, y: 490, width: 1080, height: 1040 }),
+      ],
+    },
+    {
+      id: "rencontre", name: "La rencontre", width: 1080, height: 2180, background: "#fff4df", gapAfter: 720,
+      layers: [
+        image("le-messager", "Le messager", { x: 40, y: 0, width: 860, height: 860 }),
+        image("la-sentinelle", "La sentinelle", { x: 180, y: 1320, width: 860, height: 860 }),
+        { ...sampleDialogue, x: 450, y: 755, width: 560, height: 218, fontSize: 48 },
+      ],
+    },
+    {
+      id: "signal", name: "La révélation", width: 1080, height: 1110, background: "#fff4df",
+      layers: [image("le-signal", "Le signal", { x: 0, y: 0, width: 1080, height: 1110 })],
+    },
+  ],
+};

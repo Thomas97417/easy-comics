@@ -9,8 +9,9 @@ export const publicationPortraitFrame = "aspect-[5/7] overflow-hidden rounded-xl
 export const seriesPortraitFrame = cn(publicationPortraitFrame, "max-sm:aspect-[2/3]");
 export const portraitImage = "size-full min-h-0 min-w-0 object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.035]";
 
-export function PortraitCover({ cover, series = false, wide = false, className }: {
+export function PortraitCover({ cover, webtoon, series = false, wide = false, className }: {
   cover: string | null;
+  webtoon?: boolean;
   series?: boolean;
   wide?: boolean;
   className?: string;
@@ -21,8 +22,9 @@ export function PortraitCover({ cover, series = false, wide = false, className }
     <div className={cn(
       seriesPortrait ? seriesPortraitFrame : publicationPortraitFrame,
       wide && "aspect-[4/5] sm:aspect-[16/10]",
-      "grid place-items-center text-muted-foreground", className,
+      "relative grid place-items-center text-muted-foreground", className,
     )}>
+      {webtoon && <span className="absolute top-2 left-2 z-10 rounded bg-foreground px-2 py-1 text-[10px] font-bold tracking-wide text-background uppercase">Webtoon</span>}
       {cover ? (
         <img
           src={cover} alt="" loading="lazy" decoding="async"
@@ -55,7 +57,7 @@ export function PublicationPortrait({ chapter }: { chapter: RecentChapterData })
   return (
     <div className="min-w-0 text-center">
       <ChapterSeriesLink chapter={chapter} className="group block rounded-xl">
-        <PortraitCover cover={cover} />
+        <PortraitCover cover={cover} webtoon={chapter.webtoon} />
         <h3 className="mx-1 mt-2 line-clamp-2 text-sm leading-tight font-medium text-balance wrap-anywhere group-hover:text-primary sm:text-[15px]">
           {series?.title ?? title}
         </h3>

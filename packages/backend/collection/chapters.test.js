@@ -25,6 +25,7 @@ function setup() {
     "./comicCreations.ts": () => import("../convex/comicCreations"),
     "./comicInteractions.ts": () => import("../convex/comicInteractions"),
     "./comicNotifications.ts": () => import("../convex/comicNotifications"),
+    "./comicReading.ts": () => import("../convex/comicReading"),
     "./comicProjects.ts": () => import("../convex/comicProjects"),
     "./comicPublications.ts": () => import("../convex/comicPublications"),
     "./comicSearch.ts": () => import("../convex/comicSearch"),
@@ -273,4 +274,132 @@ test("les vues d’un chapitre sont dédupliquées sur 24 heures et s’ajoutent
   expect(ranked.page).toEqual(page);
   const recent = await t.run((ctx) => ctx.db.query("recentChapterViews").collect());
   expect(recent).toMatchObject([view]);
+});
+
+test("webtoon publié en tranches, couverture dédiée, filtrage, continuité et isolation des formats", async () => {
+  const t = setup();
+  spyOn(authComponent, "safeGetAuthUser").mockResolvedValue({ _id: author.ownerId, name: author.name });
+  const base = await chapterDraft(t, "Une planche");
+  const classic = await t.mutation(publish, { ...base, tags: ["Action"] });
+  const draft = await chapterDraft(t, "Ouverture");
+  const cover = await t.run((ctx) => ctx.storage.store(new Blob(["portrait"])));
+  const last = await t.run((ctx) => ctx.storage.store(new Blob(["fin"])));
+  await t.run((ctx) => ctx.db.patch(draft.projectId, { webtoon: true, slices: [1080, 1081] }));
+  expect((await t.mutation(publish, { ...draft, cover })).status).toBe(400);
+  const input = { ...draft, cover, pages: [...draft.pages, last], tags: ["Action"] };
+  const id = (await t.mutation(publish, input)).publicationId;
+  const episode = await t.query(api.comicPublications.get, { publicationId: id });
+  expect(episode.webtoon).toBe(true);
+  expect(episode.pages.map((p) => [p.width, p.height])).toEqual([[1080, 1080], [1080, 1081]]);
+  expect(episode.cover).not.toBe(episode.pages[0].src);
+  const seriesId = episode.series._id;
+  expect((await t.query(api.comicSeries.get, { seriesId })).cover).toBe(episode.cover);
+  const incompatible = await chapterDraft(t, "Autre planche");
+  expect((await t.mutation(publish, { ...incompatible, seriesId })).status).toBe(400);
+  const paginationOpts = { cursor: null, numItems: 10 };
+  for (const webtoon of [true, false]) {
+    const { page } = await t.query(api.comicPublications.latestBySeries, { paginationOpts, webtoon });
+    expect(page.map((item) => item._id)).toEqual([webtoon ? id : classic.publicationId]);
+    for (const sort of ["recentes", "anciennes", "vues", "suivies", "titre", "chapitres"]) {
+      const result = await t.query(api.comicSeries.list, { paginationOpts, sort, tags: ["Action"], webtoon });
+      expect(result.page.map((item) => item.title)).toEqual([webtoon ? "Ouverture" : "Une planche"]);
+    }
+  }
+  const recap = (draftKey) => t.query(api.comicSeries.previousEpisodes, { seriesId, draftKey });
+  expect(await recap("Ouverture")).toBeNull();
+  expect((await recap("suite")).episodes[0].title).toBe("Ouverture");
+  await t.mutation(api.comicProjects.setPublished, { projectId: draft.projectId, published: false });
+  expect(await recap("suite")).toBeNull();
+  expect((await t.query(api.comicSeries.list, { paginationOpts, webtoon: true })).page).toEqual([]);
+});
+
+test("une sortie programmée reste privée, est annulable et publie le rendu confirmé une seule fois", async () => {
+  const t = setup();
+  const profile = { _id: author.ownerId, name: author.name };
+  const auth = spyOn(authComponent, "safeGetAuthUser").mockResolvedValue(profile);
+  spyOn(authComponent, "getAnyUserById").mockResolvedValue(profile);
+  const series = await t.mutation(api.comicSeries.create, { title: "Lune", description: "", webtoon: true });
+  const draft = await chapterDraft(t, "Nuit");
+  const { projectId } = draft;
+  await t.run((ctx) => ctx.db.patch(projectId, { webtoon: true, slices: [1500] }));
+  const schedule = async () => {
+    const [page, cover] = await t.run((ctx) => Promise.all(["page", "cover"].map((item) => ctx.storage.store(new Blob([item])))));
+    const publishAt = Date.now() + 60000;
+    const args = { ...draft, cover, pages: [page], publishAt, seriesId: series._id, season: 2 };
+    expect(await t.mutation(publish, args)).toEqual({ scheduledAt: publishAt, usedUpload: true });
+    expect((await t.mutation(publish, args)).status).toBe(409);
+    expect(await t.query(api.comicSeries.get, { seriesId: series._id })).toBeNull();
+    return { at: publishAt, page };
+  };
+  const first = await schedule();
+  expect(await t.query(api.comicProjects.calendar, {})).toHaveLength(1);
+  auth.mockResolvedValue({ _id: "other" });
+  expect(await t.query(api.comicProjects.calendar, {})).toHaveLength(0);
+  const cancel = () => t.mutation(api.comics.publishing.cancelRelease, { projectId, at: first.at });
+  await expect(cancel()).rejects.toThrow("programmation");
+  auth.mockResolvedValue(profile);
+  await cancel();
+  expect(await t.run((ctx) => ctx.storage.get(first.page))).toBeNull();
+  const abandoned = await schedule();
+  await t.mutation(internal.comics.publishing.removeUser, { ownerId: "other" });
+  expect(await t.query(api.comicProjects.calendar, {})).toHaveLength(1);
+  await t.mutation(internal.comics.publishing.removeUser, { ownerId: author.ownerId });
+  expect(await t.query(api.comicProjects.calendar, {})).toHaveLength(0);
+  expect(await t.run((ctx) => ctx.storage.get(abandoned.page))).toBeNull();
+  const second = await schedule();
+  await t.run((ctx) => ctx.db.patch(projectId, { title: "Version ultérieure", revision: 2, slices: [500, 500] }));
+  const release = () => t.mutation(internal.comics.publishing.release, { projectId });
+  await release();
+  expect(await t.query(api.comicProjects.calendar, {})).toHaveLength(1);
+  const jobs = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+  expect(jobs.filter((job) => job.state.kind === "pending" && job.scheduledTime === second.at)).toHaveLength(1);
+  jest.setSystemTime(second.at);
+  await release();
+  await release();
+  expect(await t.query(api.comicProjects.calendar, {})).toHaveLength(0);
+  const chapters = await t.run((ctx) => ctx.db.query("publications").collect());
+  expect(chapters).toHaveLength(1);
+  expect(chapters[0]).toMatchObject({ title: "Nuit", chapter: 1, season: 2, pages: [second.page] });
+  expect(chapters[0].pageInfo[0].height).toBe(1500);
+});
+
+test("rythme de série et suggestions de webtoons à partir du dernier genre lu", async () => {
+  const t = setup();
+  const auth = spyOn(authComponent, "safeGetAuthUser").mockResolvedValue({ _id: author.ownerId, name: author.name });
+  const create = async (title, tag) => {
+    const draft = await chapterDraft(t, title);
+    const cover = await t.run((ctx) => ctx.storage.store(new Blob([title])));
+    await t.run((ctx) => ctx.db.patch(draft.projectId, { webtoon: true, slices: [1500] }));
+    return (await t.mutation(publish, { ...draft, cover, tags: [tag] })).publicationId;
+  };
+  const id = await create("Premier", "Action");
+  await create("Second", "Action");
+  await create("Troisième", "Drame");
+  const seriesId = (await t.query(api.comicPublications.get, { publicationId: id })).series._id;
+  const releaseInfo = { status: "En cours", frequency: "Chaque vendredi" };
+  const notes = "Lieu récurrent · le phare";
+  await t.mutation(api.comicSeries.setTags, { seriesId, tags: ["Action"], releaseInfo, notes });
+  const publicCard = await t.query(api.comicSeries.get, { seriesId });
+  expect(publicCard.releaseInfo).toEqual(releaseInfo);
+  expect(publicCard.notes).toBeUndefined();
+  const context = () => t.query(api.comicSeries.previousEpisodes, { seriesId, draftKey: "suite" });
+  expect((await context()).notes).toBe(notes);
+  auth.mockResolvedValue({ _id: "other" });
+  expect(await context()).toBeNull();
+  expect(await t.query(api.comicSeries.getMine, { seriesId })).toBeNull();
+  auth.mockResolvedValue({ _id: author.ownerId, name: author.name });
+  const mine = await t.query(api.comicSeries.listMine, { webtoon: false, paginationOpts: { cursor: null, numItems: 10 } });
+  expect(mine.page).toHaveLength(0);
+  await t.mutation(internal.comics.publishing.removeUser, { ownerId: author.ownerId });
+  expect((await context()).notes).toBeUndefined();
+  const suggestions = () => t.query(api.comicSeries.suggestions, {});
+  expect(await suggestions()).toBeNull();
+  await t.mutation(api.comicReading.save, {
+    expectedUserId: author.ownerId, progress: { publicationId: id, index: 0, mode: "scroll", x: 0, y: 0, zoom: 100 },
+  });
+  expect((await suggestions()).series.map((row) => row.title)).toEqual(["Second"]);
+  const projects = await t.query(api.comicProjects.listMine, { paginationOpts: { cursor: null, numItems: 10 } });
+  expect(projects.page.find((row) => row.publicationId === id).publication.readingStats.started).toBe(1);
+  auth.mockResolvedValue(null);
+  expect(await suggestions()).toBeNull();
 });

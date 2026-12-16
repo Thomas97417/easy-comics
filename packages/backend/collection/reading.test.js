@@ -233,3 +233,21 @@ test("la suppression du compte Better Auth déclenche le nettoyage des lectures"
     jest.useRealTimers();
   }
 });
+
+test("les paliers d’un chapitre tiennent compte de la hauteur et ne doublent pas à la reprise", async () => {
+  const { t, save, first, viewer } = await setup();
+  const pageInfo = [500, 1500].map((height) => ({ width: 1080, height, alt: "Illustration" }));
+  await t.run((ctx) => ctx.db.patch(first, { webtoon: true, pageInfo }));
+  const progress = { ...position, publicationId: first, y: 0 };
+  const stats = () => t.run((ctx) => ctx.db.query("episodeStats").unique());
+  await save(progress);
+  expect(await stats()).toMatchObject({ started: 1, halfway: 0, finished: 0 });
+  await save({ ...progress, y: 0.4 });
+  await save(progress);
+  expect(await stats()).toMatchObject({ started: 1, halfway: 1, finished: 0 });
+  await save(progress, "alice", true);
+  await save(progress, "alice", true);
+  viewer.mockResolvedValue({ _id: "bob" });
+  await save(progress, "bob", true);
+  expect(await stats()).toMatchObject({ started: 2, halfway: 2, finished: 2 });
+});

@@ -1,29 +1,19 @@
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { maxComicFileSize, maxPublicationPageSize } from "@my-better-t-app/backend/comic-file";
-import { isRateLimitError, rateLimitNotice } from "@my-better-t-app/backend/rate-limit";
+import { ComicRequestError } from "./errors";
 import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { env } from "@my-better-t-app/env/web";
 import type { FunctionReturnType } from "convex/server";
-import { ConvexError } from "convex/values";
 import { authClient } from "@/lib/auth-client";
+import { coverPage } from "./webtoon";
 import type { Comic } from "./model";
 import { decodeComicFile, encodeComicFile } from "./project-file";
 
 export type SavedProject = NonNullable<FunctionReturnType<typeof api.comicProjects.getMine>>;
 export type OwnedSeries = FunctionReturnType<typeof api.comicSeries.listMine>["page"][number];
 
-export class ComicRequestError extends Error {
-  constructor(message: string, readonly status: number) {
-    super(message);
-  }
-}
-
-export function comicActionMessage(error: unknown, fallback: string) {
-  if (isRateLimitError(error)) return rateLimitNotice(error.data.retryAfter).message;
-  if (error instanceof ComicRequestError) return error.message;
-  return error instanceof ConvexError && typeof error.data === "string" ? error.data : fallback;
-}
+export { ComicRequestError, comicActionMessage } from "./errors";
 
 export async function request(path: string, params: Record<string, string>, options: RequestInit = {}) {
   const { data } = await authClient.convex.token({ fetchOptions: { throw: false } });
@@ -58,24 +48,34 @@ export async function loadComicDraft(project: Pick<SavedProject, "_id" | "revisi
 
 export async function publishSavedComic(
   project: SavedProject,
-  options: { seriesId?: Id<"series">; seriesTitle?: string; tags?: SeriesTag[]; description: string },
+  options: { publishAt?: number; season?: number; seriesId?: Id<"series">; seriesTitle?: string; tags?: SeriesTag[]; description: string },
   onProgress: (completed: number) => void,
-): Promise<{ publicationId: Id<"publications"> }> {
+): Promise<{ publicationId: Id<"publications"> } | { scheduledAt: number }> {
   const comic = await loadComicDraft(project);
-  const { pageImage } = await import("./export");
+  const { pageImage, episodeImages } = await import("./export");
   const form = new FormData();
   form.set("description", options.description);
+  if (options.season !== undefined) form.set("season", String(options.season));
+  if (options.publishAt !== undefined) form.set("publishAt", String(options.publishAt));
   if (options.seriesId) form.set("seriesId", options.seriesId);
   if (options.seriesTitle !== undefined) form.set("seriesTitle", options.seriesTitle);
   for (const tag of options.tags ?? []) form.append("tag", tag);
   let size = 0;
-  for (const [index, page] of comic.pages.entries()) {
-    const image = await pageImage(page, "image/jpeg", { maxSide: 2400, quality: 0.92 });
+  let part = 0;
+  function append(image: Blob, name = "page") {
     size += image.size;
     if (image.size > maxPublicationPageSize || size > maxComicFileSize) {
-      throw new Error("Les planches sont trop volumineuses pour être publiées.");
+      throw new ComicRequestError("La publication dépasse 80 Mio au total ou 5 Mio par image.", 413);
     }
-    form.append("page", image, `page-${index + 1}.jpg`);
+    form.append(name, image, `${name}-${++part}.jpg`);
+  }
+  if (comic.webtoon) append(await pageImage(coverPage(comic), "image/jpeg", { maxSide: 1200, quality: 0.92 }), "cover");
+  for (const [index, page] of comic.pages.entries()) {
+    if (comic.webtoon) {
+      for await (const image of episodeImages(page)) append(image);
+    } else {
+      append(await pageImage(page, "image/jpeg", { maxSide: 2400, quality: 0.92 }));
+    }
     onProgress(index + 1);
   }
   const response = await request("/comics/publication", {

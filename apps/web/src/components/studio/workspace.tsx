@@ -61,12 +61,15 @@ export function Workspace({
     tool === "select" && layer?.kind === "image" && !layer.locked && !layer.hidden ? layer : undefined;
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 520, height: 610 });
+  const [guide, setGuide] = useState(false);
+  const strip = editor.comic.webtoon && !review?.visible;
+  const keepScroll = useRef(false);
   const [zoom, setZoom] = useState<number | null>(null);
   const fit = Math.max(
     0.03,
-    Math.min(1, (size.width - 68) / page.width, (size.height - 44) / page.height),
+    Math.min(1, (size.width - 68) / page.width, strip ? (guide ? Math.min(0.4, (size.height - 18) / (page.width * 19.5 / 9)) : 0.58) : (size.height - 44) / page.height),
   );
-  const scale = zoom ?? fit;
+  const scale = strip && guide ? fit : zoom ?? fit;
   const canvasTool = readOnly ? "pan" : tool;
   const layers = useMemo(() => page === editor.page ? editor.layers : flattenLayers(page.layers), [page, editor.page, editor.layers]);
   const protectedLayerIds = useMemo(() => {
@@ -91,9 +94,16 @@ export function Workspace({
   useLayoutEffect(() => {
     const view = viewport.current;
     if (!view) return;
+    if (strip && keepScroll.current) {
+      keepScroll.current = false;
+      return;
+    }
     view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
-    view.scrollTop = (view.scrollHeight - view.clientHeight) / 2;
-  }, [scale, page.id]);
+    const active = view.querySelector<HTMLElement>("[data-active-sequence]");
+    view.scrollTop = active
+      ? view.scrollTop + active.getBoundingClientRect().top - view.getBoundingClientRect().top - (guide ? 8 : 72)
+      : (view.scrollHeight - view.clientHeight) / 2;
+  }, [scale, page.id, strip, guide]);
 
   return (
     <main
@@ -102,6 +112,8 @@ export function Workspace({
     >
       <h1 className="sr-only">Atelier de création de BD</h1>
       <WorkspaceHeader
+        guide={guide}
+        toggleGuide={() => { setZoom(null); setGuide((show) => !show); }}
         agent={agent}
         showProperties={showProperties}
         editor={editor}
@@ -115,7 +127,16 @@ export function Workspace({
         onEditImage={onEditImage}
       />
       <ComicCanvas
-        key={page.id}
+        key={strip ? editor.draftKey : page.id}
+        strip={strip ? {
+          pages: editor.comic.pages, active: page.id, guide,
+          select: canvasTool === "select" ? (id) => {
+            keepScroll.current = true;
+            editor.selectPage(id);
+          } : undefined,
+        } : undefined}
+        setGap={strip && !editor.isPageProtected(page.id) ? (gapAfter) => editor.updatePage({ gapAfter }) : undefined}
+        onImportEpisode={strip ? editor.importEpisode : undefined}
         page={page}
         textDraft={textDraft}
         layers={layers}
@@ -143,7 +164,7 @@ export function Workspace({
         showMeasurements={showMeasurements}
         toggleMeasurements={toggleMeasurements}
         scale={scale}
-        onZoom={(next) => setZoom(next === null ? null : clamp(next, 0.1, 2.5))}
+        onZoom={(next) => { setGuide(false); setZoom(next === null ? null : clamp(next, 0.1, 2.5)); }}
         onImport={() => onImport()}
       />
     </main>

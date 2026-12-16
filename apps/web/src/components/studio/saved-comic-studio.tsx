@@ -79,8 +79,8 @@ function ProjectFile({ project, conversation }: { project: SavedProject; convers
       initialDraft={opened.draft}
       storageKey={opened.storageKey}
       conversation={conversation}
-      openSeparateDraft={(example) => {
-        void navigate({ to: "/atelier", search: { brouillon: crypto.randomUUID(), exemple: example || undefined } });
+      openSeparateDraft={(example, webtoon) => {
+        void navigate({ to: "/atelier", search: { brouillon: crypto.randomUUID(), exemple: example || undefined, webtoon: webtoon || undefined } });
       }}
     />
   );

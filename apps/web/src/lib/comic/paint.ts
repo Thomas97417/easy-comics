@@ -3,7 +3,7 @@ import { textFont } from "./fonts";
 import { getImagePlacement } from "./image-placement";
 import { decodedImage, loadImage } from "./images";
 import { flattenLayers } from "./layer-stack";
-import type { ComicPage, ImageLayer, Layer } from "./model";
+import type { ComicPage, ImageLayer, ImagePlacement, Layer } from "./model";
 import { paintText } from "./paint-text";
 
 export function preparePage(page: ComicPage, tolerateMissing = false) {
@@ -36,9 +36,15 @@ function paintImage(context: CanvasRenderingContext2D, layer: ImageLayer) {
   context.drawImage(image, x, y, width, height);
 }
 
-function paintLayer(context: CanvasRenderingContext2D, layer: Layer) {
+function paintLayer(context: CanvasRenderingContext2D, layer: Layer & { clip?: ImagePlacement }) {
   const { width, height } = layer;
   context.save();
+  if (layer.clip) {
+    const box = layer.clip;
+    context.beginPath();
+    context.rect(box.x, box.y, box.width, box.height);
+    context.clip();
+  }
   context.translate(layer.x + width / 2, layer.y + height / 2);
   context.rotate((layer.rotation * Math.PI) / 180);
   context.scale(layer.flipX ? -1 : 1, layer.flipY ? -1 : 1);
@@ -84,15 +90,23 @@ function paintLayers(context: CanvasRenderingContext2D, layers: Layer[], start =
   }
 }
 
-export function paintPage(canvas: HTMLCanvasElement, page: ComicPage) {
+export function paintPage(canvas: HTMLCanvasElement, page: ComicPage, top = 0, height = page.height) {
   const context = canvas.getContext("2d");
   if (!context) return false;
-  context.setTransform(canvas.width / page.width, 0, 0, canvas.height / page.height, 0, 0);
-  context.clearRect(0, 0, page.width, page.height);
+  const scaleY = canvas.height / height;
+  context.setTransform(canvas.width / page.width, 0, 0, scaleY, 0, -top * scaleY);
+  context.clearRect(0, top, page.width, height);
   context.fillStyle = page.background;
-  context.fillRect(0, 0, page.width, page.height);
+  context.fillRect(0, top, page.width, height);
+  context.save();
+  if (top + height > page.height) {
+    context.beginPath();
+    context.rect(0, 0, page.width, page.height);
+    context.clip();
+  }
   context.imageSmoothingQuality = "high";
   paintLayers(context, flattenLayers(page.layers));
+  context.restore();
   return true;
 }
 

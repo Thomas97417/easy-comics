@@ -12,8 +12,8 @@ export function searchGroups({ series, chapters, creators }: Suggestions) {
   return [
     {
       value: "Séries", icon: Layers3, coverSize: "mx-1 h-12 w-9 sm:mx-1.5 sm:h-16 sm:w-12",
-      items: series.map(({ _id, title, creator, cover }) => ({
-        value: _id, label: title, detail: creator, image: cover,
+      items: series.map(({ _id, title, webtoon, creator, cover }) => ({
+        value: _id, label: title, detail: [webtoon && "Webtoon", creator].filter(Boolean).join(" · "), image: cover,
         link: linkOptions({ to: "/series/$seriesId", params: { seriesId: _id } }),
       })),
     },

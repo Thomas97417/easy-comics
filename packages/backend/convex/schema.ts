@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { seriesTags } from "../series-tags";
 import { agentTables } from "./agent/tables";
 import { billingTables } from "./billing/tables";
+import { releaseInfo } from "./comics/seriesInfo";
 import { readingTables } from "./comics/reading";
 
 const notificationFields = { recipientId: v.string(), publishedAt: v.number(), read: v.boolean() };
@@ -19,18 +20,28 @@ export default defineSchema({
     pending: v.boolean(),
   }).index("by_owner", ["ownerId"]),
   comicProjects: defineTable({
+    webtoon: v.optional(v.literal(true)),
     ownerId: v.string(),
     counted: v.optional(v.literal(true)),
     thumbnail: v.optional(v.id("_storage")),
     draftKey: v.string(),
     title: v.string(),
     pageCount: v.number(),
+    slices: v.optional(v.array(v.number())),
+    targetSeries: v.optional(v.string()),
+    scheduled: v.optional(v.object({
+      job: v.id("_scheduled_functions"), at: v.number(), seriesId: v.id("series"),
+      title: v.string(), description: v.string(), revision: v.number(),
+      pages: v.array(v.id("_storage")), cover: v.id("_storage"), slices: v.array(v.number()),
+      season: v.optional(v.number()),
+    })),
     original: v.id("_storage"),
     revision: v.number(),
     updatedAt: v.number(),
     publicationId: v.optional(v.id("publications")),
     publicationIsPrivate: v.optional(v.literal(true)),
   })
+    .index("by_owner_and_schedule", ["ownerId", "scheduled.at"])
     .index("by_owner_and_draft", ["ownerId", "draftKey"])
     .index("by_owner_and_counted", ["ownerId", "counted"])
     .index("by_owner_and_update", ["ownerId", "updatedAt"]),
@@ -46,7 +57,14 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
+  seriesNotes: defineTable({
+    seriesId: v.id("series"),
+    ownerId: v.string(),
+    text: v.string(),
+  }).index("by_series", ["seriesId"]).index("by_owner", ["ownerId"]),
   series: defineTable({
+    releaseInfo: v.optional(releaseInfo),
+    webtoon: v.optional(v.literal(true)),
     ownerId: v.string(),
     counted: v.optional(v.literal(true)),
     slug: v.optional(v.string()),
@@ -67,11 +85,13 @@ export default defineSchema({
   })
     .index("by_owner", ["ownerId"])
     .index("by_owner_and_counted", ["ownerId", "counted"])
+    .index("by_owner_and_format", ["ownerId", "webtoon"])
     .index("by_slug", ["slug"])
     .index("by_last_publication", ["lastPublishedAt"])
     .index("by_creator_and_last_publication", ["creatorId", "lastPublishedAt"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
   seriesCatalog: defineTable({
+    webtoon: v.optional(v.literal(true)),
     seriesId: v.id("series"),
     tagKey: v.optional(v.string()),
     lastPublishedAt: v.number(),
@@ -87,8 +107,14 @@ export default defineSchema({
     .index("by_tags_and_views", ["tagKey", "viewCount", "lastPublishedAt", "seriesCreatedAt"])
     .index("by_tags_and_follows", ["tagKey", "likeCount", "lastPublishedAt", "seriesCreatedAt"])
     .index("by_tags_and_chapters", ["tagKey", "chapterCount", "lastPublishedAt", "seriesCreatedAt"])
-    .index("by_tags_and_title", ["tagKey", "titleKey", "titleTieBreak"]),
+    .index("by_tags_and_title", ["tagKey", "titleKey", "titleTieBreak"])
+    .index("by_format_publication", ["webtoon", "tagKey", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_format_views", ["webtoon", "tagKey", "viewCount", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_format_follows", ["webtoon", "tagKey", "likeCount", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_format_chapters", ["webtoon", "tagKey", "chapterCount", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_format_title", ["webtoon", "tagKey", "titleKey", "titleTieBreak"]),
   publications: defineTable({
+    webtoon: v.optional(v.literal(true)),
     creatorId: v.id("creators"),
     slug: v.optional(v.string()),
     genre: v.optional(v.string()),
@@ -98,6 +124,7 @@ export default defineSchema({
     // Les déploiements existants peuvent encore contenir des chapitres à rattacher.
     seriesId: v.optional(v.id("series")),
     chapter: v.optional(v.number()),
+    season: v.optional(v.number()),
     isPrivate: v.optional(v.literal(true)),
     pages: v.array(v.id("_storage")),
     cover: v.optional(v.id("_storage")),
@@ -106,6 +133,7 @@ export default defineSchema({
     likeCount: v.number(),
     commentCount: v.number(),
   })
+    .index("by_format", ["webtoon", "isPrivate"])
     .index("by_visibility", ["isPrivate"])
     .index("by_creator_and_visibility", ["creatorId", "isPrivate"])
     .index("by_slug", ["slug"])

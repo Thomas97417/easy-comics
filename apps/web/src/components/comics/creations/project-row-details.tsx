@@ -2,7 +2,7 @@ import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { BookOpen, CalendarDays, Clock3, Files, Globe, History, Layers3, LockKeyhole } from "lucide-react";
 import { CompactCount } from "@/components/compact-count";
-import { comicPages, comicTime, formatComicDate } from "@/lib/comic/format";
+import { comicSequences, comicPages, comicTime, formatComicDate } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { PublicationStats } from "../comic-stats";
 import { ProjectActions } from "./project-actions";
@@ -27,7 +27,7 @@ function ProjectInfo({ project }: { project: ListedProject }) {
       </div>
       <h3 className="comic-type col-span-full line-clamp-2 text-[clamp(1.25rem,4.2cqw,2rem)] wrap-anywhere group-hover:text-primary">{title}</h3>
       <div className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground @min-[38rem]/projects:text-[13px]">
-        <span className="inline-flex items-center gap-1.5"><Files aria-hidden="true" className="size-3.5" /><CompactCount count={pageCount} format={comicPages} /></span>
+        <span className="inline-flex items-center gap-1.5"><Files aria-hidden="true" className="size-3.5" /><CompactCount count={pageCount} format={project.webtoon ? comicSequences : comicPages} /></span>
         <span className="inline-flex items-center gap-1.5"><History aria-hidden="true" className="size-3.5" />Version {revision}</span>
         {publication && (series || publication.chapter !== undefined) && (
           <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -55,10 +55,16 @@ function ProjectInfo({ project }: { project: ListedProject }) {
 
 export function ProjectRowDetails({ project }: { project: ListedProject }) {
   const { publication } = project;
+  const stats = publication?.readingStats;
   return (
     <div className="contents min-w-0 flex-col self-stretch @min-[32rem]/projects:flex">
       <div className="contents pb-4 @min-[32rem]/projects:block">
         <ProjectInfo project={project} />
+        {stats && (
+          <p className="col-span-full mt-2 text-xs text-muted-foreground">
+            Lectures connectées · {stats.started} au départ · {stats.halfway} à mi-parcours · {stats.finished} à la fin
+          </p>
+        )}
         {publication?.description.trim() && (
           <p className="col-span-full line-clamp-2 text-sm leading-5 wrap-anywhere text-muted-foreground @min-[32rem]/projects:mt-2">{publication.description}</p>
         )}

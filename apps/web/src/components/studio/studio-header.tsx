@@ -13,6 +13,7 @@ import {
   LoaderCircle,
   Pencil,
   Send,
+  Smartphone,
 } from "lucide-react";
 import { BrandLink } from "@/components/brand-link";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,7 @@ import { StudioCloudSave } from "./studio-cloud-save";
 import { StudioMenu } from "./studio-controls";
 import { StudioSaveStatus } from "./studio-save-status";
 
-export type StudioDialog = "rename" | "new" | "sample" | "preview" | "shortcuts";
+export type StudioDialog = "adapt" | "rename" | "new" | "sample" | "preview" | "shortcuts";
 
 const formats = [
   { format: "png", name: "Image PNG", scope: "Page active · sans perte", Icon: FileImage },
@@ -50,14 +51,14 @@ export function StudioHeader({
   const ownerId = session?.user.id;
   const cloudProject = editor.cloud?.ownerId === ownerId ? editor.cloud : undefined;
 
-  async function download(format: ExportFormat) {
+  async function download(format: ExportFormat, limit?: number) {
     setExporting(true);
     try {
       const { exportComic } = await import("@/lib/comic/export");
-      await exportComic(editor.comic, editor.page, format);
+      await exportComic(editor.comic, editor.page, format, limit);
       toast.success("Export téléchargé");
     } catch {
-      toast.error("L’export a échoué", "Vérifiez que les images de la planche s’affichent, puis réessayez.");
+      toast.error("L’export a échoué", "Vérifiez que les images du projet s’affichent, puis réessayez.");
     } finally {
       setExporting(false);
     }
@@ -90,8 +91,13 @@ export function StudioHeader({
             <DropdownMenuItem onClick={() => openDialog("new")}>
               <FilePlus2 /> Nouveau projet
             </DropdownMenuItem>
+            {!editor.comic.webtoon && (
+              <DropdownMenuItem onClick={() => openDialog("adapt")}>
+                <Smartphone /> Adapter en webtoon
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onClick={() => openDialog("sample")}>
-              <BookOpen /> Ouvrir la planche d’exemple
+              <BookOpen /> Ouvrir un exemple
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem render={<Link to="/mes-creations" />}>
@@ -144,7 +150,18 @@ export function StudioHeader({
             <span className="hidden min-[390px]:inline">Exporter</span> <ChevronDown className="size-3 opacity-80" />
           </DropdownMenuTrigger>
           <StudioMenu align="end" className="min-w-[203px]">
-            {formats.map(({ format, name, scope, Icon }) => (
+            {editor.comic.webtoon && (
+              <>
+                {[2160, 1280].map((limit) => (
+                  <DropdownMenuItem key={limit} onClick={() => void download("zip", limit)}>
+                    <Download className="size-4 text-primary" />
+                    <span>Chapitre ZIP <span className="text-xs text-muted-foreground">· JPEG ≤ {limit} px</span></span>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+              </>
+            )}
+            {formats.filter(({ format }) => !editor.comic.webtoon || format !== "pdf").map(({ format, name, scope, Icon }) => (
               <DropdownMenuItem
                 key={format}
                 onClick={() => void download(format)}
@@ -153,7 +170,7 @@ export function StudioHeader({
                 <Icon className="size-4 text-primary" />
                 <span>
                   <span className="block font-semibold">{name}</span>
-                  <span className="mt-0.5 block text-[11px] text-muted-foreground">{scope}</span>
+                  <span className="mt-0.5 block text-[11px] text-muted-foreground">{editor.comic.webtoon ? "Séquence active" : scope}</span>
                 </span>
               </DropdownMenuItem>
             ))}

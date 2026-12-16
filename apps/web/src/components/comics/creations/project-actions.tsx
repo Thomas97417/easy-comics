@@ -55,7 +55,7 @@ function MakeProjectPrivate({ project, list }: Props) {
       setOpen(false);
       toast.success("Chapitre passé en privé.");
     } catch (error) {
-      toast.error(comicActionMessage(error, "Impossible de rendre ce chapitre privé. Réessayez."));
+      toast.error(comicActionMessage(error, "Impossible de rendre cette publication privée. Réessayez."));
     } finally {
       setPending(false);
     }
@@ -95,7 +95,7 @@ function MakeProjectPrivate({ project, list }: Props) {
 export function ProjectActions({ project, list }: Props) {
   const { _id, title, publicationId, publicationIsPrivate } = project;
   const published = publicationId && !publicationIsPrivate;
-  const publicationAction = publicationId ? "Republier" : "Publier";
+  const publicationAction = project.scheduledAt ? "Programmation" : publicationId ? "Republier" : "Publier";
 
   return (
     <div className={cn("relative z-20 flex gap-2", list ? "ml-auto" : "@container/actions mt-auto justify-center pt-2.5")}>
@@ -106,7 +106,7 @@ export function ProjectActions({ project, list }: Props) {
           title={list ? publicationAction : undefined}
           className={list ? cn(buttonVariants({ variant: "outline" }), visibilityAction) : outlineAction}
         >
-          <VisibilityLabel list={list} action={publicationAction} />
+          {project.scheduledAt ? "Prévu" : <VisibilityLabel list={list} action={publicationAction} />}
         </Link>
       )}
       <Link

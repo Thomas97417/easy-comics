@@ -1,12 +1,12 @@
 const chapters = {
   path: "/decouvrir",
-  title: "Derniers chapitres de BD, mangas et comics — Trame",
-  description: "Lisez les derniers chapitres de bandes dessinées, mangas et comics publiés par la communauté Trame. Commencez votre lecture sans compte.",
+  title: "Derniers chapitres de BD, mangas, comics et webtoons — Trame",
+  description: "Lisez les derniers chapitres de bandes dessinées, mangas, comics et webtoons publiés par la communauté Trame. Commencez votre lecture sans compte.",
 };
 
 const series = {
   path: "/decouvrir?vue=series",
-  title: "Séries de BD, mangas et comics à lire en ligne — Trame",
+  title: "Séries de BD, mangas, comics et webtoons à lire en ligne — Trame",
   description: "Parcourez les séries de la communauté Trame, choisissez votre prochaine BD et retrouvez tous ses chapitres dans l’ordre de lecture.",
 };
 
@@ -19,7 +19,7 @@ const creators = {
 const allTime = {
   path: "/decouvrir?vue=createurs&periode=global",
   title: "Classement général des créateurs de BD — Trame",
-  description: "Retrouvez les créateurs de BD, mangas et comics les plus lus sur Trame depuis le début du classement et découvrez leurs œuvres.",
+  description: "Retrouvez les créateurs de BD, mangas, comics et webtoons les plus lus sur Trame depuis le début du classement et découvrez leurs œuvres.",
 };
 
 export const discoverPages = [chapters, series, creators, allTime];

@@ -42,6 +42,12 @@ function SeriesDetails({ series }: { series: Series }) {
             />
           </span>
         )}
+        {(series.webtoon || series.releaseInfo) && (
+          <span className="wrap-anywhere">
+            {series.webtoon && "Webtoon · "}{series.releaseInfo?.status ?? "En cours"}
+            {series.releaseInfo?.frequency && ` · ${series.releaseInfo.frequency}`}
+          </span>
+        )}
         {lastPublishedAt !== undefined && (
           <time dateTime={new Date(lastPublishedAt).toISOString()}>
             {chapterCount === 1 ? "Publié" : "Dernière parution"} le {formatComicDate(lastPublishedAt)}
@@ -53,7 +59,7 @@ function SeriesDetails({ series }: { series: Series }) {
           <div className="flex flex-wrap gap-1.5">
             {tags.map((tag) => (
               <Link
-                key={tag} to="/decouvrir" search={{ vue: "series", tags: tag }}
+                key={tag} to="/decouvrir" search={{ vue: "series", tags: tag, format: series.webtoon ? "webtoon" : undefined }}
                 className="rounded-md border bg-card px-2.5 py-1.5 text-xs font-semibold hover:border-primary hover:text-primary"
               >
                 {tag}

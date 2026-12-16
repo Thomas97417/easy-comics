@@ -6,6 +6,7 @@ import {
   annotationSources, maxAnnotatedPlans, maxRequestLength, requestLength,
 } from "@my-better-t-app/backend/agent/annotations";
 import { providerNames, type AgentProvider, type AgentRole } from "@my-better-t-app/backend/agent/models";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/components/ui/toast";
 import type { ComicPage } from "@/lib/comic/model";
 import type { Memory, Story } from "@/lib/comic/agent/narrative";
@@ -20,9 +21,12 @@ import type { StoryboardDraft } from "./use-storyboard-draft";
 import { NarrativeMemory } from "./narrative-memory";
 import { RolePicker } from "./role-picker";
 import { PromptMenu, PromptStarters } from "./prompt-starters";
+import type { api } from "@my-better-t-app/backend/convex/_generated/api";
+import type { FunctionReturnType } from "convex/server";
 import type { AgentProps, ComposerAttachment } from "./types";
 
 type Props = Pick<AgentProps, "editor"> & {
+  previous?: FunctionReturnType<typeof api.comicSeries.previousEpisodes>;
   connected: boolean;
   dictation: Dictation;
   story: Story;
@@ -39,12 +43,12 @@ type Props = Pick<AgentProps, "editor"> & {
   reuseAttachments?: boolean;
   busy?: boolean;
   stop?: () => void;
-  submit: (text: string, attachments: ComposerAttachment[], includeMemory: boolean) => Promise<boolean>;
+  submit: (text: string, attachments: ComposerAttachment[], includeMemory: boolean, includeSeries?: boolean) => Promise<boolean>;
   options: ReactNode;
 };
 
 export function Composer({
-  editor,
+  editor, previous,
   connected,
   dictation,
   story,
@@ -65,6 +69,7 @@ export function Composer({
   options,
 }: Props) {
   const [text, setText] = useState("");
+  const [shareSeries, setShareSeries] = useState(false);
   const [includeMemory, setIncludeMemory] = useState(true);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const defaultField = useRef<HTMLTextAreaElement>(null);
@@ -74,6 +79,7 @@ export function Composer({
   const { selectedEntries, selectedLayers, page } = editor;
   const selection = selectedEntries.map((entry) => entry.name).join(", ");
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").length;
+  const canShare = previous && !revising && (!previous.image || attachments.length < maxAgentAttachments);
   const reusing = reuseAttachments && attachments.length === 0;
   const excess = requestLength(text, draft?.notes) - maxRequestLength;
   const tooManyPlans = annotationSources(draft?.notes).size > maxAnnotatedPlans;
@@ -130,7 +136,10 @@ export function Composer({
           event.preventDefault();
           if (!canSend) return;
           try {
-            if (!(await submit(text.trim(), attachments, includeMemory))) return;
+            const sent = canShare && shareSeries ? await submit(text.trim(), attachments, includeMemory, true)
+              : await submit(text.trim(), attachments, includeMemory);
+            if (!sent) return;
+            setShareSeries(false);
             setIncludeMemory(true);
             setText((current) => (current === text ? "" : current));
             setAttachments([]);
@@ -163,6 +172,19 @@ export function Composer({
           )}
           {connected && <RolePicker role={role} disabled={!!active || !!busy} choose={chooseRole} />}
         </div>
+        {previous && !revising && (
+          <label className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
+            <Checkbox checked={!!canShare && shareSeries}
+              disabled={!canShare || busy} onCheckedChange={setShareSeries} />
+            <span>
+              Joindre à l’agent · {previous.series}
+              <span className="block">
+                {[previous.notes && "Fiche privée", previous.episodes.length > 0 && "Résumés (" + previous.episodes.length + ")",
+                  previous.image && "Dernière image"].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+          </label>
+        )}
         {memory && (
           <NarrativeMemory
             key={page.id}

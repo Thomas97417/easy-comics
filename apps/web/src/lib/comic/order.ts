@@ -13,7 +13,7 @@ export function moveById<T extends { id: string }>(items: T[], id: string, targe
 
 export function renumberPages(pages: ComicPage[]) {
   return pages.map((page, index) => {
-    const name = `Page ${index + 1}`;
-    return /^Page \d+$/.test(page.name) && page.name !== name ? { ...page, name } : page;
+    const name = `${page.name.startsWith("Séquence") ? "Séquence" : "Page"} ${index + 1}`;
+    return /^(Page|Séquence) \d+$/.test(page.name) && page.name !== name ? { ...page, name } : page;
   });
 }

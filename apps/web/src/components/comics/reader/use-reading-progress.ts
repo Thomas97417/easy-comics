@@ -54,7 +54,17 @@ export function useReadingProgress({
       window.clearTimeout(timer);
       timer = undefined;
       active.current = true;
-      if (latest.current) persist(latest.current, reachedEnd);
+      const current = latest.current;
+      if (!current) return;
+      // Plusieurs tranches courtes peuvent tenir simultanément dans la fenêtre.
+      if (reachedEnd && mode === "scroll" && lastPage !== undefined && lastPage !== index) {
+        const last = view.querySelector<HTMLElement>(`[data-page="${lastPage}"]`);
+        if (last?.offsetHeight) {
+          persist({ ...current, index: lastPage, y: (view.scrollTop - last.offsetTop) / last.offsetHeight }, true);
+          return;
+        }
+      }
+      persist(current, reachedEnd);
     };
     const schedule = () => {
       // À la sortie du plein écran, le navigateur peut d’abord recadrer le

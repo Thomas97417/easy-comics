@@ -22,6 +22,11 @@ export function parseSeriesTags(value: unknown): SeriesTag[] {
   return [...new Set(value.split(",").filter(isSeriesTag))].slice(0, maxSeriesTags);
 }
 
+export type FormatFilter = "webtoon" | "planches";
+export function formatArgs(format?: FormatFilter) {
+  return format ? { webtoon: format === "webtoon" } : {};
+}
+
 export function seriesListArgs(sort: SeriesSort = "recentes", tags: SeriesTag[] = []) {
   return {
     ...(sort !== "recentes" && { sort }),

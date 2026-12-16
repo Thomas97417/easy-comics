@@ -1,3 +1,4 @@
+import { maxComicPages } from "@my-better-t-app/backend/comic-file";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { bubblePresets } from "@/lib/comic/bubbles/presets";
@@ -11,7 +12,8 @@ import type { MoveTarget } from "@/lib/comic/order";
 import { pageMargin } from "@/lib/comic/page-margins";
 import { noProtection, preservesProtectedEdits, protectedLayers } from "@/lib/comic/protected-edits";
 import type { EditProtection } from "@/lib/comic/protected-edits";
-import { sampleComic, sampleLayerId } from "@/lib/comic/sample";
+import { blankComic, extendSequence, importSequences, newSequence, sequencePanels, spaceBefore, type SequenceTemplate } from "@/lib/comic/webtoon";
+import { sampleComic, sampleLayerId, sampleWebtoon } from "@/lib/comic/sample";
 import { useComicLayers } from "./use-comic-layers";
 import { useComicProject, type ComicProject, type ComicProjectOptions } from "./use-comic-project";
 
@@ -52,8 +54,10 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     edit((current) => {
       const previous = current.pages.find((item) => item.id === id);
       if (!previous) return current;
-      const next = update(previous);
-      if (next === previous) return current;
+      const changed = update(previous);
+      if (changed === previous) return current;
+      const next = current.webtoon && changed.layers !== previous.layers && !protection.has(id)
+        ? extendSequence(changed) : changed;
       return { ...current, pages: current.pages.map((item) => (item === previous ? next : item)) };
     });
   }
@@ -67,11 +71,16 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
   }
 
   function appendPage(next: ComicPage) {
+    if (comic.pages.length >= maxComicPages) {
+      toast.error("Ce projet contient déjà 100 pages ou séquences.");
+      return;
+    }
     changePageOrder((pages) => [...pages, next]);
     selectPage(next.id);
   }
 
   function addPage(layout?: Layout) {
+    if (comic.webtoon) return appendPage(newSequence(comic.pages.length));
     const next = newPage(`Page ${comic.pages.length + 1}`, page);
     if (layout) next.layers = layoutPanels(next, layout);
     appendPage(next);
@@ -143,6 +152,26 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     }
   }
 
+  async function importEpisode(files: File[]) {
+    if (!files.length || !comic.webtoon) return;
+    try {
+      const added = await importSequences(files);
+      if (latest.current.draftKey !== draftKey) return;
+      const empty = comic.pages.length === 1 && !page.layers.length && !protection.has(page.id);
+      if (added.length + (empty ? 0 : comic.pages.length) > maxComicPages) {
+        toast.error("L’import dépasserait les 100 séquences autorisées.");
+        return;
+      }
+      changePageOrder((pages) => {
+        if (empty && pages.length === 1 && pages[0] === page) return added;
+        return pages.length + added.length > maxComicPages ? pages : [...pages, ...added];
+      });
+      selectPage(added[0].id);
+    } catch (error) {
+      toast.error(error instanceof Error && error.message.includes("100 séquences") ? error.message : "Impossible de lire les images du chapitre.");
+    }
+  }
+
   function addBubble(presetId?: BubblePresetId) {
     const preset = bubblePresets.find(({ id }) => id === presetId) ?? bubblePresets[0];
     layers.appendLayers([{ ...newText(page, "bubble"), ...preset.appearance, text: preset.text }]);
@@ -160,10 +189,17 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     canRedo: !!project.nextDraft && allowHistory(project, project.nextDraft),
     selectPage,
     addPage,
+    addSequence: (template: SequenceTemplate) => appendPage(newSequence(comic.pages.length, template)),
+    addSequenceLayout: (template: SequenceTemplate) => layers.appendLayers(sequencePanels(page, template)),
+    importEpisode,
+    insertSpace: (distance: number) => {
+      if (layers.layer) changePage((current) => spaceBefore(current, layers.layer!.y, distance));
+    },
+    setCover: () => edit((current) => ({ ...current, coverPageId: page.id })),
     duplicatePage,
     removePage,
     movePage,
-    updatePage: (patch: Partial<Pick<ComicPage, "name" | "width" | "height" | "margin" | "background">>) =>
+    updatePage: (patch: Partial<Pick<ComicPage, "name" | "width" | "height" | "margin" | "background" | "gapAfter" | "coverOffset">>) =>
       changePage((current) => {
         const next = { ...current, ...patch };
         if (next.margin !== undefined) next.margin = pageMargin(next);
@@ -176,15 +212,16 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     importImages,
     rename: (title: string) =>
       edit((current) => (title === current.title ? current : { ...current, title })),
-    newComic: () => {
-      const first = newPage("Page 1");
-      project.replace({ title: "Sans titre", pages: [first] });
-      selectPage(first.id);
+    newComic: (webtoon?: boolean) => {
+      const blank = blankComic(webtoon);
+      project.replace(blank);
+      selectPage(blank.pages[0].id);
     },
-    openSample: () => {
-      project.replace(sampleComic);
-      setPageId(sampleComic.pages[0].id);
-      layers.selectLayer(sampleLayerId, sampleComic.pages[0].id);
+    openSample: (webtoon?: boolean) => {
+      const sample = webtoon ? sampleWebtoon : sampleComic;
+      project.replace(sample);
+      setPageId(sample.pages[0].id);
+      layers.selectLayer(webtoon ? null : sampleLayerId, sample.pages[0].id);
     },
   };
 }

@@ -18,6 +18,9 @@ function projectSummary(project: Doc<"comicProjects">) {
     draftKey: project.draftKey,
     title: project.title,
     pageCount: project.pageCount,
+    webtoon: project.webtoon,
+    targetSeries: project.targetSeries,
+    scheduledAt: project.scheduled?.at,
     revision: project.revision,
     hasThumbnail: !!project.thumbnail,
     updatedAt: project.updatedAt,
@@ -31,11 +34,14 @@ async function projectPublication(ctx: QueryCtx, project: Doc<"comicProjects">) 
   if (!project.publicationId) return null;
   const chapter = await ctx.db.get(project.publicationId);
   if (!chapter) return null;
-  const [series, views] = await Promise.all([
+  const [series, views, stats] = await Promise.all([
     chapter.seriesId ? ctx.db.get(chapter.seriesId) : null,
     getViewCounter(ctx, chapter._id),
+    chapter.webtoon ? ctx.db.query("episodeStats")
+      .withIndex("by_publication", (q) => q.eq("publicationId", chapter._id)).unique() : null,
   ]);
   return {
+    readingStats: stats ? { started: stats.started, halfway: stats.halfway, finished: stats.finished } : undefined,
     seriesTitle: series?.title,
     chapter: chapter.chapter,
     genre: chapter.genre ?? (series?.tags ? series.tags[0] : series?.genre),
@@ -61,14 +67,16 @@ function findProjectByDraft(ctx: QueryCtx, ownerId: string, draftKey: string) {
 export const listMine = query({
   args: {
     paginationOpts: paginationOptsValidator,
+    webtoon: v.optional(v.boolean()),
     visibility: v.optional(v.union(v.literal("public"), v.literal("private"))),
   },
-  handler: async (ctx, { paginationOpts, visibility }) => {
+  handler: async (ctx, { paginationOpts, visibility, webtoon }) => {
     const user = await authComponent.safeGetAuthUser(ctx);
     if (!user) return { page: [], isDone: true, continueCursor: "" };
     let projects = ctx.db.query("comicProjects")
       .withIndex("by_owner_and_update", (q) => q.eq("ownerId", user._id))
       .order("desc");
+    if (webtoon !== undefined) projects = projects.filter((q) => q.eq(q.field("webtoon"), webtoon || undefined));
     if (visibility) {
       projects = projects.filter((q) => {
         const published = q.and(q.neq(q.field("publicationId"), undefined), q.eq(q.field("publicationIsPrivate"), undefined));
@@ -82,6 +90,20 @@ export const listMine = query({
       publication: await projectPublication(ctx, project),
     })));
     return { ...result, page };
+  },
+});
+
+export const calendar = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    if (!user) return [];
+    const queue = await ctx.db.query("comicProjects").withIndex("by_owner_and_schedule", (q) =>
+      q.eq("ownerId", user._id).gt("scheduled.at", undefined)).take(20);
+    return queue.flatMap((project) => project.scheduled ? [{
+      projectId: project._id, at: project.scheduled.at, title: project.scheduled.title,
+      revision: project.scheduled.revision,
+    }] : []);
   },
 });
 
@@ -164,6 +186,8 @@ export const store = internalMutation({
     draftKey: v.string(),
     title: v.string(),
     pageCount: v.number(),
+    slices: v.optional(v.array(v.number())),
+    targetSeries: v.optional(v.string()),
     original: v.id("_storage"),
     revision: v.number(),
   },
@@ -182,7 +206,12 @@ export const store = internalMutation({
     }
 
     if (revision !== (project?.revision ?? 0)) return null;
-    const updates = { title, pageCount, original, revision: revision + 1, updatedAt: Date.now(), thumbnail: undefined };
+    const webtoon = args.slices ? true as const : undefined;
+    if (project && project.webtoon !== webtoon) return null;
+    const updates = {
+      title, pageCount, original, revision: revision + 1, updatedAt: Date.now(), thumbnail: undefined,
+      webtoon, slices: args.slices, targetSeries: args.targetSeries,
+    };
     if (project) {
       await ctx.db.patch(project._id, updates);
       await ctx.storage.delete(project.original);

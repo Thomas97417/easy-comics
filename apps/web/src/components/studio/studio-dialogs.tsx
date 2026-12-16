@@ -1,5 +1,8 @@
+import { useNavigate } from "@tanstack/react-router";
+import { sampleBySlug, webtoonSamples } from "@my-better-t-app/backend/collection/webtoons";
 import { useState } from "react";
 import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
+import { FormatPicker } from "../comics/format-picker";
 import { PagePreview, PreviewDialog } from "@/components/comics/page-preview";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { AdaptDialog } from "./adapt-dialog";
 import { layerShortcuts, shortcutText } from "./layer-shortcuts";
 import type { StudioDialog } from "./studio-header";
 
@@ -21,13 +25,13 @@ type Props = {
   editor: ComicEditor;
   dialog: StudioDialog;
   onClose: () => void;
-  openSeparateDraft?: (example: boolean) => void;
+  openSeparateDraft?: (example: boolean, webtoon?: boolean) => void;
 };
 
 function Preview({ editor }: Pick<Props, "editor">) {
   return (
     <PreviewDialog title={editor.comic.title}>
-      <PagePreview pages={editor.comic.pages} startPageId={editor.page.id} />
+      <PagePreview webtoon={editor.comic.webtoon} pages={editor.comic.pages} startPageId={editor.page.id} />
     </PreviewDialog>
   );
 }
@@ -72,16 +76,34 @@ function Rename({ editor, onClose }: Omit<Props, "dialog">) {
 
 function ReplaceComic({ editor, dialog, onClose, openSeparateDraft }: Props) {
   const blank = dialog === "new";
+  const navigate = useNavigate();
+  const [webtoon, setWebtoon] = useState(!!editor.comic.webtoon);
   return (
     <DialogContent className="rounded-xl p-5">
       <DialogHeader>
-        <DialogTitle>{blank ? "Nouveau projet" : "Ouvrir la planche d’exemple"}</DialogTitle>
+        <DialogTitle>{blank ? "Nouveau projet" : "Ouvrir un exemple"}</DialogTitle>
         <DialogDescription>
           {openSeparateDraft
             ? "Un nouveau brouillon s’ouvrira dans l’atelier."
             : "Vous pourrez retrouver le brouillon précédent avec Annuler dans la barre d’outils."}
         </DialogDescription>
       </DialogHeader>
+      <FormatPicker webtoon={webtoon} onChange={setWebtoon} />
+      {!blank && webtoon && (
+        <div className="grid gap-2">
+          <p className="text-sm font-medium">Ouvrir une copie dans un nouveau brouillon</p>
+          {webtoonSamples.map((story) => (
+            <Button key={story.slug} type="button" variant="outline" className="justify-between" onClick={() => {
+              onClose();
+              void navigate({ to: "/atelier", search: { brouillon: crypto.randomUUID(), webtoon: true, exemple: story.slug } });
+            }}>
+              {story.title}<span className="truncate text-xs text-muted-foreground">
+                {"chapter" in story ? `${sampleBySlug(story.seriesSlug)?.title} · Ch. ${story.chapter}` : story.tags[0]}
+              </span>
+            </Button>
+          ))}
+        </div>
+      )}
       <DialogFooter>
         <DialogClose render={<Button variant="outline" className="rounded-lg" />}>
           Annuler
@@ -89,9 +111,9 @@ function ReplaceComic({ editor, dialog, onClose, openSeparateDraft }: Props) {
         <Button
           className="rounded-lg"
           onClick={() => {
-            if (openSeparateDraft) openSeparateDraft(!blank);
-            else if (blank) editor.newComic();
-            else editor.openSample();
+            if (openSeparateDraft) openSeparateDraft(!blank, webtoon);
+            else if (blank) editor.newComic(webtoon);
+            else editor.openSample(webtoon);
             onClose();
           }}
         >
@@ -122,6 +144,7 @@ export function StudioDialogs({ editor, dialog, onClose, openSeparateDraft }: Pr
         if (!open) onClose();
       }}
     >
+      {dialog === "adapt" && <AdaptDialog comic={editor.comic} />}
       {dialog === "preview" ? <Preview editor={editor} /> : null}
       {dialog === "rename" ? <Rename editor={editor} onClose={onClose} /> : null}
       {dialog === "new" || dialog === "sample" ? (

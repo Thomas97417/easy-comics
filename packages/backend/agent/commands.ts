@@ -1,3 +1,5 @@
+import { maxSeriesNotes } from "../series-tags";
+import { maxWebtoonGap, maxSequenceHeight, webtoonWidth } from "../comic-file";
 import { z } from "zod";
 
 export { defaultOptions, optionsSchema, type AgentOptions } from "./models";
@@ -5,6 +7,7 @@ export { defaultOptions, optionsSchema, type AgentOptions } from "./models";
 export const maxAgentAttachments = 4;
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
+const sequenceGap = z.number().int().min(0).max(maxWebtoonGap).optional();
 const size = z.number().int().min(200).max(4000);
 // Gemini tool declarations accept minimum, but not draft-7 exclusiveMinimum.
 const dimension = z.number().min(0).max(8000).refine((value) => value > 0);
@@ -67,7 +70,7 @@ const patch = z.strictObject({
 const label = { pageId: id, id, text, bounds, ...lettering };
 const picture = { pageId: id, id, prompt: z.string().trim().min(1).max(3000) };
 const command = z.discriminatedUnion("tool", [
-  z.strictObject({ tool: z.literal("createPage"), pageId: id, name, width: size, height: size }),
+  z.strictObject({ tool: z.literal("createPage"), pageId: id, name, width: size, height: size, gapAfter: sequenceGap }),
   z.strictObject({
     tool: z.literal("createLayout"),
     pageId: id,
@@ -99,8 +102,14 @@ export function isImageCommand(c: AgentCommand): c is ImageCommand {
 export const contextSchema = z.strictObject({
   title: z.string().max(200),
   active: id,
+  webtoon: z.literal(true).optional(),
+  seriesNotes: z.string().max(maxSeriesNotes).optional(),
+  previousEpisodes: z.array(z.strictObject({
+    chapter: z.number().int().positive().optional(),
+    title: z.string().max(120), description: z.string().max(600),
+  })).max(5).optional(),
   pages: z
-    .array(z.strictObject({ id, name: z.string().max(200), width: size, height: size }))
+    .array(z.strictObject({ id, name: z.string().max(200), width: size, height: z.number().int().min(1).max(maxSequenceHeight), gapAfter: sequenceGap }))
     .min(1)
     .max(100),
   selection: z.array(id).max(200),
@@ -132,7 +141,8 @@ export const contextSchema = z.strictObject({
       }),
     )
     .max(600),
-});
+}).refine((context) => context.pages.every((page) => context.webtoon
+  ? page.width === webtoonWidth : page.height >= 200 && page.gapAfter === undefined));
 export type AgentContext = z.infer<typeof contextSchema>;
 
 export const toolLabels = {

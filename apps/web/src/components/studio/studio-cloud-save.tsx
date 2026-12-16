@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { ComicRequestError, saveComicDraft } from "@/lib/comic/cloud";
+import { coverPage } from "@/lib/comic/webtoon";
 import { cacheThumbnail } from "@/lib/comic/thumbnail";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +30,7 @@ export function StudioCloudSave({ editor, ownerId }: { editor: ComicEditor; owne
     try {
       const revision = !copy && cloud?.ownerId === ownerId ? cloud.revision : 0;
       const saved = await saveComicDraft(comic, copy ? crypto.randomUUID() : draftKey, revision);
-      void cacheThumbnail(client, saved, comic.pages[0]).catch(() => undefined);
+      void cacheThumbnail(client, saved, coverPage(comic)).catch(() => undefined);
       if (!copy) {
         editor.recordCloudSave(draftKey, comic, {
           projectId: saved._id, ownerId: saved.ownerId, revision: saved.revision,

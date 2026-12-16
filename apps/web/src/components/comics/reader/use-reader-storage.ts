@@ -43,8 +43,17 @@ export function useReaderStorage(publication: Publication, account: ReadingAccou
   const [preference, setPreference] = useState<ReadingMode>(() => account === null ? readMode() : account?.mode ?? "page");
   const [initial] = useState(() => {
     if (startAtEnd) return;
-    const saved = account === null ? parseProgress(readReaderValue(key)) : account?.progress;
-    if (saved?.publicationId === _id) return saved;
+    const local = account === null ? parseProgress(readReaderValue(key)) : undefined;
+    const saved = local ?? account?.progress;
+    if (saved?.publicationId !== _id) return;
+    const through = local?.completedThrough ?? account?.completedThrough;
+    if (publication.webtoon) {
+      // Un chapitre terminé se relit depuis le début. Ne pas restaurer non plus
+      // le décalage d’un en-tête mobile sur un écran de taille différente.
+      if (series?.chapter && through && through >= series.chapter && saved.index === publication.pageCount - 1) return;
+      if (saved.index === 0 && saved.y <= 0 && saved.zoom === 100) return;
+    }
+    return saved;
   });
 
   function changeMode(mode: ReadingMode) {
@@ -62,7 +71,7 @@ export function useReaderStorage(publication: Publication, account: ReadingAccou
   }, [_id, expectedUserId, key, save, series?.chapter, hasNext]);
 
   return {
-    mode: preference === "spread" && publication.pageCount < 2 ? "page" : preference,
+    mode: publication.webtoon ? "scroll" as const : preference === "spread" && publication.pageCount < 2 ? "page" : preference,
     changeMode,
     initial,
     persist: account === undefined ? undefined : persist,

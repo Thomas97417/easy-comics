@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Clock3, Files } from "lucide-react";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import type { SavedProject } from "@/lib/comic/cloud";
-import { comicPages, comicStatsTitle, formatComicDate } from "@/lib/comic/format";
+import { comicSequences, comicPages, comicStatsTitle, formatComicDate } from "@/lib/comic/format";
 import { compactNumber } from "@/lib/format-count";
 import { cn } from "@/lib/utils";
 import type { CollectionLayout } from "../layout-toggle";
@@ -34,14 +34,14 @@ function ProjectReadAction({ project }: { project: SavedProject }) {
 
 function ProjectGridDetails({ project }: { project: SavedProject }) {
   const { title, pageCount, updatedAt } = project;
-  const pages = comicPages(pageCount);
+  const pages = project.webtoon ? comicSequences(pageCount) : comicPages(pageCount);
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <PortraitCaption title={title} list={false}>
         <span className="inline-flex items-center gap-1" title={pages}>
           <Files aria-hidden="true" className="size-3.5" />
-          <span aria-hidden="true" className="@min-[13rem]:hidden">{compactNumber.format(pageCount)}</span>
-          <span aria-hidden="true" className="hidden @min-[13rem]:inline">{comicPages(pageCount, compactNumber)}</span>
+          <span aria-hidden="true" className="@min-[13rem]:hidden">{project.webtoon ? "Webtoon" : compactNumber.format(pageCount)}</span>
+          <span aria-hidden="true" className="hidden @min-[13rem]:inline">{project.webtoon ? "Webtoon" : comicPages(pageCount, compactNumber)}</span>
           <span className="sr-only">{pages}</span>
         </span>
         <time className="inline-flex items-center gap-1" dateTime={new Date(updatedAt).toISOString()}>

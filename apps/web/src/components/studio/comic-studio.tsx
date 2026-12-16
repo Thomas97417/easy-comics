@@ -16,7 +16,7 @@ import { Workspace } from "./workspace";
 import type { StudioPanel } from "./workspace";
 import type { CanvasTool } from "./comic-canvas";
 
-type Props = ComicProjectOptions & { openSeparateDraft?: (example: boolean) => void; conversation?: string | null };
+type Props = ComicProjectOptions & { openSeparateDraft?: (example: boolean, webtoon?: boolean) => void; conversation?: string | null };
 
 export function ComicStudio({ openSeparateDraft, conversation, ...options }: Props) {
   const project = useComicProject(options);

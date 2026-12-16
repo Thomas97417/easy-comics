@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { ComicPage } from "@/lib/comic/model";
+import { SequenceStrip } from "../studio/sequence-strip";
 import { ComicSurface } from "../studio/comic-surface";
 import { IconButton } from "../studio/studio-controls";
 import { ComicDialogContent } from "./comic-dialog";
@@ -18,9 +19,17 @@ export function PreviewDialog({ title, children }: { title: string; children: Re
 
 const pageButton = "size-10 rounded-md border text-foreground";
 
-export function PagePreview({ pages, startPageId }: { pages: ComicPage[]; startPageId?: string }) {
+export function PagePreview({ pages, startPageId, webtoon }: { pages: ComicPage[]; startPageId?: string; webtoon?: boolean }) {
   const [index, setIndex] = useState(() => Math.max(0, pages.findIndex((page) => page.id === startPageId)));
   const page = pages[index];
+  if (webtoon) return (
+    <div className="flex min-h-0 items-center justify-center bg-surround [container-type:size] sm:p-3">
+      <div data-sequence-viewport="" role="region" aria-label="Aperçu mobile" tabIndex={0}
+        className="aspect-[9/19.5] w-[min(100cqw,46.15cqh,390px)] overflow-y-auto overscroll-contain shadow-xl [scrollbar-width:none] sm:rounded-2xl sm:border-4 sm:border-foreground">
+        <SequenceStrip pages={pages} />
+      </div>
+    </div>
+  );
   return (
     <>
       <div className="flex min-h-0 items-center justify-center bg-surround p-3 sm:p-5">

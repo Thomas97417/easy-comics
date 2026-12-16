@@ -1,11 +1,13 @@
-import { v } from "convex/values";
-import { maxComicTitleLength } from "../../comic-file";
-import { invalidSeriesTags, validSeriesTags } from "../../series-tags";
+import { ConvexError, v } from "convex/values";
+import { maxComicTitleLength, webtoonWidth } from "../../comic-file";
+import { invalidSeriesTags, validSeriesTags, type SeriesTag } from "../../series-tags";
 import { internal } from "../_generated/api";
-import { internalMutation } from "../_generated/server";
+import { authComponent } from "../auth";
+import type { Doc, Id } from "../_generated/dataModel";
+import { internalMutation, mutation, type MutationCtx } from "../_generated/server";
 import { recordCreations } from "../comicCreations";
 import { syncSeriesCatalog } from "./seriesCatalog";
-import { chapterSeries, createSeriesForFirstChapter, ensureCreator, normalizeSearchText } from "./shared";
+import { requireComicUser, chapterSeries, createSeriesForFirstChapter, ensureCreator, normalizeSearchText } from "./shared";
 import { scheduleThumbnail } from "./thumbnails";
 import { syncCreatorSearch } from "./visibility";
 
@@ -15,23 +17,33 @@ export const publish = internalMutation({
     name: v.string(),
     projectId: v.id("comicProjects"),
     revision: v.number(),
+    publishAt: v.optional(v.number()),
+    season: v.optional(v.number()),
     description: v.string(),
     seriesId: v.optional(v.string()),
     seriesTitle: v.optional(v.string()),
     tags: v.optional(v.array(v.string())),
+    cover: v.optional(v.id("_storage")),
     pages: v.array(v.id("_storage")),
   },
   handler: async (ctx, args) => {
     const project = await ctx.db.get(args.projectId);
     if (!project || project.ownerId !== args.ownerId) return { error: "Projet introuvable.", status: 404 };
-    if (project.publicationIsPrivate) return { error: "Remettez ce chapitre en ligne depuis Mes créations.", status: 409 };
+    if (project.publicationIsPrivate) return { error: "Remettez la publication en ligne depuis Mes créations.", status: 409 };
     if (project.publicationId) return { publicationId: project.publicationId, usedUpload: false };
     if (project.revision !== args.revision) {
       return { error: "Le projet a été modifié. Rouvrez la fenêtre de publication.", status: 409 };
     }
-    if (project.pageCount !== args.pages.length) return { error: "Des pages sont manquantes.", status: 400 };
+    const expected = project.slices?.length ?? project.pageCount;
+    if (expected !== args.pages.length || !!project.webtoon !== !!args.cover) {
+      return { error: "Des images de la publication sont manquantes.", status: 400 };
+    }
     const series = args.seriesId ? await chapterSeries(ctx, args.seriesId, args.ownerId) : null;
     if (args.seriesId && !series) return { error: "Choisissez une de vos séries.", status: 404 };
+    if (series && series.webtoon !== project.webtoon) {
+      return { error: "Le format du projet doit correspondre à celui de la série.", status: 400 };
+    }
+    const cover = args.cover ?? args.pages[0];
     const tags = args.tags ?? [];
     if (!validSeriesTags(tags)) return { error: invalidSeriesTags, status: 400 };
     const seriesTitle = (args.seriesTitle ?? project.title).trim();
@@ -39,34 +51,116 @@ export const publish = internalMutation({
       return { error: `Le titre de la série doit contenir de 1 à ${maxComicTitleLength} caractères.`, status: 400 };
     }
 
-    const creatorId = await ensureCreator(ctx, args.ownerId, args.name);
-    const lastPublishedAt = Date.now();
-    const seriesId = series?._id ?? await createSeriesForFirstChapter(ctx, {
-      ownerId: args.ownerId, creatorId, title: seriesTitle, description: args.description,
-      tags, cover: args.pages[0], lastPublishedAt,
-    });
-    const chapter = (series?.chapterCount ?? 0) + 1;
-    const publicationId = await ctx.db.insert("publications", {
-      creatorId, title: project.title, description: args.description,
-      searchText: normalizeSearchText(project.title),
-      seriesId, chapter, pages: args.pages, likeCount: 0, commentCount: 0,
-    });
-    await syncCreatorSearch(ctx, creatorId);
-    await ctx.db.patch(project._id, { publicationId });
-    await recordCreations(ctx, args.ownerId, project.counted ? 1 : 0);
-    await scheduleThumbnail(ctx, publicationId, args.pages[0]);
-    if (series) {
-      await ctx.db.patch(series._id, {
-        chapterCount: chapter,
-        creatorId,
-        isSearchable: true,
-        cover: series.cover ?? args.pages[0],
-        lastPublishedAt,
-      });
-      await ctx.scheduler.runAfter(0, internal.comicNotifications.deliver, { publicationId, source: "series", cursor: null });
+    if (args.season !== undefined && (!project.webtoon || !Number.isSafeInteger(args.season) || args.season < 1 || args.season > 999)) {
+      return { error: "Numéro de saison invalide.", status: 400 };
     }
-    await syncSeriesCatalog(ctx, seriesId);
-    await ctx.scheduler.runAfter(0, internal.comicNotifications.deliver, { publicationId, source: "creator", cursor: null });
+    if (project.scheduled) return { error: "Ce chapitre est déjà programmé.", status: 409 };
+    if (args.publishAt !== undefined) {
+      if (!series || !project.slices || !args.cover || !Number.isSafeInteger(args.publishAt) || args.publishAt <= Date.now()) {
+        return { error: "Choisissez une série Webtoon et une date future.", status: 400 };
+      }
+      const job = await ctx.scheduler.runAt(args.publishAt, internal.comics.publishing.release, { projectId: project._id });
+      await ctx.db.patch(project._id, { scheduled: {
+        job, at: args.publishAt, title: project.title, revision: project.revision, seriesId: series._id,
+        pages: args.pages, cover: args.cover, slices: project.slices, description: args.description, season: args.season,
+      } });
+      return { scheduledAt: args.publishAt, usedUpload: true };
+    }
+    const publicationId = await publishNow(ctx, project, series, args.name, args, cover, seriesTitle, tags);
     return { publicationId, usedUpload: true };
+  },
+});
+
+async function publishNow(
+  ctx: MutationCtx, project: Doc<"comicProjects">, series: Doc<"series"> | null, name: string,
+  args: { pages: Id<"_storage">[]; cover?: Id<"_storage">; description: string; season?: number },
+  cover: Id<"_storage">, seriesTitle: string, tags: SeriesTag[],
+) {
+  const creatorId = await ensureCreator(ctx, project.ownerId, name);
+  const lastPublishedAt = Date.now();
+  const seriesId = series?._id ?? await createSeriesForFirstChapter(ctx, {
+    ownerId: project.ownerId, creatorId, title: seriesTitle, description: args.description,
+    tags, cover, lastPublishedAt, webtoon: project.webtoon,
+  });
+  const chapter = (series?.chapterCount ?? 0) + 1;
+  const publicationId = await ctx.db.insert("publications", {
+    creatorId, title: project.title, description: args.description,
+    searchText: normalizeSearchText(project.title),
+    webtoon: project.webtoon, cover: args.cover,
+    pageInfo: project.slices?.map((height, index) => ({
+      width: webtoonWidth, height, alt: `${project.title}, partie ${index + 1}`,
+    })),
+    seriesId, chapter, season: args.season, pages: args.pages, likeCount: 0, commentCount: 0,
+  });
+  await syncCreatorSearch(ctx, creatorId);
+  await ctx.db.patch(project._id, { publicationId, scheduled: undefined });
+  await recordCreations(ctx, project.ownerId, project.counted ? 1 : 0);
+  await scheduleThumbnail(ctx, publicationId, cover);
+  if (series) {
+    await ctx.db.patch(series._id, {
+      chapterCount: chapter,
+      creatorId,
+      isSearchable: true,
+      cover: series.cover ?? cover,
+      lastPublishedAt,
+    });
+    await ctx.scheduler.runAfter(0, internal.comicNotifications.deliver, { publicationId, source: "series", cursor: null });
+  }
+  await syncSeriesCatalog(ctx, seriesId);
+  await ctx.scheduler.runAfter(0, internal.comicNotifications.deliver, { publicationId, source: "creator", cursor: null });
+  return publicationId;
+}
+
+async function clearRelease(ctx: MutationCtx, project: Doc<"comicProjects">) {
+  const snapshot = project.scheduled;
+  if (!snapshot) return;
+  await ctx.db.patch(project._id, { scheduled: undefined });
+  await Promise.all([...snapshot.pages, snapshot.cover].map((id) => ctx.storage.delete(id)));
+}
+
+export const cancelRelease = mutation({
+  args: { projectId: v.id("comicProjects"), at: v.number() },
+  handler: async (ctx, { projectId, at }) => {
+    const user = await requireComicUser(ctx);
+    const project = await ctx.db.get(projectId);
+    if (!project || project.ownerId !== user._id || project.scheduled?.at !== at) {
+      throw new ConvexError("Cette programmation n’est plus disponible.");
+    }
+    await ctx.scheduler.cancel(project.scheduled.job);
+    await clearRelease(ctx, project);
+  },
+});
+
+// Publier le rendu validé, même si le brouillon a été modifié entre-temps.
+export const release = internalMutation({
+  args: { projectId: v.id("comicProjects") },
+  handler: async (ctx, { projectId }) => {
+    const project = await ctx.db.get(projectId);
+    const snapshot = project?.scheduled;
+    if (!project || !snapshot || snapshot.at > Date.now()) return;
+    const series = await chapterSeries(ctx, snapshot.seriesId, project.ownerId);
+    const owner = await authComponent.getAnyUserById(ctx, project.ownerId);
+    if (!owner || !series?.webtoon || project.publicationId) return clearRelease(ctx, project);
+    const frozen = { ...project, title: snapshot.title, slices: snapshot.slices };
+    await publishNow(ctx, frozen, series, owner.name, snapshot, snapshot.cover, series.title, []);
+  },
+});
+
+// La suppression d'un compte annule aussi les sorties qui n’ont pas encore eu lieu.
+export const removeUser = internalMutation({
+  args: { ownerId: v.string() },
+  handler: async (ctx, { ownerId }) => {
+    const notes = await ctx.db.query("seriesNotes").withIndex("by_owner", (q) => q.eq("ownerId", ownerId)).take(128);
+    await Promise.all(notes.map((note) => ctx.db.delete(note._id)));
+    const projects = await ctx.db.query("comicProjects").withIndex("by_owner_and_schedule", (q) =>
+      q.eq("ownerId", ownerId).gt("scheduled.at", undefined)).take(2);
+    for (const project of projects) {
+      if (!project.scheduled) continue;
+      await ctx.scheduler.cancel(project.scheduled.job);
+      await clearRelease(ctx, project);
+    }
+    if (notes.length === 128 || projects.length === 2) {
+      await ctx.scheduler.runAfter(0, internal.comics.publishing.removeUser, { ownerId });
+    }
   },
 });

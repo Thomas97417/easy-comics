@@ -3,7 +3,7 @@ import { clamp } from "@/lib/comic/geometry";
 import { readingPosition, type ReadingMode } from "@/lib/comic/reader";
 import type { ReadingProgress } from "@/lib/comic/reading-progress";
 
-export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: boolean, startAtEnd: boolean, initial?: ReadingProgress) {
+export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: boolean, startAtEnd: boolean, initial?: ReadingProgress, webtoon = false) {
   const viewport = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(startAtEnd ? count - 1 : Math.min(initial?.index ?? 0, count - 1));
   const [zoom, setZoom] = useState(initial?.mode === mode ? initial.zoom : 100);
@@ -15,13 +15,18 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
     const view = viewport.current;
     if (!view || mode !== "scroll") return;
     const sheet = view.querySelector<HTMLElement>(`[data-page="${page}"]`);
-    if (sheet) view.scrollTop = sheet.offsetTop;
+    if (sheet) view.scrollTop = page === 0 ? 0 : sheet.offsetTop;
   }
 
   function onScroll() {
     const view = viewport.current;
     if (!view || mode !== "scroll" || count < 2) return;
     const { scrollTop, scrollHeight, clientHeight } = view;
+    const last = webtoon && view.querySelector<HTMLElement>(`[data-page="${count - 1}"]`);
+    if (last && last.offsetHeight && scrollTop + clientHeight >= last.offsetTop + last.offsetHeight - 1) {
+      setIndex(count - 1);
+      return;
+    }
     if (scrollTop <= 0) {
       setIndex(0);
       return;

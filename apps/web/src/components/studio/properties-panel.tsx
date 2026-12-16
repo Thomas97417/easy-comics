@@ -10,6 +10,7 @@ import { BubblePresetGallery } from "./bubbles/bubble-preset-gallery";
 import { TextField, type TextFieldDraft } from "./inspector-fields";
 import { LayerLockButton } from "./layer-lock-button";
 import { LayerThumbnail } from "./layer-thumbnail";
+import { InsertSpace } from "./sequence-controls";
 import { PageProperties } from "./page-properties";
 import { TextAppearance } from "./text-appearance";
 import { AlignmentFields, TransformFields } from "./transform-fields";
@@ -105,6 +106,7 @@ export function PropertiesPanel({
             onToggleAspect={onToggleAspect}
             onChange={onChange}
           />
+          {editor.comic.webtoon && <InsertSpace editor={editor} />}
           <AppearanceFields
             layer={layer}
             adjustingImage={adjustingImage}
