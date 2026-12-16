@@ -18,6 +18,7 @@ import { useAgentConversations } from "./use-agent-conversations";
 function mockConversations(draftKey) {
   const listeners = new Set();
   const turns = new Map();
+  const settingsByConversation = new Map();
   const read = [];
   const memories = [];
   let memory = [];
@@ -42,7 +43,10 @@ function mockConversations(draftKey) {
               ...completion, draftKey, conversationKey, title,
             }] : []),
           };
-          case "agent/studio:get": return { settings: defaultOptions, cards: [], memory, active: turn?.status === "planning" ? turn._id : undefined };
+          case "agent/studio:get": return {
+            settings: settingsByConversation.get(conversationKey) ?? defaultOptions,
+            cards: [], memory, active: turn?.status === "planning" ? turn._id : undefined,
+          };
           case "agent/studio:messages": return { page: turn ? [turn] : [], isDone: true, continueCursor: "" };
         }
       },
@@ -51,8 +55,11 @@ function mockConversations(draftKey) {
         return () => listeners.delete(listener);
       },
     }),
-    mutation: async (mutation, { conversationKey, requestId, text, completionId, narrative, summary }) => {
+    mutation: async (mutation, { conversationKey, requestId, text, completionId, narrative, summary, settings }) => {
       switch (getFunctionName(mutation)) {
+        case "agent/studio:configure":
+          settingsByConversation.set(conversationKey, settings);
+          break;
         case "agent/memory:correct":
           memory = [{ ...memory[0], summary, corrected: true }];
           break;
@@ -299,11 +306,18 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     const answer = await ui.findByRole("article", { name: "Réponse de l’agent" });
     expect(within(answer).getByText("La chute est prête.")).toBeTruthy();
     expect(agent.read).toEqual([main, second, second, second]);
+    expect(quickToggle().getAttribute("aria-checked")).toBe("false");
 
+    // Re-enable only the second conversation, then leave without sending another message.
+    fireEvent.click(quickToggle());
     await act(async () => router.navigate({ to: "/decouvrir" }));
     await act(async () => fireEvent.click(ui.getByRole("link", { name: "Découpage à valider" })));
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: mainConversation });
     expect(within(await ui.findByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
+    expect(quickToggle().getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(ui.getByRole("button", { name: "Préparer la chute" }));
+    await waitFor(() => expect(quickToggle().getAttribute("aria-checked")).toBe("true"));
+    expect(agent.memories).toHaveLength(4);
   } finally {
     await act(async () => cleanup());
     layoutEffect.mockRestore();

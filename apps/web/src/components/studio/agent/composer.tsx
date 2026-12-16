@@ -31,6 +31,8 @@ type Props = Pick<AgentProps, "editor"> & {
   dictation: Dictation;
   story: Story;
   memory: Memory;
+  includeMemory?: boolean;
+  onMemoryChange: (enabled: boolean) => void;
   empty: boolean;
   referencesOpen: boolean;
   active?: boolean;
@@ -53,6 +55,8 @@ export function Composer({
   dictation,
   story,
   memory,
+  includeMemory = true,
+  onMemoryChange,
   empty,
   referencesOpen,
   active,
@@ -70,7 +74,6 @@ export function Composer({
 }: Props) {
   const [text, setText] = useState("");
   const [shareSeries, setShareSeries] = useState(false);
-  const [includeMemory, setIncludeMemory] = useState(true);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const defaultField = useRef<HTMLTextAreaElement>(null);
   const field = draft?.field ?? defaultField;
@@ -191,7 +194,7 @@ export function Composer({
             story={story}
             memory={memory}
             enabled={includeMemory}
-            onEnabledChange={setIncludeMemory}
+            onEnabledChange={onMemoryChange}
             busy={busy}
           />
         )}

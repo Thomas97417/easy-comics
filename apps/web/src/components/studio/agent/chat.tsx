@@ -200,6 +200,8 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
         draft={draft.id || draft.notes.length ? draft : undefined}
         story={story}
         memory={thread.memory}
+        includeMemory={thread.settings.includeMemory}
+        onMemoryChange={(includeMemory) => change({ includeMemory })}
         empty={thread.turns.length === 0}
         referencesOpen={showReferences}
         busy={busy}

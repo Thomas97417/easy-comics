@@ -81,6 +81,27 @@ test("après le 400 Vertex, la reprise consulte les quatre pages avec les outils
   expect(drawings).toHaveLength(0);
 });
 
+test("l’activation de la mémoire est enregistrée par conversation et respectée à l’envoi", async () => {
+  const { alice, bob, t, queued } = await setup();
+  const main = { draftKey };
+  const second = { draftKey, conversationKey: crypto.randomUUID() };
+  const { settings } = await alice.query(agent.studio.get, main);
+  await alice.mutation(agent.studio.configure, { ...main, settings: { ...settings, includeMemory: false } });
+  await alice.mutation(agent.studio.createConversation, second);
+  expect((await alice.query(agent.studio.get, main)).settings.includeMemory).toBe(false);
+  expect((await alice.query(agent.studio.get, second)).settings).toEqual(settings);
+  expect((await bob.query(agent.studio.get, main)).settings.includeMemory).not.toBe(false);
+  expect((await alice.query(agent.studio.get, { draftKey: crypto.randomUUID() })).settings).toEqual(settings);
+  expect(queued).toHaveLength(0);
+
+  const disabled = await alice.mutation(agent.turns.send, request([entry("p1")]));
+  const enabled = await alice.mutation(agent.turns.send, request([entry("p1")], second));
+  expect((await t.run((ctx) => ctx.db.get(disabled))).narrative).toBeUndefined();
+  expect((await t.run((ctx) => ctx.db.get(enabled))).narrative).toMatchObject([entry("p1")]);
+  await alice.mutation(agent.studio.configure, { ...main, settings: { ...settings, includeMemory: true } });
+  expect((await alice.query(agent.studio.get, main)).settings.includeMemory).toBe(true);
+});
+
 test("la mémoire refuse les fichiers étrangers, pages futures, doublons et dépassements", async () => {
   const { alice, t, queued } = await setup();
   const send = (input, extra) => alice.mutation(agent.turns.send, request(input, extra));

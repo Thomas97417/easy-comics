@@ -14,6 +14,7 @@ export const directKeyPreview = v.union(
 );
 export const settings = v.object({
   direct: v.boolean(),
+  includeMemory: v.optional(v.boolean()),
   role: v.optional(v.union(v.literal("general"), v.literal("writer"), v.literal("illustrator"), v.literal("lettering"))),
   chatModel: v.string(),
   imageModel: v.string(),
