@@ -1,27 +1,13 @@
 import { v } from "convex/values";
 import { maxComicTitleLength } from "../comic-file";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
-import { internalMutation, query, type QueryCtx } from "./_generated/server";
-import { authComponent } from "./auth";
-import { isOwnedAvatar } from "./comics/avatarSync";
+import { internalMutation, query } from "./_generated/server";
+import { creatorAvatar } from "./comics/avatars";
 import { normalizeSearchText, publicationCover, seriesCard } from "./comics/shared";
 import { creatorSearchFields, publicChapterCount, publicSeriesChapters } from "./comics/visibility";
-import { r2 } from "./r2";
 
 const groupSize = 4;
 const candidateLimit = 12;
-
-async function creatorAvatar(ctx: QueryCtx, { userId, searchAvatar }: Doc<"creators">) {
-  if (searchAvatar !== undefined) return searchAvatar ? ctx.storage.getUrl(searchAvatar) : null;
-  // Pendant la génération et pour les anciens profils, conserver la photo d’origine.
-  const image = (await authComponent.getAnyUserById(ctx, userId))?.image;
-  if (!image) return null;
-  if (/^https?:\/\//i.test(image)) return image;
-
-  if (!isOwnedAvatar(userId, image)) return null;
-  return (await r2.getMetadata(ctx, image))?.url ?? null;
-}
 
 export const backfill = internalMutation({
   args: {

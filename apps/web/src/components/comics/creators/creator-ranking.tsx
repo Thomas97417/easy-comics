@@ -1,32 +1,32 @@
 import { Link } from "@tanstack/react-router";
-import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import type { FunctionReturnType } from "convex/server";
 import { ArrowRight, ArrowUpRight, Eye, Trophy } from "lucide-react";
 import { CompactCount } from "@/components/compact-count";
+import { ProfileAvatar } from "@/components/thumbnail";
 import { buttonVariants } from "@/components/ui/button";
-import { useRouteList } from "@/hooks/use-route-list";
-import { creatorRanking } from "@/lib/comic/route-lists";
+import type { CreatorPeriod, RankedCreator } from "@/lib/comic/creator-ranking";
 import { formatComicViews } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ComicEmpty, ComicLoading, ComicLoadMore, comicButton } from "../comic-layout";
-import { CreatorArt } from "./creator-art";
+import { DiscoverTabs } from "../discover/discover-tabs";
+import type { useCreatorRanking } from "./use-creator-ranking";
 
-type RankedCreator = FunctionReturnType<typeof api.comicCreators.ranking>["page"][number];
 const periods = [
   { label: "7 derniers jours", value: undefined },
   { label: "Depuis toujours", value: "global" },
 ] as const;
 
-export function CreatorRanking({ period }: { period: "week" | "all" }) {
-  const { results, status, loadMore } = useRouteList(creatorRanking, { period });
+export function CreatorRanking({ period, ranking, hasFeature }: {
+  period: CreatorPeriod;
+  ranking: ReturnType<typeof useCreatorRanking>;
+  hasFeature: boolean;
+}) {
+  const { results, status, loadMore } = ranking;
   const week = period === "week";
   return (
-    <section aria-labelledby="creator-ranking" className="space-y-5 border-t pt-6 sm:pt-8 lg:space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 id="creator-ranking" className="comic-type section-title text-[clamp(1.5rem,3.8vw,2.65rem)]">
-          Classement des créateurs
-        </h2>
-        <nav aria-label="Période du classement" className="flex gap-1 rounded-lg border bg-card p-1 max-sm:w-full">
+    <section aria-label="Classement des créateurs" aria-busy={status === "LoadingFirstPage"} className={cn(hasFeature && "mt-5 sm:mt-9")}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-5">
+        <DiscoverTabs />
+        <nav aria-label="Période du classement" className="ml-auto flex gap-1 rounded-lg border bg-card p-1 max-md:w-full">
           {periods.map(({ label, value }) => (
             <Link
               key={label} to="/decouvrir" search={{ vue: "createurs", periode: value }} resetScroll={false}
@@ -39,7 +39,9 @@ export function CreatorRanking({ period }: { period: "week" | "all" }) {
         </nav>
       </div>
       {status === "LoadingFirstPage" ? <ComicLoading label="Chargement du classement…" /> : results.length ? (
-        <RankingList creators={results} />
+        <ol className="divide-y overflow-hidden rounded-xl border bg-card">
+          {results.map((creator) => <CreatorRow key={creator._id} creator={creator} />)}
+        </ol>
       ) : (
         <ComicEmpty
           icon={Trophy}
@@ -60,73 +62,37 @@ export function CreatorRanking({ period }: { period: "week" | "all" }) {
   );
 }
 
-function RankingList({ creators }: { creators: RankedCreator[] }) {
-  // Les ex æquo conservent le même rang, même à la jonction de deux pages.
-  let rank = 0;
+function CreatorRow({ creator }: { creator: RankedCreator }) {
+  const { _id, name, avatar, rank, series, viewCount } = creator;
   return (
-    <ol className="space-y-3">
-      {creators.map((creator, index) => {
-        if (creator.viewCount !== creators[index - 1]?.viewCount) rank = index + 1;
-        return (
-          <li key={creator._id} value={rank}>
-            {index === 0
-              ? <LeadingCreator creator={creator} tied={creator.viewCount === creators[1]?.viewCount} />
-              : <CreatorRow creator={creator} rank={rank} />}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function LeadingCreator({ creator, tied }: { creator: RankedCreator; tied: boolean }) {
-  return (
-    <div className="grid items-center gap-8 overflow-hidden rounded-xl border bg-card p-5 sm:p-8 md:grid-cols-2 lg:px-12 lg:py-10">
-      <div className="min-w-0">
-        <p className="comic-type inline-flex -rotate-3 items-center gap-2 rounded-sm border border-brand-foreground bg-brand px-3 py-1.5 text-xl text-brand-foreground shadow-[2px_2px_0_var(--foreground)]">
-          <Trophy aria-hidden="true" className="size-5" /> N° 1{tied && " ex æquo"}
-        </p>
-        <h3 className="comic-type mt-4 text-[clamp(2.5rem,5vw,4.5rem)] wrap-anywhere">
-          <Link to="/createurs/$creatorId" params={{ creatorId: creator._id }} className="hover:text-primary">{creator.name}</Link>
-        </h3>
-        <p className="mt-2 flex items-center gap-2 font-semibold tabular-nums">
-          <Eye aria-hidden="true" className="size-5 text-brand" /> <CompactCount count={creator.viewCount} format={formatComicViews} />
-        </p>
-        <p className="mt-3 line-clamp-2 text-sm leading-6 wrap-anywhere text-muted-foreground">
-          {creator.bio || creator.series.map(({ title }) => title).join(" · ")}
-        </p>
-        <Link
-          to="/createurs/$creatorId" params={{ creatorId: creator._id }}
-          className={cn(buttonVariants({ variant: "brand" }), comicButton, "mt-5")}
-        >
-          Voir le profil <ArrowRight aria-hidden="true" />
-        </Link>
-      </div>
-      <CreatorArt series={creator.series} />
-    </div>
-  );
-}
-
-function CreatorRow({ creator, rank }: { creator: RankedCreator; rank: number }) {
-  return (
-    <Link
-      to="/createurs/$creatorId" params={{ creatorId: creator._id }}
-      className="group flex items-center gap-3 rounded-xl border bg-card px-3 py-4 hover:border-primary/45 sm:gap-6 sm:px-6"
-    >
-      <span className="comic-type min-w-8 text-center text-xl text-muted-foreground sm:min-w-12 sm:text-3xl">{rank}</span>
-      <div className="min-w-0 flex-1">
-        <h3 className="truncate text-base font-bold group-hover:text-primary sm:text-lg">{creator.name}</h3>
-        <p className="mt-1 truncate text-sm text-muted-foreground">{creator.series.map(({ title }) => title).join(" · ")}</p>
-      </div>
-      <div className="hidden -space-x-3 sm:flex">
-        {creator.series.map(({ _id, cover }) => cover && (
-          <img key={_id} alt="" src={cover} loading="lazy" className="h-16 w-12 rounded-md border-2 border-card object-cover" />
-        ))}
-      </div>
-      <span className="flex items-center justify-end gap-1.5 text-xs font-semibold tabular-nums sm:min-w-28 sm:text-sm">
-        <Eye aria-hidden="true" className="size-4 text-brand" /><CompactCount count={creator.viewCount} format={formatComicViews} />
-      </span>
-      <ArrowUpRight aria-hidden="true" className="hidden size-5 group-hover:text-primary sm:block" />
-    </Link>
+    <li value={rank}>
+      <Link
+        to="/createurs/$creatorId" params={{ creatorId: _id }}
+        className="group flex min-h-20 items-center gap-2.5 px-3 py-3 hover:bg-muted/50 focus-visible:-outline-offset-2 sm:min-h-24 sm:gap-4 sm:px-6"
+      >
+        <span className={cn(
+          "comic-type grid size-7 shrink-0 place-items-center text-xl tabular-nums sm:mr-2 sm:size-10 sm:text-2xl",
+          rank === 1 ? "-rotate-3 rounded-sm bg-brand text-brand-foreground shadow-[2px_2px_0_var(--foreground)]" : "text-muted-foreground",
+        )}>
+          {rank}
+        </span>
+        <ProfileAvatar name={name} src={avatar} className="size-10 bg-brand/15 text-primary ring-1 ring-foreground/10 sm:size-12 sm:text-lg" />
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-base font-bold group-hover:text-primary sm:text-lg">{name}</h3>
+          {series.length > 0 && (
+            <p className="mt-1 truncate text-sm text-muted-foreground">{series.map(({ title }) => title).join(" · ")}</p>
+          )}
+        </div>
+        <div className="hidden -space-x-3 sm:flex">
+          {series.map((work) => work.cover && (
+            <img key={work._id} alt="" src={work.cover} loading="lazy" className="h-16 w-12 rounded-md border-2 border-card object-cover" />
+          ))}
+        </div>
+        <span className="flex items-center justify-end gap-1.5 text-xs font-semibold tabular-nums sm:min-w-28 sm:text-sm">
+          <Eye aria-hidden="true" className="size-4 text-brand" /><CompactCount count={viewCount} format={formatComicViews} />
+        </span>
+        <ArrowUpRight aria-hidden="true" className="hidden size-5 group-hover:text-primary sm:block" />
+      </Link>
+    </li>
   );
 }

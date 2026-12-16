@@ -13,10 +13,10 @@ export function useSeriesCatalog(enabled: boolean, sort: SeriesSort, tags: Serie
   const source = separateFeatured ? latest : catalog;
   const loading = source.status === "LoadingFirstPage";
   const featured = source.results.slice(0, featuredSeries.numItems);
-  // Garder le carrousel monté quand ses trois séries passent d’une requête à l’autre.
-  const [previous, setPrevious] = useState(featured);
+  // Le tri et les tags conservent les nouveautés à la une tant que le format reste le même.
+  const [{ format: previousFormat, featured: previous }, setPrevious] = useState({ format, featured });
   const changed = featured.length !== previous.length || featured.some((item, i) => item._id !== previous[i]?._id);
-  if (changed && (!enabled || !loading)) setPrevious(featured);
+  if (format !== previousFormat || (changed && (!enabled || !loading))) setPrevious({ format, featured });
   return {
     ...catalog,
     featured: loading ? previous : featured,

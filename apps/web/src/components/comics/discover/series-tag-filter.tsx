@@ -11,9 +11,9 @@ export function SeriesTagFilter({ tags, onChange }: Props) {
     <Popover>
       <PopoverTrigger
         aria-label="Filtrer les séries par tags"
-        render={<Button type="button" variant={tags.length ? "secondary" : "outline"} className="h-[2.875rem] gap-2 rounded-lg px-3 text-sm font-semibold max-[420px]:px-2" />}
+        render={<Button type="button" variant={tags.length ? "secondary" : "outline"} className="h-[2.875rem] gap-2 rounded-lg px-3 text-sm font-semibold @max-[32rem]:px-2 @max-[32rem]:text-[13px]" />}
       >
-        <Tags aria-hidden="true" className="max-[420px]:hidden" />
+        <Tags aria-hidden="true" className="@max-[32rem]:hidden" />
         Tags
       </PopoverTrigger>
       <PopoverContent
