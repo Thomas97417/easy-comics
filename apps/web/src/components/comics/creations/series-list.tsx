@@ -8,6 +8,7 @@ import { toast } from "@/components/ui/toast";
 import { useRouteList } from "@/hooks/use-route-list";
 import type { OwnedSeries } from "@/lib/comic/cloud";
 import { ownSeries } from "@/lib/comic/route-lists";
+import { newChapterSearch } from "@/lib/comic/studio-session";
 import { comicChapters, comicStatsTitle } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ComicEmpty, ComicLoading, ComicLoadMore } from "../comic-layout";
@@ -67,9 +68,7 @@ export function MySeries({ count }: { count?: number }) {
                     {series.tags?.length ? series.tags.join(" · ") + " · " : ""}Modifier la série
                   </Button>
                   <Button type="button" className="relative mt-1 flex h-auto whitespace-normal text-left text-xs" variant="outline"
-                    onClick={() => void navigate({ to: "/atelier", search: {
-                      brouillon: crypto.randomUUID(), serie: series._id, webtoon: series.webtoon,
-                    } })}>
+                    onClick={() => void navigate({ to: "/atelier", search: newChapterSearch(series) })}>
                     <Plus className="size-4" />
                     Créer le chapitre {series.chapterCount + 1}
                   </Button>

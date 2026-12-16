@@ -1,4 +1,4 @@
-import { Check, ChevronDown, LockKeyhole } from "lucide-react";
+import { Check, ChevronDown, LockKeyhole, Plus } from "lucide-react";
 import { useContext, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -7,6 +7,7 @@ import {
 import { useRouteList } from "@/hooks/use-route-list";
 import type { OwnedSeries } from "@/lib/comic/cloud";
 import { studioChapters } from "@/lib/comic/route-lists";
+import { newChapterSearch } from "@/lib/comic/studio-session";
 import { StudioMenu } from "../studio-controls";
 import { ProjectTabContext } from "./project-tab";
 
@@ -22,7 +23,8 @@ export function StudioChapterMenu({ series, projectId, chapter, title, scheduled
   const tab = useContext(ProjectTabContext);
   const [open, setOpen] = useState(false);
   const { results, status, loadMore } = useRouteList(studioChapters, open ? { seriesId: series._id } : "skip");
-  const number = chapter ?? series.chapterCount + 1;
+  const nextChapter = series.chapterCount + 1;
+  const number = chapter ?? nextChapter;
   const draft = scheduled ? "Programmé" : "Brouillon";
   const label = `Chapitre ${number} · ${title}${chapter === undefined ? " · " + draft : ""}`;
 
@@ -47,8 +49,8 @@ export function StudioChapterMenu({ series, projectId, chapter, title, scheduled
       </DropdownMenuTrigger>
       {/* L’éditeur masqué suspend les animations. Démonter le menu avant le changement d’onglet. */}
       {open && (
-        <StudioMenu className="studio-scroll-area w-80 max-w-[calc(100vw-1rem)] overflow-y-auto">
-          <DropdownMenuGroup>
+        <StudioMenu className="flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden">
+          <DropdownMenuGroup className="studio-scroll-area min-h-0 overflow-y-auto">
             <DropdownMenuLabel className="truncate">{series.title}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             {status === "LoadingFirstPage" && <p role="status" className="p-2 text-xs text-muted-foreground">Chargement des chapitres…</p>}
@@ -82,6 +84,14 @@ export function StudioChapterMenu({ series, projectId, chapter, title, scheduled
               </DropdownMenuItem>
             )}
           </DropdownMenuGroup>
+          <DropdownMenuSeparator className="my-1 shrink-0" />
+          <DropdownMenuItem
+            className="shrink-0 font-semibold"
+            onClick={() => tab?.openProject(newChapterSearch(series))}
+          >
+            <Plus aria-hidden="true" className="text-primary" /> Nouveau chapitre
+            <span aria-hidden="true" className="ml-auto font-medium text-muted-foreground">Ch. {nextChapter}</span>
+          </DropdownMenuItem>
         </StudioMenu>
       )}
     </DropdownMenu>

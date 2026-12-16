@@ -2,6 +2,7 @@ import { sampleBySlug, type WebtoonSample } from "@my-better-t-app/backend/colle
 import { z } from "zod";
 import { readLocalValue } from "@/lib/local-storage";
 import { mainConversation } from "./agent/notifications";
+import type { OwnedSeries } from "./cloud";
 import { currentDraftKey, draftStorageKey } from "./storage";
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -15,6 +16,10 @@ export type StudioSearch = {
   conversation?: string;
   local?: boolean;
 };
+
+export function newChapterSearch(series: Pick<OwnedSeries, "_id" | "webtoon">): StudioSearch {
+  return { brouillon: crypto.randomUUID(), serie: series._id, webtoon: series.webtoon };
+}
 
 export function validateStudioSearch(search: Record<string, unknown>): StudioSearch {
   return {

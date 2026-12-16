@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import { fireEvent, waitFor } from "@testing-library/react/pure";
 import { newPage } from "@/lib/comic/model";
+import { draftStorageKey, readDraft } from "@/lib/comic/storage";
 import { mount, project, setupProjectTabs } from "./project-tabs-test-utils";
 
 setupProjectTabs();
@@ -56,3 +57,34 @@ test("un brouillon destiné à une série affiche le prochain numéro et ouvre l
   await selected(chapters[1].title);
   expect(ui.getAllByRole("tab")).toHaveLength(2);
 });
+
+for (const webtoon of [false, true]) {
+  test(`Nouveau chapitre ouvre le prochain brouillon ${webtoon ? "webtoon" : "BD"} dans un onglet distinct`, async () => {
+    await mockSeries();
+    const first = chapters[0];
+    const collection = { series: { ...series, webtoon: webtoon || undefined }, chapters };
+    const { ui, router, selected, button } = await mount(first, "/atelier?projet=" + first._id, first.title, collection);
+    fireEvent.mouseDown(await ui.findByRole("button", { name: /Chapitre 1 ·/ }), { button: 0 });
+    const create = await ui.findByRole("menuitem", { name: "Nouveau chapitre" });
+    expect(ui.getAllByRole("menuitem").at(-1)).toBe(create);
+    fireEvent.click(create);
+
+    await selected("Sans titre");
+    expect(ui.queryByRole("menu")).toBeNull();
+    expect(ui.getAllByRole("tab")).toHaveLength(2);
+    expect(button("Chapitre 3 · Sans titre · Brouillon")).toBeTruthy();
+    const { brouillon, serie, projet } = router.state.location.search;
+    expect(serie).toBe(series._id);
+    expect(projet).toBeUndefined();
+    expect(brouillon).not.toBe(first.draftKey);
+    await waitFor(() => expect(button("Fermer Sans titre").disabled).toBe(false));
+    const { comic } = await readDraft(draftStorageKey(brouillon));
+    expect(comic.targetSeries).toBe(series._id);
+    expect(!!comic.webtoon).toBe(webtoon);
+    expect(comic.pages).toHaveLength(1);
+    expect(comic.pages[0].layers).toHaveLength(0);
+    fireEvent.click(ui.getByRole("tab", { name: first.title }));
+    await selected(first.title);
+    expect(router.state.location.search.projet).toBe(first._id);
+  });
+}
