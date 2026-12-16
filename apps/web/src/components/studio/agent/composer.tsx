@@ -30,6 +30,8 @@ type Props = Pick<AgentProps, "editor"> & {
   dictation: Dictation;
   story: Story;
   memory: Memory;
+  includeMemory?: boolean;
+  onMemoryChange: (enabled: boolean) => void;
   empty: boolean;
   referencesOpen: boolean;
   selectedImageCount: number;
@@ -53,6 +55,8 @@ export function Composer({
   dictation,
   story,
   memory,
+  includeMemory = true,
+  onMemoryChange,
   empty,
   referencesOpen,
   selectedImageCount,
@@ -71,7 +75,6 @@ export function Composer({
 }: Props) {
   const [text, setText] = useState("");
   const [shareSeries, setShareSeries] = useState(false);
-  const [includeMemory, setIncludeMemory] = useState(true);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const defaultField = useRef<HTMLTextAreaElement>(null);
   const field = draft?.field ?? defaultField;
@@ -141,7 +144,6 @@ export function Composer({
               : await submit(text.trim(), attachments, includeMemory);
             if (!sent) return;
             setShareSeries(false);
-            setIncludeMemory(true);
             setText((current) => (current === text ? "" : current));
             setAttachments([]);
           } catch (error) {
@@ -159,31 +161,34 @@ export function Composer({
             editor.selectLayer(null);
             field.current?.focus({ preventScroll: true });
           }}
-        />
-        {previous && !revising && (
-          <label className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <Checkbox checked={!!canShare && shareSeries}
-              disabled={!canShare || busy} onCheckedChange={setShareSeries} />
-            <span>
-              Joindre à l’agent · {previous.series}
-              <span className="block">
-                {[previous.notes && "Fiche privée", previous.episodes.length > 0 && "Résumés (" + previous.episodes.length + ")",
-                  previous.image && "Dernière image"].filter(Boolean).join(" · ")}
+        >
+          {previous && !revising && (
+            <label className="flex items-center">
+              <span className="min-w-0 flex-1 border-r px-2.5 py-1.5">
+                <span className="block truncate font-medium" title={previous.series}>Joindre à l’agent · {previous.series}</span>
+                <span className="block text-[11px] text-muted-foreground">
+                  {[previous.notes && "Fiche privée", previous.episodes.length > 0 && "Résumés (" + previous.episodes.length + ")",
+                    previous.image && "Dernière image"].filter(Boolean).join(" · ")}
+                </span>
               </span>
-            </span>
-          </label>
-        )}
-        {memory && (
-          <NarrativeMemory
-            key={page.id}
-            draftKey={editor.draftKey}
-            story={story}
-            memory={memory}
-            enabled={includeMemory}
-            onEnabledChange={setIncludeMemory}
-            busy={busy}
-          />
-        )}
+              <span className="grid w-14 shrink-0 place-items-center">
+                <Checkbox checked={!!canShare && shareSeries}
+                  disabled={!canShare || busy} onCheckedChange={setShareSeries} />
+              </span>
+            </label>
+          )}
+          {memory && (
+            <NarrativeMemory
+              key={page.id}
+              draftKey={editor.draftKey}
+              story={story}
+              memory={memory}
+              enabled={includeMemory}
+              onEnabledChange={onMemoryChange}
+              busy={busy}
+            />
+          )}
+        </ComposerContext>
         <div className="flex min-h-20 flex-col overflow-y-auto rounded-xl border border-input bg-background transition-colors focus-within:border-foreground/50 [scrollbar-width:thin]">
           <div className="shrink-0">
             {!!draft?.notes.length && <MessageAnnotations notes={draft.notes} draft={draft} />}
@@ -219,7 +224,7 @@ export function Composer({
           </div>
           <MessageField
             ref={field}
-            contextId={hasSelection ? `${contextId} ${referenceId}-label ${referenceId}` : contextId}
+            contextId={hasSelection ? `${contextId} ${referenceId}` : contextId}
             revising={revising}
             canSend={canSend}
             text={text}

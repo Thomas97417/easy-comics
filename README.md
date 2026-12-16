@@ -150,7 +150,7 @@ Le serveur chiffre les clés avec AES-256-GCM et une clé dérivée par compte e
 5. Vérifier le découpage, le fournisseur et le nombre d’images avant de confirmer, y compris en mode **Automatique**. Chaque demande peut concerner quatre planches et seize illustrations au maximum. Avec Trame, l’estimation indique la part de la limite hebdomadaire d’images. Avec un compte personnel, le fournisseur facture le chat et les images séparément. Le détail affiche une estimation quand le tarif par image est connu.
 6. Après une erreur du chat, **Réessayer** reprend la demande, les pages et les références d’origine avec les outils de l’atelier. La relance est manuelle. Pour Gemini via OpenRouter, le format JSON du plan est décrit dans les instructions et vérifié par Convex. Google Vertex refuse la combinaison de `response_format` et des outils sur cette route.
 7. Convex poursuit la génération après fermeture de l’onglet. **Reprendre** conserve les illustrations terminées. Après une interruption réseau, vérifier la facturation avant de relancer un appel sans réponse.
-8. La conversation privée suit le brouillon lors du premier enregistrement. Après réouverture ou modification du projet, examiner la proposition sur le canevas. L’application crée une seule entrée dans l’historique. Enregistrer manuellement pour synchroniser les calques et les images avec le projet en ligne (100 pages et 80 Mio maximum).
+8. Les conversations privées suivent le brouillon lors du premier enregistrement. À la réouverture de l’atelier, **Agents IA** retrouve la dernière conversation sélectionnée pour cette BD et ce compte. Un lien de notification ouvre directement la conversation concernée. Après réouverture ou modification du projet, examiner la proposition sur le canevas. L’application crée une seule entrée dans l’historique. Enregistrer manuellement pour synchroniser les calques et les images avec le projet en ligne (100 pages et 80 Mio maximum).
 
 ### Dictée vocale
 
@@ -173,11 +173,16 @@ Avant la génération, retirer les illustrations inutiles pour ajuster le nombre
 
 ### Mémoire narrative
 
-Pour créer une suite, ouvrir la dernière planche et décrire la scène dans **Agents IA**. Par exemple, « Prépare une page 5 en quatre cases. Fais revenir le drone de la page 1. » Déplier **Mémoire narrative** pour relire les extraits et les résumés, corriger un résumé avec le crayon ou désactiver la mémoire pour un envoi.
+Pour créer une suite, ouvrir la dernière planche et décrire la scène dans **Agents IA**. Par exemple, « Prépare une page 5 en quatre cases. Fais revenir le drone de la page 1. »
+
+Ouvrir **Mémoire narrative** pour relire les pages dans l’ordre du récit. Choisir **Modifier** sur une page pour rédiger un résumé à partir de son extrait, même avant le premier envoi, ou modifier un résumé existant. **Enregistrer le résumé** conserve le texte (400 caractères maximum) sans modifier la planche ni envoyer de message.
+
+Pour activer ou désactiver la mémoire, utiliser l’interrupteur à droite de **Mémoire narrative** ou **Inclure dans cette conversation** dans la fenêtre. Ces deux commandes sont synchronisées. Le choix est enregistré dès le changement pour chaque conversation et conservé à la réouverture de l’atelier. La mémoire est activée par défaut.
 
 - Les conversations et les rôles d’un même compte partagent les résumés de ce brouillon dans Convex. À chaque demande, l’atelier tient compte des pages du canevas jusqu’à la page active incluse, même avant enregistrement. Les planches vides et les calques masqués sont exclus de la mémoire. Une proposition entre dans le récit une fois appliquée au projet.
 - Le chat reçoit les résumés disponibles, des extraits de texte et jusqu’à quatre aperçus automatiques en plus des pièces jointes manuelles. L’atelier privilégie la dernière planche illustrée, les numéros de page cités et les planches à résumer. Les extraits des anciennes pages résumées restent consultables par l’agent. En l’absence de page jointe, le modèle d’illustration reçoit pour chaque nouveau dessin la dernière planche illustrée et, le cas échéant, une page antérieure citée par numéro. Les retouches conservent leurs références habituelles.
-- Le modèle résume jusqu’à quatre pages par réponse. Sur un long projet, la mémoire s’enrichit au fil des demandes. Le contenu supplémentaire peut augmenter la consommation de jetons. Aucun appel de fond payant n’est lancé. Une planche modifiée retrouve son extrait à jour et sera à nouveau résumée. Les corrections manuelles sont liées à la version de la planche.
+- Le modèle résume jusqu’à quatre pages par réponse. Sur un long projet, la mémoire s’enrichit au fil des demandes. Le contenu supplémentaire peut augmenter la consommation de jetons. Aucun appel de fond payant n’est lancé.
+- Quand une planche change, son extrait et son aperçu sont actualisés. Le modèle peut renouveler un résumé automatique. Les résumés rédigés ou corrigés manuellement restent associés à la planche, même si elle est temporairement vide.
 
 Les tests de l’agent se lancent avec `bun test` à la racine. Ils simulent les appels aux services externes.
 

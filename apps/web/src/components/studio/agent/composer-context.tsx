@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { FileText, X } from "lucide-react";
+import { FileText, ScanLine, X } from "lucide-react";
 import { IconButton } from "../studio-controls";
 import type { AgentProps } from "./types";
 
@@ -9,48 +9,50 @@ type Props = Pick<AgentProps, "editor"> & {
   selectedImageCount: number;
   rolePicker: ReactNode;
   removeReference: () => void;
+  children: ReactNode;
 };
 
-export function ComposerContext({ editor, id, referenceId, selectedImageCount, rolePicker, removeReference }: Props) {
-  const { comic, page, selectedEntries } = editor;
+export function ComposerContext({
+  editor, id, referenceId, selectedImageCount, rolePicker, removeReference, children,
+}: Props) {
+  const { page, selectedEntries } = editor;
   const selection = selectedEntries.map(({ name }) => name.trim() || "Sans nom").join(", ");
 
   return (
-    <div className="mb-2 grid shrink-0 gap-2 text-xs leading-4">
-      <div className="flex items-start gap-2">
-        <div id={id} className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-muted-foreground">
-            <FileText aria-hidden="true" className="size-3.5 shrink-0" />
-            {comic.webtoon ? "Séquence active" : "Planche active"}
-          </p>
-          <p className="mt-0.5 truncate font-semibold" title={page.name}>{page.name}</p>
-          <p className="text-muted-foreground">Tous les calques modifiables</p>
-        </div>
+    <div className="mb-2 grid shrink-0 grid-cols-1 gap-2 text-xs leading-4">
+      <div className="flex items-center gap-2">
+        <p id={id} className="flex min-w-0 flex-1 items-center gap-1.5">
+          <FileText aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="truncate font-semibold" title={page.name}>{page.name}</span>
+        </p>
         {rolePicker}
       </div>
-      {selectedEntries.length > 0 && (
-        <div className="grid gap-1 border-t pt-2">
-          <p id={referenceId + "-label"} className="text-muted-foreground">Repère pour l’agent</p>
-          <div className="flex w-fit max-w-full min-w-0 items-center gap-1 rounded-md bg-accent pr-0.5 pl-2.5 font-medium text-accent-foreground">
-            <span id={referenceId} title={selection} className="min-w-0 truncate">
-              {selectedEntries.length > 1 ? selectedEntries.length + " calques" : selection}
-            </span>
-            <IconButton
-              label="Retirer le repère"
-              aria-describedby={referenceId}
-              className="size-7 text-accent-foreground hover:bg-primary/10 hover:text-accent-foreground"
-              onClick={removeReference}
-            >
+      <div className="divide-y overflow-hidden rounded-lg border bg-muted/40 empty:hidden">
+        {selectedEntries.length > 0 && (
+          <div className="flex items-center">
+            <div id={referenceId} className="min-w-0 flex-1 border-r px-2.5 py-1.5">
+              <div className="flex items-center gap-1.5 font-medium">
+                <ScanLine aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                <span className="shrink-0">Repère pour l’agent</span>
+                <span id={referenceId + "-name"} title={selection}
+                  className="ml-auto truncate rounded bg-accent px-1.5 py-0.5 text-[11px] text-accent-foreground">
+                  {selectedEntries.length > 1 ? selectedEntries.length + " calques" : selection}
+                </span>
+              </div>
+              {selectedImageCount > 0 && (
+                <p className="pl-5.5 text-[11px] text-muted-foreground">
+                  {selectedImageCount === 1 ? "Image jointe au message" : selectedImageCount + " images jointes au message"}
+                </p>
+              )}
+            </div>
+            <IconButton label="Retirer le repère" aria-describedby={referenceId + "-name"}
+              className="mx-3 size-8 shrink-0" onClick={removeReference}>
               <X aria-hidden="true" className="size-3.5" />
             </IconButton>
           </div>
-          {selectedImageCount > 0 && (
-            <p className="text-muted-foreground">
-              {selectedImageCount === 1 ? "Image jointe au message" : selectedImageCount + " images jointes au message"}
-            </p>
-          )}
-        </div>
-      )}
+        )}
+        {children}
+      </div>
     </div>
   );
 }

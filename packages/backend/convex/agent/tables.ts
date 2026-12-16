@@ -14,6 +14,7 @@ export const directKeyPreview = v.union(
 );
 export const settings = v.object({
   direct: v.boolean(),
+  includeMemory: v.optional(v.boolean()),
   role: v.optional(v.union(v.literal("general"), v.literal("writer"), v.literal("illustrator"), v.literal("lettering"))),
   chatModel: v.string(),
   imageModel: v.string(),
@@ -65,6 +66,8 @@ export const agentTables = {
   agentThreads: defineTable({
     ...scope,
     conversationKey,
+    // No selected secondary thread means the main conversation, even before its first message.
+    lastSelected: v.optional(v.literal(true)),
     title: v.optional(v.string()),
     settings,
     active: v.optional(v.id("agentTurns")),
@@ -79,6 +82,7 @@ export const agentTables = {
   })
     .index("by_draft", ["ownerId", "draftKey"])
     .index("by_conversation", ["ownerId", "draftKey", "conversationKey"])
+    .index("by_selection", ["ownerId", "draftKey", "lastSelected"])
     .index("by_owner_and_completion", ["ownerId", "completion.at"]),
   agentCards: defineTable({ ...scope, ...card }).index("by_draft", ["ownerId", "draftKey"]),
   agentMemories: defineTable({ ...scope, pages: v.array(memoryPage) }).index("by_draft", ["ownerId", "draftKey"]),
