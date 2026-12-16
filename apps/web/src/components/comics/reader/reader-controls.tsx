@@ -6,6 +6,7 @@ import type { readingPosition } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
 import { ComicDialogContent } from "../comic-dialog";
 import { ReaderCommentsLink } from "./reader-comments-link";
+import type { ReaderDetails } from "./use-reader-position";
 
 const shortcuts = [
   ["Reculer ou avancer", "←", "→"],
@@ -79,6 +80,7 @@ export function TurnButton({ direction, target, turn, side }: TurnProps) {
 type Props = {
   count: number;
   comments: number;
+  details: ReaderDetails;
   position: ReturnType<typeof readingPosition>;
   goTo: (index: number) => void;
   previous: TurnProps["target"];
@@ -89,7 +91,8 @@ type Props = {
   fullscreen: boolean;
 };
 
-export function ReaderControls({ count, comments, position, goTo, previous, next, turn, zoom, changeZoom, fullscreen }: Props) {
+export function ReaderControls({ count, comments, details, position, goTo, previous, next, turn, zoom, changeZoom, fullscreen }: Props) {
+  const detailsLabel = details?.inDetails ? "Retour aux planches" : "Détails du chapitre";
   return (
     <div className="reader-bar bottom-0 flex items-center justify-between gap-1 border-t bg-background px-2 py-2 sm:px-5 sm:py-2.5 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4 lg:px-7">
       <div className="hidden items-center gap-1 text-muted-foreground md:flex">
@@ -97,7 +100,7 @@ export function ReaderControls({ count, comments, position, goTo, previous, next
           <>
             <Shortcuts />
             <span className="mx-1.5 h-5 border-l" />
-            <ReaderCommentsLink count={comments} />
+            <ReaderCommentsLink count={comments} details={details} />
           </>
         )}
       </div>
@@ -127,7 +130,13 @@ export function ReaderControls({ count, comments, position, goTo, previous, next
         <Button type="button" variant="ghost" size="icon" className="size-9 rounded-md" aria-label="Zoom avant" title="Zoom avant (+)" disabled={zoom >= 300} onClick={() => changeZoom(zoom + 25)}>
           <Plus aria-hidden="true" className="size-[18px]" />
         </Button>
-        {!fullscreen && <a href="#publication" aria-label="Détails du chapitre" title="Détails du chapitre" className="ml-1 hidden size-9 place-items-center rounded-md hover:bg-muted min-[360px]:grid sm:ml-4"><ChevronDown className="size-5" aria-hidden="true" /></a>}
+        {!fullscreen && (
+          <a href={details?.inDetails ? "#haut-de-page" : "#publication"}
+            onClick={details?.inDetails ? details.returnToReading : details?.rememberPosition}
+            aria-label={detailsLabel} title={detailsLabel} className="ml-1 hidden size-9 place-items-center rounded-md hover:bg-muted min-[360px]:grid sm:ml-4">
+            <ChevronDown className={cn("size-5", details?.inDetails && "rotate-180")} aria-hidden="true" />
+          </a>
+        )}
       </div>
     </div>
   );

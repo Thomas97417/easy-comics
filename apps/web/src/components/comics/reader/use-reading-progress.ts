@@ -6,6 +6,7 @@ import type { ReadingProgress } from "@/lib/comic/reading-progress";
 type Props = {
   persist?: (progress: ReadingProgress, reachedEnd?: boolean) => void;
   viewport: RefObject<HTMLDivElement | null>;
+  detailsOrigin: RefObject<number | null>;
   openedChapter: RefObject<string | null>;
   initial?: ReadingProgress;
   lastPage?: number;
@@ -13,7 +14,7 @@ type Props = {
 } & Omit<ReadingProgress, "x" | "y">;
 
 export function useReadingProgress({
-  persist, viewport, openedChapter, initial, publicationId, index, mode, zoom, fullscreen, lastPage,
+  persist, viewport, detailsOrigin, openedChapter, initial, publicationId, index, mode, zoom, fullscreen, lastPage,
 }: Props) {
   const latest = useRef<ReadingProgress>(undefined);
   const active = useRef(false);
@@ -72,6 +73,7 @@ export function useReadingProgress({
       persist(current, reachedEnd);
     };
     const schedule = () => {
+      if (detailsOrigin.current !== null && view.scrollTop > chapterScrollEnd(view) + 1) return;
       // À la sortie du plein écran, le navigateur peut d’abord recadrer le
       // défilement dans la nouvelle fenêtre, avant la notification de taille.
       if (height > 0 && (height !== sheet.offsetHeight || width !== view.scrollWidth - view.clientWidth)) {
@@ -103,7 +105,7 @@ export function useReadingProgress({
 
     const image = lastPage === undefined ? null : view.querySelector<HTMLImageElement>(`[data-page="${lastPage}"] img`);
     const stopWatching = image && !finished.current && watchPageEnd(view, image, () => {
-      if (!active.current || finished.current) return;
+      if (!active.current || finished.current || detailsOrigin.current !== null) return;
       finished.current = true;
       save(true);
     });
@@ -125,7 +127,7 @@ export function useReadingProgress({
       document.removeEventListener("visibilitychange", flush);
       window.removeEventListener("pagehide", flush);
     };
-  }, [persist, viewport, openedChapter, initial, publicationId, index, mode, zoom, fullscreen, lastPage]);
+  }, [persist, viewport, detailsOrigin, openedChapter, initial, publicationId, index, mode, zoom, fullscreen, lastPage]);
 }
 
 // La dernière page peut être préchargée, hors écran ou plus haute que la fenêtre.

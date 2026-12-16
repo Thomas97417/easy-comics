@@ -5,7 +5,7 @@ import { clamp } from "./geometry";
 export type Publication = NonNullable<FunctionReturnType<typeof api.comicPublications.get>>;
 export type ReadingMode = "page" | "spread" | "scroll";
 
-// Le webtoon et ses commentaires défilent ensemble. Seule la partie qui
+// Les planches et les commentaires défilent ensemble. Seule la partie qui
 // précède les détails de publication compte pour les commandes de lecture.
 export function chapterHeight(view: HTMLElement) {
   return view.querySelector<HTMLElement>(".reader-details")?.offsetTop || view.scrollHeight;

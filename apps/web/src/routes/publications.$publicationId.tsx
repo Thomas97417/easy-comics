@@ -35,24 +35,10 @@ function PublicationPage() {
     if (!window.location.hash && window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
   }, [publicationId]);
   if (!publication) return <><ComicMissing title="Chapitre introuvable" /><SiteFooter /></>;
-  const details = <PublicationDetails key={publication._id} publication={publication} />;
-  if (publication.webtoon) {
-    return (
-      <main>
-        <ComicReader publication={publication}>
-          {details}
-          <SiteFooter />
-        </ComicReader>
-      </main>
-    );
-  }
   return (
-    <>
-      <main>
-        <ComicReader publication={publication} />
-        {details}
-      </main>
+    <ComicReader publication={publication}>
+      <PublicationDetails publication={publication} />
       <SiteFooter />
-    </>
+    </ComicReader>
   );
 }

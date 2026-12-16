@@ -2,11 +2,13 @@ import { ChevronUp, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { compactNumber, fullNumber } from "@/lib/format-count";
 import { cn } from "@/lib/utils";
+import type { ReaderDetails } from "./use-reader-position";
 
-export function ReaderCommentsLink({ count, webtoon }: { count: number; webtoon?: boolean }) {
+export function ReaderCommentsLink({ count, webtoon, details }: { count: number; webtoon?: boolean; details?: ReaderDetails }) {
   const returnTo = webtoon ? "fin-du-chapitre" : "haut-de-page";
   const [inComments, setInComments] = useState(false);
   const [readerVisible, setReaderVisible] = useState(true);
+  const scrolling = !!details;
 
   useEffect(() => {
     const comments = document.getElementById("commentaires");
@@ -22,16 +24,17 @@ export function ReaderCommentsLink({ count, webtoon }: { count: number; webtoon?
       }
     }, { rootMargin: "-56px 0px -64px" });
     observer.observe(comments);
-    observer.observe(reader);
+    if (!scrolling) observer.observe(reader);
     return () => observer.disconnect();
-  }, [returnTo]);
+  }, [returnTo, scrolling]);
 
   const comments = `Commentaires (${fullNumber.format(count)})`;
   const label = inComments ? "Retour à la lecture" : comments;
-  const floating = inComments && !readerVisible;
+  const floating = !scrolling && inComments && !readerVisible;
   return (
     <a
       href={inComments ? `#${returnTo}` : "#commentaires"}
+      onClick={inComments ? details?.returnToReading : details?.rememberPosition}
       aria-label={label} title={inComments ? `${label} · ${comments}` : comments}
       className={cn(
         "inline-flex h-10 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium hover:bg-muted hover:text-foreground",

@@ -1,14 +1,37 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { clamp } from "@/lib/comic/geometry";
 import { chapterHeight, chapterScrollEnd, readingPosition, type ReadingMode } from "@/lib/comic/reader";
 import type { ReadingProgress } from "@/lib/comic/reading-progress";
 
 export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: boolean, startAtEnd: boolean, initial?: ReadingProgress, webtoon = false) {
+  const navigate = useNavigate();
   const viewport = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(startAtEnd ? count - 1 : Math.min(initial?.index ?? 0, count - 1));
   const [zoom, setZoom] = useState(initial?.mode === mode ? initial.zoom : 100);
   const position = readingPosition(mode, index, count);
   const anchor = useRef<{ x: number; y: number } | null>(null);
+  const detailsOrigin = useRef<number | null>(null);
+  const [inDetails, setInDetails] = useState(false);
+
+  // Un saut depuis la barre de lecture doit permettre de retrouver la planche
+  // exacte sans marquer les pages intermédiaires comme lues.
+  function rememberPosition(event?: MouseEvent<HTMLAnchorElement>) {
+    if (event && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
+    const view = viewport.current;
+    if (view && view.scrollTop <= chapterScrollEnd(view) + 1) detailsOrigin.current = view.scrollTop;
+  }
+
+  function returnToReading(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const view = viewport.current;
+    if (!view) return;
+    event.preventDefault();
+    // Un rechargement après le retour doit reprendre la lecture, sans rouvrir l’ancre.
+    if (window.location.hash) void navigate({ hash: "", replace: true, resetScroll: false });
+    view.scrollTop = detailsOrigin.current ?? chapterScrollEnd(view);
+    view.focus({ preventScroll: true });
+  }
 
   function goTo(page: number) {
     setIndex(page);
@@ -20,8 +43,16 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
 
   function onScroll() {
     const view = viewport.current;
-    if (!view || mode !== "scroll" || count < 2) return;
-    const { scrollTop, scrollHeight, clientHeight } = view;
+    if (!view || mode !== "scroll") return;
+    const { scrollTop, clientHeight } = view;
+    const end = chapterScrollEnd(view);
+    if (!webtoon) {
+      const pastEnd = scrollTop > end + 1;
+      setInDetails(pastEnd);
+      if (pastEnd && detailsOrigin.current !== null) return;
+      detailsOrigin.current = null;
+    }
+    if (count < 2) return;
     const last = webtoon && view.querySelector<HTMLElement>(`[data-page="${count - 1}"]`);
     if (last && last.offsetHeight && scrollTop + clientHeight >= last.offsetTop + last.offsetHeight - 1) {
       setIndex(count - 1);
@@ -31,7 +62,7 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
       setIndex(0);
       return;
     }
-    if (scrollTop + clientHeight >= scrollHeight - 1) {
+    if (scrollTop >= end - 1) {
       setIndex(count - 1);
       return;
     }
@@ -52,6 +83,8 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
     const view = viewport.current;
     if (!view) return;
     anchor.current = null;
+    detailsOrigin.current = null;
+    setInDetails(false);
     view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
     if (mode === "scroll") goTo(position.first);
     else view.scrollTop = 0;
@@ -61,9 +94,10 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
     const view = viewport.current;
     const value = clamp(percent, 50, 300);
     if (!view || value === zoom) return;
+    const top = detailsOrigin.current ?? Math.min(view.scrollTop, chapterScrollEnd(view));
     anchor.current = {
       x: (view.scrollLeft + view.clientWidth / 2) / view.scrollWidth,
-      y: (view.scrollTop + view.clientHeight / 2) / chapterHeight(view),
+      y: (top + view.clientHeight / 2) / chapterHeight(view),
     };
     setZoom(value);
   }
@@ -72,9 +106,12 @@ export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: 
     const view = viewport.current;
     if (!view || !anchor.current) return;
     view.scrollLeft = anchor.current.x * view.scrollWidth - view.clientWidth / 2;
-    view.scrollTop = anchor.current.y * chapterHeight(view) - view.clientHeight / 2;
+    view.scrollTop = Math.min(chapterScrollEnd(view), anchor.current.y * chapterHeight(view) - view.clientHeight / 2);
     anchor.current = null;
   }, [zoom]);
 
-  return { viewport, onScroll, goTo, position, index, zoom, changeZoom };
+  const details = mode === "scroll" && !webtoon ? { inDetails, rememberPosition, returnToReading } : undefined;
+  return { viewport, onScroll, goTo, position, index, zoom, changeZoom, details, detailsOrigin };
 }
+
+export type ReaderDetails = ReturnType<typeof useReaderPosition>["details"];

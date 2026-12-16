@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import type { Publication } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
+import { CommentDraftProvider } from "../publication-comments";
 import { useChapterView } from "../use-chapter-view";
 import { ReaderControls, TurnButton } from "./reader-controls";
 import { EpisodeEnd, EpisodeProgress } from "./episode-controls";
@@ -19,7 +20,7 @@ type ReaderProps = {
   children?: ReactNode;
 };
 
-type ChapterProps = ReaderProps & Pick<ReturnType<typeof useReaderFullscreen>, "reader" | "fullscreen" | "toggleFullscreen"> & {
+type ChapterProps = ReaderProps & Pick<ReturnType<typeof useReaderFullscreen>, "idle" | "fullscreen" | "toggleFullscreen"> & {
   account: ReadingAccount;
   openedChapter: RefObject<string | null>;
   openChapter: (id: string, fromEnd: boolean) => void;
@@ -27,33 +28,39 @@ type ChapterProps = ReaderProps & Pick<ReturnType<typeof useReaderFullscreen>, "
 };
 
 function ReaderChapter({
-  publication, children, account, openedChapter, openChapter, startAtEnd, reader, fullscreen, toggleFullscreen,
+  publication, children, account, openedChapter, openChapter, startAtEnd, idle, fullscreen, toggleFullscreen,
 }: ChapterProps) {
   const { _id, title, pages, previousChapter, nextChapter } = publication;
   const count = pages.length;
   const vertical = publication.webtoon;
+  const reader = useRef<HTMLElement>(null);
   const [hidden, setHidden] = useState(false);
   const trackView = useChapterView(_id);
   const { initial, mode, changeMode, persist } = useReaderStorage(publication, account, startAtEnd);
-  const { viewport, onScroll, goTo, position, index, zoom, changeZoom } = useReaderPosition(mode, count, fullscreen, startAtEnd, initial, vertical);
+  const scrolling = mode === "scroll";
+  const { viewport, onScroll, goTo, position, index, zoom, changeZoom, details, detailsOrigin } =
+    useReaderPosition(mode, count, fullscreen, startAtEnd, initial, vertical);
   useReadingProgress({
-    persist, viewport, openedChapter, initial, publicationId: _id, index, mode, zoom, fullscreen,
+    persist, viewport, detailsOrigin, openedChapter, initial, publicationId: _id, index, mode, zoom, fullscreen,
     lastPage: publication.series && (vertical || position.last === count - 1) ? count - 1 : undefined,
   });
 
   // La résolution du compte remonte le chapitre après le défilement du routeur.
   useLayoutEffect(() => {
-    if (!vertical || !window.location.hash) return;
+    if (!window.location.hash) return;
     const target = document.getElementById(window.location.hash.slice(1));
-    if (target && viewport.current?.contains(target)) target.scrollIntoView();
-  }, [vertical, viewport]);
+    if (target && viewport.current?.contains(target)) {
+      if (target.closest(".reader-details")) details?.rememberPosition();
+      target.scrollIntoView();
+    }
+  }, [viewport]);
 
   const previous = position.previous ?? previousChapter;
   const next = position.next ?? nextChapter;
 
-  function turn(direction: -1 | 1) {
+  function turn(direction: -1 | 1, byScreen = false) {
     const target = direction === -1 ? previous : next;
-    if (vertical) {
+    if (vertical || byScreen) {
       viewport.current?.scrollBy({ top: direction * viewport.current.clientHeight * 0.85, behavior: "smooth" });
       return;
     }
@@ -61,12 +68,17 @@ function ReaderChapter({
     else if (target) openChapter(target._id, direction === -1);
   }
 
-  const input = useReaderInput({ reader, episode: vertical ? viewport : undefined, fullscreen, toggleFullscreen, turn, goTo, count, zoom, changeZoom });
-  const start = mode === "scroll" ? 0 : position.first;
-  const end = mode === "scroll" ? count : position.last + 1;
+  const input = useReaderInput({ reader, scrollView: scrolling ? viewport : undefined, fullscreen, toggleFullscreen, turn, goTo, count, zoom, changeZoom });
+  const start = scrolling ? 0 : position.first;
+  const end = scrolling ? count : position.last + 1;
   const upcoming = pages[end];
-  return (
-    <>
+  const chapter = (
+    <section
+      id={scrolling ? undefined : "haut-de-page"} ref={reader} aria-label="Lecteur de bande dessinée" tabIndex={-1}
+      data-webtoon={vertical}
+      data-idle={idle || undefined}
+      className={cn("grid h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-background", fullscreen && "reader-fullscreen")}
+    >
       {upcoming && <link rel="preload" as="image" href={typeof upcoming === "string" ? upcoming : upcoming.src} fetchPriority="low" />}
       <ReaderHeader
         publication={publication} mode={mode} fullscreen={fullscreen} toggleFullscreen={toggleFullscreen}
@@ -75,7 +87,7 @@ function ReaderChapter({
           changeMode(value);
         }}
       />
-      <div className="reader-stage" data-hidden={hidden || undefined}
+      <div className="reader-stage" data-hidden={hidden || undefined} data-scroll={scrolling || undefined}
         data-navigation={!vertical && (count > 1 || previousChapter || nextChapter) ? "" : undefined}>
         <div
           ref={viewport} role="region" aria-label={vertical ? "Chapitre" : "Planches"} tabIndex={0}
@@ -91,11 +103,11 @@ function ReaderChapter({
             if (vertical) setHidden(event.currentTarget.scrollTop > 80);
           }}
         >
-          <div id={vertical ? "haut-de-page" : undefined} className="reader-sheets" data-mode={mode} style={{ "--scale": zoom / 100 } as CSSProperties}>
+          <div id={scrolling ? "haut-de-page" : undefined} className="reader-sheets" data-mode={mode} style={{ "--scale": zoom / 100 } as CSSProperties}>
             {pages.slice(start, end).map((page, offset) => (
               <ReaderPage
                 key={start + offset} page={page} title={title} index={start + offset}
-                trackView={mode !== "scroll" || offset === position.first ? trackView : undefined}
+                trackView={!scrolling || offset === position.first ? trackView : undefined}
               />
             ))}
           </div>
@@ -107,21 +119,24 @@ function ReaderChapter({
                   viewport.current?.focus({ preventScroll: true });
                 }} />
               <EpisodeProgress />
-              <div className="reader-details sticky left-0 cursor-auto bg-background" hidden={fullscreen}>
-                {children}
-              </div>
             </>
           )}
+          {scrolling && (
+            <div className="reader-details sticky left-0 cursor-auto bg-background" hidden={fullscreen}>
+              {children}
+            </div>
+          )}
         </div>
-        {!vertical && <TurnButton side direction={-1} target={previous} turn={turn} />}
-        {!vertical && <TurnButton side direction={1} target={next} turn={turn} />}
+        {!vertical && !details?.inDetails && <TurnButton side direction={-1} target={previous} turn={turn} />}
+        {!vertical && !details?.inDetails && <TurnButton side direction={1} target={next} turn={turn} />}
       </div>
       {!vertical && <ReaderControls
-        count={count} comments={publication.commentCount} position={position} goTo={goTo}
+        count={count} comments={publication.commentCount} details={details} position={position} goTo={goTo}
         previous={previous} next={next} turn={turn} zoom={zoom} changeZoom={changeZoom} fullscreen={fullscreen}
       />}
-    </>
+    </section>
   );
+  return <CommentDraftProvider>{chapter}{!scrolling && children}</CommentDraftProvider>;
 }
 
 export function ComicReader({ publication, children }: ReaderProps) {
@@ -138,19 +153,14 @@ export function ComicReader({ publication, children }: ReaderProps) {
   }
 
   return (
-    <section
-      id={publication.webtoon ? undefined : "haut-de-page"} ref={reader} aria-label="Lecteur de bande dessinée" tabIndex={-1}
-      data-webtoon={publication.webtoon}
-      data-idle={idle || undefined}
-      className={cn("grid h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-background", fullscreen && "reader-fullscreen")}
-    >
+    <main ref={reader}>
       <ReaderChapter
         key={`${publication._id}:${session}`} publication={publication} account={account}
         openChapter={openChapter} openedChapter={openedChapter}
-        reader={reader} fullscreen={fullscreen} toggleFullscreen={toggleFullscreen} startAtEnd={lastPageOf === publication._id}
+        idle={idle} fullscreen={fullscreen} toggleFullscreen={toggleFullscreen} startAtEnd={lastPageOf === publication._id}
       >
         {children}
       </ReaderChapter>
-    </section>
+    </main>
   );
 }

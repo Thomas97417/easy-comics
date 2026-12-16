@@ -3,17 +3,17 @@ import { chapterScrollEnd } from "@/lib/comic/reader";
 
 type Props = {
   reader: RefObject<HTMLElement | null>;
-  episode?: RefObject<HTMLDivElement | null>;
+  scrollView?: RefObject<HTMLDivElement | null>;
   fullscreen: boolean;
   toggleFullscreen: () => void;
-  turn: (direction: -1 | 1) => void;
+  turn: (direction: -1 | 1, byScreen?: boolean) => void;
   goTo: (index: number) => void;
   count: number;
   zoom: number;
   changeZoom: (percent: number) => void;
 };
 
-export function useReaderInput({ reader, episode, fullscreen, toggleFullscreen, turn, goTo, count, zoom, changeZoom }: Props) {
+export function useReaderInput({ reader, scrollView, fullscreen, toggleFullscreen, turn, goTo, count, zoom, changeZoom }: Props) {
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
     const element = reader.current;
     if (fullscreen && event.key === "Escape" && !event.defaultPrevented) {
@@ -32,8 +32,8 @@ export function useReaderInput({ reader, episode, fullscreen, toggleFullscreen, 
     if (!fullscreen && element.getBoundingClientRect().bottom < window.innerHeight / 2) return;
 
     // Fin atteint les commandes du chapitre, même avec une longue discussion.
-    const view = episode?.current;
-    if (view && event.key === "End") {
+    const view = scrollView?.current;
+    if (view && event.key === "End" && element.hasAttribute("data-webtoon")) {
       const end = chapterScrollEnd(view);
       if (view.scrollTop > end) return;
       view.scrollTop = end;
@@ -43,7 +43,7 @@ export function useReaderInput({ reader, episode, fullscreen, toggleFullscreen, 
     if (view && (event.key === "PageDown" || event.key === "PageUp")) {
       const down = event.key === "PageDown";
       if (down ? view.scrollTop + view.clientHeight >= view.scrollHeight - 1 : view.scrollTop <= 0) return;
-      turn(down ? 1 : -1);
+      turn(down ? 1 : -1, true);
       event.preventDefault();
       return;
     }
@@ -71,7 +71,8 @@ export function useReaderInput({ reader, episode, fullscreen, toggleFullscreen, 
 
   const start = useRef<Touch | null>(null);
   function onTouchStart(event: TouchEvent) {
-    start.current = event.touches.length === 1 && zoom <= 100 ? event.touches[0] : null;
+    const inDetails = event.target instanceof Element && event.target.closest(".reader-details");
+    start.current = !inDetails && event.touches.length === 1 && zoom <= 100 ? event.touches[0] : null;
   }
   function onTouchEnd(event: TouchEvent) {
     const origin = start.current;

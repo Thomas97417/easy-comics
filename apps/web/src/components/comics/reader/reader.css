@@ -1,9 +1,10 @@
 .reader-stage {
   --gutter: clamp(7.5rem, 12vw, 12rem);
+  --page-padding: clamp(0.5rem, 2svh, 1.5rem);
   position: relative;
   min-height: 0;
   background: var(--surround);
-  padding-block: clamp(0.5rem, 2svh, 1.5rem);
+  padding-block: var(--page-padding);
 }
 
 /* Trame légère sur les marges, hors du papier. */
@@ -48,12 +49,18 @@
   width: calc(min(50cqw - 2px, 100cqh * var(--ratio)) * var(--scale));
 }
 
+/* Les marges des planches ne doivent pas réduire la largeur des commentaires. */
+.reader-stage[data-scroll] {
+  padding: 0;
+}
+
 .reader-sheets[data-mode="scroll"] {
   flex-direction: column;
   gap: 1rem;
-  width: calc(min(100%, 56rem) * var(--scale));
+  width: calc(min(var(--page-width, 100%), 56rem) * var(--scale));
   min-width: 0;
   margin-inline: auto;
+  padding-block: var(--page-padding);
 }
 
 .reader-sheets[data-mode="scroll"] .reader-sheet {
@@ -61,12 +68,16 @@
 }
 
 .reader-sheets[data-mode="scroll"]:has(> :only-child) {
-  width: calc(100% * var(--scale));
+  width: calc(var(--page-width, 100%) * var(--scale));
 }
 
 @media (width >= 48rem) {
-  .reader-stage[data-navigation] {
+  .reader-stage[data-navigation]:not([data-scroll]) {
     padding-inline: var(--gutter);
+  }
+
+  .reader-stage[data-navigation][data-scroll] {
+    --page-width: calc(100% - 2 * var(--gutter));
   }
 }
 
@@ -82,6 +93,7 @@ html:has(.reader-fullscreen) {
 }
 
 .reader-fullscreen .reader-stage {
+  --page-padding: 0px;
   grid-row: 1 / -1;
   padding: 0;
   background: #080808;
@@ -124,7 +136,7 @@ html:has(.reader-fullscreen) {
 }
 
 [data-webtoon] .reader-stage {
-  padding: 0;
+  --page-padding: 0px;
 }
 
 [data-webtoon] .reader-sheets[data-mode="scroll"] {
