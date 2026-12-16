@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { chatModels, imageModels, trameChat, trameImages } from "./catalog";
+
+export { chatModels, imageModels, trameChat, trameImages, studioOnly } from "./catalog";
 
 const personalProviderNames = {
   openrouter: "OpenRouter",
@@ -16,36 +19,6 @@ export function connectedPersonalProvider(connections: ProviderConnections, pref
   if (preferred && connections[preferred]) return preferred;
   return (Object.keys(personalProviderNames) as PersonalProvider[]).find((provider) => connections[provider]);
 }
-
-type AgentModel = { label: string; provider: AgentProvider; model: string };
-
-// The Trame catalogue is deliberately opt-in. The stored id identifies the
-// payer even when the underlying OpenRouter model is the same.
-export const trameChat = {
-  "trame/flash": { label: "Gemini 3.5 Flash", provider: "trame", model: "google/gemini-3.5-flash", usage: "Standard" },
-  "trame/flash-lite": { label: "Gemini 3.1 Flash Lite", provider: "trame", model: "google/gemini-3.1-flash-lite", usage: "Économique" },
-} as const;
-
-export const trameImages = {
-  "trame/seedream": { label: "Seedream 4.5", provider: "trame", model: "bytedance-seed/seedream-4.5", usage: "Standard" },
-  "trame/nano-banana": { label: "Nano Banana 2.1", provider: "trame", model: "google/gemini-nano-banana-2.1", usage: "Élevée" },
-} as const;
-
-export const chatModels = {
-  ...trameChat,
-  "google/gemini-3.5-flash": { label: "Gemini 3.5 Flash", provider: "openrouter", model: "google/gemini-3.5-flash" },
-  "google/gemini-3.1-flash-lite": { label: "Gemini 3.1 Flash Lite", provider: "openrouter", model: "google/gemini-3.1-flash-lite" },
-  "gemini/gemini-3.8-flash": { label: "Gemini 3.8 Flash", provider: "gemini", model: "gemini-3.8-flash" },
-  "openai/gpt-6.1-sol": { label: "GPT‑6.1 Sol", provider: "openai", model: "gpt-6.1-sol" },
-} as const satisfies Record<string, AgentModel>;
-
-export const imageModels = {
-  ...trameImages,
-  "bytedance-seed/seedream-4.5": { label: "Seedream 4.5", provider: "openrouter", model: "bytedance-seed/seedream-4.5" },
-  "google/gemini-nano-banana-2.1": { label: "Nano Banana 2.1", provider: "openrouter", model: "google/gemini-nano-banana-2.1" },
-  "gemini/gemini-nano-banana-2.1": { label: "Nano Banana 2.1", provider: "gemini", model: "gemini-nano-banana-2.1" },
-  "openai/gpt-image-2.6-flare": { label: "GPT Image 2.6 Flare", provider: "openai", model: "gpt-image-2.6-flare" },
-} as const satisfies Record<string, AgentModel>;
 
 const optionKeys = <T extends string>(models: Record<T, unknown>) => Object.keys(models) as T[];
 
@@ -70,8 +43,8 @@ export type AgentOptions = z.infer<typeof optionsSchema>;
 
 export const defaultOptions: AgentOptions = {
   direct: false,
-  chatModel: "google/gemini-3.5-flash",
-  imageModel: "bytedance-seed/seedream-4.5",
+  chatModel: trameChat["trame/flash"].model,
+  imageModel: trameImages["trame/seedream"].model,
 };
 
 export const defaultOptionsByProvider: Record<AgentProvider, AgentOptions> = {

@@ -1,5 +1,5 @@
 import { ConvexError } from "convex/values";
-import type { trameChat, trameImages } from "../../agent/models";
+import { studioOnly, trameChat, trameImages } from "../../agent/catalog";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { activeSubscription, usageFor } from "./account";
@@ -10,13 +10,25 @@ import { micros, configured, week, weeklyLimits } from "./config";
 const estimates = {
   "trame/flash": 0.02,
   "trame/flash-lite": 0.005,
-  "trame/seedream": 0.04,
+  "trame/sonnet": 0.04,
+  "trame/hydrogen": 0.03,
+  "trame/seedream": 0.018,
   "trame/nano-banana": 0.10,
+  "trame/nano-banana-3": 0.10,
+  "trame/sunburst": 0.15,
 } satisfies Record<keyof typeof trameChat | keyof typeof trameImages, number>;
 
 type Model = keyof typeof estimates;
 type Bucket = "chat" | "images";
 type Turn = Doc<"agentTurns">;
+const studioRequired = "Ce modèle nécessite Trame Studio. Choisissez un modèle Pro ou utilisez votre compte OpenRouter.";
+
+export async function checkModelSelection(ctx: QueryCtx, ownerId: string, before: Turn["settings"], after: Turn["settings"]) {
+  const selectingStudio = (["chatModel", "imageModel"] as const)
+    .some((field) => before[field] !== after[field] && studioOnly(after[field]));
+  if (selectingStudio && (await activeSubscription(ctx, ownerId))?.tier !== "studio")
+    throw new ConvexError(studioRequired);
+}
 
 function estimate(model: string, price?: number) {
   const dollars = price && price > 0 ? price : estimates[model as Model];
@@ -43,15 +55,16 @@ export async function billingStatus(ctx: QueryCtx, ownerId: string) {
   function remaining(bucket: Bucket) {
     return Math.max(0, 100 * (limits[bucket] - counters[bucket]) / limits[bucket]);
   }
-  const available = (m: Model) => limits.chat - counters.chat >= estimate(m);
-  const imageRate = (m: Model) => 100 * estimate(m) / limits.images;
+  const included = (id: string) => sub.tier === "studio" || !studioOnly(id);
   return {
     enabled: true,
     subscription: {
       tier: sub.tier, canceling: sub.canceling, expiresAt: sub.expiresAt,
       resetsAt: counters.weekStart + week, chat: remaining("chat"), images: remaining("images"),
-      imageRates: { "trame/seedream": imageRate("trame/seedream"), "trame/nano-banana": imageRate("trame/nano-banana") },
-      chatAvailable: { "trame/flash": available("trame/flash"), "trame/flash-lite": available("trame/flash-lite") },
+      imageRates: Object.fromEntries(Object.keys(trameImages).filter(included)
+        .map((id) => [id, 100 * estimate(id) / limits.images])),
+      chatAvailable: Object.fromEntries(Object.keys(trameChat).filter(included)
+        .map((id) => [id, limits.chat - counters.chat >= estimate(id)])),
     },
   };
 }
@@ -60,7 +73,8 @@ export async function imageEstimate(ctx: QueryCtx, turn: Turn) {
   if (!turn.imagePrice) return;
   const sub = await activeSubscription(ctx, turn.ownerId);
   const limits = sub && weeklyLimits(sub.tier);
-  if (limits) return 100 * estimate(turn.settings.imageModel, turn.imagePrice) / limits.images;
+  if (limits && (sub.tier === "studio" || !studioOnly(turn.settings.imageModel)))
+    return 100 * estimate(turn.settings.imageModel, turn.imagePrice) / limits.images;
 }
 
 export async function checkQuota(
@@ -68,6 +82,9 @@ export async function checkQuota(
 ) {
   const state = await access(ctx, ownerId);
   if (!state) throw new ConvexError("Abonnement Trame indisponible. Choisissez un fournisseur personnel.");
+  if (!Object.prototype.hasOwnProperty.call(bucket === "chat" ? trameChat : trameImages, model))
+    throw new ConvexError("Modèle Trame indisponible.");
+  if (state.sub.tier !== "studio" && studioOnly(model)) throw new ConvexError(studioRequired);
   const amount = estimate(model, price);
   if (!Number.isSafeInteger(amount) || state.counters[bucket] + count * amount > state.limits[bucket]) {
     const label = bucket === "chat" ? "de l’assistant" : "des illustrations";

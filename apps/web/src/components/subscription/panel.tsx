@@ -13,6 +13,7 @@ import { settingsAction } from "../settings/settings-card";
 import { useAgentAccess } from "./access";
 import { SubscriptionDetails } from "./details";
 import { OfferCover, offerFrame } from "./offer";
+import { PlanModels } from "./plan-models";
 import { Plans, type Destination } from "./plans";
 import { Usage } from "./usage";
 
@@ -61,7 +62,6 @@ export function SubscriptionPanel({ ownerId, checkout }: { ownerId: string; chec
             <h3 className="comic-type section-title text-xl">Capacité restante cette semaine</h3>
             <Usage subscription={sub} />
             <p className="text-sm leading-5 text-muted-foreground">
-              {sub.tier === "pro" && "Studio multiplie vos deux limites par quatre. "}
               Le portail Polar vous permet de changer d’offre, de consulter vos factures ou de résilier.
             </p>
           </section>
@@ -86,7 +86,23 @@ export function SubscriptionPanel({ ownerId, checkout }: { ownerId: string; chec
         </div>
       )}
 
-      {(showPlans || sub) && <SubscriptionDetails />}
+      {sub?.tier === "pro" && offers.portal && (
+        <section aria-label="Découvrir Trame Studio" className={cn(offerFrame, "@container me-1")}>
+          <OfferCover tier="studio" />
+          <div className="space-y-4 p-5 sm:p-6">
+            <h3 className="comic-type section-title text-xl">Quatre fois plus de capacité par semaine</h3>
+            <PlanModels tier="studio" />
+            <div className="flex flex-wrap items-center gap-3">
+              <Button className={settingsAction} variant="brand" disabled={!!busy} onClick={() => void visit("portal")}>
+                Passer à Trame Studio <ArrowUpRight aria-hidden="true" />
+              </Button>
+              <p className="text-xs text-muted-foreground">Choisissez et confirmez votre changement d’offre dans Polar.</p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {(showPlans || sub) && <SubscriptionDetails tier={sub?.tier} />}
 
       <section className="space-y-1.5">
         <h2 className="comic-type section-title text-xl">{sub || pending || offers.manageOnly ? "Fournisseurs personnels" : "Trame Gratuit"}</h2>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowUpRight, Image, Link2, MessageSquareText, Mic, SlidersHorizontal } from "lucide-react";
 import {
-  chatModels, imageModels, providerForModel, providerNames, type AgentOptions, type AgentProvider,
+  chatModels, imageModels, providerForModel, providerNames, type AgentOptions,
   type PersonalProvider, type ProviderConnections,
 } from "@my-better-t-app/backend/agent/models";
 import { dictationModels, resolveDictation } from "@my-better-t-app/backend/agent/dictation";
@@ -9,7 +9,8 @@ import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrig
 import { speechRecognition } from "@/lib/comic/agent/dictation";
 import { IconButton, StudioMenu } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
-import { ModelSection, type Choice } from "./model-section";
+import { useModelChoices, type Choice } from "./model-choices";
+import { ModelSection } from "./model-section";
 import type { OpenConnections } from "./types";
 
 type Props = {
@@ -19,18 +20,6 @@ type Props = {
   openConnections: OpenConnections;
   disabled: boolean;
 };
-
-function modelChoices<T extends string>(
-  models: Record<T, { label: string; provider: AgentProvider; usage?: string }>, connections: ProviderConnections, current: T,
-): Choice<T>[] {
-  return (Object.keys(models) as T[]).flatMap((value) => {
-    const { label, provider, usage } = models[value];
-    if (provider === "trame" && !connections.trame && value !== current) return [];
-    const detail = providerNames[provider] + (usage ? " · " + usage : "");
-    const unavailable = connections[provider] ? undefined : provider === "trame" ? "Abonnement requis" : "À connecter";
-    return [{ value, label, detail, unavailable }];
-  });
-}
 
 function dictationChoices(settings: AgentOptions, connections: ProviderConnections): Choice<NonNullable<AgentOptions["dictation"]>>[] {
   const { automatic } = resolveDictation(settings, connections);
@@ -56,6 +45,8 @@ function dictationChoices(settings: AgentOptions, connections: ProviderConnectio
 
 export function ModelMenu({ settings, change, connections, openConnections, disabled }: Props) {
   const [section, setSection] = useState<"chat" | "image" | "dictation" | null>(null);
+  const chat = useModelChoices(chatModels, connections, settings.chatModel);
+  const images = useModelChoices(imageModels, connections, settings.imageModel);
   function toggle(key: typeof section) {
     setSection((current) => current === key ? null : key);
   }
@@ -79,7 +70,7 @@ export function ModelMenu({ settings, change, connections, openConnections, disa
           icon={MessageSquareText}
           open={section === "chat"}
           toggle={() => toggle("chat")}
-          choices={modelChoices(chatModels, connections, settings.chatModel)}
+          choices={chat}
           value={settings.chatModel}
           disabled={disabled}
           select={(chatModel) => change({ chatModel })}
@@ -89,7 +80,7 @@ export function ModelMenu({ settings, change, connections, openConnections, disa
           icon={Image}
           open={section === "image"}
           toggle={() => toggle("image")}
-          choices={modelChoices(imageModels, connections, settings.imageModel)}
+          choices={images}
           value={settings.imageModel}
           disabled={disabled}
           select={(imageModel) => change({ imageModel })}

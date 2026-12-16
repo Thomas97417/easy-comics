@@ -78,11 +78,14 @@ test("le retour du paiement attend Polar avant d’afficher les droits et les de
     expect(ui.getByRole("progressbar", { name: /Assistant/ }).value).toBe(0);
     expect(ui.getByRole("progressbar", { name: /Images/ }).value).toBe(20);
     expect(ui.getByRole("button", { name: "Gérer mon abonnement" })).toBeTruthy();
+    expect(ui.getByRole("button", { name: "Passer à Trame Studio" })).toBeTruthy();
+    expect(ui.getByText("Claude Sonnet 5.5")).toBeTruthy();
     expect(ui.getByText(/Limites réinitialisées/).dateTime).toBe(new Date(subscription.resetsAt).toISOString());
     update({ ...subscription, canceling: true, expiresAt: subscription.resetsAt - 1000 });
     expect(ui.getByText(/Fin de l’abonnement/)).toBeTruthy();
     update({ ...subscription, tier: "studio" });
     expect(ui.getByRole("heading", { name: "Trame Studio" })).toBeTruthy();
+    expect(ui.queryByRole("button", { name: "Passer à Trame Studio" })).toBeNull();
     expect(ui.queryByRole("button", { name: /Choisir Trame/ })).toBeNull();
   });
 });
@@ -112,6 +115,13 @@ test("Pro et Studio précèdent l’accès gratuit et le choix de Studio ouvre u
     expect(ui.getByText(/12,99\s*€/)).toBeTruthy();
     expect(ui.getByText(/42,99\s*€/)).toBeTruthy();
     expect(ui.getByText("×4")).toBeTruthy();
+    const [proCard, studioCard] = ui.getAllByRole("article");
+    for (const label of ["Claude Haiku 5.5", "Gemini 3.8 Flash", "Seedream 5.0 Flash", "Nano Banana 2.1"])
+      expect(proCard.textContent).toContain(label);
+    for (const label of ["Claude Sonnet 5.5", "Gemini 4 Hydrogen", "Nano Banana 3", "GPT Image 2.6 Sunburst"]) {
+      expect(studioCard.textContent).toContain(label);
+      expect(proCard.textContent).not.toContain(label);
+    }
     expect(ui.getByRole("link", { name: /Gérer mes fournisseurs/ }).getAttribute("href")).toBe("/settings?section=security");
     const studio = ui.getByRole("button", { name: "Choisir Trame Studio" });
     fireEvent.click(studio);
@@ -119,6 +129,23 @@ test("Pro et Studio précèdent l’accès gratuit et le choix de Studio ouvre u
     expect(studio.getAttribute("aria-busy")).toBe("true");
     expect(ui.getByRole("button", { name: "Choisir Trame Pro" }).disabled).toBe(true);
     expect(ui.getByRole("button", { name: "Ouvrir le portail Polar" }).disabled).toBe(true);
+  });
+});
+
+test("après un passage à Pro, l’agent bloque le dessin Studio et propose de conserver le chat personnel", () => {
+  withSettings((wrap) => {
+    const settings = { ...defaultOptionsByProvider.openrouter, imageModel: "trame/sunburst" };
+    const connections = { trame: true, openrouter: true };
+    const edits = [];
+    const ui = render(wrap(createElement(BillingContext.Provider, { value: { enabled: true, subscription } },
+      createElement(Fragment, null,
+        createElement(SubscriptionAccess, { settings, connections, change: (patch) => edits.push(patch) }),
+        createElement(Approval, { turn: { settings, plan: "{}" }, connections, imageModel: settings.imageModel, count: 1 }),
+      ))));
+    expect(ui.getByText("Trame Studio requis")).toBeTruthy();
+    expect(ui.getByRole("button", { name: "Valider et générer 1 image" }).disabled).toBe(true);
+    fireEvent.click(ui.getByRole("button", { name: "Utiliser les modèles Pro" }));
+    expect(edits).toEqual([{ imageModel: "trame/seedream" }]);
   });
 });
 

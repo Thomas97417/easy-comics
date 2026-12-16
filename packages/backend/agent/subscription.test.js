@@ -144,7 +144,7 @@ test("clé Trame, appels d’outils et illustrations consomment deux limites ind
     const request = new Request(input, init);
     if (!request.url.endsWith("/images")) continue;
     expect(request.headers.get("authorization")).toBe("Bearer trame-only");
-    expect((await request.json()).model).toBe("bytedance-seed/seedream-4.5");
+    expect((await request.json()).model).toBe("bytedance-seed/seedream-5-0-flash");
   }
   await update({ cancelAtPeriodEnd: true, currentPeriodStart: iso(now) });
   expect(await usage()).toMatchObject({ canceling: true, chat: 75, images: 60 });
@@ -241,4 +241,89 @@ test("un refus non facturé libère la réserve et la reprise vérifie à nouvea
   await alice.mutation(agent.turns.resume, { id, model: defaultOptions.imageModel });
   while (queued.length) await queued.shift()();
   expect((await state()).turns[0].status).toBe("ready");
+});
+
+const advanced = { direct: false, chatModel: "trame/sonnet", imageModel: "trame/sunburst" };
+
+test("Pro ne peut ni sélectionner ni approuver un modèle Studio, même avec OpenRouter connecté", async () => {
+  const { alice, usage, queued } = await subscriber();
+  const pro = await usage();
+  expect(Object.keys(pro.chatAvailable).sort()).toEqual(["trame/flash", "trame/flash-lite"]);
+  expect(Object.keys(pro.imageRates).sort()).toEqual(["trame/nano-banana", "trame/seedream"]);
+  for (const key of ["imageModel", "chatModel"]) {
+    const settings = { ...defaultOptionsByProvider.trame, [key]: advanced[key] };
+    await expect(alice.mutation(agent.studio.configure, { draftKey, settings })).rejects.toThrow("Trame Studio");
+  }
+  const calls = provider(undefined, undefined, "trame-only");
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  await expect(alice.mutation(agent.turns.approve, { id, changes: [], imageModel: "trame/nano-banana-3" }))
+    .rejects.toThrow("Trame Studio");
+  expect(calls).toHaveLength(0);
+  expect((await usage()).images).toBe(100);
+});
+
+test("la rétrogradation entre la validation et le dessin bloque la dépense Studio et la reprise", async () => {
+  const { alice, update, usage, queued, state } = await subscriber({ productId: "studio-id" });
+  expect(await usage()).toMatchObject({
+    chatAvailable: { "trame/sonnet": true, "trame/hydrogen": true },
+    imageRates: { "trame/sunburst": 18.75, "trame/nano-banana-3": 12.5 },
+  });
+  const calls = provider(undefined, undefined, "trame-only");
+  await alice.mutation(agent.studio.configure, { draftKey, settings: advanced });
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  expect((await state()).turns[0]).toMatchObject({ status: "approval" });
+  await alice.mutation(agent.turns.approve, { id, changes: [] });
+  await update({ productId: "pro-id", modifiedAt: iso(now + 100) });
+  await queued.shift()();
+  expect(calls).toHaveLength(0);
+  expect((await state()).turns[0]).toMatchObject({ status: "failed", error: expect.stringContaining("Trame Studio") });
+  await expect(alice.mutation(agent.turns.resume, { id })).rejects.toThrow("Trame Studio");
+  await alice.mutation(agent.turns.resume, { id, model: "openai/gpt-image-2.6-sunburst" });
+  while (queued.length) await queued.shift()();
+  expect(calls).toHaveLength(2);
+  expect((await usage()).images).toBe(100);
+  await alice.mutation(agent.turns.finish, { id, applied: true });
+  await expect(alice.mutation(agent.turns.send, { ...sendArgs, requestId: crypto.randomUUID() })).rejects.toThrow("Trame Studio");
+  await alice.mutation(agent.studio.configure, { draftKey, settings: defaultOptionsByProvider.trame });
+});
+
+test("OpenRouter personnel contourne uniquement les limites Trame et utilise la clé de son propriétaire", async () => {
+  const { alice, usage, queued, state } = await subscriber();
+  const settings = { direct: false, chatModel: "google/gemini-4-hydrogen", imageModel: "google/gemini-nano-banana-3" };
+  await alice.mutation(agent.studio.configure, { draftKey, settings });
+  provider();
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  await alice.mutation(agent.turns.approve, { id, changes: [] });
+  while (queued.length) await queued.shift()();
+  expect((await state()).turns[0]).toMatchObject({ status: "ready", settings });
+  expect(await usage()).toMatchObject({ chat: 100, images: 100 });
+  for (const [input, init] of globalThis.fetch.mock.calls) {
+    const request = new Request(input instanceof Request ? input.clone() : input, init);
+    if (request.url.endsWith("/endpoints")) continue;
+    expect(request.headers.get("authorization")).toBe("Bearer test-only");
+    expect((await request.json()).model).toBe(request.url.endsWith("/images") ? settings.imageModel : settings.chatModel);
+  }
+});
+
+test("Studio facture les modèles avancés à Trame et ajuste les deux jauges selon le coût reçu", async () => {
+  const { alice, usage, queued, state } = await subscriber({ productId: "studio-id" });
+  provider(undefined, undefined, "trame-only");
+  await alice.mutation(agent.studio.configure, { draftKey, settings: advanced });
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  await alice.mutation(agent.turns.approve, { id, changes: [] });
+  while (queued.length) await queued.shift()();
+  expect((await state()).turns[0]).toMatchObject({ status: "ready", spent: 0 });
+  expect(await usage()).toMatchObject({ chat: 97.5, images: 90 });
+  const models = [];
+  for (const [input, init] of globalThis.fetch.mock.calls) {
+    const request = new Request(input instanceof Request ? input.clone() : input, init);
+    if (request.url.endsWith("/endpoints")) continue;
+    expect(request.headers.get("authorization")).toBe("Bearer trame-only");
+    models.push((await request.json()).model);
+  }
+  expect(models).toEqual(["anthropic/claude-sonnet-5.5", "openai/gpt-image-2.6-sunburst", "openai/gpt-image-2.6-sunburst"]);
 });

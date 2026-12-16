@@ -5,7 +5,8 @@ import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { planNames } from "./access";
-import { offerAction, OfferBenefits, OfferCover, offerFrame } from "./offer";
+import { offerAction, OfferCover, offerFrame } from "./offer";
+import { PlanModels } from "./plan-models";
 
 type MonthlyPlans = FunctionReturnType<typeof api.billing.polar.offers>["plans"];
 export type Destination = keyof typeof planNames | "portal";
@@ -43,7 +44,7 @@ export function Plans({ plans, busy, visit, portal }: {
                   </span>
                 )}
               </div>
-              <OfferBenefits />
+              <PlanModels tier={tier} />
               <Button
                 className={cn(offerAction, "mt-auto")}
                 variant="brand"
@@ -63,7 +64,7 @@ export function Plans({ plans, busy, visit, portal }: {
       <div className="flex flex-wrap items-center gap-3">
         <p className="flex flex-1 basis-80 items-start gap-2 text-xs leading-5 text-pretty text-muted-foreground">
           <LockKeyhole aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-          Renouvellement mensuel automatique. Polar affiche le total TTC avant paiement.
+          Limites renouvelées chaque semaine. Abonnement renouvelé chaque mois. Polar affiche le total TTC avant paiement.
           Vous pouvez résilier depuis le portail Polar.
         </p>
         {portal}

@@ -1,24 +1,25 @@
 import { useContext } from "react";
 import { ChevronDown } from "lucide-react";
 import {
-  chatModels, imageModels, providerNames, type AgentProvider, type ProviderConnections,
+  chatModels, imageModels, providerNames, studioOnly, type AgentProvider, type ProviderConnections,
 } from "@my-better-t-app/backend/agent/models";
 import { BillingContext } from "@/components/subscription/access";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { StudioMenu } from "../studio-controls";
-import { ModelChoices } from "./model-choices";
+import { ModelChoices, useModelChoices } from "./model-choices";
 import type { Turn } from "./types";
 
 export function useTurnModel(turn: Turn, selected: string, count = 1) {
   const sub = useContext(BillingContext)?.subscription;
-  const imageRate = sub?.imageRates[selected as keyof typeof sub.imageRates];
+  const locked = sub?.tier === "pro" && studioOnly(selected);
+  const imageRate = sub?.imageRates[selected];
   const rate = selected === turn.settings.imageModel ? turn.imageQuota ?? imageRate : imageRate;
   const estimate = rate && rate * count;
   const insufficient = !!sub && (turn.plan
     ? estimate !== undefined && estimate > sub.images + 1e-8
-    : sub.chatAvailable[selected as keyof typeof sub.chatAvailable] === false);
-  return { estimate, insufficient };
+    : sub.chatAvailable[selected] === false);
+  return { locked, estimate, insufficient: !locked && insufficient };
 }
 
 export function TurnModel({ image, value, change, connections, busy }: {
@@ -29,6 +30,7 @@ export function TurnModel({ image, value, change, connections, busy }: {
   busy: boolean;
 }) {
   const models: Record<string, { label: string; provider: AgentProvider }> = image ? imageModels : chatModels;
+  const choices = useModelChoices(models, connections, value);
   const model = models[value];
   if (!model) return null;
   const label = image ? "Modèle d’illustration" : "Modèle de conversation";
@@ -39,8 +41,8 @@ export function TurnModel({ image, value, change, connections, busy }: {
         {model.label} via {providerNames[model.provider]}{model.provider !== "trame" && " · compte personnel"}
         <ChevronDown aria-hidden="true" />
       </DropdownMenuTrigger>
-      <StudioMenu side="top" className="min-w-52">
-        <ModelChoices label={label} models={models} connections={connections}
+      <StudioMenu side="top" className="w-72 max-w-[calc(100vw-1rem)] overscroll-contain [scrollbar-width:thin]">
+        <ModelChoices label={label} choices={choices} closeOnClick
           value={value} onSelect={change} disabled={busy} />
       </StudioMenu>
     </DropdownMenu>

@@ -204,6 +204,15 @@ L’intégration est facultative. Le [composant Convex Polar](https://www.convex
 
 Les limites **Assistant** et **Images** reviennent à 100 % tous les sept jours à partir du début de l’abonnement, sans cumul. Studio multiplie les deux budgets par quatre. Un changement d’offre sur le même abonnement conserve la consommation de la semaine. Une résiliation en fin de période laisse l’accès ouvert jusqu’à l’échéance. Le retour du paiement ne donne aucun droit à lui seul.
 
+| Accès | Scénario et dialogues | Illustration et retouche |
+| --- | --- | --- |
+| Pro et Studio | Gemini 3.8 Flash, Claude Haiku 5.5 | Seedream 5.0 Flash, Nano Banana 2.1 |
+| En plus dans Studio | Claude Sonnet 5.5, Gemini 4 Hydrogen | Nano Banana 3, GPT Image 2.6 Sunburst |
+
+Le [catalogue](packages/backend/agent/catalog.ts) distingue les identifiants de l’abonnement des modèles payés par le compte OpenRouter personnel. Ce dernier donne accès à tous les modèles intégrés, même sans abonnement. Les conversations Trame conservent leurs identifiants enregistrés. Les choix par défaut correspondent désormais à Gemini 3.8 Flash et Seedream 5.0 Flash, et le choix économique de conversation à Claude Haiku 5.5.
+
+Pour tester un changement d’offre, passer de Pro à Studio dans le portail Polar et attendre la synchronisation. Vérifier que les modèles Studio se déverrouillent dans les réglages, la validation et la reprise. Après un retour à Pro, l’utilisateur peut remplacer les sélections verrouillées et conserve ses autres choix. Convex vérifie les droits avant chaque appel facturé à Trame.
+
 Convex réserve une estimation avant chaque appel, y compris les échanges intermédiaires de l’agent. Le coût renvoyé par OpenRouter ajuste cette réservation. Si le coût reste inconnu, l’estimation est conservée. Le dernier appel peut coûter davantage que prévu, sans supplément pour l’abonné. Calibrer les budgets et les [estimations par modèle](packages/backend/convex/billing/quota.ts) avant ouverture. Aucun basculement automatique sur un compte personnel n’a lieu.
 
 Avant la mise en production, faire valider l’activité par Polar selon sa [politique d’utilisation](https://polar.sh/legal/acceptable-use-policy), vérifier les [conditions OpenRouter](https://openrouter.ai/terms) et celles des modèles, puis utiliser les identifiants, produits et webhook propres à la production.

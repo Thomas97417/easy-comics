@@ -1,43 +1,113 @@
-import { providerNames, type AgentProvider, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
-import {
-  DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-} from "@/components/ui/dropdown-menu";
+import { Fragment, useContext, useState, type Ref } from "react";
+import { Link } from "@tanstack/react-router";
+import { ArrowUpRight, LockKeyhole } from "lucide-react";
+import { providerNames, studioOnly, type AgentProvider, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { BillingContext } from "@/components/subscription/access";
+import { DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
-export function ModelChoices<T extends string>({
-  label,
-  models,
-  connections,
-  value,
-  disabled,
-  onSelect,
-}: {
+export type Choice<T extends string> = {
+  value: T;
   label: string;
-  models: Record<T, { label: string; provider: AgentProvider; usage?: string }>;
-  connections: ProviderConnections;
+  detail: string;
+  summary?: string;
+  unavailable?: string;
+  group?: string;
+  locked?: string;
+};
+
+type Model = { label: string; provider: AgentProvider; usage?: string; benefit?: string };
+
+export function useModelChoices<T extends string>(
+  models: Record<T, Model>, connections: ProviderConnections, current: T,
+): Choice<T>[] {
+  const sub = useContext(BillingContext)?.subscription;
+  return (Object.keys(models) as T[]).flatMap((value) => {
+    const { label, provider, usage, benefit } = models[value];
+    const trame = provider === "trame";
+    if (!connections[provider] && value !== current && (trame || connections.trame || provider === "openrouter")) return [];
+    const studio = studioOnly(value);
+    const group = trame ? (studio ? "Modèles Studio" : "Abonnement Trame")
+      : provider === "openrouter" ? "OpenRouter · Compte personnel" : "Clés API personnelles";
+    const detail = providerNames[provider] + (usage ? " · " + usage : "");
+    const unavailable = connections[provider] ? undefined : trame ? "Abonnement requis" : "À connecter";
+    const locked = studio && sub?.tier === "pro" ? benefit ?? "Ce modèle fait partie de Trame Studio." : undefined;
+    return [{ value, label, group, detail, unavailable, locked }];
+  });
+}
+
+export function ModelChoices<T extends string>({ choices, value, onSelect, disabled, label, id, selected, closeOnClick = false }: {
+  label: string;
+  choices: Choice<T>[];
   value: T;
   disabled: boolean;
   onSelect: (model: T) => void;
+  id?: string;
+  selected?: Ref<HTMLDivElement>;
+  closeOnClick?: boolean;
 }) {
+  const [expanded, setExpanded] = useState<T>();
+  const ordered = [...choices].sort((a, b) => Number(!!a.unavailable) - Number(!!b.unavailable));
   return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-[11px]">{label}</DropdownMenuLabel>
-      <DropdownMenuRadioGroup value={value} onValueChange={onSelect} disabled={disabled}>
-        {(Object.keys(models) as T[]).map((model) => {
-          const { label, provider, usage } = models[model];
-          if (provider === "trame" && !connections.trame && model !== value) return null;
-          return (
-            <DropdownMenuRadioItem key={model} value={model} disabled={provider === "trame" && !connections.trame} closeOnClick>
-              <span className="flex flex-col leading-tight">
-                {label}
-                <span className="text-[11px] text-muted-foreground">
-                  {providerNames[provider]}{usage && " · " + usage}{connections[provider] ? "" :
-                    provider === "trame" ? " · Abonnement requis" : " · À connecter"}
+    <DropdownMenuRadioGroup
+      id={id} aria-label={label} value={value} onValueChange={onSelect} disabled={disabled}
+      className={cn("my-1 space-y-0.5", !closeOnClick && "ml-4 border-l border-input pl-2")}
+    >
+      {ordered.map((choice, index) => (
+        <Fragment key={choice.value}>
+          {choice.group && choice.group !== ordered[index - 1]?.group && (
+            <div className="px-2 pt-2.5 pb-1 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+              {choice.group}
+            </div>
+          )}
+          {choice.locked ? (
+            <>
+              <DropdownMenuItem
+                disabled={disabled} closeOnClick={false}
+                aria-expanded={expanded === choice.value}
+                onClick={() => setExpanded(expanded === choice.value ? undefined : choice.value)}
+                className="min-h-11 justify-between gap-1 py-1.5 aria-expanded:bg-accent"
+              >
+                <span className="grid leading-4">
+                  <span className="font-medium">{choice.label}</span>
+                  <span className="text-[11px] text-muted-foreground">{choice.detail}</span>
                 </span>
+                <span className="flex shrink-0 items-center gap-1 rounded-sm border border-primary/25 bg-accent px-1.5 py-1 text-[10px] font-semibold text-accent-foreground">
+                  <LockKeyhole aria-hidden="true" className="size-3" /> Studio
+                </span>
+              </DropdownMenuItem>
+              {expanded === choice.value && (
+                <div className="space-y-2 rounded-md bg-muted/60 p-2">
+                  <p className="text-xs leading-4 text-pretty">{choice.locked}</p>
+                  <p className="text-[11px] leading-4 text-muted-foreground">Studio inclut les modèles avancés et multiplie vos limites par quatre.</p>
+                  <DropdownMenuItem
+                    render={<Link to="/settings" search={{ section: "subscription" }} target="_blank" rel="noopener" />}
+                    className="comic-type justify-between bg-brand text-sm text-brand-foreground focus:bg-brand/90 focus:text-brand-foreground"
+                  >
+                    Passer à Trame Studio <ArrowUpRight aria-hidden="true" />
+                  </DropdownMenuItem>
+                </div>
+              )}
+            </>
+          ) : (
+            <DropdownMenuRadioItem
+              ref={choice.value === value ? selected : undefined}
+              value={choice.value}
+              disabled={!!choice.unavailable}
+              closeOnClick={closeOnClick}
+              className="min-h-11 cursor-pointer gap-1.5 py-1.5 pr-7 focus:bg-muted focus:text-foreground focus:**:text-inherit focus-visible:ring-1 focus-visible:ring-ring data-checked:bg-accent data-checked:text-accent-foreground data-[disabled]:opacity-75"
+            >
+              <span className="grid min-w-0 flex-1 leading-4">
+                <span className="font-medium">{choice.label}</span>
+                <span className="text-[11px] text-muted-foreground">{choice.detail}</span>
               </span>
+              {choice.unavailable && (
+                <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">{choice.unavailable}</span>
+              )}
             </DropdownMenuRadioItem>
-          );
-        })}
-      </DropdownMenuRadioGroup>
-    </DropdownMenuGroup>
+          )}
+        </Fragment>
+      ))}
+    </DropdownMenuRadioGroup>
   );
 }

@@ -92,7 +92,10 @@ export function routerPlanSchema(request) {
   expect(request.stream).toBe(true);
   expect(request.response_format).toBeUndefined();
   expect(request.tools.length).toBeGreaterThan(0);
-  const system = request.messages[0].content;
+  // Anthropic uses content blocks for cached system instructions.
+  const content = request.messages[0].content;
+  const system = Array.isArray(content) ? content.map((part) => part.text).join("\n") : content;
+  expect(system).toContain("updateLayer");
   expect(system).toContain("objet JSON");
   return JSON.parse(system.trim().split("\n").at(-1));
 }
@@ -110,7 +113,6 @@ export function provider(plan = sample, failAt, expectedKey = "test-only") {
     const body = await request.clone().json();
     if (url.endsWith("/chat/completions")) {
       expect(routerPlanSchema(body).required).toContain("commands");
-      expect(body.messages[0].content).toContain("updateLayer");
       expect(request.headers.get("authorization")).toBe("Bearer " + expectedKey);
       return routerStream({ content: JSON.stringify(plan) });
     }

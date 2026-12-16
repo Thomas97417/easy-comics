@@ -39,12 +39,9 @@ export function OfferCover({ tier }: { tier?: keyof typeof planNames }) {
   );
 }
 
-export function OfferBenefits({ compact = false }: { compact?: boolean }) {
+export function OfferBenefits() {
   return (
-    <ul className={cn(
-      "grid [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-primary",
-      compact ? "gap-2 text-xs leading-4.5" : "gap-3 text-sm leading-5",
-    )}>
+    <ul className="grid gap-2 text-xs leading-4.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-primary">
       <li className="flex items-center gap-2.5"><MessageSquareText aria-hidden="true" />Aide au scénario et aux dialogues</li>
       <li className="flex items-center gap-2.5"><ImageIcon aria-hidden="true" />Génération d’illustrations</li>
       <li className="flex items-center gap-2.5"><RefreshCw aria-hidden="true" />Limites renouvelées chaque semaine</li>

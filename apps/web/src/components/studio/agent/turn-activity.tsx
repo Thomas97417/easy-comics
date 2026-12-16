@@ -25,7 +25,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
   const [choice, setChoice] = useState<{ image: boolean; model: string }>();
   const model = choice?.image === !!turn.plan ? choice.model : turn.plan ? turn.settings.imageModel : turn.settings.chatModel;
   const provider = providerForModel(model);
-  const { insufficient } = useTurnModel(turn, model);
+  const { locked, insufficient } = useTurnModel(turn, model);
   const connected = connections[provider];
   const ready = turn.status === "ready";
   const done = turn.outputs.length;
@@ -120,12 +120,13 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
         <TurnModel image={!!turn.plan} value={model} change={(value) => setChoice({ image: !!turn.plan, model: value })}
           connections={connections} busy={busy} />
       )}
+      {failed && locked && <p className="text-xs text-primary">Ce modèle nécessite Trame Studio. Choisissez un autre modèle pour reprendre.</p>}
       {failed && insufficient && <p className="text-xs text-primary">Limite insuffisante pour ce modèle.</p>}
       {failed && (
         <Button
           variant="outline"
           className="w-full justify-start rounded-md px-3 font-semibold"
-          disabled={busy || !connected || insufficient}
+          disabled={busy || !connected || locked || insufficient}
           onClick={() => run(() => resume({ id: turn._id, model }))}
         >
           <RotateCw aria-hidden="true" className="text-primary" />

@@ -25,7 +25,7 @@ type Props = {
 export function Approval({
   turn, imageModel, setImageModel, count, busy, connections, openConnections, confirm, invalid, retouch,
 }: Props) {
-  const { estimate, insufficient } = useTurnModel(turn, imageModel, count);
+  const { locked, estimate, insufficient } = useTurnModel(turn, imageModel, count);
   if (!count) return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 p-3 sm:px-6">
       <span className="text-xs text-muted-foreground">{invalid ? "Complétez les champs retenus." : "Aucune image à générer"}</span>
@@ -45,7 +45,7 @@ export function Approval({
             <span>Estimation</span>
             <span className="font-mono font-semibold tabular-nums">
               {provider === "trame"
-                ? estimate ? "≈ " + percent(estimate) + " de la limite images" : "Abonnement requis"
+                ? locked ? "Trame Studio requis" : estimate ? "≈ " + percent(estimate) + " de la limite images" : "Abonnement requis"
                 : price !== undefined ? "≈ " + money(price * count) : "Coût variable"}
             </span>
           </div>
@@ -65,7 +65,7 @@ export function Approval({
         </div>
         <Button
           variant="brand"
-          disabled={busy || !connected || insufficient || invalid}
+          disabled={busy || !connected || locked || insufficient || invalid}
           className="rounded-md font-semibold disabled:shadow-none @lg:h-9 @lg:px-4"
           onClick={confirm}
         >

@@ -1,7 +1,9 @@
 import { useContext } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Sparkles } from "lucide-react";
-import { defaultOptionsByProvider, providerNames, type AgentOptions, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import {
+  connectedPersonalProvider, defaultOptionsByProvider, providerNames, studioOnly, type AgentOptions, type ProviderConnections,
+} from "@my-better-t-app/backend/agent/models";
 import { BillingContext, planNames } from "@/components/subscription/access";
 import { percent, Usage } from "@/components/subscription/usage";
 import { Button } from "@/components/ui/button";
@@ -30,17 +32,19 @@ export function SubscriptionAccess({ connections, settings, change, openConnecti
   const sub = useContext(BillingContext)?.subscription;
   if (!sub) return null;
   const chat = settings.chatModel;
-  const chatLow = chat in sub.chatAvailable && !sub.chatAvailable[chat as keyof typeof sub.chatAvailable];
   const image = settings.imageModel;
-  const imageLow = image in sub.imageRates && sub.images < sub.imageRates[image as keyof typeof sub.imageRates];
-  const personal = (["openrouter", "gemini", "openai"] as const).find((key) => connections[key]);
+  const chatLow = sub.chatAvailable[chat] === false;
+  const imageLow = image in sub.imageRates && sub.images < sub.imageRates[image];
+  const chatLocked = sub.tier === "pro" && studioOnly(chat);
+  const imageLocked = sub.tier === "pro" && studioOnly(image);
+  const locked = chatLocked || imageLocked;
   const managed = chat in sub.chatAvailable && image in sub.imageRates;
   const low = chatLow || imageLow;
-  const target = low || managed ? personal : "trame";
+  const target = !locked && (low || managed) ? connectedPersonalProvider(connections) : "trame";
   const affected = low && chatLow !== imageLow ? (chatLow ? "Assistant" : "Images") : undefined;
 
   return (
-    <details open={low || undefined} className="group shrink-0 border-b bg-card text-xs">
+    <details open={locked || low || undefined} className="group shrink-0 border-b bg-card text-xs">
       <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-2 hover:bg-muted/50">
         <span className="inline-flex items-center gap-1.5 font-semibold">
           <Sparkles aria-hidden="true" className="size-3.5 text-primary" /> {planNames[sub.tier]}
@@ -52,6 +56,7 @@ export function SubscriptionAccess({ connections, settings, change, openConnecti
       </summary>
       <div className="space-y-2 px-4 pb-2">
         <Usage subscription={sub} compact />
+        {locked && <p role="status" className="leading-4 text-primary">Votre sélection contient un modèle réservé à Trame Studio.</p>}
         {low && <p role="status" className="leading-4 text-primary">
           {chatLow && imageLow ? "Limites insuffisantes pour ces modèles." : chatLow
             ? "Limite insuffisante pour ce modèle de conversation." : "Limite insuffisante pour ce modèle d’illustration."}
@@ -61,14 +66,15 @@ export function SubscriptionAccess({ connections, settings, change, openConnecti
             onClick={() => {
               if (!target) return openConnections();
               const { chatModel, imageModel } = defaultOptionsByProvider[target];
-              if (affected === "Images") change({ imageModel });
+              if (locked) change({ ...(chatLocked && { chatModel }), ...(imageLocked && { imageModel }) });
+              else if (affected === "Images") change({ imageModel });
               else if (affected === "Assistant") change({ chatModel });
               else change({ chatModel, imageModel });
             }}>
-            {target ? (affected ? affected + " via " : "Utiliser ") + providerNames[target] : "Connecter mon fournisseur"}
+            {locked ? "Utiliser les modèles Pro" : target ? (affected ? affected + " via " : "Utiliser ") + providerNames[target] : "Connecter mon fournisseur"}
           </Button>
           <Link to="/settings" search={{ section: "subscription" }} className="text-[11px] text-primary underline">
-            {low && sub.tier === "pro" ? "Passer à Studio" : "Mon abonnement"}
+            {(locked || low) && sub.tier === "pro" ? "Passer à Studio" : "Mon abonnement"}
           </Link>
         </div>
       </div>

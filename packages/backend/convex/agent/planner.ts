@@ -80,7 +80,8 @@ export async function planRequest(
     const stream = router
       ? chat({
           ...options,
-          adapter: createOpenRouterText(model.model, key, {
+          // Hydrogen is available on OpenRouter but missing from the adapter's generated model list.
+          adapter: createOpenRouterText(model.model as Parameters<typeof createOpenRouterText>[0], key, {
             appTitle: "Trame", timeoutMs: providerTimeout, retryConfig: { strategy: "none" },
           }),
           modelOptions: { maxCompletionTokens: planTokenLimit },

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import { trameChat, trameImages } from "@my-better-t-app/backend/agent/models";
+import { PlanModels } from "./plan-models";
+import type { planNames } from "./access";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 function Detail({ title, children }: { title: string; children: ReactNode }) {
@@ -17,12 +18,21 @@ function Detail({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function SubscriptionDetails() {
+export function SubscriptionDetails({ tier }: { tier?: keyof typeof planNames }) {
   return (
     <div className="divide-y border-y">
-      <Detail title="Quels modèles sont inclus ?">
-        <p><strong className="text-foreground">Assistant</strong> · {Object.values(trameChat).map((m) => m.label).join(" et ")}</p>
-        <p><strong className="text-foreground">Images</strong> · {Object.values(trameImages).map((m) => m.label).join(" et ")}</p>
+      {tier && (
+        <Detail title="Quels modèles sont inclus dans mon abonnement ?">
+          <div className="@container grid gap-5 text-foreground">
+            <PlanModels tier="pro" />
+            {tier === "studio" && <PlanModels tier="studio" />}
+          </div>
+        </Detail>
+      )}
+      <Detail title="Puis-je utiliser mon compte OpenRouter ?">
+        Tous les modèles intégrés à Trame, y compris les modèles avancés, sont accessibles sans abonnement
+        avec votre compte OpenRouter. Sélectionnez le modèle dans la rubrique OpenRouter de l’agent.
+        OpenRouter vous facture directement, sans utiliser vos limites Trame.
       </Detail>
       <Detail title="Comment fonctionnent les limites ?">
         <p>
@@ -30,7 +40,7 @@ export function SubscriptionDetails() {
           Elles se renouvellent tous les sept jours à partir de la souscription, sans cumul.
         </p>
         <p className="mt-2">
-          La consommation dépend du modèle et de la demande. Une limite atteinte bloque uniquement les appels concernés.
+          La consommation dépend du modèle et de la demande. Les modèles avancés peuvent utiliser plus de capacité par appel. Une limite atteinte bloque uniquement les appels concernés.
           Aucun dépassement n’est facturé.
         </p>
       </Detail>

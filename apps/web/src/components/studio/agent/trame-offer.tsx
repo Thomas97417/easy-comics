@@ -9,7 +9,7 @@ export function TrameOffer() {
     <section className={cn(offerFrame, "me-1")}>
       <OfferCover />
       <div className="p-4">
-        <OfferBenefits compact />
+        <OfferBenefits />
         <Link
           to="/settings"
           search={{ section: "subscription" }}

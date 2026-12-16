@@ -265,7 +265,7 @@ test("une page jointe reste nommée dans le scénario et la génération après 
   const imageRequests = await requestsTo("/images");
   expect(imageRequests).toHaveLength(2);
   expect(imageRequests[1]).toMatchObject({
-    model: "bytedance-seed/seedream-4.5",
+    model: "bytedance-seed/seedream-5-0-flash",
     resolution: "2K",
     aspect_ratio: "21:9",
     input_references: [{ type: "image_url", image_url: { url: image } }],

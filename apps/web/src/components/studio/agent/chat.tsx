@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { contextSchema } from "@my-better-t-app/backend/agent/commands";
 import { resolveDictation } from "@my-better-t-app/backend/agent/dictation";
-import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { providerForModel, studioOnly, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
@@ -55,8 +55,8 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
     ? { seriesId: comic.targetSeries, draftKey } : "skip");
   const chatConnected = connections[chatProvider];
   const subscription = useContext(BillingContext)?.subscription;
-  const available = subscription?.chatAvailable;
-  const exhausted = available && available[thread.settings.chatModel as keyof typeof available] === false;
+  const exhausted = subscription?.chatAvailable[thread.settings.chatModel] === false ||
+    (subscription?.tier === "pro" && studioOnly(thread.settings.chatModel));
   const showReferences = connected && referencesOpen;
 
   function closeReferences() {

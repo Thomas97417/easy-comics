@@ -7,7 +7,7 @@ import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { contextSchema, isImageCommand, planSchema } from "../../agent/commands";
-import { imageEstimate } from "../billing/quota";
+import { checkModelSelection, imageEstimate } from "../billing/quota";
 import { optionsSchema, providerForModel } from "../../agent/models";
 import { storyboardLayers } from "../../agent/storyboard";
 import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
@@ -209,7 +209,9 @@ export const configure = mutation({
   handler: async (ctx, { draftKey, conversationKey, settings }) => {
     const thread = await threadFor(ctx, { ...(await identity(ctx, draftKey)), conversationKey });
     await rateLimiter.limit(ctx, "agentEdit", { key: thread.ownerId, throws: true });
-    await ctx.db.patch(thread._id, { settings: optionsSchema.parse(settings) });
+    const next = optionsSchema.parse(settings);
+    await checkModelSelection(ctx, thread.ownerId, thread.settings, next);
+    await ctx.db.patch(thread._id, { settings: next });
   },
 });
 
