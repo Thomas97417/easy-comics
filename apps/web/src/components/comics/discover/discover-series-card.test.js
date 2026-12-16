@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { RouterContextProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { act, cleanup, render, renderHook, within } from "@testing-library/react/pure";
+import { act, cleanup, fireEvent, render, renderHook, within } from "@testing-library/react/pure";
 import { ConvexProvider } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { JSDOM } from "jsdom";
@@ -37,6 +37,39 @@ function withDom(run) {
     Object.assign(globalThis, previous);
   }
 }
+
+test("le carrousel attend les dimensions avant d’afficher une couverture verticale avec son fond flouté", () => {
+  withDom(() => {
+    const item = { ...series, webtoon: true, cover: "portrait.webp" };
+    const { container } = render(createElement(RouterContextProvider, { router: catalogRouter() },
+      createElement(DiscoverFeature, { items: [item], activeItem: item })));
+    const image = within(container).getByAltText("Couverture de « Mars »");
+    expect(image.classList.contains("invisible")).toBe(true);
+
+    Object.defineProperties(image, { naturalWidth: { value: 600 }, naturalHeight: { value: 800 } });
+    fireEvent.load(image);
+    expect(image.classList.contains("invisible")).toBe(false);
+    expect(image.classList.contains("object-contain")).toBe(true);
+    const backdrop = container.querySelector("img[aria-hidden=true]");
+    expect(backdrop.src).toBe(image.src);
+    expect(backdrop.classList.contains("blur-xl")).toBe(true);
+  });
+});
+
+test("une couverture horizontale déjà en cache remplit le cadre dès le premier affichage", () => {
+  withDom(() => {
+    Object.defineProperties(window.HTMLImageElement.prototype, {
+      naturalWidth: { value: 1600 }, naturalHeight: { value: 900 },
+    });
+    const item = { ...series, cover: "paysage.webp" };
+    const { container } = render(createElement(RouterContextProvider, { router: catalogRouter() },
+      createElement(DiscoverFeature, { items: [item], activeItem: item })));
+    const image = within(container).getByAltText("Couverture de « Mars »");
+    expect(image.classList.contains("invisible")).toBe(false);
+    expect(image.classList.contains("object-cover")).toBe(true);
+    expect(container.querySelector("img[aria-hidden=true]")).toBeNull();
+  });
+});
 
 test("le carrousel regroupe les trois statistiques et affiche le format de la série à côté de l’auteur", () => {
   withDom(() => {

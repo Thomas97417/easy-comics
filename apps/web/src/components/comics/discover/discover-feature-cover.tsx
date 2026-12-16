@@ -23,6 +23,13 @@ export function DiscoverFeatureCover({ item, active }: { item: ComicCardData; ac
   const Icon = isSeries ? Layers3 : BookOpen;
   const cover = status === "failed" ? null : item.cover;
   const loading = status === "loading";
+
+  // La ref mesure les couvertures en cache avant le premier affichage, sans attendre onLoad.
+  function measureCover(image: HTMLImageElement | null) {
+    if (!image?.naturalWidth) return;
+    setStatus(image.naturalWidth >= image.naturalHeight * (4 / 3) ? "wide" : "portrait");
+  }
+
   const className = cn(coverSlot, "focus-visible:z-10 focus-visible:-outline-offset-4");
   const artwork = cover ? (
     <>
@@ -32,13 +39,14 @@ export function DiscoverFeatureCover({ item, active }: { item: ComicCardData; ac
       )}
       <img
         src={cover} alt={`Couverture de « ${item.title} »`} decoding="async" fetchPriority={active ? "high" : "low"}
+        ref={loading ? measureCover : undefined}
         className={cn(
           "absolute inset-0 size-full",
-          status === "portrait" ? "object-contain p-4 drop-shadow-xl sm:p-5" : "object-cover object-[center_40%]",
+          loading && "invisible",
+          status === "portrait" && "object-contain p-4 drop-shadow-xl sm:p-5",
+          status === "wide" && "object-cover object-[center_40%]",
         )}
-        onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
-          setStatus(naturalWidth >= naturalHeight * (4 / 3) ? "wide" : "portrait");
-        }}
+        onLoad={({ currentTarget }) => measureCover(currentTarget)}
         onError={() => setStatus("failed")}
       />
     </>
