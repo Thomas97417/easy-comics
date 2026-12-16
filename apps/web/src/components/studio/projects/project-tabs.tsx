@@ -1,14 +1,16 @@
 import { useNavigate } from "@tanstack/react-router";
-import { memo, useCallback, useState } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { mainConversation } from "@/lib/comic/agent/notifications";
+import { projectKey, readStudioSession, serializeStudioSession, studioSessionKey } from "@/lib/comic/studio-session";
+import { writeLocalValue } from "@/lib/local-storage";
 import { CloseProject } from "./close-project";
 import { NewProject } from "./new-project";
 import { OpenProject } from "./open-project";
 import { ProjectEditor } from "./project-editor";
 import {
-  findTab, projectKey, ProjectTabContext,
+  findTab, ProjectTabContext,
   type ProjectDialog, type ProjectInfo, type ProjectTab, type StudioSearch,
 } from "./project-tab";
 import { ProjectTabBar } from "./project-tab-bar";
@@ -23,6 +25,9 @@ type PanelProps = {
 };
 
 const ProjectPanel = memo(function ProjectPanel({ id, search, active, conversation, update, openDialog }: PanelProps) {
+  // Un onglet restauré attend sa première activation avant de charger ses planches.
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
   const report = useCallback((info?: ProjectInfo) => update(id, info), [id, update]);
   return (
     <TabsContent
@@ -31,22 +36,40 @@ const ProjectPanel = memo(function ProjectPanel({ id, search, active, conversati
       className="col-start-1 row-span-3 row-start-1 grid min-h-0 min-w-0 grid-cols-1 grid-rows-subgrid text-base/normal [&[inert]]:hidden"
     >
       <ProjectTabContext value={{ active, report, openDialog }}>
-        <ProjectEditor search={search} conversation={conversation === mainConversation ? null : conversation} />
+        {visited && <ProjectEditor search={search} conversation={conversation === mainConversation ? null : conversation} />}
       </ProjectTabContext>
     </TabsContent>
   );
 });
 
-export function ProjectTabs({ search }: { search: StudioSearch }) {
+export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId?: string }) {
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<ProjectDialog>();
   const [closingId, setClosingId] = useState<string>();
-  const [tabs, setTabs] = useState<ProjectTab[]>(() => [{ id: projectKey(search), search }]);
+  const key = studioSessionKey(ownerId);
+  const [initial] = useState(() => readStudioSession(key));
+  const [tabs, setTabs] = useState<ProjectTab[]>(initial.tabs);
+  const [resume, setResume] = useState(() => {
+    if (Object.values(search).some((value) => value !== undefined)) return;
+    const previous = initial.active?.search;
+    if (previous?.projet || previous?.brouillon) return previous;
+  });
+  if (resume && (search.projet || search.brouillon)) setResume(undefined);
+  useLayoutEffect(() => {
+    if (resume) void navigate({ to: "/atelier", search: resume, replace: true, resetScroll: false });
+  }, [navigate, resume]);
+
+  const target = resume ?? search;
   const closing = tabs.find((tab) => tab.id === closingId);
   // Les liens directs et les notifications rejoignent les mêmes onglets que le sélecteur.
-  const current = findTab(tabs, search);
-  const active = current ?? { id: projectKey(search), search };
+  const current = findTab(tabs, target);
+  const active = current ?? { id: projectKey(target), search: target };
   if (!current) setTabs([...tabs, active]);
+
+  const serialized = useMemo(() => serializeStudioSession(tabs, active.id), [tabs, active.id]);
+  useLayoutEffect(() => {
+    writeLocalValue(key, serialized);
+  }, [key, serialized]);
 
   const update = useCallback((id: string, info?: ProjectInfo) => {
     setTabs((previous) => previous.map((tab) => tab.id === id ? { ...tab, info } : tab));
@@ -86,7 +109,7 @@ export function ProjectTabs({ search }: { search: StudioSearch }) {
       {tabs.map((tab) => (
         <ProjectPanel
           key={tab.id} id={tab.id} search={tab.search} active={tab === active}
-          conversation={tab === active ? search.conversation : undefined}
+          conversation={tab === active ? target.conversation : undefined}
           update={update} openDialog={setDialog}
         />
       ))}

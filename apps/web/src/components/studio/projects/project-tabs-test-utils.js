@@ -1,0 +1,111 @@
+import { afterEach, beforeEach, mock, spyOn } from "bun:test";
+import * as effects from "@base-ui/utils/useIsoLayoutEffect";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } from "@tanstack/react-router";
+import { act, cleanup, fireEvent, render, within } from "@testing-library/react/pure";
+import { ConvexProviderWithAuth } from "convex/react";
+import { getFunctionName } from "convex/server";
+import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
+import { JSDOM } from "jsdom";
+import { createElement, StrictMode, useLayoutEffect } from "react";
+import { validateStudioSearch } from "@/lib/comic/studio-session";
+import { newPage } from "@/lib/comic/model";
+import { currentDraftKey, writeDraft } from "@/lib/comic/storage";
+
+function installDom() {
+  const { window } = new JSDOM("<!doctype html>", { url: "http://localhost:3001/atelier", pretendToBeVisual: true });
+  const globals = {
+    window, document: window.document, Image: class { async decode() {} }, Node: window.Node, Element: window.Element, HTMLElement: window.HTMLElement,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    indexedDB: new IDBFactory(), IDBKeyRange,
+  };
+  const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, globals);
+  window.HTMLElement.prototype.attachEvent = () => {};
+  window.HTMLElement.prototype.detachEvent = () => {};
+  window.HTMLCanvasElement.prototype.getContext = () => null;
+  Object.defineProperty(document, "fonts", { value: { load: async () => [] } });
+  spyOn(effects, "useIsoLayoutEffect").mockImplementation(useLayoutEffect);
+  spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(null));
+  return async () => {
+    await act(async () => cleanup());
+    await new Promise((resolve) => { indexedDB.deleteDatabase("easy-comics").onsuccess = resolve; });
+    window.close();
+    mock.restore();
+    Object.assign(globalThis, previous);
+  };
+}
+
+function mockClient(project) {
+  const projects = { page: [project], isDone: true, continueCursor: "" };
+  const conversations = [];
+  return {
+    setAuth: (_, ready) => ready(!!project),
+    clearAuth: () => {},
+    watchQuery: (reference) => ({
+      onUpdate: () => () => {},
+      localQueryResult() {
+        switch (getFunctionName(reference)) {
+          case "comicProjects:listMine": return projects;
+          case "comicProjects:getMine": return project;
+          case "agent/studio:conversations": return conversations;
+        }
+      },
+    }),
+  };
+}
+
+let dispose;
+let previousEnv;
+let ProjectTabs;
+export function setupProjectTabs() {
+  beforeEach(async () => {
+    const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
+    previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
+    Object.assign(process.env, env);
+    ProjectTabs = (await import("./project-tabs")).ProjectTabs;
+    dispose = installDom();
+    const original = {
+      draftKey: crypto.randomUUID(),
+      comic: { title: "L’orage", pages: [newPage("Ouverture"), newPage("Interlude")] },
+    };
+    await writeDraft(currentDraftKey, original);
+  });
+
+  afterEach(async () => {
+    await dispose();
+    for (const [key, value] of Object.entries(previousEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+}
+
+export const project = {
+  _id: "cloud-id", draftKey: crypto.randomUUID(), ownerId: "creator", title: "Le rivage", revision: 1, pageCount: 1,
+};
+
+export async function mount(project, url = "/atelier", expected = "L’orage") {
+  const root = createRootRoute();
+  const route = createRoute({ path: "/atelier", validateSearch: validateStudioSearch, getParentRoute: () => root });
+  const router = createRouter({
+    routeTree: root.addChildren([route]),
+    history: createMemoryHistory({ initialEntries: [url] }),
+  });
+  await router.load();
+  const auth = { isAuthenticated: !!project, isLoading: false, fetchAccessToken: async () => "test" };
+  const Atelier = () => createElement(ProjectTabs, { search: route.useSearch(), ownerId: project?.ownerId });
+  const ui = render(createElement(StrictMode, null, createElement(RouterContextProvider, { router },
+    createElement(ConvexProviderWithAuth, { client: mockClient(project), useAuth: () => auth }, createElement(Atelier)),
+  )));
+  const button = (name) => ui.getByRole("button", { name });
+  const selected = (name) => ui.findByRole("tab", { name, selected: true });
+  const choose = async (name) => {
+    fireEvent.click(button("Ouvrir un projet"));
+    fireEvent.click(await within(await ui.findByRole("dialog")).findByRole("button", { name }));
+  };
+  await selected(expected);
+  return { ui, router, selected, button, choose };
+}

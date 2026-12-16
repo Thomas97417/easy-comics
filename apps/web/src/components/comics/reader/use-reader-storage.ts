@@ -1,3 +1,4 @@
+import { readLocalValue } from "@/lib/local-storage";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { useHydrated } from "@tanstack/react-router";
@@ -6,7 +7,7 @@ import { useCallback, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import type { Publication, ReadingMode } from "@/lib/comic/reader";
 import {
-  parseProgress, readMode, readReaderValue, saveMode, saveProgress, seriesProgressKey, type ReadingProgress,
+  parseProgress, readMode, saveMode, saveProgress, seriesProgressKey, type ReadingProgress,
 } from "@/lib/comic/reading-progress";
 
 // undefined pendant la résolution de la session, null uniquement pour les visiteurs.
@@ -43,7 +44,7 @@ export function useReaderStorage(publication: Publication, account: ReadingAccou
   const [preference, setPreference] = useState<ReadingMode>(() => account === null ? readMode() : account?.mode ?? "page");
   const [initial] = useState(() => {
     if (startAtEnd) return;
-    const local = account === null ? parseProgress(readReaderValue(key)) : undefined;
+    const local = account === null ? parseProgress(readLocalValue(key)) : undefined;
     const saved = local ?? account?.progress;
     if (saved?.publicationId !== _id) return;
     const through = local?.completedThrough ?? account?.completedThrough;

@@ -1,0 +1,86 @@
+import { sampleBySlug, type WebtoonSample } from "@my-better-t-app/backend/collection/webtoons";
+import { z } from "zod";
+import { readLocalValue } from "@/lib/local-storage";
+import { mainConversation } from "./agent/notifications";
+import { currentDraftKey, draftStorageKey } from "./storage";
+
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+export type StudioSearch = {
+  projet?: string;
+  brouillon?: string;
+  exemple?: boolean | WebtoonSample["slug"];
+  webtoon?: boolean;
+  serie?: string;
+  conversation?: string;
+  local?: boolean;
+};
+
+export function validateStudioSearch(search: Record<string, unknown>): StudioSearch {
+  return {
+    projet: typeof search.projet === "string" && search.projet.length <= 64 ? search.projet : undefined,
+    brouillon: typeof search.brouillon === "string" && uuid.test(search.brouillon) ? search.brouillon : undefined,
+    webtoon: search.webtoon === true ? true : undefined,
+    serie: typeof search.serie === "string" && search.serie.length <= 64 ? search.serie : undefined,
+    exemple: search.exemple === true ? true : sampleBySlug(search.exemple)?.slug,
+    conversation: typeof search.conversation === "string" &&
+      (search.conversation === mainConversation || uuid.test(search.conversation)) ? search.conversation : undefined,
+    local: search.local === true ? true : undefined,
+  };
+}
+
+export function projectKey({ projet, brouillon }: StudioSearch) {
+  return projet ? `cloud:${projet}` : brouillon ? draftStorageKey(brouillon) : currentDraftKey;
+}
+
+const summary = z.object({
+  title: z.string(),
+  webtoon: z.boolean().optional(),
+  draftKey: z.string(),
+  storageKey: z.string(),
+  projectId: z.string().optional(),
+  modified: z.boolean(),
+});
+
+const savedTab = z.object({
+  id: z.string(),
+  search: z.record(z.string(), z.unknown()).transform(validateStudioSearch),
+  info: summary.optional(),
+});
+
+export type StoredTab = z.infer<typeof savedTab>;
+
+export function studioSessionKey(ownerId?: string) {
+  return `trame:studio:tabs:v1:${ownerId ? `user:${ownerId}` : "guest"}`;
+}
+
+export function readStudioSession(key: string) {
+  const tabs: StoredTab[] = [];
+  const raw = readLocalValue(key);
+  if (!raw) return { tabs };
+  try {
+    const saved = JSON.parse(raw);
+    if (!Array.isArray(saved?.tabs)) return { tabs };
+    const seen = new Set<string>();
+    for (const entry of saved.tabs) {
+      const tab = savedTab.safeParse(entry).data;
+      if (!tab || tab.id !== projectKey(tab.search) || seen.has(tab.id)) continue;
+      seen.add(tab.id);
+      tabs.push(tab);
+    }
+    const active = tabs.find((tab) => tab.id === saved.active) ?? tabs[0];
+    return { tabs, active };
+  } catch {
+    return { tabs };
+  }
+}
+
+// Les planches restent dans IndexedDB ou sur le compte. Une sauvegarde en cours ne reprend pas au rechargement.
+export function serializeStudioSession(tabs: StoredTab[], active: string) {
+  return JSON.stringify({
+    active,
+    tabs: tabs.map(({ id, search, info }) => ({
+      id, search: validateStudioSearch(search), info: info && summary.safeParse(info).data,
+    })),
+  });
+}
