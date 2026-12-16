@@ -56,6 +56,34 @@ test("le carrousel attend les dimensions avant d’afficher une couverture verti
   });
 });
 
+test("l’ancienne couverture reste visible et inactive jusqu’à la fin du fondu entre onglets", () => {
+  withDom(() => {
+    const router = catalogRouter();
+    const feature = (item) => createElement(RouterContextProvider, { router },
+      createElement(DiscoverFeature, { items: item ? [item] : [], activeItem: item, series: !!item?.chapterCount }));
+    const { container, rerender } = render(feature({ ...series, cover: "mars.webp" }));
+    function loadCover(title) {
+      const image = within(container).getByAltText(`Couverture de « ${title} »`);
+      Object.defineProperties(image, { naturalWidth: { value: 600 }, naturalHeight: { value: 800 } });
+      fireEvent.load(image);
+      return image;
+    }
+
+    const first = loadCover("Mars");
+    rerender(feature());
+    expect(first.closest("[inert]")).toBeTruthy();
+    rerender(feature({ _id: "lune", title: "Lune", cover: "lune.webp", pageCount: 4, likeCount: 0, commentCount: 0 }));
+    expect(first.isConnected).toBe(true);
+    expect(first.closest(".invisible")).toBeNull();
+    expect(container.querySelector(".discover-cover-enter")).toBeNull();
+    const next = loadCover("Lune");
+    expect(container.querySelectorAll("img.blur-xl")).toHaveLength(2);
+    fireEvent.animationEnd(next.closest(".discover-cover-enter"));
+    expect(first.isConnected).toBe(false);
+    expect(next.isConnected).toBe(true);
+  });
+});
+
 test("une couverture horizontale déjà en cache remplit le cadre dès le premier affichage", () => {
   withDom(() => {
     Object.defineProperties(window.HTMLImageElement.prototype, {

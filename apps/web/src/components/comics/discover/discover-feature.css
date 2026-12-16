@@ -2,6 +2,23 @@
   grid-area: 1 / 1;
 }
 
+/* La couverture précédente reste opaque sous celle qui apparaît. */
+.discover-cover-enter {
+  animation: discover-cover-enter 260ms ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .discover-cover-enter {
+    animation-duration: 0s;
+  }
+}
+
+@keyframes discover-cover-enter {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .discover-feature-slide[data-active] {
     animation: discover-feature-enter 220ms ease-out;

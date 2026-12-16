@@ -10,7 +10,7 @@ import { ComicLoadMore } from "../comic-layout";
 import { comicList } from "../comic-list-row";
 import { LayoutToggle, type CollectionLayout } from "../layout-toggle";
 import { publicationPortraitFrame, seriesPortraitFrame } from "../publication-portrait";
-import { DiscoverFeatureEmpty, DiscoverFeatureLoading } from "./discover-feature";
+import { DiscoverFeatureEmpty } from "./discover-feature";
 import { DiscoverFeatureCarousel } from "./discover-feature-carousel";
 import { DiscoverSeriesCard } from "./discover-series-card";
 import { DiscoverTabs } from "./discover-tabs";
@@ -50,9 +50,7 @@ export function DiscoverCatalog({ format, series, sort = "recentes", tags, layou
 
   return (
     <>
-      {loadingFeatured ? <DiscoverFeatureLoading series={series} /> : hasFeature && (
-        <DiscoverFeatureCarousel key={`${series}-${format}`} items={featured} series={series} />
-      )}
+      {hasFeature && <DiscoverFeatureCarousel key={format} items={featured} series={series} />}
       <section aria-label={series ? "Séries à suivre" : "Derniers chapitres"} aria-busy={loading} className={cn(hasFeature && "mt-5 sm:mt-9")}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-5">
           <DiscoverTabs />

@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DiscoverFeature, DiscoverFeatureEmpty, featureFrame, type FeaturedItem } from "./discover-feature";
+import { DiscoverFeature, featureFrame, type FeaturedItem } from "./discover-feature";
 import { useFeaturedCarousel } from "./use-featured-carousel";
 import "./discover-feature.css";
 
@@ -14,22 +14,21 @@ export function DiscoverFeatureCarousel({ items, series }: { items: FeaturedItem
   const reading = hovering || items.some((item) => item._id === focusedSlide);
   const { index, selectedManually, showSlide } = useFeaturedCarousel(items, reading);
   const item = items[index];
-  if (!item) return <DiscoverFeatureEmpty series={series} />;
-
   const count = items.length;
   const hasControls = count > 1;
 
   return (
     <section
       aria-label={series ? "Séries récentes à la une" : "Chapitres récents à la une"}
+      aria-busy={!item}
       aria-roledescription={hasControls ? "carrousel" : undefined}
       className={featureFrame}
       onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovering(true); }}
       onPointerLeave={() => setHovering(false)}
-      onFocusCapture={(event) => { if (event.target.closest("a")) setFocusedSlide(item._id); }}
+      onFocusCapture={(event) => { if (event.target.closest("a")) setFocusedSlide(item?._id); }}
       onBlurCapture={() => setFocusedSlide(undefined)}
     >
-      <DiscoverFeature items={items} activeItem={item}>
+      <DiscoverFeature items={items} activeItem={item} series={series}>
         {hasControls && (
           <div
             role="group" aria-label="Navigation de la mise en avant"

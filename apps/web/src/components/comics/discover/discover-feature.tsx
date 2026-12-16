@@ -10,7 +10,7 @@ import { ChapterNumberLink, ChapterSeriesLink } from "../chapter-links";
 import type { RecentChapterData, SeriesCardData } from "../comic-cards";
 import { ComicEmpty } from "../comic-layout";
 import { ComicChapters, ComicComments, ComicLikes, ComicViews } from "../comic-stats";
-import { DiscoverFeatureCover, DiscoverFeatureCoverLoading } from "./discover-feature-cover";
+import { DiscoverFeatureCovers } from "./discover-feature-cover";
 
 export type FeaturedItem = RecentChapterData | SeriesCardData;
 
@@ -36,27 +36,20 @@ export function DiscoverFeatureEmpty({ series }: { series: boolean }) {
   );
 }
 
-export function DiscoverFeature({ items, activeItem, children }: {
+export function DiscoverFeature({ items, activeItem, series, children }: {
   items: FeaturedItem[];
-  activeItem: FeaturedItem;
+  activeItem: FeaturedItem | undefined;
+  series: boolean;
   children: ReactNode;
 }) {
   return (
     <div className={featureLayout}>
       <div className="grid min-w-0 grid-cols-1">
-        {items.map((slide) => (
-          <div
-            key={slide._id}
-            inert={slide !== activeItem}
-            data-active={slide === activeItem ? "" : undefined}
-            className="discover-feature-slide grid min-w-0 inert:invisible"
-          >
-            <DiscoverFeatureCover key={slide.cover} item={slide} active={slide === activeItem} />
-          </div>
-        ))}
+        <DiscoverFeatureCovers items={items} activeItem={activeItem} />
         {children}
       </div>
       <div className="grid min-w-0 grid-cols-1">
+        {!activeItem && <DiscoverFeatureLoading series={series} />}
         {items.map((slide, position) => (
           <div
             key={slide._id}
@@ -140,17 +133,14 @@ function DiscoverFeatureDetails({ item }: { item: FeaturedItem }) {
   );
 }
 
-export function DiscoverFeatureLoading({ series }: { series: boolean }) {
+function DiscoverFeatureLoading({ series }: { series: boolean }) {
   return (
-    <div role="status" className={cn(featureFrame, featureLayout)}>
+    <div role="status" className={featureCopy}>
       <span className="sr-only">{series ? "Chargement des séries…" : "Chargement des chapitres…"}</span>
-      <DiscoverFeatureCoverLoading />
-      <div aria-hidden="true" className={featureCopy}>
-        <Skeleton className={cn(placeholder, "h-9 w-full max-w-[26rem] md:h-14")} />
-        <Skeleton className={cn(placeholder, "mt-2 h-5 w-24")} />
-        <Skeleton className={cn(placeholder, "mt-3 h-5 w-3/4 max-w-64")} />
-        <Skeleton className={cn(placeholder, "mt-5 h-11 w-36 rounded-md")} />
-      </div>
+      <Skeleton className={cn(placeholder, "h-9 w-full max-w-[26rem] md:h-14")} />
+      <Skeleton className={cn(placeholder, "mt-2 h-5 w-24")} />
+      <Skeleton className={cn(placeholder, "mt-3 h-5 w-3/4 max-w-64")} />
+      <Skeleton className={cn(placeholder, "mt-5 h-11 w-36 rounded-md")} />
     </div>
   );
 }

@@ -14,7 +14,7 @@ test("la mise en avant repart après une navigation manuelle puis reprend son ry
 
   jest.useFakeTimers();
   try {
-    const { result, rerender } = renderHook(({ reading }) => useFeaturedCarousel(items, reading), {
+    const { result, rerender } = renderHook(({ reading, slides = items }) => useFeaturedCarousel(slides, reading), {
       initialProps: { reading: false },
     });
     expect(result.current.index).toBe(0);
@@ -54,6 +54,12 @@ test("la mise en avant repart après une navigation manuelle puis reprend son ry
     expect(result.current.index).toBe(1);
     advance(8_000);
     expect(result.current.index).toBe(2);
+
+    act(() => result.current.showSlide(2));
+    rerender({ reading: false, slides: [{ _id: "series" }] });
+    expect(result.current.selectedManually).toBe(false);
+    rerender({ reading: false });
+    expect(result.current.index).toBe(0);
   } finally {
     cleanup();
     jest.useRealTimers();
