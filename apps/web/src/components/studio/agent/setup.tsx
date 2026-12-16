@@ -11,6 +11,8 @@ import { SubscriptionLink } from "./subscription-access";
 import { TrameOffer } from "./trame-offer";
 import type { OpenConnections } from "./types";
 
+const compactProviderAction = cn(providerPanelAction, "h-full min-h-11 gap-1 px-2.5");
+
 function SignIn() {
   const returnTo = useLocation({ select: (location) => location.href });
   return (
@@ -46,10 +48,12 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
   const showRouter = !reconnect || provider === "openrouter" || provider === "trame";
   const providers = showRouter ? directProviders : [provider];
   const routerButton = showRouter && (
-    <OpenRouterConnect
-      className="h-10 w-full flex-row-reverse justify-between rounded-sm border-input px-3 text-[13px]"
-      variant="outline"
-    />
+    <div className="agent-provider-frame" data-provider="openrouter">
+      <OpenRouterConnect
+        className={cn(compactProviderAction, "comic-type print-title flex-row-reverse text-base")}
+        variant="ghost"
+      />
+    </div>
   );
   return (
     <div className={cn("min-h-0 overflow-y-auto px-4", reconnect ? "border-b bg-card py-3" : "flex-1 py-5")}>
@@ -92,7 +96,7 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
                     <Button
                       type="button"
                       variant="ghost"
-                      className={cn(providerPanelAction, showRouter && "h-full min-h-11 gap-1 px-2.5")}
+                      className={showRouter ? compactProviderAction : providerPanelAction}
                       onClick={() => openConnections(name)}
                     >
                       <ProviderPanelContent provider={name} detail={showRouter ? undefined : "Configurer la clé API"} />

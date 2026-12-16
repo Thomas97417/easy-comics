@@ -13,7 +13,7 @@
 }
 
 .agent-provider-frame[data-provider="openrouter"] {
-  --panel-pigment: var(--muted);
+  --panel-pigment: #22c55d;
 }
 
 .dark .agent-provider-frame {
