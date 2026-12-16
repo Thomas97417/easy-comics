@@ -1,5 +1,4 @@
 import { useId, useRef, useState, type ReactNode } from "react";
-import { FileText, X } from "lucide-react";
 import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
 import { maxDictationSeconds } from "@my-better-t-app/backend/agent/dictation";
 import {
@@ -10,8 +9,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/components/ui/toast";
 import type { ComicPage } from "@/lib/comic/model";
 import type { Memory, Story } from "@/lib/comic/agent/narrative";
-import { IconButton } from "../studio-controls";
 import { ChatCosts, SendButton } from "./composer-actions";
+import { ComposerContext } from "./composer-context";
 import { DictationBar, DictationButton } from "./dictation/controls";
 import { useDictation, type Dictation } from "./dictation/use-dictation";
 import { AttachmentList, AttachmentMenu } from "./attachments";
@@ -35,6 +34,7 @@ type Props = Pick<AgentProps, "editor"> & {
   onMemoryChange: (enabled: boolean) => void;
   empty: boolean;
   referencesOpen: boolean;
+  selectedImageCount: number;
   active?: boolean;
   chatProvider: AgentProvider;
   role: AgentRole;
@@ -59,6 +59,7 @@ export function Composer({
   onMemoryChange,
   empty,
   referencesOpen,
+  selectedImageCount,
   active,
   chatProvider,
   role,
@@ -79,9 +80,9 @@ export function Composer({
   const field = draft?.field ?? defaultField;
   const revising = !!draft?.revisionOf;
   const contextId = useId();
-  const { selectedEntries, selectedLayers, page } = editor;
-  const selection = selectedEntries.map((entry) => entry.name).join(", ");
-  const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").length;
+  const referenceId = contextId + "-reference";
+  const { selectedEntries, page } = editor;
+  const hasSelection = selectedEntries.length > 0;
   const canShare = previous && !revising && (!previous.image || attachments.length < maxAgentAttachments);
   const reusing = reuseAttachments && attachments.length === 0;
   const excess = requestLength(text, draft?.notes) - maxRequestLength;
@@ -124,7 +125,7 @@ export function Composer({
       {connected && empty && !referencesOpen && (
         <PromptStarters
           role={role}
-          hasSelection={!!selection}
+          hasSelection={hasSelection}
           busy={busy}
           choose={(prompt) => {
             choose(prompt);
@@ -150,54 +151,44 @@ export function Composer({
           }
         }}
       >
-        <div id={contextId} className="mb-2 flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-          <FileText aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="min-w-0 truncate font-medium text-foreground" title={page.name}>
-            {page.name}
-          </span>
-          {selection && (
-            <>
-              <span aria-hidden="true" className="text-muted-foreground">
-                /
+        <ComposerContext
+          editor={editor}
+          id={contextId}
+          referenceId={referenceId}
+          selectedImageCount={selectedImageCount}
+          rolePicker={connected && <RolePicker role={role} disabled={!!active || !!busy} choose={chooseRole} />}
+          removeReference={() => {
+            editor.selectLayer(null);
+            field.current?.focus({ preventScroll: true });
+          }}
+        >
+          {previous && !revising && (
+            <label className="flex items-center">
+              <span className="min-w-0 flex-1 border-r px-2.5 py-1.5">
+                <span className="block truncate font-medium" title={previous.series}>Joindre à l’agent · {previous.series}</span>
+                <span className="block text-[11px] text-muted-foreground">
+                  {[previous.notes && "Fiche privée", previous.episodes.length > 0 && "Résumés (" + previous.episodes.length + ")",
+                    previous.image && "Dernière image"].filter(Boolean).join(" · ")}
+                </span>
               </span>
-              <span className="min-w-0 truncate" title={selection}>
-                {selectedEntries.length > 1 ? selectedEntries.length + " calques" : selection}
+              <span className="grid w-14 shrink-0 place-items-center">
+                <Checkbox checked={!!canShare && shareSeries}
+                  disabled={!canShare || busy} onCheckedChange={setShareSeries} />
               </span>
-              <IconButton
-                label="Désélectionner"
-                className="size-6 shrink-0"
-                onClick={() => editor.selectLayer(null)}
-              >
-                <X aria-hidden="true" />
-              </IconButton>
-            </>
+            </label>
           )}
-          {connected && <RolePicker role={role} disabled={!!active || !!busy} choose={chooseRole} />}
-        </div>
-        {previous && !revising && (
-          <label className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <Checkbox checked={!!canShare && shareSeries}
-              disabled={!canShare || busy} onCheckedChange={setShareSeries} />
-            <span>
-              Joindre à l’agent · {previous.series}
-              <span className="block">
-                {[previous.notes && "Fiche privée", previous.episodes.length > 0 && "Résumés (" + previous.episodes.length + ")",
-                  previous.image && "Dernière image"].filter(Boolean).join(" · ")}
-              </span>
-            </span>
-          </label>
-        )}
-        {memory && (
-          <NarrativeMemory
-            key={page.id}
-            draftKey={editor.draftKey}
-            story={story}
-            memory={memory}
-            enabled={includeMemory}
-            onEnabledChange={onMemoryChange}
-            busy={busy}
-          />
-        )}
+          {memory && (
+            <NarrativeMemory
+              key={page.id}
+              draftKey={editor.draftKey}
+              story={story}
+              memory={memory}
+              enabled={includeMemory}
+              onEnabledChange={onMemoryChange}
+              busy={busy}
+            />
+          )}
+        </ComposerContext>
         <div className="flex min-h-20 flex-col overflow-y-auto rounded-xl border border-input bg-background transition-colors focus-within:border-foreground/50 [scrollbar-width:thin]">
           <div className="shrink-0">
             {!!draft?.notes.length && <MessageAnnotations notes={draft.notes} draft={draft} />}
@@ -233,7 +224,7 @@ export function Composer({
           </div>
           <MessageField
             ref={field}
-            contextId={contextId}
+            contextId={hasSelection ? `${contextId} ${referenceId}` : contextId}
             revising={revising}
             canSend={canSend}
             text={text}
@@ -254,7 +245,7 @@ export function Composer({
                       addPage={addPage}
                     />
                     {!empty && !revising && (
-                      <PromptMenu role={role} hasSelection={!!selection} busy={busy} choose={choose} field={field} />
+                      <PromptMenu role={role} hasSelection={hasSelection} busy={busy} choose={choose} field={field} />
                     )}
                     {options}
                   </>
@@ -287,7 +278,7 @@ export function Composer({
             provider={chatProvider}
             dictationProvider={dictation.provider}
             includesMemory={!!memory && includeMemory && story.length > 0}
-            selectedImages={selectedImages}
+            selectedImages={selectedImageCount}
           />
         )}
       </form>

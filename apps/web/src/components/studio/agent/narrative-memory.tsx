@@ -47,10 +47,10 @@ export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledCha
         }
       }}
     >
-      <div className="mb-2 flex shrink-0 items-center rounded-lg border bg-muted/40">
+      <div className="flex items-center">
         <DialogTrigger
           type="button"
-          className="group flex min-w-0 flex-1 items-center gap-2 rounded-l-lg border-r px-2.5 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted"
+          className="group flex min-w-0 flex-1 items-center gap-1.5 border-r px-2.5 py-2 text-muted-foreground transition-colors hover:bg-muted focus-visible:-outline-offset-2"
         >
           <BookOpenText aria-hidden="true" className={cn("size-4 shrink-0", enabled && "text-primary")} />
           <span className={cn("truncate font-medium", enabled && "text-foreground")}>Mémoire narrative</span>

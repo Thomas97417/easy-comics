@@ -204,6 +204,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
         onMemoryChange={(includeMemory) => change({ includeMemory })}
         empty={thread.turns.length === 0}
         referencesOpen={showReferences}
+        selectedImageCount={selectedImages.length}
         busy={busy}
         active={!!thread.active}
         chatProvider={chatProvider}
