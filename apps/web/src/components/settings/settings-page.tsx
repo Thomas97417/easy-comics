@@ -25,7 +25,7 @@ const sections = {
   },
   subscription: {
     label: "Abonnement",
-    description: "Utilisez l’IA dans l’atelier sans clé API et suivez votre consommation de la semaine.",
+    description: "Écrivez et illustrez vos histoires dans l’atelier avec l’IA, sans clé API.",
     Icon: CreditCard,
   },
   appearance: {

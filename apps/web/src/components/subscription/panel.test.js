@@ -71,14 +71,54 @@ test("le retour du paiement attend Polar avant d’afficher les droits et les de
     expect(ui.getByRole("button", { name: "Choisir Trame Pro" })).toBeTruthy();
     ui.rerender(panel(true));
     expect(ui.getByRole("status").textContent).toContain("confirmation de Polar");
+    expect(ui.queryByRole("region", { name: "Offres mensuelles" })).toBeNull();
     expect(ui.queryByRole("progressbar")).toBeNull();
     update(subscription);
+    expect(ui.getByRole("heading", { name: "Trame Pro" })).toBeTruthy();
     expect(ui.getByRole("progressbar", { name: /Assistant/ }).value).toBe(0);
     expect(ui.getByRole("progressbar", { name: /Images/ }).value).toBe(20);
     expect(ui.getByRole("button", { name: "Gérer mon abonnement" })).toBeTruthy();
     expect(ui.getByText(/Limites réinitialisées/).dateTime).toBe(new Date(subscription.resetsAt).toISOString());
     update({ ...subscription, canceling: true, expiresAt: subscription.resetsAt - 1000 });
     expect(ui.getByText(/Fin de l’abonnement/)).toBeTruthy();
+    update({ ...subscription, tier: "studio" });
+    expect(ui.getByRole("heading", { name: "Trame Studio" })).toBeTruthy();
+    expect(ui.queryByRole("button", { name: /Choisir Trame/ })).toBeNull();
+  });
+});
+
+test("Pro et Studio précèdent l’accès gratuit et le choix de Studio ouvre uniquement son paiement", () => {
+  withSettings((wrap) => {
+    const plans = [
+      { tier: "pro", amount: 1299, currency: "eur" },
+      { tier: "studio", amount: 4299, currency: "eur" },
+    ];
+    const data = {
+      "billing/polar:offers": { plans, portal: true },
+      "agent/keys:connection": { billing: { enabled: true, subscription: null } },
+    };
+    const calls = [];
+    const client = {
+      watchQuery: (query) => ({ localQueryResult: () => data[getFunctionName(query)], onUpdate: () => () => {} }),
+      action: (fn, args) => {
+        calls.push([getFunctionName(fn), args]);
+        return new Promise(() => {});
+      },
+    };
+    const ui = render(wrap(createElement(ConvexProvider, { client },
+      createElement(SubscriptionPanel, { ownerId: "alice" }))));
+    expect(ui.getAllByRole("heading").map((h) => h.getAttribute("aria-label") ?? h.textContent))
+      .toEqual(["Trame Pro", "Trame Studio", "Trame Gratuit"]);
+    expect(ui.getByText(/12,99\s*€/)).toBeTruthy();
+    expect(ui.getByText(/42,99\s*€/)).toBeTruthy();
+    expect(ui.getByText("×4")).toBeTruthy();
+    expect(ui.getByRole("link", { name: /Gérer mes fournisseurs/ }).getAttribute("href")).toBe("/settings?section=security");
+    const studio = ui.getByRole("button", { name: "Choisir Trame Studio" });
+    fireEvent.click(studio);
+    expect(calls).toEqual([["billing/polar:redirect", { destination: "studio" }]]);
+    expect(studio.getAttribute("aria-busy")).toBe("true");
+    expect(ui.getByRole("button", { name: "Choisir Trame Pro" }).disabled).toBe(true);
+    expect(ui.getByRole("button", { name: "Ouvrir le portail Polar" }).disabled).toBe(true);
   });
 });
 
