@@ -53,7 +53,7 @@ function MakeProjectPrivate({ project, list }: Props) {
     try {
       await setPublished({ projectId: project._id, published: false });
       setOpen(false);
-      toast.success(project.webtoon ? "Épisode passé en privé." : "Chapitre passé en privé.");
+      toast.success("Chapitre passé en privé.");
     } catch (error) {
       toast.error(comicActionMessage(error, "Impossible de rendre cette publication privée. Réessayez."));
     } finally {
@@ -73,7 +73,7 @@ function MakeProjectPrivate({ project, list }: Props) {
       >
         <VisibilityLabel list={list} published action="Rendre privé" />
       </AlertDialogTrigger>
-      <ComicDialogContent title={project.webtoon ? "Rendre cet épisode privé ?" : "Rendre ce chapitre privé ?"} className={chapterDialogWidth} busy={pending} initialFocus={cancelRef}>
+      <ComicDialogContent title="Rendre ce chapitre privé ?" className={chapterDialogWidth} busy={pending} initialFocus={cancelRef}>
         <ChapterDialogLayout project={project} busy={pending}>
           <div className="flex flex-1 items-center">
             <DialogDescription className="flex gap-2 text-sm leading-6">

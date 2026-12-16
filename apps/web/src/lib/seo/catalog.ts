@@ -1,6 +1,6 @@
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
-import { comicEpisodes, comicChapters, comicPages } from "../comic/format";
+import { comicChapters, comicPages } from "../comic/format";
 import type { PageMetadata } from "./head";
 
 type Story = NonNullable<FunctionReturnType<typeof api.comicPublications.get>>;
@@ -18,9 +18,9 @@ function person(origin: string, creator: Story["creator"]) {
 
 export function chapterMetadata(origin: string, story: Story) {
   const { _id, title, series, creator, genre, publishedAt, description, cover, pageCount } = story;
-  const chapter = series ? `${story.webtoon ? "Épisode" : "Chapitre"} ${series.chapter ?? 1}` : "BD en ligne";
+  const chapter = series ? `Chapitre ${series.chapter ?? 1}` : "BD en ligne";
   const work = series && series.title !== title ? `${title} · ${series.title}` : title;
-  const collection = series ? `, ${story.webtoon ? "épisode" : "chapitre"} ${series.chapter ?? 1} de la série « ${series.title} »` : "";
+  const collection = series ? `, chapitre ${series.chapter ?? 1} de la série « ${series.title} »` : "";
   return {
     path: chapterPath(_id),
     title: `${work} – ${chapter} — Trame`,
@@ -45,7 +45,7 @@ export function seriesMetadata(origin: string, series: Series) {
   return {
     path: seriesPath(_id),
     title: `${title} – Série ${series.webtoon ? "webtoon" : "BD"}${by} — Trame`,
-    description: description.trim() || `Découvrez « ${title} », une série ${series.webtoon ? "webtoon" : "BD"}${by}. Retrouvez ${(series.webtoon ? comicEpisodes : comicChapters)(chapterCount)} en lecture libre sur Trame.`,
+    description: description.trim() || `Découvrez « ${title} », une série ${series.webtoon ? "webtoon" : "BD"}${by}. Retrouvez ${comicChapters(chapterCount)} en lecture libre sur Trame.`,
     image: cover,
     imageAlt: `Couverture de la série « ${title} »`,
     schema: {
@@ -56,15 +56,11 @@ export function seriesMetadata(origin: string, series: Series) {
 }
 
 export function creatorMetadata(origin: string, creator: Creator) {
-  const { _id, name, bio, chapterCount, episodeCount = 0 } = creator;
-  const count = [
-    chapterCount > episodeCount && comicChapters(chapterCount - episodeCount),
-    episodeCount > 0 && comicEpisodes(episodeCount),
-  ].filter(Boolean).join(" et ");
+  const { _id, name, bio, chapterCount } = creator;
   return {
     path: creatorPath(_id),
     title: `${name} – BD et séries — Trame`,
-    description: bio?.trim() || `Découvrez les BD publiées par ${name} sur Trame et retrouvez ${count || comicChapters(0)} en lecture libre.`,
+    description: bio?.trim() || `Découvrez les BD publiées par ${name} sur Trame et retrouvez ${comicChapters(chapterCount)} en lecture libre.`,
     type: "profile",
     schema: { "@type": "ProfilePage", mainEntity: person(origin, creator) },
   } satisfies PageMetadata;

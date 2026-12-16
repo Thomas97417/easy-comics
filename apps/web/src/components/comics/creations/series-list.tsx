@@ -8,7 +8,7 @@ import { toast } from "@/components/ui/toast";
 import { useRouteList } from "@/hooks/use-route-list";
 import type { OwnedSeries } from "@/lib/comic/cloud";
 import { ownSeries } from "@/lib/comic/route-lists";
-import { comicEpisodes, comicChapters, comicStatsTitle } from "@/lib/comic/format";
+import { comicChapters, comicStatsTitle } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ComicEmpty, ComicLoading, ComicLoadMore } from "../comic-layout";
 import { publishButton, SectionHeading } from "./creation-ui";
@@ -57,7 +57,7 @@ export function MySeries({ count }: { count?: number }) {
                     ) : <span className="line-clamp-2">{series.title}</span>}
                   </h3>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {series.webtoon && "Webtoon · "}<CompactCount count={series.chapterCount} format={series.webtoon ? comicEpisodes : comicChapters} />
+                    {series.webtoon && "Webtoon · "}<CompactCount count={series.chapterCount} format={comicChapters} />
                   </p>
                   <Button
                     type="button" variant="link" aria-label={`Modifier la série ${series.title}`}
@@ -71,7 +71,7 @@ export function MySeries({ count }: { count?: number }) {
                       brouillon: crypto.randomUUID(), serie: series._id, webtoon: series.webtoon,
                     } })}>
                     <Plus className="size-4" />
-                    {series.webtoon ? "Créer l’épisode" : "Créer le chapitre"} {series.chapterCount + 1}
+                    Créer le chapitre {series.chapterCount + 1}
                   </Button>
                 </div>
               </li>

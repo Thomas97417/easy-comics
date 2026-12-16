@@ -48,7 +48,7 @@ export function useReaderStorage(publication: Publication, account: ReadingAccou
     if (saved?.publicationId !== _id) return;
     const through = local?.completedThrough ?? account?.completedThrough;
     if (publication.webtoon) {
-      // Un épisode terminé se relit depuis le début. Ne pas restaurer non plus
+      // Un chapitre terminé se relit depuis le début. Ne pas restaurer non plus
       // le décalage d’un en-tête mobile sur un écran de taille différente.
       if (series?.chapter && through && through >= series.chapter && saved.index === publication.pageCount - 1) return;
       if (saved.index === 0 && saved.y <= 0 && saved.zoom === 100) return;

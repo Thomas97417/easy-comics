@@ -27,7 +27,6 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
   const suggested = useQuery(api.comicSeries.getMine, target ? { seriesId: target } : "skip");
   const [choice, setChoice] = useState<OwnedSeries | null>();
   const series = choice === undefined && suggested && suggested.webtoon === webtoon ? suggested : choice ?? undefined;
-  const unit = webtoon ? "Épisode" : "Chapitre";
   const [enteredSeriesTitle, setSeriesTitle] = useState<string>();
   const [season, setSeason] = useState("");
   const [date, setDate] = useState<string>();
@@ -48,7 +47,7 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
     setError(undefined);
     try {
       await setPublished({ projectId: project._id, published: true });
-      toast.success(unit + " remis en ligne.");
+      toast.success("Chapitre remis en ligne.");
       onClose();
     } catch (failure) {
       setError(comicActionMessage(failure, "Impossible de remettre cette publication en ligne. Réessayez."));
@@ -73,12 +72,12 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
         ...options, publishAt, season: season ? Number(season) : undefined,
       }, setPreparing);
       if ("scheduledAt" in result) {
-        toast.success("Épisode programmé.");
+        toast.success("Chapitre programmé.");
         onClose();
         return;
       }
       const { publicationId } = result;
-      toast.success(unit + " publié.");
+      toast.success("Chapitre publié.");
       await navigate({ to: "/publications/$publicationId", params: { publicationId } });
     } catch (failure) {
       setError(failure instanceof ComicRequestError ? failure.message : "La publication a échoué. Vérifiez que toutes les images du projet s’affichent, puis réessayez.");
@@ -92,8 +91,8 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
       <ComicDialogContent
-        title={isPrivate ? (webtoon ? "Remettre l’épisode en ligne ?" : "Remettre le chapitre en ligne ?")
-          : publicationId ? `${unit} en ligne` : webtoon ? "Publier un épisode" : "Publier un chapitre"}
+        title={isPrivate ? "Remettre le chapitre en ligne ?"
+          : publicationId ? "Chapitre en ligne" : "Publier un chapitre"}
         className={project && !publicationId ? chapterDialogWidth : undefined} busy={busy}
       >
         {project === undefined ? <ComicLoading label="Chargement du projet…" /> : !project ? (
@@ -113,7 +112,7 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
         ) : publicationId ? (
           <div className="space-y-5 p-6">
             <DialogDescription className="text-sm wrap-anywhere">{project.title} · <CompactCount count={project.pageCount} format={project.webtoon ? comicSequences : comicPages} /></DialogDescription>
-            <Link to="/publications/$publicationId" params={{ publicationId }} className={readButton}>Lire {webtoon ? "l’épisode" : "le chapitre"}</Link>
+            <Link to="/publications/$publicationId" params={{ publicationId }} className={readButton}>Lire le chapitre</Link>
           </div>
         ) : (
           <form onSubmit={submit}>
@@ -126,7 +125,7 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
               {!series && <SeriesTagPicker value={tags} onChange={setTags} disabled={busy} />}
               <DialogDescription className="flex gap-2 text-[13px] leading-5">
                 <Globe2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                La version enregistrée de {webtoon ? "votre épisode" : "vos planches"} sera visible dans le catalogue public.
+                La version enregistrée de {webtoon ? "votre chapitre" : "vos planches"} sera visible dans le catalogue public.
               </DialogDescription>
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               {preparing !== undefined && (
@@ -137,7 +136,7 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
               )}
               <ChapterDialogActions busy={busy}>
                 <Button type="submit" className={chapterDialogSubmit} disabled={!canPublish}>
-                  <Send className="size-4" aria-hidden="true" /> {date === undefined ? "Publier" : "Programmer"} {webtoon ? "l’épisode" : "le chapitre"}
+                  <Send className="size-4" aria-hidden="true" /> {date === undefined ? "Publier" : "Programmer"} le chapitre
                 </Button>
               </ChapterDialogActions>
             </ChapterDialogLayout>

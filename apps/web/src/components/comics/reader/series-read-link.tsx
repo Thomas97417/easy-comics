@@ -48,9 +48,9 @@ export function SeriesReadLink({ series, chapters, hasMore, className }: Props) 
   const replay = !!(resume && through && !upcoming);
   const showPosition = started && (!replay || pages > 1);
   const action = !started ? "Lire" : upcoming ? "Lire la suite" : replay ? "Relire" : "Reprendre";
-  const firstRead = series.webtoon ? (series.chapterCount === 1 ? "Lire l’épisode" : "Lire le premier épisode") : series.chapterCount === 1 ? "Lire le chapitre" : "Lire le premier chapitre";
-  const position = series.webtoon ? `Épisode ${number}` : `Chapitre ${number}${pages > 1 ? ` · Page ${page} sur ${pages}` : ""}`;
-  const label = replay ? `Relire ${series.webtoon ? "l’épisode" : "le chapitre"} ${number}` : firstRead;
+  const firstRead = series.chapterCount === 1 ? "Lire le chapitre" : "Lire le premier chapitre";
+  const position = `Chapitre ${number}${!series.webtoon && pages > 1 ? ` · Page ${page} sur ${pages}` : ""}`;
+  const label = replay ? `Relire le chapitre ${number}` : firstRead;
   const progressLabel = `${upcoming || replay ? action : "Reprendre la lecture"} ${position}`;
   return (
     <Link
@@ -69,7 +69,7 @@ export function SeriesReadLink({ series, chapters, hasMore, className }: Props) 
       </span>
       {showPosition && (
         <span className="skew-x-[9deg] text-xs font-bold tabular-nums">
-          {series.webtoon ? "Ép." : "Ch."} {number}{!series.webtoon && pages > 1 && ` · p. ${page}/${pages}`}
+          Ch. {number}{!series.webtoon && pages > 1 && ` · p. ${page}/${pages}`}
         </span>
       )}
       <ArrowRight aria-hidden="true" strokeWidth={2.5} className="ml-1 size-[19px] motion-safe:transition-transform motion-safe:group-hover/button:translate-x-0.5 @max-[35rem]:hidden" />

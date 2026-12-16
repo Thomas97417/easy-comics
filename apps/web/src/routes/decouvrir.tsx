@@ -82,8 +82,8 @@ function DiscoverPage() {
               className="-mb-px flex min-h-11 items-center gap-1.5 border-b-2 border-transparent px-0.5 text-[13px] font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-brand aria-[current=page]:text-primary motion-safe:transition-colors sm:gap-2 sm:text-sm"
             >
               <Icon className="hidden size-4 shrink-0 min-[360px]:block" aria-hidden="true" />
-              <span className={!tabView ? "max-[450px]:hidden" : undefined}>{!tabView && format === "webtoon" ? "Derniers épisodes" : label}</span>
-              {!tabView && <span className="min-[450px]:hidden">{format === "webtoon" ? "Épisodes" : "Chapitres"}</span>}
+              <span className={!tabView ? "max-[450px]:hidden" : undefined}>{label}</span>
+              {!tabView && <span className="min-[450px]:hidden">Chapitres</span>}
             </Link>
           ))}
         </nav>

@@ -3,7 +3,7 @@ import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowUpRight, BookOpen, Layers3 } from "lucide-react";
 import { CompactCount } from "@/components/compact-count";
-import { comicEpisodes, comicChapters, comicPages, comicStatsTitle } from "@/lib/comic/format";
+import { comicChapters, comicPages, comicStatsTitle } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ChapterNumberLink, ChapterSeriesLink } from "./chapter-links";
 import { ComicListRow } from "./comic-list-row";
@@ -30,14 +30,14 @@ function CardContent({ item, layout = "grid", variant, linkToSeries }: CardOptio
   const recentChapter = linkToSeries && !isSeries ? item : null;
   const title = recentChapter?.series?.title ?? item.title;
   const length = isSeries
-    ? <CompactCount count={item.chapterCount} format={item.webtoon ? comicEpisodes : comicChapters} />
+    ? <CompactCount count={item.chapterCount} format={comicChapters} />
     : item.webtoon ? "Webtoon" : <CompactCount count={item.pageCount} format={comicPages} />;
   const list = layout === "list";
   const discover = variant === "discover";
   const showGenre = discover || variant === "creator";
   const series = isSeries ? null : item.series;
   const season = !isSeries && item.season ? `S${item.season} · ` : "";
-  const chapter = series?.chapter === undefined ? null : `${season}${item.webtoon ? "Ép." : "Ch."} ${series.chapter}`;
+  const chapter = series?.chapter === undefined ? null : `${season}Ch. ${series.chapter}`;
   const context = series ? (chapter ? `${series.title} · ${chapter}` : series.title) : showGenre ? item.genre : null;
   const CoverIcon = discover && isSeries ? Layers3 : BookOpen;
 

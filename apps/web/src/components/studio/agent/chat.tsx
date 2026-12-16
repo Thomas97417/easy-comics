@@ -103,9 +103,9 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
       );
       if (recap && recap.image) {
         const response = await fetch(recap.image);
-        if (!response.ok) throw new Error("Impossible de charger la fin de l’épisode précédent.");
+        if (!response.ok) throw new Error("Impossible de charger la fin du chapitre précédent.");
         const file = await uploadReference(draftKey, await response.blob());
-        uploaded.push({ file, pageName: "Fin de l’épisode précédent" });
+        uploaded.push({ file, pageName: "Fin du chapitre précédent" });
       }
       const referencePages = uploaded.flatMap(({ file, pageName }) => pageName ? [{ file, name: pageName }] : []);
       const narrative = includeMemory && thread.memory

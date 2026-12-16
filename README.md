@@ -195,25 +195,25 @@ En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `r
 
 Choisir **Créer un webtoon** sur l’accueil ou **Nouveau projet → Webtoon** dans l’atelier. Pour partir d’une BD, **Adapter en webtoon** crée un brouillon local distinct. Choisir le sens de lecture ou conserver les planches entières. Le découpage utilise les espaces entre les calques et préserve les groupes. Les cases déjà fusionnées dans une seule image restent ensemble.
 
-- **Importer un épisode** ajoute les fichiers par ordre naturel de leurs noms. Les images longues sont découpées en séquences qui partagent le même original. La largeur est fixée à 1 080 px. Un projet contient jusqu’à 100 séquences de 4 000 px de haut au maximum, avec jusqu’à 1 600 px d’espace après chacune.
+- **Importer un chapitre** ajoute les fichiers par ordre naturel de leurs noms. Les images longues sont découpées en séquences qui partagent le même original. La largeur est fixée à 1 080 px. Un projet contient jusqu’à 100 séquences de 4 000 px de haut au maximum, avec jusqu’à 1 600 px d’espace après chacune.
 - Régler les espaces dans les propriétés ou avec la poignée au bas de la séquence. Le repère d’écran et **Aperçu** permettent de contrôler le rythme. La couverture 5:7 commence sur la séquence choisie et peut inclure le début des suivantes.
 - **Exporter** propose une archive ZIP de JPEG numérotés de 1 280 ou 2 160 px de haut au maximum. La publication sur Trame utilise la seconde limite et affiche les images bord à bord. Le projet et l’envoi de publication sont chacun limités à 80 Mio, avec 5 Mio par image publiée.
-- Dans **Mes créations → Mes séries**, créer la série au format Webtoon puis ouvrir le prochain épisode. Le statut et le rythme de parution sont publics. La fiche de travail reste privée. Une option par message permet de joindre à l’agent la fiche, les résumés des cinq derniers épisodes publics précédents et la dernière image disponible.
+- Dans **Mes créations → Mes séries**, créer la série au format Webtoon puis ouvrir le prochain chapitre. Le statut et le rythme de parution sont publics. La fiche de travail reste privée. Une option par message permet de joindre à l’agent la fiche, les résumés des cinq derniers chapitres publics précédents et la dernière image disponible.
 - Pour une série existante, choisir une heure locale de sortie au moment de publier. Convex conserve le rendu validé. La numérotation suit l’ordre des publications, même en cas de changement de saison. Pour modifier le rendu ou la date, annuler depuis **Sorties prévues**, puis reprogrammer.
-- La vue liste des projets indique les lectures connectées commencées, à mi-parcours et terminées. Une lecture commence quand le marque-page de la série passe à un autre épisode. Revenir au même épisode après en avoir lu un autre peut compter une nouvelle lecture. Les visiteurs déconnectés conservent leur position localement. Les suggestions utilisent le genre du dernier webtoon public trouvé parmi les douze marque-pages récents du compte.
+- La vue liste des projets indique les lectures connectées commencées, à mi-parcours et terminées. Une lecture commence quand le marque-page de la série passe à un autre chapitre. Revenir au même chapitre après en avoir lu un autre peut compter une nouvelle lecture. Les visiteurs déconnectés conservent leur position localement. Les suggestions utilisent le genre du dernier webtoon public trouvé parmi les douze marque-pages récents du compte.
 
 Déployer les fonctions et les index Convex avant le frontend. Les projets et les séries existants sans indicateur `webtoon` restent au format planches. Si le catalogue de séries n’a jamais été initialisé, suivre la procédure de préparation des tris et filtres ci-dessous.
 
 ### Importer les trois séries de démonstration en développement
 
-Depuis `packages/backend`, lancer `bun collection/render-webtoons.ts` et ouvrir le lien local affiché. Le navigateur produit les couvertures et les épisodes avec les polices et le rendu de l’atelier. Le terminal indique ensuite le dossier temporaire à utiliser.
+Depuis `packages/backend`, lancer `bun collection/render-webtoons.ts` et ouvrir le lien local affiché. Le navigateur produit les couvertures et les chapitres avec les polices et le rendu de l’atelier. Le terminal indique ensuite le dossier temporaire à utiliser.
 
 ```sh
 bun collection/import.ts --check --webtoons "<dossier>"
 bun collection/import.ts "<ID Better Auth>" "<nom du compte>" --webtoons "<dossier>"
 ```
 
-La première commande contrôle les fichiers sans les envoyer. La seconde vérifie le compte et ajoute une série, une publication publique et un projet modifiable par histoire. Elle ne modifie aucune série existante et refuse une attribution partielle ou à un autre compte. Les anciennes adresses `/webtoons/$slug` redirigent vers le lecteur commun `/publications/$publicationId`.
+La première commande contrôle les fichiers sans les envoyer. La seconde vérifie le compte et crée trois séries avec une publication publique et un projet modifiable par chapitre. Sur un compte qui possède déjà les trois séries, elle ajoute uniquement les suites manquantes, dans l’ordre des chapitres. Elle refuse les numéros déjà pris et les séries attribuées à un autre compte. Les anciennes adresses `/webtoons/$slug` redirigent vers le lecteur commun `/publications/$publicationId`.
 
 ## Rattacher les anciennes BD aux séries
 

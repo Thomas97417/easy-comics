@@ -234,7 +234,7 @@ test("la suppression du compte Better Auth déclenche le nettoyage des lectures"
   }
 });
 
-test("les paliers d’un épisode tiennent compte de la hauteur et ne doublent pas à la reprise", async () => {
+test("les paliers d’un chapitre tiennent compte de la hauteur et ne doublent pas à la reprise", async () => {
   const { t, save, first, viewer } = await setup();
   const pageInfo = [500, 1500].map((height) => ({ width: 1080, height, alt: "Illustration" }));
   await t.run((ctx) => ctx.db.patch(first, { webtoon: true, pageInfo }));

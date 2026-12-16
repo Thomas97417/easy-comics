@@ -11,7 +11,7 @@ import { filenames, pageSize, publications } from "./manifest";
 const [, , ownerId, expectedName] = process.argv;
 const flag = process.argv.indexOf("--webtoons");
 const dir = flag === -1 ? undefined : process.argv[flag + 1];
-if (flag !== -1 && !dir) throw new Error("Indiquez le répertoire des épisodes exportés.");
+if (flag !== -1 && !dir) throw new Error("Indiquez le répertoire des chapitres exportés.");
 const dryRun = ownerId === "--check";
 if (!dryRun && (!ownerId || !expectedName || !process.env.CONVEX_DEPLOYMENT?.startsWith("dev:"))) {
   throw new Error("Indiquez un ID et un nom de compte sur le déploiement de développement.");

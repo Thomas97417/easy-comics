@@ -29,7 +29,7 @@ export function SequenceControls({ editor }: { editor: ComicEditor }) {
           disabled={disabled} onCommit={(gapAfter) => updatePage({ gapAfter })} />
       </section>
       <section className="space-y-3 border-b px-4 py-4">
-        <h3 className="text-[13px] font-semibold">Couverture de l’épisode</h3>
+        <h3 className="text-[13px] font-semibold">Couverture du chapitre</h3>
         <div className="flex items-center gap-3">
           <ComicSurface page={crop} previewWidth={150} className="w-14 rounded border" />
           <span className="truncate text-xs text-muted-foreground">{cover.name}</span>

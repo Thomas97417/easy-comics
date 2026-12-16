@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { webtoonSamples } from "@my-better-t-app/backend/collection/webtoons";
+import { sampleBySlug, webtoonSamples } from "@my-better-t-app/backend/collection/webtoons";
 import { useState } from "react";
 import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
 import { FormatPicker } from "../comics/format-picker";
@@ -92,12 +92,14 @@ function ReplaceComic({ editor, dialog, onClose, openSeparateDraft }: Props) {
       {!blank && webtoon && (
         <div className="grid gap-2">
           <p className="text-sm font-medium">Ouvrir une copie dans un nouveau brouillon</p>
-          {webtoonSamples.map(({ slug, title, tags }) => (
-            <Button key={slug} type="button" variant="outline" className="justify-between" onClick={() => {
+          {webtoonSamples.map((story) => (
+            <Button key={story.slug} type="button" variant="outline" className="justify-between" onClick={() => {
               onClose();
-              void navigate({ to: "/atelier", search: { brouillon: crypto.randomUUID(), webtoon: true, exemple: slug } });
+              void navigate({ to: "/atelier", search: { brouillon: crypto.randomUUID(), webtoon: true, exemple: story.slug } });
             }}>
-              {title}<span className="text-xs text-muted-foreground">{tags[0]}</span>
+              {story.title}<span className="truncate text-xs text-muted-foreground">
+                {"chapter" in story ? `${sampleBySlug(story.seriesSlug)?.title} · Ch. ${story.chapter}` : story.tags[0]}
+              </span>
             </Button>
           ))}
         </div>

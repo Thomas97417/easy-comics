@@ -30,7 +30,7 @@ export function useReaderInput({ reader, episode, fullscreen, toggleFullscreen, 
     }
     if (!fullscreen && element.getBoundingClientRect().bottom < window.innerHeight / 2) return;
 
-    // Le défilement d’un épisode s’effectue dans le lecteur, même avant le
+    // Le défilement d’un chapitre s’effectue dans le lecteur, même avant le
     // premier clic. Laisser la page défiler vers les commentaires à la fin.
     const view = episode?.current;
     if (view && event.key === "End") {

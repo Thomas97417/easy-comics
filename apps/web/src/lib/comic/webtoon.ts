@@ -62,7 +62,7 @@ export function spaceBefore(page: ComicPage, y: number, distance: number) {
 export function splitArtwork(file: File, width: number, height: number, remaining: number) {
   const total = Math.max(1, Math.round(height * webtoonWidth / width));
   const count = Math.ceil(total / maxSequenceHeight);
-  if (!Number.isFinite(count) || count > remaining) throw new Error("Un épisode peut contenir jusqu’à 100 séquences.");
+  if (!Number.isFinite(count) || count > remaining) throw new Error("Un chapitre peut contenir jusqu’à 100 séquences.");
   const name = file.name.replace(/\.[^.]+$/, "") || "Image";
   return Array.from({ length: count }, (_, index) => {
     const top = Math.round(index * total / count);

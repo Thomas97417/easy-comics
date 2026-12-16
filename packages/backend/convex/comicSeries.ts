@@ -77,7 +77,7 @@ async function ownedSeries(ctx: QueryCtx, entry: Doc<"series">) {
 }
 
 // Un brouillon lié à une série peut reprendre les publications antérieures.
-// Ne jamais inclure les épisodes suivants lors de la réouverture d'un ancien projet.
+// Ne jamais inclure les chapitres suivants lors de la réouverture d'un ancien projet.
 export const previousEpisodes = query({
   args: { seriesId: v.string(), draftKey: v.string() },
   handler: async (ctx, { seriesId, draftKey }) => {

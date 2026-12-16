@@ -233,7 +233,7 @@ export function ComicCanvas({
         {strip && (
           <button type="button" className="mb-3 inline-flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-xs font-semibold hover:bg-accent"
             title="Ajouter des images pleine largeur, dans l’ordre des noms de fichiers" onClick={() => filesInput.current?.click()}>
-            <ImagePlus className="size-4" /> Importer un épisode
+            <ImagePlus className="size-4" /> Importer un chapitre
           </button>
         )}
         {strip ? (

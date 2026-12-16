@@ -52,7 +52,7 @@ export function renderReader(pages, seriesId = "album", publicationId = "test", 
     webtoon, pages, pageCount: pages.length, previousChapter: null, nextChapter, commentCount: 0,
   };
   const ui = renderWithRouter(createElement(ComicReader, { publication }), client);
-  const viewport = () => ui.getByRole("region", { name: webtoon ? "Épisode" : "Planches" });
+  const viewport = () => ui.getByRole("region", { name: webtoon ? "Chapitre" : "Planches" });
   ui.getByRole("region", { name: "Lecteur de bande dessinée" }).getBoundingClientRect = () => ({ bottom: 800 });
   return {
     ...ui, get view() { return viewport(); },

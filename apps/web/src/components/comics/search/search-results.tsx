@@ -19,9 +19,9 @@ export function searchGroups({ series, chapters, creators }: Suggestions) {
     },
     {
       value: "Chapitres", icon: BookOpen, coverSize: "h-8 w-16 sm:h-10 sm:w-20",
-      items: chapters.map(({ _id, title, series, chapter, cover, webtoon }) => ({
+      items: chapters.map(({ _id, title, series, chapter, cover }) => ({
         value: _id, label: title, image: cover,
-        detail: [series, chapter !== undefined && `${webtoon ? "Ép." : "Ch."} ${chapter}`].filter(Boolean).join(" · "),
+        detail: [series, chapter !== undefined && `Ch. ${chapter}`].filter(Boolean).join(" · "),
         link: linkOptions({ to: "/publications/$publicationId", params: { publicationId: _id } }),
       })),
     },

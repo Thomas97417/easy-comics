@@ -39,8 +39,8 @@ export const readingTables = {
     .index("by_user_and_update", ["userId", "updatedAt"]),
 };
 
-// Une lecture commence quand le marque-page de la série change d’épisode.
-// Reprendre ou remonter dans le même épisode ne compte pas une seconde fois.
+// Une lecture commence quand le marque-page de la série change de chapitre.
+// Reprendre ou remonter dans le même chapitre ne compte pas une seconde fois.
 export async function recordEpisodeProgress(
   ctx: MutationCtx, chapter: Doc<"publications">, previous: Doc<"comicReadingProgress"> | null,
   { index, y }: Doc<"comicReadingProgress">["progress"], finished: boolean,

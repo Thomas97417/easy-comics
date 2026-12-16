@@ -163,38 +163,82 @@ test("un lecteur peut aimer, commenter et recevoir le chapitre suivant d’une s
   expect(notifications.page.map((n) => n.publicationId)).toEqual([next]);
 });
 
-test("chaque webtoon est un projet et un premier épisode public d’une série du compte vérifié", async () => {
-  const account = { ownerId: "artist", expectedName: "Vince" };
-  const sequences = Object.fromEntries(webtoonSamples.map(({ slug }) => [slug, [
-    { height: 2400, gapAfter: 80, alt: "Première scène" }, { height: 830, gapAfter: 0, alt: "Fin" },
-  ]]));
+const account = { ownerId: "artist", expectedName: "Vince" };
+const sequences = Object.fromEntries(webtoonSamples.map(({ slug }) => [slug, [
+  { height: 2400, gapAfter: 80, alt: "Première scène" }, { height: 830, gapAfter: 0, alt: "Fin" },
+]]));
+
+test("les quatre chapitres webtoon ont chacun un projet et appartiennent aux trois séries du compte vérifié", async () => {
   const { t, files } = await setup(account, edition(sequences).filenames);
   const args = { ...account, sequences };
   await expect(t.mutation(collection.prepare, { ...args, expectedName: "Autre" })).rejects.toThrow("compte");
   await expect(t.mutation(collection.publish, { ...args, files: {} })).rejects.toThrow("Fichier invalide");
   const result = await t.mutation(collection.publish, { ...args, files });
-  expect(result).toMatchObject({ imported: true, series: 3, publications: 3 });
+  expect(result).toMatchObject({ imported: true, series: 3, publications: 4 });
   expect(await t.mutation(collection.prepare, args)).toEqual({ imported: true, uploads: [] });
   expect(await t.mutation(collection.publish, { ...args, files })).toEqual({ imported: false });
 
   expect(await t.query(api.comicPublications.creator, { creatorId: result.creatorId })).toMatchObject({
-    name: account.expectedName, seriesCount: 3, chapterCount: 3, episodeCount: 3,
+    name: account.expectedName, seriesCount: 3, chapterCount: 4,
   });
   const artist = t.withIdentity({ subject: account.ownerId, name: account.expectedName });
   const filter = { webtoon: true, paginationOpts };
   const { page: projects } = await artist.query(api.comicProjects.listMine, filter);
   const { page: albums } = await t.query(api.comicSeries.list, filter);
   expect(albums).toHaveLength(3);
-  expect(projects).toHaveLength(3);
+  expect(projects).toHaveLength(4);
   expect((await t.query(api.comicPublications.list, { ...filter, webtoon: false })).page).toHaveLength(0);
-  for (const { slug, title } of webtoonSamples) {
-    const album = albums.find((item) => item.title === title);
-    expect(album).toMatchObject({ webtoon: true, chapterCount: 1, creator: { _id: result.creatorId, name: "Vince" } });
+  for (const { slug, title, seriesSlug, chapter: number = 1 } of webtoonSamples) {
+    const first = webtoonSamples.find((item) => item.slug === (seriesSlug ?? slug));
+    const album = albums.find((item) => item.title === first.title);
+    const chapterCount = first.slug === "pas-une-miette" ? 2 : 1;
+    expect(album).toMatchObject({ webtoon: true, chapterCount, creator: { _id: result.creatorId, name: "Vince" } });
     const chapter = await artist.query(api.comicPublications.get, { publicationId: slug });
     expect(chapter).toMatchObject({
-      title, webtoon: true, series: { _id: album._id, chapter: 1 }, creator: album.creator, viewer: { own: true },
+      title, webtoon: true, series: { _id: album._id, chapter: number }, creator: album.creator, viewer: { own: true },
     });
     expect(chapter.pages.map((page) => page.height)).toEqual([1240, 1240, 830]);
     expect(projects.find((p) => p.publicationId === chapter._id)).toMatchObject({ pageCount: 2, webtoon: true });
   }
+});
+
+const initial = { ...sequences };
+delete initial["pas-une-miette-2"];
+
+test("un nouvel import ajoute seulement la suite et conserve les liens de lecture du premier chapitre", async () => {
+  const { t, files } = await setup(account, edition(sequences).filenames);
+  const firstImport = await t.mutation(collection.publish, { ...account, sequences: initial, files });
+  expect(firstImport).toMatchObject({ series: 3, publications: 3 });
+
+  const get = (publicationId) => t.query(api.comicPublications.get, { publicationId });
+  const first = await get("pas-une-miette");
+  const seriesId = first.series._id;
+  const before = await t.run((ctx) => ctx.db.get(seriesId));
+  const args = { ...account, sequences };
+  const { uploads } = await t.mutation(collection.prepare, args);
+  const additions = Object.fromEntries(uploads.map(({ name }) => [name, files[name]]));
+  const previous = new Set(edition(initial).filenames);
+  expect(Object.keys(additions)).toEqual(edition(sequences).filenames.filter((name) => !previous.has(name)));
+  expect(await t.mutation(collection.publish, { ...args, files: additions })).toMatchObject({
+    creatorId: firstImport.creatorId, series: 0, publications: 1,
+  });
+  const next = await get("pas-une-miette-2");
+  expect(next).toMatchObject({
+    title: "La règle du jeu", series: { _id: seriesId, chapter: 2 },
+    previousChapter: { _id: first._id }, nextChapter: null,
+  });
+  expect(await get(first._id)).toMatchObject({ nextChapter: { _id: next._id } });
+  expect(await t.run((ctx) => ctx.db.get(seriesId))).toMatchObject({ chapterCount: 2, cover: before.cover });
+  expect(await t.mutation(collection.publish, { ...args, files: {} })).toEqual({ imported: false });
+});
+
+test("l’import refuse le numéro pris entre la préparation et la publication du chapitre", async () => {
+  const { t, files } = await setup(account, edition(sequences).filenames);
+  await t.mutation(collection.publish, { ...account, sequences: initial, files });
+  const args = { ...account, sequences };
+  expect((await t.mutation(collection.prepare, args)).imported).toBe(false);
+  const first = await t.query(api.comicPublications.get, { publicationId: "pas-une-miette" });
+  await t.run((ctx) => ctx.db.patch(first.series._id, { chapterCount: 2 }));
+  await expect(t.mutation(collection.publish, { ...args, files })).rejects.toThrow("Collection");
+  expect(await t.query(api.comicPublications.get, { publicationId: "pas-une-miette-2" })).toBeNull();
 });

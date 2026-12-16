@@ -60,14 +60,12 @@ export function CreatorHeader({ creator, series }: { creator: Creator; series: S
 
 function CreatorStats({ creator }: { creator: Creator }) {
   const { viewCount, weeklyViewCount, followerCount, seriesCount, chapterCount } = creator;
-  const publicationType = !creator.episodeCount ? "Chapitre"
-    : creator.episodeCount === chapterCount ? "Épisode" : "Publication";
   const stats = [
     { icon: Eye, label: "Vues au total", count: viewCount },
     { icon: TrendingUp, label: "Vues sur 7 jours", count: weeklyViewCount },
     { icon: UsersRound, label: followerCount > 1 ? "Abonnés" : "Abonné", count: followerCount },
     { icon: Layers3, label: seriesCount > 1 ? "Séries" : "Série", count: seriesCount },
-    { icon: BookOpen, label: publicationType + (chapterCount > 1 ? "s" : ""), count: chapterCount },
+    { icon: BookOpen, label: chapterCount > 1 ? "Chapitres" : "Chapitre", count: chapterCount },
   ];
   return (
     <dl className="grid grid-cols-6 gap-y-5 border-t py-5 sm:grid-cols-5 sm:py-6">

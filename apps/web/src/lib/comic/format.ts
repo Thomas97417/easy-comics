@@ -12,10 +12,6 @@ export function comicPages(count: number, numbers = fullNumber) {
   return `${numbers.format(count)} ${count === 1 ? "page" : "pages"}`;
 }
 
-export function comicEpisodes(count: number, numbers = fullNumber) {
-  return `${numbers.format(count)} ${count > 1 ? "épisodes" : "épisode"}`;
-}
-
 export function comicSequences(count: number, numbers = fullNumber) {
   return `Webtoon · ${numbers.format(count)} ${count > 1 ? "séquences" : "séquence"}`;
 }

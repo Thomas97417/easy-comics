@@ -1,5 +1,6 @@
 import type { Comic } from "../model";
 import type { WebtoonSample } from "@my-better-t-app/backend/collection/webtoons";
+import { fairShare } from "./fair-share";
 import { panels, sequences, sound, speech, words } from "./layout";
 
 function tide(sample: WebtoonSample) {
@@ -117,6 +118,7 @@ export function sampleEpisode(sample: WebtoonSample): Comic {
   const story = {
     "la-septieme-vague": tide,
     "pas-une-miette": heist,
+    "pas-une-miette-2": fairShare,
     "a-vol-de-papier": rain,
   }[sample.slug];
   return { title: sample.title, webtoon: true, pages: story(sample) };

@@ -59,7 +59,7 @@ export function SeriesForm({ series, onSaved, onCancel }: Props) {
             <DialogDescription className="text-base font-semibold wrap-anywhere text-foreground">{series.title}</DialogDescription>
           ) : (
             <>
-              <DialogDescription className="text-sm">Votre série apparaîtra dans le catalogue dès la publication {webtoon ? "du premier épisode" : "du premier chapitre"}.</DialogDescription>
+              <DialogDescription className="text-sm">Votre série apparaîtra dans le catalogue dès la publication du premier chapitre.</DialogDescription>
               <FormatPicker webtoon={webtoon} onChange={setWebtoon} />
               <div className="space-y-2">
                 <Label htmlFor={fieldId} className="text-sm font-bold">Titre de la série</Label>

@@ -12,7 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { OwnedSeries } from "@/lib/comic/cloud";
-import { comicEpisodes, comicChapters } from "@/lib/comic/format";
+import { comicChapters } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { creationInput } from "./creation-ui";
 
@@ -33,7 +33,6 @@ export function ChapterSeriesPicker({ webtoon, series, onSelect, title, onTitleC
   const current = results.find((item) => item._id === series?._id);
   const selection = current ?? series;
   const options = series && !current ? [series, ...results] : results;
-  const unit = webtoon ? "l’épisode" : "le chapitre";
 
   return (
     <fieldset className="min-w-0 space-y-3" disabled={disabled}>
@@ -55,7 +54,7 @@ export function ChapterSeriesPicker({ webtoon, series, onSelect, title, onTitleC
             {options.map((item) => (
               <DropdownMenuRadioItem key={item._id} value={item._id} closeOnClick className={seriesOption}>
                 <span title={item.title} className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">{item.title}</span>
-                <span className="shrink-0 text-xs font-medium text-muted-foreground"><CompactCount count={item.chapterCount} format={item.webtoon ? comicEpisodes : comicChapters} /></span>
+                <span className="shrink-0 text-xs font-medium text-muted-foreground"><CompactCount count={item.chapterCount} format={comicChapters} /></span>
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
@@ -67,13 +66,13 @@ export function ChapterSeriesPicker({ webtoon, series, onSelect, title, onTitleC
         </DropdownMenuContent>
       </DropdownMenu>
       {selection ? (
-        <p className="text-sm text-muted-foreground">Ce projet deviendra {unit} {selection.chapterCount + 1}.</p>
+        <p className="text-sm text-muted-foreground">Ce projet deviendra le chapitre {selection.chapterCount + 1}.</p>
       ) : (
         <div className="space-y-2">
           <Label htmlFor={fieldId} className="text-sm font-bold">Titre de la série</Label>
           <Input id={fieldId} className={cn(creationInput, "h-11")} maxLength={maxComicTitleLength} required
             value={title} onChange={(event) => onTitleChange(event.target.value)} />
-          <p className="text-sm text-muted-foreground">Ce projet deviendra {unit} 1.</p>
+          <p className="text-sm text-muted-foreground">Ce projet deviendra le chapitre 1.</p>
         </div>
       )}
     </fieldset>

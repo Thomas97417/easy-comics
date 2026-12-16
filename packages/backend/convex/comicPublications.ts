@@ -127,7 +127,6 @@ export const creator = query({
       firstPublishedAt: chapters[0]?._creationTime,
       seriesCount: series.length,
       chapterCount: chapters.length,
-      episodeCount: chapters.filter((chapter) => chapter.webtoon).length,
       genres: [...new Set(series.flatMap(({ tags, genre }) => tags ?? (genre ? [genre] : [])))],
       followerCount: followers.length,
       viewCount: views?.count ?? 0,

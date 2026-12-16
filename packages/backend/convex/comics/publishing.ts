@@ -54,7 +54,7 @@ export const publish = internalMutation({
     if (args.season !== undefined && (!project.webtoon || !Number.isSafeInteger(args.season) || args.season < 1 || args.season > 999)) {
       return { error: "Numéro de saison invalide.", status: 400 };
     }
-    if (project.scheduled) return { error: "Cet épisode est déjà programmé.", status: 409 };
+    if (project.scheduled) return { error: "Ce chapitre est déjà programmé.", status: 409 };
     if (args.publishAt !== undefined) {
       if (!series || !project.slices || !args.cover || !Number.isSafeInteger(args.publishAt) || args.publishAt <= Date.now()) {
         return { error: "Choisissez une série Webtoon et une date future.", status: 400 };

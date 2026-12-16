@@ -33,7 +33,7 @@ export function WebtoonShelf({ className }: { className?: string }) {
               <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4 lg:p-5">
                 <div className="min-w-0 space-y-1.5 text-white">
                   <p className="font-mono text-[11px] font-bold tracking-widest uppercase">
-                    {genre && genre + " · "}Épisode {series?.chapter ?? 1}
+                    {genre && genre + " · "}Chapitre {series?.chapter ?? 1}
                   </p>
                   <h3 className="comic-type truncate text-[clamp(1.45rem,2.35vw,2.2rem)]">{series?.title ?? title}</h3>
                 </div>

@@ -168,7 +168,7 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
       });
       selectPage(added[0].id);
     } catch (error) {
-      toast.error(error instanceof Error && error.message.includes("100 séquences") ? error.message : "Impossible de lire les images de l’épisode.");
+      toast.error(error instanceof Error && error.message.includes("100 séquences") ? error.message : "Impossible de lire les images du chapitre.");
     }
   }
 

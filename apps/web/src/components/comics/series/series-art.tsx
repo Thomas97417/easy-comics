@@ -14,7 +14,7 @@ function ChapterPanel({ chapter }: { chapter: Preview }) {
   return (
     <Link
       to="/publications/$publicationId" params={{ publicationId: chapter._id }}
-      aria-label={number ? `Lire ${chapter.webtoon ? "l’épisode" : "le chapitre"} ${number} · ${chapter.title}` : `Lire ${chapter.title}`}
+      aria-label={number ? `Lire le chapitre ${number} · ${chapter.title}` : `Lire ${chapter.title}`}
       className={cn(
         frame, "group relative min-h-0 flex-1 overflow-hidden motion-safe:transition-transform motion-safe:hover:translate-x-1",
       )}

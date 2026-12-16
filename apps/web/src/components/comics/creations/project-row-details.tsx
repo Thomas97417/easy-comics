@@ -33,7 +33,7 @@ function ProjectInfo({ project }: { project: ListedProject }) {
           <span className="inline-flex min-w-0 items-center gap-1.5">
             <Layers3 aria-hidden="true" className="size-3.5 shrink-0" />
             {series && <span className="truncate">{series}</span>}
-            {publication.chapter !== undefined && <span className="shrink-0">{series && "· "}{project.webtoon ? "Épisode" : "Chapitre"} {publication.chapter}</span>}
+            {publication.chapter !== undefined && <span className="shrink-0">{series && "· "}Chapitre {publication.chapter}</span>}
           </span>
         )}
         {!publication && createdAt !== undefined && (

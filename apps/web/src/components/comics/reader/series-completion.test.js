@@ -171,7 +171,7 @@ test("le dernier coin d’une page agrandie déclenche la synchronisation du com
   expect(window.localStorage.getItem(key)).toBe(local);
 });
 
-test("un épisode de plusieurs tranches courtes tient sur un seul écran et se termine sans défilement", () => {
+test("un chapitre de plusieurs tranches courtes tient sur un seul écran et se termine sans défilement", () => {
   const reader = renderReader(["1", "2"], "album", "ep1", undefined, { webtoon: true });
   const last = reader.view.querySelector('[data-page="1"]');
   Object.defineProperties(last, { offsetTop: { value: 200 }, offsetHeight: { value: 250 } });
@@ -180,7 +180,7 @@ test("un épisode de plusieurs tranches courtes tient sur un seul écran et se t
   expect(saved()).toMatchObject({ publicationId: "ep1", index: 1, mode: "scroll", y: -0.8, completedThrough: 1 });
 });
 
-test("relire un épisode fini repart en haut tandis qu’une lecture interrompue garde sa position", () => {
+test("relire un chapitre fini repart en haut tandis qu’une lecture interrompue garde sa position", () => {
   const progress = { ...original, publicationId: "ep1", index: 1 };
   saveProgress(key, progress, 1);
   const started = renderReader(["1", "2"], "album", "ep1", undefined, { webtoon: true });

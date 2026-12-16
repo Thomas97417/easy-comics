@@ -64,14 +64,14 @@ export function DiscoverCatalog({ format, series, sort = "recentes", tags, layou
         <section aria-labelledby="discover-list-title" aria-busy={loading} className="mt-8 sm:mt-11">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-5">
             <h2 id="discover-list-title" className="comic-type section-title text-[clamp(1.5rem,3.8vw,2.65rem)]">
-              {series ? "Séries à suivre" : format === "webtoon" ? "Derniers épisodes" : "Derniers chapitres"}
+              {series ? "Séries à suivre" : "Derniers chapitres"}
             </h2>
             {!loadingFeatured && (
               <div className={cn("ml-auto flex items-center gap-2", series && "max-sm:w-full")}>
                 {series && <SeriesTagFilter tags={tags} onChange={filterByTags} />}
                 {series && <SeriesSortMenu sort={sort} />}
                 <div className="rounded-lg border bg-card p-1">
-                  <LayoutToggle label={series ? "Affichage des séries" : format === "webtoon" ? "Affichage des épisodes" : "Affichage des chapitres"} value={layout} onChange={onLayoutChange} />
+                  <LayoutToggle label={series ? "Affichage des séries" : "Affichage des chapitres"} value={layout} onChange={onLayoutChange} />
                 </div>
               </div>
             )}

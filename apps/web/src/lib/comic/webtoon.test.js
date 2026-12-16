@@ -135,7 +135,7 @@ test("l’archive ZIP ordonne les images et peint chaque tranche au bon décalag
     comic.pages.push({ ...newSequence(1), height: 800 });
     const blob = await episodeZip(comic, 1280);
     const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
-    expect(Object.keys(files)).toEqual(["episode-001.jpg", "episode-002.jpg", "episode-003.jpg"]);
+    expect(Object.keys(files)).toEqual(["chapitre-001.jpg", "chapitre-002.jpg", "chapitre-003.jpg"]);
     expect(Object.values(files).map((file) => JSON.parse(new TextDecoder().decode(file)))).toEqual([
       [1080, 1000, 0], [1080, 1000, -1000], [1080, 800, 0],
     ]);

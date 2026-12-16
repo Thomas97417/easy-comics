@@ -155,7 +155,7 @@ export function StudioHeader({
                 {[2160, 1280].map((limit) => (
                   <DropdownMenuItem key={limit} onClick={() => void download("zip", limit)}>
                     <Download className="size-4 text-primary" />
-                    <span>Épisode ZIP <span className="text-xs text-muted-foreground">· JPEG ≤ {limit} px</span></span>
+                    <span>Chapitre ZIP <span className="text-xs text-muted-foreground">· JPEG ≤ {limit} px</span></span>
                   </DropdownMenuItem>
                 ))}
                 <DropdownMenuSeparator />

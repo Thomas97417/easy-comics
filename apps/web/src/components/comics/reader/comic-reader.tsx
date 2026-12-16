@@ -66,7 +66,7 @@ function ReaderChapter({
       <div className="reader-stage" data-hidden={hidden || undefined}
         data-navigation={!vertical && (count > 1 || previousChapter || nextChapter) ? "" : undefined}>
         <div
-          ref={viewport} role="region" aria-label={vertical ? "Épisode" : "Planches"} tabIndex={0}
+          ref={viewport} role="region" aria-label={vertical ? "Chapitre" : "Planches"} tabIndex={0}
           className={cn("reader-viewport focus-visible:outline-offset-[-2px]", zoom > 100 && "cursor-grab active:cursor-grabbing")}
           {...input}
           onTouchStart={vertical ? undefined : input.onTouchStart}

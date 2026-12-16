@@ -46,12 +46,12 @@ function SeriesPage() {
       <SeriesHeader series={series} chapters={chapters} hasMore={status !== "Exhausted"} />
       <section aria-labelledby="series-chapters" className={cn(comicWidth, "space-y-6 py-8 sm:py-12")}>
         <div className="flex items-center justify-between gap-2">
-          <h2 id="series-chapters" className="comic-type section-title text-2xl sm:text-4xl">{series.webtoon ? "Épisodes" : "Chapitres"}</h2>
+          <h2 id="series-chapters" className="comic-type section-title text-2xl sm:text-4xl">Chapitres</h2>
           <Link to="/decouvrir" search={{ vue: "series", format: series.webtoon ? "webtoon" : undefined }} className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold hover:text-primary sm:text-sm">
             <ArrowLeft className="size-4" aria-hidden="true" /> Toutes les séries
           </Link>
         </div>
-        {status === "LoadingFirstPage" && <ComicLoading label={series.webtoon ? "Chargement des épisodes…" : "Chargement des chapitres…"} />}
+        {status === "LoadingFirstPage" && <ComicLoading label="Chargement des chapitres…" />}
         <div className={comicGrid}>
           {chapters.map((chapter) => <PublicationCard key={chapter._id} publication={chapter} />)}
         </div>

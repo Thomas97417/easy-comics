@@ -22,9 +22,12 @@ const albums = {
 // recalculer la découpe côté serveur, en conservant les pauses entre cases.
 export function edition(sequences?: SequenceMetadata) {
   if (!sequences) return albums;
-  const episodes = [...webtoonSamples].reverse().map(({ slug, title, blurb, tags }) => {
+  // Les anciens exports contiennent seulement les premiers chapitres.
+  const selected = webtoonSamples.filter((story) => !("seriesSlug" in story) || sequences[story.slug]);
+  const chapters = selected.reverse().map((story) => {
+    const { slug, title, blurb, tags } = story;
     const parts = sequences[slug];
-    if (!parts?.length || parts.length > maxComicPages) throw new Error("Épisode incomplet.");
+    if (!parts?.length || parts.length > maxComicPages) throw new Error("Chapitre incomplet.");
     const pageInfo = parts.flatMap((part) =>
       sequenceSlices({ ...part, width: webtoonWidth }).map((height, i) => ({
         width: webtoonWidth, height, alt: i === 0 ? part.alt : "",
@@ -32,16 +35,22 @@ export function edition(sequences?: SequenceMetadata) {
     );
     return {
       slug, title, genre: tags[0], tags: [...tags], description: blurb,
-      webtoon: true as const, seriesSlug: undefined, chapter: 1,
+      webtoon: true as const,
+      seriesSlug: "seriesSlug" in story ? story.seriesSlug : undefined,
+      chapter: "chapter" in story ? story.chapter : 1,
       pageCount: parts.length, pageInfo, slices: pageInfo.map(({ height }) => height),
       cover: slug + "-apercu.jpg", pages: pageInfo.map((_, i) => slug + "-" + i + ".jpg"),
     };
-  });
+  }).sort((a, b) => a.chapter - b.chapter);
   return {
     series: [],
-    publications: episodes,
-    filenames: episodes.flatMap(({ slug, cover, pages }) => [slug + ".comic", cover, ...pages]),
+    publications: chapters,
+    filenames: chapters.flatMap(chapterFiles),
   };
 }
 
 export type Edition = ReturnType<typeof edition>;
+
+export function chapterFiles({ slug, cover, pages }: { slug: string; cover: string; pages: string[] }) {
+  return [slug + ".comic", cover, ...pages];
+}

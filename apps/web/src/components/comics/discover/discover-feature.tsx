@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { CompactCount } from "@/components/compact-count";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { comicEpisodes, comicChapters, comicPages } from "@/lib/comic/format";
+import { comicChapters, comicPages } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ChapterNumberLink, ChapterSeriesLink } from "../chapter-links";
 import type { ComicCardData } from "../comic-cards";
@@ -75,7 +75,7 @@ export function DiscoverFeature({ items, activeItem, children }: {
 function DiscoverFeatureDetails({ item }: { item: ComicCardData }) {
   const isSeries = "chapterCount" in item;
   const length = isSeries
-    ? <CompactCount count={item.chapterCount} format={item.webtoon ? comicEpisodes : comicChapters} />
+    ? <CompactCount count={item.chapterCount} format={comicChapters} />
     : item.webtoon ? "Webtoon" : <CompactCount count={item.pageCount} format={comicPages} />;
   const chapterSeries = isSeries ? null : item.series;
   const title = (
@@ -125,7 +125,7 @@ function DiscoverFeatureDetails({ item }: { item: ComicCardData }) {
         </Link>
       ) : (
         <Link to="/publications/$publicationId" params={{ publicationId: item._id }} className={cn(featureAction, "mt-5")}>
-          Lire {item.webtoon ? "l’épisode" : "le chapitre"} <ArrowRight className="size-4" aria-hidden="true" />
+          Lire le chapitre <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       )}
     </>

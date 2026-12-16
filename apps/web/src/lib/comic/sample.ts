@@ -113,7 +113,7 @@ export const sampleWebtoon: Comic = {
     {
       id: "ville", name: "La ville basse", width: 1080, height: 1530, background: "#fff4df", gapAfter: 120,
       layers: [
-        text("chapter", "Épisode", "ÉPISODE 01  /  LE SIGNAL", { x: 60, y: 80, width: 960, height: 76 },
+        text("chapter", "Chapitre", "CHAPITRE 01  /  LE SIGNAL", { x: 60, y: 80, width: 960, height: 76 },
           { color: "#a03929", font: "caption", fontSize: 44 }),
         text("title", "Titre", "LA CITÉ D’APEX", { x: 60, y: 182, width: 960, height: 200 },
           { color: "#191820", font: "display", fontSize: 146 }),

@@ -11,7 +11,7 @@ export type Reading = PaginatedQueryItem<typeof api.comicReading.list>;
 export function ReadingCard({ item }: { item: Reading }) {
   const { seriesId, publicationId, cover, title, chapterTitle, chapter, chapterCount, pageCount } = item;
   const page = Math.min(item.index + 1, pageCount);
-  const chapterLabel = `${item.webtoon ? "Épisode" : "Chapitre"} ${chapter}${chapterCount ? ` sur ${chapterCount}` : ""}`;
+  const chapterLabel = `Chapitre ${chapter}${chapterCount ? ` sur ${chapterCount}` : ""}`;
   const pageLabel = item.webtoon ? "Webtoon" : `Page ${page} sur ${pageCount}`;
   // Chaque chapitre occupe la même portion de la barre. Si des numéros
   // manquent, seule la progression dans le chapitre courant est connue.
@@ -20,7 +20,7 @@ export function ReadingCard({ item }: { item: Reading }) {
   const pagesRead = item.webtoon || finalPage ? page - 1 + clamp(item.pageOffset ?? 0, 0, 1) : page;
   const value = (chapterCount ? chapter - 1 : 0) + (item.completedThrough ? 0 : pagesRead / pageCount);
   const action = item.isNewChapter ? "Lire la suite" : "Reprendre";
-  const news = item.webtoon ? "Nouvel épisode" : "Nouveau chapitre";
+  const news = "Nouveau chapitre";
   const label = item.isNewChapter ? `Lire la suite de ${title}, ${news}` : `Reprendre ${title}`;
 
   return (
@@ -46,7 +46,7 @@ export function ReadingCard({ item }: { item: Reading }) {
           <div className="space-y-2 @3xl:w-[36%]">
             <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs font-medium tabular-nums @sm:text-sm">
               <span className="hidden @sm:inline">{chapterLabel}</span>
-              <span className="@sm:hidden">{item.webtoon ? "Ép." : "Ch."} {chapter}{chapterCount && ` / ${chapterCount}`}</span>
+              <span className="@sm:hidden">Ch. {chapter}{chapterCount && ` / ${chapterCount}`}</span>
               <span className="text-muted-foreground">{pageLabel}</span>
             </div>
             <progress

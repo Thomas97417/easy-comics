@@ -18,7 +18,7 @@ test("les six tris paginent tout le catalogue public, y compris les ex æquo et 
     await ctx.db.insert("series", { ...base, title: "Privée", likeCount: 99, chapterCount: 1, privateChapterCount: 1 });
     const entries = [];
     for (let i = 1; i <= 35; i++) {
-      const title = i === 35 ? "Episode 02" : `Épisode ${i}`;
+      const title = i === 35 ? "Eclair 02" : `Éclair ${i}`;
       const viewCount = (36 - i) % 7;
       const chapterCount = 1 + i % 4;
       const likeCount = i % 3;

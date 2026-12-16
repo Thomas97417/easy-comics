@@ -24,7 +24,7 @@ async function render() {
   }
   const response = await fetch(location.pathname, { method: "POST", body: files });
   if (!response.ok) throw new Error("Échec du rendu local.");
-  document.body.textContent = "Rendu terminé. " + webtoonSamples.length + " épisodes prêts.";
+  document.body.textContent = "Rendu terminé. " + webtoonSamples.length + " chapitres prêts.";
 }
 
 render().catch((error) => { document.body.textContent = String(error); });

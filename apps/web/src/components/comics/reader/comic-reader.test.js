@@ -173,8 +173,8 @@ test("le webtoon impose le défilement sans écraser la préférence des planche
   expect(reader.queryByRole("button", { name: "Page suivante" })).toBeNull();
   expect(reader.getByRole("link", { name: "Vince" }).getAttribute("href")).toBe("/createurs/auteur");
   expect(reader.getByRole("link", { name: "Voir la série" }).getAttribute("href")).toBe("/series/histoire");
-  expect(reader.getByRole("button", { name: "Lire l’épisode suivant" })).toBeTruthy();
-  expect(reader.getByRole("progressbar", { name: "Progression dans l’épisode" })).toBeTruthy();
+  expect(reader.getByRole("button", { name: "Lire le chapitre suivant" })).toBeTruthy();
+  expect(reader.getByRole("progressbar", { name: "Progression dans le chapitre" })).toBeTruthy();
   expect(JSON.parse(window.localStorage.getItem("trame:reading:series:histoire")).mode).toBe("scroll");
   reader.unmount();
   const classic = renderReader(["1", "2"]);
@@ -182,12 +182,12 @@ test("le webtoon impose le défilement sans écraser la préférence des planche
   expect(classic.getByRole("button", { name: "Double page" }).getAttribute("aria-pressed")).toBe("true");
 });
 
-test("Fin atteint les commandes de l’épisode et Relire revient à la première case", () => {
+test("Fin atteint les commandes du chapitre et Relire revient à la première case", () => {
   const reader = renderReader(["première", "dernière"], "serie", "ep1", undefined, { webtoon: true });
   Object.defineProperties(reader.view, { clientHeight: { value: 500 }, scrollHeight: { value: 3200 } });
   reader.key("End");
   expect(reader.view.scrollTop).toBe(2700);
-  reader.click("Relire l’épisode");
+  reader.click("Relire le chapitre");
   expect(reader.view.scrollTop).toBe(0);
   expect(document.activeElement).toBe(reader.view);
 });

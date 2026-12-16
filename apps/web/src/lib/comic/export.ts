@@ -42,7 +42,7 @@ export async function episodeZip(comic: Comic, limit?: number) {
   let index = 0;
   for (const page of comic.pages) {
     for await (const image of episodeImages(page, limit)) {
-      files[`episode-${String(++index).padStart(3, "0")}.jpg`] = new Uint8Array(await image.arrayBuffer());
+      files[`chapitre-${String(++index).padStart(3, "0")}.jpg`] = new Uint8Array(await image.arrayBuffer());
     }
   }
   return new Blob([Uint8Array.from(zipSync(files, { level: 0 }))], { type: "application/zip" });

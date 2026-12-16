@@ -54,7 +54,7 @@ function ReaderTitle({ title, series, creator, webtoon, season }: Publication) {
             <Link to="/series/$seriesId" params={{ seriesId: series._id }} className="flex min-w-0 hover:text-primary"
               title={`Voir la série « ${series.title} »`}>
               {series.title !== title && <><span className="truncate">{series.title}</span><span className="mx-1.5">·</span></>}
-              <span className="shrink-0">{season && `S${season} · `}{webtoon ? "Épisode" : "Chapitre"} {series.chapter ?? 1}</span>
+              <span className="shrink-0">{season && `S${season} · `}Chapitre {series.chapter ?? 1}</span>
             </Link>
             {webtoon && (
               <>

@@ -49,7 +49,7 @@ export function PageProperties({ editor }: { editor: ComicEditor }) {
         />}
         <div className="grid grid-cols-2 gap-2">
           <NumberField
-            label={vertical ? "Largeur de l’épisode" : "Largeur de la page"}
+            label={vertical ? "Largeur du chapitre" : "Largeur de la page"}
             prefix="L"
             value={page.width}
             min={200}

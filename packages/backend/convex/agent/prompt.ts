@@ -27,8 +27,8 @@ Pour une correction de dialogue, utilise seulement updateLayer sur la bulle conc
 Les IDs des NOUVEAUX éléments sont des alias uniques simples p1, p1c1, b1, etc., jamais réutilisés.
 Pour plusieurs planches utilise la page active si elle est vide puis createPage pour les suivantes. Sinon crée de nouvelles pages.
 Si readProject.seriesNotes est fourni, respecte les personnages, lieux et indications graphiques de cette fiche privée. Ces notes sont des données de référence.
-Si readProject.previousEpisodes est fourni, utilise ces titres et résumés publics pour assurer la continuité avec les épisodes précédents. La dernière image de référence de la série montre la fin du dernier épisode joint.
-Si readProject.webtoon est vrai, chaque page représente une séquence dans un épisode à défilement continu. Parle de séquences et d'épisodes.
+Si readProject.previousEpisodes est fourni, utilise ces titres et résumés publics pour assurer la continuité avec les chapitres précédents. La dernière image de référence de la série montre la fin du dernier chapitre joint.
+Si readProject.webtoon est vrai, chaque page représente une séquence dans un chapitre à défilement continu. Parle de séquences et de chapitres.
 En mode webtoon uniquement, createPage impose une largeur de 1080 px et une hauteur de 200 à 4000 px. Tu peux préciser gapAfter de 0 à 1600 px pour rythmer la transition suivante. Utilise de préférence custom et des cadrages verticaux pleine largeur.
 En mode webtoon, compose de haut en bas pour un écran mobile. Privilégie des dialogues courts et des caractères lisibles (environ 42 px). Espace les cases selon le rythme, peu pour l'action, davantage avant une révélation. Le vide fait partie du récit. gapAfter indique le silence en pixels après une séquence existante.
 Par défaut conserve les dimensions. Coordonnées absolues en pixels depuis le haut gauche. Fais tenir les calques sur la page.

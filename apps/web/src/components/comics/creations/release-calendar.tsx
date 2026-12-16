@@ -81,9 +81,9 @@ export function ScheduledRelease({ project, at, onClose }: { project: SavedProje
   }
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <ComicDialogContent title="Épisode programmé" busy={busy}>
+      <ComicDialogContent title="Chapitre programmé" busy={busy}>
         <div className="space-y-5 p-6">
-          <DialogDescription>Sortie prévue le {localTime(at)}. Pour modifier la version à publier ou la date, annulez cette programmation puis programmez à nouveau l’épisode.</DialogDescription>
+          <DialogDescription>Sortie prévue le {localTime(at)}. Pour modifier la version à publier ou la date, annulez cette programmation puis programmez à nouveau le chapitre.</DialogDescription>
           <Button variant="outline" disabled={busy} onClick={() => void stop()}>Annuler la programmation</Button>
         </div>
       </ComicDialogContent>

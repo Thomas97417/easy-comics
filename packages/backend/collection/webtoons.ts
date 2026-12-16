@@ -1,3 +1,5 @@
+const pastryTags = ["Humour", "Jeunesse", "Tranche de vie"] as const;
+
 export const webtoonSamples = [
   {
     slug: "la-septieme-vague",
@@ -9,9 +11,18 @@ export const webtoonSamples = [
   {
     slug: "pas-une-miette",
     title: "Pas une miette",
-    tags: ["Humour", "Jeunesse", "Tranche de vie"],
+    tags: pastryTags,
     art: "/comic/wt-miette.webp",
     blurb: "Un croissant, un tabouret et quatre pattes beaucoup trop courtes. Biscotte a un plan.",
+  },
+  {
+    slug: "pas-une-miette-2",
+    seriesSlug: "pas-une-miette",
+    chapter: 2,
+    title: "La règle du jeu",
+    tags: pastryTags,
+    art: "/comic/wt-miette-2.webp",
+    blurb: "Après le vol du croissant, Biscotte propose une nouvelle règle pour partager le dernier éclair. Le chat aurait dû écouter jusqu’au bout.",
   },
   {
     slug: "a-vol-de-papier",

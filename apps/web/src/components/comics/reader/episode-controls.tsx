@@ -27,7 +27,7 @@ export function EpisodeProgress({ viewport }: { viewport: RefObject<HTMLDivEleme
       view.removeEventListener("scroll", update);
     };
   }, [viewport]);
-  return <progress ref={progress} aria-label="Progression dans l’épisode" max={1}
+  return <progress ref={progress} aria-label="Progression dans le chapitre" max={1}
     className="pointer-events-none bottom-0 z-10 h-1 w-full appearance-none bg-muted accent-brand [.reader-fullscreen_&]:absolute [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-brand" />;
 }
 
@@ -40,16 +40,16 @@ export function EpisodeEnd({ publication, openChapter, fullscreen, restart }: {
   const { series, nextChapter, previousChapter } = publication;
   return (
     <div className="mx-auto flex max-w-[34rem] flex-col items-center gap-4 bg-background px-5 py-10 text-center">
-      <h2 className="comic-type text-3xl">Fin de l’épisode {series?.chapter}</h2>
+      <h2 className="comic-type text-3xl">Fin du chapitre {series?.chapter}</h2>
       {nextChapter && <Button variant="brand" onClick={() => openChapter(nextChapter._id, false)}>
-        Lire l’épisode suivant <ArrowRight />
+        Lire le chapitre suivant <ArrowRight />
       </Button>}
       {series && series.follows !== undefined && !publication.viewer?.own && (
         <SeriesLike seriesId={series._id} liked={!!publication.viewer?.followedSeries} count={series.follows} />
       )}
       <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
-        <Button variant="link" onClick={restart}>Relire l’épisode</Button>
-        {previousChapter && <Button variant="link" onClick={() => openChapter(previousChapter._id, false)}>Épisode précédent</Button>}
+        <Button variant="link" onClick={restart}>Relire le chapitre</Button>
+        {previousChapter && <Button variant="link" onClick={() => openChapter(previousChapter._id, false)}>Chapitre précédent</Button>}
         {series && <Link className="font-semibold text-primary hover:underline" to="/series/$seriesId" params={{ seriesId: series._id }}>
           Voir la série
         </Link>}
