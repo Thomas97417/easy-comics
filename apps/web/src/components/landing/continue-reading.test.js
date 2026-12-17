@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { fireEvent } from "@testing-library/react/pure";
+import { act, fireEvent } from "@testing-library/react/pure";
 import { getFunctionName } from "convex/server";
 import { createElement } from "react";
 import { seriesProgressKey } from "@/lib/comic/reading-progress";
@@ -85,6 +85,35 @@ test("un nouveau chapitre reste visible dans les deux premières reprises", () =
   expect(links).toEqual(["/publications/suite-C", "/publications/ch-A"]);
 });
 
+test("l’aperçu adapte la rangée de cartes à la largeur disponible sans modifier les reprises", () => {
+  for (let i = 1; i <= 6; i++) bookmark(String(i), i);
+  const listeners = new Set();
+  let wide = false;
+  window.matchMedia = () => ({
+    matches: wide,
+    addEventListener: (_, listener) => listeners.add(listener),
+    removeEventListener: (_, listener) => listeners.delete(listener),
+  });
+  const resize = (desktop) => act(() => {
+    wide = desktop;
+    for (const listener of listeners) listener();
+  });
+  const ui = renderWithRouter(createElement(ContinueReading), guestClient());
+  const links = () => ui.getAllByRole("link").map((link) => link.getAttribute("href"));
+  const first = links();
+  expect(first).toHaveLength(2);
+  resize(true);
+  expect(links()).toHaveLength(6);
+  expect(links().slice(0, 2)).toEqual(first);
+  expect(ui.queryByRole("button", { name: "Voir plus" })).toBeNull();
+  resize(false);
+  expect(links()).toEqual(first);
+  fireEvent.click(ui.getByRole("button", { name: "Voir plus" }));
+  expect(links()).toHaveLength(6);
+  ui.unmount();
+  expect(listeners.size).toBe(0);
+});
+
 test("une première page de chapitres retirés ne masque pas les lectures encore disponibles", () => {
   for (let i = 1; i <= 6; i++) bookmark(`privé-${i}`, i);
   bookmark("A", 0);
@@ -101,6 +130,7 @@ test("l’accueil connecté utilise uniquement la liste du compte, sans lire les
     page: [
       { ...chapter("compte"), index: 4, pageOffset: 0 },
       { ...chapter("zoom"), index: 0, pageOffset: 0.25, chapterCount: 2, pageCount: 1 },
+      { ...chapter("webtoon"), index: 1, pageOffset: 0.5, chapterCount: null, webtoon: true },
     ],
     isDone: true, continueCursor: "",
   };
@@ -117,7 +147,11 @@ test("l’accueil connecté utilise uniquement la liste du compte, sans lire les
   const resume = ui.getByRole("link", { name: /Reprendre Série compte, Chapitre 2 sur 4, Page 5 sur 6/ });
   expect(resume.getAttribute("href")).toBe("/publications/ch-compte");
   expect(ui.getByRole("progressbar", { name: "Série zoom" }).position).toBe(0.625);
+  expect(ui.getByRole("link", { name: "Reprendre Série zoom, Chapitre 2 sur 2, 62 % de la série" })).toBeTruthy();
   expect(ui.getAllByRole("link")).toHaveLength(2);
+  fireEvent.click(ui.getByRole("button", { name: "Voir plus" }));
+  expect(ui.getByRole("link", { name: "Reprendre Série webtoon, Chapitre 2, Webtoon, 25 % du chapitre" })).toBeTruthy();
+  expect(ui.getByText("Webtoon")).toBeTruthy();
 });
 
 test("la section reste absente si le stockage est inaccessible", () => {
