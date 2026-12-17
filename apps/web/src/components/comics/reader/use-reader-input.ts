@@ -24,8 +24,9 @@ export function useReaderInput({ reader, scrollView, fullscreen, toggleFullscree
     if (!element || event.defaultPrevented || event.isComposing) return;
     if (event.ctrlKey || event.metaKey || event.altKey || (event.shiftKey && event.key !== "+")) return;
     if (event.target instanceof Element) {
-      if (event.target !== document.body && !element.contains(event.target)) return;
-      if (event.target.closest(".reader-details, input:not([type=range]), textarea, select, [contenteditable], [role=dialog], [role=menu]")) return;
+      const dialog = element.closest("[role=dialog]");
+      if (event.target !== document.body && event.target !== dialog && !element.contains(event.target)) return;
+      if (event.target.closest(".reader-details, input:not([type=range]), textarea, select, [contenteditable], [role=menu]")) return;
       // Le curseur gère lui-même les flèches et les touches Début et Fin.
       if (event.target.closest("input[type=range], [role=slider]") && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     }
@@ -64,10 +65,16 @@ export function useReaderInput({ reader, scrollView, fullscreen, toggleFullscree
   });
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => handleKey(event);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+    // La fenêtre d’aperçu intercepte les flèches avant qu’elles atteignent window.
+    const dialog = reader.current?.closest<HTMLElement>("[role=dialog]");
+    const capture = !!dialog;
+    const onKey = (event: KeyboardEvent) => {
+      if (dialog && event.key === "Escape") return;
+      handleKey(event);
+    };
+    window.addEventListener("keydown", onKey, capture);
+    return () => window.removeEventListener("keydown", onKey, capture);
+  }, [reader]);
 
   const start = useRef<Touch | null>(null);
   function onTouchStart(event: TouchEvent) {

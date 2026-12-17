@@ -19,8 +19,8 @@ export function PreviewDialog({ title, children }: { title: string; children: Re
 
 const pageButton = "size-10 rounded-md border text-foreground";
 
-export function PagePreview({ pages, startPageId, webtoon }: { pages: ComicPage[]; startPageId?: string; webtoon?: boolean }) {
-  const [index, setIndex] = useState(() => Math.max(0, pages.findIndex((page) => page.id === startPageId)));
+export function PagePreview({ pages, webtoon }: { pages: ComicPage[]; webtoon?: boolean }) {
+  const [index, setIndex] = useState(0);
   const page = pages[index];
   if (webtoon) return (
     <div className="flex min-h-0 items-center justify-center bg-surround [container-type:size] sm:p-3">

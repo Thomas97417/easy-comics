@@ -79,7 +79,7 @@ export function TurnButton({ direction, target, turn, side }: TurnProps) {
 
 type Props = {
   count: number;
-  comments: number;
+  comments?: number;
   details: ReaderDetails;
   position: ReturnType<typeof readingPosition>;
   goTo: (index: number) => void;
@@ -107,8 +107,10 @@ export function ReaderControls({ count, comments, details, position, goTo, previ
         {!fullscreen && (
           <>
             <Shortcuts />
-            <span className="mx-1.5 h-5 border-l" />
-            <ReaderCommentsLink count={comments} details={details} />
+            {comments !== undefined && <>
+              <span className="mx-1.5 h-5 border-l" />
+              <ReaderCommentsLink count={comments} details={details} />
+            </>}
           </>
         )}
       </div>
@@ -138,7 +140,7 @@ export function ReaderControls({ count, comments, details, position, goTo, previ
         <Button type="button" variant="ghost" size="icon" className="size-9 rounded-md" aria-label="Zoom avant" title="Zoom avant (+)" disabled={zoom >= 300} onClick={() => changeZoom(zoom + 25)}>
           <Plus aria-hidden="true" className="size-[18px]" />
         </Button>
-        {(!fullscreen || last) && (
+        {comments !== undefined && (!fullscreen || last) && (
           <a href={details?.inDetails ? "#haut-de-page" : showEnd ? "#fin-du-chapitre" : "#publication"}
             onClick={details?.inDetails ? details.returnToReading : details?.rememberPosition}
             aria-label={detailsLabel} title={detailsLabel}

@@ -2,12 +2,14 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, GalleryVertical, Maximize, Minimize, Moon, MoveHorizontal, RectangleVertical, Sun } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
+import { DialogClose } from "@/components/ui/dialog";
+import type { Comic } from "@/lib/comic/model";
 import type { Publication, ReadingMode } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
 import { EpisodeList } from "./episode-list";
 
 type Props = {
-  publication: Publication;
+  chapter: Publication | Comic;
   mode: ReadingMode;
   changeMode: (mode: ReadingMode) => void;
   fullscreen: boolean;
@@ -84,13 +86,14 @@ function ReaderTitle({ title, series, creator, webtoon, season }: Publication) {
   );
 }
 
-export function ReaderHeader({ publication, mode, changeMode, fullscreen, toggleFullscreen }: Props) {
+export function ReaderHeader({ chapter, mode, changeMode, fullscreen, toggleFullscreen }: Props) {
   const { resolvedTheme, setTheme } = useTheme();
   const Expand = fullscreen ? Minimize : Maximize;
   const label = fullscreen ? "Quitter le plein écran" : "Plein écran";
-  const { _id, series, previousChapter, nextChapter, webtoon } = publication;
-  const chapters = series && (previousChapter || nextChapter) && (
-    <EpisodeList series={series} currentId={_id} className={cn(
+  const { webtoon } = chapter;
+  const publication = "_id" in chapter ? chapter : undefined;
+  const chapters = publication?.series && (publication.previousChapter || publication.nextChapter) && (
+    <EpisodeList series={publication.series} currentId={publication._id} className={cn(
       "size-9 gap-2 rounded-md px-0 text-[13px] font-semibold sm:size-10 [&>svg]:size-[18px] [&>svg]:text-primary",
       webtoon ? "sm:w-auto sm:px-4" : "xl:w-auto xl:px-4",
     )}>
@@ -100,10 +103,19 @@ export function ReaderHeader({ publication, mode, changeMode, fullscreen, toggle
 
   return (
     <header className="reader-bar top-0 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b bg-background px-2 py-2 sm:gap-5 sm:px-5 sm:py-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-7">
-      <ReaderTitle {...publication} />
+      {publication ? <ReaderTitle {...publication} /> : (
+        <DialogClose aria-label="Retour à l’atelier" title="Retour à l’atelier"
+          className="flex min-w-0 items-center gap-1 rounded-md text-left hover:bg-muted sm:gap-3">
+          <ArrowLeft aria-hidden="true" className="size-9 shrink-0 p-2" />
+          <span className="min-w-0">
+            <span className="comic-type block truncate py-0.5 text-lg sm:text-[22px]">{chapter.title}</span>
+            <span className="block truncate text-xs text-muted-foreground">Aperçu · Retour à l’atelier</span>
+          </span>
+        </DialogClose>
+      )}
       {webtoon
         ? chapters ?? <span className="hidden text-xs font-bold tracking-widest text-primary uppercase sm:block">Webtoon</span>
-        : <ReadingModes mode={mode} changeMode={changeMode} multiple={publication.pageCount > 1} />}
+        : <ReadingModes mode={mode} changeMode={changeMode} multiple={chapter.pages.length > 1} />}
       <div className="flex items-center justify-end gap-2 xl:gap-4">
         {!webtoon && chapters}
         <Button
