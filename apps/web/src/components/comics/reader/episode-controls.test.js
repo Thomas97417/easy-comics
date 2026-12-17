@@ -3,7 +3,9 @@ import * as effects from "@base-ui/utils/useIsoLayoutEffect";
 import { act, fireEvent, within } from "@testing-library/react/pure";
 import { getFunctionName } from "convex/server";
 import { createElement, useLayoutEffect } from "react";
+import { ComicReader } from "./comic-reader";
 import { EpisodeEnd } from "./episode-controls";
+import { PublicationDetails } from "./publication-details";
 import { renderReader, renderWithRouter, setupReaderTests } from "./reader-test-utils";
 
 setupReaderTests();
@@ -70,6 +72,44 @@ test("les séries de BD conservent leurs modes de lecture à côté de la liste 
   const comic = renderReader(["1", "2"], "serie", "ep1", undefined, { nextChapter: chapters[1] });
   expect(comic.getByRole("button", { name: "Tous les chapitres" })).toBeTruthy();
   expect(comic.getByRole("group", { name: "Mode de lecture" })).toBeTruthy();
+});
+
+test("la fin de la BD regroupe la navigation et ouvre la fiche du chapitre à la demande, même en zoomant", async () => {
+  using layout = spyOn(effects, "useIsoLayoutEffect").mockImplementation(useLayoutEffect);
+  const publication = {
+    ...chapters[1], series: { ...chapters[1].series, follows: 5 }, previousChapter: chapters[0], nextChapter: chapters[2],
+    creator: { _id: "vince", name: "Vince" }, viewer: null, publishedAt: Date.UTC(2026, 1, 3),
+    description: "Une lettre en chemin.", pages: ["1", "2", "3"], pageCount: 3, viewCount: 10, likeCount: 2, commentCount: 0,
+  };
+  const comments = { page: [], isDone: true, continueCursor: "" };
+  const ui = renderWithRouter(createElement(ComicReader, { publication }, createElement(PublicationDetails, { publication })), {
+    watchQuery: () => ({ localQueryResult: () => comments, onUpdate: () => () => {} }),
+  });
+  expect(ui.getByRole("button", { name: "À propos du chapitre" })).toBeTruthy();
+  fireEvent.keyDown(document.body, { key: "End" });
+  fireEvent.click(ui.getByRole("button", { name: "Zoom avant" }));
+  expect(ui.getByRole("navigation", { name: "Navigation entre les chapitres" })).toBeTruthy();
+  expect(ui.queryByRole("navigation", { name: "Chapitres de la série" })).toBeNull();
+  expect(ui.getByRole("link", { name: /Aimer et suivre/ })).toBeTruthy();
+  expect(ui.getByRole("link", { name: "Voir les commentaires du chapitre" }).hash).toBe("#commentaires");
+  expect(ui.getByRole("region", { name: /Commentaires/ }).id).toBe("commentaires");
+  expect(ui.getAllByRole("heading", { name: publication.title })).toHaveLength(1);
+  expect(ui.queryByText("J’aime")).toBeNull();
+  expect(ui.queryByText("S’abonner")).toBeNull();
+
+  fireEvent.click(ui.getByRole("button", { name: "À propos du chapitre" }));
+  const about = within(await ui.findByRole("dialog", { name: publication.title }));
+  expect(about.getByText(publication.description)).toBeTruthy();
+  expect(about.getByRole("link", { name: "Vince" }).getAttribute("href")).toBe("/createurs/vince");
+  expect(about.getByRole("link", { name: /J’aime/ })).toBeTruthy();
+  expect(about.getByRole("link", { name: "S’abonner" })).toBeTruthy();
+  let captured = false;
+  ui.getByRole("region", { name: "Planches", hidden: true }).setPointerCapture = () => { captured = true; };
+  const pointer = new window.MouseEvent("pointerdown", { bubbles: true, button: 0 });
+  Object.defineProperty(pointer, "pointerType", { value: "mouse" });
+  fireEvent(about.getByRole("button", { name: "Fermer" }), pointer);
+  expect(captured).toBe(false);
+  await act(async () => ui.unmount());
 });
 
 for (const mode of ["Page entière", "Double page"]) {

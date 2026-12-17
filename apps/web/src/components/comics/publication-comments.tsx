@@ -64,13 +64,16 @@ function CommentForm({ publicationId }: { publicationId: Id<"publications"> }) {
   );
 }
 
-export function PublicationComments({ publicationId, count }: { publicationId: Id<"publications">; count: number }) {
+export function PublicationComments({ publicationId, count, action }: { publicationId: Id<"publications">; count: number; action?: ReactNode }) {
   const { results, status, loadMore } = usePaginatedQuery(api.comicInteractions.listComments, { publicationId }, { initialNumItems: 12 });
   return (
     <section id="commentaires" aria-labelledby="publication-comments" className="space-y-5 border-t py-6">
-      <h2 id="publication-comments" className="flex items-center gap-2 text-xl font-bold">
-        <MessageCircle className="size-5 text-primary" aria-hidden="true" /> Commentaires <span className="text-sm text-muted-foreground">(<CompactCount count={count} />)</span>
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="publication-comments" className="flex items-center gap-2 text-xl font-bold">
+          <MessageCircle className="size-5 text-primary" aria-hidden="true" /> Commentaires <span className="text-sm text-muted-foreground">(<CompactCount count={count} />)</span>
+        </h2>
+        {action}
+      </div>
       <CommentForm publicationId={publicationId} />
       {status === "LoadingFirstPage" ? <ComicLoading label="Chargement des commentaires…" /> : results.length ? (
         <ul className="space-y-5">

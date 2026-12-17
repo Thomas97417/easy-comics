@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { clamp } from "@/lib/comic/geometry";
-import { chapterScrollEnd, type Publication } from "@/lib/comic/reader";
+import { chapterScrollEnd, isReaderPageTarget, type Publication } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
 import { CommentDraftProvider } from "../publication-comments";
 import { useChapterView } from "../use-chapter-view";
@@ -126,9 +126,7 @@ function ReaderChapter({
           onTouchStart={vertical ? undefined : input.onTouchStart}
           onTouchEnd={vertical ? undefined : input.onTouchEnd}
           onClick={sharedScroll ? (event) => {
-            if (event.target === event.currentTarget || (event.target instanceof Element && event.target.closest(".reader-sheets"))) {
-              setHeaderHidden(false);
-            }
+            if (isReaderPageTarget(event)) setHeaderHidden(false);
           } : undefined}
           onScroll={(event) => {
             onScroll();

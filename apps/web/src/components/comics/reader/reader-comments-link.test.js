@@ -46,6 +46,9 @@ test("la bulle permet de revenir à la planche et suit la remontée manuelle mal
   const comments = document.createElement("section");
   comments.id = "commentaires";
   document.body.append(comments);
+  const footerReturn = document.createElement("a");
+  footerReturn.href = "#haut-de-page";
+  document.querySelector("footer").append(footerReturn);
   const { targets, visible } = trackVisibility();
 
   const reader = renderReader(["1", "2", "3"]);
@@ -60,6 +63,11 @@ test("la bulle permet de revenir à la planche et suit la remontée manuelle mal
   expect(reader.getByRole("link", { name: "Retour à la lecture" })).toBe(link);
   expect(link.hash).toBe("#haut-de-page");
   visible(section, false);
+  expect(link.classList.contains("fixed")).toBe(true);
+  expect(link.textContent).toBe("Retour à la lecture");
+  visible(footerReturn, true);
+  expect(link.classList.contains("fixed")).toBe(false);
+  visible(footerReturn, false);
   expect(link.classList.contains("fixed")).toBe(true);
 
   visible(section, true);

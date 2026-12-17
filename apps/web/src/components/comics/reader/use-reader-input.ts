@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, type PointerEvent, type RefObject, type Touch, type TouchEvent } from "react";
-import { chapterScrollEnd } from "@/lib/comic/reader";
+import { chapterScrollEnd, isReaderPageTarget } from "@/lib/comic/reader";
 
 type Props = {
   reader: RefObject<HTMLElement | null>;
@@ -71,8 +71,7 @@ export function useReaderInput({ reader, scrollView, fullscreen, toggleFullscree
 
   const start = useRef<Touch | null>(null);
   function onTouchStart(event: TouchEvent) {
-    const inDetails = event.target instanceof Element && event.target.closest(".reader-details");
-    start.current = !inDetails && event.touches.length === 1 && zoom <= 100 ? event.touches[0] : null;
+    start.current = isReaderPageTarget(event) && event.touches.length === 1 && zoom <= 100 ? event.touches[0] : null;
   }
   function onTouchEnd(event: TouchEvent) {
     const origin = start.current;
@@ -84,8 +83,7 @@ export function useReaderInput({ reader, scrollView, fullscreen, toggleFullscree
     if (Math.abs(dx) > Math.max(50, Math.abs(dy) * 2)) turn(dx < 0 ? 1 : -1);
   }
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (event.target instanceof Element && event.target.closest(".reader-details")) return;
-    if (zoom > 100 && event.pointerType === "mouse" && event.button === 0) {
+    if (zoom > 100 && event.pointerType === "mouse" && event.button === 0 && isReaderPageTarget(event)) {
       event.currentTarget.setPointerCapture(event.pointerId);
     }
   }
