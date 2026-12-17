@@ -137,6 +137,7 @@ function ReaderChapter({
             {pages.slice(start, end).map((page, offset) => (
               <ReaderPage
                 key={start + offset} page={page} title={title} index={start + offset}
+                turn={mode === "page" && zoom <= 100 ? turn : undefined}
                 trackView={!continuous || offset === position.first ? trackView : undefined}
               />
             ))}
