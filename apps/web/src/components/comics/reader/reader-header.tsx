@@ -104,12 +104,14 @@ export function ReaderHeader({ chapter, mode, changeMode, fullscreen, toggleFull
   return (
     <header className="reader-bar top-0 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b bg-background px-2 py-2 sm:gap-5 sm:px-5 sm:py-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-7">
       {publication ? <ReaderTitle {...publication} /> : (
-        <DialogClose aria-label="Retour à l’atelier" title="Retour à l’atelier"
-          className="flex min-w-0 items-center gap-1 rounded-md text-left hover:bg-muted sm:gap-3">
-          <ArrowLeft aria-hidden="true" className="size-9 shrink-0 p-2" />
+        <DialogClose aria-label="Retour à l’atelier"
+          className="group flex min-w-0 max-w-full cursor-pointer items-center justify-self-start gap-1 rounded-md text-left sm:gap-3">
+          <ArrowLeft aria-hidden="true" className="size-9 shrink-0 p-2 transition-colors group-hover:text-primary" />
           <span className="min-w-0">
             <span className="comic-type block truncate py-0.5 text-lg sm:text-[22px]">{chapter.title}</span>
-            <span className="block truncate text-xs text-muted-foreground">Aperçu · Retour à l’atelier</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              Aperçu · <span className="transition-colors group-hover:text-primary">Retour à l’atelier</span>
+            </span>
           </span>
         </DialogClose>
       )}
