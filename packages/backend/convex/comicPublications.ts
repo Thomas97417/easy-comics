@@ -93,14 +93,14 @@ export const get = query({
       seriesId && chapter !== undefined ? nextPublicChapter(ctx, seriesId, chapter) : null,
       viewer ? publicationLike(ctx, publication._id, viewer._id) : null,
       viewer ? creatorRelationship(ctx, publication.creatorId, viewer._id) : null,
-      viewer && publication.webtoon && seriesId ? seriesLike(ctx, seriesId, viewer._id) : null,
+      viewer && seriesId ? seriesLike(ctx, seriesId, viewer._id) : null,
     ]);
     return {
       ...card,
       pages,
       previousChapter: previous ? { _id: previous._id, title: previous.title } : null,
       nextChapter: next ? { _id: next._id, title: next.title } : null,
-      viewer: viewer ? { liked: !!like, following: !!follow, ...(publication.webtoon && { followedSeries: !!followedSeries }), own: viewer._id === creator?.userId } : null,
+      viewer: viewer ? { liked: !!like, following: !!follow, followedSeries: !!followedSeries, own: viewer._id === creator?.userId } : null,
     };
   },
 });

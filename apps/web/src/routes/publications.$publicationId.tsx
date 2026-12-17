@@ -6,6 +6,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { ComicMissing } from "@/components/comics/comic-layout";
 import { ComicReader } from "@/components/comics/reader/comic-reader";
 import { PublicationDetails } from "@/components/comics/reader/publication-details";
+import SiteFooter from "@/components/site-footer";
 import { chapterMetadata } from "@/lib/seo/catalog";
 import { publicHead } from "@/lib/seo/head";
 
@@ -33,11 +34,11 @@ function PublicationPage() {
   useLayoutEffect(() => {
     if (!window.location.hash && window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
   }, [publicationId]);
-  if (!publication) return <ComicMissing title="Chapitre introuvable" />;
+  if (!publication) return <><ComicMissing title="Chapitre introuvable" /><SiteFooter /></>;
   return (
-    <main>
-      <ComicReader publication={publication} />
-      <PublicationDetails key={publication._id} publication={publication} />
-    </main>
+    <ComicReader publication={publication}>
+      <PublicationDetails publication={publication} />
+      <SiteFooter />
+    </ComicReader>
   );
 }

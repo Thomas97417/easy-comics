@@ -5,6 +5,22 @@ import { clamp } from "./geometry";
 export type Publication = NonNullable<FunctionReturnType<typeof api.comicPublications.get>>;
 export type ReadingMode = "page" | "spread" | "scroll";
 
+// Les événements des fenêtres ouvertes depuis le lecteur remontent aussi par React.
+// Seules les planches et leurs marges doivent déclencher les gestes de lecture.
+export function isReaderPageTarget({ target, currentTarget }: Pick<Event, "target" | "currentTarget">) {
+  return target === currentTarget || (target instanceof Element && !!target.closest(".reader-sheets"));
+}
+
+// Les planches et les commentaires défilent ensemble. Seule la partie qui
+// précède les détails de publication compte pour les commandes de lecture.
+export function chapterHeight(view: HTMLElement) {
+  return view.querySelector<HTMLElement>(".reader-details")?.offsetTop || view.scrollHeight;
+}
+
+export function chapterScrollEnd(view: HTMLElement) {
+  return Math.max(0, chapterHeight(view) - view.clientHeight);
+}
+
 export function readingPosition(mode: ReadingMode, index: number, count: number) {
   const size = mode === "spread" ? 2 : 1;
   const first = Math.floor(clamp(index, 0, count - 1) / size) * size;

@@ -4,24 +4,39 @@ import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { maxCommentLength } from "@my-better-t-app/backend/comic-file";
 import { useConvexAuth, useMutation, usePaginatedQuery } from "convex/react";
 import { MessageCircle, Send } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { createContext, useContext, useState, type FormEvent, type ReactNode } from "react";
 import { CompactCount } from "@/components/compact-count";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
-import { comicActionMessage } from "@/lib/comic/cloud";
+import { comicActionMessage } from "@/lib/comic/errors";
 import { formatComicDate } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ComicLoading, ComicLoadMore, comicButton } from "./comic-layout";
+
+function useCommentDraft() {
+  const [body, setBody] = useState("");
+  const [pending, setPending] = useState(false);
+  return { body, setBody, pending, setPending };
+}
+
+const DraftContext = createContext<ReturnType<typeof useCommentDraft> | null>(null);
+
+// Le formulaire change de parent en mode défilement. Le brouillon reste
+// attaché au chapitre et à la session qui l’a ouvert.
+export function CommentDraftProvider({ children }: { children: ReactNode }) {
+  const draft = useCommentDraft();
+  return <DraftContext value={draft}>{children}</DraftContext>;
+}
 
 function CommentForm({ publicationId }: { publicationId: Id<"publications"> }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const returnTo = useLocation({ select: (location) => location.href });
   const addComment = useMutation(api.comicInteractions.comment);
-  const [body, setBody] = useState("");
-  const [pending, setPending] = useState(false);
-  if (isLoading) return null;
+  const draft = useContext(DraftContext);
+  if (isLoading || !draft) return null;
+  const { body, setBody, pending, setPending } = draft;
   if (!isAuthenticated) {
     return <Link to="/sign-in" search={{ retour: returnTo }} className={cn(buttonVariants({ variant: "outline" }), comicButton)}>Se connecter pour commenter</Link>;
   }
@@ -49,13 +64,16 @@ function CommentForm({ publicationId }: { publicationId: Id<"publications"> }) {
   );
 }
 
-export function PublicationComments({ publicationId, count }: { publicationId: Id<"publications">; count: number }) {
+export function PublicationComments({ publicationId, count, action }: { publicationId: Id<"publications">; count: number; action?: ReactNode }) {
   const { results, status, loadMore } = usePaginatedQuery(api.comicInteractions.listComments, { publicationId }, { initialNumItems: 12 });
   return (
     <section id="commentaires" aria-labelledby="publication-comments" className="space-y-5 border-t py-6">
-      <h2 id="publication-comments" className="flex items-center gap-2 text-xl font-bold">
-        <MessageCircle className="size-5 text-primary" aria-hidden="true" /> Commentaires <span className="text-sm text-muted-foreground">(<CompactCount count={count} />)</span>
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="publication-comments" className="flex items-center gap-2 text-xl font-bold">
+          <MessageCircle className="size-5 text-primary" aria-hidden="true" /> Commentaires <span className="text-sm text-muted-foreground">(<CompactCount count={count} />)</span>
+        </h2>
+        {action}
+      </div>
       <CommentForm publicationId={publicationId} />
       {status === "LoadingFirstPage" ? <ComicLoading label="Chargement des commentaires…" /> : results.length ? (
         <ul className="space-y-5">

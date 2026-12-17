@@ -1,8 +1,8 @@
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Link } from "@tanstack/react-router";
 import type { PaginatedQueryItem } from "convex/react";
-import { ArrowRight, BookOpen } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { ArrowRight, BookOpen, GalleryVertical } from "lucide-react";
+import { PortraitCover } from "@/components/comics/publication-portrait";
 import { clamp } from "@/lib/comic/geometry";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +12,7 @@ export function ReadingCard({ item }: { item: Reading }) {
   const { seriesId, publicationId, cover, title, chapterTitle, chapter, chapterCount, pageCount } = item;
   const page = Math.min(item.index + 1, pageCount);
   const chapterLabel = `Chapitre ${chapter}${chapterCount ? ` sur ${chapterCount}` : ""}`;
-  const pageLabel = item.webtoon ? "Webtoon" : `Page ${page} sur ${pageCount}`;
+  const pageLabel = item.webtoon ? "Webtoon" : pageCount > 1 ? `Page ${page} sur ${pageCount}` : undefined;
   // Chaque chapitre occupe la même portion de la barre. Si des numéros
   // manquent, seule la progression dans le chapitre courant est connue.
   // Sur une dernière planche encore en cours, ne compter que la partie déjà parcourue.
@@ -23,46 +23,63 @@ export function ReadingCard({ item }: { item: Reading }) {
   const news = "Nouveau chapitre";
   const label = item.isNewChapter ? `Lire la suite de ${title}, ${news}` : `Reprendre ${title}`;
 
+  const ChapterIcon = item.webtoon ? GalleryVertical : BookOpen;
+  const max = chapterCount ?? 1;
+  const percent = Math.floor(100 * value / max);
+  const progress = `${percent} % ${chapterCount ? "de la série" : "du chapitre"}`;
+  const position = [chapterLabel, pageLabel, progress].filter(Boolean).join(", ");
+  const showPage = !item.webtoon && pageCount > 1 && !item.isNewChapter;
+
   return (
-    <li className="@container">
+    <li className="@container min-w-0">
       <Link
         to="/publications/$publicationId" params={{ publicationId }}
-        aria-label={`${label}, ${chapterLabel}, ${pageLabel}`}
-        className="group flex h-full min-h-36 overflow-hidden rounded-xl border bg-card motion-safe:transition-colors hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-ring"
+        aria-label={`${label}, ${position}`}
+        className="group flex h-full flex-col overflow-hidden rounded-xl border bg-card motion-safe:transition-[translate,border-color,box-shadow] motion-safe:duration-200 hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-safe:hover:-translate-y-1 motion-safe:hover:shadow-md"
       >
-        <div className="relative grid w-[27%] max-w-32 shrink-0 place-items-center overflow-hidden bg-muted text-muted-foreground">
-          {cover ? (
-            <img src={cover} alt="" decoding="async" className="absolute inset-0 size-full object-cover object-top motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105" />
-          ) : <BookOpen className="size-7" aria-hidden="true" />}
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-2.5 px-4 py-3 @sm:px-6 @3xl:flex-row @3xl:items-center @3xl:justify-between @3xl:gap-8 @3xl:px-8">
-          <div className="min-w-0 @3xl:flex-1">
-            {item.isNewChapter && <p className="mb-1 text-xs font-semibold text-primary">{news}</p>}
-            <h3 id={`reading-${seriesId}`} className="line-clamp-2 text-lg leading-tight font-bold tracking-tight wrap-anywhere group-hover:text-primary @3xl:text-2xl">
-              {title}
-            </h3>
-            {chapterTitle !== title && <p className="mt-1 hidden truncate text-sm text-muted-foreground @3xl:block">{chapterTitle}</p>}
-          </div>
-          <div className="space-y-2 @3xl:w-[36%]">
-            <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs font-medium tabular-nums @sm:text-sm">
-              <span className="hidden @sm:inline">{chapterLabel}</span>
-              <span className="@sm:hidden">Ch. {chapter}{chapterCount && ` / ${chapterCount}`}</span>
-              <span className="text-muted-foreground">{pageLabel}</span>
+        <div className="relative">
+          <PortraitCover cover={cover} series className="aspect-[5/6] rounded-none border-0 max-sm:aspect-[5/6]" />
+          <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/95 via-black/50 to-transparent px-3 pt-12 pb-3.5 text-xs font-semibold text-white tabular-nums @max-[10rem]:px-2 @min-[12rem]:text-[13px]">
+            {item.isNewChapter ? (
+              <span className="mb-1.5 inline-block rounded bg-brand px-2 py-1 text-[11px] font-bold text-brand-foreground @max-[10rem]:text-[10px]">{news}</span>
+            ) : item.webtoon && (
+              <span className="mb-1.5 inline-block rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase">Webtoon</span>
+            )}
+            <div className="flex items-center justify-between gap-1">
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <ChapterIcon className="size-3.5 shrink-0 @max-[10rem]:hidden" aria-hidden="true" />
+                <span className="truncate" title={chapterLabel}>
+                  <span className="@max-[12rem]:hidden">Chapitre </span><span className="@min-[12rem]:hidden">Ch. </span>
+                  {chapter}{chapterCount ? ` / ${chapterCount}` : ""}
+                </span>
+              </span>
+              <span className="shrink-0" title={progress}>{percent} %</span>
             </div>
-            <progress
-              aria-labelledby={`reading-${seriesId}`} aria-valuetext={`${chapterLabel}, ${pageLabel}`}
-              value={value} max={chapterCount ?? 1}
-              className="block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-border accent-brand [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-brand"
-            />
           </div>
-          <span className={cn(
-            buttonVariants({ variant: "brand" }),
-            "h-11 gap-2 rounded-md px-5 text-sm font-semibold",
-            "@max-3xl:h-auto @max-3xl:justify-start @max-3xl:border-0 @max-3xl:bg-transparent! @max-3xl:px-0 @max-3xl:text-primary @max-3xl:shadow-none",
-          )}>
-            {action}
-            <ArrowRight aria-hidden="true" className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
-          </span>
+          <progress
+            aria-labelledby={`reading-${seriesId}`} aria-valuetext={position}
+            value={value} max={max}
+            className="absolute inset-x-0 bottom-0 block h-1 w-full appearance-none bg-white/25 accent-brand [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-brand"
+          />
+        </div>
+        <div className="flex flex-1 flex-col p-3 @max-[10rem]:p-2.5 @min-[12rem]:p-3.5">
+          <h3 id={`reading-${seriesId}`} title={title}
+            className="line-clamp-2 text-[15px] leading-tight font-bold tracking-tight wrap-anywhere group-hover:text-primary @min-[12rem]:text-[17px]">
+            {title}
+          </h3>
+          {chapterTitle !== title && <p title={chapterTitle} className="mt-1 truncate text-xs text-muted-foreground @min-[12rem]:text-[13px]">{chapterTitle}</p>}
+          <div className="mt-auto flex items-center gap-1.5 pt-4 pr-0.5 text-xs font-bold text-primary @min-[12rem]:text-[13px]">
+            <span>{action}</span>
+            {showPage && (
+              <span title={pageLabel} className="text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums">
+                · p. {page}
+              </span>
+            )}
+            <ArrowRight aria-hidden="true" className={cn(
+              "ml-auto size-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5",
+              showPage && "@max-[10rem]:hidden",
+            )} />
+          </div>
         </div>
       </Link>
     </li>
