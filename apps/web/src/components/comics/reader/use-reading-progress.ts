@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
-import { clamp } from "@/lib/comic/geometry";
+import { clamp, type Point } from "@/lib/comic/geometry";
+import { chapterScrollEnd } from "@/lib/comic/reader";
 import type { ReadingProgress } from "@/lib/comic/reading-progress";
 
 type Props = {
   persist?: (progress: ReadingProgress, reachedEnd?: boolean) => void;
   viewport: RefObject<HTMLDivElement | null>;
+  detailsOrigin: RefObject<Point | null>;
   openedChapter: RefObject<string | null>;
   initial?: ReadingProgress;
   lastPage?: number;
@@ -12,7 +14,7 @@ type Props = {
 } & Omit<ReadingProgress, "x" | "y">;
 
 export function useReadingProgress({
-  persist, viewport, openedChapter, initial, publicationId, index, mode, zoom, fullscreen, lastPage,
+  persist, viewport, detailsOrigin, openedChapter, initial, publicationId, index, mode, zoom, fullscreen, lastPage,
 }: Props) {
   const latest = useRef<ReadingProgress>(undefined);
   const active = useRef(false);
@@ -23,13 +25,16 @@ export function useReadingProgress({
     const sheet = view?.querySelector<HTMLElement>(`[data-page="${index}"]`);
     if (!persist || !view || !sheet) return;
 
+    // Parcourir les commentaires ne doit ni déplacer le marque-page au-delà
+    // du chapitre ni provoquer de nouvelles écritures sur le compte.
+    const readingTop = () => Math.min(view.scrollTop, chapterScrollEnd(view));
     let height = sheet.offsetHeight;
     let width = view.scrollWidth - view.clientWidth;
-    let top = view.scrollTop;
+    let top = readingTop();
     let left = view.scrollLeft;
     // Le décalage vertical est relatif à la planche, pas à la hauteur du chapitre.
     const measure = () => {
-      top = view.scrollTop;
+      top = readingTop();
       left = view.scrollLeft;
       latest.current = {
         publicationId, index, mode, zoom,
@@ -43,8 +48,9 @@ export function useReadingProgress({
       const saved = latest.current;
       if (!saved || saved.index !== index || saved.mode !== mode || saved.zoom !== zoom) return false;
       view.scrollLeft = saved.x * width;
-      view.scrollTop = sheet.offsetTop + saved.y * height;
-      top = view.scrollTop;
+      const end = chapterScrollEnd(view);
+      if (view.scrollTop <= end) view.scrollTop = Math.min(end, sheet.offsetTop + saved.y * height);
+      top = readingTop();
       left = view.scrollLeft;
       return true;
     };
@@ -60,20 +66,21 @@ export function useReadingProgress({
       if (reachedEnd && mode === "scroll" && lastPage !== undefined && lastPage !== index) {
         const last = view.querySelector<HTMLElement>(`[data-page="${lastPage}"]`);
         if (last?.offsetHeight) {
-          persist({ ...current, index: lastPage, y: (view.scrollTop - last.offsetTop) / last.offsetHeight }, true);
+          persist({ ...current, index: lastPage, y: (readingTop() - last.offsetTop) / last.offsetHeight }, true);
           return;
         }
       }
       persist(current, reachedEnd);
     };
     const schedule = () => {
+      if (detailsOrigin.current !== null && view.scrollTop > chapterScrollEnd(view) + 1) return;
       // À la sortie du plein écran, le navigateur peut d’abord recadrer le
       // défilement dans la nouvelle fenêtre, avant la notification de taille.
       if (height > 0 && (height !== sheet.offsetHeight || width !== view.scrollWidth - view.clientWidth)) {
         restore();
         return;
       }
-      if (view.scrollTop === top && view.scrollLeft === left) return;
+      if (readingTop() === top && view.scrollLeft === left) return;
       active.current = true;
       measure();
       window.clearTimeout(timer);
@@ -98,7 +105,7 @@ export function useReadingProgress({
 
     const image = lastPage === undefined ? null : view.querySelector<HTMLImageElement>(`[data-page="${lastPage}"] img`);
     const stopWatching = image && !finished.current && watchPageEnd(view, image, () => {
-      if (!active.current || finished.current) return;
+      if (!active.current || finished.current || detailsOrigin.current !== null) return;
       finished.current = true;
       save(true);
     });
@@ -120,7 +127,7 @@ export function useReadingProgress({
       document.removeEventListener("visibilitychange", flush);
       window.removeEventListener("pagehide", flush);
     };
-  }, [persist, viewport, openedChapter, initial, publicationId, index, mode, zoom, fullscreen, lastPage]);
+  }, [persist, viewport, detailsOrigin, openedChapter, initial, publicationId, index, mode, zoom, fullscreen, lastPage]);
 }
 
 // La dernière page peut être préchargée, hors écran ou plus haute que la fenêtre.

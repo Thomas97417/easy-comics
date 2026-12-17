@@ -1,9 +1,10 @@
 .reader-stage {
   --gutter: clamp(7.5rem, 12vw, 12rem);
+  --page-padding: clamp(0.5rem, 2svh, 1.5rem);
   position: relative;
   min-height: 0;
   background: var(--surround);
-  padding-block: clamp(0.5rem, 2svh, 1.5rem);
+  padding-block: var(--page-padding);
 }
 
 /* Trame légère sur les marges, hors du papier. */
@@ -28,30 +29,38 @@
 }
 
 .reader-sheets {
+  --page-height: calc(100cqh - 2 * var(--sheet-padding, 0px));
   display: flex;
   align-items: center;
   justify-content: center;
   width: max-content;
   min-width: 100%;
   min-height: 100%;
+  padding-block: var(--sheet-padding, 0px);
   gap: 4px;
 }
 
 .reader-sheet {
   flex: none;
-  width: calc(min(100cqw, 100cqh * var(--ratio)) * var(--scale));
+  width: calc(min(var(--page-width, 100cqw), var(--page-height) * var(--ratio)) * var(--scale));
   aspect-ratio: var(--ratio);
   box-shadow: 0 2px 6px #0001, 0 8px 24px #0002;
 }
 
 .reader-sheets[data-mode="spread"] .reader-sheet:not(:only-child) {
-  width: calc(min(50cqw - 2px, 100cqh * var(--ratio)) * var(--scale));
+  width: calc(min(var(--page-width, 100cqw) / 2 - 2px, var(--page-height) * var(--ratio)) * var(--scale));
+}
+
+/* Les marges des planches ne doivent pas réduire la largeur des commentaires. */
+[data-reader-scroll] .reader-stage {
+  --sheet-padding: var(--page-padding);
+  padding: 0;
 }
 
 .reader-sheets[data-mode="scroll"] {
   flex-direction: column;
   gap: 1rem;
-  width: calc(min(100%, 56rem) * var(--scale));
+  width: calc(min(var(--page-width, 100%), 56rem) * var(--scale));
   min-width: 0;
   margin-inline: auto;
 }
@@ -61,12 +70,16 @@
 }
 
 .reader-sheets[data-mode="scroll"]:has(> :only-child) {
-  width: calc(100% * var(--scale));
+  width: calc(var(--page-width, 100%) * var(--scale));
 }
 
 @media (width >= 48rem) {
-  .reader-stage[data-navigation] {
+  .comic-reader:not([data-reader-scroll]) .reader-stage[data-navigation] {
     padding-inline: var(--gutter);
+  }
+
+  [data-reader-scroll] .reader-stage[data-navigation] {
+    --page-width: calc(100cqw - 2 * var(--gutter));
   }
 }
 
@@ -82,12 +95,13 @@ html:has(.reader-fullscreen) {
 }
 
 .reader-fullscreen .reader-stage {
+  --page-padding: 0px;
   grid-row: 1 / -1;
   padding: 0;
   background: #080808;
 }
 
-.reader-fullscreen .reader-stage button span {
+.reader-fullscreen .reader-stage > .reader-bar span {
   border-radius: var(--radius);
   padding: 0.25rem;
   color: white;
@@ -108,6 +122,11 @@ html:has(.reader-fullscreen) {
   width: 100%;
 }
 
+/* Garder les actions de fin accessibles quand la barre de zoom réapparaît. */
+.reader-fullscreen .reader-details {
+  padding-bottom: 2.5rem;
+}
+
 .reader-fullscreen[data-idle] {
   cursor: none;
 }
@@ -124,7 +143,7 @@ html:has(.reader-fullscreen) {
 }
 
 [data-webtoon] .reader-stage {
-  padding: 0;
+  --page-padding: 0px;
 }
 
 [data-webtoon] .reader-sheets[data-mode="scroll"] {
@@ -142,24 +161,60 @@ html:has(.reader-fullscreen) {
   object-fit: fill;
 }
 
-@media (width < 48rem) {
-  [data-webtoon]:not(.reader-fullscreen) {
-    position: relative;
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
+/* La hauteur réservée reste identique quand le zoom rend la planche défilante. */
+.comic-reader {
+  --reader-header-height: 4.5rem;
+}
 
-  [data-webtoon]:not(.reader-fullscreen) > header {
-    position: absolute;
-    z-index: 1;
-    width: 100%;
+@media (width < 40rem) {
+  .comic-reader:not([data-webtoon]) {
+    --reader-header-height: 3.625rem;
+  }
+}
+
+.comic-reader:not([data-webtoon]) > header {
+  height: var(--reader-header-height);
+}
+
+[data-reader-scroll]:not(.reader-fullscreen) {
+  position: relative;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+/* Superposer les deux barres sans redimensionner les planches ni faire défiler la fenêtre. */
+[data-reader-scroll="scroll"]:not([data-webtoon], .reader-fullscreen) {
+  overflow: clip;
+}
+
+/* Laisser les derniers liens accessibles même si la barre de retour reste visible. */
+[data-reader-scroll="scroll"]:not([data-webtoon]) .reader-details footer {
+  padding-bottom: 2rem;
+}
+
+[data-reader-scroll]:not(.reader-fullscreen) > header,
+[data-reader-scroll="scroll"]:not(.reader-fullscreen) > .reader-controls {
+  position: absolute;
+  z-index: 1;
+  width: 100%;
+
+  @media (prefers-reduced-motion: no-preference) {
     transition: translate 180ms ease;
   }
+}
 
-  [data-webtoon]:not(.reader-fullscreen):has(.reader-stage[data-hidden]) > header:not(:focus-within) {
-    translate: 0 -105%;
-  }
+[data-header-hidden]:not(.reader-fullscreen) > header:not(:focus-within) {
+  translate: 0 -105%;
+}
 
-  [data-webtoon]:not(.reader-fullscreen) .reader-viewport {
-    padding-top: 4.5rem;
-  }
+/* Garder le retour aux planches, la navigation au clavier et le curseur de page accessibles. */
+[data-reader-scroll="scroll"][data-header-hidden]:not(.reader-fullscreen) > .reader-controls:not([data-return], :active, :has(:focus-visible)) {
+  translate: 0 105%;
+}
+
+[data-reader-scroll]:not(.reader-fullscreen) .reader-viewport {
+  padding-top: var(--reader-header-height);
+}
+
+[data-reader-scroll]:not(.reader-fullscreen) .reader-sheets {
+  scroll-margin-top: var(--reader-header-height);
 }

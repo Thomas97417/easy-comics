@@ -14,12 +14,19 @@ export function setupReaderTests() {
     dom = new JSDOM("<!doctype html><body><textarea></textarea><footer></footer></body>", {
       url: "https://trame.test/publications/test", pretendToBeVisual: true,
     });
+    // Le changement de compte recrée la section du chapitre.
+    const element = dom.window.HTMLElement.prototype;
+    const bounds = element.getBoundingClientRect;
+    element.getBoundingClientRect = function () {
+      return this.getAttribute("aria-label") === "Lecteur de bande dessinée" ? { bottom: 800 } : bounds.call(this);
+    };
     const globals = {
       window: dom.window, document: dom.window.document, Node: dom.window.Node,
       Element: dom.window.Element, HTMLElement: dom.window.HTMLElement,
       getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
       requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
       cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+      MutationObserver: dom.window.MutationObserver,
       ResizeObserver: class { observe() {} disconnect() {} },
     };
     previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
@@ -45,15 +52,14 @@ export function renderWithRouter(children, client = {}) {
     createElement(ConvexProviderWithAuth, { client, useAuth }, children))));
 }
 
-export function renderReader(pages, seriesId = "album", publicationId = "test", client, { chapter = 1, nextChapter = null, webtoon } = {}) {
+export function renderReader(pages, seriesId = "album", publicationId = "test", client, { chapter = 1, nextChapter = null, webtoon, children } = {}) {
   const publication = {
     _id: publicationId, title: "L’envol", series: { _id: seriesId, title: "Ciel", chapter },
     creator: { _id: "auteur", name: "Vince" },
     webtoon, pages, pageCount: pages.length, previousChapter: null, nextChapter, commentCount: 0,
   };
-  const ui = renderWithRouter(createElement(ComicReader, { publication }), client);
+  const ui = renderWithRouter(createElement(ComicReader, { publication }, children), client);
   const viewport = () => ui.getByRole("region", { name: webtoon ? "Chapitre" : "Planches" });
-  ui.getByRole("region", { name: "Lecteur de bande dessinée" }).getBoundingClientRect = () => ({ bottom: 800 });
   return {
     ...ui, get view() { return viewport(); },
     images: () => within(viewport()).queryAllByRole("img").map((image) => image.getAttribute("src")),

@@ -4,7 +4,7 @@ import { useHydrated } from "@tanstack/react-router";
 import { useConvexAuth, usePaginatedQuery, useQueries, type PaginationStatus, type RequestForQueries } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ComicLoadMore, comicWidth } from "@/components/comics/comic-layout";
 import { Button } from "@/components/ui/button";
 import { localSeriesProgress, subscribeToProgress } from "@/lib/comic/reading-progress";
@@ -12,7 +12,21 @@ import { cn } from "@/lib/utils";
 import { ReadingCard, type Reading } from "./reading-card";
 
 const pageSize = 6;
-const previewSize = 2;
+
+// L’aperçu occupe une rangée. Une série seule garde la même largeur que dans la grille complète.
+const breakpoints = [36, 48, 64, 80].map((width) => `(min-width: ${width}rem)`);
+
+function watchColumns(update: () => void) {
+  const media = breakpoints.map((query) => window.matchMedia?.(query));
+  for (const match of media) match?.addEventListener("change", update);
+  return () => {
+    for (const match of media) match?.removeEventListener("change", update);
+  };
+}
+
+function readingColumns() {
+  return 2 + breakpoints.filter((query) => window.matchMedia?.(query).matches).length;
+}
 
 export function ContinueReading() {
   const hydrated = useHydrated();
@@ -80,33 +94,36 @@ type ShelfProps = { items: Reading[]; status: PaginationStatus; loadMore: () => 
 
 function ReadingShelf({ items, status, loadMore }: ShelfProps) {
   const [expanded, setExpanded] = useState(false);
+  const previewSize = useSyncExternalStore(watchColumns, readingColumns, () => 2);
   // Une page peut ne contenir que des séries terminées ou des chapitres retirés.
   useEffect(() => {
     if (items.length <= previewSize && status === "CanLoadMore") loadMore();
-  }, [items.length, status, loadMore]);
+  }, [items.length, previewSize, status, loadMore]);
   if (!items.length) return null;
   const ToggleIcon = expanded ? ChevronUp : ChevronDown;
   // Une parution récente peut concerner une série lue il y a longtemps.
   const ordered = [...items].sort((a, b) =>
     (b.isNewChapter ? b.publishedAt : 0) - (a.isNewChapter ? a.publishedAt : 0));
+  const canExpand = ordered.length > previewSize;
   const shown = expanded ? ordered : ordered.slice(0, previewSize);
   return (
     <section aria-labelledby="resume-title" className="border-b">
       <div className={cn(comicWidth, "py-7 sm:py-9")}>
-        <div className="mb-4 flex items-center justify-between gap-3 sm:mb-5">
-          <h2 id="resume-title" className="comic-type section-title text-[clamp(1.35rem,5.75vw,2.4rem)]">
+        <div className="mb-4 flex items-center justify-between gap-2 sm:mb-5">
+          <h2 id="resume-title" className="comic-type section-title text-[clamp(1.2rem,5.75vw,2.4rem)]">
             Reprendre la lecture
           </h2>
-          {items.length > previewSize && (
+          {canExpand && (
             <Button
               variant="ghost" aria-expanded={expanded} aria-controls="reading-list"
-              onClick={() => setExpanded(!expanded)} className="min-h-10 rounded-md font-semibold sm:text-sm"
+              onClick={() => setExpanded(!expanded)} className="min-h-10 gap-1 rounded-md px-1 font-semibold sm:gap-2 sm:px-3 sm:text-sm"
             >
               {expanded ? "Réduire" : "Voir plus"} <ToggleIcon aria-hidden="true" />
             </Button>
           )}
         </div>
-        <ul id="reading-list" className={cn("grid gap-4 sm:gap-6", shown.length > 1 && "md:grid-cols-2")}>
+        <ul id="reading-list" className="grid gap-3 sm:gap-5 xl:gap-6"
+          style={{ gridTemplateColumns: `repeat(${previewSize}, minmax(0, 1fr))` }}>
           {shown.map((item) => <ReadingCard key={item.seriesId} item={item} />)}
         </ul>
         {expanded && <ComicLoadMore status={status} onMore={loadMore} />}

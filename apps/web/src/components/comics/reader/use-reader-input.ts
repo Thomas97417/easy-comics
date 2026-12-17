@@ -1,18 +1,19 @@
 import { useEffect, useEffectEvent, useRef, type PointerEvent, type RefObject, type Touch, type TouchEvent } from "react";
+import { chapterScrollEnd, isReaderPageTarget } from "@/lib/comic/reader";
 
 type Props = {
   reader: RefObject<HTMLElement | null>;
-  episode?: RefObject<HTMLDivElement | null>;
+  scrollView?: RefObject<HTMLDivElement | null>;
   fullscreen: boolean;
   toggleFullscreen: () => void;
-  turn: (direction: -1 | 1) => void;
+  turn: (direction: -1 | 1, byScreen?: boolean) => void;
   goTo: (index: number) => void;
   count: number;
   zoom: number;
   changeZoom: (percent: number) => void;
 };
 
-export function useReaderInput({ reader, episode, fullscreen, toggleFullscreen, turn, goTo, count, zoom, changeZoom }: Props) {
+export function useReaderInput({ reader, scrollView, fullscreen, toggleFullscreen, turn, goTo, count, zoom, changeZoom }: Props) {
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
     const element = reader.current;
     if (fullscreen && event.key === "Escape" && !event.defaultPrevented) {
@@ -24,24 +25,25 @@ export function useReaderInput({ reader, episode, fullscreen, toggleFullscreen, 
     if (event.ctrlKey || event.metaKey || event.altKey || (event.shiftKey && event.key !== "+")) return;
     if (event.target instanceof Element) {
       if (event.target !== document.body && !element.contains(event.target)) return;
-      if (event.target.closest("input:not([type=range]), textarea, select, [contenteditable], [role=dialog], [role=menu]")) return;
+      if (event.target.closest(".reader-details, input:not([type=range]), textarea, select, [contenteditable], [role=dialog], [role=menu]")) return;
       // Le curseur gère lui-même les flèches et les touches Début et Fin.
       if (event.target.closest("input[type=range], [role=slider]") && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     }
     if (!fullscreen && element.getBoundingClientRect().bottom < window.innerHeight / 2) return;
 
-    // Le défilement d’un chapitre s’effectue dans le lecteur, même avant le
-    // premier clic. Laisser la page défiler vers les commentaires à la fin.
-    const view = episode?.current;
-    if (view && event.key === "End") {
-      view.scrollTop = view.scrollHeight - view.clientHeight;
+    // Fin atteint les commandes du chapitre, même avec une longue discussion.
+    const view = scrollView?.current;
+    if (view && event.key === "End" && element.hasAttribute("data-webtoon")) {
+      const end = chapterScrollEnd(view);
+      if (view.scrollTop > end) return;
+      view.scrollTop = end;
       event.preventDefault();
       return;
     }
     if (view && (event.key === "PageDown" || event.key === "PageUp")) {
       const down = event.key === "PageDown";
       if (down ? view.scrollTop + view.clientHeight >= view.scrollHeight - 1 : view.scrollTop <= 0) return;
-      turn(down ? 1 : -1);
+      turn(down ? 1 : -1, true);
       event.preventDefault();
       return;
     }
@@ -69,7 +71,7 @@ export function useReaderInput({ reader, episode, fullscreen, toggleFullscreen, 
 
   const start = useRef<Touch | null>(null);
   function onTouchStart(event: TouchEvent) {
-    start.current = event.touches.length === 1 && zoom <= 100 ? event.touches[0] : null;
+    start.current = isReaderPageTarget(event) && event.touches.length === 1 && zoom <= 100 ? event.touches[0] : null;
   }
   function onTouchEnd(event: TouchEvent) {
     const origin = start.current;
@@ -81,7 +83,7 @@ export function useReaderInput({ reader, episode, fullscreen, toggleFullscreen, 
     if (Math.abs(dx) > Math.max(50, Math.abs(dy) * 2)) turn(dx < 0 ? 1 : -1);
   }
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (zoom > 100 && event.pointerType === "mouse" && event.button === 0) {
+    if (zoom > 100 && event.pointerType === "mouse" && event.button === 0 && isReaderPageTarget(event)) {
       event.currentTarget.setPointerCapture(event.pointerId);
     }
   }
