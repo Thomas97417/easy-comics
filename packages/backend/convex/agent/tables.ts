@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { operation } from "../../agent/activity";
 import { annotation } from "../../agent/annotations";
 import { reservation } from "../billing/tables";
 
@@ -107,7 +108,8 @@ export const agentTables = {
     plan: v.optional(v.string()),
     excluded: v.optional(v.array(v.string())),
     partial: v.optional(v.string()),
-    activity: v.optional(v.array(v.string())),
+    activity: v.optional(v.array(v.string())), // Historical planning labels.
+    operations: v.optional(v.array(operation)),
     calls: v.optional(v.number()),
     tokens: v.optional(v.number()),
     error: v.optional(v.string()),

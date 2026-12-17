@@ -67,6 +67,10 @@ test("découpage obligatoire en mode direct, double soumission et reprise après
   expect(partial.status).toBe("failed");
   expect(partial.error).toContain("Crédits");
   expect(partial.outputs).toHaveLength(1);
+  expect(partial.operations).toMatchObject([
+    { tool: "illustration", image: 1, status: "done", durationMs: expect.any(Number) },
+    { tool: "illustration", image: 2, status: "interrupted" },
+  ]);
   await alice.mutation(agent.turns.resume, { id });
   await queued.shift()();
   for (const timeout of timeouts) await timeout();
@@ -75,6 +79,10 @@ test("découpage obligatoire en mode direct, double soumission et reprise après
   expect(complete.spent).toBeCloseTo(0.09);
   expect(complete.outputs[0]).toBe(partial.outputs[0]);
   expect(complete.outputs).toHaveLength(2);
+  expect(complete.operations).toMatchObject([
+    partial.operations[0],
+    { tool: "illustration", image: 2, status: "done", durationMs: expect.any(Number) },
+  ]);
   expect(calls.map((s) => s.split("\n").at(-1))).toEqual(["Un train", "Un quai", "Un quai"]);
   await alice.mutation(agent.turns.finish, { id, applied: true });
   expect((await state()).active).toBeUndefined();

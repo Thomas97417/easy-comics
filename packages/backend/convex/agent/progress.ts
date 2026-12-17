@@ -1,23 +1,23 @@
 "use node";
 import { parsePartialJSON, type ChatMiddleware } from "@tanstack/ai";
+import { planningTools, type PlanningOperation } from "../../agent/activity";
 import { maxPlanningCalls, providerForModel } from "../../agent/models";
 import type { Doc } from "../_generated/dataModel";
 import { ProviderError } from "./generation";
 
 const maxTools = 8;
-const actions = new Map([
-  ["inspectPage", "Lecture de la planche"],
-  ["inspectLayer", "Lecture du calque"],
-  ["inspectSelection", "Vérification de la sélection"],
-  ["getPagePreview", "Examen de la planche"],
-  ["measureText", "Estimation de la place du texte"],
-  ["validateLayout", "Vérification des chevauchements"],
-  ["proposeChanges", "Vérification de la proposition"],
-]);
+
+function needsReview(result: unknown) {
+  if (!result || typeof result !== "object") return false;
+  return "error" in result || ("valid" in result && result.valid === false) ||
+    ("fits" in result && result.fits === false) ||
+    ("outside" in result && Array.isArray(result.outside) && result.outside.length > 0) ||
+    ("overlaps" in result && Array.isArray(result.overlaps) && result.overlaps.length > 0);
+}
 
 type Progress = {
   partial: string;
-  activity: string[];
+  operations: PlanningOperation[];
   calls: number;
   tokens: number;
   spent: number;
@@ -27,7 +27,10 @@ type Progress = {
 export type Publish = (progress: Progress) => Promise<boolean>;
 
 export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish): ChatMiddleware {
-  const activity: string[] = [];
+  const operations: PlanningOperation[] = [];
+  // Provider IDs only correlate callbacks in this worker. Never publish them or tool inputs/results.
+  const pending = new Map<string, number>();
+  let published = Promise.resolve();
   let calls = 0;
   let priced = 0;
   let tokens = turn.tokens ?? 0;
@@ -38,13 +41,17 @@ export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish): ChatMi
   let updates = 0;
 
   const included = providerForModel(turn.settings.chatModel) === "trame";
-  async function send(usageCost?: number) {
-    const active = await publish({
-      activity: [...activity], partial, calls: (turn.calls ?? 0) + calls,
+  function send(usageCost?: number) {
+    const update = {
+      operations: [...operations], partial, calls: (turn.calls ?? 0) + calls,
       spent: included ? turn.spent : spent, tokens, costKnown: turn.costKnown && (included || priced === calls),
       usageCost: included ? usageCost : undefined,
+    };
+    // Parallel tools may finish together. Commit snapshots in order so a slower write cannot undo a result.
+    published = published.then(async () => {
+      if (!await publish(update)) throw new ProviderError("Demande interrompue.");
     });
-    if (!active) throw new ProviderError("Demande interrompue.");
+    return published;
   }
 
   return {
@@ -57,15 +64,21 @@ export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish): ChatMi
       await send();
       if (calls === maxPlanningCalls || toolCount >= maxTools) return { toolChoice: "none" };
     },
-    onBeforeToolCall() {
+    async onBeforeToolCall(_, { toolName, toolCallId }) {
       if (++toolCount > maxTools) return { type: "skip", result: { error: "Limite atteinte, fournis le plan final." } };
+      const tool = planningTools.find((name) => name === toolName);
+      if (!tool) return;
+      pending.set(toolCallId, operations.length);
+      operations.push({ tool, startedAt: Date.now(), status: "running" });
+      await send();
     },
-    onAfterToolCall(_, { toolName, ok, result }) {
-      const label = actions.get(toolName);
-      if (!label || activity.length >= maxTools) return;
-      const issue = !ok || (result && typeof result === "object" &&
-        ("error" in result || ("valid" in result && !result.valid)));
-      activity.push(issue ? label + " · à revoir" : label);
+    async onAfterToolCall(_, { toolCallId, ok, result, duration }) {
+      const index = pending.get(toolCallId);
+      if (index === undefined) return;
+      pending.delete(toolCallId);
+      const status = !ok || needsReview(result) ? "review" : "done";
+      operations[index] = { ...operations[index], status, durationMs: duration };
+      await send();
     },
     async onChunk(ctx, chunk) {
       // Only display the assistant's public message. Commands, arguments and

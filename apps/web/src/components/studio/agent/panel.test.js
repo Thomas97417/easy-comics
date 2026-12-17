@@ -548,6 +548,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const second = { name: "Agrandir « Illustration 2 »" };
     await waitFor(() => expect(first.querySelector("img")?.src).toStartWith("blob:"));
     expect(gallery.queryByRole("button", second)).toBeNull();
+    expect(getByText("Génération de l’image 2 sur 2…")).toBeTruthy();
     expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("2");
     expect(getByRole("button", { name: "Références (personnages et style)" })).toBeTruthy();
     expect(mode.disabled).toBe(true);

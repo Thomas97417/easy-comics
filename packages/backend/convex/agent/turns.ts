@@ -5,6 +5,7 @@ import type { Id } from "../_generated/dataModel";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
+import { closeOperations } from "../../agent/activity";
 import {
   annotation, annotationSources, maxAnnotatedPlans, maxRequestLength, requestLength, validateAnnotations,
 } from "../../agent/annotations";
@@ -208,6 +209,8 @@ export const resume = mutation({
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
     await ctx.db.patch(id, {
       status: turn.plan ? "drawing" : "planning",
+      activity: turn.plan ? turn.activity : undefined,
+      operations: turn.plan ? turn.operations?.filter((item) => item.status !== "interrupted") : undefined,
       settings, imagePrice, openRouterCompatibility: undefined,
       error: undefined,
       step: turn.step + 1,
@@ -225,6 +228,7 @@ export const finish = mutation({
     const rejected = applied && excluded?.length ? reviewedPlan(turn, excluded).excluded : undefined;
     await ctx.db.patch(id, {
       status: applied ? "applied" : "dismissed", running: false, partial: undefined, excluded: rejected,
+      operations: closeOperations(turn.operations, "interrupted"),
     });
     await ctx.db.patch(thread._id, { active: undefined, working: false });
     await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);

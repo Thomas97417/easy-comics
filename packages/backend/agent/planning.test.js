@@ -56,6 +56,11 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
   expect(turn).toMatchObject({ status: "ready", calls: maxPlanningCalls, tokens: 450, costKnown: true, settings });
   expect(turn.spent).toBeCloseTo(0.06);
   expect(turn.partial).toBeUndefined();
+  expect(turn.operations.map(({ tool, status }) => [tool, status])).toEqual([
+    ["inspectPage", "done"], ["inspectSelection", "done"], ["inspectLayer", "done"],
+    ["validateLayout", "review"], ["measureText", "done"], ["proposeChanges", "review"],
+  ]);
+  expect(turn.operations.every((item) => item.durationMs >= 0)).toBe(true);
   expect(turn.activity).toContain("Vérification de la proposition · à revoir");
   expect(JSON.parse(turn.plan).commands[0].patch).toEqual({ x: 280 });
   expect(requests).toHaveLength(3);

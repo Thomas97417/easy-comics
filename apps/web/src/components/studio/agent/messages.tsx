@@ -85,7 +85,7 @@ export function Messages({
   useEffect(() => {
     const scroll = viewport.current;
     if (visible && !hidden && scroll && keepLatestInView.current) scroll.scrollTop = scroll.scrollHeight;
-  }, [visible, hidden, latest, active?.status, active?.outputs.length, active?.partial, active?.calls]);
+  }, [visible, hidden, latest, active?.status, active?.outputs.length, active?.partial, active?.calls, active?.operations?.length]);
 
   return (
     <div

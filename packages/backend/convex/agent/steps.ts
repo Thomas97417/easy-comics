@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { reserve, settle } from "../billing/quota";
 import { internalMutation, type MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
+import { closeOperations, planningOperation } from "../../agent/activity";
 import { annotationSources } from "../../agent/annotations";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { providerForModel } from "../../agent/models";
@@ -53,6 +54,7 @@ async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string
   await settle(ctx, turn, imageCost);
   await ctx.db.patch(turn._id, {
     status: "failed", running: false, partial: undefined, error,
+    operations: closeOperations(turn.operations, "interrupted"),
     ...(turn.status === "drawing" && turn.running && imageTotals(turn, imageCost)),
   });
   await reportCompletion(ctx, turn, "failed");
@@ -111,7 +113,15 @@ export const take = internalMutation({
       return null;
     }
     const history = turn.status === "planning" ? await planningHistory(ctx, turn) : [];
-    await ctx.db.patch(id, { running: true });
+    await ctx.db.patch(id, {
+      running: true,
+      ...(turn.status === "drawing" && {
+        operations: [
+          ...(turn.operations ?? []),
+          { tool: "illustration", image: turn.outputs.length + 1, startedAt: Date.now(), status: "running" },
+        ],
+      }),
+    });
     return { turn, history, sealed, provider };
   },
 });
@@ -122,7 +132,8 @@ export const progress = internalMutation({
   args: {
     ...ticket,
     partial: v.string(),
-    activity: v.array(v.string()),
+    activity: v.optional(v.array(v.string())),
+    operations: v.optional(v.array(planningOperation)),
     calls: v.number(),
     tokens: v.number(),
     spent: v.number(),
@@ -173,7 +184,10 @@ export const complete = internalMutation({
       const { drawings } = validatePlan(parsed, contextSchema.parse(JSON.parse(turn.context)));
       const status = drawings.length ? "approval" : parsed.commands.length ? "ready" : "answered";
       if (notes?.length) await rememberNarrative(ctx, turn, notes);
-      await ctx.db.patch(id, { running: false, partial: undefined, plan, status, imagePrice });
+      await ctx.db.patch(id, {
+        running: false, partial: undefined, plan, status, imagePrice,
+        operations: closeOperations(turn.operations, "interrupted"),
+      });
       await reportCompletion(ctx, turn, status);
       return true;
     }
@@ -188,6 +202,7 @@ export const complete = internalMutation({
     const done = outputs.length === drawings.length;
     await ctx.db.patch(id, {
       ...imageTotals(turn, cost),
+      operations: closeOperations(turn.operations, "done"),
       running: false,
       outputs,
       status: done ? "ready" : "drawing",
