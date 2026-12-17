@@ -65,6 +65,7 @@ function createAuth(ctx: GenericCtx<DataModel>) {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
+      revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) => {
         const actionCtx = requireActionCtx(ctx);
         await actionCtx.runAction(internal.sendEmails.sendResetPasswordEmail, {
