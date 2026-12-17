@@ -5,6 +5,7 @@ import type { Doc } from "../_generated/dataModel";
 import { closeOperations, planningOperation } from "../../agent/activity";
 import { annotationSources } from "../../agent/annotations";
 import { contextSchema, planSchema } from "../../agent/commands";
+import { chatCosts, imageTotals } from "../../agent/costs";
 import { providerForModel } from "../../agent/models";
 import { validatePlan } from "../../agent/validate";
 import { annotatedTurn, findThread, historyFor } from "./access";
@@ -43,11 +44,6 @@ async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, statu
     working: false,
     completion: { id: `${turn._id}:${turn.step}`, status, unread: true, at, notificationId },
   });
-}
-
-function imageTotals(turn: Doc<"agentTurns">, cost?: number) {
-  if (providerForModel(turn.settings.imageModel) === "trame") return {};
-  return { spent: turn.spent + (cost ?? 0), costKnown: turn.costKnown && cost !== undefined };
 }
 
 async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string, imageCost?: number) {
@@ -148,7 +144,7 @@ export const progress = internalMutation({
     if (providerForModel(turn.settings.chatModel) === "trame" && update.calls > (turn.calls ?? 0)) {
       if (!await admit(ctx, turn, "chat")) return false;
     }
-    await ctx.db.patch(id, update);
+    await ctx.db.patch(id, { ...update, costs: chatCosts(turn.settings.chatModel, update) });
     return true;
   },
 });

@@ -54,6 +54,14 @@ test("le repli manuel reste en place pendant la préparation, même si d’autre
   expect(header.getAttribute("aria-expanded")).toBe("false");
 });
 
+test("le premier appel en cours attend un montant et le chat affiche le cumul dès sa réception", () => {
+  const live = (amount, known) => view({ status: "planning", calls: 1, costs: { chat: { amount, known }, images: [] } });
+  const ui = render(live(0, false));
+  expect(ui.container.textContent).not.toContain("Non communiqué");
+  ui.rerender(live(0.0025, true));
+  expect(ui.getByText("Chat").closest('[data-slot="trace-line"]').textContent).toMatch(/0,0025\s\$US/);
+});
+
 test("l’historique associe les anciens libellés aux illustrations sans répéter la génération en cours", async () => {
   const activity = ["Lecture de la planche", "Vérification de la proposition · à revoir"];
   const image = { ...done, tool: "illustration", image: 1 };
@@ -64,4 +72,29 @@ test("l’historique associe les anciens libellés aux illustrations sans répé
   expect(ui.getByText("Lecture de la planche")).toBeTruthy();
   expect(ui.getByText("Illustration 1")).toBeTruthy();
   expect(ui.queryByText(/Illustration 2/)).toBeNull();
+});
+
+test("les coûts distinguent abonnement, prix manquant, tarif nul et reprise partiellement chiffrée", async () => {
+  const operations = [1, 2, 3].map((image) => ({ ...done, tool: "illustration", image }));
+  const costs = {
+    chat: "included",
+    images: [{ amount: 0, known: false }, { amount: 0, known: true }, { amount: 0.04, known: false }],
+  };
+  const ui = render(view({ status: "ready", operations, costs, calls: 1, spent: 0.04, costKnown: false }));
+  await act(async () => fireEvent.click(ui.getByRole("button")));
+  const row = (label) => ui.getByText(label).closest('[data-slot="trace-line"]').textContent;
+  expect(row("Chat")).toContain("Inclus avec Trame");
+  expect(row("Illustration 1")).toContain("Non communiqué");
+  expect(row("Illustration 2")).toMatch(/0,00\s\$US/);
+  expect(row("Illustration 3")).toMatch(/0,04\s\$US \(partiel\)/);
+});
+
+test("une ancienne demande garde son total sans ventiler le tarif estimé entre les illustrations", async () => {
+  const ui = render(view({
+    status: "applied", spent: 0.11, costKnown: true, imagePrice: 0.04, outputs: ["a", "b"], calls: 2,
+    operations: [1, 2].map((image) => ({ ...done, tool: "illustration", image })),
+  }));
+  await act(async () => fireEvent.click(ui.getByRole("button")));
+  expect(ui.getByText("Seul le total a été enregistré pour cette demande.")).toBeTruthy();
+  expect(ui.container.textContent).not.toContain("$US");
 });

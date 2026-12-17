@@ -1,20 +1,21 @@
 import { useState } from "react";
 import { CircleAlert, ListChecks, LoaderCircle } from "lucide-react";
-import { CompactCount } from "@/components/compact-count";
 import {
   Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceIcon, TraceLine, TraceTitle,
 } from "@/components/ui/trace";
 import { activitySteps } from "@/lib/comic/agent/activity";
 import { OperationLine } from "./operation-line";
+import { ChatUsage } from "./trace-cost";
 import type { Turn } from "./types";
 
 export function PlanningActivity({ turn }: { turn: Turn }) {
   const [open, setOpen] = useState<boolean>();
   const { calls, tokens } = turn;
   const planning = turn.status === "planning";
-  const steps = activitySteps(turn.operations, turn.activity);
+  const steps = activitySteps(turn.operations, turn.activity, turn.costs?.images);
   const count = steps.length;
-  const details = !!(count || calls || tokens);
+  const legacyCosts = !turn.costs && turn.spent > 0 && turn.outputs.length > 0;
+  const details = !!(count || calls || tokens || turn.costs || legacyCosts);
   if (!planning && !details) return null;
 
   const review = steps.filter((step) => step.status === "review").length;
@@ -42,14 +43,14 @@ export function PlanningActivity({ turn }: { turn: Turn }) {
           <TraceCollapsibleTrigger className="min-h-6 rounded-sm focus-visible:outline-offset-1">{header}</TraceCollapsibleTrigger>
           <TraceCollapsibleContent className="mt-1 pl-3">
             <Trace className="gap-1.5" aria-live={planning ? "polite" : undefined}>
-              {steps.map((step, index) => <OperationLine key={index} step={step} />)}
-              {(!!calls || !!tokens) && (
-                <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] leading-4 tabular-nums">
-                  {!!calls && <span><CompactCount count={calls} /> appel{calls > 1 ? "s" : ""} de chat</span>}
-                  {!!calls && !!tokens && <span aria-hidden="true">·</span>}
-                  {!!tokens && <span><CompactCount count={tokens} /> tokens</span>}
-                </div>
-              )}
+              {steps.filter((step) => step.tool !== "illustration").map((step, index) => (
+                <OperationLine key={index} step={step} />
+              ))}
+              <ChatUsage turn={turn} />
+              {steps.filter((step) => step.tool === "illustration").map((step) => (
+                <OperationLine key={step.label} step={step} />
+              ))}
+              {legacyCosts && <p className="text-[11px]">Seul le total a été enregistré pour cette demande.</p>}
             </Trace>
           </TraceCollapsibleContent>
         </TraceCollapsible>

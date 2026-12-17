@@ -58,6 +58,7 @@ test("découpage obligatoire en mode direct, double soumission et reprise après
   await queued.shift()();
   const planned = (await state()).turns[0];
   expect(planned).toMatchObject({ status: "approval", imagePrice: 0.04 });
+  expect(planned.costs).toEqual({ chat: { amount: 0.01, known: true }, images: [] });
   expect(calls).toHaveLength(0);
   await alice.mutation(agent.turns.approve, { id, changes: [{ index: 1, value: "Un train" }] });
   await expect(alice.mutation(agent.turns.approve, { id, changes: [] })).rejects.toThrow("validé");
@@ -67,6 +68,7 @@ test("découpage obligatoire en mode direct, double soumission et reprise après
   expect(partial.status).toBe("failed");
   expect(partial.error).toContain("Crédits");
   expect(partial.outputs).toHaveLength(1);
+  expect(partial.costs.images).toEqual([{ amount: 0.04, known: true }, { amount: 0, known: false }]);
   expect(partial.operations).toMatchObject([
     { tool: "illustration", image: 1, status: "done", durationMs: expect.any(Number) },
     { tool: "illustration", image: 2, status: "interrupted" },
@@ -77,6 +79,10 @@ test("découpage obligatoire en mode direct, double soumission et reprise après
   const complete = (await state()).turns[0];
   expect(complete.status).toBe("ready");
   expect(complete.spent).toBeCloseTo(0.09);
+  expect(complete.costs).toEqual({
+    chat: planned.costs.chat, images: [{ amount: 0.04, known: true }, { amount: 0.04, known: false }],
+  });
+  expect(complete.costKnown).toBe(false);
   expect(complete.outputs[0]).toBe(partial.outputs[0]);
   expect(complete.outputs).toHaveLength(2);
   expect(complete.operations).toMatchObject([
@@ -99,9 +105,16 @@ test("une image facturée mais illisible est comptée une seule fois avant repri
   const failed = (await state()).turns[0];
   expect(failed).toMatchObject({ status: "failed", costKnown: true, outputs: [] });
   expect(failed.spent).toBeCloseTo(0.05);
+  expect(failed.costs.images).toEqual([{ amount: 0.04, known: true }]);
   await alice.mutation(agent.turns.resume, { id });
   while (queued.length) await queued.shift()();
-  expect((await state()).turns[0].spent).toBeCloseTo(0.13);
+  const ready = (await state()).turns[0];
+  expect(ready.spent).toBeCloseTo(0.13);
+  expect(ready.costs).toEqual({
+    chat: { amount: 0.01, known: true }, images: [{ amount: 0.08, known: true }, { amount: 0.04, known: true }],
+  });
+  await alice.mutation(agent.turns.finish, { id, applied: true });
+  expect((await state()).turns[0].costs).toEqual(ready.costs);
 });
 
 test("l’expiration et l’arrêt ignorent les réponses tardives sans appel supplémentaire", async () => {

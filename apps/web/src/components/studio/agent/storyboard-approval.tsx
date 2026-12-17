@@ -1,13 +1,10 @@
 import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { percent } from "@/components/subscription/usage";
+import { money } from "@/lib/comic/agent/costs";
 import { TurnModel, useTurnModel } from "./turn-model";
 import { ConnectProvider } from "./connections";
 import type { OpenConnections, Turn } from "./types";
-
-export function money(cost: number) {
-  return Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(cost);
-}
 
 type Props = {
   turn: Turn;

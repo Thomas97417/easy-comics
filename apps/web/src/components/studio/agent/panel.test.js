@@ -557,9 +557,28 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(finished[1]).toEqual({ id: active._id, applied: false });
     const apply = { name: "Appliquer" };
     expect(within(reply).queryByRole("button", apply)).toBeNull();
+    const result = {
+      ...active, outputs: ["output-sky", "output-moon"], calls: 2, spent: 0.1118,
+      costs: {
+        chat: { amount: 0.0118, known: true },
+        images: [{ amount: 0.04, known: true }, { amount: 0.06, known: true }],
+      },
+      operations: [1, 2].map((image) => ({ tool: "illustration", image, startedAt: 1, durationMs: 1200, status: "done" })),
+    };
     await act(async () => {
-      updateConversation(true, [{ ...active, status: "ready", outputs: ["output-sky", "output-moon"] }], active._id);
+      updateConversation(true, [{ ...result, status: "ready" }], active._id);
     });
+    const total = within(reply).getByText("Coût · 0,1118 $US");
+    const storyboard = within(reply).getByRole("button", { name: "Ouvrir le découpage" });
+    expect(storyboard.compareDocumentPosition(total) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const details = within(reply).getByRole("button", { name: "2 étapes effectuées" });
+    expect(details.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => fireEvent.click(details));
+    const costFor = (label) => within(reply).getByText(label).closest('[data-slot="trace-line"]').textContent;
+    expect(costFor("Chat")).toMatch(/0,0118\s\$US/);
+    expect(costFor("Illustration 1")).toMatch(/0,04\s\$US/);
+    expect(costFor("Illustration 2")).toMatch(/0,06\s\$US/);
+    expect(total.isConnected).toBe(true);
     expect(within(reply).getByRole("button", apply).disabled).toBe(false);
     expect(within(reply).getByRole("button", { name: "Écarter la proposition" })).toBeTruthy();
     expect(queryByRole("button", { name: "Arrêter après cet appel" })).toBeNull();
@@ -570,8 +589,9 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(drawingBlob).toHaveBeenCalledTimes(2);
 
     await act(async () => {
-      updateConversation(true, [{ ...active, status: "applied", outputs: ["output-sky", "output-moon"] }]);
+      updateConversation(true, [{ ...result, status: "applied" }]);
     });
+    expect(within(reply).getByText("Coût · 0,1118 $US")).toBeTruthy();
     expect(within(reply).queryByRole("button", apply)).toBeNull();
     expect(field.value).toBe(draft);
     expect(sendButton().disabled).toBe(false);

@@ -188,6 +188,7 @@ test("le découpage Gemini et la retouche OpenAI utilisent la clé du fournisseu
   const ready = (await state()).turns[0];
   expect(ready).toMatchObject({ status: "ready", settings });
   expect(ready.outputs).toHaveLength(1);
+  expect(ready.costs).toEqual({ chat: { amount: 0, known: false }, images: [{ amount: 0, known: false }] });
   expect(imageKeys).toEqual(["Bearer test-refused", "Bearer test-replacement"]);
 });
 

@@ -6,6 +6,7 @@ import type { Operation } from "@my-better-t-app/backend/agent/activity";
 import { TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import type { ActivityStep } from "@/lib/comic/agent/activity";
 import { cn } from "@/lib/utils";
+import { TraceCost } from "./trace-cost";
 
 const icons = {
   inspectPage: FileText,
@@ -53,6 +54,7 @@ export function OperationLine({ step }: { step: ActivityStep }) {
         </TraceDescription>
       )}
       {!running && <TraceIcon><Indicator className="size-3" /></TraceIcon>}
+      {step.cost && <TraceCost cost={step.cost} />}
     </TraceLine>
   );
 }

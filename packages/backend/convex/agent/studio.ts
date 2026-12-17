@@ -208,6 +208,7 @@ export const messages = query({
           tokens,
           error,
           spent,
+          costs: turn.costs,
           costKnown,
           imagePrice: providerForModel(settings.imageModel) === "trame" ? undefined : imagePrice,
           imageQuota: (status === "approval" || (status === "failed" && !!plan)) &&
