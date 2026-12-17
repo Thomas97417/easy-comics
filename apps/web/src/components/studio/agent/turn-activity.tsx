@@ -95,7 +95,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
             disabled={busy || proposal.loading}
             onClick={() => proposal.apply?.()}
           >
-            <Check aria-hidden="true" /> Appliquer {proposal.review?.excluded.length ? "(" + proposal.review.count + ")" : ""}
+            <Check aria-hidden="true" /> Appliquer
           </Button>
           <Button
             variant="secondary"

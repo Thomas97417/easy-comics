@@ -1,12 +1,11 @@
-import { useRef, useState, type ReactElement, type ReactNode } from "react";
-import { Check, MessageSquarePlus, MessageSquareText, Plus, Trash2, X } from "lucide-react";
+import { useRef, useState, type ReactElement } from "react";
+import { Check, MessageSquareText, Plus, Trash2, X } from "lucide-react";
 import {
   annotationKey, maxAnnotationLength, type Annotation, type AnnotationTarget,
 } from "@my-better-t-app/backend/agent/annotations";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverClose, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
 import { IconButton } from "../studio-controls";
 import type { StoryboardDraft } from "./use-storyboard-draft";
 
@@ -80,53 +79,67 @@ export function AnnotationEditor({ draft, target, note, trigger }: {
   );
 }
 
-export function AnnotationBlock({ draft, target: element, heading, children, className }: {
-  draft?: StoryboardDraft;
-  target: AnnotationTarget;
-  heading: ReactNode;
-  children?: ReactNode;
-  className?: string;
+export function StoryboardRequest({ draft, targets: options, cancel, close }: {
+  draft: StoryboardDraft;
+  targets: AnnotationTarget[];
+  cancel: () => void;
+  close: () => void;
 }) {
-  const target = { ...element, sourceTurnId: draft?.sourceTurnId };
+  const [selected, setSelected] = useState(() => {
+    const initial = draft.focus ?? draft.notes.find((note) => options.some((o) => annotationKey(o) === annotationKey(note)));
+    return Math.max(0, options.findIndex((o) => initial && annotationKey(o) === annotationKey(initial)));
+  });
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  const target = options[selected];
   const key = annotationKey(target);
-  const note = draft?.notes.find((item) => annotationKey(item) === key);
-  const focused = draft?.focus && annotationKey(draft.focus) === key;
-  const Icon = note ? MessageSquareText : MessageSquarePlus;
-  const wholePage = target.commandIndex === undefined && !target.sectionId;
+  const note = draft.notes.find((item) => annotationKey(item) === key);
+  const text = texts[key] ?? note?.text ?? "";
+
   return (
-    <div className={cn(
-      "relative space-y-1.5 has-[[data-popup-open]]:bg-accent/35 has-[[data-popup-open]]:ring-1 has-[[data-popup-open]]:ring-primary/70 has-[[data-popup-open]]:ring-inset",
-      focused && "focus-within:bg-accent/35 focus-within:ring-1 focus-within:ring-primary/70 focus-within:ring-inset",
-      className,
-    )}>
-      <div className="flex items-center gap-2">
-        {heading}
-        {draft && (
-          <AnnotationEditor
-            draft={draft} target={target} note={note}
-            trigger={
-              <IconButton
-                ref={focused ? draft.anchor : undefined}
-                label={(note ? "Modifier l’annotation" : "Annoter") + " · " + target.label}
-                className={cn(
-                  "-my-1.5 -mr-1.5 ml-auto size-7 rounded-full text-primary hover:bg-accent aria-expanded:bg-primary! aria-expanded:text-primary-foreground!",
-                  note && "bg-accent text-primary",
-                  wholePage && "w-auto gap-1.5 px-2 text-xs",
-                )}
-              >
-                <Icon aria-hidden="true" className="size-4" />
-                {wholePage && <span>{note ? "Annotation" : "Annoter"}</span>}
-              </IconButton>
-            }
+    <form className="flex min-h-0 flex-col" onSubmit={(event) => {
+      event.preventDefault();
+      if (!text.trim() || draft.busy) return;
+      draft.annotate(target, text);
+      close();
+    }}>
+      <div className="studio-scroll-area space-y-5 overflow-y-auto p-4 sm:p-6">
+        <h3 className="text-base font-semibold">Demander une modification à l’IA</h3>
+        <label className="grid gap-2 text-sm font-medium">
+          <span>Élément à modifier</span>
+          <select
+            autoFocus
+            className="h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm font-normal"
+            value={selected}
+            onChange={(event) => setSelected(Number(event.target.value))}
+          >
+            {options.map((option, i) => (
+              <option key={annotationKey(option)} value={i}>
+                {option.commandIndex === undefined && !option.sectionId ? "Planche entière · " : ""}{option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block space-y-2 text-sm font-medium">
+          <span>Votre demande</span>
+          <Textarea rows={4} maxLength={maxAnnotationLength} value={text}
+            placeholder="Que doit changer l’agent ?"
+            onChange={(event) => setTexts({ ...texts, [key]: event.target.value })}
+            className="bg-background font-normal"
           />
-        )}
+        </label>
+        <p className="text-xs text-muted-foreground">Vous pourrez compléter la demande dans le chat avant de l’envoyer.</p>
       </div>
-      {children}
-      {note && (
-        <p className="mt-2 line-clamp-3 rounded-md border-l-2 border-primary/70 bg-accent/65 px-2.5 py-1.5 text-xs leading-5 whitespace-pre-wrap text-accent-foreground">
-          {note.text}
-        </p>
-      )}
-    </div>
+      <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t bg-muted/40 p-3 sm:px-6 sm:py-4">
+        {note && (
+          <Button type="button" className="mr-auto rounded-md" variant="ghost" onClick={() => { draft.annotate(target, ""); cancel(); }}>
+            <Trash2 aria-hidden="true" /> Retirer
+          </Button>
+        )}
+        <Button type="button" variant="ghost" onClick={cancel}>Annuler</Button>
+        <Button type="submit" className="rounded-md font-semibold" variant="brand" disabled={!text.trim() || draft.busy}>
+          Voir dans le chat
+        </Button>
+      </footer>
+    </form>
   );
 }

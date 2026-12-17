@@ -1,0 +1,64 @@
+import type { AnnotationTarget } from "@my-better-t-app/backend/agent/annotations";
+import { isImageCommand, toolLabels, type AgentCommand } from "@my-better-t-app/backend/agent/commands";
+import { frameKey } from "@my-better-t-app/backend/agent/review";
+import { bubblePresets } from "../bubbles/presets";
+import type { StoryboardPage, StoryboardSection, StoryboardStep } from "./storyboard";
+
+export function sectionKeys(section: StoryboardSection, keys: string[]) {
+  const result = section.steps.map(({ index }) => String(index));
+  if (section.groupIndex !== undefined) result.push(String(section.groupIndex));
+  if (section.frameId && keys.includes(frameKey(section.frameId))) result.push(frameKey(section.frameId));
+  return result;
+}
+
+export function sectionName(section: StoryboardSection) {
+  if (section.number) return "Case " + section.number;
+  return section.group?.name ?? "Éléments de la planche";
+}
+
+function sectionId(section: StoryboardSection) {
+  return section.existingFrame ? section.group?.id : section.frameId ?? section.group?.id;
+}
+
+export function focusedSection(page: StoryboardPage, focus?: AnnotationTarget) {
+  if (!focus || page.id !== focus.pageId) return 0;
+  return Math.max(0, page.sections.findIndex((section) => focus.commandIndex !== undefined
+    ? section.steps.some(({ index }) => index === focus.commandIndex)
+    : !!focus.sectionId && sectionId(section) === focus.sectionId));
+}
+
+function editable(command: AgentCommand) {
+  if (isImageCommand(command)) return command.prompt;
+  if (command.tool === "updateLayer") return command.patch.text;
+  if ("text" in command) return command.text;
+}
+
+export function storyboardItems(steps: StoryboardStep[]) {
+  const labels = steps.map(({ command }) => {
+    const preset = command.tool === "addBubble" && bubblePresets.find((p) => p.id === command.preset);
+    return preset ? preset.name : toolLabels[command.tool];
+  });
+  const occurrences = new Map<string, number>();
+  return steps.map((step, index) => {
+    const label = labels[index];
+    const number = (occurrences.get(label) ?? 0) + 1;
+    occurrences.set(label, number);
+    const repeated = number > 1 || labels.includes(label, index + 1);
+    return { ...step, value: editable(step.command), label: repeated ? label + " " + number : label };
+  });
+}
+
+// Keep each target tied to the original plan, even when some steps are hidden.
+export function annotationTargets(page: StoryboardPage, name: string, section?: StoryboardSection, sourceTurnId?: AnnotationTarget["sourceTurnId"]) {
+  const pageId = page.id;
+  const targets: AnnotationTarget[] = [{ pageId, sourceTurnId, label: name }];
+  if (section) {
+    const id = sectionId(section);
+    const prefix = [name, sectionName(section)].join(" · ");
+    if (id && page.sections.length > 1) targets.unshift({ pageId, sourceTurnId, sectionId: id, label: prefix });
+    for (const { index, label } of storyboardItems(section.steps)) {
+      targets.push({ pageId, sourceTurnId, commandIndex: index, label: prefix + " · " + label });
+    }
+  }
+  return targets;
+}

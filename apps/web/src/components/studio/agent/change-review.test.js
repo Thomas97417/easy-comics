@@ -10,8 +10,9 @@ import { layoutPanels, newPage, newText } from "@/lib/comic/model";
 const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
 const prior = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
 Object.assign(process.env, env);
+const { usePlanReview } = await import("./use-plan-review");
+const { useStoryboardDraft, draftForTurn } = await import("./use-storyboard-draft");
 const { useProposal } = await import("./use-proposal");
-const { ReviewBar } = await import("./storyboard-review");
 const { StoryboardPageView } = await import("./storyboard-page");
 for (const [key, value] of Object.entries(prior)) {
   if (value === undefined) delete process.env[key];
@@ -20,6 +21,7 @@ for (const [key, value] of Object.entries(prior)) {
 
 test("les choix par modification, par case ou pour toute la planche pilotent le canevas et une seule annulation", async () => {
   const { window } = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
+  window.PointerEvent ??= window.MouseEvent;
   const globals = { window, document: window.document, Element: window.Element, HTMLElement: window.HTMLElement };
   const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, globals);
@@ -53,7 +55,6 @@ test("les choix par modification, par case ou pour toute la planche pilotent le 
     editor = useComicEditor({ initialDraft });
     const proposal = useProposal({ editor, visible: true, registerReview, closePanel: () => {} }, turn);
     return createElement("div", null,
-      createElement(ReviewBar, { review: proposal.review }),
       createElement(StoryboardPageView, { review: proposal.review, page: sheet, outputs: [] }),
     );
   }
@@ -61,24 +62,43 @@ test("les choix par modification, par case ou pour toute la planche pilotent le 
     const ui = render(createElement(ConvexProvider, { client }, createElement(Studio)));
     const click = (name) => fireEvent.click(ui.getByRole("button", { name }));
     const texts = (sheet) => sheet.layers.flatMap((g) => g.layers.slice(1).map((l) => l.text));
-    const section = within(ui.getByRole("heading", { name: "Case 1" }).closest("li"));
+    const toggle = (name) => fireEvent.click(ui.getByRole("checkbox", { name }));
+    const section = within(ui.getByRole("region", { name: "Case 1" }));
     expect(section.getByText("A")).toBeTruthy();
     expect(section.getByText("A !")).toBeTruthy();
-    click("Refuser · Page 3 · Case 1 · Modification 2");
+    expect(ui.queryByRole("button", { name: /Accepter|Refuser/i })).toBeNull();
+    expect(ui.queryByRole("checkbox")).toBeNull();
+    click("Modifier");
+    toggle(/Modification 2/);
+    expect(texts(review.pages[0])).toEqual(["A !", "B !", "C !"]);
+    click("Annuler");
+    click("Modifier");
+    expect(ui.getByRole("checkbox", { name: /Modification 2/ }).getAttribute("aria-checked")).toBe("true");
+    toggle(/Modification 2/);
+    click("Enregistrer");
     expect(texts(review.pages[0])).toEqual(["A !", "B", "C !"]);
-    click("Refuser · Page 3 · Case 1");
+    click("Rétablir · Modification 2");
+    click("Modifier");
+    toggle("Inclure la case 1");
+    click("Enregistrer");
     expect(texts(review.pages[0])).toEqual(["A", "B", "C !"]);
     const previousApply = review.apply;
-    click("Tout refuser");
+    click("Aller à la case 2");
+    click("Modifier");
+    toggle(/Modification/);
+    click("Enregistrer");
     expect(review).toBeUndefined();
     await act(async () => previousApply());
     expect(mutations).toEqual([]);
-    click("Tout accepter");
+    click("Modifier");
+    fireEvent.click(ui.getByText("Options de la planche"));
+    toggle("Inclure toute la proposition");
+    click("Enregistrer");
     expect(texts(review.pages[0])).toEqual(["A !", "B !", "C !"]);
-    click("Tout refuser");
-    click("Accepter · Page 3 · Case 1");
-    click("Accepter · Page 3 · Case 2 · Modification 1");
-    click("Refuser · Page 3 · Case 1 · Modification 1");
+    click("Aller à la case 1");
+    click("Modifier");
+    toggle(/Modification 1/);
+    click("Enregistrer");
     expect(texts(review.pages[0])).toEqual(["A", "B !", "C !"]);
     expect(editor.comic).toBe(comic);
     await act(async () => review.apply());
@@ -86,6 +106,85 @@ test("les choix par modification, par case ou pour toute la planche pilotent le 
     expect(mutations).toEqual([{ id: "turn", applied: true, excluded: ["0"] }]);
     act(() => editor.undo());
     expect(texts(editor.page)).toEqual(["A", "B", "C"]);
+  } finally {
+    cleanup();
+    window.close();
+    Object.assign(globalThis, saved);
+  }
+});
+
+test("relecture d’une case, édition réversible, estimation et demande ciblée dans le chat", () => {
+  const { window } = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
+  const globals = { window, document: window.document, Element: window.Element, HTMLElement: window.HTMLElement };
+  const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, globals);
+  window.PointerEvent ??= window.MouseEvent;
+  window.HTMLElement.prototype.attachEvent = () => {};
+  window.HTMLElement.prototype.detachEvent = () => {};
+  const pageId = "suite";
+  const bounds = { x: 0, y: 0, width: 1000, height: 1400 };
+  const prompt = "Dark rainy corridor.";
+  const scene = "La silhouette s’avance dans le couloir.";
+  const commands = [
+    { tool: "createPage", pageId, name: "Page 6", width: 1000, height: 1400 },
+    { tool: "createLayout", pageId, layout: "custom", frames: [{ id: "image", bounds }] },
+    { tool: "generateImage", pageId, id: "image", scene, prompt },
+    { tool: "addBubble", pageId, id: "speech", text: "Regarde-moi.", bounds, preset: "dialogue" },
+    { tool: "groupLayers", pageId, id: "case", name: "Révélation", ids: ["image", "speech"] },
+  ];
+  const [page] = organizeStoryboard(commands, []);
+  const turn = { _id: "turn", status: "approval", plan: JSON.stringify({ commands, message: "Suite" }) };
+  let draft, review, closed = false;
+  function Studio() {
+    draft = draftForTurn(useStoryboardDraft(turn, false), turn);
+    review = usePlanReview(turn).review;
+    return createElement(StoryboardPageView, {
+      page, review, draft, editable: true, outputs: [], close: () => { closed = true; },
+      estimate: (count) => "Images sélectionnées · " + count,
+    }, "Générer");
+  }
+  try {
+    const ui = render(createElement(Studio));
+    const click = (name) => fireEvent.click(ui.getByRole("button", { name }));
+    const type = (name, value) => {
+      const field = ui.getByRole("textbox", { name });
+      fireEvent.focusIn(field);
+      fireEvent.change(field, { target: { value } });
+      fireEvent.keyUp(field, { key: "End" });
+    };
+    expect(ui.getByText(scene)).toBeTruthy();
+    expect(ui.getByText(prompt).closest("details").open).toBe(false);
+    expect(ui.queryByRole("complementary")).toBeNull();
+    expect(ui.queryByRole("checkbox")).toBeNull();
+    expect(ui.getAllByRole("button")).toHaveLength(2);
+    click("Modifier");
+    type("Dialogue", "Attends !");
+    type("Prompt · Illustration", "Daylight.");
+    fireEvent.click(ui.getByRole("checkbox", { name: "Illustration" }));
+    expect(ui.getByText("Images sélectionnées · 0")).toBeTruthy();
+    expect(review.count).toBe(4);
+    click("Annuler");
+    expect(draft.edits).toEqual([]);
+    expect(ui.getByText(scene)).toBeTruthy();
+    click("Modifier");
+    type("Dialogue", " ");
+    expect(ui.getByRole("button", { name: "Enregistrer" }).disabled).toBe(true);
+    type("Dialogue", "Attends !");
+    type("Prompt · Illustration", "Daylight.");
+    click("Enregistrer");
+    expect(ui.queryByText(scene)).toBeNull();
+    expect(ui.getByText("Daylight.")).toBeTruthy();
+    expect(draft.edits).toEqual([{ index: 2, value: "Daylight." }, { index: 3, value: "Attends !" }]);
+    click("Demander une modification à l’IA");
+    expect(ui.queryByText("Générer")).toBeNull();
+    const target = ui.getByRole("option", { name: "Page 6 · Case 1 · Dialogue" });
+    fireEvent.change(ui.getByRole("combobox"), { target: { value: target.value } });
+    type("Votre demande", "Écourte la réplique.");
+    click("Voir dans le chat");
+    expect(closed).toBe(true);
+    expect(draft.notes).toEqual([{
+      sourceTurnId: "turn", pageId, commandIndex: 3, label: "Page 6 · Case 1 · Dialogue", text: "Écourte la réplique.",
+    }]);
   } finally {
     cleanup();
     window.close();
