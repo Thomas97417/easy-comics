@@ -1,0 +1,65 @@
+import { afterEach, expect, spyOn, test } from "bun:test";
+import { agent, restoreMocks, routerStream, routerText, sendArgs, setup } from "./fixtures";
+import { needsComposition } from "./composition";
+import { planRequest } from "../convex/agent/planner";
+import { defaultOptions } from "./models";
+
+afterEach(restoreMocks);
+const text = "Crée une planche de deux cases, découpe un panorama et ajoute une trame de points et un son.";
+const pageId = "p1";
+const plan = (...commands) => ({ message: "La course", commands: commands.map(c => ({ pageId, ...c })) });
+const layout = plan(
+  { tool: "createLayout", layout: "custom", frames: [{ id: "sky", bounds: { x: 40, y: 40, width: 920, height: 560 } }] },
+  { tool: "generateImage", id: "sky", prompt: "Course nocturne" },
+  { tool: "cutPanel", id: "sky", secondId: "sea", gap: 20, from: { x: .5, y: 0 }, to: { x: .5, y: 1 } },
+);
+const ink = plan(
+  { tool: "addEffect", panelId: "sea", id: "dots", effect: { pattern: "dots" }, opacity: 22 },
+  { tool: "addSound", panelId: "sky", id: "s", preset: "crac", text: "CLAC !" },
+);
+const reply = value => routerStream({ content: JSON.stringify(value) });
+
+test("décompose une création mêlant plusieurs métiers et garde le chemin court pour les retouches", () => {
+  expect(needsComposition(text)).toBe(true);
+  expect(needsComposition("Crée une planche avec des effets et des dialogues")).toBe(true);
+  expect(needsComposition("Change le texte de la bulle dans la deuxième case")).toBe(false);
+  expect(needsComposition("Comment composer une planche en trois cases avec des effets ?")).toBe(false);
+  expect(needsComposition("Dessine un panorama de nuit.")).toBe(false);
+});
+
+test("corrige seulement la finition invalide et soumet le plan complet avant tout dessin", async () => {
+  const { alice, state, queued } = await setup();
+  const requests = [];
+  spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const req = new Request(input, init);
+    if (req.url.endsWith("/endpoints")) return Response.json({ endpoints: [] });
+    requests.push(await req.json());
+    if (requests.length === 1) return reply(layout);
+    if (requests.length === 2) return reply(plan({ ...ink.commands[0], panelId: "absent" }));
+    return reply(ink);
+  });
+  await alice.mutation(agent.turns.send, { ...sendArgs, text });
+  await queued.shift()();
+  const [turn] = (await state()).turns;
+  expect(turn).toMatchObject({ status: "approval", calls: 3, costKnown: true, tokens: 450, outputs: [] });
+  expect(turn.spent).toBeCloseTo(.03);
+  expect(JSON.parse(turn.plan).commands).toEqual([...layout.commands, ...ink.commands]);
+  expect(requests).toHaveLength(3);
+  const schema = i => JSON.parse(routerText(requests[i].messages[0]).trim().split("\n").at(-1));
+  expect(JSON.stringify(schema(0))).toContain("cutPanel");
+  expect(JSON.stringify(schema(0))).not.toContain("addSound");
+  expect(JSON.stringify(schema(1))).not.toContain("generateImage");
+  expect(routerText(requests[1].messages.at(-1))).toContain('"id":"sea","x":510');
+  expect(routerText(requests[2].messages[0])).toContain("Corrige cette étape");
+  expect(turn.operations.map(op => op.tool)).toEqual([
+    "getStudioPresets", "planArtwork", "planLettering", "repairPlan", "proposeChanges",
+  ]);
+  expect(queued).toHaveLength(0);
+});
+
+test("annuler entre deux étapes empêche tout nouvel appel payant", async () => {
+  const calls = spyOn(globalThis, "fetch").mockImplementation(async () => reply(layout));
+  const turn = { _id: "test", settings: defaultOptions, text, costKnown: true, spent: 0 };
+  await expect(planRequest("test", turn, "{}", JSON.parse(sendArgs.context), [], async u => u.calls < 2)).rejects.toThrow();
+  expect(calls).toHaveBeenCalledTimes(1);
+});

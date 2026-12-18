@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "convex/react";
-import { Check, CircleAlert, Eye, EyeOff, Image, LoaderCircle, RotateCw, X } from "lucide-react";
+import { Check, CircleAlert, Eye, Image, LoaderCircle, RotateCw, X } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ type Props = {
   connections: ProviderConnections;
   openConnections: OpenConnections;
   run: (action: () => Promise<unknown>) => void;
-  proposal: Pick<ReturnType<typeof useProposal>, "working" | "dismiss" | "loading" | "failure" | "showing" | "togglePreview" | "apply" | "review">;
+  proposal: Pick<ReturnType<typeof useProposal>, "working" | "dismiss" | "loading" | "failure" | "showing" | "showPreview" | "apply" | "review">;
 };
 
 export function TurnActivity({ turn, imageCount, busy, connections, openConnections, run, proposal }: Props) {
@@ -33,7 +33,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
   const done = turn.outputs.length;
   const drawing = turn.operations?.find((op) => op.tool === "illustration" && op.status === "running");
   const error = ready ? proposal.failure : failed ? turn.error : undefined;
-  const PreviewIcon = proposal.loading ? LoaderCircle : proposal.showing ? EyeOff : Eye;
+  const hasChanges = ready && proposal.review?.count !== 0;
   if (turn.status === "planning" || (ready && !proposal.apply)) return null;
 
   return (
@@ -87,25 +87,32 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
           </div>
         </div>
       )}
-      {ready && proposal.review?.count !== 0 && (
+      {hasChanges && (
         <div className="flex flex-wrap gap-2" aria-busy={proposal.loading}>
           <Button
+            type="button"
             variant="brand"
             className="rounded-md px-3 font-semibold"
             disabled={busy || proposal.loading}
             onClick={() => proposal.apply?.()}
           >
-            <Check aria-hidden="true" /> Appliquer
+            {proposal.loading ? <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" /> : <Check aria-hidden="true" />}
+            Appliquer
           </Button>
           <Button
+            type="button"
             variant="secondary"
             className="h-[calc(--spacing(8)+3px)] rounded-md px-3 font-semibold"
             disabled={busy || proposal.loading}
-            onClick={proposal.togglePreview}
+            onClick={() => run(proposal.dismiss)}
           >
-            <PreviewIcon aria-hidden="true" className={proposal.loading ? "motion-safe:animate-spin" : undefined} />
-            {proposal.loading ? "Chargement…" : proposal.showing ? "Masquer les modifications" : "Voir sur le canevas"}
+            <X aria-hidden="true" /> Écarter
           </Button>
+          {!proposal.showing && !proposal.loading && (
+            <Button type="button" variant="outline" className="rounded-md" disabled={busy} onClick={proposal.showPreview}>
+              <Eye aria-hidden="true" /> Voir sur le canevas
+            </Button>
+          )}
         </div>
       )}
       {failed && (
@@ -113,7 +120,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
           connections={connections} busy={busy} />
       )}
       {failed && locked && <p className="text-xs text-primary">Ce modèle nécessite Trame Studio. Choisissez un autre modèle pour reprendre.</p>}
-      {failed && insufficient && <p className="text-xs text-primary">Limite insuffisante pour ce modèle.</p>}
+      {failed && insufficient && <p className="text-xs text-primary">Quota Trame insuffisant pour ce modèle.</p>}
       {failed && (
         <Button
           variant="outline"
@@ -125,7 +132,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
           {imageCount ? "Reprendre la génération" : "Réessayer"}
         </Button>
       )}
-      {!proposal.working && (
+      {!proposal.working && !hasChanges && (
         <div className="flex flex-col items-start gap-1.5">
           {failed && (!connected || (provider !== "openrouter" && provider !== "trame")) && (
             <ConnectProvider provider={provider} openConnections={openConnections}>

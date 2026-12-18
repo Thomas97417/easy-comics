@@ -1,4 +1,4 @@
-import { ChevronRight, Ellipsis, Folder, FolderOpen, IndentDecrease, Ungroup } from "lucide-react";
+import { ChevronRight, Ellipsis, Folder, FolderOpen, Frame, IndentDecrease, Ungroup } from "lucide-react";
 import { memo } from "react";
 import {
   DropdownMenu,
@@ -52,7 +52,7 @@ export const LayerGroupRow = memo(function LayerGroupRow({
 }: Props) {
   const current = !readOnly && selected;
   const movable = !readOnly && !immovable;
-  const FolderIcon = expanded ? FolderOpen : Folder;
+  const FolderIcon = group.panel ? Frame : expanded ? FolderOpen : Folder;
 
   return (
     <SortableRow
@@ -112,7 +112,7 @@ export const LayerGroupRow = memo(function LayerGroupRow({
           )}
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled={!movable} onClick={() => ungroup(group.id)}>
-            <Ungroup /> Dissocier le groupe
+            <Ungroup /> {group.panel ? "Libérer les calques" : "Dissocier le groupe"}
           </DropdownMenuItem>
         </StudioMenu>
       </DropdownMenu>

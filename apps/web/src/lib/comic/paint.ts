@@ -1,3 +1,6 @@
+import { paintSound } from "./graphics/paint-sound";
+import { paintEffect } from "./graphics/paint-effect";
+import { outline, paintStack, positionLayer, strokeFrame } from "./panels/paint";
 import { paintBubble } from "./bubbles/paint";
 import { textFont } from "./fonts";
 import { getImagePlacement } from "./image-placement";
@@ -36,7 +39,7 @@ function paintImage(context: CanvasRenderingContext2D, layer: ImageLayer) {
   context.drawImage(image, x, y, width, height);
 }
 
-function paintLayer(context: CanvasRenderingContext2D, layer: Layer & { clip?: ImagePlacement }) {
+export function paintLayer(context: CanvasRenderingContext2D, layer: Layer & { clip?: ImagePlacement }) {
   const { width, height } = layer;
   context.save();
   if (layer.clip) {
@@ -45,10 +48,7 @@ function paintLayer(context: CanvasRenderingContext2D, layer: Layer & { clip?: I
     context.rect(box.x, box.y, box.width, box.height);
     context.clip();
   }
-  context.translate(layer.x + width / 2, layer.y + height / 2);
-  context.rotate((layer.rotation * Math.PI) / 180);
-  context.scale(layer.flipX ? -1 : 1, layer.flipY ? -1 : 1);
-  context.translate(-width / 2, -height / 2);
+  positionLayer(context, layer);
   context.globalAlpha = layer.opacity / 100;
 
   if (layer.kind === "bubble") {
@@ -58,11 +58,7 @@ function paintLayer(context: CanvasRenderingContext2D, layer: Layer & { clip?: I
   }
 
   const border = Math.min(layer.border, width / 4, height / 4);
-  const inset = border / 2;
-  const radius =
-    "radius" in layer ? Math.min(layer.radius, width / 2 - inset, height / 2 - inset) : 0;
-  const path = new Path2D();
-  path.roundRect(inset, inset, width - border, height - border, radius);
+  const path = outline(layer, border / 2);
 
   if (layer.fill !== "transparent") {
     context.fillStyle = layer.fill;
@@ -72,15 +68,12 @@ function paintLayer(context: CanvasRenderingContext2D, layer: Layer & { clip?: I
     context.save();
     context.clip(path);
     if (layer.kind === "image") paintImage(context, layer);
+    else if (layer.kind === "effect") paintEffect(context, layer);
+    else if (layer.sound) paintSound(context, { ...layer, sound: layer.sound });
     else paintText(context, layer, border);
     context.restore();
   }
-  if (border > 0) {
-    context.lineWidth = border;
-    context.strokeStyle = layer.borderColor;
-    context.lineJoin = "round";
-    context.stroke(path);
-  }
+  strokeFrame(context, layer, path, border);
   context.restore();
 }
 
@@ -105,7 +98,7 @@ export function paintPage(canvas: HTMLCanvasElement, page: ComicPage, top = 0, h
     context.clip();
   }
   context.imageSmoothingQuality = "high";
-  paintLayers(context, flattenLayers(page.layers));
+  paintStack(context, page.layers, paintLayer);
   context.restore();
   return true;
 }

@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { ChevronDown, ChevronUp, Image, MessageSquare, Square, Type } from "lucide-react";
+import { ChevronDown, ChevronUp, Image, MessageSquare, Square, Type, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import type { LayerKind } from "@/lib/comic/model";
@@ -65,4 +65,5 @@ export const LayerIcons = {
   text: Type,
   bubble: MessageSquare,
   panel: Square,
+  effect: Zap,
 } satisfies Record<LayerKind, typeof Image>;

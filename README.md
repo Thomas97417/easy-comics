@@ -147,10 +147,22 @@ Le serveur chiffre les clés avec AES-256-GCM et une clé dérivée par compte e
 2. Choisir le rôle au-dessus du champ de message. **Généraliste** et **Illustrateur** peuvent proposer des illustrations. **Scénariste** et **Lettrage** travaillent sans génération d’images. Le choix est propre à chaque conversation.
 3. À l’envoi, le modèle reçoit les échanges récents, la mémoire narrative, la liste des pages, un résumé des calques de la page active, la sélection, jusqu’à huit fiches, quatre pièces jointes et les quatre premières images sélectionnées en taille réduite. Les outils consultent cet instantané et peuvent agrandir les aperçus transmis. L’estimation de la place du texte et la détection des chevauchements hors rotation sont indicatives. Les illustrations utilisent les fiches et les pièces jointes, ainsi que l’image source pour chaque retouche.
 4. Le panneau affiche le message et les opérations de l’agent en temps réel. Une fois la réponse prête, déplier le résumé pour retrouver les étapes, leur durée, les vérifications à revoir et les compteurs d’appels et de jetons. Chaque tentative peut entraîner jusqu’à trois appels de conversation facturés et huit consultations d’outils locaux. Le dernier appel sert à finaliser la réponse. Seul un plan complet validé peut modifier le projet. Le coût de conversation communiqué par OpenRouter est conservé même si le plan est refusé.
-5. Vérifier le découpage, le fournisseur et le nombre d’images avant de confirmer, y compris en mode **Automatique**. Chaque demande peut concerner quatre planches et seize illustrations au maximum. Avec Trame, l’estimation indique la part de la limite hebdomadaire d’images. Avec un compte personnel, le fournisseur facture le chat et les images séparément. Le détail affiche une estimation quand le tarif par image est connu.
-6. Après une erreur du chat, **Réessayer** reprend la demande, les pages et les références d’origine avec les outils de l’atelier. La relance est manuelle. Pour Gemini via OpenRouter, le format JSON du plan est décrit dans les instructions et vérifié par Convex. Google Vertex refuse la combinaison de `response_format` et des outils sur cette route.
+5. Vérifier le découpage, le fournisseur et le nombre d’images avant de confirmer, y compris en mode **Automatique**. Chaque demande peut concerner quatre planches et seize illustrations au maximum. Avec Trame, l’estimation indique la part du quota hebdomadaire commun utilisée par les images sélectionnées. Avec un compte personnel, le fournisseur facture le chat et les images séparément. Le détail affiche une estimation quand le tarif par image est connu.
+6. Pour les créations complexes qui combinent découpage, effets et lettrage, Convex prépare les cadres et illustrations, puis les finitions sur les coordonnées des cases découpées. Une étape dont le plan est invalide peut être corrigée automatiquement une fois dans la limite des trois appels. Après un échec, **Réessayer** reprend la demande, les pages et les références d’origine avec les outils de l’atelier. Les erreurs de réseau et de facturation ne déclenchent aucune relance automatique. Pour Gemini via OpenRouter, le format JSON du plan est décrit dans les instructions et vérifié par Convex. Google Vertex refuse la combinaison de `response_format` et des outils sur cette route.
 7. Convex poursuit la génération après fermeture de l’onglet. **Reprendre** conserve les illustrations terminées. Déplier les étapes pour consulter le coût du chat et de chaque illustration. Les tentatives facturées d’une même illustration sont additionnées. Le total sous le découpage couvre les montants communiqués pour les comptes personnels. Après une interruption réseau, vérifier la facturation avant de relancer un appel sans réponse.
 8. Les conversations privées suivent le brouillon lors du premier enregistrement. À la réouverture de l’atelier, **Agents IA** retrouve la dernière conversation sélectionnée pour cette BD et ce compte. Un lien de notification ouvre directement la conversation concernée. Après réouverture ou modification du projet, examiner la proposition sur le canevas. L’application crée une seule entrée dans l’historique. Enregistrer une première fois pour activer la synchronisation des calques et des images sur le compte (100 pages et 80 Mio maximum).
+
+Le contrôle du rendu s’effectue dans l’atelier avant application, sans appel de modèle supplémentaire. Il compare le lettrage ajouté avec les masques de cases, les autres textes et les points d’impact. Sur un nouveau panorama, une diagonale libre peut aussi se décaler pour éviter une zone très contrastée. Survoler **Rendu vérifié** pour voir les ajustements. Si un problème persiste, **Rendu à vérifier** invite à examiner la planche, y compris en mode automatique. Ce contrôle par échantillonnage ne reconnaît ni les visages ni le sens de la scène.
+
+### Mode Directeur
+
+Dans **Agents IA**, ouvrir **Aperçu** ou **Auto** sous le message, puis choisir **Directeur** dans **Composition**. **Standard** reste le choix par défaut. Le réglage est mémorisé par conversation, indépendamment de l’application automatique.
+
+Sur une proposition comportant des éléments à composer, le modèle de conversation reçoit les illustrations de la demande, le rendu des pages concernées avec leurs calques visibles et les positions des éléments. Il peut ajuster les effets, les sons, le lettrage et le cadrage des nouveaux éléments. L’atelier conserve les textes, les fichiers d’image et les calques existants. Une seconde lecture compare les deux rendus si le modèle propose des modifications valides. Prévoir un modèle capable de lire des images et jusqu’à deux appels de conversation supplémentaires. Les aperçus temporaires expirent au bout d’une heure.
+
+En mode **Aperçu**, utiliser **Comparer avant / après** pour consulter les observations, télécharger chaque PNG et choisir une version. **Appliquer** valide la version sélectionnée. En mode **Automatique**, l’atelier peut appliquer la version recommandée si le projet est inchangé et sans alerte. En cas d’échec de l’analyse, la proposition initiale reste accessible. La préparation des rendus reprend à la réouverture de la conversation si l’atelier était fermé.
+
+Pour une création autonome déjà appliquée sur une seule page, **Recomposer avec Directeur** reprend la demande, le plan initial et les mêmes fichiers sur une nouvelle page. Cette reprise fonctionne sans générer d’image et présente toujours un aperçu.
 
 ### Dictée vocale
 
@@ -166,6 +178,10 @@ Dans **Atelier → Agents IA**, cliquer sur le micro à côté de la flèche d�
 ### Examiner les changements
 
 L’agent peut modifier les calques déverrouillés de la planche active. Indiquer une case, citer un dialogue ou annoter une bulle suffit si la cible est identifiable. La sélection sur le canevas reste facultative. Un groupe verrouillé protège tous ses descendants.
+
+L’agent peut découper une case, dessiner son contour, y placer des calques sous un masque d’écrêtage et changer leur ordre. Les effets, trames et onomatopées restent modifiables dans l’atelier. On peut préciser la direction des traits, la densité des points, la courbure des lettres ou la couleur du contour, sans relancer la génération de l’illustration.
+
+> Dans la deuxième case, dirige les rayons vers le poing et ajoute un « CRAC ! » rouge à contour noir qui dépasse du cadre. Garde le visage et le dialogue bien dégagés.
 
 Ouvrir le découpage depuis le chat ou, en mode **Aperçu**, cliquer sur **Examiner** au-dessus du canevas. La fenêtre affiche une case à la fois. Sur une planche à plusieurs cases, choisir une case dans la miniature ou dans la barre de navigation sur mobile. Pour les nouvelles illustrations, l’agent fournit un résumé en français avec le prompt. **Prompt complet** permet de consulter les consignes de génération. Si le résumé manque ou si le prompt a été modifié, le découpage affiche directement le prompt ou un extrait.
 
@@ -210,12 +226,19 @@ L’intégration est facultative. Le [composant Convex Polar](https://www.convex
 | `POLAR_WEBHOOK_SECRET` | Secret de signature du webhook |
 | `POLAR_PRO_PRODUCT_ID`, `POLAR_STUDIO_PRODUCT_ID` | Deux identifiants de produits distincts de cette organisation |
 | `TRAME_OPENROUTER_KEY` | Clé dédiée à Trame avec un plafond de dépenses chez OpenRouter |
-| `TRAME_WEEKLY_CHAT_USD`, `TRAME_WEEKLY_IMAGES_USD` | Budgets internes hebdomadaires par abonné Pro, en dollars, nombres positifs avec point décimal |
+| `TRAME_WEEKLY_USD` | Budget hebdomadaire partagé entre assistant et images par abonné Pro, en dollars, nombre positif avec point décimal |
+| `TRAME_WEEKLY_STUDIO_USD` | Budget hebdomadaire complet par abonné Studio, en dollars. En son absence, Convex utilise quatre fois le budget Pro. |
 
 4. Lancer `bun run dev` à la racine. Pour importer les produits créés avant l’activation du webhook, exécuter `bunx --bun convex run billing/polar:syncProducts` depuis `packages/backend`.
 5. Avec une adresse vérifiée, ouvrir **Paramètres → Abonnement**. Vérifier les prix, payer en mode test, puis contrôler l’activation après réception du webhook signé. Tester un changement d’offre et une résiliation depuis le portail. **Les générations OpenRouter restent payantes en mode test Polar.**
 
-Les limites **Assistant** et **Images** reviennent à 100 % tous les sept jours à partir du début de l’abonnement, sans cumul. Studio multiplie les deux budgets par quatre. Un changement d’offre sur le même abonnement conserve la consommation de la semaine. Une résiliation en fin de période laisse l’accès ouvert jusqu’à l’échéance. Le retour du paiement ne donne aucun droit à lui seul.
+Le quota Trame est commun à l’assistant et aux images, tous projets confondus. Il revient à 100 % tous les sept jours à partir du début de l’abonnement, sans cumul. Un changement d’offre sur le même abonnement conserve la consommation de la semaine. Une résiliation en fin de période laisse l’accès ouvert jusqu’à l’échéance. Le retour du paiement ne donne aucun droit à lui seul.
+
+Avec `TRAME_WEEKLY_USD=1.25` et `TRAME_WEEKLY_STUDIO_USD=4.15`, Studio dispose de 3,32 fois le budget de Pro. Les mentions commerciales de l’interface sont indépendantes de ces variables.
+
+Pour les déploiements existants, en l’absence de `TRAME_WEEKLY_USD`, Convex additionne les deux anciens budgets `TRAME_WEEKLY_CHAT_USD` et `TRAME_WEEKLY_IMAGES_USD`. La nouvelle variable, si elle existe, est prioritaire. Les dépenses et réservations de la semaine en cours restent comptabilisées sans migration.
+
+Dans l’atelier, l’anneau en bas du panneau **Pages et calques** indique le quota Trame restant. Survoler le compte pour voir le pourcentage et la date de réinitialisation. Cliquer puis ouvrir **Détail de la consommation** pour voir la part du quota hebdomadaire utilisée par l’assistant et les images. Les lignes de facturation permettent de choisir indépendamment un modèle Trame ou un fournisseur personnel pour chaque usage de la conversation active.
 
 | Accès | Scénario et dialogues | Illustration et retouche |
 | --- | --- | --- |
@@ -226,7 +249,7 @@ Le [catalogue](packages/backend/agent/catalog.ts) distingue les identifiants de 
 
 Pour tester un changement d’offre, passer de Pro à Studio dans le portail Polar et attendre la synchronisation. Vérifier que les modèles Studio se déverrouillent dans les réglages, la validation et la reprise. Après un retour à Pro, l’utilisateur peut remplacer les sélections verrouillées et conserve ses autres choix. Convex vérifie les droits avant chaque appel facturé à Trame.
 
-Convex réserve une estimation avant chaque appel, y compris les échanges intermédiaires de l’agent. Le coût renvoyé par OpenRouter ajuste cette réservation. Si le coût reste inconnu, l’estimation est conservée. Le dernier appel peut coûter davantage que prévu, sans supplément pour l’abonné. Calibrer les budgets et les [estimations par modèle](packages/backend/convex/billing/quota.ts) avant ouverture. Aucun basculement automatique sur un compte personnel n’a lieu.
+Convex réserve une estimation avant chaque appel, y compris les échanges intermédiaires de l’agent. Le coût renvoyé par OpenRouter ajuste cette réservation. Si le coût reste inconnu, l’estimation est conservée. Le dernier appel peut coûter davantage que prévu, sans supplément pour l’abonné. Calibrer le budget et les [estimations par modèle](packages/backend/convex/billing/quota.ts) avant ouverture. Aucun basculement automatique sur un compte personnel n’a lieu.
 
 Avant la mise en production, faire valider l’activité par Polar selon sa [politique d’utilisation](https://polar.sh/legal/acceptable-use-policy), vérifier les [conditions OpenRouter](https://openrouter.ai/terms) et celles des modèles, puis utiliser les identifiants, produits et webhook propres à la production.
 
@@ -249,6 +272,23 @@ En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `r
 4. Dans **Mes créations**, le menu du projet permet de retirer un chapitre. À la remise en ligne, on peut reprendre la dernière publication ou publier les modifications.
 
 Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaque nouvelle version conserve sa source et son rendu dans le stockage. Les anciennes publications sont intégrées à l’historique à la demande. Lorsque la source ne peut plus être identifiée, la restauration récupère uniquement les images, dans les limites du format du projet.
+
+## Composer une planche dans l’atelier
+
+1. Dans **Ajouter des cases**, choisissez **Case personnalisée**. Partez d’une silhouette, déplacez ses points et utilisez **+** pour ajouter un angle. Un double-clic sur un point le retire. Au clavier, utilisez les flèches et la touche Suppr.
+2. Sélectionnez une case ou une image, puis **Découper** dans les propriétés. Choisissez une orientation ou tracez un trait dans l’aperçu. Réglez l’espace et confirmez. Les deux cases restent indépendantes et conservent le même fichier image. **Annuler** rétablit la case initiale en une fois.
+3. Utilisez **Ajouter dans la case** pour superposer des images, du texte, des bulles ou des effets. Le contour masque automatiquement ce qui dépasse. Sur un calque, cochez **Autoriser le débordement** pour le faire passer devant le cadre. **Voir la case** permet de revenir au cadre, **Sortir de la case** détache le calque.
+4. Pour des calques déjà en place, sélectionnez la case et les calques avec Maj + clic, puis choisissez **Réunir dans une case**. Vous pouvez aussi glisser un calque dans une case déjà groupée depuis la liste des calques.
+5. Les boutons **Ajouter une onomatopée** et **Effets et trames** de la barre d’outils ouvrent les galeries. Si une case est sélectionnée, décochez **Limiter à la case sélectionnée** pour créer sur la page entière. Un double-clic sur le résultat rouvre les réglages.
+
+### Sélectionner des calques superposés
+
+- **Cliquez dans une case** pour la sélectionner en orange. Faites-la glisser pour déplacer son contenu avec elle.
+- **Double-cliquez ou touchez deux fois** un élément pour le sélectionner. Si plusieurs calques se superposent à cet endroit, choisissez une miniature dans la liste. Survolez une ligne pour repérer le calque dans la case. **Alt + clic** permet aussi de les parcourir.
+- **Le contour bleu** désigne le calque actif. La case reste visible en pointillés orange et le reste de la planche s’assombrit. Glissez le calque pour le déplacer seul ou utilisez **Modifier** pour accéder à ses réglages.
+- **La barre flottante** indique le nombre de calques de la case. Ouvrez cette liste pour sélectionner, masquer ou verrouiller un élément. Déverrouillez les calques avant de déplacer toute la case.
+- **Glissez une ligne vers le haut** pour placer le calque devant les autres, ou vers le bas pour le placer derrière. Sur écran tactile, faites un appui long avant de glisser. Au clavier, placez le focus sur la poignée, appuyez sur Espace, déplacez le calque avec ↑ ou ↓ et validez avec Espace. Échap annule le geste.
+- **Échap**, un clic à l’extérieur ou le bouton **Case** ramènent au cadre. Vous pouvez aussi saisir directement son bord ou utiliser le fil d’Ariane au-dessus du canevas.
 
 ## Créer et publier un webtoon
 

@@ -1,6 +1,7 @@
 import { isImageCommand, type AgentCommand } from "@my-better-t-app/backend/agent/commands";
 import { storyboardLayers, type StoryboardSource } from "@my-better-t-app/backend/agent/storyboard";
-import { layerLocations } from "../layer-stack";
+import { fitPageSettings } from "@my-better-t-app/backend/page-settings";
+import { layerLocations, panelFrame } from "../layer-stack";
 import { layoutBounds, layouts, type ComicPage, type Geometry } from "../model";
 
 type Bounds = Omit<Geometry, "rotation">;
@@ -26,10 +27,17 @@ export type StoryboardPage = {
   id: string;
   name: string;
   nameIndex?: number;
+  creation?: Extract<AgentCommand, { tool: "createPage" }>;
   size?: Pick<ComicPage, "width" | "height">;
   layouts: string[];
   sections: StoryboardSection[];
 };
+
+// A continuous panorama has one illustration section but several final frames.
+export function storyboardCaseCount(page: StoryboardPage) {
+  return page.sections.reduce((sum, section) =>
+    sum + Number(!!section.number) + section.steps.filter(step => step.command.tool === "cutPanel").length, 0);
+}
 
 function containingCase(sections: StoryboardSection[], box: Bounds) {
   const x = box.x + box.width / 2;
@@ -43,6 +51,7 @@ function containingCase(sections: StoryboardSection[], box: Bounds) {
 function pageLayers(existing?: ComicPage, source?: StoryboardSource) {
   const live = layerLocations(existing?.layers ?? []).map(({ entry, ancestors }) => ({
     id: entry.id, kind: entry.kind, name: entry.name, parent: ancestors.at(-1)?.id,
+    frameId: entry.kind === "group" ? panelFrame(entry)?.id : undefined,
     text: "text" in entry ? entry.text : undefined,
     bounds: entry.kind === "group" ? undefined : {
       x: entry.x, y: entry.y, width: entry.width, height: entry.height,
@@ -78,7 +87,8 @@ function numberCases(sections: StoryboardSection[]) {
 
 function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage, source?: StoryboardSource): StoryboardPage {
   const creation = steps.find(({ command }) => command.tool === "createPage");
-  const page = creation?.command.tool === "createPage" ? creation.command : source ?? existing;
+  const created = creation?.command.tool === "createPage" ? creation.command : undefined;
+  let page = created ?? source ?? existing;
   const layers = pageLayers(existing, source);
   const text = new Map([...layers].map(([id, layer]) => [id, layer.text]));
   const sections: StoryboardSection[] = [];
@@ -86,6 +96,16 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage,
   const layoutNames: string[] = [];
   const boxes = new Map<string, Bounds>();
   const other: StoryboardSection = { steps: [] };
+  const owners = new Map<string, string>();
+  for (const layer of layers.values()) if (layer.frameId) owners.set(layer.id, layer.frameId);
+  for (const { command } of steps) {
+    if ("panelId" in command && command.panelId) owners.set(command.id, command.panelId);
+    if (command.tool === "cutPanel") owners.set(command.secondId, owners.get(command.id) ?? command.id);
+  }
+  function owner(id: string) {
+    const parent = owners.get(id);
+    return parent && (owners.get(parent) ?? parent);
+  }
 
   function addCase(key: string, bounds?: Bounds, number?: number) {
     const section: StoryboardSection = { frameId: key, number, bounds, steps: [] };
@@ -95,15 +115,17 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage,
 
   // Layout frames establish reading order, independent of the order of image generation.
   for (const { command: c } of steps) {
-    if (c.tool === "createLayout") {
+    if (c.tool === "updatePage" && page) {
+      page = fitPageSettings({ ...page, ...c.patch });
+    } else if (c.tool === "createLayout") {
       const preset = page && c.layout !== "custom" ? layoutBounds(page, c.layout) : undefined;
       layoutNames.push(layouts.find((layout) => layout.id === c.layout)?.name ?? "Mise en page personnalisée");
       c.frames.forEach((frame, i) => addCase(frame.id, preset?.[i] ?? frame.bounds));
-    } else if (isImageCommand(c) && !byId.has(c.id)) {
+    } else if (isImageCommand(c) && !byId.has(c.id) && (!owner(c.id) || owner(c.id) === c.id)) {
       const layer = layers.get(c.id);
       const bounds = boxes.get(c.id) ?? layer?.bounds ?? (c.tool === "generateImage" ? c.bounds : undefined);
       addCase(c.id, bounds, caseNumber(layer?.name) ?? caseNumber(layer?.groupName));
-    } else if (c.tool === "addBubble" || c.tool === "addText") {
+    } else if ("bounds" in c && c.bounds) {
       boxes.set(c.id, c.bounds);
     } else if (c.tool === "updateLayer") {
       const section = byId.get(c.id);
@@ -120,17 +142,18 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage,
   // Use group membership first, and only infer a frame when the position is unambiguous.
   const frames: StoryboardSection[] = [...sections];
   for (const layer of layers.values()) {
-    if (byId.has(layer.id) || (layer.kind !== "image" && layer.kind !== "panel")) continue;
+    if (byId.has(layer.id) || (layer.kind !== "image" && layer.kind !== "panel") ||
+      (layer.frameId && layer.frameId !== layer.id)) continue;
     frames.push({
       frameId: layer.id, bounds: boxes.get(layer.id) ?? layer.bounds, existingFrame: true,
       number: caseNumber(layer.name) ?? caseNumber(layer.groupName), steps: [],
     });
   }
   for (const { command: c } of steps) {
-    if (c.tool !== "updateLayer" && c.tool !== "addBubble" && c.tool !== "addText") continue;
+    if (!("id" in c) || c.tool === "groupLayers") continue;
     const layer = layers.get(c.id);
     const box = boxes.get(c.id);
-    const frameId = layer?.kind === "image" || layer?.kind === "panel" ? c.id : layer?.frameId;
+    const frameId = owner(c.id) ?? (layer?.kind === "image" || layer?.kind === "panel" ? c.id : undefined);
     const frame = frameId ? frames.find((f) => f.frameId === frameId) : box && containingCase(frames, box);
     if (frame?.existingFrame && frame.frameId && !byId.has(frame.frameId)) {
       sections.push(frame);
@@ -163,18 +186,23 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage,
   for (const step of steps) {
     const c = step.command;
     if (c.tool === "createPage" || c.tool === "createLayout" || c.tool === "groupLayers") continue;
+    if (c.tool === "updatePage") {
+      other.steps.push(step);
+      continue;
+    }
     const box = boxes.get(c.id);
     const layer = layers.get(c.id);
-    const parent = layer?.frameId ? byId.get(layer.frameId) : box && containingCase(frames, box);
+    const frameId = owner(c.id);
+    const parent = frameId ? byId.get(frameId) : box && containingCase(frames, box);
     const section = byId.get(c.id) ?? parent ?? other;
     const before = c.tool === "updateLayer" && c.patch.text ? text.get(c.id) : undefined;
     section.steps.push({ ...step, target: layer?.name, before });
-    if (c.tool === "addBubble" || c.tool === "addText") text.set(c.id, c.text);
+    if ("text" in c) text.set(c.id, c.text);
     if (c.tool === "updateLayer" && c.patch.text) text.set(c.id, c.patch.text);
   }
   if (other.steps.length) sections.push(other);
   return {
-    id, name: page?.name || "Planche existante", nameIndex: creation?.index,
+    id, name: page?.name || "Planche existante", nameIndex: creation?.index, creation: created,
     size: page && { width: page.width, height: page.height }, layouts: layoutNames,
     sections: sections.filter((section) => !section.existingFrame || section.group || section.steps.length),
   };

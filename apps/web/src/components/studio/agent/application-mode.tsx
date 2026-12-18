@@ -1,4 +1,4 @@
-import { ChevronDown, Eye, Zap } from "lucide-react";
+import { ChevronDown, Eye, ScanEye, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup,
@@ -9,13 +9,15 @@ import { StudioMenu } from "../studio-controls";
 
 type Props = {
   direct: boolean;
+  director?: boolean;
+  setDirector?: (enabled: boolean) => void;
   disabled: boolean;
   onChange: (direct: boolean) => void;
 };
 
-export function ApplicationMode({ direct, disabled, onChange }: Props) {
-  const Icon = direct ? Zap : Eye;
-  const label = direct ? "Auto" : "Aperçu";
+export function ApplicationMode({ direct, disabled, onChange, director, setDirector }: Props) {
+  const Icon = director ? ScanEye : direct ? Zap : Eye;
+  const label = director ? "Directeur" : direct ? "Auto" : "Aperçu";
 
   return (
     <DropdownMenu modal={false}>
@@ -25,7 +27,7 @@ export function ApplicationMode({ direct, disabled, onChange }: Props) {
         aria-label={`Mode d’application · ${label}`}
         className={cn(
           "ml-auto gap-1 rounded-full px-2 font-medium",
-          direct
+          direct || director
             ? "bg-accent text-accent-foreground hover:bg-accent/80 hover:text-accent-foreground dark:hover:bg-accent/80"
             : "text-muted-foreground",
         )}
@@ -35,6 +37,27 @@ export function ApplicationMode({ direct, disabled, onChange }: Props) {
         <ChevronDown aria-hidden="true" className="size-3 opacity-75" />
       </DropdownMenuTrigger>
       <StudioMenu side="top" align="end" className="w-68 max-w-[calc(100vw-2rem)]">
+        {setDirector && <>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-[11px]">Composition</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={director ? "director" : "standard"} disabled={disabled}
+              onValueChange={(value) => setDirector(value === "director")}>
+              <DropdownMenuRadioItem value="standard" closeOnClick>
+                <span className="grid gap-0.5">
+                  <span className="font-medium">Standard</span>
+                  <span className="text-[11px] leading-4 text-muted-foreground">Contrôle local du cadrage et du lettrage.</span>
+                </span>
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="director" closeOnClick>
+                <span className="grid gap-0.5">
+                  <span className="flex items-center gap-1 font-medium"><ScanEye className="size-3.5" />Directeur</span>
+                  <span className="text-[11px] leading-4 text-muted-foreground">Le modèle de chat reçoit les illustrations et le rendu des pages pour ajuster et comparer. Jusqu’à 2 appels supplémentaires.</span>
+                </span>
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator className="mx-1 my-1" />
+        </>}
         <DropdownMenuGroup>
           <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-[11px]">Mode d’application</DropdownMenuLabel>
           <DropdownMenuRadioGroup

@@ -123,12 +123,16 @@ test("l’atelier affiche les propositions des fils jamais ouverts et prévisual
     expect(await canvas.findByRole("group", { name: "Aperçu de la proposition" })).toBeTruthy();
     expect(canvas.getByRole("img", { name: "Planche Ouverture" })).toBeTruthy();
     expect([...agent.histories]).toEqual([opening.summary.conversationKey]);
-    fireEvent.click(canvas.getByRole("button", { name: "Masquer les modifications" }));
+    expect(canvas.queryByRole("button", { name: "Masquer les modifications" })).toBeNull();
 
     fireEvent.click(pages.getByRole("button", { name: "L’épilogue Nouvelle page" }));
     expect(await canvas.findByRole("img", { name: "Planche L’épilogue" })).toBeTruthy();
     const preview = within(canvas.getByRole("group", { name: "Aperçu de la proposition" }));
-    fireEvent.click(preview.getByRole("button", { name: "Appliquer" }));
+    expect(preview.getByRole("button", { name: "Examiner les changements" })).toBeTruthy();
+    expect(preview.queryByRole("button", { name: "Appliquer" })).toBeNull();
+    fireEvent.click(preview.getByRole("button", { name: "Agents IA" }));
+    const reply = within(ui.getByRole("article", { name: "Réponse de l’agent" }));
+    fireEvent.click(reply.getByRole("button", { name: "Appliquer" }));
     expect(await pages.findByRole("button", { name: /L’épilogue.*calque/ })).toBeTruthy();
     expect(pages.queryByRole("button", { name: /Interlude.*À valider/ })).toBeNull();
     expect(pages.getByRole("button", { name: /Ouverture.*À valider/ })).toBeTruthy();

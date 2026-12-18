@@ -62,7 +62,7 @@ export function NumberField({
         min={min}
         max={max}
         disabled={disabled}
-        value={draft ?? value}
+        value={draft ?? Number(value.toFixed(2))}
         className={cn("studio-number", fieldClass, prefix && "pl-7", suffix && "pr-7", className)}
         onChange={(event) => setDraft(event.currentTarget.value)}
         onBlur={commit}

@@ -1,5 +1,6 @@
 import { ConvexError } from "convex/values";
-import { contextSchema, isImageCommand, planSchema } from "../../agent/commands";
+import { contextSchema, planSchema } from "../../agent/commands";
+import { layerReferences } from "../../agent/references";
 import { reviewPlan } from "../../agent/review";
 import { revisePlan, validatePlan, type Drawing } from "../../agent/validate";
 import type { Doc } from "../_generated/dataModel";
@@ -24,9 +25,7 @@ export function summarizeProposal(turn: Turn) {
     const originalIds = new Set(layers.map(({ id }) => id));
     const modifiedIds = new Set(commands.flatMap((command) => {
       if (command.pageId !== active) return [];
-      if (command.tool === "groupLayers") return command.ids;
-      if (command.tool === "updateLayer" || isImageCommand(command)) return [command.id];
-      return [];
+      return layerReferences(command);
     }).filter((id) => originalIds.has(id)));
     return {
       id: turn._id,

@@ -1,4 +1,4 @@
-import type { ComicPage } from "../model";
+import type { ComicPage, Layer } from "../model";
 import { pageMargin } from "../page-margins";
 import type { GuideTargets } from "./candidates";
 import { spacingTargets } from "./spacing";
@@ -14,10 +14,10 @@ export { measureSelection } from "./measure";
 export { snapLayerPosition, snapSelectionMove } from "./move";
 export { snapLayerResize } from "./resize";
 
-export function smartGuideTargets(page: ComicPage): GuideTargets {
+export function smartGuideTargets(page: ComicPage, selection: Layer[] = []): GuideTargets {
   const pageBounds = { x: 0, y: 0, width: page.width, height: page.height };
   const inset = pageMargin(page);
-  const visible = visibleLayerBounds(page);
+  const visible = visibleLayerBounds(page, selection);
   const along = (axis: Axis) => {
     const sheet = projectBounds(pageBounds, axis);
     const layers = visible.map(({ bounds, layer }) => ({

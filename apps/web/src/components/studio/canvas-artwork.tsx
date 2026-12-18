@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { ComicPage, Layer } from "@/lib/comic/model";
+import { layerLocations, mapLayers } from "@/lib/comic/layer-stack";
 import { createDraftPainter } from "@/lib/comic/paint";
 import { ComicSurface } from "./comic-surface";
 import { useDraftText, type TextFieldDraft } from "./use-studio-text-draft";
@@ -9,12 +10,15 @@ type Props = {
   webtoon?: boolean;
   layers: Layer[];
   draftLayers: Layer[];
+  dimmed?: Set<string>;
   textDraft?: TextFieldDraft;
 };
 
-export function CanvasArtwork({ page, webtoon, layers, draftLayers, textDraft }: Props) {
+export function CanvasArtwork({ page, webtoon, layers, draftLayers, textDraft, dimmed }: Props) {
   const text = useDraftText(textDraft);
   const painted = useMemo(() => {
+    if (dimmed?.size) return draftLayers.map((layer) =>
+      dimmed.has(layer.id) ? { ...layer, opacity: layer.opacity * 0.12 } : layer);
     if (text === null) return draftLayers;
     return draftLayers.map((layer) =>
       layer.id === textDraft?.layerId && !layer.locked &&
@@ -22,16 +26,22 @@ export function CanvasArtwork({ page, webtoon, layers, draftLayers, textDraft }:
         ? { ...layer, text }
         : layer,
     );
-  }, [text, textDraft, draftLayers]);
+  }, [text, textDraft, draftLayers, dimmed]);
   const first = painted === layers ? -1 : painted.findIndex((layer, index) => layer !== layers[index]);
+  const masked = useMemo(() => layerLocations(page.layers).some(({ entry }) =>
+    entry.kind === "group" && entry.panel), [page.layers]);
   const paintDraft = useMemo(
-    () => createDraftPainter(page, layers, first),
-    [page, layers, first],
+    () => masked ? undefined : createDraftPainter(page, layers, first),
+    [page, layers, first, masked],
   );
-  const preview = useMemo(() => ({
-    page: first < 0 ? page : { ...page, layers: painted },
-    paintDraft: paintDraft && ((canvas: HTMLCanvasElement) => paintDraft(canvas, painted)),
-  }), [first, page, painted, paintDraft]);
+  const preview = useMemo(() => {
+    if (first < 0) return { page };
+    const byId = new Map(painted.map(layer => [layer.id, layer]));
+    return {
+      page: { ...page, layers: masked ? mapLayers(page.layers, layer => byId.get(layer.id) ?? layer) : painted },
+      paintDraft: paintDraft && ((canvas: HTMLCanvasElement) => paintDraft(canvas, painted)),
+    };
+  }, [first, page, painted, paintDraft, masked]);
 
   return (
     <ComicSurface

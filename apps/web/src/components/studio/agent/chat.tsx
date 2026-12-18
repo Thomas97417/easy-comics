@@ -9,6 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { compose } from "@/lib/comic/agent/compose";
+import { insufficientQuota } from "@/lib/comic/agent/limits";
 import { annotationError } from "@/lib/comic/agent/annotations";
 import type { ComicPage } from "@/lib/comic/model";
 import { readProject } from "@/lib/comic/agent/project";
@@ -18,7 +19,9 @@ import { BillingContext } from "@/components/subscription/access";
 import { SubscriptionAccess } from "./subscription-access";
 import { Composer } from "./composer";
 import { Messages } from "./messages";
-import { Options, useAgentSettings } from "./options";
+import { Options } from "./options";
+import { useAgentSettings } from "./use-agent-settings";
+import { useSelectedRequest } from "./studio-agent";
 import { References } from "./references";
 import { AgentSetup } from "./setup";
 import { useProposal } from "./use-proposal";
@@ -51,6 +54,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   }, [thread.archived, proposal.origin]);
   const transcribe = useAction(api.agent.dictation.transcribe);
   const send = useMutation(api.agent.turns.send);
+  const replay = useMutation(api.agent.director.replay);
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").slice(0, 4);
   const chatProvider = providerForModel(thread.settings.chatModel);
   const connected = Object.values(connections).some(Boolean);
@@ -61,15 +65,13 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   const draft = useStoryboardDraft(active, busy, {
     ...dictation, visible: visible || !!(props.selected && proposal.review?.open),
   });
-  const configure = useAgentSettings(draftKey, conversationKey, thread.settings);
-  const change = onDraftSettings
-    ? (patch: Partial<AgentOptions>) => onDraftSettings({ ...thread.settings, ...patch })
-    : configure;
+  useSelectedRequest(props.selected && (busy || proposal.working));
+  const change = useAgentSettings(draftKey, conversationKey, thread.settings, onDraftSettings);
   const previous = useQuery(api.comicSeries.previousEpisodes, connected && visible && comic.targetSeries
     ? { seriesId: comic.targetSeries, draftKey } : "skip");
   const chatConnected = connections[chatProvider];
   const subscription = useContext(BillingContext)?.subscription;
-  const exhausted = subscription?.chatAvailable[thread.settings.chatModel] === false ||
+  const exhausted = insufficientQuota(subscription, thread.settings.chatModel) ||
     (subscription?.tier === "pro" && studioOnly(thread.settings.chatModel));
   const showReferences = connected && referencesOpen;
   const batch = {
@@ -116,7 +118,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       const requestId = crypto.randomUUID();
       const recap = includeSeries && previous;
       const context = contextSchema.parse({
-        ...readProject(comic, page, editor.selectedEntryIds),
+        ...readProject(comic, page, editor.selectedEntryIds, !!thread.supportsPageSettings),
         ...(recap && { previousEpisodes: recap.episodes, seriesNotes: recap.notes }),
       });
       proposal.origin.current = { requestId, comic, revision: editor.cloud?.revision };
@@ -156,7 +158,10 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         conversationKey,
         requestId,
         initialSettings: onDraftSettings ? thread.settings : undefined,
-        expectedModels: { chatModel: thread.settings.chatModel, imageModel: thread.settings.imageModel },
+        expectedModels: {
+          chatModel: thread.settings.chatModel, imageModel: thread.settings.imageModel,
+          director: !!thread.settings.director,
+        },
         text,
         context: JSON.stringify(context),
         narrative,
@@ -190,7 +195,10 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       {thread.turns.length > 0 && (
         <Messages
           draftKey={draftKey}
+          replay={!active && thread.settings.director && chatConnected
+            ? source => run(() => replay({ draftKey, conversationKey, source })) : undefined}
           pages={comic.pages}
+          webtoon={comic.webtoon}
           turns={thread.turns}
           loadEarlier={thread.loadEarlier}
           loadingEarlier={thread.loadingEarlier}
@@ -233,6 +241,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         busy={busy}
         active={!!thread.active}
         chatProvider={chatProvider}
+        director={thread.settings.director}
         role={thread.settings.role ?? "general"}
         chooseRole={(role) => change({ role })}
         needsConnection={!chatConnected}

@@ -1,6 +1,7 @@
 import type { AnnotationTarget } from "@my-better-t-app/backend/agent/annotations";
 import { isImageCommand, toolLabels, type AgentCommand } from "@my-better-t-app/backend/agent/commands";
 import { frameKey } from "@my-better-t-app/backend/agent/review";
+import { sequenceRhythms } from "@my-better-t-app/backend/page-settings";
 import { bubblePresets } from "../bubbles/presets";
 import type { StoryboardPage, StoryboardSection, StoryboardStep } from "./storyboard";
 
@@ -13,7 +14,22 @@ export function sectionKeys(section: StoryboardSection, keys: string[]) {
 
 export function sectionName(section: StoryboardSection) {
   if (section.number) return "Case " + section.number;
+  if (section.steps.length && section.steps.every(step => step.command.tool === "updatePage")) return "Réglages";
   return section.group?.name ?? "Éléments de la planche";
+}
+
+export function describePageSettings(settings: Extract<AgentCommand, { tool: "updatePage" }>["patch"]) {
+  const { name, width, height, background, margin, gapAfter, cover, coverOffset } = settings;
+  const rhythm = sequenceRhythms.find(([, gap]) => gap === gapAfter)?.[0];
+  return [
+    name && "Nom « " + name + " »",
+    width && height ? width + " × " + height + " px" : width ? "Largeur " + width + " px" : height && "Hauteur " + height + " px",
+    background && "Papier " + background.toUpperCase(),
+    margin !== undefined && "Marge " + margin + " px",
+    gapAfter !== undefined && "Espace après la séquence " + gapAfter + " px" + (rhythm ? " (" + rhythm + ")" : ""),
+    (cover || coverOffset !== undefined) && "Couverture du chapitre",
+    coverOffset !== undefined && "Décalage vertical " + coverOffset + " px",
+  ].filter(Boolean).join(" · ");
 }
 
 function sectionId(section: StoryboardSection) {

@@ -10,7 +10,7 @@ import { CompactCount } from "@/components/compact-count";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { uploadRetouches } from "@/lib/comic/agent/files";
-import { organizeStoryboard } from "@/lib/comic/agent/storyboard";
+import { organizeStoryboard, storyboardCaseCount } from "@/lib/comic/agent/storyboard";
 import { layerLocations } from "@/lib/comic/layer-stack";
 import type { ComicPage } from "@/lib/comic/model";
 import { IconButton } from "../studio-controls";
@@ -24,6 +24,7 @@ import type { OpenConnections, Turn } from "./types";
 type Props = {
   draftKey: string;
   pages: ComicPage[];
+  webtoon?: boolean;
   turn: Turn;
   plan: AgentPlan;
   draft?: StoryboardDraft;
@@ -35,7 +36,7 @@ type Props = {
   openConnections: OpenConnections;
 };
 
-export function Storyboard({ draftKey, pages, turn, plan, draft, proposal, check, run, busy, connections, openConnections }: Props) {
+export function Storyboard({ draftKey, pages, webtoon, turn, plan, draft, proposal, check, run, busy, connections, openConnections }: Props) {
   const changes = draft?.changes ?? {};
   const editable = turn.status === "approval" && draft?.id === turn._id;
   const notes = draft?.notes.length ?? 0;
@@ -58,17 +59,17 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, proposal, check
     entry.kind === "image" ? [[entry.id, entry.source] as const] : [],
   )), [live]);
   const count = retained.filter(isImageCommand).length;
-  const cases = sheets.reduce((sum, sheet) => sum + sheet.sections.filter((section) => section.number).length, 0);
+  const cases = sheets.reduce((sum, sheet) => sum + storyboardCaseCount(sheet), 0);
   const storyboard = count > 0 || cases > 0;
   const title = storyboard ? "Découpage" : "Actions sur le projet";
   const summary = [
-    sheets.length + (sheets.length === 1 ? " planche" : " planches"),
+    sheets.length + (webtoon ? " séquence" : " planche") + (sheets.length > 1 ? "s" : ""),
     cases && cases + (cases === 1 ? " case" : " cases"),
     count && count + (count === 1 ? " illustration" : " illustrations"),
   ].filter(Boolean).join(" · ");
 
   const pageName = page.nameIndex === undefined ? page.name : changes[page.nameIndex] || page.name;
-  const pageCases = page.sections.filter((section) => section.number).length;
+  const pageCases = storyboardCaseCount(page);
   const pageDescription = [
     pageName,
     pageCases && pageCases + (pageCases === 1 ? " case" : " cases"),

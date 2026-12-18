@@ -1,6 +1,8 @@
 "use node";
 import { z } from "zod";
 import { planSchema } from "../../agent/commands";
+import { webtoonWidth } from "../../comic-file";
+import { construction } from "../../agent/composition";
 import { maxConversationTitle, type AgentRole } from "../../agent/models";
 import { maxNarrativePreviews, maxNarrativeSummary } from "../../agent/narrative";
 
@@ -28,7 +30,11 @@ export function allowsImages(role: AgentRole = "general") {
 
 // A single source for the native response format and the optional dry run.
 // Strict providers don't accept oneOf. The literal tool names keep branches disjoint.
-export function providerSchema(role?: AgentRole, remember = false, suggestTitle = false) {
+export type Phase = "artwork" | "lettering";
+export function providerSchema(
+  role?: AgentRole, remember = false, suggestTitle = false,
+  { phase, webtoon = false }: { phase?: Phase; webtoon?: boolean } = {},
+) {
   const base = remember ? withMemory : planSchema;
   const output = suggestTitle ? base.extend({ conversationTitle: z.string().max(maxConversationTitle) }) : base;
   const { $schema, ...schema } = z.toJSONSchema(output, {
@@ -38,6 +44,18 @@ export function providerSchema(role?: AgentRole, remember = false, suggestTitle 
         node.anyOf = node.oneOf.filter((option) => {
           const field = option.properties?.tool;
           const tool = typeof field === "object" ? field.enum?.[0] : undefined;
+          if (tool === "createPage" || tool === "updatePage") {
+            const page = tool === "updatePage" ? option.properties?.patch : option;
+            const fields = typeof page === "object" && page.properties;
+            if (fields && !webtoon) {
+              delete fields.gapAfter;
+              delete fields.cover;
+              delete fields.coverOffset;
+              fields.height = { type: "integer", minimum: 200, maximum: 4000 };
+            } else if (fields && tool === "updatePage") delete fields.width;
+            else if (fields) fields.width = { type: "integer", enum: [webtoonWidth] };
+          }
+          if (phase && typeof tool === "string" && (phase === "artwork") !== construction.has(tool)) return false;
           return allowsImages(role) || (tool !== "generateImage" && tool !== "editImage");
         });
         delete node.oneOf;

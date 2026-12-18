@@ -1,4 +1,7 @@
 import { layoutBounds } from "@my-better-t-app/backend/agent/layout";
+import { pageFormats } from "@my-better-t-app/backend/page-settings";
+import type { Point } from "./geometry";
+import type { EffectStyle, SoundStyle } from "./graphics/styles";
 import type { BubbleStyle } from "./bubbles/style";
 import type { ComicFont } from "./fonts";
 
@@ -19,6 +22,7 @@ type LayerBase = Geometry & {
   flipX: boolean;
   flipY: boolean;
   hidden: boolean;
+  overflow?: boolean;
   locked: boolean;
   fill: string;
   border: number;
@@ -32,14 +36,19 @@ export type ImageLayer = LayerBase & {
   source: string | Blob;
   fit: "cover" | "contain";
   radius: number;
+  polygon?: Point[];
   // Image bounds in frame coordinates before rotation and mirroring.
   imagePlacement?: ImagePlacement;
 };
 
 export type PanelLayer = LayerBase & {
   kind: "panel";
+  polygon?: Point[];
   radius: number;
 };
+
+export type FrameLayer = ImageLayer | PanelLayer;
+export type EffectLayer = LayerBase & { kind: "effect"; effect: EffectStyle };
 
 export type TextStroke = {
   enabled: boolean;
@@ -58,12 +67,13 @@ export type TextOptions = {
 };
 
 export type BubbleLayer = LayerBase & TextOptions & { kind: "bubble"; bubbleStyle?: BubbleStyle };
-export type TextLayer = (LayerBase & TextOptions & { kind: "text" }) | BubbleLayer;
-export type Layer = ImageLayer | PanelLayer | TextLayer;
+export type TextLayer = (LayerBase & TextOptions & { kind: "text"; sound?: SoundStyle }) | BubbleLayer;
+export type Layer = FrameLayer | TextLayer | EffectLayer;
 export type LayerKind = Layer["kind"];
 export type LayerUpdate = Partial<
   Omit<LayerBase, "id" | "locked"> &
-    Pick<ImageLayer, "fit" | "radius" | "imagePlacement"> &
+    Pick<ImageLayer, "fit" | "radius" | "imagePlacement" | "polygon"> &
+    { effect: EffectStyle; sound: SoundStyle } &
     Pick<BubbleLayer, "bubbleStyle"> &
     TextOptions
 >;
@@ -74,6 +84,8 @@ export type LayerGroup = {
   id: string;
   name: string;
   locked: boolean;
+  // The bottom layer supplies the editable outline of a clipped group.
+  panel?: true;
   layers: LayerEntry[];
 };
 
@@ -104,13 +116,10 @@ export const layerLabels = {
   text: "Texte",
   bubble: "Bulle",
   panel: "Case",
+  effect: "Effet graphique",
 } satisfies Record<LayerKind, string>;
 
-export const pageFormats = [
-  { name: "Portrait", width: 1000, height: 1400 },
-  { name: "Carré", width: 1200, height: 1200 },
-  { name: "Paysage", width: 1400, height: 1000 },
-];
+export { pageFormats };
 
 export const layouts = [
   { id: "strips", name: "3 bandes" },
@@ -155,7 +164,7 @@ export function layerBase(
   };
 }
 
-function centeredBounds(page: ComicPage, width: number, height: number) {
+export function centeredBounds(page: ComicPage, width: number, height: number) {
   const fittedWidth = Math.min(width, Math.round(page.width * 0.9));
   const fittedHeight = Math.min(height, Math.round(page.height * 0.9));
   return {

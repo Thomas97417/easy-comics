@@ -39,12 +39,13 @@ function withSettings(view) {
 }
 
 const subscription = {
-  tier: "pro", chat: 0, images: 20, resetsAt: Date.now() + 86400000, expiresAt: Date.now() + 172800000,
+  tier: "pro", remaining: 20, usage: { chat: 14, images: 66 },
+  resetsAt: Date.now() + 86400000, expiresAt: Date.now() + 172800000,
   chatAvailable: { "trame/flash": false, "trame/flash-lite": false },
   imageRates: { "trame/seedream": 10, "trame/nano-banana": 25 },
 };
 
-test("le retour du paiement attend Polar avant d’afficher les droits et les deux jauges", () => {
+test("le retour du paiement attend Polar avant d’afficher les droits et le quota partagé", () => {
   withSettings((wrap) => {
     const data = {
       "billing/polar:offers": { portal: true, plans: [{ tier: "pro", amount: 1499, currency: "eur" }] },
@@ -76,15 +77,15 @@ test("le retour du paiement attend Polar avant d’afficher les droits et les de
     expect(ui.queryByRole("progressbar")).toBeNull();
     update(subscription);
     expect(ui.getByRole("heading", { name: "Trame Pro" })).toBeTruthy();
-    expect(ui.getByRole("progressbar", { name: /Assistant/ }).value).toBe(0);
-    expect(ui.getByRole("progressbar", { name: /Images/ }).value).toBe(20);
+    expect(ui.getAllByRole("progressbar")).toHaveLength(1);
+    expect(ui.getByRole("progressbar", { name: /Quota Trame/ }).value).toBe(20);
     expect(ui.getByRole("button", { name: "Gérer mon abonnement" })).toBeTruthy();
     expect(ui.getByRole("button", { name: "Passer à Trame Studio" })).toBeTruthy();
     const upgrade = ui.getByRole("region", { name: "Découvrir Trame Studio" });
     expect(within(upgrade).getByText("Claude Sonnet 5.5")).toBeTruthy();
     expect(ui.getByRole("table", { name: /Scénario et dialogues · Trame Pro/ })).toBeTruthy();
     expect(within(upgrade).getByRole("table", { name: /Illustration et retouche · Trame Studio/ })).toBeTruthy();
-    expect(ui.getByText(/Limites réinitialisées/).dateTime).toBe(new Date(subscription.resetsAt).toISOString());
+    expect(ui.getByText(/Réinitialisation le/).dateTime).toBe(new Date(subscription.resetsAt).toISOString());
     update({ ...subscription, canceling: true, expiresAt: subscription.resetsAt - 1000 });
     expect(ui.getByText(/Fin de l’abonnement/)).toBeTruthy();
     update({ ...subscription, tier: "studio" });
@@ -165,7 +166,7 @@ test("après un passage à Pro, l’agent bloque le dessin Studio et propose de 
   });
 });
 
-test("une limite épuisée ne bloque que le modèle concerné et le changement de fournisseur est explicite", () => {
+test("le lot est comparé au solde commun et le changement de fournisseur reste explicite", () => {
   withSettings((wrap) => {
     const settings = defaultOptionsByProvider.trame;
     const connections = { trame: true, openrouter: true };
@@ -177,14 +178,15 @@ test("une limite épuisée ne bloque que le modèle concerné et le changement d
       )));
     const ui = render(view(subscription));
     const generate = () => ui.getByRole("button", { name: "Générer 2 images" });
-    expect(ui.getByText("≈ 16 % de la limite images")).toBeTruthy();
+    expect(ui.getByText("≈ 16 % du quota Trame")).toBeTruthy();
     expect(generate().disabled).toBe(false);
+    expect(ui.getByText(/Il resterait environ 4 %/)).toBeTruthy();
     expect(edits).toHaveLength(0);
     fireEvent.click(ui.getByRole("button", { name: "Assistant via OpenRouter" }));
     expect(edits).toEqual([{ chatModel: defaultOptionsByProvider.openrouter.chatModel }]);
-    ui.rerender(view({ ...subscription, images: 15, chat: 100, chatAvailable: { [settings.chatModel]: true } }));
+    ui.rerender(view({ ...subscription, remaining: 15, usage: { chat: 19, images: 66 }, chatAvailable: { [settings.chatModel]: true } }));
     expect(generate().disabled).toBe(true);
-    expect(ui.getByText(/Capacité insuffisante/)).toBeTruthy();
+    expect(ui.getByText(/Quota Trame insuffisant/)).toBeTruthy();
     expect(edits).toHaveLength(1);
   });
 });

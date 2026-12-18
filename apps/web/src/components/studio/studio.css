@@ -1,4 +1,5 @@
 .studio-layout {
+  --studio-child: #2786ff;
   --studio-left-min: 230px;
   --studio-right-min: 320px;
   --studio-canvas-min: 360px;
@@ -118,9 +119,22 @@
     0 20px 46px -18px #14141330;
 }
 
+.studio-child-selection {
+  --primary: var(--studio-child);
+}
+
+.studio-frame-selection {
+  --primary: var(--brand);
+}
+
 .studio-toolbar {
   box-shadow: 0 4px 20px #14141314;
   scrollbar-width: none;
+}
+
+.studio-toolbar button[aria-pressed="true"] {
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
 }
 
 .studio-scroll-area {
