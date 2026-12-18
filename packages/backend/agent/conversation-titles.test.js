@@ -42,6 +42,22 @@ test("un titre court accompagne la première réponse, sans appel dédié ni mod
   expect(next.updatedAt).toBeGreaterThanOrEqual(first.updatedAt);
 });
 
+test("un fil généraliste créé pour tout le projet reçoit son titre avec la première réponse", async () => {
+  const { alice, queued, t } = await setup();
+  const scope = { draftKey, conversationKey: crypto.randomUUID() };
+  const requests = answer("La course sur les toits");
+  await alice.mutation(agent.studio.createConversation, { ...scope, role: "general", pageId: null });
+  const thread = () => t.run((ctx) => ctx.db.query("agentThreads").unique());
+  expect((await thread()).title).toBeUndefined();
+  expect(queued).toHaveLength(0);
+
+  await alice.mutation(agent.turns.send, { ...sendArgs, ...scope });
+  await queued.shift()();
+  expect(requests).toHaveLength(1);
+  expect(requests[0].required).toContain("conversationTitle");
+  expect(await thread()).toMatchObject({ title: "La course sur les toits", pageId: null, settings: { role: "general" } });
+});
+
 test("un renommage en cours de génération prime sur le titre proposé", async () => {
   const { alice, queued } = await setup();
   const title = "Le quai";

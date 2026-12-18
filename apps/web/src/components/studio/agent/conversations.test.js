@@ -66,12 +66,14 @@ function mockConversations(draftKey) {
       switch (getFunctionName(mutation)) {
         case "agent/studio:configure":
           settingsByConversation.set(conversationKey, settings);
+          update(conversationKey, { role: settings.role });
           break;
         case "agent/memory:correct":
           memory = [{ ...memory[0], summary, corrected: true }];
           break;
         case "agent/studio:createConversation":
-          summaries = [...summaries, { conversationKey, title: title ?? "Conversation 2", working: false, role, pageId }];
+          summaries = [...summaries, { conversationKey, title: title ?? `Conversation ${summaries.length + 1}`, working: false, role, pageId }];
+          settingsByConversation.set(conversationKey, { ...defaultOptions, role });
           break;
         case "agent/studio:renameConversation":
           update(conversationKey, { title });
@@ -82,14 +84,16 @@ function mockConversations(draftKey) {
         case "agent/studio:selectConversation":
           summaries = summaries.map((item) => ({ ...item, lastSelected: item.conversationKey === conversationKey }));
           break;
-        case "agent/turns:send":
+        case "agent/turns:send": {
           memories.push(narrative);
           turns.set(conversationKey, {
             _id: requestId, requestId, text, status: "planning", settings: defaultOptions,
             attachments: [], outputs: [], spent: 0, costKnown: true,
           });
-          update(conversationKey, { title: text, working: true, pageId: JSON.parse(context).active });
+          const item = summaries.find((summary) => summary.conversationKey === conversationKey);
+          update(conversationKey, { title: text, working: true, pageId: item.pageId === null ? null : JSON.parse(context).active });
           break;
+        }
         case "agent/studio:markCompletionRead": {
           const { completion } = summaries.find((summary) => summary.conversationKey === conversationKey);
           expect(completion.id).toBe(completionId);
@@ -211,6 +215,15 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
       const list = await menu();
       await act(async () => fireEvent.click(list.getByRole("button", { name })));
     }
+    async function createConversation() {
+      const count = agent.keys().length;
+      await act(async () => fireEvent.click(ui.getByRole("button", { name: "Nouvelle conversation" })));
+      expect(ui.queryByRole("dialog")).toBeNull();
+      expect(agent.keys()).toHaveLength(count + 1);
+      expect(picker().textContent).toContain(`Conversation ${count + 1}`);
+      expect(picker().textContent).toMatch(/Tout le projet.*Généraliste/);
+      expect(field().value).toBe("");
+    }
     function typeMessage(text) {
       const input = field();
       fireEvent.focusIn(input);
@@ -284,13 +297,11 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(ui.queryByRole("button", { name: "Envoyer" })).toBeNull();
     expect(ui.getByRole("button", { name: "Arrêter après cet appel" }).disabled).toBe(false);
 
-    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Nouvelle conversation" })));
-    expect(ui.getByRole("button", { name: "Contexte · Page 1" })).toBeTruthy();
-    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Créer" })));
-    expect(field().value).toBe("");
+    await createConversation();
     expect(quickToggle().getAttribute("aria-checked")).toBe("true");
     await send("Écrire le dialogue");
     await waitFor(() => expect(agent.memories[1]).toMatchObject([{ pageId: page.id, excerpt: "Direction le port !" }]));
+    expect(picker().textContent).toMatch(/Écrire le dialogue.*Tout le projet.*Généraliste/);
     expect(within(ui.getByRole("article", { name: "Votre message" })).getByText("Écrire le dialogue")).toBeTruthy();
 
     const [main, second] = agent.keys();
@@ -423,14 +434,13 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(picker().textContent).toContain("La jetée");
     expect((await reopen()).getByText("Le décor est prêt.")).toBeTruthy();
     expect(picker().textContent).toContain("La jetée");
-    fireEvent.click(ui.getByRole("button", { name: "Nouvelle conversation" }));
-    const createDialog = within(await ui.findByRole("dialog", { name: "Nouvelle conversation" }));
-    fireEvent.change(createDialog.getByRole("textbox", { name: /Titre/ }), { target: { value: "Fiche d’Iris" } });
-    fireEvent.click(createDialog.getByRole("button", { name: /Contexte/ }));
-    fireEvent.click(await ui.findByRole("menuitemradio", { name: "Tout le projet" }));
-    fireEvent.click(createDialog.getByRole("button", { name: /Rôle de l’agent/ }));
-    fireEvent.click(await ui.findByRole("menuitemradio", { name: /Scénariste/ }));
-    await act(async () => fireEvent.click(createDialog.getByRole("button", { name: "Créer" })));
+    await createConversation();
+    fireEvent.click(ui.getByRole("button", { name: "Rôle de l’agent · Généraliste" }));
+    const writer = await ui.findByRole("menuitemradio", { name: /Scénariste/ });
+    await act(async () => fireEvent.click(writer));
+    await send("Fiche d’Iris");
+    await waitFor(() => expect(agent.memories).toHaveLength(5));
+    act(() => agent.finish(agent.keys()[2], "Iris est un hologramme bleu."));
     expect(picker().textContent).toMatch(/Fiche d’Iris.*Tout le projet.*Scénariste/);
     typeMessage("Une idée pour Iris");
     act(() => {

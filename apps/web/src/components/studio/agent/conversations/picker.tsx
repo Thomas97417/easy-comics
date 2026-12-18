@@ -79,7 +79,7 @@ export function ConversationPicker({ editor, conversations, selected, visible, s
         </PopoverContent>
       </Popover>
       <div className="flex items-center justify-end before:mr-1 before:h-5 before:border-l before:border-border">
-        <NewConversation editor={editor} pages={pages} select={select} visible={visible} />
+        <NewConversation draftKey={draftKey} select={select} />
       </div>
     </div>
   );
