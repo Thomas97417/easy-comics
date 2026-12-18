@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Check, MessageSquarePlus, PencilLine } from "lucide-react";
+import { MessageSquarePlus, PencilLine } from "lucide-react";
 import { annotationKey } from "@my-better-t-app/backend/agent/annotations";
 import { Button } from "@/components/ui/button";
 import type { StoryboardPage } from "@/lib/comic/agent/storyboard";
@@ -26,32 +26,31 @@ type Mode = "read" | "edit" | "ask";
 
 export function StoryboardPageView({ header, ...props }: Props) {
   const [mode, setMode] = useState<Mode>("read");
-  const asking = mode === "ask";
-  const action = props.draft && mode !== "edit" && (
+  const [hideMarkers, setHideMarkers] = useState(false);
+  const action = props.draft && mode === "read" && (
     <Button
-      type="button" variant="outline" aria-pressed={asking} disabled={props.draft.busy}
-      title={asking ? "Quitter le mode annotation" : "Demander une modification à l’IA"}
-      className={cn("shrink-0 rounded-lg", asking
-        ? "border-blue-500/45 bg-blue-500/10 text-blue-700 hover:bg-blue-500/20 dark:border-blue-500/45 dark:text-blue-300 dark:hover:bg-blue-500/20"
-        : "border-primary/30 bg-accent/70 text-accent-foreground hover:bg-accent dark:border-primary/30 dark:hover:bg-accent")}
-      onClick={() => setMode(asking ? "read" : "ask")}
+      type="button" variant="outline" disabled={props.draft.busy}
+      title="Demander une modification à l’IA"
+      className="shrink-0 rounded-lg border-primary/30 bg-accent/70 text-accent-foreground hover:bg-accent dark:border-primary/30 dark:hover:bg-accent"
+      onClick={() => { setHideMarkers(false); setMode("ask"); }}
     >
-      {asking ? <><Check aria-hidden="true" /> Terminer</> : (
-        <><MessageSquarePlus aria-hidden="true" /> <span>Annoter<span className="hidden sm:inline"> avec l’IA</span></span></>
-      )}
+      <MessageSquarePlus aria-hidden="true" /> <span>Annoter<span className="hidden sm:inline"> avec l’IA</span></span>
     </Button>
   );
   return (
     <>
       {header ? header(action) : action}
-      <PageContent key={props.page.id} {...props} mode={mode} setMode={setMode} />
+      <PageContent key={props.page.id} {...props} mode={mode} setMode={setMode}
+        hideMarkers={hideMarkers} toggleMarkers={() => setHideMarkers((hidden) => !hidden)} />
     </>
   );
 }
 
-function PageContent({ page, editable, navigation, children, estimate, close, mode, setMode, ...props }: Props & {
+function PageContent({ page, editable, navigation, children, estimate, close, mode, setMode, hideMarkers, toggleMarkers, ...props }: Props & {
   mode: Mode;
   setMode: (mode: Mode) => void;
+  hideMarkers: boolean;
+  toggleMarkers: () => void;
 }) {
   const { draft, review } = props;
   const [active, setActive] = useState(() => focusedSection(page, draft?.focus));
@@ -63,9 +62,11 @@ function PageContent({ page, editable, navigation, children, estimate, close, mo
   const mapped = !!page.size && page.sections.length > 1 && page.sections.every((item) => item.bounds);
   const targets = annotationTargets(page, name, section, draft?.sourceTurnId);
   const notes = draft?.notes.filter((note) => targets.some((target) => annotationKey(note) === annotationKey(target)));
-  const selection = mode === "ask" && draft ? { draft, targets } : undefined;
+  const selection = mode === "ask" && draft ? { draft, targets, hideMarkers, toggleMarkers, finish: back } : undefined;
   const content = useRef<HTMLDivElement>(null);
-  const back = () => setMode("read");
+  function back() {
+    setMode("read");
+  }
 
   useLayoutEffect(() => {
     if (mode !== "ask") return;

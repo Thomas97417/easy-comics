@@ -21,7 +21,7 @@ type Props = {
 export function AnnotationBadge({ number, className }: { number: number; className?: string }) {
   return (
     <span aria-hidden="true" className={cn(
-      "grid size-5 shrink-0 place-items-center rounded-full bg-blue-600 text-[11px] font-semibold text-white", className,
+      "grid size-5 shrink-0 place-items-center rounded-full bg-brand text-[11px] font-semibold text-brand-foreground", className,
     )}>{number}</span>
   );
 }

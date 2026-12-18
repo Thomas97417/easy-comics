@@ -208,12 +208,16 @@ test("relecture d’une case, édition réversible, estimation et demande dicté
     expect(draft.edits).toEqual([{ index: 2, value: "Daylight." }, { index: 3, value: "Attends !" }]);
     click(/Annoter/);
     expect(ui.queryByText("Générer")).toBeNull();
+    const tools = ui.getByRole("group", { name: "Outils d’annotation" });
+    expect(tools.closest("footer")).toBeNull();
+    expect(within(tools).getByRole("button", { name: "Envoyer à l’IA" }).disabled).toBe(true);
     expect(ui.queryByRole("combobox")).toBeNull();
     expect(ui.getByRole("button", { name: "Planche entière" })).toBeTruthy();
     expect(ui.getByRole("button", { name: "Cibler · Page 6 · Case 1" })).toBeTruthy();
     expect(ui.getByRole("button", { name: "Cibler · Page 6 · Case 1 · Illustration" })).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(ui.getByText("Générer")).toBeTruthy();
+    expect(ui.queryByRole("group", { name: "Outils d’annotation" })).toBeNull();
     click(/Annoter/);
     await act(async () => click("Cibler · Page 6 · Case 1 · Illustration"));
     await act(async () => click("Dicter le message"));
@@ -243,6 +247,13 @@ test("relecture d’une case, édition réversible, estimation et demande dicté
     await act(async () => click("Ajouter l’annotation"));
     expect(draft.notes[2]).toEqual({ sourceTurnId: "turn", pageId, label: "Page 6", text: "Ajoute une marge." });
     expect(closed).toBe(false);
+    const dialogue = ui.getByRole("button", { name: "Cibler · Page 6 · Case 1 · Dialogue" });
+    expect(dialogue.textContent).toBe("1");
+    click("Masquer les repères");
+    expect(dialogue.textContent).toBe("");
+    expect(draft.notes).toHaveLength(3);
+    click("Afficher les repères");
+    expect(dialogue.textContent).toBe("1");
     await act(async () => click("3 annotations"));
     await act(async () => click("Modifier l’annotation · Page 6 · Case 1"));
     expect(ui.getByRole("textbox").value).toBe("Assombris la case.");
@@ -255,6 +266,17 @@ test("relecture d’une case, édition réversible, estimation et demande dicté
     await act(async () => click("Terminer"));
     expect(closed).toBe(false);
     expect(ui.getByText("2 annotations")).toBeTruthy();
+    expect(ui.queryByRole("button", { name: "Planche entière" })).toBeNull();
+    click(/Annoter/);
+    await act(async () => click("Effacer les annotations de ce découpage"));
+    await act(async () => click("Annuler"));
+    expect(draft.notes).toHaveLength(2);
+    await act(async () => click("Effacer les annotations de ce découpage"));
+    await act(async () => click("Effacer"));
+    expect(draft.notes).toHaveLength(0);
+    expect(draft.edits).toHaveLength(2);
+    expect(closed).toBe(false);
+    expect(ui.getByRole("button", { name: "Planche entière" })).toBeTruthy();
   } finally {
     await restore();
   }

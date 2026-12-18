@@ -141,7 +141,7 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, proposal, check
         showCloseButton={false}
         initialFocus={draft?.focus ? draft.anchor : undefined}
         finalFocus={notes ? draft?.field : undefined}
-        className="flex max-h-[94dvh] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-xl border bg-card p-0 shadow-xl ring-0 sm:max-h-[90dvh] sm:max-w-[min(44rem,94vw)] data-[multiple=true]:md:max-w-[min(54rem,94vw)]"
+        className="storyboard-dialog flex max-h-[94dvh] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-xl border bg-card p-0 shadow-xl ring-0 sm:max-h-[90dvh] sm:max-w-[min(44rem,94vw)] data-[multiple=true]:md:max-w-[min(54rem,94vw)]"
         data-multiple={pageCases > 1}
       >
         <StoryboardPageView

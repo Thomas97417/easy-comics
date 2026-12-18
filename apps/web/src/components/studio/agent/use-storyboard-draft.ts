@@ -53,6 +53,9 @@ export function useStoryboardDraft(active: Turn | undefined, busy: boolean, dict
 
   return {
     ...draft, busy, dictation, field, anchor, annotate, rename, revisionOf, revisingPreview,
+    clearAnnotations: (source: Turn["_id"]) => setDraft((current) => ({
+      ...current, notes: current.notes.filter((note) => note.sourceTurnId !== source),
+    })),
     clear: () => setDraft((current) => ({ id: current.id, changes: {}, notes: [] })),
     edits: Object.entries(draft.changes).map(([index, value]) => ({ index: Number(index), value })),
     invalid: Object.values(draft.changes).some((value) => !value.trim()),

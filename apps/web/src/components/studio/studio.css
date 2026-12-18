@@ -4,14 +4,44 @@
   --studio-canvas-min: 360px;
 }
 
+/* Keep the tools in the dialog's focus scope, but position them against the viewport.
+   Centering with margins avoids making the dialog a transformed containing block. */
+.storyboard-dialog {
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  translate: none;
+  --tools-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.storyboard-tools {
+  bottom: var(--tools-bottom);
+}
+
+.storyboard-dialog:has(.storyboard-tools) {
+  --clearance: calc(3.25rem + var(--tools-bottom));
+  max-height: min(90dvh, calc(100dvh - 2 * var(--clearance)));
+}
+
+.storyboard-dialog:has(.storyboard-tools > p) {
+  --clearance: calc(7rem + var(--tools-bottom));
+}
+
+@media (height < 42rem) {
+  .storyboard-dialog:has(.storyboard-tools) {
+    bottom: calc(var(--clearance) - 0.75rem);
+    max-height: calc(100dvh - var(--clearance) - 0.75rem);
+  }
+}
+
 .storyboard-target {
   margin: 0;
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath fill='%233b9cff' stroke='white' stroke-width='1.8' d='M2 22V12a10 10 0 1 1 10 10Z'/%3E%3C/svg%3E") 2 22, crosshair;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff4b23' stroke='white' stroke-width='1.8' d='M2 22V12a10 10 0 1 1 10 10Z'/%3E%3C/svg%3E") 2 22, crosshair;
 }
 
 @media (hover: none) {
-  .storyboard-target {
-    outline: 1px dashed rgb(38 137 255 / 55%);
+  .storyboard-target:not([data-hide-markers]) {
+    outline: 1px dashed color-mix(in srgb, var(--brand) 60%, transparent);
     outline-offset: -1px;
   }
 }
@@ -26,8 +56,8 @@
 }
 
 .storyboard-target:is(:hover, :focus-visible, [data-popup-open]) {
-  background-color: rgb(51 153 255 / 5%);
-  outline: 2px solid #2689ff;
+  background-color: color-mix(in srgb, var(--brand) 6%, transparent);
+  outline: 2px solid var(--brand);
   outline-offset: -2px;
 }
 
@@ -38,7 +68,7 @@
   top: clamp(3px, var(--pick-y, 50%) - 18px, 100% - 21px);
   width: 18px;
   height: 18px;
-  background-color: #3b9cff;
+  background-color: var(--brand);
   border: 2px solid white;
   border-radius: 50% 50% 50% 0;
   box-shadow: 0 1px 5px rgb(0 0 0 / 25%);

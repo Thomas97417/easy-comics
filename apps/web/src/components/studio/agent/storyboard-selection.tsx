@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { FileText } from "lucide-react";
 import type { AnnotationTarget } from "@my-better-t-app/backend/agent/annotations";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "../studio-controls";
 import { annotationIndex } from "@/lib/comic/agent/annotations";
 import { cn } from "@/lib/utils";
 import { AnnotationBadge, AnnotationEditor } from "./storyboard-annotation";
@@ -10,6 +10,9 @@ import type { StoryboardDraft } from "./use-storyboard-draft";
 export type Selection = {
   draft: StoryboardDraft;
   targets: AnnotationTarget[];
+  hideMarkers: boolean;
+  toggleMarkers: () => void;
+  finish: () => void;
 };
 
 // Separate buttons cover the case and its children. The topmost zone wins, even
@@ -25,6 +28,7 @@ export function AnnotationZone({ selection, index }: { selection: Selection; ind
       draft={draft} target={target} anchor={marker}
       trigger={
         <button type="button" aria-label={"Cibler · " + target.label}
+          data-hide-markers={selection.hideMarkers || undefined}
           aria-description={number ? "Modifier l’annotation " + number : undefined}
           className={cn("storyboard-target absolute", index === undefined ? "inset-0 z-10" : "-inset-1.5 z-20 rounded-md")}
           onPointerDown={({ currentTarget, clientX, clientY }) => {
@@ -40,7 +44,7 @@ export function AnnotationZone({ selection, index }: { selection: Selection; ind
           }}
         >
           <span ref={marker} className="storyboard-anchor pointer-events-none absolute" />
-          {number > 0 && <AnnotationBadge number={number} className="absolute top-1.5 right-1.5 ring-2 ring-card" />}
+          {!!number && !selection.hideMarkers && <AnnotationBadge number={number} className="absolute top-1.5 right-1.5 ring-2 ring-card" />}
         </button>
       }
     />
@@ -55,9 +59,10 @@ export function AnnotatePage({ selection }: { selection: Selection }) {
   const number = annotationIndex(draft.batch?.notes ?? draft.notes, page) + 1;
   return (
     <AnnotationEditor draft={draft} target={page}
-      trigger={<Button type="button" variant="outline" className="rounded-md">
-        {number ? <AnnotationBadge number={number} /> : <FileText aria-hidden="true" />} Planche entière
-      </Button>}
+      trigger={<IconButton label="Planche entière" className="relative">
+        <FileText aria-hidden="true" />
+        {!!number && !selection.hideMarkers && <AnnotationBadge number={number} className="absolute -top-0.5 -right-0.5 size-4 text-[10px]" />}
+      </IconButton>}
     />
   );
 }
