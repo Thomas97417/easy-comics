@@ -22,15 +22,15 @@ export function SubscriptionDetails() {
       <Detail title="Puis-je utiliser mon compte OpenRouter ?">
         Tous les modèles intégrés à Trame, y compris les modèles avancés, sont accessibles sans abonnement
         avec votre compte OpenRouter. Sélectionnez le modèle dans la rubrique OpenRouter de l’agent.
-        OpenRouter vous facture directement, sans utiliser vos limites Trame.
+        OpenRouter vous facture directement, sans utiliser votre quota Trame.
       </Detail>
-      <Detail title="Comment fonctionnent les limites ?">
+      <Detail title="Comment fonctionne le quota Trame ?">
         <p>
-          L’assistant et les illustrations ont chacun leur limite. Studio multiplie les deux limites de Pro par quatre.
-          Elles se renouvellent tous les sept jours à partir de la souscription, sans cumul.
+          L’assistant et les illustrations partagent un quota hebdomadaire pour tous vos projets. Studio offre quatre fois le quota de Pro.
+          Le quota se renouvelle tous les sept jours à partir de la souscription, sans cumul.
         </p>
         <p className="mt-2">
-          La consommation dépend du modèle et de la demande. Les modèles avancés peuvent utiliser plus de capacité par appel. Une limite atteinte bloque uniquement les appels concernés.
+          La consommation dépend du modèle et de la demande. Les modèles avancés peuvent utiliser plus de capacité par appel. Si le solde est insuffisant, vous pouvez choisir un modèle plus économique, utiliser un fournisseur personnel ou attendre le renouvellement.
           Aucun dépassement n’est facturé.
         </p>
       </Detail>

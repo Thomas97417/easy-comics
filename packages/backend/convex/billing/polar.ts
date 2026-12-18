@@ -5,7 +5,7 @@ import { requireComicUser } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { monthlyOffer, requiresPortal } from "./account";
 import { polar } from "./client";
-import { configured, plan, products, weeklyLimits } from "./config";
+import { configured, plan, products, weeklyBudget } from "./config";
 
 export const syncProducts = internalAction({
   args: {},
@@ -36,7 +36,7 @@ export const customer = internalMutation({
     if (destination !== "portal") {
       if (await requiresPortal(ctx, user._id))
         throw new ConvexError("Vous avez déjà un abonnement. Gérez-le dans le portail Polar.");
-      if (!weeklyLimits(destination) || !await monthlyOffer(ctx, destination))
+      if (!weeklyBudget(destination) || !await monthlyOffer(ctx, destination))
         throw new ConvexError("Cette offre est indisponible pour le moment.");
     }
     return { userId: user._id as string, email: user.email };

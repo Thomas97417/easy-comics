@@ -4,9 +4,9 @@ import { ArrowUpRight, Sparkles } from "lucide-react";
 import {
   connectedPersonalProvider, defaultOptionsByProvider, providerNames, studioOnly, type AgentOptions, type ProviderConnections,
 } from "@my-better-t-app/backend/agent/models";
-import { BillingContext, planNames } from "@/components/subscription/access";
-import { percent, Usage } from "@/components/subscription/usage";
+import { BillingContext } from "@/components/subscription/access";
 import { Button } from "@/components/ui/button";
+import { insufficientQuota } from "@/lib/comic/agent/limits";
 import { TrameOfferLink } from "./trame-offer";
 import type { OpenConnections } from "./types";
 
@@ -35,51 +35,39 @@ export function SubscriptionAccess({ connections, settings, change, openConnecti
   if (!sub) return null;
   const chat = settings.chatModel;
   const image = settings.imageModel;
-  const chatLow = sub.chatAvailable[chat] === false;
-  const imageLow = image in sub.imageRates && sub.images < sub.imageRates[image];
+  const chatLow = insufficientQuota(sub, chat);
+  const imageLow = insufficientQuota(sub, image);
   const chatLocked = sub.tier === "pro" && studioOnly(chat);
   const imageLocked = sub.tier === "pro" && studioOnly(image);
   const locked = chatLocked || imageLocked;
-  const managed = chat in sub.chatAvailable && image in sub.imageRates;
   const low = chatLow || imageLow;
-  const target = !locked && (low || managed) ? connectedPersonalProvider(connections) : "trame";
+  if (!locked && !low) return null;
+  const target = locked ? "trame" : connectedPersonalProvider(connections);
   const affected = low && chatLow !== imageLow ? (chatLow ? "Assistant" : "Images") : undefined;
 
   return (
-    <details open={locked || low || undefined} className="group shrink-0 border-b bg-card text-xs">
-      <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-2 hover:bg-muted/50">
-        <span className="inline-flex items-center gap-1.5 font-semibold">
-          <Sparkles aria-hidden="true" className="size-3.5 text-primary" /> {planNames[sub.tier]}
-        </span>
-        <span className="text-[11px] text-muted-foreground tabular-nums group-open:hidden">
-          Assistant {percent(sub.chat)} · Images {percent(sub.images)}
-        </span>
-        <span className="hidden text-[11px] text-muted-foreground group-open:inline">Restant cette semaine</span>
-      </summary>
-      <div className="space-y-2 px-4 pb-2">
-        <Usage subscription={sub} compact />
-        {locked && <p role="status" className="leading-4 text-primary">Votre sélection contient un modèle réservé à Trame Studio.</p>}
-        {low && <p role="status" className="leading-4 text-primary">
-          {chatLow && imageLow ? "Limites insuffisantes pour ces modèles." : chatLow
-            ? "Limite insuffisante pour ce modèle de conversation." : "Limite insuffisante pour ce modèle d’illustration."}
-        </p>}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button type="button" variant="outline" size="sm" className="rounded-md text-[11px]" disabled={disabled}
-            onClick={() => {
-              if (!target) return openConnections();
-              const { chatModel, imageModel } = defaultOptionsByProvider[target];
-              if (locked) change({ ...(chatLocked && { chatModel }), ...(imageLocked && { imageModel }) });
-              else if (affected === "Images") change({ imageModel });
-              else if (affected === "Assistant") change({ chatModel });
-              else change({ chatModel, imageModel });
-            }}>
-            {locked ? "Utiliser les modèles Pro" : target ? (affected ? affected + " via " : "Utiliser ") + providerNames[target] : "Connecter mon fournisseur"}
-          </Button>
-          <Link to="/settings" search={{ section: "subscription" }} className="text-[11px] text-primary underline">
-            {(locked || low) && sub.tier === "pro" ? "Passer à Studio" : "Mon abonnement"}
-          </Link>
-        </div>
+    <div className="shrink-0 space-y-2 border-b bg-card px-4 py-2 text-xs">
+      {locked && <p role="status" className="leading-4 text-primary">Votre sélection contient un modèle réservé à Trame Studio.</p>}
+      {low && <p role="status" className="leading-4 text-primary">
+        {chatLow && imageLow ? "Quota Trame insuffisant pour ces modèles." : chatLow
+          ? "Quota Trame insuffisant pour ce modèle de conversation." : "Quota Trame insuffisant pour ce modèle d’illustration."}
+      </p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button type="button" variant="outline" size="sm" className="rounded-md text-[11px]" disabled={disabled}
+          onClick={() => {
+            if (!target) return openConnections();
+            const { chatModel, imageModel } = defaultOptionsByProvider[target];
+            if (locked) change({ ...(chatLocked && { chatModel }), ...(imageLocked && { imageModel }) });
+            else if (affected === "Images") change({ imageModel });
+            else if (affected === "Assistant") change({ chatModel });
+            else change({ chatModel, imageModel });
+          }}>
+          {locked ? "Utiliser les modèles Pro" : target ? (affected ? affected + " via " : "Utiliser ") + providerNames[target] : "Connecter mon fournisseur"}
+        </Button>
+        <Link to="/settings" search={{ section: "subscription" }} className="text-[11px] text-primary underline">
+          {sub.tier === "pro" ? "Passer à Studio" : "Mon abonnement"}
+        </Link>
       </div>
-    </details>
+    </div>
   );
 }

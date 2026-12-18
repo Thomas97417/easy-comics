@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
@@ -84,7 +84,8 @@ function useConversationSelection(draftKey: string, summaries: ConversationSumma
     if (missing) select(current.conversationKey);
     else persist(key);
   });
-  useEffect(() => { restore(); }, [draftKey, focus, loaded, missing, implicitOnly]);
+  // Restore before the first click in either sidebar can change the selection.
+  useLayoutEffect(() => { restore(); }, [draftKey, focus, loaded, missing, implicitOnly]);
 
   // The user may have switched conversations while the first message was uploading.
   const finishDraft = useEffectEvent(() => {
@@ -122,6 +123,7 @@ export function useAgentConversations({ draftKey, ready, agent, open, focus, onO
 
   return {
     conversations,
+    current,
     selected,
     select,
     draftId,
