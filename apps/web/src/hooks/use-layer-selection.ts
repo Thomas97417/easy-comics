@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { indexedSelection, type LayerIndex } from "@/lib/comic/layer-index";
 import type { ComicPage } from "@/lib/comic/model";
-import { sampleComic, sampleLayerId } from "@/lib/comic/sample";
 
 type Selection = { pageId: string; ids: string[] };
 
@@ -10,9 +9,7 @@ function selectionFor(pageId: string, id: string | null): Selection {
 }
 
 export function useLayerSelection(page: ComicPage, index: LayerIndex, protectedIds: ReadonlySet<string>) {
-  const [selection, setSelection] = useState(() =>
-    selectionFor(sampleComic.pages[0].id, sampleLayerId),
-  );
+  const [selection, setSelection] = useState(() => selectionFor(page.id, null));
   const active = selection.pageId === page.id ? selection : null;
   const { selectedEntries, selectedEntryIds } = useMemo(
     () => indexedSelection(index, new Set(active?.ids.filter((id) => !protectedIds.has(id)))),
