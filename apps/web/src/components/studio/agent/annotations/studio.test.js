@@ -68,6 +68,10 @@ test("un clic dans l’atelier annote le calque ou la commande sans les activer 
   expect(within(ui.getByRole("dialog")).getByText("Centre le titre.")).toBeTruthy();
   await click("Voir dans le chat");
   const field = ui.getByRole("textbox", { name: "Message à l’agent" });
+  expect(ui.queryByText("Corriger le texte")).toBeNull();
+  await click("Limiter les modifications");
+  expect(field.value).toBe("Modifie uniquement les éléments annotés.");
+  expect(sent).toHaveLength(0);
   type(field, "Brouillon distinct");
   await click("Annoter avec l’IA");
   await click("Envoyer à l’IA");

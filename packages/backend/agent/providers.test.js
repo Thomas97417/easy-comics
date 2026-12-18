@@ -15,11 +15,11 @@ function eventStream(events) {
 }
 
 for (const provider of ["gemini", "openai"]) {
-  test(`le scénariste enrichit la mémoire dans la réponse ${provider} sans appel dédié`, async () => {
+  test(`l’agent enrichit la mémoire dans la réponse ${provider} sans appel dédié`, async () => {
     const { alice, queued, state } = await setup();
     await alice.action(agent.providerKeys.save, { provider, apiKey: "test-" + provider });
     await alice.mutation(agent.studio.configure, {
-      draftKey, settings: { ...defaultOptionsByProvider[provider], role: "writer" },
+      draftKey, settings: defaultOptionsByProvider[provider],
     });
     const summary = "Iris a trouvé un passage.";
     const output = JSON.stringify({ message: "Deux idées.", commands: [], memory: [{ page: 1, summary }] });
@@ -41,7 +41,8 @@ for (const provider of ["gemini", "openai"]) {
     expect(JSON.stringify(body)).toContain("Le passage est ici.");
     const schema = JSON.stringify(body.generationConfig ?? body.text.format);
     expect(schema).toContain('"memory"');
-    expect(schema).not.toContain("generateImage");
+    expect(schema).toContain("generateImage");
+    expect(schema).toContain("editImage");
     const result = await state();
     expect(result.memory[0].summary).toBe(summary);
     expect(result.turns[0].status).toBe("answered");

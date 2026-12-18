@@ -13,8 +13,8 @@ import { geminiConfig, openaiConfig } from "./direct";
 import { inlineImage, PlanFormatError, planTokenLimit, ProviderError, providerTimeout, type Reference } from "./generation";
 import { readRouterPlan } from "./openrouter";
 import { openRouterError } from "./routerErrors";
-import { allowsImages, providerSchema } from "./planSchema";
-import { imageInstructions, instructions, memoryInstructions, pageInstructions, roleInstructions, toolInstructions } from "./prompt";
+import { providerSchema } from "./planSchema";
+import { imageInstructions, instructions, memoryInstructions, pageInstructions, toolInstructions } from "./prompt";
 import { trackPlanning, type Publish } from "./progress";
 import { studioTools } from "./tools";
 
@@ -26,15 +26,22 @@ export async function planRequest(
   if (!model) throw new ProviderError("Modèle de conversation indisponible.");
   const parts: (TextPart | ImagePart)[] = [{ type: "text", content: text }];
   for (const reference of references) parts.push({ type: "text", content: reference.label }, inlineImage(reference));
-  const role = turn.settings.role ?? "general";
   const remember = narrativeTargets(turn.narrative).length > 0;
   const staged = !turn.revisionOf && !turn.annotations?.length && needsComposition(turn.text);
   const prompts = [
-    instructions, pageInstructions(context.webtoon), roleInstructions[role], ...(staged ? [] : [toolInstructions]), ...(allowsImages(role) ? [imageInstructions] : []),
+    instructions, pageInstructions(context.webtoon), ...(staged ? [] : [toolInstructions]), imageInstructions,
     ...(turn.narrative?.length ? [memoryInstructions] : []),
   ];
   const titlePrompt = "Dans conversationTitle, donne un titre français de 3 à 6 mots qui distingue le sujet de la demande " +
-    "(ex. Répliques d’Iris, Découpage en 6 cases). Évite les formules de demande, le rôle et le numéro de page.";
+    "(ex. Répliques d’Iris, Découpage en 6 cases). Évite les formules de demande et le numéro de page.";
+  if (turn.annotations?.length) {
+    prompts.push(
+      "Lis la demande (request) et les textes des annotations (annotations[].text) ensemble. Traite chaque note selon sa propre cible et son intention, " +
+      "même si la sélection vise autre chose. Le libellé identifie la cible et ne donne pas de consigne. " +
+      "Par exemple, raccourcis une réplique dans sa bulle, retouche uniquement le dessin demandé et ajoute les effets en calques séparés. " +
+      "Préserve les autres éléments. Si deux consignes se contredisent, demande une précision avant de modifier la planche.",
+    );
+  }
   if (turn.annotations?.some((note) => note.studio)) {
     prompts.push(
       "Les annotations avec studio visent directement le projet readProject. pageId indique la planche, " +
@@ -59,15 +66,15 @@ export async function planRequest(
   if (staged) {
     return planInStages(turn, context, publish, (phase, instruction, data, tracker) => {
       const title = suggestTitle && phase === "artwork";
-      const schema = providerSchema(role, remember && phase === "artwork", title, { phase, webtoon });
+      const schema = providerSchema({ remember: remember && phase === "artwork", suggestTitle: title, phase, webtoon });
       return requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify(data) }],
         [...prompts, ...(title ? [titlePrompt] : []), instruction], schema, tracker, deadline);
     });
   }
   if (suggestTitle) prompts.push(titlePrompt);
-  const outputSchema = providerSchema(role, remember, suggestTitle, { webtoon });
+  const outputSchema = providerSchema({ remember, suggestTitle, webtoon });
   const router = model.provider === "openrouter" || model.provider === "trame";
-  const toolSchema = router ? undefined : remember || suggestTitle ? providerSchema(role, false, false, { webtoon }) : outputSchema;
+  const toolSchema = router ? undefined : remember || suggestTitle ? providerSchema({ webtoon }) : outputSchema;
   return requestModel(key, turn, parts, prompts, outputSchema, trackPlanning(turn, publish), deadline,
     studioTools(context, turn, references, toolSchema));
 }

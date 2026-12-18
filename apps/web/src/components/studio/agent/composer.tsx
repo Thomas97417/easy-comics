@@ -3,7 +3,7 @@ import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
 import { maxDictationSeconds } from "@my-better-t-app/backend/agent/dictation";
 import { annotationError } from "@/lib/comic/agent/annotations";
 import type { studioRequest } from "@/lib/comic/agent/studio-annotations";
-import { providerNames, type AgentProvider, type AgentRole } from "@my-better-t-app/backend/agent/models";
+import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/components/ui/toast";
 import type { ComicPage } from "@/lib/comic/model";
@@ -17,7 +17,7 @@ import { MessageField } from "./message-field";
 import { MessageAnnotations } from "./message-annotations";
 import type { StoryboardDraft } from "./use-storyboard-draft";
 import { NarrativeMemory } from "./narrative-memory";
-import { RolePicker } from "./role-picker";
+import { promptExamples } from "./prompt-examples";
 import { PromptMenu, PromptStarters } from "./prompt-starters";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
@@ -37,8 +37,6 @@ type Props = Pick<AgentProps, "editor"> & {
   active?: boolean;
   chatProvider: AgentProvider;
   director?: boolean;
-  role: AgentRole;
-  chooseRole: (role: AgentRole) => void;
   needsConnection: boolean;
   exhausted?: boolean;
   draft?: StoryboardDraft;
@@ -64,8 +62,6 @@ export function Composer({
   active,
   chatProvider,
   director,
-  role,
-  chooseRole,
   needsConnection,
   exhausted,
   draft,
@@ -87,6 +83,7 @@ export function Composer({
   const page = studio?.page ?? editor.page;
   const selectedEntries = page === editor.page ? editor.selectedEntries : [];
   const hasSelection = selectedEntries.length > 0;
+  const examples = promptExamples(selectedEntries, editor.canEditSelection, !!draft?.notes.length);
   const canShare = previous && !revising && (!previous.image || attachments.length < maxAgentAttachments);
   const reusing = reuseAttachments && attachments.length === 0;
   const issue = studio?.issue ?? annotationError(text, draft?.notes, draft?.invalid);
@@ -124,8 +121,7 @@ export function Composer({
     <>
       {connected && empty && !referencesOpen && (
         <PromptStarters
-          role={role}
-          hasSelection={hasSelection}
+          examples={examples}
           busy={busy}
           choose={(prompt) => {
             choose(prompt);
@@ -156,7 +152,6 @@ export function Composer({
           id={contextId}
           referenceId={referenceId}
           selectedImageCount={selectedImageCount}
-          rolePicker={connected && <RolePicker role={role} disabled={!!active || !!busy} choose={chooseRole} />}
           removeReference={() => {
             editor.selectLayer(null);
             field.current?.focus({ preventScroll: true });
@@ -234,7 +229,7 @@ export function Composer({
                       addPage={addPage}
                     />
                     {!empty && !revising && (
-                      <PromptMenu role={role} hasSelection={hasSelection} busy={busy} choose={choose} field={field} />
+                      <PromptMenu examples={examples} busy={busy} choose={choose} field={field} />
                     )}
                     {options}
                   </>

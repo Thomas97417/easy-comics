@@ -68,7 +68,7 @@ export async function threadFor(ctx: MutationCtx, scope: ConversationScope, init
   if (initialSettings && (!scope.conversationKey || !isUuid(scope.conversationKey))) throw new ConvexError("Conversation invalide.");
   if (!initialSettings && scope.conversationKey !== undefined) throw new ConvexError("Conversation introuvable.");
   const defaults = await initialOptions(ctx, scope.ownerId);
-  const settings = initialSettings ? optionsSchema.parse({ role: "general", ...initialSettings }) : defaults;
+  const settings = initialSettings ? optionsSchema.parse(initialSettings) : defaults;
   if (initialSettings) await checkModelSelection(ctx, scope.ownerId, defaults, settings);
   const id = await ctx.db.insert("agentThreads", { ...scope, settings, pageId: initialSettings ? null : undefined });
   return (await ctx.db.get(id))!;

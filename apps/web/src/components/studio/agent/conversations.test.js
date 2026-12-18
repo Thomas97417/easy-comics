@@ -123,7 +123,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(ui.getByRole("button", { name: "Arrêter après cet appel" }).disabled).toBe(false);
 
     await openDraft();
-    expect(picker().textContent).toContain("Généraliste");
+    expect(picker().textContent).not.toContain("Généraliste");
     expect(field().value).toBe("");
     typeMessage("Écrire le dialogue");
     await openDraft();
@@ -140,7 +140,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     await act(async () => fireEvent.keyDown(field(), { key: "Enter" }));
     await waitFor(() => expect(agent.memories[1]).toMatchObject([{ pageId: page.id, excerpt: "Direction le port !" }]));
     expect(agent.keys()).toHaveLength(2);
-    expect(picker().textContent).toMatch(/Écrire le dialogue.*Tout le projet.*Généraliste/);
+    expect(picker().textContent).toMatch(/Écrire le dialogue.*Tout le projet/);
     expect(within(ui.getByRole("article", { name: "Votre message" })).getByText("Écrire le dialogue")).toBeTruthy();
 
     const [main, second] = agent.keys();
@@ -165,7 +165,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(finished.firstElementChild.querySelector(".rounded-full")).toBeTruthy();
     expect(finished.querySelector("svg")).toBeNull();
     fireEvent.keyDown(active, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(list.getByRole("button", { name: /Préparer le décor.*Page 1.*Généraliste.*Non lu/ }));
+    expect(document.activeElement).toBe(list.getByRole("button", { name: /Préparer le décor.*Page 1.*Non lu/ }));
     expect(agent.read).toHaveLength(0);
     fireEvent.click(list.getByRole("button", { name: "Par page" }));
     expect(list.getAllByRole("heading", { name: "Page 1" })).toHaveLength(1);
@@ -198,14 +198,20 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     await act(async () => fireEvent.click(running));
     fireEvent.click(ui.getByRole("button", { name: "Propriétés" }));
     act(() => agent.finish(second, "Le dialogue est prêt."));
-    expect(ui.getByRole("button", { name: "Agents IA Nouveau résultat" })).toBeTruthy();
+    expect(ui.getByRole("button", { name: "Agent IA Nouveau résultat" })).toBeTruthy();
     expect(notifications).toHaveBeenCalledTimes(2);
     expect(agent.read).toEqual([main]);
     fireEvent.click(ui.getByRole("button", { name: "Fermer le panneau de droite" }));
     act(() => notifications.mock.calls[1][0].actionProps.onClick());
-    expect(ui.getByRole("complementary", { name: "Agents IA" }).classList.contains("flex")).toBe(true);
+    expect(ui.getByRole("complementary", { name: "Agent IA" }).classList.contains("flex")).toBe(true);
     expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le dialogue est prêt.")).toBeTruthy();
 
+    const beforeExample = agent.mutations.length;
+    fireEvent.click(ui.getByRole("button", { name: "Exemples de demande" }));
+    const example = await ui.findByRole("menuitem", { name: "Écrire un dialogue" });
+    await act(async () => fireEvent.click(example));
+    expect(field().value).toBe("Écris un dialogue entre ");
+    expect(agent.mutations).toHaveLength(beforeExample);
     fireEvent.click(quickToggle());
     await send("Réviser le dialogue");
     await waitFor(() => expect(agent.memories).toHaveLength(3));
@@ -213,7 +219,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     act(() => agent.finish(second, "Le dialogue est révisé."));
     expect(agent.read).toEqual([main, second, second]);
     expect(notifications).toHaveBeenCalledTimes(2);
-    expect(ui.getByRole("button", { name: "Agents IA" })).toBeTruthy();
+    expect(ui.getByRole("button", { name: "Agent IA" })).toBeTruthy();
 
     await send("Préparer la chute");
     await waitFor(() => expect(agent.memories).toHaveLength(4));
@@ -275,17 +281,12 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(picker().textContent).toContain("La jetée");
     await openDraft();
     expect(field().value).toBe("");
-    const beforeRoleChange = agent.mutations.length;
-    fireEvent.click(ui.getByRole("button", { name: "Rôle de l’agent · Généraliste" }));
-    const writer = await ui.findByRole("menuitemradio", { name: /Scénariste/ });
-    await act(async () => fireEvent.click(writer));
-    expect(picker().textContent).toContain("Scénariste");
-    expect(agent.mutations).toHaveLength(beforeRoleChange);
+    expect(ui.queryByRole("button", { name: /Rôle de l’agent/ })).toBeNull();
     expect(agent.keys()).toHaveLength(2);
     await send("Fiche d’Iris");
     await waitFor(() => expect(agent.memories).toHaveLength(5));
     act(() => agent.finish(agent.keys()[2], "Iris est un hologramme bleu."));
-    expect(picker().textContent).toMatch(/Fiche d’Iris.*Tout le projet.*Scénariste/);
+    expect(picker().textContent).toMatch(/Fiche d’Iris.*Tout le projet/);
     typeMessage("Une idée pour Iris");
     act(() => {
       agent.setPending(main, "ready");

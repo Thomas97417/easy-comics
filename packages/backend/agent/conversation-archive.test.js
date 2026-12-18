@@ -35,7 +35,7 @@ test("archiver le dernier fil masque aussi le fil principal implicite sans renum
 test("les archives conservent les messages et les validations sans laisser de notification en attente", async () => {
   const { alice, queued } = await setup();
   const scope = { draftKey, conversationKey: crypto.randomUUID() };
-  await alice.mutation(agent.studio.createConversation, { ...scope, title: "Les quais", role: "illustrator", pageId: null });
+  await alice.mutation(agent.studio.createConversation, { ...scope, title: "Les quais", pageId: null });
   provider();
   const id = await alice.mutation(agent.turns.send, { ...sendArgs, ...scope });
   await queued.shift()();
@@ -47,7 +47,7 @@ test("les archives conservent les messages et les validations sans laisser de no
   expect((await alice.query(agent.studio.recentCompletions, {})).items).toEqual([]);
   expect(await alice.query(agent.studio.conversations, { draftKey })).toMatchObject([{ lastSelected: true }]);
   expect(await alice.query(agent.studio.conversations, { draftKey, archived: true })).toMatchObject([
-    { title: "Les quais", role: "illustrator", pageId: null, completion: { status: "approval", unread: false } },
+    { title: "Les quais", pageId: null, completion: { status: "approval", unread: false } },
   ]);
   await expect(alice.mutation(agent.turns.approve, { id, changes: [] })).rejects.toThrow("Restaurez");
   await expect(alice.mutation(agent.turns.send, { ...sendArgs, ...scope, requestId: crypto.randomUUID() })).rejects.toThrow("Restaurez");

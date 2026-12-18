@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, MessagesSquare, Plus } from "lucide-react";
-import type { AgentRole } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { IconButton } from "../../studio-controls";
@@ -14,10 +13,10 @@ type Props = Pick<AgentProps, "editor" | "visible"> & {
   selected: ConversationKey;
   select: (key: ConversationKey) => void;
   start: () => void;
-  draftRole?: AgentRole;
+  composing: boolean;
 };
 
-export function ConversationPicker({ editor, conversations, selected, visible, select, start, draftRole }: Props) {
+export function ConversationPicker({ editor, conversations, selected, visible, select, start, composing }: Props) {
   const [open, setOpen] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
   const currentButton = useRef<HTMLButtonElement>(null);
@@ -45,8 +44,8 @@ export function ConversationPicker({ editor, conversations, selected, visible, s
           {current?.working ? (
             <><ActivityIcon activity="working" /><span className="sr-only">En cours</span></>
           ) : <MessagesSquare aria-hidden="true" className="text-muted-foreground" />}
-          {draftRole ? <ConversationLabel item={{ title: "Nouvelle conversation", role: draftRole }} pageName="Tout le projet" compact /> :
-            current ? <ConversationLabel item={current} pageName={pageName(current)} compact /> :
+          {composing ? <ConversationLabel title="Nouvelle conversation" pageName="Tout le projet" compact /> :
+            current ? <ConversationLabel title={current.title} pageName={pageName(current)} compact /> :
             <span className="flex-1 text-[13px] font-semibold">Conversations archivées</span>}
           <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground group-aria-expanded/button:rotate-180" />
         </PopoverTrigger>
@@ -70,7 +69,7 @@ export function ConversationPicker({ editor, conversations, selected, visible, s
           <ConversationList
             draftKey={draftKey}
             conversations={conversations}
-            composing={!!draftRole}
+            composing={composing}
             current={current}
             currentButton={currentButton}
             activePageId={page.id}

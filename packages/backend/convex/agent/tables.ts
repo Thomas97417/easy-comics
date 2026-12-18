@@ -1,5 +1,5 @@
 import { defineTable } from "convex/server";
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import { operation } from "../../agent/activity";
 import { annotation } from "../../agent/annotations";
 import { turnCosts } from "../../agent/costs";
@@ -10,7 +10,6 @@ export const conversationKey = v.optional(v.string());
 export const conversationArgs = { draftKey: v.string(), conversationKey };
 export const directProvider = v.union(v.literal("gemini"), v.literal("openai"));
 export const agentProvider = v.union(v.literal("openrouter"), directProvider);
-export const agentRole = v.union(v.literal("general"), v.literal("writer"), v.literal("illustrator"), v.literal("lettering"));
 export const directKeyPreview = v.union(
   v.object({ prefix: v.string(), suffix: v.string(), maskedLength: v.optional(v.number()) }),
   v.null(),
@@ -19,11 +18,18 @@ export const settings = v.object({
   direct: v.boolean(),
   director: v.optional(v.boolean()),
   includeMemory: v.optional(v.boolean()),
-  role: v.optional(agentRole),
   chatModel: v.string(),
   imageModel: v.string(),
   dictation: v.optional(v.union(v.literal("auto"), v.literal("browser"), agentProvider)),
 });
+// Historical threads and turns can still contain a role. Keep it out of the API and new turns.
+const storedSettings = settings.extend({
+  role: v.optional(v.union(v.literal("general"), v.literal("writer"), v.literal("illustrator"), v.literal("lettering"))),
+});
+export function currentSettings({ role: _legacy, ...options }: Infer<typeof storedSettings>) {
+  return options;
+}
+
 export const card = {
   kind: v.union(v.literal("style"), v.literal("character")),
   name: v.string(),
@@ -78,7 +84,7 @@ export const agentTables = {
     // null keeps a project-wide conversation out of individual page groups.
     pageId: v.optional(v.union(v.string(), v.null())),
     lastMessageAt: v.optional(v.number()),
-    settings,
+    settings: storedSettings,
     active: v.optional(v.id("agentTurns")),
     working: v.optional(v.boolean()),
     completion: v.optional(v.object({
@@ -106,7 +112,7 @@ export const agentTables = {
     ...references,
     narrative: v.optional(v.array(memoryPage.extend({ page: v.number(), ...narration }))),
     requestId: v.string(),
-    settings,
+    settings: storedSettings,
     text: v.string(),
     annotations: v.optional(v.array(annotation)),
     revisionOf: v.optional(v.id("agentTurns")),

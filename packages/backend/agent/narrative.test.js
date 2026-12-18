@@ -140,7 +140,7 @@ test("une réponse tardive n’écrase ni une correction ni une suppression dans
   expect(queued.length).toBe(4);
 });
 
-test("seules la dernière planche et la page citée guident l’illustration après validation", async () => {
+test.each(["message", "annotation"])("seules la dernière planche et la page citée par %s guident l’illustration après validation", async (source) => {
   const { alice, t, queued, state } = await setup();
   const preview = await savePreview(t, "alice");
   const second = await savePreview(t, "alice");
@@ -155,8 +155,10 @@ test("seules la dernière planche et la page citée guident l’illustration apr
   const narrative = [preview, second, third].map((file, i) => ({
     ...entry("p" + (i + 1)), illustrated: true, preview: file,
   }));
+  const text = "Fais revenir le drone de la page 1.";
   const id = await alice.mutation(agent.turns.send, request(narrative, {
-    context: context(["p1", "p2", "p3"]), text: "Fais revenir le drone de la page 1.",
+    context: context(["p1", "p2", "p3"]),
+    ...(source === "message" ? { text } : { text: "", annotations: [{ pageId: "p3", studio: {}, label: "Page 3", text }] }),
   }));
   await queued.shift()();
   const turn = (await state()).turns[0];

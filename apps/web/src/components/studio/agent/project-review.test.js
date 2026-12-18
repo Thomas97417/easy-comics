@@ -130,7 +130,7 @@ test("l’atelier affiche les propositions des fils jamais ouverts et prévisual
     const preview = within(canvas.getByRole("group", { name: "Aperçu de la proposition" }));
     expect(preview.getByRole("button", { name: "Examiner les changements" })).toBeTruthy();
     expect(preview.queryByRole("button", { name: "Appliquer" })).toBeNull();
-    fireEvent.click(preview.getByRole("button", { name: "Agents IA" }));
+    fireEvent.click(preview.getByRole("button", { name: "Agent IA" }));
     const reply = within(ui.getByRole("article", { name: "Réponse de l’agent" }));
     fireEvent.click(reply.getByRole("button", { name: "Appliquer" }));
     expect(await pages.findByRole("button", { name: /L’épilogue.*calque/ })).toBeTruthy();

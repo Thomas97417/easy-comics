@@ -8,6 +8,16 @@ import { createElement } from "react";
 import { useLayerSelection } from "@/hooks/use-layer-selection";
 import { indexLayers } from "@/lib/comic/layer-index";
 import { newImage, newPage, newText } from "@/lib/comic/model";
+import { promptExamples } from "./prompt-examples";
+
+test("les exemples suivent le cadre d’une case et les verrous de la sélection", () => {
+  const group = { kind: "group", panel: true, layers: [{ kind: "panel" }, { kind: "bubble" }] };
+  const labels = (editable) => promptExamples([group], editable, false).map(({ label }) => label);
+  expect(labels(true)).toContain("Illustrer la case");
+  group.layers[0] = { kind: "image" };
+  expect(labels(true)).toContain("Retoucher l’image");
+  expect(labels(false)).toEqual(["Vérifier la lisibilité", "Demander conseil"]);
+});
 
 test("retirer le repère conserve le brouillon, la portée et le réglage de mémoire narrative", async () => {
   const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
@@ -47,7 +57,7 @@ test("retirer le repère conserve le brouillon, la portée et le réglage de mé
         createElement("button", { onClick: () => selection.selectLayer(image.id) }, "Sélectionner l’image"),
         createElement("button", { onClick: () => selection.selectEntries([bubble.id, image.id]) }, "Sélectionner les deux"),
         createElement(Chat, {
-          editor: { page, comic, draftKey: "repere", ...selection },
+          editor: { page, comic, draftKey: "repere", ...selection, canEditSelection: true },
           thread, visible: true, selected: true, conversationKey: null,
           connections: { openrouter: true },
         }),
@@ -65,6 +75,7 @@ test("retirer le repère conserve le brouillon, la portée et le réglage de mé
     }
 
     expect(ui.queryByText("Repère pour l’agent")).toBeNull();
+    expect(button("Créer une planche")).toBeTruthy();
     expect(toggle().getAttribute("aria-checked")).toBe("false");
     fireEvent.click(button("Sélectionner la bulle"));
     expect(ui.getByText("Repère pour l’agent")).toBeTruthy();
@@ -72,6 +83,12 @@ test("retirer le repère conserve le brouillon, la portée et le réglage de mé
     expect(ui.getByText(page.name)).toBeTruthy();
     expect(ui.queryByText("Planche active")).toBeNull();
     expect(ui.queryByText("Tous les calques modifiables")).toBeNull();
+    expect(ui.queryByText("Créer une planche")).toBeNull();
+    typeMessage("Garde le ton familier.");
+    fireEvent.click(button("Raccourcir la réplique"));
+    expect(input.value).toStartWith("Garde le ton familier.\nRaccourcis la réplique");
+    expect(window.document.activeElement).toBe(input);
+    expect(sent).toHaveLength(0);
     typeMessage("Déplace cette bulle.");
     await act(async () => fireEvent.click(button("Envoyer")));
     const first = JSON.parse(sent[0].context);
@@ -82,13 +99,21 @@ test("retirer le repère conserve le brouillon, la portée et le réglage de mé
 
     fireEvent.click(button("Sélectionner l’image"));
     expect(ui.getByText("Image jointe au message")).toBeTruthy();
+    expect(ui.queryByText("Raccourcir la réplique")).toBeNull();
+    fireEvent.click(button("Modifier le cadrage"));
+    expect(input.value).toStartWith("Recadre l’image sélectionnée");
     fireEvent.click(button("Sélectionner les deux"));
     expect(ui.getByText("2 calques")).toBeTruthy();
+    expect(ui.queryByText("Modifier le cadrage")).toBeNull();
+    expect(button("Vérifier les chevauchements")).toBeTruthy();
+    expect(input.value).toStartWith("Recadre l’image sélectionnée");
+    expect(sent).toHaveLength(1);
     expect(ui.getByRole("textbox", { description: /Repère pour l’agent.*2 calques.*Image jointe au message/ })).toBe(input);
     expect(button(/Mémoire narrative.*Désactivée/)).toBeTruthy();
     const text = "Décale tous les calques.";
     typeMessage(text);
     fireEvent.click(button("Retirer le repère"));
+    expect(button("Créer une planche")).toBeTruthy();
     expect(ui.queryByText("Repère pour l’agent")).toBeNull();
     expect(ui.queryByText("Image jointe au message")).toBeNull();
     expect(toggle().getAttribute("aria-checked")).toBe("false");

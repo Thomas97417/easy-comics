@@ -22,13 +22,6 @@ export function connectedPersonalProvider(connections: ProviderConnections, pref
 
 const optionKeys = <T extends string>(models: Record<T, unknown>) => Object.keys(models) as T[];
 
-export const agentRoles = {
-  general: "Généraliste",
-  writer: "Scénariste",
-  illustrator: "Illustrateur",
-  lettering: "Lettrage",
-} as const;
-export type AgentRole = keyof typeof agentRoles;
 export const maxConversationTitle = 60;
 export const maxPlanningCalls = 3;
 
@@ -36,7 +29,6 @@ export const optionsSchema = z.strictObject({
   direct: z.boolean(),
   director: z.boolean().optional(),
   includeMemory: z.boolean().optional(),
-  role: z.enum(optionKeys(agentRoles)).optional(),
   chatModel: z.enum(optionKeys(chatModels)),
   imageModel: z.enum(optionKeys(imageModels)),
   dictation: z.enum(["auto", "browser", ...optionKeys(personalProviderNames)]).optional(),

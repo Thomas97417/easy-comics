@@ -4,7 +4,6 @@ import { contextSchema, type AgentContext } from "../../agent/commands";
 import { maxNarrativePreviews, narrativeTargets } from "../../agent/narrative";
 import { validatePlan, type Drawing } from "../../agent/validate";
 import type { Doc } from "../_generated/dataModel";
-import { allowsImages } from "./planSchema";
 
 export const providerTimeout = 220_000;
 export const planTokenLimit = 16_000;
@@ -32,12 +31,14 @@ export class PlanFormatError extends ProviderError {}
 
 export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
   const context = contextSchema.parse(JSON.parse(turn.context));
+  const annotated = new Set(turn.annotations?.flatMap(({ studio }) =>
+    studio?.layerId && !studio.ui ? [studio.layerId] : []));
   const text = JSON.stringify({
     history,
     readProject: {
       ...context,
       layers: context.layers.map((layer) => {
-        if (context.selection.includes(layer.id)) return layer;
+        if (context.selection.includes(layer.id) || (!layer.locked && annotated.has(layer.id))) return layer;
         const { id, kind, name, locked, parent, frameId, hidden, bounds, overflow } = layer;
         return { id, kind, name, locked, parent, frameId, hidden, bounds, overflow,
           pattern: layer.effect?.pattern, onomatopoeia: layer.sound ? true : undefined,
@@ -71,15 +72,10 @@ export function omitNullFields(value: unknown): unknown {
 export function checkPlan(
   content: unknown,
   context: AgentContext,
-  turn: Pick<Doc<"agentTurns">, "settings">,
   mode: "final" | "simulation" = "final",
 ) {
   try {
-    const checked = validatePlan(omitNullFields(content), context);
-    if (checked.drawings.length && !allowsImages(turn.settings.role)) {
-      throw new ProviderError("Choisissez Généraliste ou Illustrateur pour demander des images.");
-    }
-    return checked;
+    return validatePlan(omitNullFields(content), context);
   } catch (error) {
     if (error instanceof ProviderError) throw error;
     if (mode === "simulation" && error instanceof z.ZodError) {

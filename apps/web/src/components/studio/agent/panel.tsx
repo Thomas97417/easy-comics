@@ -76,7 +76,7 @@ function Chats({ conversations, selected, select, draftId, start, connections, k
     if (props.visible) (area?.contains(previous) ? previous : area)?.focus({ preventScroll: true });
   }, [connectionView, props.visible]);
 
-  // Only one proposal can claim the current editor snapshot, even if two agents finish together.
+  // Only one proposal can claim the current editor snapshot, even if two requests finish together.
   const applying = useRef(false);
   useLayoutEffect(() => {
     applying.current = false;
@@ -103,7 +103,7 @@ function Chats({ conversations, selected, select, draftId, start, connections, k
           visible={props.visible && !managingConnections}
           select={select}
           start={start}
-          draftRole={composing ? draftSettings?.role ?? "general" : undefined}
+          composing={composing}
         />
         {!hasConversation && (
           <p className="px-6 py-10 text-center text-sm text-balance text-muted-foreground">

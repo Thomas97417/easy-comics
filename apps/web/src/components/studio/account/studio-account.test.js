@@ -32,7 +32,7 @@ function query(value) {
 
 async function setup({ sub = subscription, draft = false, working = false } = {}) {
   const saved = [];
-  const settings = { ...defaultOptionsByProvider.trame, role: "writer", includeMemory: false };
+  const settings = { ...defaultOptionsByProvider.trame, director: true, includeMemory: false };
   const thread = query({ settings, cards: [] });
   const conversationKey = crypto.randomUUID();
   const conversations = query(draft ? [{ implicit: true }] : [{ conversationKey, title: "Le phare", working }]);
@@ -102,7 +102,7 @@ test("avant le premier envoi, le compte et le chat partagent le même brouillon 
   click(/Gemini 3.8 Flash · Clé personnelle/);
   click("Fermer le compte");
   await waitFor(() => expect(ui.queryByRole("dialog")).toBeNull());
-  fireEvent.click(button("Agents IA"));
+  fireEvent.click(button("Agent IA"));
   expect(await ui.findByText("Chat facturé via Google Gemini")).toBeTruthy();
   expect(ui.queryByRole("progressbar")).toBeNull();
   expect(saved).toEqual([]);

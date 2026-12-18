@@ -33,6 +33,11 @@ export function requestLength(text: string, annotations: Annotation[] = []) {
   return annotations.reduce((length, note) => length + note.text.length + note.label.length, text.trim().length);
 }
 
+// Only the author's words can request a page reference, never an automatically generated label.
+export function requestWithAnnotations(text: string, annotations: Annotation[] = []) {
+  return [text, ...annotations.map((note) => note.text)].join("\n");
+}
+
 function hasTarget({ commands }: AgentPlan, { pageId, sectionId, commandIndex }: Annotation) {
   if (commandIndex !== undefined) {
     return sectionId === undefined && Number.isInteger(commandIndex) && commands[commandIndex]?.pageId === pageId;

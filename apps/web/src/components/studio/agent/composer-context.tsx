@@ -8,26 +8,22 @@ type Props = {
   id: string;
   referenceId: string;
   selectedImageCount: number;
-  rolePicker: ReactNode;
   removeReference: () => void;
   children: ReactNode;
 };
 
 export function ComposerContext({
-  editor, id, referenceId, selectedImageCount, rolePicker, removeReference, children,
+  editor, id, referenceId, selectedImageCount, removeReference, children,
 }: Props) {
   const { page, selectedEntries } = editor;
   const selection = selectedEntries.map(({ name }) => name.trim() || "Sans nom").join(", ");
 
   return (
     <div className="mb-2 grid shrink-0 grid-cols-1 gap-2 text-xs leading-4">
-      <div className="flex items-center gap-2">
-        <p id={id} className="flex min-w-0 flex-1 items-center gap-1.5">
-          <FileText aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate font-semibold" title={page.name}>{page.name}</span>
-        </p>
-        {rolePicker}
-      </div>
+      <p id={id} className="flex min-w-0 items-center gap-1.5">
+        <FileText aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="truncate font-semibold" title={page.name}>{page.name}</span>
+      </p>
       <div className="divide-y overflow-hidden rounded-lg border bg-muted/40 empty:hidden">
         {selectedEntries.length > 0 && (
           <div className="flex items-center">

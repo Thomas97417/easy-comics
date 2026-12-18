@@ -9,7 +9,7 @@ afterEach(restoreMocks);
 test("un premier envoi refusé ne laisse aucun fil et les réglages du brouillon accompagnent le nouvel essai", async () => {
   const { t, alice, queued } = await setup();
   const scope = { draftKey, conversationKey: crypto.randomUUID() };
-  const initialSettings = { ...defaultOptions, role: "writer", includeMemory: false };
+  const initialSettings = { ...defaultOptions, director: true, includeMemory: false };
   const request = { ...sendArgs, ...scope, initialSettings };
   const threads = () => t.run((ctx) => ctx.db.query("agentThreads").collect());
   await expect(alice.mutation(agent.turns.send, { ...request, conversationKey: "invalide" })).rejects.toThrow("Conversation invalide");

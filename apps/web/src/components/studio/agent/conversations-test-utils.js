@@ -67,7 +67,6 @@ function mockConversations(draftKey, implicit) {
       switch (getFunctionName(mutation)) {
         case "agent/studio:configure":
           settingsByConversation.set(conversationKey, settings);
-          update(conversationKey, { role: settings.role });
           break;
         case "agent/memory:correct":
           memory = [{ ...memory[0], summary, corrected: true }];
@@ -83,7 +82,7 @@ function mockConversations(draftKey, implicit) {
           break;
         case "agent/turns:send": {
           if (initialSettings) {
-            summaries = [...summaries, { conversationKey, role: initialSettings.role ?? "general", pageId: null }];
+            summaries = [...summaries, { conversationKey, pageId: null }];
             settingsByConversation.set(conversationKey, initialSettings);
           }
           memories.push(narrative);
@@ -208,7 +207,7 @@ export async function withStudio(run, { implicit = false } = {}) {
     const field = () => ui.getByRole("textbox", { name: "Message à l’agent" });
     const picker = () => ui.getByRole("button", { name: /Changer de conversation/ });
     const modes = () => within(ui.getByRole("group", { name: "Panneau de droite" }));
-    const agents = () => modes().getByRole("button", { name: /^Agents IA/ });
+    const agents = () => modes().getByRole("button", { name: /^Agent IA/ });
     const properties = () => modes().getByRole("button", { name: "Propriétés" });
     async function menu() {
       fireEvent.click(picker());
@@ -239,7 +238,7 @@ export async function withStudio(run, { implicit = false } = {}) {
     async function reopen() {
       await act(async () => router.navigate({ to: "/decouvrir" }));
       await act(async () => router.navigate({ to: "/atelier" }));
-      fireEvent.click(ui.getByRole("button", { name: "Agents IA" }));
+      fireEvent.click(ui.getByRole("button", { name: "Agent IA" }));
       return within(await ui.findByRole("article", { name: "Réponse de l’agent" }));
     }
 

@@ -17,7 +17,7 @@ import { activeFor, annotatedTurn, cardsFor, identity, owned, threadFor } from "
 import { requireProvider } from "./credentials";
 import { snapshotNarrative } from "./memory";
 import { retouchSources, reviewedPlan } from "./review";
-import { conversationArgs, narrativeInput, references, settings } from "./tables";
+import { conversationArgs, currentSettings, narrativeInput, references, settings } from "./tables";
 
 const planChanges = v.array(v.object({ index: v.number(), value: v.string() }));
 
@@ -146,7 +146,7 @@ export const send = mutation({
     const id = await ctx.db.insert("agentTurns", {
       ...scope,
       requestId,
-      settings: thread.settings,
+      settings: currentSettings(thread.settings),
       text: request,
       annotations,
       revisionOf,
@@ -201,7 +201,7 @@ export const approve = mutation({
       await ctx.db.patch(thread._id, { working: false, completion: undefined });
       return;
     }
-    const settings = optionsSchema.parse({ ...turn.settings, imageModel: imageModel ?? turn.settings.imageModel });
+    const settings = optionsSchema.parse({ ...currentSettings(turn.settings), imageModel: imageModel ?? turn.settings.imageModel });
     const imagePrice = settings.imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
     await requireProvider(ctx, turn.ownerId, settings.imageModel, "images", imagePrice, checked.drawings.length);
     await ctx.db.patch(id, {
@@ -219,7 +219,7 @@ export const resume = mutation({
     const { thread, turn } = await activeFor(ctx, id);
     if (turn.status !== "failed") throw new ConvexError("Demande déjà en cours.");
     const field = turn.plan ? "imageModel" : "chatModel";
-    const settings = optionsSchema.parse({ ...turn.settings, [field]: model ?? turn.settings[field] });
+    const settings = optionsSchema.parse({ ...currentSettings(turn.settings), [field]: model ?? turn.settings[field] });
     const imagePrice = settings.imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
     await requireProvider(ctx, turn.ownerId, settings[field], turn.plan ? "images" : "chat", imagePrice);
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });

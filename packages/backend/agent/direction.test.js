@@ -27,7 +27,7 @@ test("les modifications visuelles gardent les masques, textes, paramètres et il
   expect(() => refine(plan, context, { message: "OK", changes: [{ id: "sky", prompt: "Autre" }] })).toThrow();
 });
 
-async function applied() {
+async function applied(annotations) {
   const env = await setup();
   const { t, alice } = env;
   const settings = { ...defaultOptions, director: true };
@@ -38,7 +38,7 @@ async function applied() {
   }));
   const original = await file();
   const source = await t.run(ctx => ctx.db.insert("agentTurns", {
-    ...sendArgs, ownerId: "alice", settings: defaultOptions, cards: [], status: "applied", outputs: [original],
+    ...sendArgs, annotations, ownerId: "alice", settings: defaultOptions, cards: [], status: "applied", outputs: [original],
     plan: JSON.stringify(plan), step: 1, running: false, spent: .07, costKnown: true,
   }));
   const id = await alice.mutation(agent.director.replay, { draftKey, source });
@@ -46,8 +46,9 @@ async function applied() {
   return { ...env, source, args, original, file };
 }
 
-test("Directeur observe les images, compare les rendus et ne refacture ni illustrations ni doublon", async () => {
-  const { alice, bob, source, args, original, file, queued, state } = await applied();
+test("Directeur conserve les annotations, compare les rendus et ne refacture ni illustrations ni doublon", async () => {
+  const annotations = [{ pageId: "p1", studio: {}, label: "Page 1", text: "Fais ressortir la pluie." }];
+  const { alice, bob, source, args, original, file, queued, state } = await applied(annotations);
   const requests = [];
   spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const req = new Request(input, init);
@@ -66,6 +67,7 @@ test("Directeur observe les images, compare les rendus et ne refacture ni illust
   expect(first.direction).toMatchObject({ stage: "proposed", critique: corrections.message });
   expect(first.outputs).toEqual([original]);
   expect(first.text).toBe(sendArgs.text);
+  expect(first.annotations).toEqual(annotations);
   const verify = { ...args, compare: true, renders: [...args.renders, await file(true)] };
   await expect(alice.mutation(agent.director.begin, { ...verify, fingerprint: "b".repeat(64) })).rejects.toThrow();
   await alice.mutation(agent.director.begin, verify);
@@ -76,6 +78,10 @@ test("Directeur observe les images, compare les rendus et ne refacture ni illust
   expect(last.spent).toBeCloseTo(.02);
   expect(last.costs.images).toEqual([]);
   expect(requests.map(body => body.messages.at(-1).content.filter(p => p.type === "image_url").length)).toEqual([2, 2]);
+  for (const body of requests) {
+    const request = JSON.parse(body.messages.at(-1).content[0].text);
+    expect(request).toMatchObject({ demande: sendArgs.text, annotations });
+  }
   await alice.mutation(agent.turns.finish, { id: args.id, applied: true, after: true });
   const turns = (await state()).turns;
   expect(JSON.parse(turns.at(-1).plan).commands.find(c => c.id === "rain").opacity).toBe(76);

@@ -132,7 +132,7 @@ test("les annotations seules activent l’envoi et restent liées à leur versio
   function Review({ id }) {
     draft = useStoryboardDraft({ _id: id, status: "approval" }, false);
     return createElement(Composer, {
-      editor, draft, active: true, role: "general", chatProvider: "openrouter",
+      editor, draft, active: true, chatProvider: "openrouter",
       selectedImageCount: 0,
       dictation: { provider: "openrouter", visible: true }, connected: true,
       submit: async (text) => {
@@ -420,15 +420,9 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     typeText(prepared, "");
     expect(getByRole("textbox", message).disabled).toBe(false);
     expect(queryByRole("button", connect)).toBeNull();
-    const rolePicker = getByRole("button", { name: "Rôle de l’agent · Généraliste" });
-    expect(rolePicker.disabled).toBe(false);
-    responses["agent/studio:get"].settings = { ...defaultOptions, role: "writer" };
-    updateConversation(true);
-    expect(getByRole("button", { name: "Rôle de l’agent · Scénariste" })).toBe(rolePicker);
+    expect(queryByRole("button", { name: /Rôle de l’agent/ })).toBeNull();
     expect(getByRole("button", { name: "Écrire un dialogue" })).toBeTruthy();
-    expect(queryByRole("button", { name: "Générer une image" })).toBeNull();
-    responses["agent/studio:get"].settings = defaultOptions;
-    updateConversation(true);
+    expect(getByRole("button", { name: "Générer une image" })).toBeTruthy();
     const composer = getByRole("form", { name: "Écrire à l’agent" });
     const attachments = getByRole("button", { name: "Ajouter une pièce jointe" });
     const mode = getByRole("button", { name: "Mode d’application · Aperçu" });
@@ -514,7 +508,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       ...active, status: "planning", plan: undefined, partial: "J’ai repéré deux cases",
       calls: 2, activity: ["Lecture de la planche"], tokens: 320,
     }], active._id);
-    expect(rolePicker.disabled).toBe(true);
+    expect(within(getByRole("article", { name: "Réponse de l’agent" })).getByText("Agent IA")).toBeTruthy();
     expect(getByText("J’ai repéré deux cases").getAttribute("aria-busy")).toBe("true");
     expect(getByText("Lecture de la planche")).toBeTruthy();
     expect(getByText("2 appels de chat")).toBeTruthy();

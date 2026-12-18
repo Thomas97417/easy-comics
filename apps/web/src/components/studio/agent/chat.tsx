@@ -2,6 +2,7 @@ import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { requestWithAnnotations } from "@my-better-t-app/backend/agent/annotations";
 import { contextSchema } from "@my-better-t-app/backend/agent/commands";
 import { resolveDictation } from "@my-better-t-app/backend/agent/dictation";
 import { providerForModel, studioOnly, type AgentOptions, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
@@ -148,7 +149,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
             story, thread.memory,
             new Map(uploaded.flatMap(({ file, page }) => page ? [[page, file] as const] : [])),
             (previous) => uploadPageReference(draftKey, previous),
-            [text, ...draft.notes.map((note) => note.text)].join("\n"),
+            requestWithAnnotations(text, draft.notes),
           )
         : undefined;
       const sources = await Promise.all(
@@ -248,8 +249,6 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         active={!!thread.active}
         chatProvider={chatProvider}
         director={thread.settings.director}
-        role={thread.settings.role ?? "general"}
-        chooseRole={(role) => change({ role })}
         needsConnection={!chatConnected}
         exhausted={exhausted}
         reuseAttachments={!!draft.revisionOf && !!active?.attachments.length}

@@ -15,7 +15,7 @@ import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, t
 import { initialOptions } from "./credentials";
 import { memoryFor } from "./memory";
 import { summarizeProposal } from "./review";
-import { agentRole, card, conversationArgs, settings } from "./tables";
+import { card, conversationArgs, currentSettings, settings } from "./tables";
 
 export const recentCompletions = query({
   args: {},
@@ -70,7 +70,6 @@ export const conversations = query({
         lastSelected: !archived && entry === selected,
         archivedAt: thread?.archivedAt,
         title: thread?.title ?? `Conversation ${index + 1}`,
-        role: thread?.settings.role ?? "general" as const,
         pageId: legacy ? legacyPageId(legacy.context) : thread?.pageId,
         updatedAt: Math.max(thread?.lastMessageAt ?? legacy?._creationTime ?? thread?._creationTime ?? 0,
           thread?.completion?.at ?? 0),
@@ -136,18 +135,17 @@ export const renameConversation = mutation({
 export const createConversation = mutation({
   args: {
     draftKey: v.string(), conversationKey: v.string(), title: v.optional(v.string()),
-    pageId: v.optional(v.union(v.string(), v.null())), role: v.optional(agentRole),
+    pageId: v.optional(v.union(v.string(), v.null())),
   },
-  handler: async (ctx, { draftKey, conversationKey, title, pageId, role }) => {
+  handler: async (ctx, { draftKey, conversationKey, title, pageId }) => {
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
     if (!isUuid(conversationKey)) throw new ConvexError("Conversation invalide.");
     if (await findThread(ctx, scope)) return;
     if (pageId != null && !contextSchema.shape.active.safeParse(pageId).success) throw new ConvexError("Page invalide.");
     await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
-    const options = await initialOptions(ctx, scope.ownerId);
     await ctx.db.insert("agentThreads", {
       ...scope, pageId, title: title === undefined ? undefined : conversationTitle(title),
-      settings: role ? { ...options, role } : options,
+      settings: await initialOptions(ctx, scope.ownerId),
     });
   },
 });
@@ -173,7 +171,7 @@ export const get = query({
       memoryFor(ctx, scope),
     ]);
     return {
-      settings: optionsSchema.parse(thread?.settings ?? await initialOptions(ctx, scope.ownerId)),
+      settings: thread ? optionsSchema.parse(currentSettings(thread.settings)) : await initialOptions(ctx, scope.ownerId),
       supportsPageSettings: true,
       cards,
       memory: memory?.pages ?? [],
@@ -226,7 +224,7 @@ export const messages = query({
           _id,
           requestId,
           status,
-          settings,
+          settings: currentSettings(settings),
           text,
           annotations,
           attachments,
@@ -238,7 +236,9 @@ export const messages = query({
           operations,
           calls,
           tokens,
-          error,
+          // A saved failure may still point the user to the retired picker.
+          error: error === "Choisissez Généraliste ou Illustrateur pour demander des images."
+            ? "La proposition d’illustration a été interrompue. Réessayez la demande." : error,
           spent,
           costs: turn.costs,
           direction: turn.direction,

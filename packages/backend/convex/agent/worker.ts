@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalAction, type ActionCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
+import { requestWithAnnotations } from "../../agent/annotations";
 import { contextSchema } from "../../agent/commands";
 import { imageModels, type AgentProvider } from "../../agent/models";
 import { mentionedPages } from "../../agent/narrative";
@@ -33,7 +34,7 @@ async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: stri
   const story = turn.narrative?.filter((p) => p.preview) ?? [];
   let pages = story;
   if (turn.plan) {
-    const mentioned = mentionedPages(turn.text);
+    const mentioned = mentionedPages(requestWithAnnotations(turn.text, turn.annotations));
     pages = editId || pageNames.size ? [] : story
       .filter(({ page }, i) => i === story.length - 1 || mentioned.has(page))
       .slice(-2);
@@ -87,7 +88,7 @@ export const run = internalAction({
           job.suggestTitle,
         );
         const { content, notes, title } = separateMetadata(response);
-        const { plan, drawings } = checkPlan(content, context, turn);
+        const { plan, drawings } = checkPlan(content, context);
         const image = imageModels[turn.settings.imageModel as keyof typeof imageModels];
         const imagePrice = drawings.length && (image.provider === "openrouter" || image.provider === "trame")
           ? await openrouter.pricePerImage(image.model)
