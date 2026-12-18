@@ -56,7 +56,7 @@ export function delayedPage() {
   };
 }
 
-function mockClient(project, { series, chapters = [], drafts = [], queries = {} }) {
+function mockClient(project, { series, chapters = [], drafts = [], queries = {}, mutation }) {
   const projects = { page: chapters.length ? [...chapters, ...drafts] : [project], isDone: true, continueCursor: "" };
   const seriesList = { page: series ? [series] : [], isDone: true, continueCursor: "" };
   const draftList = {
@@ -73,6 +73,7 @@ function mockClient(project, { series, chapters = [], drafts = [], queries = {} 
     return getFunctionName(reference) + (cursor ? ":" + cursor : "");
   }
   return {
+    mutation,
     setAuth: (_, ready) => ready(!!project),
     clearAuth: () => {},
     watchQuery: (reference, args) => queries[queryKey(reference, args)] ?? ({

@@ -20,9 +20,11 @@ export type Choice<T extends string> = {
 
 export type Model = { label: string; provider: AgentProvider; usage: ModelUsage; benefit?: string };
 
+export type ModelChoice<T extends string> = Choice<T> & { provider: AgentProvider };
+
 export function useModelChoices<T extends string>(
   models: Record<T, Model>, connections: ProviderConnections, current: T,
-): Choice<T>[] {
+): ModelChoice<T>[] {
   const sub = useContext(BillingContext)?.subscription;
   return (Object.keys(models) as T[]).flatMap((value) => {
     const { label, provider, usage, benefit } = models[value];
@@ -34,7 +36,7 @@ export function useModelChoices<T extends string>(
     const detail = providerNames[provider];
     const unavailable = connections[provider] ? undefined : trame ? "Abonnement requis" : "À connecter";
     const locked = studio && sub?.tier === "pro" ? benefit ?? "Ce modèle fait partie de Trame Studio." : undefined;
-    return [{ value, label, group, detail, usage, unavailable, locked }];
+    return [{ value, provider, label, group, detail, usage, unavailable, locked }];
   });
 }
 

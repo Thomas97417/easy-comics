@@ -24,6 +24,7 @@ const env = {
 };
 const previous = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
 Object.assign(process.env, env);
+const { StudioAgentProvider } = await import("./studio-agent");
 const { default: AgentPanel } = await import("./panel");
 const { StoryboardSteps } = await import("./storyboard-steps");
 const { StoryboardPageView } = await import("./storyboard-page");
@@ -332,13 +333,13 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
           createElement(ConvexProviderWithAuth, { client, useAuth }, view),
         ),
       );
-    const renderPanel = () => renderView(createElement(AgentPanel, {
+    const renderPanel = () => renderView(createElement(StudioAgentProvider, null, createElement(AgentPanel, {
       editor,
       visible: true,
       closePanel: () => {},
       conversations: [{ title: "Conversation 1", working: false }],
       select: () => {},
-    }));
+    })));
     const { getByRole, queryByRole, getByText, queryByText, rerender } = render(renderPanel());
     const message = { name: "Message à l’agent" };
     const connect = { name: "Connecter OpenRouter" };

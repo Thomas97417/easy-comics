@@ -217,6 +217,8 @@ L’intégration est facultative. Le [composant Convex Polar](https://www.convex
 
 Les limites **Assistant** et **Images** reviennent à 100 % tous les sept jours à partir du début de l’abonnement, sans cumul. Studio multiplie les deux budgets par quatre. Un changement d’offre sur le même abonnement conserve la consommation de la semaine. Une résiliation en fin de période laisse l’accès ouvert jusqu’à l’échéance. Le retour du paiement ne donne aucun droit à lui seul.
 
+Dans l’atelier, le double anneau en bas du panneau **Pages et calques** indique les quotas Trame restants. L’anneau extérieur correspond à l’assistant et l’anneau intérieur aux images. Survoler le compte pour voir les pourcentages, puis cliquer pour consulter la date de réinitialisation et la facturation de la conversation active. Chaque ligne permet de choisir indépendamment un modèle de l’abonnement ou d’un fournisseur personnel.
+
 | Accès | Scénario et dialogues | Illustration et retouche |
 | --- | --- | --- |
 | Pro et Studio | Gemini 3.8 Flash, Claude Haiku 5.5 | Seedream 5.0 Flash, Nano Banana 2.1 |

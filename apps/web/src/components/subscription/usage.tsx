@@ -1,5 +1,6 @@
 import { ImageIcon, MessageCircle, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { buckets, quotaColors, quotaNames, UsageRing, type Bucket } from "./usage-ring";
 import type { Subscription } from "./access";
 
 const date = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
@@ -24,29 +25,38 @@ export function ResetTime({ subscription }: { subscription: Subscription }) {
   );
 }
 
-export function Usage({ subscription, compact = false }: { subscription: Subscription; compact?: boolean }) {
+export function Usage({ subscription, compact = false, onHighlight }: {
+  subscription: Subscription;
+  compact?: boolean;
+  onHighlight?: (bucket?: Bucket) => void;
+}) {
   return (
-    <div className={compact ? "space-y-2 text-[11px]" : "space-y-4 text-sm"}>
-      <div className={compact ? "grid grid-cols-2 gap-4" : "grid gap-5 sm:grid-cols-2 sm:gap-8"}>
-        {(["chat", "images"] as const).map((bucket) => {
+    <div className={compact ? "space-y-3 text-xs" : "space-y-4 text-sm"}>
+      <div className={compact ? "grid gap-3" : "grid gap-5 sm:grid-cols-2 sm:gap-8"}>
+        {buckets.map((bucket) => {
           const value = subscription[bucket];
           const Icon = bucket === "chat" ? MessageCircle : ImageIcon;
-          const name = bucket === "chat" ? "Assistant" : "Images";
+          const name = quotaNames[bucket];
           return (
-            <div key={bucket} className="min-w-0">
+            <div key={bucket} className="min-w-0"
+              onPointerEnter={() => onHighlight?.(bucket)} onPointerLeave={() => onHighlight?.()}>
               <div className="flex items-center justify-between gap-1">
                 <span className="inline-flex items-center gap-1.5 font-medium">
-                  {!compact && <Icon aria-hidden="true" className="size-4 text-primary" />}{name}
+                  {compact ? <UsageRing subscription={subscription} single={bucket} /> :
+                    <Icon aria-hidden="true" className="size-4 text-primary" />}
+                  {name}
                 </span>
-                <span className={cn("font-semibold tabular-nums", value <= 10 && "text-primary")}>{percent(value)}</span>
+                <span className={cn("font-semibold tabular-nums", value <= 10 && "text-primary")}>{percent(value)}
+                  {compact && <span className="text-[11px] font-normal text-muted-foreground"> restants</span>}
+                </span>
               </div>
               <progress
                 aria-label={name + " · capacité restante cette semaine"}
                 value={value}
                 max={100}
                 className={cn(
-                  "block w-full appearance-none overflow-hidden rounded-full bg-border accent-brand [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-brand",
-                  compact ? "mt-1 h-1" : "mt-2 h-2",
+                  "block w-full appearance-none overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-current",
+                  compact ? ["mt-1.5 h-1.5", quotaColors[bucket]] : "mt-2 h-2 text-brand",
                 )}
               />
             </div>

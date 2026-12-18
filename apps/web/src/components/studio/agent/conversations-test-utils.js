@@ -131,6 +131,7 @@ export async function withStudio(run, { implicit = false } = {}) {
   const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   Object.assign(process.env, env);
   const { StudioSidebar } = await import("./sidebar");
+  const { StudioAgentProvider } = await import("./studio-agent");
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost:3001/atelier", pretendToBeVisual: true,
   });
@@ -179,9 +180,9 @@ export async function withStudio(run, { implicit = false } = {}) {
         setOpen(true);
       },
     });
-    return createElement(StudioSidebar, {
+    return createElement(StudioAgentProvider, null, createElement(StudioSidebar, {
       editor, agent, onMode, open, agentConversations, onClose: () => setOpen(false),
-    });
+    }));
   }
 
   function CurrentPage() {

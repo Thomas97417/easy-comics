@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { useConvexAuth, usePaginatedQuery, useQuery } from "convex/react";
+import { usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { ProviderKeyPreviews } from "@my-better-t-app/backend/agent/key-preview";
 import type { AgentOptions, DirectProvider, ProviderConnections } from "@my-better-t-app/backend/agent/models";
-import { BillingContext, useAgentAccess } from "@/components/subscription/access";
+import { useDraftSettings, useStudioAgent } from "./studio-agent";
 import { Chat, type ChatProps } from "./chat";
 import { AgentConnections } from "./connections";
 import { ConversationPicker } from "./conversations/picker";
@@ -20,25 +20,20 @@ type Props = AgentProps & {
 };
 
 export default function AgentPanel(props: Props) {
-  const { isLoading, isAuthenticated } = useConvexAuth();
-  const user = useQuery(api.auth.getCurrentUser, isAuthenticated ? {} : "skip");
-  const connection = useAgentAccess(user?._id);
+  const { isLoading, isAuthenticated, user, connection, connections } = useStudioAgent();
   const { editor, conversations } = props;
   if (!editor.ready || isLoading || (isAuthenticated && (!conversations || !user || !connection))) {
     return <AgentLoading />;
   }
   if (!isAuthenticated || !user || !connection || !conversations) return <AgentSetup mode="sign-in" />;
-  const connections = { trame: !!connection.billing?.subscription, openrouter: connection.connected, gemini: !!connection.gemini, openai: !!connection.openai };
   return (
-    <BillingContext.Provider value={connection.billing}>
-      <Chats
-        key={`${user._id}:${editor.draftKey}`}
-        {...props}
-        conversations={conversations}
-        connections={connections}
-        keyPreviews={connection.keyPreviews}
-      />
-    </BillingContext.Provider>
+    <Chats
+      key={`${user._id}:${editor.draftKey}`}
+      {...props}
+      conversations={conversations}
+      connections={connections}
+      keyPreviews={connection.keyPreviews}
+    />
   );
 }
 
@@ -47,11 +42,10 @@ function Chats({ conversations, selected, select, draftId, start, connections, k
   connections: ProviderConnections;
   keyPreviews?: ProviderKeyPreviews;
 }) {
-  // Keep each visited composer and its pending uploads mounted while switching conversations.
-  const [options, setOptions] = useState<{ key: string; settings: AgentOptions }>();
-  const draftSettings = options?.key === draftId ? options?.settings : undefined;
+  const { draftSettings, onDraftSettings } = useDraftSettings(draftId);
   const composing = draftId !== undefined && selected === draftId;
   const hasConversation = composing || conversations.length > 0;
+  // Keep each visited composer and its pending uploads mounted while switching conversations.
   const [visited, setVisited] = useState<ConversationKey[]>([]);
   if (hasConversation && !visited.includes(selected)) setVisited((keys) => [...keys, selected]);
   const [connectionView, setConnectionView] = useState<DirectProvider | "all" | null>(null);
@@ -115,7 +109,7 @@ function Chats({ conversations, selected, select, draftId, start, connections, k
                 visible={props.visible && current && !managingConnections}
                 conversationKey={key}
                 draftSettings={key === draftId ? draftSettings : undefined}
-                onDraftSettings={key && key === draftId ? (settings) => setOptions({ key, settings }) : undefined}
+                onDraftSettings={key === draftId ? onDraftSettings : undefined}
                 selected={current}
                 claimCommit={claimCommit}
                 connections={connections}
