@@ -1,15 +1,16 @@
 import type { AgentCommand, AgentPlan } from "./commands";
 import { layoutBounds } from "./layout";
 import { layerReferences } from "./references";
+import { fitPageSettings } from "../page-settings";
 
-type Source = { width: number; height: number; layers: { id: string }[] };
+type Source = { width: number; height: number; margin?: number; layers: { id: string }[] };
 export const frameKey = (id: string) => "frame:" + id;
 
 // Command positions stay relative to the original proposal. Each layout frame is
 // independent, and a new page follows its contents unless proposed on its own.
 export function reviewPlan(plan: AgentPlan, source?: Source, excluded: string[] = []) {
   const { commands } = plan;
-  const pages = new Map<string, { width: number; height: number }>();
+  const pages = new Map<string, Omit<Source, "layers">>();
   const contents = new Set(commands.filter((c) => c.tool !== "createPage").map((c) => c.pageId));
   const created = new Map<string, string>();
   const fills = new Map<string, string>();
@@ -19,7 +20,6 @@ export function reviewPlan(plan: AgentPlan, source?: Source, excluded: string[] 
   commands.forEach((c, i) => {
     const key = String(i);
     if (c.tool === "createPage") {
-      pages.set(c.pageId, c);
       if (!contents.has(c.pageId)) requirements.set(key, []);
     } else if (c.tool === "createLayout") {
       for (const { id } of c.frames) {
@@ -79,11 +79,13 @@ export function reviewPlan(plan: AgentPlan, source?: Source, excluded: string[] 
   const retained: AgentCommand[] = [];
   commands.forEach((c, i) => {
     if (omit.has(String(i))) return;
+    const page = pages.get(c.pageId) ?? source;
+    if (c.tool === "createPage") pages.set(c.pageId, c);
+    if (c.tool === "updatePage" && page) pages.set(c.pageId, fitPageSettings({ ...page, ...c.patch }));
     if (c.tool !== "createLayout") {
       retained.push(c);
       return;
     }
-    const page = pages.get(c.pageId) ?? source;
     const preset = c.layout !== "custom" && page ? layoutBounds(page, c.layout) : undefined;
     const frames = c.frames.flatMap((frame, index) => omit.has(frameKey(frame.id))
       ? [] : [{ ...frame, bounds: preset?.[index] ?? frame.bounds }]);

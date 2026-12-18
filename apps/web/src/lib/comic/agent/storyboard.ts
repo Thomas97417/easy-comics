@@ -1,5 +1,6 @@
 import { isImageCommand, type AgentCommand } from "@my-better-t-app/backend/agent/commands";
 import { storyboardLayers, type StoryboardSource } from "@my-better-t-app/backend/agent/storyboard";
+import { fitPageSettings } from "@my-better-t-app/backend/page-settings";
 import { layerLocations, panelFrame } from "../layer-stack";
 import { layoutBounds, layouts, type ComicPage, type Geometry } from "../model";
 
@@ -26,6 +27,7 @@ export type StoryboardPage = {
   id: string;
   name: string;
   nameIndex?: number;
+  creation?: Extract<AgentCommand, { tool: "createPage" }>;
   size?: Pick<ComicPage, "width" | "height">;
   layouts: string[];
   sections: StoryboardSection[];
@@ -85,7 +87,8 @@ function numberCases(sections: StoryboardSection[]) {
 
 function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage, source?: StoryboardSource): StoryboardPage {
   const creation = steps.find(({ command }) => command.tool === "createPage");
-  const page = creation?.command.tool === "createPage" ? creation.command : source ?? existing;
+  const created = creation?.command.tool === "createPage" ? creation.command : undefined;
+  let page = created ?? source ?? existing;
   const layers = pageLayers(existing, source);
   const text = new Map([...layers].map(([id, layer]) => [id, layer.text]));
   const sections: StoryboardSection[] = [];
@@ -112,7 +115,9 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage,
 
   // Layout frames establish reading order, independent of the order of image generation.
   for (const { command: c } of steps) {
-    if (c.tool === "createLayout") {
+    if (c.tool === "updatePage" && page) {
+      page = fitPageSettings({ ...page, ...c.patch });
+    } else if (c.tool === "createLayout") {
       const preset = page && c.layout !== "custom" ? layoutBounds(page, c.layout) : undefined;
       layoutNames.push(layouts.find((layout) => layout.id === c.layout)?.name ?? "Mise en page personnalisée");
       c.frames.forEach((frame, i) => addCase(frame.id, preset?.[i] ?? frame.bounds));
@@ -181,6 +186,10 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage,
   for (const step of steps) {
     const c = step.command;
     if (c.tool === "createPage" || c.tool === "createLayout" || c.tool === "groupLayers") continue;
+    if (c.tool === "updatePage") {
+      other.steps.push(step);
+      continue;
+    }
     const box = boxes.get(c.id);
     const layer = layers.get(c.id);
     const frameId = owner(c.id);
@@ -193,7 +202,7 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage,
   }
   if (other.steps.length) sections.push(other);
   return {
-    id, name: page?.name || "Planche existante", nameIndex: creation?.index,
+    id, name: page?.name || "Planche existante", nameIndex: creation?.index, creation: created,
     size: page && { width: page.width, height: page.height }, layouts: layoutNames,
     sections: sections.filter((section) => !section.existingFrame || section.group || section.steps.length),
   };

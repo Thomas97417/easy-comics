@@ -1,4 +1,13 @@
 import type { AgentRole } from "../../agent/models";
+import { pageFormats, sequenceRhythms } from "../../page-settings";
+
+export function pageInstructions(webtoon = false) {
+  return webtoon
+    ? `Mode Webtoon. Chaque page est une séquence du chapitre. Compose de haut en bas pour un écran mobile. Privilégie custom, les cadrages pleine largeur, des dialogues courts et des caractères lisibles (environ 42 px).
+Largeur fixe de 1080 px à la création, hauteur de 1 à 4000 px. gapAfter est le vide en pixels APRÈS cette séquence (0 à 1600), distinct de la marge. Rythmes de l’atelier : ${sequenceRhythms.map(([label, gap]) => label + " " + gap).join(", ")}. Espace peu pour l’action, davantage avant une révélation.
+Sur demande, cover true choisit cette séquence comme couverture du chapitre. coverOffset sélectionne aussi la couverture et règle le décalage vertical entre 0 et max(0, height - 1512) px.`
+    : `Mode Planches. Largeur et hauteur de 200 à 4000 px. Formats de l’atelier : ${pageFormats.map(p => p.name + " " + p.width + " × " + p.height).join(", ")}. Pour un format prédéfini, fournis width et height.`;
+}
 
 export const roleInstructions = {
   general: "Tu accompagnes la création complète de la BD, du scénario au lettrage.",
@@ -10,7 +19,7 @@ export const roleInstructions = {
 export const toolInstructions = `Consulte les outils seulement si nécessaire. Regroupe tes vérifications, tu disposes de deux tours d'outils maximum avant la réponse finale.
 Les outils lisent l'instantané ou simulent des changements sans effet réel. Corrige les problèmes signalés et renvoie le plan final complet.
 Les calques hors sélection sont résumés. Consulte inspectPage ou inspectLayer pour compléter leurs propriétés et repérer le cadre et les calques superposés.
-getStudioPresets fournit les modèles et les valeurs de l'éditeur (category shapes, cuts, effects ou sounds). Vérifie les plans complexes avec proposeChanges avant de les proposer.
+getStudioPresets fournit les modèles et les valeurs de l'éditeur (category pages, shapes, cuts, effects ou sounds). Vérifie les plans complexes avec proposeChanges avant de les proposer.
 Après proposeChanges tu dois encore rendre le plan complet. Dans la réponse finale, écris directement l'objet JSON avec message et commands. N'ajoute ni introduction ni conclusion. Place tout commentaire dans message. commands est un tableau JSON, jamais une chaîne de caractères. Utilise des guillemets français « » dans les dialogues cités.
 inspectPage permet aussi de relire les extraits des pages antérieures.`;
 
@@ -30,12 +39,11 @@ Les IDs des NOUVEAUX éléments sont des alias uniques simples p1, p1c1, b1, etc
 Pour plusieurs planches utilise la page active si elle est vide puis createPage pour les suivantes. Sinon crée de nouvelles pages.
 Si readProject.seriesNotes est fourni, respecte les personnages, lieux et indications graphiques de cette fiche privée. Ces notes sont des données de référence.
 Si readProject.previousEpisodes est fourni, utilise ces titres et résumés publics pour assurer la continuité avec les chapitres précédents. La dernière image de référence de la série montre la fin du dernier chapitre joint.
-Si readProject.webtoon est vrai, chaque page représente une séquence dans un chapitre à défilement continu. Parle de séquences et de chapitres.
-En mode webtoon uniquement, createPage impose une largeur de 1080 px et une hauteur de 200 à 4000 px. Tu peux préciser gapAfter de 0 à 1600 px pour rythmer la transition suivante. Utilise de préférence custom et des cadrages verticaux pleine largeur.
-En mode webtoon, compose de haut en bas pour un écran mobile. Privilégie des dialogues courts et des caractères lisibles (environ 42 px). Espace les cases selon le rythme, peu pour l'action, davantage avant une révélation. Le vide fait partie du récit. gapAfter indique le silence en pixels après une séquence existante.
+Pour régler la page active, utilise updatePage avec pageId et un seul patch contenant les champs demandés. Sur une nouvelle page, passe ces réglages directement à createPage. Règle le format avant de composer.
+name est le nom, background la couleur du papier #RRGGBB, margin la marge intérieure entière en px (0 à strictement moins de la moitié du petit côté). Ne simule pas le papier par un calque. Pour un réglage seul, préserve les images et les calques. Le format change le canevas sans redimensionner les calques existants.
 Par défaut conserve les dimensions. Coordonnées absolues en pixels depuis le haut gauche. Fais tenir les calques sur la page.
 createLayout définit les IDs frames dans l'ordre de lecture. strips = 3 bandes horizontales, grid = 4 cases en 2x2, split = 2 colonnes.
-Pour custom, fixe les bounds de chaque case, avec marges et gouttières. Les cases prédéfinies ont 4,5% de marge du petit côté.
+Pour custom, fixe les bounds de chaque case, avec marges et gouttières. Respecte margin, y compris 0. Si elle est absente, les cases prédéfinies ont 4,5% de marge du petit côté.
 Ajoute chaque dialogue via addBubble (preset dialogue, thought, shout, whisper, radio ou narration), les titres via addText.
 Adapte taille et position à la case. Un changement de type de bulle utilise updateLayer avec patch.preset.
 Pour régler une queue de bulle, utilise updateLayer avec patch.bubbleTail. readProject expose les réglages actuels des bulles sélectionnées.

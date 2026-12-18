@@ -1,9 +1,10 @@
 import { cropOutline, cutPolygons, shapePoints } from "../panel-shapes";
 import type { AgentCommand, AgentContext, AgentPlan } from "./commands";
 import { layoutBounds } from "./layout";
+import { fitPageSettings } from "../page-settings";
 
 export const construction: ReadonlySet<string> = new Set<AgentCommand["tool"]>([
-  "createPage", "createLayout", "generateImage", "editImage", "cutPanel",
+  "createPage", "updatePage", "createLayout", "generateImage", "editImage", "cutPanel",
 ]);
 
 // A long question, a dialogue correction and an image-only request do not need a second model call.
@@ -22,14 +23,15 @@ type Frame = Box & { polygon?: { x: number; y: number }[] };
 
 // Give the second pass real page coordinates, including each half of a diagonal panorama.
 export function frameGuide(plan: AgentPlan, context: AgentContext) {
-  const pages = new Map<string, Pick<Box, "width" | "height">>(context.pages.map(p => [p.id, p]));
+  const pages = new Map(context.pages.map(p => [p.id, p]));
   const frames = new Map<string, Frame>();
   for (const layer of context.layers) {
     if ((layer.kind === "panel" || layer.kind === "image") && layer.bounds && !layer.rotation && !layer.flipX && !layer.flipY)
       frames.set(layer.id, { ...layer.bounds, polygon: layer.polygon });
   }
   for (const c of plan.commands) {
-    if (c.tool === "createPage") pages.set(c.pageId, c);
+    if (c.tool === "createPage") pages.set(c.pageId, { ...c, id: c.pageId });
+    if (c.tool === "updatePage") pages.set(c.pageId, fitPageSettings({ ...pages.get(c.pageId)!, ...c.patch }));
     if (c.tool === "createLayout") {
       const preset = c.layout === "custom" ? undefined : layoutBounds(pages.get(c.pageId)!, c.layout);
       c.frames.forEach(({ id, bounds, shape, polygon }, i) => {

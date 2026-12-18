@@ -5,6 +5,7 @@ import { z } from "zod";
 import { effects, effectOpacity, soundPresets } from "../../graphic-presets";
 import { cuts, shapes } from "../../panel-shapes";
 import type { AgentContext } from "../../agent/commands";
+import { pagePresets } from "../../agent/pages";
 import { lockedLayerIds } from "../../agent/validate";
 import type { Doc } from "../_generated/dataModel";
 import { checkPlan, inlineImage, ProviderError, type Reference } from "./generation";
@@ -56,9 +57,10 @@ export function studioTools(
   return [
     toolDefinition({
       name: "getStudioPresets",
-      description: "Consulte les modèles réels et leurs réglages par défaut pour les formes, coupes, effets et trames ou onomatopées.",
-      inputSchema: z.strictObject({ category: z.enum(["shapes", "cuts", "effects", "sounds"]) }),
+      description: "Consulte les formats de planche ou les rythmes webtoon (pages), les formes, coupes, effets et trames ou onomatopées.",
+      inputSchema: z.strictObject({ category: z.enum(["pages", "shapes", "cuts", "effects", "sounds"]) }),
     }).server(({ category }) => {
+      if (category === "pages") return pagePresets(context.webtoon);
       if (category === "shapes") return { shapes };
       if (category === "cuts") return { cuts };
       if (category === "sounds") return { presets: soundPresets };
@@ -66,7 +68,7 @@ export function studioTools(
     }),
     toolDefinition({
       name: "inspectPage",
-      description: "Lit les dimensions et la mémoire narrative d'une planche. Sur la planche active, lit aussi les calques avec leur texte, par lots de 12 (offset initial 0).",
+      description: "Lit les dimensions, le papier, la marge, les réglages webtoon et la mémoire narrative. Sur la page active, lit aussi les calques avec leur texte, par lots de 12 (offset initial 0).",
       inputSchema: z.strictObject({ pageId: id, offset }),
     }).server(({ pageId, offset }) => {
       const page = context.pages.find((p) => p.id === pageId);

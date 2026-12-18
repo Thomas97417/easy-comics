@@ -1,4 +1,5 @@
 import { maxComicPages, maxSequenceHeight, webtoonWidth } from "@my-better-t-app/backend/comic-file";
+import { coverHeight, maximumCoverOffset } from "@my-better-t-app/backend/page-settings";
 import { clamp, rotatedBounds } from "./geometry";
 import { loadImage } from "./images";
 import { canMoveEntry, layoutLayers, layerLocations, mapLayers, panelFrame } from "./layer-stack";
@@ -99,8 +100,8 @@ export async function importSequences(files: File[]) {
 export function coverPage(comic: Comic) {
   if (!comic.webtoon) return comic.pages[0];
   const page = comic.pages.find((p) => p.id === comic.coverPageId) ?? comic.pages[0];
-  const height = Math.round(page.width * 1.4);
-  const offset = clamp(page.coverOffset ?? 0, 0, Math.max(0, page.height - height));
+  const height = coverHeight(page.width);
+  const offset = clamp(page.coverOffset ?? 0, 0, maximumCoverOffset(page));
   const layers: LayerEntry[] = [];
   let y = -offset;
   // Une séquence courte peut n’être qu’un titre. Compléter le cadre avec la suite

@@ -34,7 +34,8 @@ export const replay = mutation({
     const { plan } = validatePlan({
       message: "Même demande et mêmes illustrations. La version d’origine reste sur sa page.",
       commands: [
-        { tool: "createPage", pageId, name: "Version Directeur", width: page.width, height: page.height },
+        { tool: "createPage", pageId, name: "Version Directeur", width: page.width, height: page.height,
+          background: page.background, margin: page.margin, gapAfter: page.gapAfter },
         ...base.commands.map(c => ({ ...c, pageId })),
       ],
     }, context);

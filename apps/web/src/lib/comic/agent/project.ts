@@ -1,10 +1,12 @@
 import type { AgentContext } from "@my-better-t-app/backend/agent/commands";
+import { fitPageSettings } from "@my-better-t-app/backend/page-settings";
 import { bubbleLayout } from "../bubbles/layout";
 import { bubbleTailSettings } from "../bubbles/tail-base";
 import { layerLocations, panelFrame, selectedLayerEntries } from "../layer-stack";
 import type { Comic, ComicPage } from "../model";
 
-export function readProject(comic: Comic, page: ComicPage, selected: ReadonlySet<string>): AgentContext {
+// A server still running the previous strict context schema rejects unknown page properties.
+export function readProject(comic: Comic, page: ComicPage, selected: ReadonlySet<string>, includePageSettings = true): AgentContext {
   const selection = new Set(
     layerLocations(selectedLayerEntries(page.layers, selected)).map(({ entry }) => entry.id),
   );
@@ -12,13 +14,15 @@ export function readProject(comic: Comic, page: ComicPage, selected: ReadonlySet
     title: comic.title.slice(0, 200),
     active: page.id,
     ...(comic.webtoon && { webtoon: true as const }),
+    ...(comic.webtoon && includePageSettings && {
+      coverPageId: comic.pages.find(p => p.id === comic.coverPageId)?.id ?? comic.pages[0].id,
+    }),
     selection: [...selection],
-    pages: comic.pages.map(({ id, name, width, height, gapAfter }) => ({
-      ...(gapAfter && { gapAfter }),
-      id,
-      name: name.slice(0, 200),
-      width,
-      height,
+    pages: comic.pages.map(({ id, name, width, height, background, margin, gapAfter, coverOffset }) => fitPageSettings({
+      id, name: name.slice(0, 200), width, height,
+      ...(includePageSettings && { background, margin }),
+      ...(comic.webtoon && { gapAfter: gapAfter ?? 0 }),
+      ...(includePageSettings && comic.webtoon && { coverOffset }),
     })),
     layers: layerLocations(page.layers).map(({ entry, ancestors }) => {
       const base = {

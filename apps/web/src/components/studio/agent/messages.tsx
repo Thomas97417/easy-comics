@@ -20,6 +20,7 @@ type Props = {
   replay?: (source: Turn["_id"]) => void;
   draftKey: string;
   pages: ComicPage[];
+  webtoon?: boolean;
   active?: Turn;
   draft: StoryboardDraft;
   turns: Conversation["turns"];
@@ -64,6 +65,7 @@ export function Messages({
   replay,
   draftKey,
   pages,
+  webtoon,
   active,
   draft,
   turns,
@@ -153,6 +155,7 @@ export function Messages({
                   <Storyboard
                     draftKey={draftKey}
                     pages={pages}
+                    webtoon={webtoon}
                     turn={turn}
                     plan={plan}
                     proposal={current ? proposal : undefined}

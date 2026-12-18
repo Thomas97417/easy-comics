@@ -1,5 +1,7 @@
 import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { validatePlan } from "@my-better-t-app/backend/agent/validate";
+import { pageChanges } from "@my-better-t-app/backend/agent/pages";
+import { fitPageSettings } from "@my-better-t-app/backend/page-settings";
 import { layerReferences } from "@my-better-t-app/backend/agent/references";
 import { shapePoints } from "@my-better-t-app/backend/panel-shapes";
 import { applyAppearance, createArtwork } from "./appearance";
@@ -36,6 +38,7 @@ export function compose(
   }
   const { plan } = validatePlan(value, context);
   const pages = new Map<string, ComicPage>();
+  let coverPageId = comic.coverPageId;
   const ids = new Map<string, string>();
   const cutAdjustments = new Map<string, number>();
   const existing = new Set(context.layers.map((item) => item.id));
@@ -48,11 +51,12 @@ export function compose(
   const groupId = (id: string) => allocate(":panel:" + id);
   const resolve = (id: string) => ids.get(id) ?? id;
   for (const c of plan.commands) {
-    if (c.tool === "createPage") {
-      const page = newPage(c.name, c);
-      if (comic.webtoon && c.gapAfter !== undefined) page.gapAfter = c.gapAfter;
-      page.id = previousIds?.pageIds.get(c.pageId) ?? page.id;
-      pages.set(c.pageId, page);
+    if (c.tool === "createPage" || c.tool === "updatePage") {
+      const page = c.tool === "createPage" ? newPage(c.name, c) : pages.get(c.pageId) ?? active;
+      if (c.tool === "createPage") page.id = previousIds?.pageIds.get(c.pageId) ?? page.id;
+      const { settings, makeCover } = pageChanges(c);
+      if (makeCover) coverPageId = page.id;
+      pages.set(c.pageId, fitPageSettings({ ...page, ...settings }));
       continue;
     }
     const page = pages.get(c.pageId) ?? active;
@@ -162,6 +166,7 @@ export function compose(
   const touched = [...pages.values()];
   const result = {
     ...comic,
+    ...(coverPageId && { coverPageId }),
     pages: [...comic.pages.map((p) => pages.get(p.id) ?? p), ...touched.filter((p) => p.id !== active.id)],
   };
   // Enforce the exact manifest and binary size constraints before touching undo history.

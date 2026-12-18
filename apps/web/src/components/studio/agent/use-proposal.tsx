@@ -258,6 +258,7 @@ export function useProposal({
       id: currentPreview.turn._id,
       base: currentPreview.base,
       pages: currentPreview.pages,
+      sequences: currentPreview.comic.webtoon ? currentPreview.comic.pages : undefined,
       pageIds: currentPreview.pageIds,
       modifiedLayers: currentPreview.modifiedLayers,
       checks: currentPreview.checks,

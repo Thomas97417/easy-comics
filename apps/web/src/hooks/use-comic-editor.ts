@@ -10,7 +10,7 @@ import { fillFrame, layoutPanels, newImage, newPage, newPanel, newText } from "@
 import type { Comic, ComicPage, Layout } from "@/lib/comic/model";
 import { moveById, renumberPages } from "@/lib/comic/order";
 import type { MoveTarget } from "@/lib/comic/order";
-import { pageMargin } from "@/lib/comic/page-margins";
+import { fitPageSettings } from "@my-better-t-app/backend/page-settings";
 import { noProtection, preservesProtectedEdits, protectedLayers } from "@/lib/comic/protected-edits";
 import type { EditProtection } from "@/lib/comic/protected-edits";
 import { extendSequence, importSequences, newSequence, sequencePanels, spaceBefore, type SequenceTemplate } from "@/lib/comic/webtoon";
@@ -215,11 +215,7 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     removePage,
     movePage,
     updatePage: (patch: Partial<Pick<ComicPage, "name" | "width" | "height" | "margin" | "background" | "gapAfter" | "coverOffset">>) =>
-      changePage((current) => {
-        const next = { ...current, ...patch };
-        if (next.margin !== undefined) next.margin = pageMargin(next);
-        return next;
-      }),
+      changePage((current) => fitPageSettings({ ...current, ...patch })),
     addText: () => layers.appendLayers([newText(page, "text")]),
     addBubble,
     addPanel: () => layers.appendLayers([newPanel(page)]),

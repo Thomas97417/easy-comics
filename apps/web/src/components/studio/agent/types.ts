@@ -26,6 +26,7 @@ export type ProposalReview = {
   id: Turn["_id"];
   base: Comic;
   pages: ComicPage[];
+  sequences?: ComicPage[];
   pageIds: ReadonlyMap<string, string>;
   modifiedLayers: { pageId: string; ids: ReadonlySet<string> };
   visible: boolean;

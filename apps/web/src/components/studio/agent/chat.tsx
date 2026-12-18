@@ -109,7 +109,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
       const requestId = crypto.randomUUID();
       const recap = includeSeries && previous;
       const context = contextSchema.parse({
-        ...readProject(comic, page, editor.selectedEntryIds),
+        ...readProject(comic, page, editor.selectedEntryIds, !!thread.supportsPageSettings),
         ...(recap && { previousEpisodes: recap.episodes, seriesNotes: recap.notes }),
       });
       proposal.origin.current = { requestId, comic, revision: editor.cloud?.revision };
@@ -188,6 +188,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
           replay={!active && thread.settings.director && chatConnected
             ? source => run(() => replay({ draftKey, conversationKey, source })) : undefined}
           pages={comic.pages}
+          webtoon={comic.webtoon}
           turns={thread.turns}
           loadEarlier={thread.loadEarlier}
           loadingEarlier={thread.loadingEarlier}

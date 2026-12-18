@@ -1,4 +1,5 @@
 import { layoutBounds } from "@my-better-t-app/backend/agent/layout";
+import { pageFormats } from "@my-better-t-app/backend/page-settings";
 import type { Point } from "./geometry";
 import type { EffectStyle, SoundStyle } from "./graphics/styles";
 import type { BubbleStyle } from "./bubbles/style";
@@ -118,11 +119,7 @@ export const layerLabels = {
   effect: "Effet graphique",
 } satisfies Record<LayerKind, string>;
 
-export const pageFormats = [
-  { name: "Portrait", width: 1000, height: 1400 },
-  { name: "Carré", width: 1200, height: 1200 },
-  { name: "Paysage", width: 1400, height: 1000 },
-];
+export { pageFormats };
 
 export const layouts = [
   { id: "strips", name: "3 bandes" },

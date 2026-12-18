@@ -2,6 +2,7 @@
 import type { PlanningOperation } from "../../agent/activity";
 import type { AgentContext, AgentPlan } from "../../agent/commands";
 import { construction, frameGuide } from "../../agent/composition";
+import { pagePresets } from "../../agent/pages";
 import { maxPlanningCalls } from "../../agent/models";
 import { effects, effectOpacity, soundPresets } from "../../graphic-presets";
 import { cuts, shapes } from "../../panel-shapes";
@@ -73,7 +74,7 @@ export async function planInStages(
   }
 
   operations.push({ tool: "getStudioPresets", status: "done", startedAt: Date.now(), durationMs: 0 });
-  const first = await stage("artwork", artwork, { shapes, cuts });
+  const first = await stage("artwork", artwork, { shapes, cuts, pages: pagePresets(context.webtoon) });
   if (!first.plan.commands.length) {
     if (latest) await publish({ ...latest, operations, usageCost: undefined });
     return { ...first.meta, ...first.plan };

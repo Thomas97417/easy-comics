@@ -24,6 +24,7 @@ import type { OpenConnections, Turn } from "./types";
 type Props = {
   draftKey: string;
   pages: ComicPage[];
+  webtoon?: boolean;
   turn: Turn;
   plan: AgentPlan;
   draft?: StoryboardDraft;
@@ -35,7 +36,7 @@ type Props = {
   openConnections: OpenConnections;
 };
 
-export function Storyboard({ draftKey, pages, turn, plan, draft, proposal, check, run, busy, connections, openConnections }: Props) {
+export function Storyboard({ draftKey, pages, webtoon, turn, plan, draft, proposal, check, run, busy, connections, openConnections }: Props) {
   const changes = draft?.changes ?? {};
   const editable = turn.status === "approval" && draft?.id === turn._id;
   const notes = draft?.notes.length ?? 0;
@@ -62,7 +63,7 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, proposal, check
   const storyboard = count > 0 || cases > 0;
   const title = storyboard ? "Découpage" : "Actions sur le projet";
   const summary = [
-    sheets.length + (sheets.length === 1 ? " planche" : " planches"),
+    sheets.length + (webtoon ? " séquence" : " planche") + (sheets.length > 1 ? "s" : ""),
     cases && cases + (cases === 1 ? " case" : " cases"),
     count && count + (count === 1 ? " illustration" : " illustrations"),
   ].filter(Boolean).join(" · ");

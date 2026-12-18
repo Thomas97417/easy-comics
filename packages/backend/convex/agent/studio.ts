@@ -144,6 +144,7 @@ export const get = query({
     ]);
     return {
       settings: optionsSchema.parse(thread?.settings ?? await initialOptions(ctx, scope.ownerId)),
+      supportsPageSettings: true,
       cards,
       memory: memory?.pages ?? [],
       active: thread?.active,
@@ -161,7 +162,7 @@ export const messages = query({
       page: await Promise.all(result.page.map(async (turn) => {
         const pending = turn.status === "ready" || turn.status === "approval";
         const sourcePlan = turn.plan ? planSchema.safeParse(JSON.parse(turn.plan)).data : undefined;
-        const existing = sourcePlan?.commands.some((c) =>
+        const existing = sourcePlan?.commands.some((c) => c.tool === "updatePage" ||
           c.tool === "editImage" || c.tool === "updateLayer" || c.tool === "cutPanel" ||
           c.tool === "moveLayer" || c.tool === "removeFromPanel" || ("panelId" in c && c.panelId));
         const context = pending ? contextSchema.parse(JSON.parse(turn.context))

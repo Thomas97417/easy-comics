@@ -14,7 +14,7 @@ import { inlineImage, PlanFormatError, planTokenLimit, ProviderError, providerTi
 import { readRouterPlan } from "./openrouter";
 import { openRouterError } from "./routerErrors";
 import { allowsImages, providerSchema } from "./planSchema";
-import { imageInstructions, instructions, memoryInstructions, roleInstructions, toolInstructions } from "./prompt";
+import { imageInstructions, instructions, memoryInstructions, pageInstructions, roleInstructions, toolInstructions } from "./prompt";
 import { trackPlanning, type Publish } from "./progress";
 import { studioTools } from "./tools";
 
@@ -29,7 +29,7 @@ export async function planRequest(
   const remember = narrativeTargets(turn.narrative).length > 0;
   const staged = !turn.revisionOf && !turn.annotations?.length && needsComposition(turn.text);
   const prompts = [
-    instructions, roleInstructions[role], ...(staged ? [] : [toolInstructions]), ...(allowsImages(role) ? [imageInstructions] : []),
+    instructions, pageInstructions(context.webtoon), roleInstructions[role], ...(staged ? [] : [toolInstructions]), ...(allowsImages(role) ? [imageInstructions] : []),
     ...(turn.narrative?.length ? [memoryInstructions] : []),
   ];
   if (turn.annotations?.length) {
@@ -46,14 +46,14 @@ export async function planRequest(
   const deadline = Date.now() + providerTimeout;
   if (staged) {
     return planInStages(turn, context, publish, (phase, instruction, data, tracker) => {
-      const schema = providerSchema(role, remember && phase === "artwork", phase);
+      const schema = providerSchema(role, remember && phase === "artwork", phase, context.webtoon);
       return requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify(data) }],
         [...prompts, instruction], schema, tracker, deadline);
     });
   }
-  const outputSchema = providerSchema(role, remember);
+  const outputSchema = providerSchema(role, remember, undefined, context.webtoon);
   const router = model.provider === "openrouter" || model.provider === "trame";
-  const toolSchema = router ? undefined : remember ? providerSchema(role) : outputSchema;
+  const toolSchema = router ? undefined : remember ? providerSchema(role, false, undefined, context.webtoon) : outputSchema;
   return requestModel(key, turn, parts, prompts, outputSchema, trackPlanning(turn, publish), deadline,
     studioTools(context, turn, references, toolSchema));
 }

@@ -165,6 +165,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
           readOnly={readOnly}
           review={preview.review}
           showReview={preview.showReview}
+          selectPage={preview.selectPage}
           keepAspect={keepAspect}
           tool={tool}
           setTool={setTool}

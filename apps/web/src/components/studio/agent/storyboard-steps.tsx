@@ -13,13 +13,14 @@ import {
   Scissors,
   Zap,
   ScanLine,
+  SlidersHorizontal,
   Type,
 } from "lucide-react";
 import { isImageCommand, type AgentCommand } from "@my-better-t-app/backend/agent/commands";
 import { effects } from "@my-better-t-app/backend/graphic-presets";
 import { shapes } from "@my-better-t-app/backend/panel-shapes";
 import type { StoryboardStep } from "@/lib/comic/agent/storyboard";
-import { storyboardItems } from "@/lib/comic/agent/storyboard-content";
+import { describePageSettings, storyboardItems } from "@/lib/comic/agent/storyboard-content";
 import { toast } from "@/components/ui/toast";
 import { fetchImage, type FileId } from "@/lib/comic/agent/files";
 import { bubblePresets } from "@/lib/comic/bubbles/presets";
@@ -34,6 +35,7 @@ import type { StoryboardDraft } from "./use-storyboard-draft";
 
 const stepIcons = {
   createPage: FileText,
+  updatePage: SlidersHorizontal,
   createLayout: LayoutGrid,
   generateImage: Image,
   editImage: ScanLine,
@@ -50,6 +52,7 @@ const stepIcons = {
 } satisfies Record<AgentCommand["tool"], typeof Image>;
 
 function description(command: AgentCommand) {
+  if (command.tool === "updatePage") return describePageSettings(command.patch);
   if (command.tool === "cutPanel") return `Deux cases séparées de ${command.gap} px`;
   if (command.tool === "placeInPanel") return command.overflow ? "Débordement autorisé" : "Limité à la case";
   if (command.tool === "removeFromPanel") return "Placer au-dessus de la case";

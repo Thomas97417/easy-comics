@@ -31,6 +31,47 @@ function toolCalls(...calls) {
   };
 }
 
+for (const webtoon of [false, true]) {
+  test(`les outils de page suivent le mode ${webtoon ? "webtoon" : "planches"} jusqu’à la validation`, async () => {
+    const { alice, state, queued } = await setup();
+    const page = { ...context.pages[0], background: "#ffffff", margin: 20,
+      ...(webtoon && { width: 1080, height: 1900, gapAfter: 160 }) };
+    const patch = webtoon
+      ? { height: 2400, gapAfter: 720, background: "#102030", cover: true, coverOffset: 80 }
+      : { width: 1200, height: 1200, margin: 50, background: "#faf4dd" };
+    const result = { message: "Format proposé.", commands: [{ tool: "updatePage", pageId: page.id, patch }] };
+    const requests = [];
+    spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      requests.push(await new Request(input, init).json());
+      if (requests.length === 1) return routerStream(toolCalls(
+        ["getStudioPresets", { category: "pages" }],
+        ["inspectPage", { pageId: page.id, offset: 0 }],
+        ["proposeChanges", { plan: JSON.stringify(result) }],
+      ));
+      return routerStream({ content: JSON.stringify(result) });
+    });
+    await alice.mutation(agent.turns.send, {
+      ...sendArgs, text: webtoon ? "Ajoute un silence après cette séquence." : "Passe la planche au format carré.",
+      context: JSON.stringify({ ...context, pages: [page], ...(webtoon && { webtoon, coverPageId: page.id }) }),
+    });
+    await queued.shift()();
+    const [turn] = (await state()).turns;
+    expect(turn).toMatchObject({ status: "ready", outputs: [] });
+    expect(JSON.parse(turn.plan)).toEqual(result);
+    const tools = routerPlanSchema(requests[0]).properties.commands.items.anyOf;
+    const fields = tools.find(t => t.properties.tool.enum[0] === "updatePage").properties.patch.properties;
+    expect(Object.keys(fields).sort()).toEqual(webtoon
+      ? ["background", "cover", "coverOffset", "gapAfter", "height", "margin", "name"]
+      : ["background", "height", "margin", "name", "width"]);
+    const output = name => JSON.parse(routerText(requests[1].messages.find(m => m.tool_call_id === "call_" + name)));
+    expect(output("inspectPage").page).toMatchObject(page);
+    expect(output("proposeChanges")).toMatchObject({ valid: true, images: 0 });
+    const presets = output("getStudioPresets");
+    if (webtoon) expect(presets.gapAfter.Silence).toBe(720);
+    else expect(presets.formats).toContainEqual({ name: "Carré", width: 1200, height: 1200 });
+  });
+}
+
 test("les outils examinent le brouillon, simulent une correction et additionnent les appels avant application", async () => {
   const { alice, state, queued } = await setup();
   const settings = { ...defaultOptions, role: "lettering" };

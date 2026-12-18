@@ -8,6 +8,7 @@ import type { ProposalReview } from "./agent/types";
 import { ImageAdjustmentControls } from "./image-adjustment-controls";
 import { PanelBreadcrumbs } from "./panel-selection/breadcrumbs";
 import { PageMarginField } from "./page-margin-field";
+import { PageSettingsMenu } from "./page-settings-menu";
 import { IconButton } from "./studio-controls";
 import type { ImageAdjustment } from "./use-image-placement";
 import type { StudioPanel } from "./workspace";
@@ -93,12 +94,7 @@ export function WorkspaceHeader({
             />
           )}
           <div className="order-last flex w-full shrink-0 items-center justify-end gap-1 min-[520px]:order-none min-[520px]:w-auto">
-            {!imageAdjustment && (
-              <span className={cn("inline-flex h-8 w-32 items-center justify-center rounded-[7px] border bg-background/80 px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums",
-                inPanel && "min-[520px]:@max-[665px]:hidden")}>
-                {original.width} × {original.height} px
-              </span>
-            )}
+            {!imageAdjustment && <PageSettingsMenu key={original.id + reviewing} editor={editor} />}
             {editor.comic.webtoon ? (
               <IconButton label="Repère d’écran mobile" aria-pressed={guide} className={guide ? "bg-accent text-primary" : ""} onClick={toggleGuide}>
                 <Smartphone />

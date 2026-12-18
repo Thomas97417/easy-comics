@@ -22,6 +22,7 @@ type Props = {
   readOnly: boolean;
   review?: ProposalReview;
   showReview?: () => void;
+  selectPage: (id: string) => void;
   keepAspect: boolean;
   tool: CanvasTool;
   setTool: (tool: CanvasTool) => void;
@@ -44,6 +45,7 @@ export function Workspace({
   readOnly,
   review,
   showReview,
+  selectPage,
   keepAspect,
   tool,
   setTool,
@@ -70,7 +72,8 @@ export function Workspace({
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 520, height: 610 });
   const [guide, setGuide] = useState(false);
-  const strip = editor.comic.webtoon && !review?.visible;
+  const strip = editor.comic.webtoon;
+  const sequences = review?.visible ? review.sequences : undefined;
   const keepScroll = useRef(false);
   const lastView = useRef<{ pageId: string; scale: number; guide: boolean; strip: boolean | undefined }>(null);
   const [zoom, setZoom] = useState<number | null>(null);
@@ -144,14 +147,14 @@ export function Workspace({
         onProperties={showInspector}
         key={strip ? editor.draftKey : page.id}
         strip={strip ? {
-          pages: editor.comic.pages, active: page.id, guide,
+          pages: sequences ?? editor.comic.pages, active: page.id, guide,
           select: canvasTool === "select" ? (id) => {
             keepScroll.current = true;
-            editor.selectPage(id);
+            selectPage(id);
           } : undefined,
         } : undefined}
-        setGap={strip && !editor.isPageProtected(page.id) ? (gapAfter) => editor.updatePage({ gapAfter }) : undefined}
-        onImportEpisode={strip ? editor.importEpisode : undefined}
+        setGap={strip && !sequences && !editor.isPageProtected(page.id) ? (gapAfter) => editor.updatePage({ gapAfter }) : undefined}
+        onImportEpisode={strip && !sequences ? editor.importEpisode : undefined}
         page={page}
         textDraft={textDraft}
         layers={layers}

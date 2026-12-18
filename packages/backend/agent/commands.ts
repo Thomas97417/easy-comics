@@ -1,5 +1,6 @@
 import { maxSeriesNotes } from "../series-tags";
 import { maxWebtoonGap, maxSequenceHeight, webtoonWidth } from "../comic-file";
+import { maximumPageMargin, maximumCoverOffset } from "../page-settings";
 import { z } from "zod";
 import { color, effect, graphicOptions, outline, percent, point, sound, soundPreset, textStroke, verticalAlign } from "./graphics";
 
@@ -14,6 +15,12 @@ const size = z.number().int().min(200).max(4000);
 const dimension = z.number().min(0).max(8000).refine((value) => value > 0);
 const coordinate = z.number().min(-8000).max(8000);
 const name = z.string().trim().min(1).max(100);
+const pageFields = {
+  name, width: size, height: z.number().int().min(1).max(maxSequenceHeight),
+  background: color.optional(), margin: z.number().int().min(0).max(1999).optional(),
+  gapAfter: sequenceGap, coverOffset: z.number().int().min(0).max(maxSequenceHeight).optional(),
+};
+const pageSettings = z.strictObject({ ...pageFields, cover: z.boolean().optional() });
 export const bounds = z.strictObject({ x: coordinate, y: coordinate, width: dimension, height: dimension });
 const preset = z.enum(["dialogue", "thought", "shout", "whisper", "radio", "narration"]);
 const bubbleTail = z.strictObject({
@@ -82,7 +89,8 @@ const picture = {
   scene: z.string().trim().max(360).optional(),
 };
 const command = z.discriminatedUnion("tool", [
-  z.strictObject({ tool: z.literal("createPage"), pageId: id, name, width: size, height: size, gapAfter: sequenceGap }),
+  pageSettings.extend({ tool: z.literal("createPage"), pageId: id }),
+  z.strictObject({ tool: z.literal("updatePage"), pageId: id, patch: pageSettings.partial() }),
   z.strictObject({
     tool: z.literal("createLayout"),
     pageId: id,
@@ -130,13 +138,14 @@ export const contextSchema = z.strictObject({
   title: z.string().max(200),
   active: id,
   webtoon: z.literal(true).optional(),
+  coverPageId: id.optional(),
   seriesNotes: z.string().max(maxSeriesNotes).optional(),
   previousEpisodes: z.array(z.strictObject({
     chapter: z.number().int().positive().optional(),
     title: z.string().max(120), description: z.string().max(600),
   })).max(5).optional(),
   pages: z
-    .array(z.strictObject({ id, name: z.string().max(200), width: size, height: z.number().int().min(1).max(maxSequenceHeight), gapAfter: sequenceGap }))
+    .array(z.strictObject({ ...pageFields, id, name: z.string().max(200), background: z.string().max(40).optional() }))
     .min(1)
     .max(100),
   selection: z.array(id).max(200),
@@ -176,12 +185,16 @@ export const contextSchema = z.strictObject({
       }),
     )
     .max(600),
-}).refine((context) => context.pages.every((page) => context.webtoon
-  ? page.width === webtoonWidth : page.height >= 200 && page.gapAfter === undefined));
+}).refine(({ pages, webtoon, coverPageId }) =>
+  (!coverPageId || (webtoon && pages.some(p => p.id === coverPageId))) &&
+  pages.every(page => (page.margin ?? 0) <= maximumPageMargin(page) && (webtoon
+    ? page.width === webtoonWidth && (page.coverOffset ?? 0) <= maximumCoverOffset(page)
+    : page.height >= 200 && page.gapAfter === undefined && page.coverOffset === undefined)));
 export type AgentContext = z.infer<typeof contextSchema>;
 
 export const toolLabels = {
   createPage: "Planche",
+  updatePage: "Réglages de page",
   createLayout: "Mise en page",
   generateImage: "Illustration",
   editImage: "Retouche",

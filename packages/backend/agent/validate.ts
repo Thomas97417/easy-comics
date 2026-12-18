@@ -1,8 +1,10 @@
-import { maxComicPages, webtoonWidth } from "../comic-file";
+import { maxComicPages } from "../comic-file";
+import { fitPageSettings } from "../page-settings";
 import { shapePoints } from "../panel-shapes";
 import { planSchema, isImageCommand, type AgentContext, type AgentPlan } from "./commands";
 import { ensure, planLayers } from "./layer-validation";
 import { layoutBounds } from "./layout";
+import { validatePageCommand, type PageCommand } from "./pages";
 
 export { lockedLayerIds } from "./layer-validation";
 export type Drawing = { id: string; prompt: string; aspect: number; edit: boolean };
@@ -14,19 +16,30 @@ export function validatePlan(value: unknown, context: AgentContext) {
   const forPage = planLayers(context);
   const drawings: Drawing[] = [];
   const touched = new Set<string>();
+  let cover: string | undefined;
+  function setPage(command: PageCommand, page: AgentContext["pages"][number]) {
+    if (validatePageCommand(command, page, context.webtoon)) {
+      ensure(!cover || cover === page.id, "Choisissez une seule couverture par chapitre.");
+      cover = page.id;
+    }
+    pages.set(page.id, fitPageSettings(page));
+  }
   for (const c of plan.commands) {
     const { pageId } = c;
     touched.add(pageId);
     ensure(touched.size <= 4, "Limite de quatre planches par demande.");
+    const page = pages.get(pageId);
     if (c.tool === "createPage") {
-      ensure(context.webtoon || c.gapAfter === undefined, "L’espace entre séquences est réservé aux webtoons.");
-      ensure(!context.webtoon || c.width === webtoonWidth, "Une séquence Webtoon doit faire 1080 px de large.");
-      ensure(!pages.has(pageId) && pages.size < maxComicPages);
-      pages.set(pageId, { ...c, id: pageId });
+      ensure(!page && pages.size < maxComicPages);
+      setPage(c, { ...c, id: pageId });
       continue;
     }
-    const page = pages.get(pageId);
-    ensure(page && (pageId === context.active || !context.pages.some((p) => p.id === pageId)));
+    ensure(page && (pageId === context.active || !context.pages.some(p => p.id === pageId)),
+      "Seule la page active ou une nouvelle page peut être modifiée.");
+    if (c.tool === "updatePage") {
+      setPage(c, { ...page, ...c.patch });
+      continue;
+    }
     const layers = forPage(pageId);
     if (c.tool === "createLayout") {
       const preset = c.layout === "custom" ? undefined : layoutBounds(page, c.layout);
@@ -35,7 +48,7 @@ export function validatePlan(value: unknown, context: AgentContext) {
         const box = preset?.[i] ?? frame.bounds;
         ensure(box && !(frame.shape && frame.polygon));
         const { x, y, width, height } = box;
-        ensure(x >= 0 && y >= 0 && x + width <= page.width && y + height <= page.height);
+        ensure(width > 0 && height > 0 && x >= 0 && y >= 0 && x + width <= page.width && y + height <= page.height);
         layers.insert(frame.id, "panel", box).polygon = shapePoints(frame.shape, frame.polygon);
       }
     } else if (isImageCommand(c)) {
