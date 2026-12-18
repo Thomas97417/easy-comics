@@ -18,6 +18,13 @@ export type ProjectGroup = {
   items: PickerProject[];
 };
 
+// Seuls les brouillons libres suivent la série cible du fichier importé.
+export function projectSeriesId(project: Project) {
+  return "_id" in project && (project.publicationId || project.scheduledAt)
+    ? project.seriesId
+    : project.targetSeries;
+}
+
 export function groupProjects(saved: SavedProject[], local: DraftSummary[], series: Series[]) {
   const titles = new Map(series.map((item) => [item._id, item]));
   const groups = new Map<string, ProjectGroup>();
@@ -29,7 +36,7 @@ export function groupProjects(saved: SavedProject[], local: DraftSummary[], seri
   for (const project of projects) {
     const cloud = "_id" in project;
     const draft = !cloud || (!project.publicationId && !project.scheduledAt && !!project.targetSeries);
-    const seriesId = cloud && !draft ? project.seriesId : project.targetSeries;
+    const seriesId = projectSeriesId(project);
     const collection = seriesId ? titles.get(seriesId) : undefined;
     const search: StudioSearch = cloud ? { projet: project._id } : { brouillon: project.draftId };
     if (!cloud && collection) {

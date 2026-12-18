@@ -13,7 +13,11 @@ export function comicPages(count: number, numbers = fullNumber) {
 }
 
 export function comicSequences(count: number, numbers = fullNumber) {
-  return `Webtoon · ${numbers.format(count)} ${count > 1 ? "séquences" : "séquence"}`;
+  return `Webtoon · ${sequenceCount(count, numbers)}`;
+}
+
+export function sequenceCount(count: number, numbers = fullNumber) {
+  return `${numbers.format(count)} ${count > 1 ? "séquences" : "séquence"}`;
 }
 
 export function comicChapters(count: number, numbers = fullNumber) {

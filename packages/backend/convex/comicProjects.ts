@@ -40,18 +40,28 @@ async function projectPublication(ctx: QueryCtx, project: Doc<"comicProjects">) 
   if (!project.publicationId) return null;
   const chapter = await ctx.db.get(project.publicationId);
   if (!chapter) return null;
-  const [series, views, stats] = await Promise.all([
+  const [series, info, stats] = await Promise.all([
     chapter.seriesId ? ctx.db.get(chapter.seriesId) : null,
+    publishedInfo(ctx, chapter),
+    chapterStats(ctx, chapter),
+  ]);
+  return {
+    ...info,
+    ...stats,
+    seriesTitle: series?.title,
+    chapter: chapter.chapter,
+    genre: chapter.genre ?? (series?.tags ? series.tags[0] : series?.genre),
+  };
+}
+
+async function chapterStats(ctx: QueryCtx, chapter: Doc<"publications">) {
+  const [views, stats] = await Promise.all([
     getViewCounter(ctx, chapter._id),
     chapter.webtoon ? ctx.db.query("episodeStats")
       .withIndex("by_publication", (q) => q.eq("publicationId", chapter._id)).unique() : null,
   ]);
   return {
-    ...await publishedInfo(ctx, chapter),
     readingStats: stats ? { started: stats.started, halfway: stats.halfway, finished: stats.finished } : undefined,
-    seriesTitle: series?.title,
-    chapter: chapter.chapter,
-    genre: chapter.genre ?? (series?.tags ? series.tags[0] : series?.genre),
     viewCount: views?.count ?? 0,
     likeCount: chapter.likeCount,
     commentCount: chapter.commentCount,
@@ -96,6 +106,16 @@ export const listMine = query({
       publication: await projectPublication(ctx, project),
     })));
     return { ...result, page };
+  },
+});
+
+export const publicationStats = query({
+  args: { projectId: v.id("comicProjects") },
+  handler: async (ctx, { projectId }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    const project = user && await findOwnedProject(ctx, projectId, user._id);
+    const chapter = project?.publicationId && await ctx.db.get(project.publicationId);
+    return chapter ? chapterStats(ctx, chapter) : null;
   },
 });
 

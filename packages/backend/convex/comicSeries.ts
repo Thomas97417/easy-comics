@@ -53,15 +53,22 @@ export const create = mutation({
 });
 
 export const setTags = mutation({
-  args: { seriesId: v.id("series"), tags: v.array(v.string()), releaseInfo: v.optional(releaseInfo), notes: v.optional(v.string()) },
-  handler: async (ctx, { seriesId, tags, releaseInfo, notes }) => {
+  args: {
+    seriesId: v.id("series"), tags: v.array(v.string()), title: v.optional(v.string()),
+    releaseInfo: v.optional(releaseInfo), notes: v.optional(v.string()),
+  },
+  handler: async (ctx, { seriesId, tags, title, releaseInfo, notes }) => {
     const user = await requireComicUser(ctx);
     if (!validSeriesTags(tags)) throw new ConvexError(invalidSeriesTags);
     const series = await chapterSeries(ctx, seriesId, user._id);
     if (!series) throw new ConvexError("Série introuvable.");
     await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
     if (notes !== undefined) await saveNotes(ctx, seriesId, user._id, comicText(notes, maxSeriesNotes, "La fiche de série"));
-    await ctx.db.patch(seriesId, { tags, ...(releaseInfo && { releaseInfo: normalizedRelease(releaseInfo) }) });
+    const name = title === undefined ? undefined : comicText(title, maxComicTitleLength, "Le titre", true);
+    await ctx.db.patch(seriesId, {
+      tags, ...(releaseInfo && { releaseInfo: normalizedRelease(releaseInfo) }),
+      ...(name && { title: name, searchText: normalizeSearchText(name) }),
+    });
     await syncSeriesCatalog(ctx, seriesId);
   },
 });

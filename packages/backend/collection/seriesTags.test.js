@@ -84,9 +84,11 @@ test("seul l’auteur peut modifier les tags et les filtres suivent visibilité,
   await reader.mutation(api.comicViews.record, { publicationId, visitorKey: "a".repeat(64) });
   await reader.mutation(api.comicInteractions.likeSeries, { seriesId, liked: true });
   expect(await list(tags, "vues")).toMatchObject([{ viewCount: 1, likeCount: 1 }]);
-  const change = { seriesId, tags: ["Sport", "Humour"] };
+  const change = { seriesId, tags: ["Sport", "Humour"], title: "L’échappée" };
   await expect(reader.mutation(api.comicSeries.setTags, change)).rejects.toThrow("introuvable");
+  await expect(author.mutation(api.comicSeries.setTags, { ...change, title: " " })).rejects.toThrow("titre");
   await author.mutation(api.comicSeries.setTags, change);
+  expect(await reader.query(api.comicSeries.get, { seriesId })).toMatchObject({ title: change.title });
   expect(await list(tags)).toEqual([]);
   expect(await list(["Humour"], "suivies")).toMatchObject([{ tags: change.tags, likeCount: 1 }]);
   const visibility = (published) => author.mutation(api.comicProjects.setPublished, { projectId: chapter.projectId, published });
@@ -96,5 +98,5 @@ test("seul l’auteur peut modifier les tags et les filtres suivent visibilité,
   expect(await list(change.tags)).toMatchObject([{ _id: seriesId }]);
   await author.mutation(api.comicSeries.setTags, { seriesId, tags: [] });
   expect(await list(["Sport"])).toEqual([]);
-  expect(await list([], "titre")).toMatchObject([{ tags: [] }]);
+  expect(await list([], "titre")).toMatchObject([{ title: change.title, tags: [] }]);
 });

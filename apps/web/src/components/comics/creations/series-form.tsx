@@ -22,17 +22,17 @@ type Props = { series?: OwnedSeries; onSaved: () => void; onCancel: () => void }
 export function SeriesForm({ series, onSaved, onCancel }: Props) {
   const fieldId = useId();
   const createSeries = useMutation(api.comicSeries.create);
-  const updateTags = useMutation(api.comicSeries.setTags);
+  const updateSeries = useMutation(api.comicSeries.setTags);
   const [webtoon, setWebtoon] = useState(false);
   const [status, setStatus] = useState<typeof seriesStatuses[number]>(series?.releaseInfo?.status ?? "En cours");
   const [frequency, setFrequency] = useState(series?.releaseInfo?.frequency ?? "");
   const [notes, setNotes] = useState(series?.notes ?? "");
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(series?.title ?? "");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState<SeriesTag[]>(series?.tags ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const canSave = !busy && (!!series || !!title.trim());
+  const canSave = !busy && !!title.trim();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,7 +41,9 @@ export function SeriesForm({ series, onSaved, onCancel }: Props) {
     setError(undefined);
     try {
       const releaseInfo = { status, frequency };
-      if (series) await updateTags({ seriesId: series._id, tags, releaseInfo, notes });
+      if (series) await updateSeries({
+        seriesId: series._id, tags, releaseInfo, notes, ...(title.trim() !== series.title && { title }),
+      });
       else await createSeries({ title, description, tags, releaseInfo, notes, webtoon: webtoon || undefined });
       onSaved();
     } catch (failure) {
@@ -55,22 +57,20 @@ export function SeriesForm({ series, onSaved, onCancel }: Props) {
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
       <ComicDialogContent title={series ? "Modifier la série" : "Créer une série"} busy={busy}>
         <form onSubmit={submit} className="space-y-5 p-5 sm:p-6">
-          {series ? (
-            <DialogDescription className="text-base font-semibold wrap-anywhere text-foreground">{series.title}</DialogDescription>
-          ) : (
-            <>
-              <DialogDescription className="text-sm">Votre série apparaîtra dans le catalogue dès la publication du premier chapitre.</DialogDescription>
-              <FormatPicker webtoon={webtoon} onChange={setWebtoon} />
-              <div className="space-y-2">
-                <Label htmlFor={fieldId} className="text-sm font-bold">Titre de la série</Label>
-                <Input
-                  id={fieldId} className={cn(creationInput, "h-11")}
-                  required maxLength={maxComicTitleLength} value={title} onChange={(event) => setTitle(event.target.value)} disabled={busy}
-                />
-              </div>
-              <SynopsisField value={description} onChange={setDescription} disabled={busy} />
-            </>
-          )}
+          <DialogDescription className="text-sm">
+            {series && series.publishedChapterCount > 0
+              ? "Les modifications du titre et des informations publiques seront visibles immédiatement."
+              : "Votre série apparaîtra dans le catalogue dès la publication du premier chapitre."}
+          </DialogDescription>
+          {!series && <FormatPicker webtoon={webtoon} onChange={setWebtoon} />}
+          <div className="space-y-2">
+            <Label htmlFor={fieldId} className="text-sm font-bold">Titre de la série</Label>
+            <Input
+              id={fieldId} className={cn(creationInput, "h-11")}
+              required maxLength={maxComicTitleLength} value={title} onChange={(event) => setTitle(event.target.value)} disabled={busy}
+            />
+          </div>
+          {!series && <SynopsisField value={description} onChange={setDescription} disabled={busy} />}
           <fieldset className="space-y-2" disabled={busy}>
             <legend className="text-sm font-bold">Statut de la série</legend>
             <div className="flex flex-wrap gap-2">

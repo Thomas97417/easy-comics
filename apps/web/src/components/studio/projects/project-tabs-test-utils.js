@@ -57,7 +57,7 @@ export function delayedPage() {
   };
 }
 
-function mockClient(project, { mutation, series, chapters = [], drafts = [], queries = {} }) {
+export function mockClient(project, { mutation, series, chapters = [], drafts = [], queries = {} }) {
   const projects = { page: chapters.length ? [...chapters, ...drafts] : [project], isDone: true, continueCursor: "" };
   const seriesList = { page: series ? [series] : [], isDone: true, continueCursor: "" };
   const draftList = {
@@ -100,18 +100,12 @@ function mockClient(project, { mutation, series, chapters = [], drafts = [], que
 let dispose;
 let previousEnv;
 let ProjectTabs;
-export function setupProjectTabs() {
+export function setupProjectDom() {
   beforeEach(async () => {
     const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
     previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
     Object.assign(process.env, env);
-    ProjectTabs = (await import("./project-tabs")).ProjectTabs;
     dispose = installDom();
-    const original = {
-      draftKey: crypto.randomUUID(),
-      comic: { title: "L’orage", pages: [newPage("Ouverture"), newPage("Interlude")] },
-    };
-    await writeDraft(currentDraftKey, original);
   });
 
   afterEach(async () => {
@@ -120,6 +114,18 @@ export function setupProjectTabs() {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
+  });
+}
+
+export function setupProjectTabs() {
+  setupProjectDom();
+  beforeEach(async () => {
+    ProjectTabs = (await import("./project-tabs")).ProjectTabs;
+    const original = {
+      draftKey: crypto.randomUUID(),
+      comic: { title: "L’orage", pages: [newPage("Ouverture"), newPage("Interlude")] },
+    };
+    await writeDraft(currentDraftKey, original);
   });
 }
 

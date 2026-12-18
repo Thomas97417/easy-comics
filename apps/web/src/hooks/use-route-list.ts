@@ -5,7 +5,7 @@ import {
 } from "convex/react";
 import { getFunctionName, type PaginationResult } from "convex/server";
 import { convexToJson, ConvexError, type Value } from "convex/values";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import type { RouteList } from "@/lib/comic/route-lists";
 
 type State = { key: string; requests: RequestForQueries; restart?: boolean };
@@ -67,4 +67,15 @@ export function useRouteList<Query extends PaginatedQueryReference>(
       : previous);
   }
   return { results, status, loadMore };
+}
+
+// Une série peut s’étendre sur plusieurs pages. Attendre la fin avant de classer les projets.
+export function useCompleteRouteList<Query extends PaginatedQueryReference>(
+  list: RouteList<Query>, args: PaginatedQueryArgs<Query> | "skip",
+) {
+  const { status, results, loadMore } = useRouteList(list, args);
+  useEffect(() => {
+    if (status === "CanLoadMore") loadMore();
+  }, [status, loadMore]);
+  return status === "Exhausted" ? results : undefined;
 }

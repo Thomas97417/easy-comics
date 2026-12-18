@@ -39,6 +39,11 @@ test("Mes projets joint les statistiques du chapitre et conserve les brouillons 
       title: "Mars", pageCount: 1, cover, seriesTitle: "L'orbite", chapter: 2, description: "Le voyage", genre: "Science-fiction",
       viewCount: 15, likeCount: 4, commentCount: 1,
     });
+    const stats = (client, projectId = project._id) => client.query(api.comicProjects.publicationStats, { projectId });
+    expect(await stats(author)).toEqual({ viewCount: 15, likeCount: 4, commentCount: 1 });
+    expect(await stats(author, draft._id)).toBeNull();
+    expect(await stats(t.withIdentity({ subject: "bob" }))).toBeNull();
+    expect(await stats(t)).toBeNull();
     expect(project).not.toHaveProperty("original");
     expect((await list(author, "public")).page).toEqual([project]);
     expect((await list(author, "private")).page).toEqual([draft]);

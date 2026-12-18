@@ -1,51 +1,140 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } from "@tanstack/react-router";
-import { act, cleanup, fireEvent, render, within } from "@testing-library/react/pure";
-import { JSDOM } from "jsdom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
+import { ConvexProviderWithAuth } from "convex/react";
 import { createElement } from "react";
-import { OwnedSeriesCard } from "./series-card";
+import {
+  chapters, delayedPage, mockClient, project, series, setupProjectDom,
+} from "@/components/studio/projects/project-tabs-test-utils";
 
-let dom, previous;
-beforeEach(() => {
-  dom = new JSDOM("<!doctype html><body></body>", { url: "https://trame.test/mes-creations" });
-  previous = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement };
-  Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement });
-});
+setupProjectDom();
+const moon = { _id: "lune", title: "Lune", chapterCount: 0, publishedChapterCount: 0, webtoon: true };
 
-afterEach(() => {
-  cleanup();
-  dom.window.close();
-  Object.assign(globalThis, previous);
-});
-
-function renderSeries(series, onEdit) {
+async function mount(items, collections, queries = {}) {
+  const { ProjectList } = await import("./project-list");
   const root = createRootRoute();
-  const paths = ["/mes-creations", "/series/$seriesId", "/atelier"];
+  const paths = ["/mes-creations", "/series/$seriesId", "/atelier", "/publications/$publicationId"];
   const router = createRouter({
     routeTree: root.addChildren(paths.map((path) => createRoute({ path, getParentRoute: () => root }))),
     history: createMemoryHistory({ initialEntries: ["/mes-creations"] }),
   });
-  const { container } = render(createElement(RouterContextProvider, { router },
-    createElement(OwnedSeriesCard, { series, onEdit })));
-  return { router, ui: within(container) };
+  await router.load();
+  const auth = { isAuthenticated: true, isLoading: false, fetchAccessToken: async () => "test" };
+  const page = delayedPage();
+  page.resolve(collections);
+  const client = mockClient(project, { chapters: items.map(p => ({ updatedAt: 1, ...p })), queries: { "comicSeries:listMine": page, ...queries } });
+  // La liste ne doit télécharger aucune archive hors de la zone visible.
+  const cache = new QueryClient();
+  for (const p of items) cache.setQueryData(["project-thumbnail", p.ownerId, p._id, p.revision], null);
+  const ui = render(createElement(RouterContextProvider, { router },
+    createElement(ConvexProviderWithAuth, { client, useAuth: () => auth },
+      createElement(QueryClientProvider, { client: cache }, createElement(ProjectList)))));
+  const button = name => ui.getByRole("button", { name });
+  return { router, ui, button };
 }
 
-test("les tags de la série sont distincts du bouton de modification et du lien public", () => {
-  const series = { _id: "mars", title: "Mars", chapterCount: 2, publishedChapterCount: 1, tags: ["Science-fiction", "Aventure"] };
-  let edited;
-  const { ui } = renderSeries(series, (value) => { edited = value; });
-  expect(ui.getByRole("link", { name: "Mars" }).getAttribute("href")).toBe("/series/mars");
-  expect(ui.getByText("2 chapitres")).toBeTruthy();
-  for (const tag of series.tags) expect(ui.getByText(tag).closest("a,button")).toBeNull();
-  fireEvent.click(ui.getByRole("button", { name: "Modifier la série Mars" }));
-  expect(edited).toBe(series);
+test("la liste attend toutes les séries et conserve le regroupement et les numéros dans la grille", async () => {
+  const first = delayedPage(), last = delayedPage();
+  first.resolve([moon], "next");
+  const draft = { ...project, targetSeries: series._id, updatedAt: 4 };
+  const one = { ...chapters[0], updatedAt: 3, publishedRevision: 1, publicationIsPrivate: true };
+  const two = { ...chapters[1], updatedAt: 2, publishedRevision: 1, revision: 2 };
+  const { ui, button } = await mount([draft, one, two, { ...project, _id: "other", title: "Essai" }], [], {
+    "comicSeries:listMine": first, "comicSeries:listMine:next": last,
+  });
+  expect(ui.queryByText("Sans série")).toBeNull();
+  act(() => last.resolve([series]));
+  const group = within(await ui.findByRole("region", { name: series.title }));
+  expect(button("Afficher en liste").getAttribute("aria-pressed")).toBe("true");
+  expect(button(/^Lune/).getAttribute("aria-expanded")).toBe("false");
+  expect(group.getAllByRole("heading", { level: 3 }).map(h => h.textContent)).toEqual([draft.title, two.title, one.title]);
+  expect(group.getByText("Modifications non publiées")).toBeTruthy();
+  expect(group.getByText("Hors ligne")).toBeTruthy();
+  expect(group.getByRole("link", { name: /Ouvrir Chapitre 2/ }).getAttribute("href")).toBe("/atelier?projet=project-1");
+  expect(group.queryByText("Publier")).toBeNull();
+  expect(within(ui.getByRole("region", { name: "Sans série" })).getByText("Essai")).toBeTruthy();
+  fireEvent.click(button("Afficher en grille"));
+  expect(group.getByText("Chapitre 1")).toBeTruthy();
+  expect(group.getByText("Chapitre 2")).toBeTruthy();
+  expect(group.queryByText("Chapitre 3")).toBeNull();
+  fireEvent.click(button(/^Le Dernier Dragon/));
+  expect(group.queryByRole("link")).toBeNull();
 });
 
-test("le premier chapitre ouvre un brouillon au format de la série sans lien vers une page encore privée", async () => {
-  const { router, ui } = renderSeries({ _id: "lune", title: "Lune", chapterCount: 0, publishedChapterCount: 0, webtoon: true });
-  expect(ui.queryByRole("link")).toBeNull();
-  const button = ui.getByRole("button", { name: /Nouveau chapitre.*Lune.*chapitre 1/ });
-  await act(async () => { fireEvent.click(button); });
+test("les anciens chapitres restent accessibles quand la série dépasse une page", async () => {
+  const older = delayedPage(), recent = delayedPage();
+  const items = Array.from({ length: 13 }, (_, index) => ({
+    ...chapters[0], _id: "p" + index, chapter: 13 - index, title: "Titre " + (13 - index), updatedAt: 13 - index,
+  }));
+  recent.resolve(items.slice(0, 12), "next");
+  const { ui, button } = await mount(items, [series], {
+    "comicProjects:studioList": recent, "comicProjects:studioList:next": older,
+  });
+  expect(ui.queryByText("Chapitre 13")).toBeNull();
+  act(() => older.resolve(items.slice(12)));
+  await ui.findByText("BD · 13 chapitres en ligne");
+  expect(ui.queryByText("Chapitre 1")).toBeNull();
+  fireEvent.click(button(/Afficher la suite/));
+  expect(ui.getByText("Chapitre 1")).toBeTruthy();
+  expect(ui.getAllByRole("link")).toHaveLength(13);
+});
+
+test("une série vide ouvre son premier brouillon au bon format sans annoncer de numéro", async () => {
+  const { ui, router, button } = await mount([{ ...project, updatedAt: 1 }], [moon]);
+  await ui.findByText("Aucun chapitre pour le moment.");
+  const newChapter = button("Nouveau chapitre pour « Lune »");
+  await act(async () => { fireEvent.click(newChapter); });
   expect(router.state.location.pathname).toBe("/atelier");
   expect(router.state.location.search).toMatchObject({ serie: "lune", webtoon: true, brouillon: expect.any(String) });
+});
+
+test("le menu de série sépare la modification de la fiche du lien public", async () => {
+  const { ui, button } = await mount([project], [series]);
+  await ui.findByText(series.title);
+  fireEvent.mouseDown(button(/Options de « Le Dernier Dragon/), { button: 0 });
+  const link = await ui.findByRole("menuitem", { name: "Voir la série en ligne" });
+  expect(link.getAttribute("href")).toBe("/series/dragon");
+  fireEvent.click(ui.getByRole("menuitem", { name: "Modifier la série" }));
+  const dialog = within(await ui.findByRole("dialog", { name: /Modifier la série/i }));
+  expect(dialog.getByLabelText("Titre de la série").value).toBe(series.title);
+});
+
+test("les projets programmés ouvrent la programmation sans leur attribuer un numéro", async () => {
+  const planned = { ...project, scheduledAt: Date.now() + 3600000, scheduledRevision: 1, seriesId: series._id };
+  const { ui, button } = await mount([planned], [series]);
+  await ui.findByText("Programmé");
+  expect(ui.queryByText(/^Chapitre \d/)).toBeNull();
+  fireEvent.mouseDown(button(/Options de « Le rivage/), { button: 0 });
+  const action = await ui.findByRole("menuitem", { name: "Gérer la programmation" });
+  expect(action.getAttribute("href")).toBe("/mes-creations?publier=cloud-id");
+  expect(ui.queryByRole("menuitem", { name: "Voir en ligne" })).toBeNull();
+});
+
+test("créer un projet sans série permet de choisir le format avant de rejoindre l’atelier", async () => {
+  const { ui, button } = await mount([project], [moon]);
+  await ui.findByText(project.title);
+  fireEvent.mouseDown(button("Créer"), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: "Projet sans série" }));
+  const dialog = within(await ui.findByRole("dialog"));
+  expect(dialog.getByText("Webtoon")).toBeTruthy();
+  expect(dialog.getByRole("button", { name: "Créer le projet" })).toBeTruthy();
+});
+
+test("renommer un brouillon sauve sa révision en conservant la version précédente", async () => {
+  const { ui, button } = await mount([project], []);
+  const cloud = await import("@/lib/comic/cloud");
+  const comic = { title: project.title, pages: [] };
+  spyOn(cloud, "loadComicDraft").mockResolvedValue(comic);
+  const save = spyOn(cloud, "saveComicDraft").mockResolvedValue(project);
+  await ui.findByText(project.title);
+  fireEvent.mouseDown(button(/Options de « Le rivage/), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: "Renommer le brouillon" }));
+  const dialog = within(await ui.findByRole("dialog"));
+  const input = dialog.getByLabelText("Titre du brouillon");
+  input.focus();
+  fireEvent.input(input, { target: { value: "Nouveau titre" } });
+  fireEvent.keyUp(input, { key: "e" });
+  await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" })));
+  await waitFor(() => expect(save).toHaveBeenCalledWith({ ...comic, title: "Nouveau titre" }, project.draftKey, project.revision, true));
 });
