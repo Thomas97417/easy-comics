@@ -42,16 +42,20 @@ test("un titre court accompagne la première réponse, sans appel dédié ni mod
   expect(next.updatedAt).toBeGreaterThanOrEqual(first.updatedAt);
 });
 
-test("un fil généraliste créé pour tout le projet reçoit son titre avec la première réponse", async () => {
+test("le premier envoi crée le fil pour tout le projet et la première réponse lui donne un titre", async () => {
   const { alice, queued, t } = await setup();
   const scope = { draftKey, conversationKey: crypto.randomUUID() };
   const requests = answer("La course sur les toits");
-  await alice.mutation(agent.studio.createConversation, { ...scope, role: "general", pageId: null });
+  const { settings } = await alice.query(agent.studio.get, scope);
   const thread = () => t.run((ctx) => ctx.db.query("agentThreads").unique());
-  expect((await thread()).title).toBeUndefined();
+  expect(await thread()).toBeNull();
   expect(queued).toHaveLength(0);
 
-  await alice.mutation(agent.turns.send, { ...sendArgs, ...scope });
+  const request = { ...sendArgs, ...scope, initialSettings: settings };
+  const id = await alice.mutation(agent.turns.send, request);
+  expect(await alice.mutation(agent.turns.send, request)).toBe(id);
+  expect(queued).toHaveLength(1);
+  expect(await thread()).toMatchObject({ active: id, title: request.text, pageId: null, settings: { role: "general" } });
   await queued.shift()();
   expect(requests).toHaveLength(1);
   expect(requests[0].required).toContain("conversationTitle");

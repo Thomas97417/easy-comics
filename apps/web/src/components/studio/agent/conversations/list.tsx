@@ -9,6 +9,7 @@ import { ConversationRow } from "./row";
 type Props = {
   draftKey: string;
   conversations: ConversationSummary[];
+  composing: boolean;
   current?: ConversationSummary;
   currentButton: RefObject<HTMLButtonElement | null>;
   activePageId: string;
@@ -17,15 +18,17 @@ type Props = {
   choose: (key: ConversationKey) => void;
 };
 
-export function ConversationList({ conversations, current, draftKey, choose, currentButton, activePageId, pageName, webtoon }: Props) {
+export function ConversationList({ conversations, composing, current, draftKey, choose, currentButton, activePageId, pageName, webtoon }: Props) {
   const [byPage, setByPage] = useState(false);
   const [archives, setArchives] = useState(false);
   const [renaming, setRenaming] = useState<ConversationKey | null>(null);
-  if (archives || !current) {
+  const showHistory = composing || conversations.length > 0;
+  if (archives || !showHistory) {
     return <ArchivedConversations draftKey={draftKey} pageName={pageName} choose={choose}
-      back={current ? () => setArchives(false) : undefined} />;
+      back={showHistory ? () => setArchives(false) : undefined} />;
   }
-  const ordered = [current, ...conversations.filter((item) => item !== current).sort((a, b) => b.updatedAt - a.updatedAt)];
+  const ordered = conversations.filter((item) => item !== current).sort((a, b) => b.updatedAt - a.updatedAt);
+  if (current) ordered.unshift(current);
   const groups = new Map<ConversationSummary["pageId"], ConversationSummary[]>();
   for (const item of ordered) {
     const key = byPage ? (item.pageId === undefined ? activePageId : item.pageId) : undefined;
@@ -33,7 +36,7 @@ export function ConversationList({ conversations, current, draftKey, choose, cur
     groups.get(key)!.push(item);
   }
   const groupLabel = webtoon ? "Par séquence" : "Par page";
-  const editing = renaming === current.conversationKey;
+  const editing = !!current && renaming === current.conversationKey;
 
   return (
     <>
@@ -41,13 +44,18 @@ export function ConversationList({ conversations, current, draftKey, choose, cur
         <PopoverTitle className="text-xs font-medium text-muted-foreground">
           {byPage ? "Historique" : "Conversations récentes"} · {conversations.length}
         </PopoverTitle>
-        <Button type="button" variant="ghost" size="sm" className="rounded-md px-2 text-[11px]" disabled={editing}
+        <Button type="button" variant="ghost" size="sm" className="rounded-md px-2 text-[11px]" disabled={editing || !conversations.length}
           onClick={() => setByPage(!byPage)}>
           {byPage ? <Clock3 aria-hidden="true" /> : <Files aria-hidden="true" />}
           {byPage ? "Récentes" : groupLabel}
         </Button>
       </div>
       <div key={String(byPage)} className="studio-scroll-area min-h-0 divide-y overflow-y-auto overscroll-contain [scrollbar-gutter:auto]">
+        {!conversations.length && (
+          <p className="px-3 py-4 text-center text-xs text-pretty text-muted-foreground">
+            La conversation apparaîtra ici après l’envoi du premier message.
+          </p>
+        )}
         {[...groups].map(([id, items]) => (
           <section key={id ?? ""} className="grid min-w-0 gap-0.5">
             {byPage && (

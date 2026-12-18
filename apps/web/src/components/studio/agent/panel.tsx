@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useConvexAuth, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { ProviderKeyPreviews } from "@my-better-t-app/backend/agent/key-preview";
-import type { DirectProvider, ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import type { AgentOptions, DirectProvider, ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { BillingContext, useAgentAccess } from "@/components/subscription/access";
 import { Chat, type ChatProps } from "./chat";
 import { AgentConnections } from "./connections";
@@ -15,6 +15,8 @@ type Props = AgentProps & {
   conversations: ConversationSummary[] | undefined;
   selected: ConversationKey;
   select: (key: ConversationKey) => void;
+  draftId?: string;
+  start: () => void;
 };
 
 export default function AgentPanel(props: Props) {
@@ -30,7 +32,7 @@ export default function AgentPanel(props: Props) {
   return (
     <BillingContext.Provider value={connection.billing}>
       <Chats
-        key={user._id}
+        key={`${user._id}:${editor.draftKey}`}
         {...props}
         conversations={conversations}
         connections={connections}
@@ -40,13 +42,16 @@ export default function AgentPanel(props: Props) {
   );
 }
 
-function Chats({ conversations, selected, select, connections, keyPreviews, ...props }: Props & {
+function Chats({ conversations, selected, select, draftId, start, connections, keyPreviews, ...props }: Props & {
   conversations: ConversationSummary[];
   connections: ProviderConnections;
   keyPreviews?: ProviderKeyPreviews;
 }) {
   // Keep each visited composer and its pending uploads mounted while switching conversations.
-  const hasConversation = conversations.length > 0;
+  const [options, setOptions] = useState<{ key: string; settings: AgentOptions }>();
+  const draftSettings = options?.key === draftId ? options?.settings : undefined;
+  const composing = draftId !== undefined && selected === draftId;
+  const hasConversation = composing || conversations.length > 0;
   const [visited, setVisited] = useState<ConversationKey[]>([]);
   if (hasConversation && !visited.includes(selected)) setVisited((keys) => [...keys, selected]);
   const [connectionView, setConnectionView] = useState<DirectProvider | "all" | null>(null);
@@ -93,6 +98,8 @@ function Chats({ conversations, selected, select, connections, keyPreviews, ...p
           selected={selected}
           visible={props.visible && !managingConnections}
           select={select}
+          start={start}
+          draftRole={composing ? draftSettings?.role ?? "general" : undefined}
         />
         {!hasConversation && (
           <p className="px-6 py-10 text-center text-sm text-balance text-muted-foreground">
@@ -107,6 +114,8 @@ function Chats({ conversations, selected, select, connections, keyPreviews, ...p
                 {...props}
                 visible={props.visible && current && !managingConnections}
                 conversationKey={key}
+                draftSettings={key === draftId ? draftSettings : undefined}
+                onDraftSettings={key && key === draftId ? (settings) => setOptions({ key, settings }) : undefined}
                 selected={current}
                 claimCommit={claimCommit}
                 connections={connections}
@@ -128,7 +137,7 @@ function Chats({ conversations, selected, select, connections, keyPreviews, ...p
   );
 }
 
-function ConversationChat(props: ChatProps) {
+function ConversationChat({ draftSettings, ...props }: ChatProps & { draftSettings?: AgentOptions }) {
   const args = { draftKey: props.editor.draftKey, conversationKey: props.conversationKey };
   const thread = useQuery(api.agent.studio.get, args);
   const { results, status, loadMore } = usePaginatedQuery(api.agent.studio.messages, args, { initialNumItems: 10 });
@@ -139,6 +148,7 @@ function ConversationChat(props: ChatProps) {
       {...props}
       thread={{
         ...thread,
+        settings: draftSettings ?? thread.settings,
         turns: [...results].reverse(),
         loadEarlier: status === "CanLoadMore" ? () => loadMore(10) : undefined,
         loadingEarlier: status === "LoadingMore",

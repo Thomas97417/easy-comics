@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, MessagesSquare } from "lucide-react";
+import { ChevronDown, MessagesSquare, Plus } from "lucide-react";
+import type { AgentRole } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { IconButton } from "../../studio-controls";
 import type { AgentProps, ConversationKey, ConversationSummary } from "../types";
 import { ActivityIcon } from "./activity";
 import { ConversationList } from "./list";
 import { ConversationLabel } from "./row";
-import { NewConversation } from "./new-conversation";
 
 type Props = Pick<AgentProps, "editor" | "visible"> & {
   conversations: ConversationSummary[];
   selected: ConversationKey;
   select: (key: ConversationKey) => void;
+  start: () => void;
+  draftRole?: AgentRole;
 };
 
-export function ConversationPicker({ editor, conversations, selected, visible, select }: Props) {
+export function ConversationPicker({ editor, conversations, selected, visible, select, start, draftRole }: Props) {
   const [open, setOpen] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
   const currentButton = useRef<HTMLButtonElement>(null);
@@ -42,7 +45,8 @@ export function ConversationPicker({ editor, conversations, selected, visible, s
           {current?.working ? (
             <><ActivityIcon activity="working" /><span className="sr-only">En cours</span></>
           ) : <MessagesSquare aria-hidden="true" className="text-muted-foreground" />}
-          {current ? <ConversationLabel item={current} pageName={pageName(current)} compact /> :
+          {draftRole ? <ConversationLabel item={{ title: "Nouvelle conversation", role: draftRole }} pageName="Tout le projet" compact /> :
+            current ? <ConversationLabel item={current} pageName={pageName(current)} compact /> :
             <span className="flex-1 text-[13px] font-semibold">Conversations archivées</span>}
           <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground group-aria-expanded/button:rotate-180" />
         </PopoverTrigger>
@@ -66,6 +70,7 @@ export function ConversationPicker({ editor, conversations, selected, visible, s
           <ConversationList
             draftKey={draftKey}
             conversations={conversations}
+            composing={!!draftRole}
             current={current}
             currentButton={currentButton}
             activePageId={page.id}
@@ -79,7 +84,12 @@ export function ConversationPicker({ editor, conversations, selected, visible, s
         </PopoverContent>
       </Popover>
       <div className="flex items-center justify-end before:mr-1 before:h-5 before:border-l before:border-border">
-        <NewConversation draftKey={draftKey} select={select} />
+        <IconButton label="Nouvelle conversation" className="size-9" onClick={() => {
+          setOpen(false);
+          start();
+        }}>
+          <Plus aria-hidden="true" className="size-4.5" />
+        </IconButton>
       </div>
     </div>
   );

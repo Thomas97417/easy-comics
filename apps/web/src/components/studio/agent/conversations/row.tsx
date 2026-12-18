@@ -10,11 +10,12 @@ import { ActivityIcon, ActivityLabel, conversationActivity, type Activity } from
 import { ArchiveButton } from "./archive-button";
 import { RenameConversation } from "./rename";
 
-export function ConversationLabel({ item, pageName, compact, activity }: {
-  item: ConversationSummary;
+export function ConversationLabel({ item, pageName, compact, activity, unread }: {
+  item: Pick<ConversationSummary, "role" | "title">;
   pageName?: string;
   compact?: boolean;
   activity?: Activity;
+  unread?: boolean;
 }) {
   const role = agentRoles[item.role ?? "general"];
   return (
@@ -27,7 +28,7 @@ export function ConversationLabel({ item, pageName, compact, activity }: {
         <span className={cn("inline-flex shrink-0 gap-1", activity && pageName && "@max-[205px]:sr-only")}>
           {pageName && <span>·</span>}{role}
         </span>
-        {activity && <> · <ActivityLabel activity={activity} unread={item.completion?.unread} /></>}
+        {activity && <> · <ActivityLabel activity={activity} unread={unread} /></>}
       </span>
     </span>
   );
@@ -75,7 +76,7 @@ export function ConversationRow({ draftKey, item, selected, editing, rename, cur
           >
             {activity ? <ActivityIcon activity={activity} /> :
               <Icon aria-hidden="true" className={selected ? "text-primary" : "text-muted-foreground"} />}
-            <ConversationLabel item={item} pageName={pageName} activity={activity} />
+            <ConversationLabel item={item} pageName={pageName} activity={activity} unread={item.completion?.unread} />
             {!selected && !activity && <ConversationTime updatedAt={item.updatedAt} />}
           </Button>
           {selected && (

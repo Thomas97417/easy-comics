@@ -17,7 +17,7 @@ import { activeFor, annotatedTurn, cardsFor, identity, owned, threadFor } from "
 import { requireProvider } from "./credentials";
 import { snapshotNarrative } from "./memory";
 import { retouchSources, reviewedPlan } from "./review";
-import { conversationArgs, narrativeInput, references } from "./tables";
+import { conversationArgs, narrativeInput, references, settings } from "./tables";
 
 const planChanges = v.array(v.object({ index: v.number(), value: v.string() }));
 
@@ -36,6 +36,7 @@ export const send = mutation({
     ...conversationArgs,
     requestId: v.string(),
     text: v.string(),
+    initialSettings: v.optional(settings),
     expectedModels: v.optional(v.object({ chatModel: v.string(), imageModel: v.string() })),
     context: v.string(),
     narrative: v.optional(v.array(narrativeInput)),
@@ -48,7 +49,7 @@ export const send = mutation({
     ctx,
     {
       draftKey, conversationKey, requestId, text, context, narrative, attachments, referencePages, sources,
-      revisionOf, annotations, changes, expectedModels,
+      revisionOf, annotations, changes, expectedModels, initialSettings,
     },
   ): Promise<Id<"agentTurns">> => {
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
@@ -61,7 +62,8 @@ export const send = mutation({
       .unique();
     if (prior) return prior._id;
     await rateLimiter.limit(ctx, "agentRequest", { key: scope.ownerId, throws: true });
-    const thread = await threadFor(ctx, scope);
+    // The first message and its thread commit together, including any settings chosen in the composer.
+    const thread = await threadFor(ctx, scope, initialSettings);
     if (thread.archivedAt !== undefined) throw new ConvexError("Restaurez la conversation avant d’envoyer un message.");
     if (thread.active !== revisionOf) throw new ConvexError("La demande en cours a changé.");
     if (requestLength(text, annotations) > maxRequestLength)

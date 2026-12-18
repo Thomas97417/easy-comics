@@ -65,6 +65,7 @@ export const conversations = query({
         ? turn ?? await historyFor(ctx, thread).first() : undefined;
       return {
         conversationKey: thread?.conversationKey,
+        implicit: !thread,
         lastSelected: !archived && entry === selected,
         archivedAt: thread?.archivedAt,
         title: thread?.title ?? `Conversation ${index + 1}`,

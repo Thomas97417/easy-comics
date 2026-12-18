@@ -6,6 +6,27 @@ import { agent, draftKey, messageArgs, provider, routerStream, routerText, resto
 
 afterEach(restoreMocks);
 
+test("un premier envoi refusé ne laisse aucun fil et les réglages du brouillon accompagnent le nouvel essai", async () => {
+  const { t, alice, queued } = await setup();
+  const scope = { draftKey, conversationKey: crypto.randomUUID() };
+  const initialSettings = { ...defaultOptions, role: "writer", includeMemory: false };
+  const request = { ...sendArgs, ...scope, initialSettings };
+  const threads = () => t.run((ctx) => ctx.db.query("agentThreads").collect());
+  await expect(alice.mutation(agent.turns.send, { ...request, conversationKey: "invalide" })).rejects.toThrow("Conversation invalide");
+  await expect(alice.mutation(agent.turns.send, { ...request, text: " " })).rejects.toThrow("demande");
+  expect(await threads()).toEqual([]);
+  expect(queued).toHaveLength(0);
+
+  const id = await alice.mutation(agent.turns.send, request);
+  expect(await threads()).toMatchObject([{ ...scope, pageId: null, settings: initialSettings, active: id }]);
+  expect((await t.run((ctx) => ctx.db.get(id))).settings).toEqual(initialSettings);
+  await expect(alice.mutation(agent.turns.send, {
+    ...request, requestId: crypto.randomUUID(), initialSettings: defaultOptions,
+  })).rejects.toThrow("existe déjà");
+  expect((await alice.query(agent.studio.get, scope)).settings).toEqual(initialSettings);
+  expect(queued).toHaveLength(1);
+});
+
 test("la dernière conversation sélectionnée est propre au compte et à la BD, même sans message", async () => {
   const { alice, bob, queued } = await setup();
   const second = { draftKey, conversationKey: crypto.randomUUID() };

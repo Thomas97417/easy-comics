@@ -1,247 +1,72 @@
 import { expect, spyOn, test } from "bun:test";
-import * as effects from "@base-ui/utils/useIsoLayoutEffect";
-import { ConvexProviderWithAuth } from "convex/react";
-import { getFunctionName } from "convex/server";
-import { Link, RouterContextProvider, createMemoryHistory, createRootRoute, createRoute, createRouter, useLocation } from "@tanstack/react-router";
-import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
 import { maxNarrativeSummary } from "@my-better-t-app/backend/agent/narrative";
-import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
-import { JSDOM } from "jsdom";
-import { createElement, useLayoutEffect, useState } from "react";
+import { act, fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { toast } from "@/components/ui/toast";
 import { mainConversation } from "@/lib/comic/agent/notifications";
-import { newPage, newText } from "@/lib/comic/model";
-import { notificationLink } from "@/lib/comic/notifications";
-import { AgentNotifications } from "./agent-notifications";
-import { useAgentConversations } from "./use-agent-conversations";
+import { withStudio } from "./conversations-test-utils";
 
-function mockConversations(draftKey) {
-  const listeners = new Set();
-  const turns = new Map();
-  const settingsByConversation = new Map();
-  const read = [];
-  const memories = [];
-  let memory = [];
-  let summaries = [{ title: "Conversation 1", working: false }];
-  let recent = summaries;
-  let archives = [];
-  function update(conversationKey, update) {
-    summaries = summaries.map((summary) => summary.conversationKey === conversationKey ? { ...summary, ...update } : summary);
-  }
-  function publish() {
-    recent = summaries.filter((item) => item.archivedAt === undefined);
-    archives = summaries.filter((item) => item.archivedAt !== undefined);
-    listeners.forEach((listen) => listen());
-  }
-  const client = {
-    setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
-    clearAuth: () => {},
-    watchQuery: (query, { conversationKey, archived }) => ({
-      localQueryResult: () => {
-        const turn = turns.get(conversationKey);
-        switch (getFunctionName(query)) {
-          case "auth:getCurrentUser": return { _id: "creator" };
-          case "agent/keys:connection": return { connected: true };
-          case "agent/studio:conversations": return archived ? archives : recent;
-          case "agent/studio:recentCompletions": return {
-            ownerId: "creator",
-            items: recent.flatMap(({ conversationKey, title, completion }) => completion ? [{
-              ...completion, draftKey, conversationKey, title,
-            }] : []),
-          };
-          case "agent/studio:get": return {
-            archived: archives.some((item) => item.conversationKey === conversationKey),
-            settings: settingsByConversation.get(conversationKey) ?? defaultOptions,
-            cards: [], memory, active: turn?.status === "planning" ? turn._id : undefined,
-          };
-          case "agent/studio:messages": return { page: turn ? [turn] : [], isDone: true, continueCursor: "" };
-        }
-      },
-      onUpdate: (listener) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
-    }),
-    mutation: async (mutation, { conversationKey, requestId, text, completionId, narrative, summary, settings, title, role, pageId, context, archived }) => {
-      switch (getFunctionName(mutation)) {
-        case "agent/studio:configure":
-          settingsByConversation.set(conversationKey, settings);
-          update(conversationKey, { role: settings.role });
-          break;
-        case "agent/memory:correct":
-          memory = [{ ...memory[0], summary, corrected: true }];
-          break;
-        case "agent/studio:createConversation":
-          summaries = [...summaries, { conversationKey, title: title ?? `Conversation ${summaries.length + 1}`, working: false, role, pageId }];
-          settingsByConversation.set(conversationKey, { ...defaultOptions, role });
-          break;
-        case "agent/studio:renameConversation":
-          update(conversationKey, { title });
-          break;
-        case "agent/studio:setConversationArchived":
-          update(conversationKey, { archivedAt: archived ? Date.now() : undefined, lastSelected: false });
-          break;
-        case "agent/studio:selectConversation":
-          summaries = summaries.map((item) => ({ ...item, lastSelected: item.conversationKey === conversationKey }));
-          break;
-        case "agent/turns:send": {
-          memories.push(narrative);
-          turns.set(conversationKey, {
-            _id: requestId, requestId, text, status: "planning", settings: defaultOptions,
-            attachments: [], outputs: [], spent: 0, costKnown: true,
-          });
-          const item = summaries.find((summary) => summary.conversationKey === conversationKey);
-          update(conversationKey, { title: text, working: true, pageId: item.pageId === null ? null : JSON.parse(context).active });
-          break;
-        }
-        case "agent/studio:markCompletionRead": {
-          const { completion } = summaries.find((summary) => summary.conversationKey === conversationKey);
-          expect(completion.id).toBe(completionId);
-          read.push(conversationKey);
-          update(conversationKey, { completion: { ...completion, unread: false } });
-          break;
-        }
-      }
-      publish();
-    },
-  };
-  return {
-    client,
-    memories,
-    read,
-    keys: () => summaries.map(({ conversationKey }) => conversationKey),
-    setPending(conversationKey, pendingStatus) {
-      update(conversationKey, { pendingStatus });
-      publish();
-    },
-    finish(conversationKey, message) {
-      const turn = turns.get(conversationKey);
-      if (!memory.length && memories.at(-1)?.length) memory = [{ ...memories.at(-1)[0], summary: "Au port" }];
-      turns.set(conversationKey, { ...turn, status: "answered", plan: JSON.stringify({ message, commands: [] }) });
-      update(conversationKey, { working: false, completion: { id: turn._id, status: "answered", unread: true } });
-      publish();
-    },
-  };
-}
+test("un projet neuf reste sans historique jusqu’au premier envoi réussi", () =>
+  withStudio(async ({ agent, agents, ui, field, picker, menu, openDraft, send }) => {
+    fireEvent.click(agents());
+    await ui.findByRole("textbox", { name: "Message à l’agent" });
+    expect(picker().textContent).toContain("Nouvelle conversation");
+    await openDraft();
+    const empty = await menu();
+    expect(empty.getByText("Conversations récentes · 0")).toBeTruthy();
+    expect(empty.queryByText("Conversation 1")).toBeNull();
+    await openDraft();
+    const memory = () => ui.getByRole("switch", { name: "Inclure la mémoire narrative dans cette conversation" });
+    fireEvent.click(memory());
+    expect(agent.mutations).toEqual([]);
+    const error = spyOn(toast, "error").mockImplementation(() => "toast");
+    const mutation = spyOn(agent.client, "mutation").mockRejectedValueOnce(new Error("Envoi refusé"));
+    try {
+      await send("Une première idée");
+      await waitFor(() => expect(error).toHaveBeenCalledTimes(1));
+      expect(agent.keys()).toEqual([]);
+      expect(field().value).toBe("Une première idée");
+      expect(memory().getAttribute("aria-checked")).toBe("false");
+    } finally {
+      mutation.mockRestore();
+      error.mockRestore();
+    }
+    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Envoyer" })));
+    await waitFor(() => expect(agent.keys()).toHaveLength(1));
+    expect(picker().textContent).toContain("Une première idée");
+    expect(memory().getAttribute("aria-checked")).toBe("false");
+    expect((await menu()).getByText("Conversations récentes · 1")).toBeTruthy();
+  }, { implicit: true }));
 
-test("l’atelier garde les conversations actives et signale les réponses reçues hors du fil", async () => {
-  const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
-  const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
-  Object.assign(process.env, env);
-  const { StudioSidebar } = await import("./sidebar");
-  const dom = new JSDOM("<!doctype html><html><body></body></html>", {
-    url: "http://localhost:3001/atelier", pretendToBeVisual: true,
-  });
-  // React DOM is imported before JSDOM and uses its change-event fallback.
-  dom.window.HTMLElement.prototype.attachEvent = () => {};
-  dom.window.HTMLElement.prototype.detachEvent = () => {};
-  dom.window.PointerEvent ??= dom.window.MouseEvent;
-  dom.window.HTMLCanvasElement.prototype.getContext = () => null;
-  Object.defineProperty(dom.window.document, "fonts", { value: { load: async () => [] } });
-  const globals = {
-    window: dom.window, document: dom.window.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement,
-    FormData: dom.window.FormData,
-    Node: dom.window.Node, getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
-    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
-    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
-  };
-  const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
-  Object.assign(globalThis, globals);
-  // Base UI is loaded before JSDOM and otherwise skips mounting the dialog portal.
-  const layoutEffect = spyOn(effects, "useIsoLayoutEffect").mockImplementation(useLayoutEffect);
-  const notifications = spyOn(toast, "add").mockImplementation(() => "toast");
-  const draftKey = crypto.randomUUID();
-  const agent = mockConversations(draftKey);
-  const page = newPage("Page 1");
-  page.layers.push({ ...newText(page, "bubble"), text: "Direction le port !" });
-  const editor = {
-    ready: true, draftKey, selectedEntries: [], selectedEntryIds: new Set(), selectedLayers: [],
-    isPageProtected: () => false,
-    page, comic: { title: "Test", pages: [page] },
-  };
-  const root = createRootRoute();
-  const routeTree = root.addChildren(["/atelier", "/decouvrir"].map((path) => createRoute({
-    path,
-    getParentRoute: () => root,
-  })));
-  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ["/atelier"] }) });
-  const auth = { isAuthenticated: true, isLoading: false, fetchAccessToken: async () => "test" };
-
-  function Sidebar({ conversation }) {
-    const [agent, onMode] = useState(conversation !== undefined);
-    const [open, setOpen] = useState(true);
-    const agentConversations = useAgentConversations({
-      draftKey, ready: true, agent, open, focus: conversation,
-      onOpen: () => {
-        onMode(true);
-        setOpen(true);
-      },
+test("la fin du premier envoi ne rouvre pas le fil si on a changé de conversation", () =>
+  withStudio(async ({ agent, agents, ui, picker, openDraft, send, choose, menu }) => {
+    fireEvent.click(agents());
+    await ui.findByRole("textbox", { name: "Message à l’agent" });
+    await openDraft();
+    const pending = Promise.withResolvers();
+    const save = agent.client.mutation;
+    const mutation = spyOn(agent.client, "mutation").mockImplementationOnce(async (...args) => {
+      await pending.promise;
+      return save(...args);
     });
-    return createElement(StudioSidebar, {
-      editor, agent, onMode, open, agentConversations, onClose: () => setOpen(false),
-    });
-  }
+    try {
+      await send("Le port");
+      await waitFor(() => expect(mutation).toHaveBeenCalledTimes(1));
+      expect(agent.keys()).toHaveLength(1);
+      await choose(/^Conversation 1/);
+      await act(async () => pending.resolve());
+      await waitFor(() => expect(agent.keys()).toHaveLength(2));
+      expect(picker().textContent).toContain("Conversation 1");
+      expect((await menu()).getByRole("button", { name: /^Le port/ }).getAttribute("aria-current")).toBe("false");
+      expect(agent.mutations.filter((name) => name === "agent/studio:selectConversation")).toHaveLength(1);
+    } finally {
+      pending.resolve();
+      mutation.mockRestore();
+    }
+  }));
 
-  function CurrentPage() {
-    const { pathname, search } = useLocation();
-    if (pathname === "/decouvrir") {
-      const link = notificationLink({ kind: "agent", draftKey });
-      return createElement("section", null,
-        createElement("h1", null, "Découvrir"),
-        createElement(Link, link, "Découpage à valider"),
-      );
-    }
-    const conversation = search.conversation === mainConversation ? null : search.conversation;
-    return createElement(Sidebar, { conversation });
-  }
-
-  try {
-    await router.load();
-    const ui = render(createElement(RouterContextProvider, { router },
-      createElement(ConvexProviderWithAuth, { client: agent.client, useAuth: () => auth },
-        createElement(AgentNotifications, null, createElement(CurrentPage)),
-      ),
-    ));
-    const field = () => ui.getByRole("textbox", { name: "Message à l’agent" });
-    const picker = () => ui.getByRole("button", { name: /Changer de conversation/ });
-    const modes = () => within(ui.getByRole("group", { name: "Panneau de droite" }));
-    const agents = () => modes().getByRole("button", { name: /^Agents IA/ });
-    const properties = () => modes().getByRole("button", { name: "Propriétés" });
-    async function menu() {
-      fireEvent.click(picker());
-      return within(await ui.findByRole("dialog", { name: /Conversations récentes/ }));
-    }
-    async function choose(name) {
-      const list = await menu();
-      await act(async () => fireEvent.click(list.getByRole("button", { name })));
-    }
-    async function createConversation() {
-      const count = agent.keys().length;
-      await act(async () => fireEvent.click(ui.getByRole("button", { name: "Nouvelle conversation" })));
-      expect(ui.queryByRole("dialog")).toBeNull();
-      expect(agent.keys()).toHaveLength(count + 1);
-      expect(picker().textContent).toContain(`Conversation ${count + 1}`);
-      expect(picker().textContent).toMatch(/Tout le projet.*Généraliste/);
-      expect(field().value).toBe("");
-    }
-    function typeMessage(text) {
-      const input = field();
-      fireEvent.focusIn(input);
-      fireEvent.change(input, { target: { value: text } });
-      fireEvent.keyUp(input, { key: "End" });
-    }
-    async function send(text) {
-      typeMessage(text);
-      expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(false);
-      await act(async () => fireEvent.keyDown(field(), { key: "Enter" }));
-    }
-    async function reopen() {
-      await act(async () => router.navigate({ to: "/decouvrir" }));
-      await act(async () => router.navigate({ to: "/atelier" }));
-      fireEvent.click(ui.getByRole("button", { name: "Agents IA" }));
-      return within(await ui.findByRole("article", { name: "Réponse de l’agent" }));
-    }
-
+test("l’atelier garde les conversations actives et signale les réponses reçues hors du fil", () =>
+  withStudio(async ({ agent, agents, properties, ui, field, picker, menu, choose, openDraft, typeMessage, send, reopen,
+    page, notifications, router, draftKey }) => {
     expect(properties().getAttribute("aria-pressed")).toBe("true");
     expect(agents().getAttribute("aria-pressed")).toBe("false");
     fireEvent.keyDown(properties(), { key: "ArrowRight" });
@@ -297,10 +122,24 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(ui.queryByRole("button", { name: "Envoyer" })).toBeNull();
     expect(ui.getByRole("button", { name: "Arrêter après cet appel" }).disabled).toBe(false);
 
-    await createConversation();
+    await openDraft();
+    expect(picker().textContent).toContain("Généraliste");
+    expect(field().value).toBe("");
+    typeMessage("Écrire le dialogue");
+    await openDraft();
+    expect(field().value).toBe("Écrire le dialogue");
+    expect(agent.keys()).toHaveLength(1);
+    const history = await menu();
+    expect(history.getByText("Conversations récentes · 1")).toBeTruthy();
+    expect(history.queryByText("Nouvelle conversation")).toBeNull();
+    await act(async () => fireEvent.click(history.getByRole("button", { name: /^Préparer le décor/ })));
+    expect(field().value).toBe("Brouillon du décor");
+    await openDraft();
+    expect(field().value).toBe("Écrire le dialogue");
     expect(quickToggle().getAttribute("aria-checked")).toBe("true");
-    await send("Écrire le dialogue");
+    await act(async () => fireEvent.keyDown(field(), { key: "Enter" }));
     await waitFor(() => expect(agent.memories[1]).toMatchObject([{ pageId: page.id, excerpt: "Direction le port !" }]));
+    expect(agent.keys()).toHaveLength(2);
     expect(picker().textContent).toMatch(/Écrire le dialogue.*Tout le projet.*Généraliste/);
     expect(within(ui.getByRole("article", { name: "Votre message" })).getByText("Écrire le dialogue")).toBeTruthy();
 
@@ -434,10 +273,15 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(picker().textContent).toContain("La jetée");
     expect((await reopen()).getByText("Le décor est prêt.")).toBeTruthy();
     expect(picker().textContent).toContain("La jetée");
-    await createConversation();
+    await openDraft();
+    expect(field().value).toBe("");
+    const beforeRoleChange = agent.mutations.length;
     fireEvent.click(ui.getByRole("button", { name: "Rôle de l’agent · Généraliste" }));
     const writer = await ui.findByRole("menuitemradio", { name: /Scénariste/ });
     await act(async () => fireEvent.click(writer));
+    expect(picker().textContent).toContain("Scénariste");
+    expect(agent.mutations).toHaveLength(beforeRoleChange);
+    expect(agent.keys()).toHaveLength(2);
     await send("Fiche d’Iris");
     await waitFor(() => expect(agent.memories).toHaveLength(5));
     act(() => agent.finish(agent.keys()[2], "Iris est un hologramme bleu."));
@@ -488,15 +332,4 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(restored.getByText("Fiche d’Iris")).toBeTruthy();
     fireEvent.keyDown(ui.getByRole("dialog", { name: /Conversations récentes/ }), { key: "ArrowDown" });
     expect(document.activeElement).toBe(restored.getByRole("button", { name: /^Fiche d’Iris/ }));
-  } finally {
-    await act(async () => cleanup());
-    layoutEffect.mockRestore();
-    notifications.mockRestore();
-    dom.window.close();
-    Object.assign(globalThis, previous);
-    for (const [key, value] of Object.entries(previousEnv)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  }
-});
+  }));

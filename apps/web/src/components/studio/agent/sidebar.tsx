@@ -26,7 +26,7 @@ export function StudioSidebar({
   const ids = useStudioIds();
   const [started, setStarted] = useState(agent);
   if (agent && !started) setStarted(true);
-  const { conversations, selected, select, activity, visible } = agentConversations;
+  const { conversations, selected, select, draftId, start, activity, visible } = agentConversations;
 
   return (
     <aside
@@ -53,6 +53,8 @@ export function StudioSidebar({
               conversations={conversations}
               selected={selected}
               select={select}
+              draftId={draftId}
+              start={start}
             />
           </Suspense>
         </div>

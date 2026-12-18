@@ -1,8 +1,10 @@
 import { ConvexError } from "convex/values";
 import { api } from "../_generated/api";
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
+import { checkModelSelection } from "../billing/quota";
 import { requireComicUser } from "../comics/shared";
+import { optionsSchema } from "../../agent/models";
 import { initialOptions } from "./credentials";
 
 export const isUuid = (value: string) => /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
@@ -57,11 +59,18 @@ export async function annotatedTurn(ctx: QueryCtx, scope: ConversationScope, id:
     (turn.status === "applied" || (turn.status === "dismissed" && turn.outputs.length > 0))
   ) return turn;
 }
-export async function threadFor(ctx: MutationCtx, scope: ConversationScope) {
+export async function threadFor(ctx: MutationCtx, scope: ConversationScope, initialSettings?: Doc<"agentThreads">["settings"]) {
   const thread = await findThread(ctx, scope);
-  if (thread) return thread;
-  if (scope.conversationKey !== undefined) throw new ConvexError("Conversation introuvable.");
-  const id = await ctx.db.insert("agentThreads", { ...scope, settings: await initialOptions(ctx, scope.ownerId) });
+  if (thread) {
+    if (initialSettings) throw new ConvexError("Cette conversation existe déjà.");
+    return thread;
+  }
+  if (initialSettings && (!scope.conversationKey || !isUuid(scope.conversationKey))) throw new ConvexError("Conversation invalide.");
+  if (!initialSettings && scope.conversationKey !== undefined) throw new ConvexError("Conversation introuvable.");
+  const defaults = await initialOptions(ctx, scope.ownerId);
+  const settings = initialSettings ? optionsSchema.parse({ role: "general", ...initialSettings }) : defaults;
+  if (initialSettings) await checkModelSelection(ctx, scope.ownerId, defaults, settings);
+  const id = await ctx.db.insert("agentThreads", { ...scope, settings, pageId: initialSettings ? null : undefined });
   return (await ctx.db.get(id))!;
 }
 export async function owned(ctx: MutationCtx, scope: Scope, id: Id<"agentFiles"> | Id<"agentCards">) {
