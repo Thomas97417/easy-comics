@@ -16,9 +16,11 @@ export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "cont
   if (finishReason === "content_filter") throw new ProviderError("Réponse bloquée par le fournisseur.");
   if (finishReason !== "stop") throw new ProviderError("Réponse incomplète. Réduisez le nombre de cases.");
   try {
-    // A tool-enabled model may wrap its entire answer in a Markdown code fence.
-    const fenced = /^\s*```(?:json)?\s*\n([\s\S]*?)\n```\s*$/i.exec(content);
-    return JSON.parse(fenced?.[1] ?? content);
+    // Allow a short introductory line, never extract one candidate from several
+    // objects or repair a truncated answer. The full plan still needs validation.
+    const answer = content.trim().replace(/^[^{}\[\]`\r\n]{1,240}:\s*\n(?=\s*(?:\{|```))/u, "").trim();
+    const fenced = /^```(?:json)?\s*\n([\s\S]*?)\n```$/i.exec(answer);
+    return JSON.parse(fenced?.[1] ?? answer);
   } catch {
     throw new ProviderError("Réponse JSON illisible ou incomplète. Réessayez la demande.");
   }

@@ -11,6 +11,7 @@ export const toolInstructions = `Consulte les outils seulement si nécessaire. R
 Les outils lisent l'instantané ou simulent des changements sans effet réel. Corrige les problèmes signalés et renvoie le plan final complet.
 Les calques hors sélection sont résumés. Consulte inspectPage ou inspectLayer pour compléter leurs propriétés et repérer le cadre et les calques superposés.
 getStudioPresets fournit les modèles et les valeurs de l'éditeur (category shapes, cuts, effects ou sounds). Vérifie les plans complexes avec proposeChanges avant de les proposer.
+Après proposeChanges tu dois encore rendre le plan complet. Dans la réponse finale, écris directement l'objet JSON avec message et commands. N'ajoute ni introduction ni conclusion. Place tout commentaire dans message. commands est un tableau JSON, jamais une chaîne de caractères. Utilise des guillemets français « » dans les dialogues cités.
 inspectPage permet aussi de relire les extraits des pages antérieures.`;
 
 export const instructions = `Tu es l'assistant de création BD de Trame. Réponds en français dans message et propose les commandes dans commands.

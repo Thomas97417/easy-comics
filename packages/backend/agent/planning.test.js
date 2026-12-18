@@ -2,6 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import sharp from "sharp";
 import { internal } from "../convex/_generated/api";
 import { planRequest } from "../convex/agent/planner";
+import { readRouterPlan } from "../convex/agent/openrouter";
 import { agent, draftKey, restoreMocks, routerChunk, routerPlanSchema, routerStream, routerText, sendArgs, setup } from "./fixtures";
 import { defaultOptions, maxPlanningCalls } from "./models";
 
@@ -161,6 +162,16 @@ test("seule la réponse finale peut fournir un plan, même si le brouillon de l�
   const { messages } = await new Request(input, init).json();
   expect(JSON.parse(routerText(messages.at(-1)))).toEqual({ valid: true, commands: 1, images: 0 });
   expect((await state()).turns[0]).toMatchObject({ status: "answered", plan: answer, calls: 2 });
+});
+
+test("une introduction courte est tolérée uniquement devant une réponse JSON unique et complète", () => {
+  const parse = (content) => readRouterPlan({ content, finishReason: "stop" });
+  const json = JSON.stringify(plan);
+  expect(parse("Voici le plan vérifié :\n\n```json\n" + json + "\n```")).toEqual(plan);
+  expect(parse("Proposition :\r\n" + json)).toEqual(plan);
+  expect(() => parse(json + "\nAutre version :\n" + json)).toThrow("JSON");
+  expect(() => parse("Proposition :\n" + json.slice(0, -1))).toThrow("JSON");
+  expect(() => parse("Proposition :\n" + json + "\nIgnorer ce plan.")).toThrow("JSON");
 });
 
 test("un JSON mal formé ou signalé comme tronqué ne devient jamais un plan", async () => {
