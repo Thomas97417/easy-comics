@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useConvexAuth, useQuery } from "convex/react";
-import { BookOpen, ChevronDown, ChevronRight, Keyboard, LibraryBig, Pencil, Send, Smartphone } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, Keyboard, LibraryBig, Pencil, History, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -15,10 +15,11 @@ import { StudioChapterMenu } from "./studio-chapter-menu";
 type Props = {
   editor: ComicEditor;
   projectId?: string;
+  onHistory: () => void;
   openDialog: (dialog: StudioDialog) => void;
 };
 
-export function StudioProjectMenu({ editor, projectId, openDialog }: Props) {
+export function StudioProjectMenu({ editor, projectId, openDialog, onHistory }: Props) {
   const { isAuthenticated } = useConvexAuth();
   const project = useQuery(api.comicProjects.getMine, isAuthenticated && projectId ? { projectId } : "skip");
   const seriesId = project?.seriesId ?? project?.targetSeries ?? editor.comic.targetSeries;
@@ -64,8 +65,8 @@ export function StudioProjectMenu({ editor, projectId, openDialog }: Props) {
               <LibraryBig /> Mes créations
             </DropdownMenuItem>
             {projectId && (
-              <DropdownMenuItem render={<Link to="/mes-creations" search={{ publier: projectId }} />}>
-                <Send /> Voir les options de publication
+              <DropdownMenuItem onClick={onHistory}>
+                <History /> Historique des versions
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />

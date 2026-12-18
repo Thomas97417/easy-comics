@@ -43,7 +43,7 @@ export function ProjectList({ counts }: { counts?: Record<ProjectVisibility, num
   const { isAuthenticated } = useConvexAuth();
   const [format, setFormat] = useState<FormatFilter>();
   const [visibility, setVisibility] = useState<ProjectVisibility>("all");
-  const [layout, setLayout] = useState<CollectionLayout>("grid");
+  const [layout, setLayout] = useState<CollectionLayout>("list");
   const { results, status, loadMore } = useRouteList(
     projects, !isAuthenticated ? "skip" : { ...formatArgs(format), ...(visibility !== "all" && { visibility }) },
   );

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, mock, spyOn } from "bun:test";
 import * as effects from "@base-ui/utils/useIsoLayoutEffect";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react/pure";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConvexProviderWithAuth } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
@@ -56,7 +57,7 @@ export function delayedPage() {
   };
 }
 
-function mockClient(project, { series, chapters = [], drafts = [], queries = {} }) {
+function mockClient(project, { mutation, series, chapters = [], drafts = [], queries = {} }) {
   const projects = { page: chapters.length ? [...chapters, ...drafts] : [project], isDone: true, continueCursor: "" };
   const seriesList = { page: series ? [series] : [], isDone: true, continueCursor: "" };
   const draftList = {
@@ -75,6 +76,10 @@ function mockClient(project, { series, chapters = [], drafts = [], queries = {} 
   return {
     setAuth: (_, ready) => ready(!!project),
     clearAuth: () => {},
+    mutation,
+    async query(reference, args) {
+      return this.watchQuery(reference, args).localQueryResult();
+    },
     watchQuery: (reference, args) => queries[queryKey(reference, args)] ?? ({
       onUpdate: () => () => {},
       localQueryResult() {
@@ -147,7 +152,7 @@ export async function mount(project, url = "/atelier", expected = "L’orage", c
   const auth = { isAuthenticated: !!project, isLoading: false, fetchAccessToken: async () => "test" };
   const Atelier = () => createElement(ProjectTabs, { search: route.useSearch(), ownerId: project?.ownerId });
   const ui = render(createElement(StrictMode, null, createElement(RouterContextProvider, { router },
-    createElement(ConvexProviderWithAuth, { client: mockClient(project, collection), useAuth: () => auth }, createElement(Atelier)),
+    createElement(ConvexProviderWithAuth, { client: mockClient(project, collection), useAuth: () => auth }, createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Atelier))),
   )));
   const button = (name) => ui.getByRole("button", { name });
   const selected = (name) => ui.findByRole("tab", { name, selected: true });

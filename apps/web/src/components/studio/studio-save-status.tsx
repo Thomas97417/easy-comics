@@ -16,7 +16,7 @@ const statuses = {
   },
   cloud: {
     Icon: CircleCheck,
-    label: "Enregistré dans Mes créations",
+    label: "Brouillon synchronisé",
     detail: "Enregistré dans Mes créations",
     className: "text-[#338469] dark:text-emerald-400",
   },
@@ -71,7 +71,7 @@ export function StudioSaveStatus({ status }: { status: SaveStatus }) {
       {visible && (
         <>
           <visible.Icon aria-hidden="true" className={`size-3.5 ${visible.className}`} />
-          <span className="sr-only md:not-sr-only max-[1152px]:group-has-data-series/studio-header:sr-only">{visible.label}</span>
+          <span className="sr-only min-[1250px]:not-sr-only">{visible.label}</span>
         </>
       )}
     </span>

@@ -9,15 +9,16 @@ import { requireComicUser } from "./comics/shared";
 export const deliver = internalMutation({
   args: {
     publicationId: v.id("publications"),
+    updatedAt: v.optional(v.number()),
     source: v.union(v.literal("creator"), v.literal("series")),
     cursor: v.union(v.string(), v.null()),
   },
-  handler: async (ctx, { publicationId, source, cursor }): Promise<void> => {
+  handler: async (ctx, { publicationId, source, cursor, updatedAt }): Promise<void> => {
     const publication = await ctx.db.get(publicationId);
     if (!publication || publication.isPrivate) return;
     const creator = await ctx.db.get(publication.creatorId);
     if (!creator) return;
-    const publishedAt = publication._creationTime;
+    const publishedAt = updatedAt ?? publication._creationTime;
     const options = { cursor, numItems: 64 };
     const seriesId = publication.seriesId;
     const batch = source === "creator"
@@ -37,12 +38,16 @@ export const deliver = internalMutation({
         .withIndex("by_recipient_and_publication", (q) => q.eq("recipientId", userId).eq("publicationId", publicationId))
         .unique();
       if (!existing) {
-        await ctx.db.insert("comicNotifications", { recipientId: userId, publicationId, publishedAt, read: false });
+        await ctx.db.insert("comicNotifications", {
+          recipientId: userId, publicationId, publishedAt, read: false, ...(updatedAt && { updated: true as const }),
+        });
+      } else if (updatedAt && existing.publishedAt < updatedAt) {
+        await ctx.db.patch(existing._id, { publishedAt, read: false, updated: true });
       }
     }));
     if (!batch.isDone) {
       await ctx.scheduler.runAfter(0, internal.comicNotifications.deliver, {
-        publicationId, source, cursor: batch.continueCursor,
+        publicationId, source, updatedAt, cursor: batch.continueCursor,
       });
     }
   },
@@ -89,6 +94,7 @@ export const listMine = query({
         _id,
         publicationId: publication._id,
         title: publication.title,
+        updated: notification.updated,
         creatorName: creator?.name ?? "Membre Trame",
         seriesTitle: series?.title,
         chapter: publication.chapter,

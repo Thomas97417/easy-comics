@@ -12,13 +12,15 @@ test("Mes projets joint les statistiques du chapitre et conserve les brouillons 
   try {
     const ownerId = "alice";
     const original = await t.run((ctx) => ctx.storage.store(new Blob(["planche"])));
+    const render = await t.run(ctx => ctx.storage.store(new Blob(["rendu public"])));
+    const cover = await t.run(ctx => ctx.storage.getUrl(render));
     await t.run(async (ctx) => {
       const creatorId = await ctx.db.insert("creators", { userId: ownerId, name: "Alice" });
       const seriesId = await ctx.db.insert("series", {
         ownerId, creatorId, title: "L'orbite", genre: "Science-fiction", description: "", chapterCount: 2, likeCount: 10,
       });
       const publicationId = await ctx.db.insert("publications", {
-        creatorId, seriesId, chapter: 2, title: "Mars", description: "Le voyage", pages: [original], likeCount: 4, commentCount: 1,
+        creatorId, seriesId, chapter: 2, title: "Mars", description: "Le voyage", pages: [render], likeCount: 4, commentCount: 1,
       });
       await ctx.db.insert("comicViewCounts", { targetId: publicationId, count: 15 });
       const base = { ownerId, original, pageCount: 1, revision: 1 };
@@ -34,7 +36,7 @@ test("Mes projets joint les statistiques du chapitre et conserve les brouillons 
     expect(draft.createdAt).toBeGreaterThan(0);
     expect(draft.publication).toBeNull();
     expect(project.publication).toEqual({
-      seriesTitle: "L'orbite", chapter: 2, description: "Le voyage", genre: "Science-fiction",
+      title: "Mars", pageCount: 1, cover, seriesTitle: "L'orbite", chapter: 2, description: "Le voyage", genre: "Science-fiction",
       viewCount: 15, likeCount: 4, commentCount: 1,
     });
     expect(project).not.toHaveProperty("original");

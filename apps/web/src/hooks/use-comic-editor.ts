@@ -29,8 +29,8 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
   const targets = protection.get(page.id);
   const protectedLayerIds = useMemo(() => protectedLayers(page, targets), [page, targets]);
   const layers = useComicLayers(page, changePage, protectedLayerIds);
-  const latest = useRef({ draftKey, protection });
-  useLayoutEffect(() => { latest.current = { draftKey, protection }; }, [draftKey, protection]);
+  const latest = useRef({ draftKey, protection, comic });
+  useLayoutEffect(() => { latest.current = { draftKey, protection, comic }; }, [draftKey, protection, comic]);
 
   function edit(update: (comic: Comic) => Comic) {
     const currentProtection = latest.current;
@@ -151,20 +151,21 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     }
   }
 
+  const [incoming, setIncoming] = useState<ComicPage[]>();
   async function importEpisode(files: File[]) {
     if (!files.length || !comic.webtoon) return;
     try {
       const added = await importSequences(files);
       if (latest.current.draftKey !== draftKey) return;
-      const empty = comic.pages.length === 1 && !page.layers.length && !protection.has(page.id);
-      if (added.length + (empty ? 0 : comic.pages.length) > maxComicPages) {
-        toast.error("L’import dépasserait les 100 séquences autorisées.");
+      if (latest.current.comic !== comic) {
+        toast.warning("Le brouillon a changé pendant l’import. Réessayez.");
         return;
       }
-      changePageOrder((pages) => {
-        if (empty && pages.length === 1 && pages[0] === page) return added;
-        return pages.length + added.length > maxComicPages ? pages : [...pages, ...added];
-      });
+      if (comic.pages.length !== 1 || page.layers.length || protection.has(page.id)) {
+        setIncoming(added);
+        return;
+      }
+      changePageOrder(() => added);
       selectPage(added[0].id);
     } catch (error) {
       toast.error(error instanceof Error && error.message.includes("100 séquences") ? error.message : "Impossible de lire les images du chapitre.");
@@ -191,6 +192,19 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     addSequence: (template: SequenceTemplate) => appendPage(newSequence(comic.pages.length, template)),
     addSequenceLayout: (template: SequenceTemplate) => layers.appendLayers(sequencePanels(page, template)),
     importEpisode,
+    incoming,
+    dismissImport: () => setIncoming(undefined),
+    appendImport: () => {
+      if (!incoming || comic.pages.length + incoming.length > maxComicPages) return;
+      changePageOrder(pages => [...pages, ...incoming]);
+      selectPage(incoming[0].id);
+      setIncoming(undefined);
+    },
+    canReplace: !protection.size,
+    replaceDraft: (replacement: Comic) => {
+      edit(() => replacement);
+      selectPage(replacement.pages[0].id);
+    },
     insertSpace: (distance: number) => {
       if (layers.layer) changePage((current) => spaceBefore(current, layers.layer!.y, distance));
     },

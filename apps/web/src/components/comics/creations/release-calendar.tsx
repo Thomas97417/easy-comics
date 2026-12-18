@@ -51,11 +51,11 @@ export function ReleaseCalendar() {
     <section className="space-y-3" aria-labelledby="release-calendar">
       <SectionHeading id="release-calendar" title="Sorties prévues" />
       <ul className="divide-y rounded-lg border bg-card">
-        {releases.map(({ projectId, title, revision, at }) => (
+        {releases.map(({ projectId, title, at }) => (
           <li key={projectId}>
             <Link to="/mes-creations" search={{ publier: projectId }} className="block p-3 text-sm hover:bg-accent">
               <strong className="block truncate">{title}</strong>
-              <span className="text-xs text-muted-foreground">{localTime(at)} · Version {revision}</span>
+              <span className="text-xs text-muted-foreground">{localTime(at)} · Programmé</span>
             </Link>
           </li>
         ))}
@@ -83,7 +83,11 @@ export function ScheduledRelease({ project, at, onClose }: { project: SavedProje
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
       <ComicDialogContent title="Chapitre programmé" busy={busy}>
         <div className="space-y-5 p-6">
-          <DialogDescription>Sortie prévue le {localTime(at)}. Pour modifier la version à publier ou la date, annulez cette programmation puis programmez à nouveau le chapitre.</DialogDescription>
+          <DialogDescription className="text-sm wrap-anywhere">
+            « {project.scheduledTitle} » sortira le {localTime(at)}.
+            {project.scheduledRevision !== project.revision && " Vos dernières modifications resteront privées."}
+            {" "}Pour modifier la version à publier ou la date, annulez cette programmation puis programmez à nouveau le chapitre.
+          </DialogDescription>
           <Button variant="outline" disabled={busy} onClick={() => void stop()}>Annuler la programmation</Button>
         </div>
       </ComicDialogContent>
