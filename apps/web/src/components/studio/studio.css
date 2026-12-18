@@ -123,6 +123,11 @@
   scrollbar-width: none;
 }
 
+.studio-toolbar button[aria-pressed="true"] {
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
 .studio-scroll-area {
   scrollbar-gutter: stable;
   scrollbar-width: thin;
