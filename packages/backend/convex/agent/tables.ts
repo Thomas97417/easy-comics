@@ -16,6 +16,7 @@ export const directKeyPreview = v.union(
 );
 export const settings = v.object({
   direct: v.boolean(),
+  director: v.optional(v.boolean()),
   includeMemory: v.optional(v.boolean()),
   role: v.optional(v.union(v.literal("general"), v.literal("writer"), v.literal("illustrator"), v.literal("lettering"))),
   chatModel: v.string(),
@@ -103,6 +104,18 @@ export const agentTables = {
     text: v.string(),
     annotations: v.optional(v.array(annotation)),
     revisionOf: v.optional(v.id("agentTurns")),
+    replayedFrom: v.optional(v.id("agentTurns")),
+    direction: v.optional(v.object({
+      stage: v.union(v.literal("looking"), v.literal("proposed"), v.literal("comparing"),
+        v.literal("complete"), v.literal("failed")),
+      fingerprint: v.string(),
+      plan: v.optional(v.string()),
+      critique: v.optional(v.string()),
+      verdict: v.optional(v.string()),
+      preferAfter: v.optional(v.boolean()),
+      appliedAfter: v.optional(v.boolean()),
+      error: v.optional(v.string()),
+    })),
     context: v.string(),
     cards: v.array(v.object(card)),
     status,

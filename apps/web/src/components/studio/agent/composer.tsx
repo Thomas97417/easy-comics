@@ -35,6 +35,7 @@ type Props = Pick<AgentProps, "editor"> & {
   selectedImageCount: number;
   active?: boolean;
   chatProvider: AgentProvider;
+  director?: boolean;
   role: AgentRole;
   chooseRole: (role: AgentRole) => void;
   needsConnection: boolean;
@@ -60,6 +61,7 @@ export function Composer({
   selectedImageCount,
   active,
   chatProvider,
+  director,
   role,
   chooseRole,
   needsConnection,
@@ -257,6 +259,7 @@ export function Composer({
           </p>
         ) : (
           <ChatCosts
+            director={director}
             provider={chatProvider}
             dictationProvider={dictation.provider}
             includesMemory={!!memory && includeMemory && story.length > 0}

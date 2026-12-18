@@ -36,7 +36,7 @@ export const send = mutation({
     ...conversationArgs,
     requestId: v.string(),
     text: v.string(),
-    expectedModels: v.optional(v.object({ chatModel: v.string(), imageModel: v.string() })),
+    expectedModels: v.optional(v.object({ chatModel: v.string(), imageModel: v.string(), director: v.optional(v.boolean()) })),
     context: v.string(),
     narrative: v.optional(v.array(narrativeInput)),
     revisionOf: v.optional(v.id("agentTurns")),
@@ -100,7 +100,8 @@ export const send = mutation({
       });
       await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
     }
-    if (expectedModels && (thread.settings.chatModel !== expectedModels.chatModel ||
+    if (expectedModels && (!!thread.settings.director !== !!expectedModels.director ||
+        thread.settings.chatModel !== expectedModels.chatModel ||
         thread.settings.imageModel !== expectedModels.imageModel))
       throw new ConvexError("Les modèles de la conversation ont changé. Vérifiez-les avant de renvoyer.");
     await requireProvider(ctx, scope.ownerId, thread.settings.chatModel, "chat");
@@ -225,13 +226,19 @@ export const resume = mutation({
 });
 
 export const finish = mutation({
-  args: { id: v.id("agentTurns"), applied: v.boolean(), excluded: v.optional(v.array(v.string())) },
-  handler: async (ctx, { id, applied, excluded }) => {
+  args: { id: v.id("agentTurns"), applied: v.boolean(), excluded: v.optional(v.array(v.string())), after: v.optional(v.boolean()) },
+  handler: async (ctx, { id, applied, excluded, after }) => {
     const { thread, turn } = await activeFor(ctx, id);
     if (applied && turn.status !== "ready") throw new ConvexError("Résultat indisponible.");
+    if (after && (!turn.direction?.plan || turn.direction.stage !== "complete" || !applied))
+      throw new ConvexError("Comparaison indisponible.");
     const rejected = applied && excluded?.length ? reviewedPlan(turn, excluded).excluded : undefined;
     await ctx.db.patch(id, {
       status: applied ? "applied" : "dismissed", running: false, partial: undefined, excluded: rejected,
+      ...(turn.direction && applied && {
+        plan: after ? turn.direction.plan : turn.plan,
+        direction: { ...turn.direction, appliedAfter: !!after },
+      }),
       operations: closeOperations(turn.operations, "interrupted"),
     });
     await ctx.db.patch(thread._id, { active: undefined, working: false });

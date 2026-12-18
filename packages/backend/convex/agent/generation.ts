@@ -60,7 +60,7 @@ export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
 
 // Strict providers represent absent optional fields by null, including inside command unions.
 // All required fields still pass through the original strict schema and domain checks.
-function omitNullFields(value: unknown): unknown {
+export function omitNullFields(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(omitNullFields);
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(Object.entries(value).flatMap(([key, item]) =>

@@ -7,6 +7,8 @@ import { RouterContextProvider, createMemoryHistory, createRootRoute, createRout
 import { BillingContext } from "@/components/subscription/access";
 import { defaultOptions, defaultOptionsByProvider } from "@my-better-t-app/backend/agent/models";
 import { ModelMenu } from "./model-menu";
+import { ApplicationMode } from "./application-mode";
+import { ChatCosts } from "./composer-actions";
 
 let previous;
 
@@ -60,6 +62,31 @@ async function openMenu(disabled = false, tier) {
   const option = (name) => ui.getByRole("menuitemradio", { name });
   return { section, option, change, openConnections, ui };
 }
+
+test("Directeur se choisit indépendamment de l’application automatique et annonce le budget visuel", async () => {
+  const manual = mock();
+  function Mode() {
+    const [director, setDirector] = useState(false);
+    return createElement("div", {},
+      createElement(ApplicationMode, { director, setDirector, direct: false, onChange: manual }),
+      createElement(ChatCosts, { director, provider: "openrouter" }));
+  }
+  const ui = render(createElement(Mode));
+  expect(ui.getByText(/3 appels max/)).toBeTruthy();
+  fireEvent.mouseDown(ui.getByRole("button", { name: /Mode d’application · Aperçu/ }), { button: 0 });
+  const option = name => ui.getByRole("menuitemradio", { name });
+  await ui.findByRole("menu");
+  expect(option(/^Standard/).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(option(/^Directeur/));
+  expect(ui.getByText(/5 appels max/)).toBeTruthy();
+  expect(manual).not.toHaveBeenCalled();
+  await waitFor(() => expect(ui.queryByRole("menu")).toBeNull());
+  fireEvent.mouseDown(ui.getByRole("button", { name: /Mode d’application · Directeur/ }), { button: 0 });
+  await ui.findByRole("menu");
+  expect(option(/^Aperçu/).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(option(/^Standard/));
+  expect(ui.getByText(/3 appels max/)).toBeTruthy();
+});
 
 test("les choix de dictée, chat et image restent indépendants et modifiables dans le même menu", async () => {
   window.webkitSpeechRecognition = class {};

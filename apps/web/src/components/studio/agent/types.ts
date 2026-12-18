@@ -20,6 +20,8 @@ export type ComposerAttachment = { kind: "image"; file: File } | { kind: "page";
 export type OpenConnections = (provider?: DirectProvider) => void;
 
 export type ProposalReview = {
+  comparing?: boolean;
+  comparison?: { selected: boolean; choose: (after: boolean) => void };
   checks?: ReadonlyMap<string, RenderReview>;
   id: Turn["_id"];
   base: Comic;

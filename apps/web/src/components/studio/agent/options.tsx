@@ -80,7 +80,8 @@ export function Options({
         openConnections={openConnections}
         disabled={disabled}
       />
-      <ApplicationMode direct={settings.direct} disabled={disabled} onChange={(direct) => change({ direct })} />
+      <ApplicationMode direct={settings.direct} disabled={disabled} onChange={(direct) => change({ direct })}
+        director={settings.director} setDirector={(director) => change({ director })} />
     </>
   );
 }

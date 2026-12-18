@@ -11,10 +11,13 @@ import { PlanningActivity } from "./planning-activity";
 import { MessageAnnotations } from "./message-annotations";
 import { draftForTurn, type StoryboardDraft } from "./use-storyboard-draft";
 import { TurnActivity } from "./turn-activity";
+import { DirectorReview } from "./director-review";
+import { canDirect } from "@my-better-t-app/backend/agent/direction";
 import type { Conversation, OpenConnections, Turn } from "./types";
 import type { useProposal } from "./use-proposal";
 
 type Props = {
+  replay?: (source: Turn["_id"]) => void;
   draftKey: string;
   pages: ComicPage[];
   active?: Turn;
@@ -58,6 +61,7 @@ function TurnSummary({ turn }: { turn: Turn }) {
 }
 
 export function Messages({
+  replay,
   draftKey,
   pages,
   active,
@@ -85,7 +89,7 @@ export function Messages({
   useEffect(() => {
     const scroll = viewport.current;
     if (visible && !hidden && scroll && keepLatestInView.current) scroll.scrollTop = scroll.scrollHeight;
-  }, [visible, hidden, latest, active?.status, active?.outputs.length, active?.partial, active?.calls, active?.operations?.length]);
+  }, [visible, hidden, latest, active?.status, active?.direction?.stage, active?.outputs.length, active?.partial, active?.calls, active?.operations?.length]);
 
   return (
     <div
@@ -161,6 +165,15 @@ export function Messages({
                   />
                 )}
                 <TurnSummary turn={turn} />
+                <DirectorReview turn={turn} director={current ? proposal.director : undefined} />
+                {replay && turn.status === "applied" && !turn.excluded?.length && !!turn.outputs.length &&
+                  plan && canDirect(plan) && !plan.commands.some(c => c.tool === "createPage" || c.tool === "editImage") && (
+                  <div className="space-y-1">
+                    <Button type="button" variant="outline" size="sm" className="rounded-md"
+                      disabled={busy} onClick={() => replay(turn._id)}>Recomposer avec Directeur</Button>
+                    <p className="text-[11px] leading-4 text-muted-foreground">Nouvelle page, mêmes illustrations. Jusqu’à 2 appels de chat.</p>
+                  </div>
+                )}
                 {current && (
                   <TurnActivity
                     turn={turn}

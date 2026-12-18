@@ -3,12 +3,7 @@ import { getImagePlacement } from "../../image-placement";
 import { decodedImage } from "../../images";
 import type { FrameLayer } from "../../model";
 
-export function flexibleCut(text: string) {
-  // Don't reinterpret an explicit cut position, angle or a request for equal parts.
-  const prompt = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  if (/\b(egales?|egaux|symetriques?|equal|coin a coin)\b/.test(prompt)) return false;
-  return !/(diagonale|coupe|separ(?:ation|e)|divise|decoup\w*|split|cut)[^.!?\n]{0,80}(\d\s*[%°]|\d\s*[,;:/]\s*\d|milieu|centre)/.test(prompt);
-}
+export { flexibleCut } from "@my-better-t-app/backend/agent/direction";
 
 type Pixels = Pick<ImageData, "data" | "width" | "height">;
 

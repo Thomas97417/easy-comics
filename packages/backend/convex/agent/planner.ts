@@ -58,9 +58,9 @@ export async function planRequest(
     studioTools(context, turn, references, toolSchema));
 }
 
-async function requestModel(
+export async function requestModel(
   key: string, turn: Doc<"agentTurns">, parts: (TextPart | ImagePart)[], systemPrompts: string[],
-  outputSchema: ReturnType<typeof providerSchema>, tracker: ReturnType<typeof trackPlanning>, deadline: number,
+  outputSchema: Record<string, unknown>, tracker: ReturnType<typeof trackPlanning>, deadline: number,
   tools?: ReturnType<typeof studioTools>,
 ) {
   const model = chatModels[turn.settings.chatModel as keyof typeof chatModels];

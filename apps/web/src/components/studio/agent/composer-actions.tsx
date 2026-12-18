@@ -41,7 +41,8 @@ export function SendButton({ stop, busy, disabled }: { stop?: () => void; busy?:
   );
 }
 
-export function ChatCosts({ provider: chatProvider, dictationProvider, includesMemory, selectedImages }: {
+export function ChatCosts({ provider: chatProvider, dictationProvider, includesMemory, selectedImages, director }: {
+  director?: boolean;
   provider: AgentProvider; dictationProvider?: AgentProvider; includesMemory: boolean; selectedImages: number;
 }) {
   return (
@@ -49,11 +50,12 @@ export function ChatCosts({ provider: chatProvider, dictationProvider, includesM
       <summary className="flex cursor-pointer items-center gap-1.5 rounded-sm hover:text-foreground [&::-webkit-details-marker]:hidden">
         <Info aria-hidden="true" className="size-3.5 shrink-0" />
         <span>{chatProvider === "trame" ? "Assistant inclus avec Trame" : "Chat facturé via " + providerNames[chatProvider]}</span>
-        <span className="shrink-0">· {maxPlanningCalls} appels max.</span>
+        <span className="shrink-0">· {maxPlanningCalls + (director ? 2 : 0)} appels max.</span>
         <ChevronDown aria-hidden="true" className="ml-auto size-3.5 shrink-0 group-open:rotate-180" />
       </summary>
       <p className="pt-1.5">
         L’agent peut effectuer jusqu’à {maxPlanningCalls} appels par tentative pour consulter les outils.
+        {director && " Le Directeur peut faire deux appels de plus pour analyser les illustrations et comparer les pages rendues, y compris les calques visibles existants."}
         {chatProvider === "trame" && " Chaque appel utilise la limite de l’assistant."}{" "}
         Le contexte du projet, les fiches et les pièces jointes accompagnent votre message.
         {includesMemory && " La mémoire partage le même appel et peut augmenter le coût en jetons."}

@@ -29,7 +29,7 @@ async function resized(source: Blob | string, maxSide: number, quality: number) 
   });
 }
 
-async function uploadJpeg(draftKey: string, body: Blob): Promise<FileId> {
+export async function uploadJpeg(draftKey: string, body: Blob): Promise<FileId> {
   const response = await request("/comics/agent", { draftKey }, { method: "POST", body });
   return (await response.json()).id;
 }
@@ -52,12 +52,16 @@ export async function uploadRetouches(draftKey: string, pages: ComicPage[], plan
   return sources;
 }
 
-export async function uploadPageReference(draftKey: string, page: ComicPage): Promise<FileId> {
+export async function pageReference(page: ComicPage) {
   const { pageImage } = await import("../export");
   const image = await pageImage(page, "image/jpeg", { maxSide: 1200, quality: 0.87 }).catch((cause) => {
     throw new Error(`Impossible de préparer la page « ${page.name} » comme référence.`, { cause });
   });
-  return uploadJpeg(draftKey, image.size > maxReferenceBytes ? await resized(image, 960, 0.78) : image);
+  return image.size > maxReferenceBytes ? resized(image, 960, 0.78) : image;
+}
+
+export async function uploadPageReference(draftKey: string, page: ComicPage): Promise<FileId> {
+  return uploadJpeg(draftKey, await pageReference(page));
 }
 
 export async function fetchImage(draftKey: string, fileId: FileId, signal?: AbortSignal) {

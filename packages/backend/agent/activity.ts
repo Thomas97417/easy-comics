@@ -1,6 +1,8 @@
 import { v, type Infer } from "convex/values";
 
 export const planningLabels = {
+  directComposition: "Analyse des illustrations et de la composition",
+  compareComposition: "Comparaison avant et après",
   planArtwork: "Découpage et illustrations",
   planLettering: "Effets et lettrage",
   repairPlan: "Correction de la proposition",

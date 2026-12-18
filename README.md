@@ -154,6 +154,16 @@ Le serveur chiffre les clés avec AES-256-GCM et une clé dérivée par compte e
 
 Le contrôle du rendu s’effectue dans l’atelier avant application, sans appel de modèle supplémentaire. Il compare le lettrage ajouté avec les masques de cases, les autres textes et les points d’impact. Sur un nouveau panorama, une diagonale libre peut aussi se décaler pour éviter une zone très contrastée. Survoler **Rendu vérifié** pour voir les ajustements. Si un problème persiste, **Rendu à vérifier** invite à examiner la planche, y compris en mode automatique. Ce contrôle par échantillonnage ne reconnaît ni les visages ni le sens de la scène.
 
+### Mode Directeur
+
+Dans **Agents IA**, ouvrir **Aperçu** ou **Auto** sous le message, puis choisir **Directeur** dans **Composition**. **Standard** reste le choix par défaut. Le réglage est mémorisé par conversation, indépendamment de l’application automatique.
+
+Sur une proposition comportant des éléments à composer, le modèle de conversation reçoit les illustrations de la demande, le rendu des pages concernées avec leurs calques visibles et les positions des éléments. Il peut ajuster les effets, les sons, le lettrage et le cadrage des nouveaux éléments. L’atelier conserve les textes, les fichiers d’image et les calques existants. Une seconde lecture compare les deux rendus si le modèle propose des modifications valides. Prévoir un modèle capable de lire des images et jusqu’à deux appels de conversation supplémentaires. Les aperçus temporaires expirent au bout d’une heure.
+
+En mode **Aperçu**, utiliser **Comparer avant / après** pour consulter les observations, télécharger chaque PNG et choisir une version. **Appliquer** valide la version sélectionnée. En mode **Automatique**, l’atelier peut appliquer la version recommandée si le projet est inchangé et sans alerte. En cas d’échec de l’analyse, la proposition initiale reste accessible. La préparation des rendus reprend à la réouverture de la conversation si l’atelier était fermé.
+
+Pour une création autonome déjà appliquée sur une seule page, **Recomposer avec Directeur** reprend la demande, le plan initial et les mêmes fichiers sur une nouvelle page. Cette reprise fonctionne sans générer d’image et présente toujours un aperçu.
+
 ### Dictée vocale
 
 Dans **Atelier → Agents IA**, cliquer sur le micro à côté de la flèche d’envoi et autoriser l’accès au microphone. Le bouton ✓ termine la dictée. Le texte s’ajoute au brouillon et reste modifiable avant l’envoi. Le bouton × ou la touche Échap annule la dictée. Le micro nécessite HTTPS ou localhost.

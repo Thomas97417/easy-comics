@@ -209,6 +209,8 @@ export const messages = query({
           error,
           spent,
           costs: turn.costs,
+          direction: turn.direction,
+          replayedFrom: turn.replayedFrom,
           costKnown,
           imagePrice: providerForModel(settings.imageModel) === "trame" ? undefined : imagePrice,
           imageQuota: (status === "approval" || (status === "failed" && !!plan)) &&
