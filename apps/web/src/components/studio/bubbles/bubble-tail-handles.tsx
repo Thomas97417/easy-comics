@@ -1,6 +1,6 @@
 import { GripHorizontal } from "lucide-react";
 import type { PointerEvent } from "react";
-import { bubbleLayout } from "@/lib/comic/bubbles/layout";
+import type { BubbleLayout } from "@/lib/comic/bubbles/layout";
 import { bubbleTailBase, tailCoordinates, tailPoint } from "@/lib/comic/bubbles/tail-base";
 import type { BubbleTailControl } from "@/lib/comic/bubbles/tail-edit";
 import { traceTailEdges } from "@/lib/comic/bubbles/tail-outline";
@@ -18,22 +18,15 @@ const labels = {
 type Props = {
   layer: BubbleLayer;
   scale: number;
+  tail: NonNullable<ReturnType<typeof bubbleTailControls>>;
   onPointerDown: (event: PointerEvent, control: BubbleTailControl) => void;
 };
 
-export function BubbleTailHandles({ layer, scale, onPointerDown }: Props) {
-  const layout = bubbleLayout(layer);
+export function bubbleTailControls(layout: BubbleLayout, scale: number) {
   const { style, tipOnLayer: tip } = layout;
   if (style.tailShape === "none") return null;
 
   const base = bubbleTailBase(layout);
-  function display({ x, y }: Point) {
-    return {
-      x: (layer.flipX ? layer.width - x : x) * scale,
-      y: (layer.flipY ? layer.height - y : y) * scale,
-    };
-  }
-
   // Spread the controls in screen pixels at small zoom levels. Guide lines
   // connect each displaced handle to its actual point on the artwork.
   function endpoint(point: Point, sign: number) {
@@ -49,6 +42,18 @@ export function BubbleTailHandles({ layer, scale, onPointerDown }: Props) {
     { id: "move", point: base.center, handle: base.center },
     { id: "tip", point: tip, handle: tipHandle },
   ] as const;
+  return { base, controls, outward, style, tip };
+}
+
+export function BubbleTailHandles({ layer, scale, tail, onPointerDown }: Props) {
+  const { base, controls, outward, style, tip } = tail;
+  function display({ x, y }: Point) {
+    return {
+      x: (layer.flipX ? layer.width - x : x) * scale,
+      y: (layer.flipY ? layer.height - y : y) * scale,
+    };
+  }
+
   const angle = Math.atan2(
     base.tangent.y * (layer.flipY ? -1 : 1), base.tangent.x * (layer.flipX ? -1 : 1),
   );

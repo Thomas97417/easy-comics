@@ -1,6 +1,8 @@
-import { imageSelectionBounds } from "@/lib/comic/image-placement";
+import { bubbleLayout } from "@/lib/comic/bubbles/layout";
+import { selectionBounds } from "@/lib/comic/geometry";
 import type { Layer } from "@/lib/comic/model";
-import { BubbleTailHandles } from "../bubbles/bubble-tail-handles";
+import { BubbleTailHandles, bubbleTailControls } from "../bubbles/bubble-tail-handles";
+import { DoubleBubbleHandles } from "../bubbles/double-bubble-handles";
 import { Selection } from "../selection";
 import type { useCanvasGesture } from "../use-canvas-gesture";
 import type { ImageAdjustment } from "../use-image-placement";
@@ -8,11 +10,12 @@ import type { ImageAdjustment } from "../use-image-placement";
 type SelectionProps = {
   layer: Layer;
   scale: number;
+  single: boolean;
   startGesture: ReturnType<typeof useCanvasGesture>["start"];
   imageAdjustment?: ImageAdjustment;
 };
 
-export function CanvasSelection({ layer, scale, imageAdjustment, startGesture }: SelectionProps) {
+export function CanvasSelection({ layer, scale, single, imageAdjustment, startGesture }: SelectionProps) {
   if (layer.locked) return <Selection layer={layer} scale={scale} />;
 
   if (layer.kind === "image" && imageAdjustment?.layer.id === layer.id) {
@@ -23,7 +26,7 @@ export function CanvasSelection({ layer, scale, imageAdjustment, startGesture }:
         {placement && (
           <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
             <Selection
-              layer={imageSelectionBounds(layer, placement)}
+              layer={selectionBounds(layer, placement)}
               scale={scale}
               resizeLabel="Redimensionner l’image"
               onResize={(event, handle) => startGesture(event, layer, { kind: "resize-image", placement, handle })}
@@ -34,6 +37,8 @@ export function CanvasSelection({ layer, scale, imageAdjustment, startGesture }:
     );
   }
 
+  const layout = layer.kind === "bubble" && bubbleLayout(layer);
+  const tail = layout && bubbleTailControls(layout, scale);
   return (
     <Selection
       layer={layer}
@@ -42,10 +47,20 @@ export function CanvasSelection({ layer, scale, imageAdjustment, startGesture }:
       onResize={(event, handle) => startGesture(event, layer, { kind: "resize", handle })}
       onRotate={(event) => startGesture(event, layer, { kind: "rotate" })}
     >
-      {layer.kind === "bubble" && (
+      {single && layer.kind === "bubble" && layout && layout.style.shape === "double" && (
+        <DoubleBubbleHandles
+          layer={layer}
+          layout={layout}
+          scale={scale}
+          tailHandles={tail ? tail.controls.map(control => control.handle) : []}
+          startGesture={startGesture}
+        />
+      )}
+      {layer.kind === "bubble" && tail && (
         <BubbleTailHandles
           layer={layer}
           scale={scale}
+          tail={tail}
           onPointerDown={(event, control) => startGesture(event, layer, { kind: "bubble-tail", control })}
         />
       )}

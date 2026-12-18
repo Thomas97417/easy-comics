@@ -45,7 +45,7 @@ export function bubbleLayout(layer: Pick<BubbleLayer, "width" | "height" | "bord
   };
   const radius = Math.min(style.cornerRadius, box.width / 2, box.height / 2);
   const tipOnLayer = bubblePointOnLayer(tip, transform);
-  return { style, span, baseSpan, depth, bottom, reach, border, box, body, radius, tip, tipOnLayer, transform };
+  return { width, height, style, span, baseSpan, depth, bottom, reach, border, box, body, radius, tip, tipOnLayer, transform };
 }
 
 export type BubbleLayout = ReturnType<typeof bubbleLayout>;

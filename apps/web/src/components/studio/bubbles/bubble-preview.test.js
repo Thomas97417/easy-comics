@@ -96,6 +96,42 @@ test("le menu d’ajout montre la future bulle sans créer de calque avant valid
   expect(painted()).toEqual([]);
 });
 
+test("redimensionner une réplique donne un aperçu, peut être annulé et conserve le sens de lecture", async () => {
+  const { button, canvas, painted, ui } = await studio();
+  fireEvent.mouseDown(button(/^Zoom à/), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: "100 %" }));
+  await waitFor(() => expect(ui.queryByRole("menu")).toBeNull());
+  fireEvent.click(button("Ajouter une bulle"));
+  fireEvent.click(button("Double"));
+  const [original] = painted();
+  const grip = canvas.parentElement.querySelector('[data-lobe-handle="1"]:not(.invisible)');
+  grip.setPointerCapture = () => {};
+  function pointer(type, clientX) {
+    const event = new window.MouseEvent(type, { bubbles: true, clientX, clientY: 100 });
+    fireEvent(grip, Object.assign(event, { pointerId: 1, isPrimary: true }));
+  }
+  pointer("pointerdown", 100);
+  pointer("pointermove", 84);
+  expect(painted()[0].bubbleStyle.lobes).toHaveLength(2);
+  pointer("pointercancel", 84);
+  expect(painted()).toEqual([original]);
+  pointer("pointerdown", 100);
+  pointer("pointermove", 94);
+  pointer("pointermove", 82);
+  pointer("pointerup", 82);
+  const [resized] = painted();
+  const [first, second] = resized.bubbleStyle.lobes;
+  expect(first.width).not.toBeCloseTo(second.width);
+  fireEvent.mouseDown(button("Sens de lecture"), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: "Gauche puis droite" }));
+  await waitFor(() => expect(ui.queryByRole("menu")).toBeNull());
+  expect(painted()[0].bubbleStyle.lobes).toEqual([second, first]);
+  fireEvent.click(button("Annuler"));
+  expect(painted()).toEqual([resized]);
+  fireEvent.click(button("Annuler"));
+  expect(painted()).toEqual([original]);
+});
+
 test("une double bulle garde ses deux répliques pendant la saisie et les changements de modèle", async () => {
   const { button, painted, ui } = await studio();
   fireEvent.click(button("Ajouter une bulle"));

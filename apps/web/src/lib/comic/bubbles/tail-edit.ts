@@ -1,4 +1,4 @@
-import { clamp, rotate, type Point } from "../geometry";
+import { clamp, localOffset, pointInLayer, type Point } from "../geometry";
 import type { BubbleLayer } from "../model";
 import { hasSquareCorners } from "./body-outline";
 import { contourPosition } from "./contour";
@@ -9,12 +9,7 @@ import { bubbleTailBase, tailCoordinates, tailPoint } from "./tail-base";
 export type BubbleTailControl = "base-start" | "base-end" | "tip" | "move";
 type Attachment = Pick<BubbleStyle, "tailSide" | "tailPosition">;
 
-function localOffset(layer: BubbleLayer, offset: Point): Point {
-  const { x, y } = rotate(offset, -layer.rotation);
-  return { x: layer.flipX ? -x : x, y: layer.flipY ? -y : y };
-}
-
-function withTip({ transform, span, depth, bottom, style }: BubbleLayout, point: Point): BubbleStyle {
+export function withTip({ transform, span, depth, bottom, style }: BubbleLayout, point: Point): BubbleStyle {
   // The side transform is orthogonal, so its transpose is its inverse.
   const { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 } = transform;
   const x = point.x - e;
@@ -28,14 +23,12 @@ function withTip({ transform, span, depth, bottom, style }: BubbleLayout, point:
 
 export function aimBubbleTail(layer: BubbleLayer, target: Point, overrides: Partial<Attachment>): BubbleStyle {
   const { width, height } = layer;
-  const offset = localOffset(layer, {
-    x: target.x - layer.x - width / 2,
-    y: target.y - layer.y - height / 2,
-  });
-  const point = { x: offset.x + width / 2, y: offset.y + height / 2 };
-  const horizontal = offset.x < 0 ? "left" : "right";
-  const vertical = offset.y < 0 ? "top" : "bottom";
-  const facingSide = Math.abs(offset.x) * height > Math.abs(offset.y) * width ? horizontal : vertical;
+  const point = pointInLayer(layer, target);
+  const dx = point.x - width / 2;
+  const dy = point.y - height / 2;
+  const horizontal = dx < 0 ? "left" : "right";
+  const vertical = dy < 0 ? "top" : "bottom";
+  const facingSide = Math.abs(dx) * height > Math.abs(dy) * width ? horizontal : vertical;
   const current = bubbleStyleOf(layer);
   const style: BubbleStyle = {
     ...current,
@@ -59,13 +52,13 @@ export function moveBubbleTail(layer: BubbleLayer, attachment: Partial<Attachmen
 export function dragBubbleTail(layer: BubbleLayer, control: BubbleTailControl, delta: Point, snapDistance = 0) {
   if (!delta.x && !delta.y) return;
   const layout = bubbleLayout(layer);
-  const { style, box, baseSpan, tipOnLayer } = layout;
+  const { style, baseSpan, tipOnLayer } = layout;
   const offset = localOffset(layer, delta);
   const moved = (point: Point) => ({ x: point.x + offset.x, y: point.y + offset.y });
   if (control === "tip") return withTip(layout, moved(tipOnLayer));
 
   const base = bubbleTailBase(layout);
-  const { contour, center, width } = base;
+  const { contour, center, width, attachmentBox: box } = base;
   if (control === "move") {
     const target = contour.nearest(moved(center));
     if (Math.hypot(target.x - center.x, target.y - center.y) < 1e-6) return;

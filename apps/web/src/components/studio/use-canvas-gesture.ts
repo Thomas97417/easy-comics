@@ -1,5 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent, RefObject } from "react";
+import { editDoubleBubble } from "@/lib/comic/bubbles/double-edit";
+import type { LobeIndex } from "@/lib/comic/bubbles/double-geometry";
 import { dragBubbleTail } from "@/lib/comic/bubbles/tail-edit";
 import type { BubbleTailControl } from "@/lib/comic/bubbles/tail-edit";
 import { normalizeAngle, resizeFromHandle } from "@/lib/comic/geometry";
@@ -12,6 +14,7 @@ import type { GuideTargets, SmartGuide } from "@/lib/comic/smart-guides";
 type GestureAction =
   | { kind: "move" | "rotate" }
   | { kind: "bubble-tail"; control: BubbleTailControl }
+  | { kind: "bubble-lobe"; index: LobeIndex; handle?: ResizeHandle }
   | { kind: "resize"; handle: ResizeHandle }
   | { kind: "move-image"; placement: ImagePlacement }
   | { kind: "resize-image"; placement: ImagePlacement; handle: ResizeHandle };
@@ -97,7 +100,7 @@ export function useCanvasGesture(
     const gesture = active.current;
     if (!gesture || event.pointerId !== gesture.pointer) return;
     const { action, layer, layers, start, center } = gesture;
-    if (event.pointerType === "touch" && !gesture.edits && action.kind === "move" &&
+    if (event.pointerType === "touch" && !gesture.edits && (action.kind === "move" || action.kind === "bubble-lobe") &&
       Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 6) return;
     const delta = {
       x: (event.clientX - start.x) / gesture.scale,
@@ -144,6 +147,8 @@ export function useCanvasGesture(
           Math.round((layer.rotation + current - angle(center, start)) / step) * step,
         ),
       };
+    } else if (action.kind === "bubble-lobe" && layer.kind === "bubble") {
+      patch = editDoubleBubble(layer, action.index, delta, action.handle, event.shiftKey);
     } else if (action.kind === "bubble-tail" && layer.kind === "bubble") {
       const snapDistance = event.altKey ? 0 : snapDistanceInPixels / gesture.scale;
       const bubbleStyle = dragBubbleTail(layer, action.control, delta, snapDistance);

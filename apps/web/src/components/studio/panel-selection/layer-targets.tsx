@@ -1,4 +1,7 @@
 import { memo } from "react";
+import { doubleLobes, lobeAt } from "@/lib/comic/bubbles/double-geometry";
+import { bubbleLayout } from "@/lib/comic/bubbles/layout";
+import { pointInLayer } from "@/lib/comic/geometry";
 import { useLayerActivation } from "./use-layer-activation";
 import { panelHit, visibleTargets, type PanelMasks } from "@/lib/comic/panels/picking";
 import { isFrame } from "@/lib/comic/panels/contents";
@@ -121,6 +124,16 @@ export const LayerTargets = memo(function LayerTargets(props: TargetProps) {
               const selected = selectedIds.has(picked.id);
               if (!selected) onSelect(picked.id);
               if (fixedFrames.has(picked.id) || (selected && !canMoveSelection)) return;
+              if (active?.id === picked.id && picked.kind === "bubble" && picked.bubbleStyle?.shape === "double") {
+                const point = localPoint(event);
+                const local = pointInLayer(picked, { x: point.x / scale, y: point.y / scale });
+                const { box, style } = bubbleLayout(picked);
+                const index = lobeAt(doubleLobes(box, style), local);
+                if (index !== undefined) {
+                  startGesture(event, picked, { kind: "bubble-lobe", index });
+                  return;
+                }
+              }
               startGesture(event, picked, { kind: "move" }, selected ? selection : [picked]);
             }}
             onPointerUp={(event) => release(event, layer, panel)}

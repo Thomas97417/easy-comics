@@ -5,7 +5,10 @@ import { JSDOM } from "jsdom";
 import { createElement, useLayoutEffect, useRef, useState } from "react";
 import { useComicLayers } from "@/hooks/use-comic-layers";
 import { newEffect, tones } from "@/lib/comic/graphics/styles";
+import { doubleLobes, lobeCenter, lobeJunction } from "@/lib/comic/bubbles/double-geometry";
 import { bubbleLayout } from "@/lib/comic/bubbles/layout";
+import { newBubble } from "@/lib/comic/bubbles/presets";
+import { selectionBounds } from "@/lib/comic/geometry";
 import { fillFrame, newPage, newPanel, newText } from "@/lib/comic/model";
 import { insertInPanel } from "@/lib/comic/panels/contents";
 import { smartGuideTargets } from "@/lib/comic/smart-guides";
@@ -83,6 +86,53 @@ function mountBoard(scale = 1) {
   }
   return { ui, frame, image, effect, drag, tap, target, actions, getEditor: () => editor, close };
 }
+
+test("saisir une réplique, un rond ou la jonction d’une double bulle au zoom de la planche", async () => {
+  for (const scale of [0.5, 1.5]) {
+    const { ui, target, getEditor, close } = mountBoard(scale);
+    try {
+      act(() => getEditor().appendLayers([newBubble(getEditor().page, "double")]));
+      function parts() {
+        const layer = getEditor().layer;
+        const { box, style } = bubbleLayout(layer);
+        return doubleLobes(box, style).map(part => selectionBounds(layer, part));
+      }
+      function pull(node, { x, y }, dx, dy) {
+        const before = getEditor().layer;
+        for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+          const event = new window.MouseEvent(type, {
+            bubbles: true, altKey: true,
+            clientX: scale * (type === "pointerdown" ? x : x + dx),
+            clientY: scale * (type === "pointerdown" ? y : y + dy),
+          });
+          fireEvent(node, Object.assign(event, { pointerId: 1, isPrimary: true }));
+          if (type !== "pointerup") expect(getEditor().layer).toEqual(before);
+        }
+      }
+      const layer = getEditor().layer;
+      const [first, second] = parts();
+      pull(target(layer), lobeCenter(first), -12, 16);
+      const [moved, fixed] = parts();
+      expect(moved.x).toBeCloseTo(first.x - 12);
+      expect(moved.y).toBeCloseTo(first.y + 16);
+      expect(fixed.x).toBeCloseTo(second.x);
+      expect(fixed.y).toBeCloseTo(second.y);
+      const grip = ui.container.querySelector('[data-lobe-handle="1"]:not(.invisible)');
+      pull(grip, { x: 200, y: 200 }, -20, -14);
+      const [same, resized] = parts();
+      for (const key of ["x", "y", "width", "height"]) expect(same[key]).toBeCloseTo(moved[key]);
+      expect(resized.width).not.toBeCloseTo(second.width);
+      expect(resized.height).not.toBeCloseTo(second.height);
+      const custom = getEditor().layer.bubbleStyle;
+      pull(target(layer), lobeJunction(parts()), 40, 20);
+      expect(getEditor().layer.bubbleStyle).toEqual(custom);
+      expect(parts()[0].x - same.x).toBeCloseTo(40, 0);
+      expect(parts()[1].y - resized.y).toBeCloseTo(20, 0);
+    } finally {
+      await close();
+    }
+  }
+});
 
 test("la poignée et la queue elle-même font le tour de la bulle au zoom de la planche", async () => {
   for (const scale of [0.5, 1, 2]) {

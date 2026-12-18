@@ -2,19 +2,20 @@ import { textFont } from "../fonts";
 import { clamp } from "../geometry";
 import type { BubbleLayer } from "../model";
 import { outlineRelief } from "./body-outline";
-import { doubleLobes, splitDialogue } from "./double";
-import type { BubbleLayout } from "./layout";
+import { splitDialogue } from "./double";
+import { doubleLobes, lobeJunction, lobeOrder } from "./double-geometry";
+import type { BubbleBounds, BubbleLayout } from "./layout";
 import { balanceLines, dialogueWords, measureWords } from "./line-breaks";
 
-function textArea({ style, box, radius, border }: BubbleLayout, stroke: number, lobeRadius?: number) {
+function textArea({ style, box, radius, border }: BubbleLayout, stroke: number, lobe?: BubbleBounds) {
   // For clouds and bursts the safe ellipse touches the valleys between lobes.
   const scale = style.shape === "manga" ? 1 - style.relief * 0.0012 : 1 - outlineRelief(style);
   const rx = box.width * scale / 2;
   const ry = box.height * scale / 2;
   const ellipse = style.shape !== "rectangle" && style.shape !== "rounded";
   const corner = style.shape === "rounded" ? radius : 0;
-  const curveX = ellipse ? lobeRadius ?? rx : corner;
-  const curveY = ellipse ? ry : corner;
+  const curveX = lobe ? lobe.width / 2 : ellipse ? rx : corner;
+  const curveY = lobe ? lobe.height / 2 : ellipse ? ry : corner;
   const inset = stroke + border * (style.outline === "pencil" ? 0.9 : 0.5);
   const padding = Math.min(18, rx * 0.12, ry * 0.22);
   const height = Math.max(1, 2 * (ry - inset - padding));
@@ -38,13 +39,20 @@ export function bubbleLettering(
   context.textAlign = "left";
   if (layout.style.shape !== "double") return fitBlock(context, layer, textArea(layout, stroke), stroke);
 
-  const { cx, cy, dx, dy, rx, ry } = doubleLobes(layout.box, layout.style);
+  const lobes = doubleLobes(layout.box, layout.style);
+  const { vertical, reversed } = lobeOrder(lobes);
+  const axis = vertical ? "y" : "x";
+  const sizeKey = vertical ? "height" : "width";
+  const split = lobeJunction(lobes)[axis];
   const blocks = splitDialogue(layer.text, layer.dialogueBreak).map((text, index) => {
-    const side = index ? -1 : 1;
-    // Reserve half the frame per reply, tapering rows along the outer arc.
-    const x = side * dx > 0 ? cx : layout.box.x;
-    const box = { x, y: cy + side * dy - ry, width: layout.box.width / 2, height: ry * 2 };
-    return { text, area: textArea({ ...layout, box }, stroke, rx) };
+    const lobe = lobes[index];
+    const box = { ...lobe };
+    // Clip only the shared side, keeping each reply inside its own ellipse.
+    if ((index === 0) === reversed) {
+      box[sizeKey] -= split - box[axis];
+      box[axis] = split;
+    } else box[sizeKey] = split - box[axis];
+    return { text, area: textArea({ ...layout, box }, stroke, lobe) };
   });
   const measure = ({ text, area }: typeof blocks[number], fontSize: number) =>
     fitBlock(context, { ...layer, text, fontSize }, area, stroke);

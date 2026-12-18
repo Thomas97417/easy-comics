@@ -1,5 +1,5 @@
 import type { Point } from "../geometry";
-import { doubleOutline } from "./double";
+import { doubleOutline } from "./double-geometry";
 import { mangaOutline } from "./manga";
 import type { BubbleBounds } from "./layout";
 import type { BubbleShape, BubbleStyle } from "./style";

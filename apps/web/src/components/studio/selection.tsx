@@ -1,5 +1,5 @@
 import type { CSSProperties, PointerEvent, ReactNode } from "react";
-import type { ResizeHandle } from "@/lib/comic/geometry";
+import type { Point, ResizeHandle } from "@/lib/comic/geometry";
 import type { Geometry } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +29,7 @@ const edges = [
 
 const resizeCursors = ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"] as const;
 
-function resizeCursor(handle: ResizeHandle, rotation: number) {
+export function resizeCursor(handle: Point, rotation: number) {
   const angle = (Math.atan2(handle.y, handle.x) * 180) / Math.PI + rotation;
   const direction = Math.round(angle / 45);
   return resizeCursors[((direction % 4) + 4) % 4];

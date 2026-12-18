@@ -10,7 +10,7 @@ const bubble = newText(newPage("Test"), "bubble");
 function lettering(text, shape, options = {}, stroke = 0) {
   const layer = {
     ...bubble, text, fontSize: 20, width: 240, height: 126, ...options,
-    bubbleStyle: { ...classicBubbleStyle, shape, tailShape: "none" },
+    bubbleStyle: { ...classicBubbleStyle, shape, tailShape: "none", ...options.bubbleStyle },
   };
   const ctx = {
     measureText(text) {
@@ -45,6 +45,17 @@ test("les deux répliques restent de part et d’autre du raccord et partagent l
     expect(row.x + row.text.length * size / 2).toBeLessThan(120);
   }
   expect(rows.slice(1).map(row => row.text).join(" ")).toBe("Tu ne devineras jamais ce qui vient de se passer.");
+});
+
+test("les répliques restent dans leur moitié quand les deux bulles sont superposées verticalement", () => {
+  const lobes = [
+    { x: 0.1, y: 0.55, width: 0.8, height: 0.45 },
+    { x: 0, y: 0, width: 1, height: 0.65 },
+  ];
+  const { rows } = lettering("En bas\n\nEn haut", "double", { height: 320, bubbleStyle: { lobes } });
+  expect(rows.map(row => row.text)).toEqual(["En bas", "En haut"]);
+  expect(rows[0].y).toBeGreaterThan(320 * 0.65);
+  expect(rows[1].y).toBeLessThan(320 * 0.55);
 });
 
 test("la séparation manuelle préserve les paragraphes et les répliques vides", () => {

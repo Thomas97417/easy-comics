@@ -1,3 +1,5 @@
+import type { Lobes } from "./double-geometry";
+
 export type BubbleShape = "rounded" | "oval" | "rectangle" | "cloud" | "burst" | "manga" | "double";
 export type BubbleOutline = "solid" | "dashed" | "dotted" | "pencil";
 export type BubbleTailShape = "pointed" | "curved" | "lightning" | "dots" | "none";
@@ -9,6 +11,8 @@ export type BubbleStyle = {
   cornerRadius: number;
   relief: number;
   firstLobe?: "right" | "left";
+  // In dialogue order, as fractions of the body (excluding the tail).
+  lobes?: Lobes;
   tailShape: BubbleTailShape;
   tailSide: BubbleTailSide;
   tailPosition: number;
@@ -43,9 +47,20 @@ export function tailIsHorizontal(side: BubbleTailSide) {
   return side === "top" || side === "bottom";
 }
 
+const legacyFraction = 0.22;
+const legacyLimit = 26;
+
 export function bubbleTailInset(style: BubbleStyle, depth: number) {
   if (style.tailShape === "none") return 0;
   return style.tailLength === undefined
-    ? Math.min(depth * 0.22, 26)
+    ? Math.min(depth * legacyFraction, legacyLimit)
     : depth * (style.tailLength / 100);
+}
+
+// Inverse of depth - bubbleTailInset for edits made directly on the body.
+export function depthWithTail(style: BubbleStyle, body: number) {
+  if (style.tailShape === "none") return body;
+  return style.tailLength === undefined
+    ? Math.min(body / (1 - legacyFraction), body + legacyLimit)
+    : body / (1 - style.tailLength / 100);
 }

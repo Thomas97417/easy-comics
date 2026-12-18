@@ -1,6 +1,7 @@
 import { clamp, type Point } from "../geometry";
 import { bubbleBodyOutline } from "./body-outline";
 import { bubbleContour } from "./contour";
+import { doubleLobes, lobeJunction } from "./double-geometry";
 import type { BubbleLayout } from "./layout";
 
 export function bubbleTailSettings(layout: BubbleLayout) {
@@ -21,7 +22,9 @@ export function bubbleTailBase(layout: BubbleLayout) {
   const outline = bubbleBodyOutline(box, style, radius);
   const lobed = style.shape === "cloud" || style.shape === "burst";
   const contour = bubbleContour(outline, lobed ? bubbleBodyOutline(box, style, radius, 0) : outline);
-  const center = contour.attachment(box, style.tailSide, style.tailPosition);
+  const origin = style.shape === "double" && style.lobes ? lobeJunction(doubleLobes(box, style)) : null;
+  const attachmentBox = origin ? { ...box, x: origin.x - box.width / 2, y: origin.y - box.height / 2 } : box;
+  const center = contour.attachment(attachmentBox, style.tailSide, style.tailPosition);
   const minWidth = baseSpan * 0.04;
   const maxWidth = Math.min(baseSpan, contour.length / 3);
   const width = clamp(baseSpan * (style.tailWidth / 100), minWidth, maxWidth);
@@ -38,7 +41,7 @@ export function bubbleTailBase(layout: BubbleLayout) {
   }
   const length = Math.hypot(x, y);
   const tangent = { x: x / length, y: y / length };
-  return { outline, contour, start, end, center, width, minWidth, maxWidth, tangent };
+  return { outline, contour, attachmentBox, start, end, center, width, minWidth, maxWidth, tangent };
 }
 
 export type BubbleTailBase = ReturnType<typeof bubbleTailBase>;
