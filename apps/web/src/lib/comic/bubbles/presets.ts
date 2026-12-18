@@ -1,5 +1,5 @@
 import { clamp } from "../geometry";
-import { newText, type BubbleLayer, type ComicPage } from "../model";
+import { centeredBounds, newText, type BubbleLayer, type ComicPage } from "../model";
 import type { BubbleBounds } from "./layout";
 import { bubbleStyleOf, classicBubbleStyle } from "./style";
 import type { BubbleStyle } from "./style";
@@ -8,10 +8,11 @@ export type BubbleAppearance = Pick<BubbleLayer, "fill" | "border" | "borderColo
   bubbleStyle: BubbleStyle;
 };
 
-type BubblePreset = {
+export type BubblePreset = {
   id: string;
   name: string;
   text: string;
+  size?: { width: number; height: number };
   appearance: BubbleAppearance;
 };
 
@@ -74,13 +75,46 @@ export const bubblePresets = [
     text: "Plus tard…",
     appearance: appearance({ shape: "rectangle", tailShape: "none" }, "#ffedcd"),
   },
+  {
+    id: "manga",
+    name: "Manga",
+    text: "C’EST VRAIMENT POSSIBLE ?",
+    size: { width: 218, height: 296 },
+    appearance: appearance({
+      shape: "manga", relief: 92, tailPosition: 55, tailWidth: 8, tailTip: 47, tailLength: 11,
+    }, "#ffffff", 3),
+  },
+  {
+    id: "pencil",
+    name: "Crayon",
+    text: "Attends un peu…",
+    size: { width: 256, height: 226 },
+    appearance: appearance({
+      shape: "manga", relief: 48, outline: "pencil", tailShape: "curved",
+      tailPosition: 71, tailWidth: 10, tailTip: 85, tailLength: 17,
+    }),
+  },
+  {
+    id: "double",
+    name: "Double",
+    text: "TU AS ENTENDU CE BRUIT ?\n\nÇA VENAIT DE DERRIÈRE LA PORTE !",
+    size: { width: 398, height: 376 },
+    appearance: appearance({
+      shape: "double", firstLobe: "right", tailSide: "right", tailPosition: 40,
+      tailWidth: 6, tailTip: 34, tailLength: 10,
+    }, "#ffffff", 3),
+  },
 ] as const satisfies readonly BubblePreset[];
 
 export type BubblePresetId = (typeof bubblePresets)[number]["id"];
 
 export function newBubble(page: ComicPage, presetId?: BubblePresetId, visible?: BubbleBounds): BubbleLayer {
-  const preset = bubblePresets.find(({ id }) => id === presetId) ?? bubblePresets[0];
+  const preset: BubblePreset = bubblePresets.find(({ id }) => id === presetId) ?? bubblePresets[0];
   const layer: BubbleLayer = { ...newText(page, "bubble"), kind: "bubble", ...preset.appearance, text: preset.text };
+  if (preset.size) {
+    const { width, height } = preset.size;
+    Object.assign(layer, centeredBounds(page, width, height));
+  }
   // Keep the usual centre unless the new bubble would be clipped or hidden by the menu.
   if (visible && visible.width > 0 && visible.height > 0) {
     const { x, y, width, height } = visible;

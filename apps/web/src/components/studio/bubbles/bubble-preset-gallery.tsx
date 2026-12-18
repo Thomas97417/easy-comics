@@ -17,7 +17,8 @@ export function BubblePresetGallery({ layer, onChange, onPreview }: Props) {
     <section className="space-y-2.5 border-b px-4 py-4">
       <h3 className="text-[13px] font-semibold">Modèles de bulles</h3>
       <div className="grid grid-cols-3 gap-1.5">
-        {bubblePresets.map(({ id, name, appearance }, index) => {
+        {bubblePresets.map((preset, index) => {
+          const { id, name, appearance } = preset;
           const current = matchesBubblePreset(layer, appearance);
           const preview = () => {
             if (!layer.locked) onPreview?.(current ? null : appearance);
@@ -46,7 +47,7 @@ export function BubblePresetGallery({ layer, onChange, onPreview }: Props) {
                 if (!current) onChange(appearance);
               }}
             >
-              <BubblePreview appearance={appearance} className="h-6 w-12" />
+              <BubblePreview preset={preset} className={"size" in preset ? "h-7 w-14" : "h-6 w-12"} />
               {name}
             </Button>
           );

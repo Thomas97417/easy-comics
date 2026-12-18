@@ -2,19 +2,20 @@ import { textFont } from "../fonts";
 import { clamp } from "../geometry";
 import type { BubbleLayer } from "../model";
 import { outlineRelief } from "./body-outline";
+import { doubleLobes, splitDialogue } from "./double";
 import type { BubbleLayout } from "./layout";
 import { balanceLines, dialogueWords, measureWords } from "./line-breaks";
 
-function textArea({ style, box, radius, border }: BubbleLayout, stroke: number) {
+function textArea({ style, box, radius, border }: BubbleLayout, stroke: number, lobeRadius?: number) {
   // For clouds and bursts the safe ellipse touches the valleys between lobes.
-  const scale = 1 - outlineRelief(style);
+  const scale = style.shape === "manga" ? 1 - style.relief * 0.0012 : 1 - outlineRelief(style);
   const rx = box.width * scale / 2;
   const ry = box.height * scale / 2;
   const ellipse = style.shape !== "rectangle" && style.shape !== "rounded";
   const corner = style.shape === "rounded" ? radius : 0;
-  const curveX = ellipse ? rx : corner;
+  const curveX = ellipse ? lobeRadius ?? rx : corner;
   const curveY = ellipse ? ry : corner;
-  const inset = stroke + border / 2;
+  const inset = stroke + border * (style.outline === "pencil" ? 0.9 : 0.5);
   const padding = Math.min(18, rx * 0.12, ry * 0.22);
   const height = Math.max(1, 2 * (ry - inset - padding));
   function widthAt(distance: number) {
@@ -24,7 +25,8 @@ function textArea({ style, box, radius, border }: BubbleLayout, stroke: number) 
     const cut = curveX * (1 - Math.sqrt(1 - t * t));
     return Math.max(1, 2 * (rx - cut - inset - padding));
   }
-  return { height, widthAt, cx: box.x + box.width / 2, cy: box.y + box.height / 2 };
+  const shift = style.shape === "manga" ? style.relief * 0.00025 : 0;
+  return { height, widthAt, cx: box.x + box.width / 2, cy: box.y + box.height * (0.5 - shift) };
 }
 
 export function bubbleLettering(
@@ -33,12 +35,32 @@ export function bubbleLettering(
   layout: BubbleLayout,
   stroke: number,
 ) {
-  const { height, widthAt, cx, cy } = textArea(layout, stroke);
+  context.textAlign = "left";
+  if (layout.style.shape !== "double") return fitBlock(context, layer, textArea(layout, stroke), stroke);
+
+  const { cx, cy, dx, dy, rx, ry } = doubleLobes(layout.box, layout.style);
+  const blocks = splitDialogue(layer.text, layer.dialogueBreak).map((text, index) => {
+    const side = index ? -1 : 1;
+    // Reserve half the frame per reply, tapering rows along the outer arc.
+    const x = side * dx > 0 ? cx : layout.box.x;
+    const box = { x, y: cy + side * dy - ry, width: layout.box.width / 2, height: ry * 2 };
+    return { text, area: textArea({ ...layout, box }, stroke, rx) };
+  });
+  const measure = ({ text, area }: typeof blocks[number], fontSize: number) =>
+    fitBlock(context, { ...layer, text, fontSize }, area, stroke);
+  // Both replies share the largest size that fits the more crowded lobe.
+  const fitted = blocks.map(block => measure(block, layer.fontSize));
+  const size = Math.min(...fitted.map(block => block.size));
+  const rows = fitted.flatMap((block, i) => block.size === size ? block.rows : measure(blocks[i], size).rows);
+  return { font: textFont(layer.font, size), rows };
+}
+
+function fitBlock(context: CanvasRenderingContext2D, layer: BubbleLayer, area: ReturnType<typeof textArea>, stroke: number) {
+  const { height, widthAt, cx, cy } = area;
   const words = dialogueWords(layer.text);
   const paragraphs = words.filter((word) => word.last).length;
   const vertical = { top: 0, center: 0.5, bottom: 1 }[layer.verticalAlign ?? "center"];
   const horizontal = { left: 0, center: 0.5, right: 1 }[layer.align];
-  context.textAlign = "left";
 
   function fit(size: number) {
     const font = textFont(layer.font, size);
@@ -75,7 +97,7 @@ export function bubbleLettering(
         const x = cx - width / 2 + left + horizontal * (width - left - right);
         return { text, x, y: cy + top + ascent + index * step + shift, width };
       });
-      return { font, rows };
+      return { font, rows, size };
     }
   }
 
@@ -99,11 +121,11 @@ export function bubbleLettering(
   const step = height / paragraphs;
   const size = Math.min(layer.fontSize, Math.max(1, Math.min(6, step / 1.15)));
   const font = textFont(layer.font, size);
-  context.textAlign = layer.align;
+  context.font = font;
   const width = widthAt(height / 2);
-  const x = cx + (horizontal - 0.5) * width;
   const rows = layer.text.split(/\r?\n/).map((text, index) => ({
-    text, width, x, y: cy - height / 2 + step * (index + 0.5) + size * 0.3,
+    text, width, x: cx - width / 2 + horizontal * Math.max(0, width - context.measureText(text).width),
+    y: cy - height / 2 + step * (index + 0.5) + size * 0.3,
   }));
-  return { font, rows };
+  return { font, rows, size };
 }

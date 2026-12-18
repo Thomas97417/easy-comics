@@ -15,7 +15,7 @@ function expectPoint(actual, expected) {
 }
 
 test("un tour complet conserve la base, la direction locale, la longueur et le corps", () => {
-  for (const shape of ["rounded", "rectangle", "oval", "cloud", "burst"]) {
+  for (const shape of ["rounded", "rectangle", "oval", "cloud", "burst", "manga", "double"]) {
     const layer = {
       ...bubble, flipX: true, rotation: 53,
       bubbleStyle: { ...classicBubbleStyle, shape, tailShape: "curved", tailWidth: 16, tailReach: 41 },

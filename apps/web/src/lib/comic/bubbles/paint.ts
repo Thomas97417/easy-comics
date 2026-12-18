@@ -3,6 +3,7 @@ import { paintText } from "../paint-text";
 import { traceOutline } from "./body-outline";
 import { bubbleLayout } from "./layout";
 import type { BubbleLayout } from "./layout";
+import { strokePencil } from "./pencil";
 import { bubbleTailBase, tailCoordinates } from "./tail-base";
 import { traceAttachedTail, traceTailEdges, traceThoughtDots } from "./tail-outline";
 
@@ -49,17 +50,23 @@ export function paintBubble(context: CanvasRenderingContext2D, bubble: BubbleArt
     paintText(context, bubble, border, layout);
     context.restore();
   }
-  if (border > 0) context.stroke(path);
+  if (border > 0) strokeOutline(context, path, layout);
   context.restore();
+}
+
+function strokeOutline(context: CanvasRenderingContext2D, path: Path2D, layout: BubbleLayout) {
+  if (layout.style.outline === "pencil") strokePencil(context, path);
+  else context.stroke(path);
 }
 
 function paintBehindBody(
   context: CanvasRenderingContext2D,
-  { span, depth, border, tipOnLayer: tip }: BubbleLayout,
+  layout: BubbleLayout,
   body: Path2D,
   tail: Path2D,
   filled: boolean,
 ) {
+  const { span, depth, border, tipOnLayer: tip } = layout;
   // When the tip crosses the bubble, keep the tail below the body and its text.
   const padding = span + depth;
   const left = Math.min(0, tip.x) - padding;
@@ -70,6 +77,6 @@ function paintBehindBody(
   context.save();
   context.clip(outside, "evenodd");
   if (filled) context.fill(tail);
-  if (border > 0) context.stroke(tail);
+  if (border > 0) strokeOutline(context, tail, layout);
   context.restore();
 }

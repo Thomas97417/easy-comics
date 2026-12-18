@@ -195,6 +195,7 @@ export function TextField({
   multiline,
   className,
   draft: controlledDraft,
+  onPreview,
   onCommit,
 }: {
   label: string;
@@ -203,12 +204,17 @@ export function TextField({
   multiline?: boolean;
   className?: string;
   draft?: TextFieldDraft;
+  onPreview?: (value: string | null) => void;
   onCommit: (value: string) => void;
 }) {
   const [localDraft, setLocalDraft] = useState<string | null>(null);
   const sharedDraft = useDraftValue(controlledDraft);
   const draft = controlledDraft ? sharedDraft : localDraft;
-  const setDraft = controlledDraft?.onChange ?? setLocalDraft;
+  function setDraft(value: string | null) {
+    if (controlledDraft) controlledDraft.onChange(value);
+    else setLocalDraft(value);
+    onPreview?.(value);
+  }
   const attributes = {
     "aria-label": label,
     disabled: !editable,

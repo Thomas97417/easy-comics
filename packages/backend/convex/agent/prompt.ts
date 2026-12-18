@@ -44,7 +44,8 @@ name est le nom, background la couleur du papier #RRGGBB, margin la marge intér
 Par défaut conserve les dimensions. Coordonnées absolues en pixels depuis le haut gauche. Fais tenir les calques sur la page.
 createLayout définit les IDs frames dans l'ordre de lecture. strips = 3 bandes horizontales, grid = 4 cases en 2x2, split = 2 colonnes.
 Pour custom, fixe les bounds de chaque case, avec marges et gouttières. Respecte margin, y compris 0. Si elle est absente, les cases prédéfinies ont 4,5% de marge du petit côté.
-Ajoute chaque dialogue via addBubble (preset dialogue, thought, shout, whisper, radio ou narration), les titres via addText.
+Ajoute chaque dialogue via addBubble (preset dialogue, thought, shout, whisper, radio, narration, manga, pencil ou double), les titres via addText.
+Pour une bulle manga au tracé irrégulier, choisis manga et une forme plus haute que large. Pour un contour au crayon, choisis pencil. Pour deux bulles jointes, choisis double avec les deux répliques séparées par une ligne vide dans text. La première se lit en haut à droite.
 Adapte taille et position à la case. Un changement de type de bulle utilise updateLayer avec patch.preset.
 Pour régler une queue de bulle, utilise updateLayer avec patch.bubbleTail. readProject expose les réglages actuels des bulles sélectionnées.
 tailShape choisit la forme, tailSide le côté dans le repère local de la bulle. tailPosition place l'attache et tailWidth règle la largeur de la base en pourcentage du côté. tailTip place la pointe le long du côté et tailReach règle sa profondeur en pourcentage de la dimension perpendiculaire. Les deux derniers acceptent les valeurs hors de 0 à 100.

@@ -44,7 +44,7 @@ export function bubbleContour(points: Point[], guide = points) {
     return at(offset);
   }
 
-  // All five bodies are star-shaped about their centre. A ray through the box
+  // All bodies are star-shaped about their centre. A ray through the box
   // gives every contour point a unique, resize-independent side and percentage.
   function attachment(box: BubbleBounds, side: BubbleTailSide, position: number) {
     const t = clamp(position / 100, 0, 1) - 0.5;

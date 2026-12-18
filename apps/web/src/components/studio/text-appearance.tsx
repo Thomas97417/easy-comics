@@ -7,6 +7,7 @@ import {
   AlignStartHorizontal,
 } from "lucide-react";
 import type { LayerUpdate, TextLayer } from "@/lib/comic/model";
+import { DoubleDialogue } from "./bubbles/double-dialogue";
 import { FontField } from "./font-field";
 import { ColorField, NumberField, TextField, type TextFieldDraft } from "./inspector-fields";
 import { IconButton } from "./studio-controls";
@@ -31,14 +32,18 @@ export function TextAppearance({ layer, draft, onChange }: Props) {
   return (
     <section className="space-y-2.5 border-b px-4 py-4">
       <h3 className="text-[13px] font-semibold">Texte</h3>
-      <TextField
-        label="Contenu du texte"
-        value={layer.text}
-        draft={draft}
-        editable={!layer.locked}
-        multiline
-        onCommit={(text) => onChange({ text })}
-      />
+      {layer.kind === "bubble" && layer.bubbleStyle?.shape === "double" ? (
+        <DoubleDialogue layer={layer} draft={draft} onChange={onChange} />
+      ) : (
+        <TextField
+          label="Contenu du texte"
+          value={layer.text}
+          draft={draft}
+          editable={!layer.locked}
+          multiline
+          onCommit={(text) => onChange({ text })}
+        />
+      )}
       <FontField
         value={layer.font}
         onPreview={draft?.font.onChange}

@@ -1,5 +1,5 @@
-export type BubbleShape = "rounded" | "oval" | "rectangle" | "cloud" | "burst";
-export type BubbleOutline = "solid" | "dashed" | "dotted";
+export type BubbleShape = "rounded" | "oval" | "rectangle" | "cloud" | "burst" | "manga" | "double";
+export type BubbleOutline = "solid" | "dashed" | "dotted" | "pencil";
 export type BubbleTailShape = "pointed" | "curved" | "lightning" | "dots" | "none";
 export type BubbleTailSide = "bottom" | "left" | "top" | "right";
 
@@ -8,6 +8,7 @@ export type BubbleStyle = {
   outline: BubbleOutline;
   cornerRadius: number;
   relief: number;
+  firstLobe?: "right" | "left";
   tailShape: BubbleTailShape;
   tailSide: BubbleTailSide;
   tailPosition: number;

@@ -56,18 +56,18 @@ export function BubbleToolbar({ page, viewport, onPreview, onAdd, disabled }: Pr
           }
         />
         <StudioMenu ref={menu} side="top">
-          {bubblePresets.map(({ id, name, appearance }) => (
+          {bubblePresets.map((preset) => (
             <DropdownMenuItem
-              key={id}
-              data-preset={id}
+              key={preset.id}
+              data-preset={preset.id}
               onPointerEnter={(event) => {
-                if (event.pointerType !== "touch") onPreview(newBubble(page, id, visibleArea()));
+                if (event.pointerType !== "touch") onPreview(newBubble(page, preset.id, visibleArea()));
               }}
               onPointerLeave={() => onPreview(null)}
-              onClick={() => onAdd(id, visibleArea())}
+              onClick={() => onAdd(preset.id, visibleArea())}
             >
-              <BubblePreview appearance={appearance} className="h-5 w-10 shrink-0" />
-              {name}
+              <BubblePreview preset={preset} className="h-5 w-10 shrink-0" />
+              {preset.name}
             </DropdownMenuItem>
           ))}
         </StudioMenu>

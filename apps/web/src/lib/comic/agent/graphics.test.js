@@ -3,6 +3,8 @@ import { contextSchema } from "@my-better-t-app/backend/agent/commands";
 import { reviewPlan, frameKey } from "@my-better-t-app/backend/agent/review";
 import { validatePlan, revisePlan } from "@my-better-t-app/backend/agent/validate";
 import { soundPresets } from "@my-better-t-app/backend/graphic-presets";
+import { bubblePresets } from "../bubbles/presets";
+import { joinDialogue, splitDialogue } from "../bubbles/double";
 import { effects, newEffect } from "../graphics/styles";
 import { flattenLayers } from "../layer-stack";
 import { newPage, newPanel, fillFrame } from "../model";
@@ -52,6 +54,19 @@ test("les modèles sont tous accessibles et personnalisables sans appel d’illu
   for (const { id, points } of shapes) expect(byAlias(id).polygon).toEqual(id === "rectangle" ? undefined : points);
   for (const { style } of effects) expect(byAlias(style.pattern).effect).toEqual(style);
   for (const [id, preset] of Object.entries(soundPresets)) expect(byAlias(id).sound).toEqual(preset.sound);
+});
+
+test("les modèles de bulles et les deux répliques se conservent à la réouverture", async () => {
+  const value = plan(...bubblePresets.map(({ id, text }) => ({ tool: "addBubble", id, preset: id, text, bounds })));
+  expect(validatePlan(value, readProject(comic, page, new Set())).drawings).toHaveLength(0);
+  const created = compose(comic, scope, value, new Map()).comic;
+  const double = created.pages[0].layers.find(layer => layer.bubbleStyle.shape === "double");
+  Object.assign(double, joinDialogue("Chut…\n\nÉcoute.", "Tu entends ?"));
+  const reopened = await decodeComicFile(encodeComicFile(created));
+  const layers = reopened.pages[0].layers;
+  expect(layers.map(layer => layer.bubbleStyle)).toEqual(bubblePresets.map(preset => preset.appearance.bubbleStyle));
+  const saved = layers.find(layer => layer.id === double.id);
+  expect(splitDialogue(saved.text, saved.dialogueBreak)).toEqual(["Chut…\n\nÉcoute.", "Tu entends ?"]);
 });
 
 test("l’IA place image, effet et onomatopée dans une case, déplace la pile et préserve les réglages à la réouverture", async () => {

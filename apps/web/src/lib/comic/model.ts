@@ -66,7 +66,12 @@ export type TextOptions = {
   verticalAlign?: "top" | "center" | "bottom";
 };
 
-export type BubbleLayer = LayerBase & TextOptions & { kind: "bubble"; bubbleStyle?: BubbleStyle };
+export type BubbleLayer = LayerBase & TextOptions & {
+  kind: "bubble";
+  bubbleStyle?: BubbleStyle;
+  // The blank line between replies, even if a reply contains its own paragraphs.
+  dialogueBreak?: number;
+};
 export type TextLayer = (LayerBase & TextOptions & { kind: "text"; sound?: SoundStyle }) | BubbleLayer;
 export type Layer = FrameLayer | TextLayer | EffectLayer;
 export type LayerKind = Layer["kind"];
@@ -74,7 +79,7 @@ export type LayerUpdate = Partial<
   Omit<LayerBase, "id" | "locked"> &
     Pick<ImageLayer, "fit" | "radius" | "imagePlacement" | "polygon"> &
     { effect: EffectStyle; sound: SoundStyle } &
-    Pick<BubbleLayer, "bubbleStyle"> &
+    Pick<BubbleLayer, "bubbleStyle" | "dialogueBreak"> &
     TextOptions
 >;
 export type LayerEdit = { id: string; patch: LayerUpdate };

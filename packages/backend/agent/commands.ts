@@ -22,7 +22,7 @@ const pageFields = {
 };
 const pageSettings = z.strictObject({ ...pageFields, cover: z.boolean().optional() });
 export const bounds = z.strictObject({ x: coordinate, y: coordinate, width: dimension, height: dimension });
-const preset = z.enum(["dialogue", "thought", "shout", "whisper", "radio", "narration"]);
+const preset = z.enum(["dialogue", "thought", "shout", "whisper", "radio", "narration", "manga", "pencil", "double"]);
 const bubbleTail = z.strictObject({
   tailShape: z.enum(["pointed", "curved", "lightning", "dots", "none"]),
   tailSide: z.enum(["bottom", "left", "top", "right"]),

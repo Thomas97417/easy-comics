@@ -17,18 +17,19 @@ type Props = {
 
 export function CanvasArtwork({ page, webtoon, layers, draftLayers, textDraft, bubbleToAdd, dimmed }: Props) {
   const text = useDraftValue(textDraft);
+  const replies = useDraftValue(textDraft?.replies);
   const font = useDraftValue(textDraft?.font);
   const painted = useMemo(() => {
     if (bubbleToAdd) return [...layers, bubbleToAdd];
     if (dimmed?.size) return draftLayers.map((layer) =>
       dimmed.has(layer.id) ? { ...layer, opacity: layer.opacity * 0.12 } : layer);
-    if (text === null && font === null) return draftLayers;
+    if (text === null && replies === null && font === null) return draftLayers;
     return draftLayers.map((layer) => {
       if (layer.id !== textDraft?.layerId || layer.locked ||
         (layer.kind !== "text" && layer.kind !== "bubble")) return layer;
-      return { ...layer, text: text ?? layer.text, font: font ?? layer.font };
+      return { ...layer, text: text ?? layer.text, ...replies, font: font ?? layer.font };
     });
-  }, [text, font, textDraft, draftLayers, dimmed, bubbleToAdd, layers]);
+  }, [text, replies, font, textDraft, draftLayers, dimmed, bubbleToAdd, layers]);
   const first = painted === layers ? -1 : painted.findIndex((layer, index) => layer !== layers[index]);
   const masked = useMemo(() => layerLocations(page.layers).some(({ entry }) =>
     entry.kind === "group" && entry.panel), [page.layers]);

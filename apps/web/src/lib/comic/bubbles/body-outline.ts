@@ -1,4 +1,6 @@
 import type { Point } from "../geometry";
+import { doubleOutline } from "./double";
+import { mangaOutline } from "./manga";
 import type { BubbleBounds } from "./layout";
 import type { BubbleShape, BubbleStyle } from "./style";
 
@@ -15,6 +17,8 @@ export function hasSquareCorners(shape: BubbleShape, radius: number) {
 }
 
 export function bubbleBodyOutline(box: BubbleBounds, style: BubbleStyle, radius: number, relief = outlineRelief(style)) {
+  if (style.shape === "double") return doubleOutline(box, style);
+  if (style.shape === "manga") return mangaOutline(box, style.relief);
   const right = box.x + box.width;
   const bottom = box.y + box.height;
   if (hasSquareCorners(style.shape, radius)) {

@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import type { joinDialogue } from "@/lib/comic/bubbles/double";
 import type { BubbleAppearance } from "@/lib/comic/bubbles/presets";
 import type { ComicFont } from "@/lib/comic/fonts";
 import type { ComicPage } from "@/lib/comic/model";
@@ -23,7 +24,12 @@ function draftValue<T>() {
 }
 
 function createTextDraft(layerId: string) {
-  return { layerId, ...draftValue<string>(), font: draftValue<ComicFont>(), bubble: draftValue<BubbleAppearance>() };
+  return {
+    layerId, ...draftValue<string>(),
+    replies: draftValue<ReturnType<typeof joinDialogue>>(),
+    font: draftValue<ComicFont>(),
+    bubble: draftValue<BubbleAppearance>(),
+  };
 }
 
 export type TextFieldDraft = ReturnType<typeof createTextDraft>;
@@ -47,6 +53,12 @@ export function useStudioTextDraft(editor: ComicEditor, page: ComicPage, enabled
 
   function commit() {
     if (!field) return;
+    const replies = field.replies.getSnapshot();
+    if (replies) {
+      editor.updateLayer(field.layerId, replies);
+      field.replies.onChange(null);
+      return;
+    }
     const text = field.getSnapshot();
     if (text === null) return;
     editor.updateLayer(field.layerId, { text });

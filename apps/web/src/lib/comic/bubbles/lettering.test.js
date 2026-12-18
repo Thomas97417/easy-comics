@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { newPage, newText } from "../model";
+import { joinDialogue, splitDialogue } from "./double";
 import { bubbleLayout } from "./layout";
 import { bubbleLettering } from "./lettering";
 import { dialogueWords } from "./line-breaks";
@@ -25,13 +26,34 @@ function lettering(text, shape, options = {}, stroke = 0) {
 }
 
 test("les lignes épousent la bulle et gardent les sauts de ligne de l’auteur", () => {
-  for (const shape of ["oval", "rounded", "cloud", "burst"]) {
+  for (const shape of ["oval", "rounded", "cloud", "burst", "manga"]) {
     const { rows } = lettering("Et si\non partait ce soir\nensemble ?", shape, { height: 100 });
     expect(rows.map((row) => row.text)).toEqual(["Et si", "on partait ce soir", "ensemble ?"]);
     expect(rows[1].width).toBeGreaterThan(rows[0].width);
     expect(rows[0].width).toBeCloseTo(rows[2].width);
   }
   expect(lettering("Un\n\nDeux", "oval").rows.map((row) => row.text)).toEqual(["Un", "", "Deux"]);
+});
+
+test("les deux répliques restent de part et d’autre du raccord et partagent la même taille", () => {
+  const { rows, font } = lettering("Hé !\n\nTu ne devineras jamais ce qui vient de se passer.", "double");
+  expect(rows.length).toBeGreaterThan(2);
+  expect(rows[0].text).toBe("Hé !");
+  expect(rows[0].x).toBeGreaterThan(120);
+  const size = parseFloat(font.match(/(\d+)px/)[1]);
+  for (const row of rows.slice(1)) {
+    expect(row.x + row.text.length * size / 2).toBeLessThan(120);
+  }
+  expect(rows.slice(1).map(row => row.text).join(" ")).toBe("Tu ne devineras jamais ce qui vient de se passer.");
+});
+
+test("la séparation manuelle préserve les paragraphes et les répliques vides", () => {
+  expect(splitDialogue("Tu entends ? Ça recommence.")).toEqual(["Tu entends ?", "Ça recommence."]);
+  expect(splitDialogue("Hein ?")).toEqual(["Hein ?", ""]);
+  for (const pair of [["", "Là !"], ["Une\n\nDeux", "Trois\nQuatre"], ["Une", ""]]) {
+    const { text, dialogueBreak } = joinDialogue(...pair);
+    expect(splitDialogue(text, dialogueBreak)).toEqual(pair);
+  }
 });
 
 test("évite une dernière ligne d’un mot et les signes de ponctuation isolés", () => {

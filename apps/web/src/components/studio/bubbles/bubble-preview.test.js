@@ -95,3 +95,45 @@ test("le menu d’ajout montre la future bulle sans créer de calque avant valid
   fireEvent.click(button("Annuler"));
   expect(painted()).toEqual([]);
 });
+
+test("une double bulle garde ses deux répliques pendant la saisie et les changements de modèle", async () => {
+  const { button, painted, ui } = await studio();
+  fireEvent.click(button("Ajouter une bulle"));
+  const [original] = painted();
+  fireEvent.pointerOver(button("Double"));
+  expect(painted()[0]).toMatchObject({ text: original.text, width: original.width, bubbleStyle: { shape: "double" } });
+  fireEvent.click(button("Double"));
+  const right = ui.getByRole("textbox", { name: "Bulle de droite" });
+  const left = ui.getByRole("textbox", { name: "Bulle de gauche" });
+  expect([right.value, left.value].join(" ")).toBe(original.text);
+  const first = "Je pensais…\n\nEnfin, bref.";
+  function type(input, value) {
+    fireEvent.focus(input);
+    fireEvent.input(input, { target: { value } });
+    fireEvent.keyUp(input, { key: value.at(-1) });
+  }
+  type(right, first);
+  expect(painted()[0].text).toBe(first + "\n\n" + left.value);
+  fireEvent.blur(right);
+  type(left, "Dis-moi !");
+  fireEvent.blur(left);
+  const edited = painted()[0];
+  expect(edited.text).toBe(first + "\n\nDis-moi !");
+  expect(edited.dialogueBreak).toBe(first.length);
+  type(right, "Non");
+  fireEvent.keyDown(right, { key: "Escape" });
+  expect(painted()[0]).toEqual(edited);
+  fireEvent.mouseDown(button("Sens de lecture"), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: "Gauche puis droite" }));
+  await waitFor(() => expect(ui.queryByRole("menu")).toBeNull());
+  expect(painted()[0].bubbleStyle.firstLobe).toBe("left");
+  expect(ui.getByRole("textbox", { name: "Bulle de gauche" }).value).toBe(first);
+  fireEvent.pointerOver(button("Crayon"));
+  expect(painted()[0].bubbleStyle.outline).toBe("pencil");
+  expect(painted()[0].text).toBe(edited.text);
+  fireEvent.pointerOut(button("Crayon"));
+  fireEvent.click(button("Manga"));
+  expect(ui.getByRole("textbox", { name: "Contenu du texte" }).value).toBe(edited.text);
+  fireEvent.click(button("Annuler"));
+  expect(ui.getByRole("textbox", { name: "Bulle de droite" }).value).toBe("Dis-moi !");
+});
