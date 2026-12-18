@@ -21,7 +21,7 @@ test("les trois listes sont préchargées et apparaissent ensemble après les co
   fireEvent.mouseDown(trigger, { button: 0 });
   await waitFor(() => expect(trigger.getAttribute("aria-busy")).toBe("true"));
   const actions = [
-    "Historique des versions", "Renommer le projet", "Adapter en webtoon", "Exporter",
+    "Historique des versions", "Renommer le chapitre", "Adapter en webtoon", "Exporter",
   ];
   const menuItems = () => ui.getAllByRole("menuitem").map(row => row.textContent.trim());
   const initial = [...actions, expect.stringContaining("Nouveau chapitre")];

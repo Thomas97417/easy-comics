@@ -13,10 +13,11 @@ import { toast } from "@/components/ui/toast";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { ProjectTabContext } from "./projects/project-tab";
 import { StudioProjectMenu } from "./projects/studio-project-menu";
+import type { RenameTarget } from "./projects/studio-rename";
 import { StudioCloudSave } from "./studio-cloud-save";
 import { StudioSaveStatus } from "./studio-save-status";
 
-export type StudioDialog = "adapt" | "rename" | "preview" | "shortcuts" | "export";
+export type StudioDialog = "adapt" | "preview" | "shortcuts" | "export" | RenameTarget;
 
 export function StudioHeader({
   editor,

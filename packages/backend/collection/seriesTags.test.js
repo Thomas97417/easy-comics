@@ -75,6 +75,24 @@ test("la publication HTTP associe les tags à la nouvelle série dès son premie
   expect(await list(["Humour", "Fantasy"])).toEqual([]);
 });
 
+test("renommer la série depuis l’atelier conserve ses informations et le titre du chapitre", async () => {
+  const { t, author, reader, chapter, list } = await setup();
+  const info = { tags, notes: "Les décors", releaseInfo: { status: "En cours", frequency: "Le lundi" } };
+  const { _id: seriesId } = await author.mutation(api.comicSeries.create, { ...draft, ...info });
+  const { publicationId } = await t.mutation(internal.comics.publishing.publish, { ...chapter, seriesId });
+  const change = { seriesId, title: "  La Cité  " };
+  await expect(reader.mutation(api.comicSeries.rename, change)).rejects.toThrow("introuvable");
+  await expect(author.mutation(api.comicSeries.rename, { seriesId, title: " " })).rejects.toThrow("titre");
+  await author.mutation(api.comicSeries.rename, change);
+  expect(await author.query(api.comicSeries.getMine, { seriesId })).toMatchObject({ ...info, title: "La Cité" });
+  expect(await list(tags, "titre")).toMatchObject([{ _id: seriesId, title: "La Cité" }]);
+  expect((await t.run(ctx => ctx.db.get(seriesId))).searchText).toBe("la cite");
+  expect(await t.run(ctx => ctx.db.get(publicationId))).toMatchObject({ seriesId, chapter: 1, title: "Départ" });
+  expect(await author.query(api.comicProjects.getMine, { projectId: chapter.projectId })).toMatchObject({
+    title: "Départ", revision: 1, seriesId, publicationId,
+  });
+});
+
 test("seul l’auteur peut modifier les tags et les filtres suivent visibilité, vues et mentions J’aime", async () => {
   const { t, author, reader, chapter, list } = await setup();
   const { _id: seriesId } = await author.mutation(api.comicSeries.create, { ...draft, tags });
