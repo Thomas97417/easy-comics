@@ -11,8 +11,9 @@ import { fillFrame, layoutPanels, newPage, newPanel } from "../model";
 import type { Comic, ComicPage, Layer } from "../model";
 import { encodeComicFile } from "../project-file";
 import { readProject } from "./project";
+import { adjustCut } from "./composition/panorama";
 
-export type Scope = { active: string; selection: string[] };
+export type Scope = { active: string; selection: string[]; refineCuts?: boolean };
 type ProposalIds = { pageIds: ReadonlyMap<string, string>; layerIds: ReadonlyMap<string, string> };
 
 export function compose(
@@ -36,6 +37,7 @@ export function compose(
   const { plan } = validatePlan(value, context);
   const pages = new Map<string, ComicPage>();
   const ids = new Map<string, string>();
+  const cutAdjustments = new Map<string, number>();
   const existing = new Set(context.layers.map((item) => item.id));
   const modifiedIds = new Set(plan.commands.flatMap(layerReferences).filter((key) => existing.has(key)));
   function allocate(key: string) {
@@ -116,10 +118,14 @@ export function compose(
       case "moveLayer":
         layers = moveArtwork(layers, c, resolve, groupId);
         break;
-      case "cutPanel":
-        layers = cutArtwork(layers, resolve(c.id), c, allocate, draft);
+      case "cutPanel": {
+        const flexible = scope.refineCuts && !draft && images.has(c.id) && !existing.has(c.id);
+        const cut = flexible ? adjustCut(frameFor(layers, resolve(c.id)), c) : c;
+        if (cut !== c) cutAdjustments.set(page.id, (cutAdjustments.get(page.id) ?? 0) + 1);
+        layers = cutArtwork(layers, resolve(c.id), cut, allocate, draft);
         if (layerLocations(layers).length > 600) throw new Error("Trop de calques après cette découpe.");
         break;
+      }
       case "updateLayer": {
         const { x, y, width, height, rotation, flipX, flipY } = c.patch;
         const patch = Object.fromEntries(
@@ -165,6 +171,7 @@ export function compose(
     pages: result.pages.filter((p) => touched.some((t) => p.id === t.id)),
     pageIds: new Map([...pages].map(([id, page]) => [id, page.id])),
     layerIds: ids,
+    cutAdjustments,
     modifiedLayers: { pageId: scope.active, ids: modifiedIds },
   };
 }

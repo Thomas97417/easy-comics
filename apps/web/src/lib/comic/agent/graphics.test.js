@@ -11,7 +11,7 @@ import { shapes, cuts } from "../panels/geometry";
 import { decodeComicFile, encodeComicFile } from "../project-file";
 import { compose } from "./compose";
 import { readProject } from "./project";
-import { organizeStoryboard } from "./storyboard";
+import { organizeStoryboard, storyboardCaseCount } from "./storyboard";
 
 const page = { ...newPage("Page 1"), id: "p" };
 const bounds = { x: 100, y: 120, width: 800, height: 500 };
@@ -30,6 +30,13 @@ const boom = {
   sound: { bend: 24, depth: 8, slant: -4, shadow: "#68eaea" },
 };
 const cut = { tool: "cutPanel", id: "sky", secondId: "sea", from: cuts[0].from, to: cuts[0].to, gap: 20 };
+
+test("le découpage compte les cases après la coupe sans dupliquer l’illustration", () => {
+  const value = plan(layout, { tool: "generateImage", id: "sky", prompt: "Course" }, cut, { ...boom, panelId: "sea" });
+  const [sheet] = organizeStoryboard(value.commands, [page]);
+  expect(sheet.sections).toHaveLength(1);
+  expect(storyboardCaseCount(sheet)).toBe(2);
+});
 
 test("les modèles sont tous accessibles et personnalisables sans appel d’illustration", () => {
   const commands = [

@@ -1,6 +1,7 @@
 "use node";
 import { z } from "zod";
 import { planSchema } from "../../agent/commands";
+import { construction } from "../../agent/composition";
 import type { AgentRole } from "../../agent/models";
 import { maxNarrativePreviews, maxNarrativeSummary } from "../../agent/narrative";
 
@@ -27,7 +28,8 @@ export function allowsImages(role: AgentRole = "general") {
 
 // A single source for the native response format and the optional dry run.
 // Strict providers don't accept oneOf. The literal tool names keep branches disjoint.
-export function providerSchema(role?: AgentRole, remember = false) {
+export type Phase = "artwork" | "lettering";
+export function providerSchema(role?: AgentRole, remember = false, phase?: Phase) {
   const { $schema, ...schema } = z.toJSONSchema(remember ? withMemory : planSchema, {
     target: "draft-7",
     override({ jsonSchema: node }) {
@@ -35,6 +37,7 @@ export function providerSchema(role?: AgentRole, remember = false) {
         node.anyOf = node.oneOf.filter((option) => {
           const field = option.properties?.tool;
           const tool = typeof field === "object" ? field.enum?.[0] : undefined;
+          if (phase && typeof tool === "string" && (phase === "artwork") !== construction.has(tool)) return false;
           return allowsImages(role) || (tool !== "generateImage" && tool !== "editImage");
         });
         delete node.oneOf;

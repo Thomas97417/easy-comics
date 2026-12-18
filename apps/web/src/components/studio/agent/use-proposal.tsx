@@ -6,6 +6,8 @@ import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { toast } from "@/components/ui/toast";
 import { prepareCuts } from "@/lib/comic/agent/panels";
 import { compose } from "@/lib/comic/agent/compose";
+import { flexibleCut } from "@/lib/comic/agent/composition/panorama";
+import { prepareLettering, reviewComposition } from "@/lib/comic/agent/composition/review";
 import { drawingBlob } from "@/lib/comic/agent/files";
 import type { Comic } from "@/lib/comic/model";
 import { watchDraft } from "@/lib/comic/storage";
@@ -13,7 +15,7 @@ import type { AgentProps, ProposalReview, Turn } from "./types";
 import { useFinishTurn } from "./use-finish-turn";
 import { usePlanReview } from "./use-plan-review";
 
-type Proposal = ReturnType<typeof compose> & {
+type Proposal = ReturnType<typeof reviewComposition> & {
   base: Comic;
   draftKey: string;
   turn: Turn;
@@ -28,6 +30,11 @@ type Props = AgentProps & { selected?: boolean; claimCommit?: () => boolean };
 
 function proposalError(error: unknown) {
   return error instanceof Error ? error.message : "Chargement de la proposition impossible.";
+}
+
+function compositionScope(turn: Turn) {
+  const staged = turn.operations?.some(op => op.tool === "planArtwork");
+  return { ...turn.scope, refineCuts: staged && flexibleCut(turn.text) };
 }
 
 export function useProposal({
@@ -62,8 +69,8 @@ export function useProposal({
   const projection = useMemo<{ prepared?: Proposal; error?: string }>(() => {
     if (!selected || !stored || stored.base === comic) return { prepared: stored };
     try {
-      const result = compose(comic, stored.turn.scope, stored.plan, stored.images, false, stored);
-      return { prepared: { ...stored, ...result, base: comic, changed: true } };
+      const result = compose(comic, compositionScope(stored.turn), stored.plan, stored.images, false, stored);
+      return { prepared: { ...stored, ...reviewComposition(stored.plan, result), base: comic, changed: true } };
     } catch (error) {
       return { error: proposalError(error) };
     }
@@ -143,7 +150,12 @@ export function useProposal({
       if (plan.commands.some((command) => command.tool === "cutPanel")) {
         await prepareCuts(editor.comic, plan, images);
       }
-      if (!signal.aborted) show(active, plan, images, action);
+      signal.throwIfAborted();
+      const base = editor.comic;
+      const result = compose(base, compositionScope(active), plan, images, false, cache.current);
+      const pending = prepareLettering(plan, result);
+      if (pending) await pending;
+      if (!signal.aborted) show(active, plan, images, action, base, result);
     } catch (error) {
       if (!signal.aborted)
         setFailure(proposalError(error));
@@ -152,10 +164,12 @@ export function useProposal({
     }
   });
 
-  const show = useEffectEvent((turn: Turn, plan: AgentPlan, images: Map<string, Blob>, action?: ProposalAction) => {
+  const show = useEffectEvent((turn: Turn, plan: AgentPlan, images: Map<string, Blob>, action: ProposalAction | undefined,
+    base: Comic, initial: ReturnType<typeof compose>) => {
     if (turn._id !== ready || !turn.plan || applied.current === turn._id) return;
     const ids = cache.current;
-    const result = compose(editor.comic, turn.scope, plan, images, false, ids ?? undefined);
+    const result = reviewComposition(plan, base === editor.comic ? initial :
+      compose(editor.comic, compositionScope(turn), plan, images, false, initial));
     result.pageIds.forEach((value, key) => ids?.pageIds.set(key, value));
     result.layerIds.forEach((value, key) => ids?.layerIds.set(key, value));
     const original = origin.current;
@@ -167,7 +181,8 @@ export function useProposal({
       cloudChanged;
     const proposal = { ...result, turn, plan, images, base: editor.comic, draftKey, changed, excluded };
     const automatic = !action && !excluded && turn.settings.direct && document.visibilityState === "visible";
-    if (!changed && (action === "apply" || automatic) && commit(proposal, action === "apply" || visible)) return;
+    const warning = [...result.checks.values()].some(check => check.warnings.length);
+    if (!warning && !changed && (action === "apply" || automatic) && commit(proposal, action === "apply" || visible)) return;
     setPreview(proposal);
     if (selected && action) {
       setView({ id: turn._id, visible: true });
@@ -215,7 +230,8 @@ export function useProposal({
 
   function apply(pageId = reviewPageId) {
     if (!currentPreview) return request("apply");
-    if (showing || (!currentPreview.changed && !cloudChanged)) commit(currentPreview, true, pageId);
+    const warning = [...currentPreview.checks.values()].some(check => check.warnings.length);
+    if (showing || (!warning && !currentPreview.changed && !cloudChanged)) commit(currentPreview, true, pageId);
     else showPreview();
   }
 
@@ -235,6 +251,7 @@ export function useProposal({
       pages: currentPreview.pages,
       pageIds: currentPreview.pageIds,
       modifiedLayers: currentPreview.modifiedLayers,
+      checks: currentPreview.checks,
       visible: showing,
       changed: currentPreview.changed || cloudChanged,
       inspect: () => actions.current?.inspect?.(),

@@ -4,11 +4,13 @@ import { createGeminiChat } from "@tanstack/ai-gemini";
 import { createOpenaiChat } from "@tanstack/ai-openai";
 import { createOpenRouterText } from "@tanstack/ai-openrouter";
 import type { AgentContext } from "../../agent/commands";
+import { needsComposition } from "../../agent/composition";
+import { planInStages } from "./stages";
 import { chatModels, maxPlanningCalls } from "../../agent/models";
 import { narrativeTargets } from "../../agent/narrative";
 import type { Doc } from "../_generated/dataModel";
 import { geminiConfig, openaiConfig } from "./direct";
-import { inlineImage, planTokenLimit, ProviderError, providerTimeout, type Reference } from "./generation";
+import { inlineImage, PlanFormatError, planTokenLimit, ProviderError, providerTimeout, type Reference } from "./generation";
 import { readRouterPlan } from "./openrouter";
 import { openRouterError } from "./routerErrors";
 import { allowsImages, providerSchema } from "./planSchema";
@@ -23,19 +25,15 @@ export async function planRequest(
   if (!model) throw new ProviderError("Modèle de conversation indisponible.");
   const parts: (TextPart | ImagePart)[] = [{ type: "text", content: text }];
   for (const reference of references) parts.push({ type: "text", content: reference.label }, inlineImage(reference));
-  const messages: ModelMessage[] = [{ role: "user", content: parts }];
   const role = turn.settings.role ?? "general";
   const remember = narrativeTargets(turn.narrative).length > 0;
-  const outputSchema = providerSchema(role, remember);
-  const router = model.provider === "openrouter" || model.provider === "trame";
-  const toolSchema = router ? undefined : remember ? providerSchema(role) : outputSchema;
-  const middleware = [trackPlanning(turn, publish)];
-  const systemPrompts = [
-    instructions, roleInstructions[role], toolInstructions, ...(allowsImages(role) ? [imageInstructions] : []),
+  const staged = !turn.revisionOf && !turn.annotations?.length && needsComposition(turn.text);
+  const prompts = [
+    instructions, roleInstructions[role], ...(staged ? [] : [toolInstructions]), ...(allowsImages(role) ? [imageInstructions] : []),
     ...(turn.narrative?.length ? [memoryInstructions] : []),
   ];
   if (turn.annotations?.length) {
-    systemPrompts.push(
+    prompts.push(
       "Pour chaque annotation, retrouve dans history la réponse portant son sourceTurnId. " +
       "pageId désigne la planche, sectionId une case ou un groupe, commandIndex la position dans commands à partir de zéro. " +
       "excluded liste les commandes non appliquées par index ou par identifiant de case préfixé par frame:. " +
@@ -45,11 +43,37 @@ export async function planRequest(
       "les identifiants actuels de readProject. Demande une précision uniquement si la cible reste ambiguë.",
     );
   }
+  const deadline = Date.now() + providerTimeout;
+  if (staged) {
+    return planInStages(turn, context, publish, (phase, instruction, data, tracker) => {
+      const schema = providerSchema(role, remember && phase === "artwork", phase);
+      return requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify(data) }],
+        [...prompts, instruction], schema, tracker, deadline);
+    });
+  }
+  const outputSchema = providerSchema(role, remember);
+  const router = model.provider === "openrouter" || model.provider === "trame";
+  const toolSchema = router ? undefined : remember ? providerSchema(role) : outputSchema;
+  return requestModel(key, turn, parts, prompts, outputSchema, trackPlanning(turn, publish), deadline,
+    studioTools(context, turn, references, toolSchema));
+}
+
+async function requestModel(
+  key: string, turn: Doc<"agentTurns">, parts: (TextPart | ImagePart)[], systemPrompts: string[],
+  outputSchema: ReturnType<typeof providerSchema>, tracker: ReturnType<typeof trackPlanning>, deadline: number,
+  tools?: ReturnType<typeof studioTools>,
+) {
+  const model = chatModels[turn.settings.chatModel as keyof typeof chatModels];
+  const router = model.provider === "openrouter" || model.provider === "trame";
+  const messages: ModelMessage[] = [{ role: "user", content: parts }];
+  const middleware = [tracker];
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) throw new ProviderError("Délai de préparation dépassé.");
   let completion: FinishInfo | undefined;
   if (router) {
     // Vertex rejects response_format + tools (400 INVALID_ARGUMENT), even though
     // AI Studio accepts them for the same OpenRouter model. Keep outputSchema off
-    // this route, including the last turn: tool_choice "none" still sends tools.
+    // tool-enabled requests. Independent composition passes can use JSON mode.
     systemPrompts.push(
       "Pour la réponse finale, fournis uniquement un objet JSON conforme à ce schéma, sans Markdown. Commence par message.\n" +
         JSON.stringify(outputSchema),
@@ -72,10 +96,10 @@ export async function planRequest(
       return response;
     },
     systemPrompts, middleware,
-    tools: studioTools(context, turn, references, toolSchema),
-    agentLoopStrategy: maxIterations(maxPlanningCalls),
+    tools,
+    agentLoopStrategy: maxIterations(tools ? maxPlanningCalls : 1),
   };
-  const timeout = setTimeout(() => abortController.abort(), providerTimeout);
+  const timeout = setTimeout(() => abortController.abort(), remaining);
   try {
     const stream = router
       ? chat({
@@ -84,7 +108,7 @@ export async function planRequest(
           adapter: createOpenRouterText(model.model as Parameters<typeof createOpenRouterText>[0], key, {
             appTitle: "Trame", timeoutMs: providerTimeout, retryConfig: { strategy: "none" },
           }),
-          modelOptions: { maxCompletionTokens: planTokenLimit },
+          modelOptions: { maxCompletionTokens: planTokenLimit, ...(!tools && { responseFormat: { type: "json_object" as const } }) },
         })
       : model.provider === "gemini"
         ? chat({
@@ -105,7 +129,7 @@ export async function planRequest(
       if (event.type === "CUSTOM" && event.name === "structured-output.complete") plan = event.value.object;
       if (event.type === "RUN_ERROR") {
         if (routerError) throw routerError;
-        if (String(event.code).startsWith("structured-output")) throw new ProviderError("Réponse incomplète. Réduisez le nombre de cases.");
+        if (String(event.code).startsWith("structured-output")) throw new PlanFormatError("Réponse incomplète. Réduisez le nombre de cases.");
         const status = httpStatus ?? Number(event.code);
         if (router && status) {
           throw openRouterError(status, undefined, JSON.stringify(event.rawEvent ?? event.message));

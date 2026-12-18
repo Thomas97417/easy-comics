@@ -1,6 +1,9 @@
 import { v, type Infer } from "convex/values";
 
 export const planningLabels = {
+  planArtwork: "Découpage et illustrations",
+  planLettering: "Effets et lettrage",
+  repairPlan: "Correction de la proposition",
   inspectPage: "Lecture de la planche",
   inspectLayer: "Lecture du calque",
   getStudioPresets: "Consultation des modèles de l’atelier",

@@ -1,4 +1,4 @@
-import { Check, CircleAlert, ListChecks } from "lucide-react";
+import { Check, CircleAlert, ListChecks, ScanEye } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { ComicPage } from "@/lib/comic/model";
@@ -9,6 +9,13 @@ export function Review({ review, page, before }: {
   page: ComicPage;
   before: ReactNode;
 }) {
+  const check = review.checks?.get(page.id);
+  const count = check?.adjusted.length ?? 0;
+  const warning = check?.warnings.length;
+  const report = check && [
+    ...check.adjusted.map(label => "Placement ajusté pour " + label),
+    ...check.warnings.map(label => "À vérifier · " + label),
+  ].join("\n");
   return (
     <div className="absolute inset-0 flex min-w-0 items-center gap-1 sm:gap-2">
       {before}
@@ -16,6 +23,17 @@ export function Review({ review, page, before }: {
         <h2 className="truncate text-xs font-semibold text-foreground sm:text-sm">Aperçu de la proposition</h2>
         <div className="flex min-w-0 items-center gap-1 text-[11px] leading-4 text-muted-foreground">
           <span className="min-w-0 shrink truncate" title={page.name}>{page.name}</span>
+          {check && (
+            <span role="status" title={report || "Contrôle des masques, du contraste et des chevauchements"}
+              className="inline-flex min-w-0 items-center gap-1">
+              {warning ? <CircleAlert aria-hidden="true" className="size-3 shrink-0 text-brand" /> :
+                <ScanEye aria-hidden="true" className="size-3 shrink-0" />}
+              <span className="truncate">
+                {warning ? "Rendu à vérifier" : count ? `Rendu vérifié · ${count} ajustement${count > 1 ? "s" : ""}` : "Rendu vérifié"}
+              </span>
+              {report && <span className="sr-only">{report}</span>}
+            </span>
+          )}
           {review.changed && (
             <span
               role="status"

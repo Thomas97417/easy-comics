@@ -39,7 +39,7 @@ function paintImage(context: CanvasRenderingContext2D, layer: ImageLayer) {
   context.drawImage(image, x, y, width, height);
 }
 
-function paintLayer(context: CanvasRenderingContext2D, layer: Layer & { clip?: ImagePlacement }) {
+export function paintLayer(context: CanvasRenderingContext2D, layer: Layer & { clip?: ImagePlacement }) {
   const { width, height } = layer;
   context.save();
   if (layer.clip) {

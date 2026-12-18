@@ -4,7 +4,7 @@ import type { Doc } from "../_generated/dataModel";
 import { imageModels } from "../../agent/models";
 import type { Drawing } from "../../agent/validate";
 import {
-  closestRatio, drawingPrompt, imageRatios, ProviderError, providerTimeout,
+  closestRatio, drawingPrompt, imageRatios, PlanFormatError, ProviderError, providerTimeout,
   type DrawingResponse, type Reference,
 } from "./generation";
 import { openRouterError } from "./routerErrors";
@@ -14,6 +14,7 @@ const root = "https://openrouter.ai/api/v1";
 // Only parse the final assistant turn. Partial text and tool arguments are never plans.
 export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "content" | "finishReason">): unknown {
   if (finishReason === "content_filter") throw new ProviderError("Réponse bloquée par le fournisseur.");
+  if (finishReason === "length") throw new PlanFormatError("Réponse incomplète. Réduisez le nombre de cases.");
   if (finishReason !== "stop") throw new ProviderError("Réponse incomplète. Réduisez le nombre de cases.");
   try {
     // Allow a short introductory line, never extract one candidate from several
@@ -22,7 +23,7 @@ export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "cont
     const fenced = /^```(?:json)?\s*\n([\s\S]*?)\n```$/i.exec(answer);
     return JSON.parse(fenced?.[1] ?? answer);
   } catch {
-    throw new ProviderError("Réponse JSON illisible ou incomplète. Réessayez la demande.");
+    throw new PlanFormatError("Réponse JSON illisible ou incomplète. Réessayez la demande.");
   }
 }
 

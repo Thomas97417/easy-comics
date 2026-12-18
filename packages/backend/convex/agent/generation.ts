@@ -26,6 +26,10 @@ export class ProviderError extends Error {
   }
 }
 
+// Only an invalid completion may be corrected inside the planning budget.
+// Never replay a payment, network failure, cancellation or content refusal.
+export class PlanFormatError extends ProviderError {}
+
 export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
   const context = contextSchema.parse(JSON.parse(turn.context));
   const text = JSON.stringify({

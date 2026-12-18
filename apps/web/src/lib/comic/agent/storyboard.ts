@@ -31,6 +31,12 @@ export type StoryboardPage = {
   sections: StoryboardSection[];
 };
 
+// A continuous panorama has one illustration section but several final frames.
+export function storyboardCaseCount(page: StoryboardPage) {
+  return page.sections.reduce((sum, section) =>
+    sum + Number(!!section.number) + section.steps.filter(step => step.command.tool === "cutPanel").length, 0);
+}
+
 function containingCase(sections: StoryboardSection[], box: Bounds) {
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
