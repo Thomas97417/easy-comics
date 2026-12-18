@@ -7,7 +7,6 @@ import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agen
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/components/ui/toast";
 import type { ComicPage, LayerEntry } from "@/lib/comic/model";
-import type { Memory, Story } from "@/lib/comic/agent/narrative";
 import { ChatCosts, SendButton } from "./composer-actions";
 import { ComposerContext } from "./composer-context";
 import { DictationBar, DictationButton } from "./dictation/controls";
@@ -17,7 +16,6 @@ import { MessageField } from "./message-field";
 import { MessageAnnotations } from "./message-annotations";
 import type { StoryboardDraft } from "./use-storyboard-draft";
 import type { DraftGallery } from "./use-draft-images";
-import { NarrativeMemory } from "./narrative-memory";
 import { promptExamples } from "./prompt-examples";
 import { PromptMenu, PromptStarters } from "./prompt-starters";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
@@ -28,10 +26,8 @@ type Props = Pick<AgentProps, "editor"> & {
   previous?: FunctionReturnType<typeof api.comicSeries.previousEpisodes>;
   connected: boolean;
   dictation: Dictation;
-  story: Story;
-  memory: Memory;
+  hasStory: boolean;
   includeMemory?: boolean;
-  onMemoryChange: (enabled: boolean) => void;
   empty: boolean;
   referencesOpen: boolean;
   active?: boolean;
@@ -54,10 +50,8 @@ export function Composer({
   editor, previous,
   connected,
   dictation,
-  story,
-  memory,
+  hasStory,
   includeMemory = true,
-  onMemoryChange,
   empty,
   referencesOpen,
   active,
@@ -165,17 +159,6 @@ export function Composer({
               </span>
             </label>
           )}
-          {memory && (
-            <NarrativeMemory
-              key={page.id}
-              draftKey={editor.draftKey}
-              story={story}
-              memory={memory}
-              enabled={includeMemory}
-              onEnabledChange={onMemoryChange}
-              busy={busy}
-            />
-          )}
         </ComposerContext>
         <div className="flex min-h-20 flex-col overflow-y-auto rounded-xl border border-input bg-background transition-colors focus-within:border-foreground/50 [scrollbar-width:thin]">
           <div className="shrink-0">
@@ -213,7 +196,7 @@ export function Composer({
               <DictationBar state={voice.state} cancel={voice.cancel} />
             ) : (
               <>
-                {connected ? (
+                {connected && (
                   <>
                     <AttachmentMenu
                       pages={editor.comic.pages}
@@ -225,9 +208,10 @@ export function Composer({
                     {!empty && !revising && (
                       <PromptMenu examples={examples} busy={busy} choose={choose} field={field} />
                     )}
-                    {options}
                   </>
-                ) : (
+                )}
+                {options}
+                {!connected && (
                   <span className="mr-auto pl-1.5 text-xs text-muted-foreground">Dictée du navigateur</span>
                 )}
                 <DictationButton
@@ -256,7 +240,7 @@ export function Composer({
             director={director}
             provider={chatProvider}
             dictationProvider={dictation.provider}
-            includesMemory={!!memory && includeMemory && story.length > 0}
+            includesMemory={includeMemory && hasStory}
           />
         )}
       </form>

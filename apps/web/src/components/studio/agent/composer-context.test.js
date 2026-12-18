@@ -88,7 +88,7 @@ test("seul un clic sur une suggestion liée au dessin le joint, même sans mémo
     const ui = render(createElement(ConvexProvider, { client }, createElement(StudioChat)));
     const input = ui.getByRole("textbox", { name: "Message à l’agent" });
     const button = (name) => ui.getByRole("button", { name });
-    const toggle = () => ui.getByRole("switch", { name: "Inclure la mémoire narrative dans cette conversation" });
+    const references = () => button("Références · Mémoire narrative désactivée");
     function typeMessage(text) {
       input.focus();
       fireEvent.change(input, { target: { value: text } });
@@ -97,7 +97,8 @@ test("seul un clic sur une suggestion liée au dessin le joint, même sans mémo
 
     expect(ui.queryByText("Repère pour l’agent")).toBeNull();
     expect(button("Créer une planche")).toBeTruthy();
-    expect(toggle().getAttribute("aria-checked")).toBe("false");
+    expect(ui.queryByRole("switch")).toBeNull();
+    expect(references().querySelector(".lucide-book-open")).toBeTruthy();
     fireEvent.click(button("Sélectionner la bulle"));
     expect(ui.queryByText("Repère pour l’agent")).toBeNull();
     expect(ui.queryByText(bubble.name)).toBeNull();
@@ -137,10 +138,10 @@ test("seul un clic sur une suggestion liée au dessin le joint, même sans mémo
     expect(input.value).toBe(framing);
     expect(sent).toHaveLength(1);
     expect(ui.queryByRole("button", { name: "Retirer le repère" })).toBeNull();
-    expect(button(/Mémoire narrative.*Désactivée/)).toBeTruthy();
+    expect(references().getAttribute("aria-expanded")).toBe("false");
     expect(ui.queryByText("Repère pour l’agent")).toBeNull();
     expect(ui.queryByText("Image jointe au message")).toBeNull();
-    expect(toggle().getAttribute("aria-checked")).toBe("false");
+    expect(ui.queryByRole("switch")).toBeNull();
     expect(ui.getByRole("textbox", { description: page.name })).toBe(input);
     expect(window.document.activeElement).toBe(input);
     await act(async () => fireEvent.click(button("Envoyer")));

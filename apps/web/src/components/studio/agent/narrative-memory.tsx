@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { BookOpenText, ChevronRight, PencilLine } from "lucide-react";
+import { BookOpen, BookOpenCheck, ChevronRight, PencilLine } from "lucide-react";
 import { maxNarrativePreviews } from "@my-better-t-app/backend/agent/narrative";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -7,7 +7,9 @@ import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
 import type { Memory, NarrativeEntry, Story } from "@/lib/comic/agent/narrative";
+import { comicPages } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
+import { PageThumbnail } from "../page-list-button";
 import { CorrectSummary } from "./correct-summary";
 import { NarrativePages } from "./narrative-pages";
 
@@ -32,9 +34,9 @@ export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledCha
     }
   }, [editing]);
 
-  if (!story.length) return null;
-  const count = story.length + (story.length === 1 ? " page" : " pages");
-  const Icon = editing ? PencilLine : BookOpenText;
+  const count = comicPages(story.length);
+  const Book = enabled ? BookOpenCheck : BookOpen;
+  const Icon = editing ? PencilLine : Book;
   const toggle = { checked: enabled, disabled: busy, onCheckedChange: onEnabledChange };
 
   return (
@@ -47,23 +49,39 @@ export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledCha
         }
       }}
     >
-      <div className="flex items-center">
-        <DialogTrigger
-          type="button"
-          className="group flex min-w-0 flex-1 items-center gap-1.5 border-r px-2.5 py-2 text-muted-foreground transition-colors hover:bg-muted focus-visible:-outline-offset-2"
-        >
-          <BookOpenText aria-hidden="true" className={cn("size-4 shrink-0", enabled && "text-primary")} />
-          <span className={cn("truncate font-medium", enabled && "text-foreground")}>Mémoire narrative</span>
-          <span className="ml-auto shrink-0 text-[11px]">{enabled ? count : "Désactivée"}</span>
-          <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 group-hover:text-foreground" />
-        </DialogTrigger>
-        <Switch
-          {...toggle}
-          className="mx-3"
-          aria-label="Inclure la mémoire narrative dans cette conversation"
-          title="Inclure la mémoire narrative dans cette conversation"
-        />
-      </div>
+      <section className={cn("overflow-hidden rounded-xl border bg-card", enabled && "border-primary/35")}>
+        <label className={cn("flex cursor-pointer items-center gap-2.5 p-3", enabled && "bg-accent/65")}>
+          <Book aria-hidden="true" className={cn("size-5 shrink-0", enabled ? "text-primary" : "text-muted-foreground")} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] font-semibold">Mémoire narrative</span>
+            <span className="block text-[11px] text-muted-foreground">
+              {enabled ? "Active" : "Inactive"} dans cette conversation
+            </span>
+          </span>
+          <Switch {...toggle} aria-label="Inclure la mémoire narrative dans cette conversation" />
+        </label>
+        {story.length ? (
+          <DialogTrigger
+            type="button"
+            className="group flex w-full items-center gap-3 border-t px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:-outline-offset-2"
+          >
+            <span aria-hidden="true" className="flex shrink-0 -space-x-4">
+              {story.slice(-3).map(({ page }) => (
+                <PageThumbnail key={page.id} page={page} className="h-10 w-7 rounded-sm bg-card ring-2 ring-card" />
+              ))}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-semibold">Consulter le récit</span>
+              <span className="block text-[11px] text-muted-foreground">{count} · Jusqu’à la page active</span>
+            </span>
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+          </DialogTrigger>
+        ) : (
+          <p className="border-t p-3 text-pretty text-muted-foreground">
+            Ajoutez du texte ou un dessin à la planche pour commencer le récit.
+          </p>
+        )}
+      </section>
       <DialogContent
         showCloseButton={!editing}
         className="flex max-h-[min(90dvh,46rem)] flex-col gap-0 overflow-hidden rounded-xl border p-0 shadow-xl ring-0 sm:max-w-2xl"

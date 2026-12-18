@@ -26,6 +26,7 @@ import { Options } from "./options";
 import { useAgentSettings } from "./use-agent-settings";
 import { useSelectedRequest } from "./studio-agent";
 import { References } from "./references";
+import { NarrativeMemory } from "./narrative-memory";
 import { AgentSetup } from "./setup";
 import { useProposal } from "./use-proposal";
 import { useStoryboardDraft } from "./use-storyboard-draft";
@@ -79,7 +80,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   const subscription = useContext(BillingContext)?.subscription;
   const exhausted = insufficientQuota(subscription, thread.settings.chatModel) ||
     (subscription?.tier === "pro" && studioOnly(thread.settings.chatModel));
-  const showReferences = connected && referencesOpen;
+  const includeMemory = thread.settings.includeMemory ?? true;
   const batch = {
     notes: draft.notes,
     gallery: pictures.batch,
@@ -90,7 +91,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         : proposal.working || thread.active !== draft.revisionOf ? "Terminez la demande en cours avant l’envoi."
         : undefined),
     // Text and attachments in the chat may belong to a different request.
-    send: () => submit("", [], thread.settings.includeMemory ?? true, false, "annotations"),
+    send: () => submit("", [], includeMemory, false, "annotations"),
   };
 
   function closeReferences() {
@@ -205,7 +206,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       {props.selected && <StudioAnnotations draft={{ ...draft, batch }} />}
       <SubscriptionAccess connections={connections} settings={thread.settings} change={change}
         openConnections={openConnections} disabled={proposal.working || busy} />
-      {!chatConnected && (
+      {!chatConnected && !referencesOpen && (
         <AgentSetup
           mode={connected || thread.turns.length ? "reconnect" : "connect"}
           provider={chatProvider}
@@ -226,7 +227,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
           active={active}
           draft={{ ...draft, batch }}
           visible={visible}
-          hidden={showReferences}
+          hidden={referencesOpen}
           busy={busy}
           connections={connections}
           openConnections={openConnections}
@@ -237,13 +238,24 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
           }}
         />
       )}
-      {showReferences && (
+      {referencesOpen && (
         <References
           id={referencesId}
           draftKey={draftKey}
           cards={thread.cards}
           selection={selectedLayers.find((layer) => layer.kind === "image")?.source}
           close={closeReferences}
+          memory={
+            <NarrativeMemory
+              key={studio.page.id}
+              draftKey={draftKey}
+              story={story}
+              memory={thread.memory}
+              enabled={includeMemory}
+              onEnabledChange={(includeMemory) => change({ includeMemory })}
+              busy={busy}
+            />
+          }
         />
       )}
       <Composer
@@ -255,12 +267,10 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         studio={studio}
         gallery={pictures.chat}
         attachSelection={pictures.attach}
-        story={story}
-        memory={thread.memory}
-        includeMemory={thread.settings.includeMemory}
-        onMemoryChange={(includeMemory) => change({ includeMemory })}
+        hasStory={story.length > 0}
+        includeMemory={includeMemory}
         empty={thread.turns.length === 0}
-        referencesOpen={showReferences}
+        referencesOpen={referencesOpen}
         busy={busy}
         active={!!thread.active}
         chatProvider={chatProvider}
@@ -270,20 +280,22 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         reuseAttachments={!!draft.revisionOf && !!active?.attachments.length}
         submit={submit}
         stop={proposal.working ? () => run(proposal.dismiss) : undefined}
-        options={connected && (
+        options={
           <Options
             change={change}
             settings={thread.settings}
+            connected={connected}
             connections={connections}
             openConnections={openConnections}
             toggleReferences={() => setReferencesOpen((open) => !open)}
             referencesId={referencesId}
-            referencesOpen={showReferences}
+            referencesOpen={referencesOpen}
             referencesTrigger={referencesTrigger}
             count={thread.cards.length}
+            memoryPages={includeMemory ? story.length : undefined}
             disabled={proposal.working || busy}
           />
-        )}
+        }
       />
     </TooltipProvider>
   );

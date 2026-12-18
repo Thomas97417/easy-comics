@@ -277,7 +277,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const responses = {
       "auth:getCurrentUser": { _id: "creator" },
       "agent/keys:connection": { connected: false },
-      "agent/studio:get": { settings: defaultOptions, cards: [] },
+      "agent/studio:get": { settings: defaultOptions, cards: [], memory: [] },
       "agent/studio:messages": { page: [], isDone: true, continueCursor: "" },
     };
     const listeners = new Set();
@@ -374,6 +374,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(prepared.value).toBe("Une page de nuit.");
     expect(getByRole("button", { name: "Envoyer" }).disabled).toBe(true);
     expect(queryByRole("button", { name: "Modèles et réglages" })).toBeNull();
+    fireEvent.click(getByRole("button", { name: /^Références · Mémoire narrative/ }));
+    expect(getByRole("switch", { name: /Inclure la mémoire narrative/ })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Retour à la conversation" }));
+    expect(prepared.value).toBe("Une page de nuit.");
     const configureKeys = getByRole("button", { name: "Google Gemini" });
     expect(getByRole("button", { name: "OpenAI" })).toBeTruthy();
     configureKeys.focus();
@@ -425,7 +429,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const composer = getByRole("form", { name: "Écrire à l’agent" });
     const attachments = getByRole("button", { name: "Ajouter une pièce jointe" });
     const mode = getByRole("button", { name: "Mode d’application · Aperçu" });
-    const references = getByRole("button", { name: "Références (personnages et style)" });
+    const references = getByRole("button", { name: "Références · Mémoire narrative activée · Aucune page à inclure" });
     const models = getByRole("button", { name: "Modèles et réglages" });
     for (const action of [attachments, references, models]) {
       expect(composer.contains(action)).toBe(true);
@@ -460,10 +464,17 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
 
     fireEvent.click(references);
     expect(references.getAttribute("aria-expanded")).toBe("true");
-    expect(getByRole("region", { name: "Personnages et style" }).id).toBe(references.getAttribute("aria-controls"));
+    expect(getByRole("region", { name: "Références" }).id).toBe(references.getAttribute("aria-controls"));
     expect(queryByRole("dialog")).toBeNull();
-    fireEvent.click(getByRole("button", { name: "Ajouter une fiche" }));
+    expect(getByRole("switch", { name: /Inclure la mémoire narrative/ }).getAttribute("aria-checked")).toBe("true");
+    expect(queryByRole("button", { name: /Consulter le récit/ })).toBeNull();
+    expect(getByText(/Ajoutez du texte ou un dessin/)).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Ajouter un style" }));
     expect(getByRole("region", { name: "Nouvelle fiche" })).toBeTruthy();
+    expect(getByRole("button", { name: "Style" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(getByRole("button", { name: "Annuler" }));
+    fireEvent.click(getByRole("button", { name: "Ajouter un personnage" }));
+    expect(getByRole("button", { name: "Personnage" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(getByRole("button", { name: "Annuler" }));
     fireEvent.click(getByRole("button", { name: "Retour à la conversation" }));
     expect(references.getAttribute("aria-expanded")).toBe("false");
@@ -549,7 +560,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(gallery.queryByRole("button", second)).toBeNull();
     expect(getByText("Génération de l’image 2 sur 2…")).toBeTruthy();
     expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("2");
-    expect(getByRole("button", { name: "Références (personnages et style)" })).toBeTruthy();
+    expect(getByRole("button", { name: /^Références · Mémoire narrative/ })).toBeTruthy();
     expect(mode.disabled).toBe(true);
     await act(async () => fireEvent.click(stopButton()));
     expect(finished).toHaveLength(2);

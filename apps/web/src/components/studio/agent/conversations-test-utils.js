@@ -14,7 +14,7 @@ import { notificationLink } from "@/lib/comic/notifications";
 import { AgentNotifications } from "./agent-notifications";
 import { useAgentConversations } from "./use-agent-conversations";
 
-function mockConversations(draftKey, implicit) {
+function mockConversations(draftKey, implicit, cards) {
   const listeners = new Set();
   const turns = new Map();
   const settingsByConversation = new Map();
@@ -52,7 +52,7 @@ function mockConversations(draftKey, implicit) {
           case "agent/studio:get": return {
             archived: archives.some((item) => item.conversationKey === conversationKey),
             settings: settingsByConversation.get(conversationKey) ?? defaultOptions,
-            cards: [], memory, active: turn?.status === "planning" ? turn._id : undefined,
+            cards, memory, active: turn?.status === "planning" ? turn._id : undefined,
           };
           case "agent/studio:messages": return { page: turn ? [turn] : [], isDone: true, continueCursor: "" };
         }
@@ -62,9 +62,19 @@ function mockConversations(draftKey, implicit) {
         return () => listeners.delete(listener);
       },
     }),
-    mutation: async (mutation, { conversationKey, requestId, text, completionId, narrative, summary, settings, title, initialSettings, context, archived }) => {
+    mutation: async (mutation, args) => {
+      const { conversationKey, requestId, text, completionId, narrative, summary, settings, title, initialSettings, context, archived } = args;
       mutations.push(getFunctionName(mutation));
       switch (getFunctionName(mutation)) {
+        case "agent/studio:saveCard": {
+          const { id, kind, name, description, image } = args;
+          const card = { _id: id ?? crypto.randomUUID(), kind, name, description, image };
+          cards = id ? cards.map((item) => item._id === id ? card : item) : [...cards, card];
+          break;
+        }
+        case "agent/studio:removeCard":
+          cards = cards.filter((item) => item._id !== args.id);
+          break;
         case "agent/studio:configure":
           settingsByConversation.set(conversationKey, settings);
           break;
@@ -125,7 +135,7 @@ function mockConversations(draftKey, implicit) {
   };
 }
 
-export async function withStudio(run, { implicit = false } = {}) {
+export async function withStudio(run, { implicit = false, cards = [] } = {}) {
   const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
   const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   Object.assign(process.env, env);
@@ -153,7 +163,7 @@ export async function withStudio(run, { implicit = false } = {}) {
   const layoutEffect = spyOn(effects, "useIsoLayoutEffect").mockImplementation(useLayoutEffect);
   const notifications = spyOn(toast, "add").mockImplementation(() => "toast");
   const draftKey = crypto.randomUUID();
-  const agent = mockConversations(draftKey, implicit);
+  const agent = mockConversations(draftKey, implicit, cards);
   const page = newPage("Page 1");
   page.layers.push({ ...newText(page, "bubble"), text: "Direction le port !" });
   const editor = {

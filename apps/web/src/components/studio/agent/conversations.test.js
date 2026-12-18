@@ -5,6 +5,18 @@ import { toast } from "@/components/ui/toast";
 import { mainConversation } from "@/lib/comic/agent/notifications";
 import { withStudio } from "./conversations-test-utils";
 
+function memoryControls(ui) {
+  const references = () => ui.getByRole("button", { name: /^Références · Mémoire narrative/ });
+  const toggle = () => ui.getByRole("switch", { name: "Inclure la mémoire narrative dans cette conversation" });
+  const enabled = () => !!references().querySelector(".lucide-book-open-check");
+  function toggleMemory() {
+    fireEvent.click(references());
+    fireEvent.click(toggle());
+    fireEvent.click(ui.getByRole("button", { name: "Retour à la conversation" }));
+  }
+  return { references, toggle, enabled, toggleMemory };
+}
+
 test("un projet neuf reste sans historique jusqu’au premier envoi réussi", () =>
   withStudio(async ({ agent, agents, ui, field, picker, menu, openDraft, send }) => {
     fireEvent.click(agents());
@@ -15,8 +27,8 @@ test("un projet neuf reste sans historique jusqu’au premier envoi réussi", ()
     expect(empty.getByText("Conversations récentes · 0")).toBeTruthy();
     expect(empty.queryByText("Conversation 1")).toBeNull();
     await openDraft();
-    const memory = () => ui.getByRole("switch", { name: "Inclure la mémoire narrative dans cette conversation" });
-    fireEvent.click(memory());
+    const { enabled, toggleMemory } = memoryControls(ui);
+    toggleMemory();
     expect(agent.mutations).toEqual([]);
     const error = spyOn(toast, "error").mockImplementation(() => "toast");
     const mutation = spyOn(agent.client, "mutation").mockRejectedValueOnce(new Error("Envoi refusé"));
@@ -25,7 +37,7 @@ test("un projet neuf reste sans historique jusqu’au premier envoi réussi", ()
       await waitFor(() => expect(error).toHaveBeenCalledTimes(1));
       expect(agent.keys()).toEqual([]);
       expect(field().value).toBe("Une première idée");
-      expect(memory().getAttribute("aria-checked")).toBe("false");
+      expect(enabled()).toBe(false);
     } finally {
       mutation.mockRestore();
       error.mockRestore();
@@ -33,7 +45,7 @@ test("un projet neuf reste sans historique jusqu’au premier envoi réussi", ()
     await act(async () => fireEvent.click(ui.getByRole("button", { name: "Envoyer" })));
     await waitFor(() => expect(agent.keys()).toHaveLength(1));
     expect(picker().textContent).toContain("Une première idée");
-    expect(memory().getAttribute("aria-checked")).toBe("false");
+    expect(enabled()).toBe(false);
     expect((await menu()).getByText("Conversations récentes · 1")).toBeTruthy();
   }, { implicit: true }));
 
@@ -74,14 +86,18 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(properties().getAttribute("aria-pressed")).toBe("false");
     expect(agents().getAttribute("aria-pressed")).toBe("true");
     await ui.findByRole("textbox", { name: "Message à l’agent" });
-    const memory = () => ui.getByRole("button", { name: /Mémoire narrative/ });
-    const quickToggle = () => ui.getByRole("switch", { name: "Inclure la mémoire narrative dans cette conversation" });
+    const { references, toggle, enabled, toggleMemory } = memoryControls(ui);
+    const story = () => ui.getByRole("button", { name: /Consulter le récit.*1 page/ });
     const dialogToggle = () => ui.getByRole("switch", { name: "Inclure dans cette conversation" });
-    expect(quickToggle().getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(quickToggle());
+    expect(enabled()).toBe(true);
+    expect(ui.queryByRole("switch", { name: /Inclure la mémoire narrative/ })).toBeNull();
+    fireEvent.click(references());
+    expect(toggle().getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle());
     expect(ui.queryByRole("dialog")).toBeNull();
-    expect(memory().textContent).toContain("Désactivée");
-    fireEvent.click(memory());
+    expect(enabled()).toBe(false);
+    expect(references().getAttribute("aria-label")).toContain("Mémoire narrative désactivée");
+    fireEvent.click(story());
     await ui.findByText("Direction le port !");
     expect(dialogToggle().getAttribute("aria-checked")).toBe("false");
     fireEvent.click(dialogToggle());
@@ -105,12 +121,13 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(ui.getByText("Extrait")).toBeTruthy();
     expect(dialogToggle().getAttribute("aria-checked")).toBe("true");
     fireEvent.click(ui.getByRole("button", { name: "Terminé" }));
-    await ui.findByRole("button", { name: /Mémoire narrative.*1 page/ });
-    expect(quickToggle().getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(quickToggle());
+    await ui.findByRole("button", { name: /Mémoire narrative activée.*1 page/ });
+    expect(toggle().getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle());
+    fireEvent.click(ui.getByRole("button", { name: "Retour à la conversation" }));
     await send("Préparer le décor");
     expect(agent.memories).toEqual([undefined]);
-    expect(quickToggle().getAttribute("aria-checked")).toBe("false");
+    expect(enabled()).toBe(false);
     typeMessage("Brouillon du décor");
     expect(agents().querySelector(".lucide-loader-circle")).toBeNull();
     expect(picker().querySelector(".lucide-loader-circle")).toBeTruthy();
@@ -136,7 +153,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(field().value).toBe("Brouillon du décor");
     await openDraft();
     expect(field().value).toBe("Écrire le dialogue");
-    expect(quickToggle().getAttribute("aria-checked")).toBe("true");
+    expect(enabled()).toBe(true);
     await act(async () => fireEvent.keyDown(field(), { key: "Enter" }));
     await waitFor(() => expect(agent.memories[1]).toMatchObject([{ pageId: page.id, excerpt: "Direction le port !" }]));
     expect(agent.keys()).toHaveLength(2);
@@ -172,7 +189,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     fireEvent.click(list.getByRole("button", { name: /Préparer le décor.*Non lu/ }));
     await waitFor(() => expect(field().value).toBe("Brouillon du décor"));
     expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(false);
-    fireEvent.click(memory());
+    fireEvent.click(references());
+    fireEvent.click(story());
     fireEvent.click(await edit());
     expect(summaryField().value).toBe("Au port");
     expect(saveSummary().disabled).toBe(true);
@@ -182,7 +200,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(ui.getByText("Votre résumé")).toBeTruthy();
     expect(dialogToggle().getAttribute("aria-checked")).toBe("false");
     fireEvent.click(ui.getByRole("button", { name: "Terminé" }));
-    await ui.findByRole("textbox", { name: "Message à l’agent" });
+    fireEvent.click(await ui.findByRole("button", { name: "Retour à la conversation" }));
     expect(field().value).toBe("Brouillon du décor");
     expect(agent.memories).toHaveLength(2);
     expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
@@ -213,7 +231,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(field().value).toBe("Écris un dialogue de quatre répliques entre deux personnages dont l’un cache un secret.");
     expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(false);
     expect(agent.mutations).toHaveLength(beforeExample);
-    fireEvent.click(quickToggle());
+    toggleMemory();
     await send("Réviser le dialogue");
     await waitFor(() => expect(agent.memories).toHaveLength(3));
     expect(agent.memories[2]).toBeUndefined();
@@ -225,7 +243,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     await send("Préparer la chute");
     await waitFor(() => expect(agent.memories).toHaveLength(4));
     expect(agent.memories[3]).toBeUndefined();
-    expect(quickToggle().getAttribute("aria-checked")).toBe("false");
+    expect(enabled()).toBe(false);
     await act(async () => router.navigate({ to: "/decouvrir" }));
     expect(ui.getByRole("heading", { name: "Découvrir" })).toBeTruthy();
     act(() => agent.finish(second, "La chute est prête."));
@@ -238,31 +256,31 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     const answer = await ui.findByRole("article", { name: "Réponse de l’agent" });
     expect(within(answer).getByText("La chute est prête.")).toBeTruthy();
     expect(agent.read).toEqual([main, second, second, second]);
-    expect(quickToggle().getAttribute("aria-checked")).toBe("false");
+    expect(enabled()).toBe(false);
 
     // Re-enable only the second conversation, then leave without sending another message.
-    fireEvent.click(quickToggle());
+    toggleMemory();
     expect((await reopen()).getByText("La chute est prête.")).toBeTruthy();
-    expect(quickToggle().getAttribute("aria-checked")).toBe("true");
+    expect(enabled()).toBe(true);
 
     // An explicit link overrides the saved conversation and becomes the new selection.
     await act(async () => router.navigate({ to: "/decouvrir" }));
     await act(async () => fireEvent.click(ui.getByRole("link", { name: "Découpage à valider" })));
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: mainConversation });
     expect(within(await ui.findByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
-    expect(quickToggle().getAttribute("aria-checked")).toBe("false");
+    expect(enabled()).toBe(false);
     await choose(/^Préparer la chute/);
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: second });
-    expect(quickToggle().getAttribute("aria-checked")).toBe("true");
+    expect(enabled()).toBe(true);
     await choose(/^Préparer le décor/);
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: mainConversation });
     expect((await reopen()).getByText("Le décor est prêt.")).toBeTruthy();
     await choose(/^Préparer la chute/);
-    await waitFor(() => expect(quickToggle().getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(enabled()).toBe(true));
     expect((await reopen()).getByText("La chute est prête.")).toBeTruthy();
     await choose(/^Préparer le décor/);
     expect((await reopen()).getByText("Le décor est prêt.")).toBeTruthy();
-    expect(quickToggle().getAttribute("aria-checked")).toBe("false");
+    expect(enabled()).toBe(false);
     expect(agent.memories).toHaveLength(4);
     const recent = await menu();
     fireEvent.click(recent.getByRole("button", { name: "Renommer la conversation" }));

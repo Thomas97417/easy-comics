@@ -207,11 +207,15 @@ Dans la barre flottante, cliquer sur le compteur pour relire, corriger ou retire
 
 **Générer** lance les illustrations retenues et joint les sources de retouche manquantes. Si seuls les dialogues restent, choisir **Continuer sans image**. Retirer une image déjà générée évite de l’insérer dans le projet, sans annuler son coût. Le mode **Automatique** applique les changements au projet inchangé dès qu’ils sont prêts.
 
-### Mémoire narrative
+### Références et mémoire narrative
+
+Dans **Agent IA**, le bouton en forme de livre ouvre **Références**. Un livre orange coché indique que la mémoire narrative est activée dans cette conversation. Survoler le bouton pour vérifier son état et le nombre de pages concernées.
+
+Sous **Fiches du projet**, choisir **+** à côté de **Personnages** ou **Styles**. Donner un nom à la fiche, puis ajouter une description ou une image si nécessaire. Pour reprendre un dessin de la planche, le sélectionner dans l’atelier et choisir **Utiliser la sélection**. Les huit fiches possibles sont communes à toutes les conversations du projet, même quand la mémoire narrative est désactivée.
 
 Pour créer une suite, ouvrir la dernière planche et décrire la scène dans **Agent IA**. Par exemple, « Prépare une page 5 en quatre cases. Fais revenir le drone de la page 1. »
 
-Ouvrir **Mémoire narrative** pour relire les pages dans l’ordre du récit. Choisir **Modifier** sur une page pour rédiger un résumé à partir de son extrait, même avant le premier envoi, ou modifier un résumé existant. **Enregistrer le résumé** conserve le texte (400 caractères maximum) sans modifier la planche ni envoyer de message.
+Dans **Références**, choisir **Consulter le récit** pour relire les pages dans l’ordre du récit. Choisir **Modifier** sur une page pour rédiger un résumé à partir de son extrait, même avant le premier envoi, ou modifier un résumé existant. **Enregistrer le résumé** conserve le texte (400 caractères maximum) sans modifier la planche ni envoyer de message.
 
 Pour activer ou désactiver la mémoire, utiliser l’interrupteur à droite de **Mémoire narrative** ou **Inclure dans cette conversation** dans la fenêtre. Ces deux commandes sont synchronisées. Le choix est enregistré dès le changement pour chaque conversation et conservé à la réouverture de l’atelier. La mémoire est activée par défaut.
 
