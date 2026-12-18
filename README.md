@@ -254,7 +254,8 @@ En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `r
 - **Cliquez dans une case** pour la sélectionner en orange. Faites-la glisser pour déplacer son contenu avec elle.
 - **Double-cliquez ou touchez deux fois** un élément pour le sélectionner. Si plusieurs calques se superposent à cet endroit, choisissez une miniature dans la liste. Survolez une ligne pour repérer le calque dans la case. **Alt + clic** permet aussi de les parcourir.
 - **Le contour bleu** désigne le calque actif. La case reste visible en pointillés orange et le reste de la planche s’assombrit. Glissez le calque pour le déplacer seul ou utilisez **Modifier** pour accéder à ses réglages.
-- **La barre flottante** indique le nombre de calques de la case. Ouvrez cette liste pour sélectionner un élément, le masquer, le verrouiller ou le déplacer dans la pile avec les flèches. Déverrouillez les calques avant de déplacer toute la case.
+- **La barre flottante** indique le nombre de calques de la case. Ouvrez cette liste pour sélectionner, masquer ou verrouiller un élément. Déverrouillez les calques avant de déplacer toute la case.
+- **Glissez une ligne vers le haut** pour placer le calque devant les autres, ou vers le bas pour le placer derrière. Sur écran tactile, faites un appui long avant de glisser. Au clavier, placez le focus sur la poignée, appuyez sur Espace, déplacez le calque avec ↑ ou ↓ et validez avec Espace. Échap annule le geste.
 - **Échap**, un clic à l’extérieur ou le bouton **Case** ramènent au cadre. Vous pouvez aussi saisir directement son bord ou utiliser le fil d’Ariane au-dessus du canevas.
 
 ## Créer et publier un webtoon

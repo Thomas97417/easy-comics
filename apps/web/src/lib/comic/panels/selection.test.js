@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
+import { indexLayers } from "../layer-index";
 import { flattenLayers } from "../layer-stack";
 import { newPage, newPanel, newText } from "../model";
 import { insertInPanel } from "./contents";
 import { shapes } from "./geometry";
 import { panelMasks } from "./picking";
-import { layersAtPoint, panelContents } from "./selection";
+import { layersAtPoint, panelContents, panelLayerMoves } from "./selection";
 
 const page = newPage("Planche");
 const frame = newPanel(page, { x: 0, y: 0, width: 200, height: 200 });
@@ -33,4 +34,25 @@ test("une case découpée respecte son masque et propose le contenu qui déborde
   expect(layersAtPoint(triangle, members, { x: 100, y: 100 })).toEqual([outside, background]);
   expect(layersAtPoint(triangle, members, { x: 5, y: 5 })).toEqual([outside]);
   expect(layersAtPoint({ ...triangle, hidden: true }, members, { x: 5, y: 5 })).toEqual([]);
+});
+
+test("les déplacements restent dans leur groupe et respectent le masque et les protections", () => {
+  const layer = (id, flags = {}) => ({ ...label, id, ...flags });
+  const children = [
+    layer("fond"), layer("hors", { overflow: true }), layer("protégé"), layer("verrouillé", { locked: true }),
+    layer("masqué", { hidden: true }), layer("devant", { overflow: true }),
+    { kind: "group", id: "groupe", layers: [layer("a"), layer("b")] },
+    { kind: "group", id: "fixe", locked: true, layers: [layer("c"), layer("d")] },
+  ];
+  const stack = insertInPanel([frame], frame.id, children, "case");
+  const index = indexLayers(stack);
+  const members = panelContents(index.layers, panelMasks(stack, index.layers, 1), frame);
+  const moves = panelLayerMoves(members, index, new Set(["protégé"]));
+  expect(moves.get("fond")).toEqual(new Set(["fond", "verrouillé", "masqué"]));
+  expect(moves.get("masqué")).toContain("verrouillé");
+  expect(moves.get("hors")).toEqual(new Set(["hors", "devant"]));
+  expect(moves.get("b")).toEqual(new Set(["a", "b"]));
+  for (const id of [frame.id, "protégé", "verrouillé", "groupe", "c", "d"]) {
+    expect(moves.has(id)).toBe(false);
+  }
 });

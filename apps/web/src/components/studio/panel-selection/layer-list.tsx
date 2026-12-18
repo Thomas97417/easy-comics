@@ -1,14 +1,15 @@
-import { memo, useMemo } from "react";
-import { ArrowDown, ArrowUp, Check, Eye, EyeOff, Frame, LockKeyhole, X } from "lucide-react";
+import { memo, useId, useMemo } from "react";
+import { Check, Frame, LockKeyhole, X } from "lucide-react";
 import { PopoverClose, PopoverTitle } from "@/components/ui/popover";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { layerLabels, type FrameLayer, type Layer } from "@/lib/comic/model";
-import { panelFrame } from "@/lib/comic/layer-stack";
+import { panelLayerMoves } from "@/lib/comic/panels/selection";
 import { cn } from "@/lib/utils";
 import { ComicSurface } from "../comic-surface";
-import { LayerLockButton } from "../layer-lock-button";
 import { LayerThumbnail } from "../layer-thumbnail";
+import { SortableList, SortableRow } from "../sortable-list";
 import { IconButton } from "../studio-controls";
+import { LayerActions } from "./layer-actions";
 
 const Thumbnail = memo(function Thumbnail({ layer }: { layer: Layer }) {
   const sample = useMemo(() => {
@@ -26,57 +27,6 @@ const Thumbnail = memo(function Thumbnail({ layer }: { layer: Layer }) {
   return <ComicSurface page={sample} previewWidth={72} className="size-8 shrink-0 rounded-md border" />;
 });
 
-function LayerActions({ editor, layer }: { editor: ComicEditor; layer: Layer }) {
-  const { layerIndex, protectedLayerIds } = editor;
-  const parent = layerIndex.byId.get(layer.id)?.ancestors.at(-1);
-  if (!parent) return null;
-  // Overflow artwork paints above the frame, so only swap within its plane.
-  const peers = parent.layers.filter(
-    (entry) =>
-      !parent.panel ||
-      (entry !== panelFrame(parent) && (entry.kind !== "group" && !!entry.overflow) === !!layer.overflow),
-  );
-  const index = peers.findIndex((entry) => entry.id === layer.id);
-  const blocked = protectedLayerIds.has(layer.id);
-  const locked = layer.locked || blocked;
-  const Visibility = layer.hidden ? EyeOff : Eye;
-  return (
-    <>
-      <IconButton
-        label={`${layer.hidden ? "Afficher" : "Masquer"} · ${layer.name}`}
-        disabled={locked}
-        onClick={() => {
-          editor.updateLayer(layer.id, { hidden: !layer.hidden });
-          if (!layer.hidden && layer.id === editor.layer?.id && editor.frame) editor.selectLayer(editor.frame.id);
-        }}
-      >
-        <Visibility />
-      </IconButton>
-      <LayerLockButton
-        name={layer.name}
-        locked={layer.locked}
-        disabled={blocked}
-        inherited={layerIndex.inheritedLocks.has(layer.id)}
-        onToggle={() => editor.setEntriesLocked(new Set([layer.id]), !layer.locked)}
-      />
-      {([1, -1] as const).map((step) => {
-        const neighbor = peers[index + step];
-        const Arrow = step === 1 ? ArrowUp : ArrowDown;
-        return (
-          <IconButton
-            key={step}
-            label={`${step === 1 ? "Monter" : "Descendre"} · ${layer.name}`}
-            disabled={locked || !neighbor || protectedLayerIds.has(neighbor.id)}
-            onClick={() => neighbor && editor.moveLayer(layer.id, neighbor.id)}
-          >
-            <Arrow />
-          </IconButton>
-        );
-      })}
-    </>
-  );
-}
-
 export type PanelMenuProps = {
   editor: ComicEditor;
   frame: FrameLayer;
@@ -92,32 +42,60 @@ export function PanelLayerList({
   onSelect,
   onPreview,
   manage,
-}: PanelMenuProps & { manage?: boolean }) {
+}: PanelMenuProps & { manage?: { sorting: boolean; setSorting: (sorting: boolean) => void } }) {
+  const title = useId();
+  const canManage = !!manage;
   const active = editor.layer?.id ?? frame.id;
+  const moves = useMemo(
+    () => (canManage ? panelLayerMoves(members, editor.layerIndex, editor.protectedLayerIds) : undefined),
+    [canManage, members, editor.layerIndex, editor.protectedLayerIds],
+  );
+  const sortable = !!moves?.size;
   return (
     <>
       <div className="flex items-center justify-between gap-2 px-1.5">
-        <PopoverTitle className="text-xs font-semibold">
+        <PopoverTitle id={title} className="text-xs font-semibold">
           {manage ? "Calques de la case" : "Sélectionner un élément"}
         </PopoverTitle>
         <PopoverClose render={<IconButton label="Fermer la liste" className="size-7" />}>
           <X />
         </PopoverClose>
       </div>
-      <div className="studio-scroll-area min-h-0 overflow-y-auto overscroll-contain">
+      {sortable && (
+        <p className="px-1.5 pb-1 text-[11px] text-muted-foreground">
+          Glissez un calque vers le haut pour le placer devant.
+        </p>
+      )}
+      <SortableList
+        labelledBy={title}
+        items={members}
+        disabled={!sortable}
+        canMove={(id, targetId) => !!moves?.get(id)?.has(targetId)}
+        onMove={editor.moveLayer}
+        onDraggingChange={(next) => {
+          manage?.setSorting(next);
+          if (next) onPreview();
+        }}
+        className="studio-scroll-area min-h-0 overflow-y-auto overscroll-contain [overflow-anchor:none]"
+      >
         {members.map((layer) => {
           const protectedLayer = editor.protectedLayerIds.has(layer.id);
           const locked = layer.locked || protectedLayer;
           const label = layer.kind === "text" && layer.sound ? "Onomatopée" : layerLabels[layer.kind];
           const description = "text" in layer && label === layer.name ? layer.text : label;
-          const preview = () => onPreview(layer.hidden ? undefined : layer.id);
+          const preview = () => {
+            if (!manage?.sorting && !layer.hidden) onPreview(layer.id);
+          };
           return (
-            <div
+            <SortableRow
               key={layer.id}
+              id={layer.id}
+              name={layer.name}
+              disabled={sortable && !moves?.has(layer.id)}
               className={cn(
-                "flex items-center rounded-lg px-1 hover:bg-muted focus-within:bg-muted",
+                "rounded-lg px-1 hover:bg-muted focus-within:bg-muted",
                 active === layer.id && "bg-blue-500/10",
-                manage && "[&_button[data-slot=button]]:size-8",
+                "data-dragging:ring-brand",
               )}
             >
               <button
@@ -145,10 +123,10 @@ export function PanelLayerList({
                 {active === layer.id && <Check className="size-3.5 text-blue-500" />}
               </button>
               {manage && <LayerActions editor={editor} layer={layer} />}
-            </div>
+            </SortableRow>
           );
         })}
-      </div>
+      </SortableList>
       <div className="border-t pt-1">
         <button
           type="button"

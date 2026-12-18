@@ -48,6 +48,7 @@ export function PanelToolbar({
   const { frame, editor, members, onSelect, onPreview } = menu;
   const ref = usePanelBar(frame, scale, viewport);
   const [side, setSide] = useState<"left" | "right" | "top" | "bottom">();
+  const [sorting, setSorting] = useState(false);
   const create = useContext(CreationContext);
   const child = editor.layer?.id !== frame.id ? editor.layer : undefined;
   const locked = child?.locked ?? !editor.canEditFrame;
@@ -56,6 +57,7 @@ export function PanelToolbar({
     const bar = ref.current;
     if (!next || !bar) {
       setSide(undefined);
+      setSorting(false);
       onPreview();
       return;
     }
@@ -95,7 +97,19 @@ export function PanelToolbar({
         </Button>
       )}
       {members.length > 0 && (
-        <Popover open={!!side} onOpenChange={changeOpen}>
+        <Popover
+          open={!!side}
+          onOpenChange={(open, details) => {
+            if (sorting && details.reason === "escape-key") {
+              // Let the drag sensor on document cancel the move without closing the list.
+              details.cancel();
+              details.allowPropagation();
+              details.event.preventDefault();
+              return;
+            }
+            changeOpen(open);
+          }}
+        >
           <PopoverTrigger render={<Button variant="ghost" className={buttonClass} />}>
             <Layers className="size-3.5" /> {members.length} {members.length > 1 ? "calques" : "calque"}
             <ChevronDown className="size-3" />
@@ -108,7 +122,7 @@ export function PanelToolbar({
           >
             <PanelLayerList
               {...menu}
-              manage
+              manage={{ sorting, setSorting }}
               onSelect={(id) => {
                 changeOpen(false);
                 onSelect(id);
