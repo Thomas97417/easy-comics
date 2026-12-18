@@ -38,7 +38,7 @@ test("l’atelier distingue la publication du brouillon et attend une confirmati
   const cloud = await mockDraft();
   const publish = spyOn(cloud, "publishSavedComic").mockResolvedValue({ publicationId: "chapter" });
   const { ui, button, router } = await mount(saved, url, project.title);
-  expect(await ui.findByText(/En ligne · v1 · Modifications non publiées/)).toBeTruthy();
+  expect(await ui.findByText("Enregistré · Modifications non publiées")).toBeTruthy();
   fireEvent.click(button("Publier les modifications"));
   const dialog = within(await ui.findByRole("dialog"));
   expect(dialog.getByText("L’ancienne île")).toBeTruthy();
@@ -60,7 +60,8 @@ test("restaurer une version rouvre les calques dans l’atelier sans publier", a
   const items = { page: [{ id: "ancienne", title: "Avant", at: 1, number: 1, editable: true, pageCount: 1 }], isDone: true, continueCursor: "" };
   const queries = { "comics/versions:history": { onUpdate: () => () => {}, localQueryResult: () => items } };
   const { ui, button, selected } = await mount(saved, url, project.title, { mutation, queries });
-  fireEvent.click(button("Historique des versions"));
+  fireEvent.mouseDown(button("Projet · " + project.title), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: "Historique des versions" }));
   fireEvent.click(await ui.findByRole("button", { name: "Restaurer" }));
   expect(mutation).not.toHaveBeenCalled();
   fireEvent.click(button("Restaurer en brouillon"));

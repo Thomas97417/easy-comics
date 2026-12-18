@@ -1,5 +1,5 @@
 import { Check, ChevronDown, LockKeyhole, Plus } from "lucide-react";
-import { useContext, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -12,6 +12,7 @@ import { StudioChapterDrafts } from "./studio-chapter-drafts";
 import { useStudioChapterLists } from "./use-studio-chapter-lists";
 
 type Props = {
+  children: ReactNode;
   series: OwnedSeries;
   projectId?: string;
   chapter?: number;
@@ -21,7 +22,7 @@ type Props = {
   scheduled: boolean;
 };
 
-export function StudioChapterMenu({ series, projectId, chapter, title, scheduled, draftKey, pageCount }: Props) {
+export function StudioChapterMenu({ children, series, projectId, chapter, title, scheduled, draftKey, pageCount }: Props) {
   const tab = useContext(ProjectTabContext);
   const [open, setOpen] = useState(false);
   const lists = useStudioChapterLists(series._id, draftKey, tab?.ownerId);
@@ -38,25 +39,26 @@ export function StudioChapterMenu({ series, projectId, chapter, title, scheduled
         render={
           <Button
             type="button" variant="ghost"
-            className="h-[22px] max-w-full min-w-0 gap-1 rounded-md px-1.5 text-[11px] @xs:h-8 @xs:gap-1.5 @xs:px-2 @xs:text-xs @lg:text-[13px]"
+            className="h-7 min-w-0 shrink gap-1 rounded-md px-1.5 text-xs font-semibold @xs:gap-1.5 @xs:text-[13px] @md:text-sm"
           />
         }
       >
-        <span className="shrink-0 text-muted-foreground">
+        <span className="shrink-0">
           <span className="hidden @md:inline">Chapitre </span><span className="@md:hidden">Ch. </span>{number}
         </span>
         <span className="text-muted-foreground" aria-hidden="true">·</span>
         <span className="truncate">{title}</span>
-        {chapter === undefined && <span className="hidden text-[10px] text-muted-foreground @xl:inline">{draft}</span>}
         <ChevronDown className="size-3.5 text-muted-foreground" />
       </DropdownMenuTrigger>
       {/* L’éditeur masqué suspend les animations. Démonter le menu avant le changement d’onglet. */}
-      {open && lists && (
+      {open && (
         <StudioMenu className="flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden">
           <DropdownMenuGroup className="studio-scroll-area min-h-0 overflow-y-auto">
+            {children}
             <DropdownMenuLabel className="truncate">{series.title}</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {lists.chapters.results.map((item) => {
+            {!lists && <p role="status" className="p-2 text-xs text-muted-foreground">Chargement des chapitres…</p>}
+            {lists?.chapters.results.map((item) => {
               const current = item.projectId === projectId;
               return (
                 <DropdownMenuItem
@@ -80,15 +82,15 @@ export function StudioChapterMenu({ series, projectId, chapter, title, scheduled
                 <Check className="size-4 text-primary" aria-label="Chapitre actif" />
               </DropdownMenuItem>
             )}
-            {(lists.chapters.status === "CanLoadMore" || lists.chapters.status === "LoadingMore") && (
+            {lists && (lists.chapters.status === "CanLoadMore" || lists.chapters.status === "LoadingMore") && (
               <DropdownMenuItem closeOnClick={false} disabled={lists.chapters.status === "LoadingMore"} onClick={lists.chapters.loadMore}>
                 {lists.chapters.status === "LoadingMore" ? "Chargement…" : "Afficher plus de chapitres"}
               </DropdownMenuItem>
             )}
-            <StudioChapterDrafts
+            {lists && <StudioChapterDrafts
               series={series} drafts={lists.drafts} local={lists.local}
               current={chapter === undefined && !scheduled ? { draftKey, projectId, title, pageCount } : undefined}
-            />
+            />}
           </DropdownMenuGroup>
           <DropdownMenuSeparator className="my-1 shrink-0" />
           <DropdownMenuItem

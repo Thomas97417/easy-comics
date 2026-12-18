@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { AdaptDialog } from "./adapt-dialog";
 import { layerShortcuts, shortcutText } from "./layer-shortcuts";
+import { StudioExport } from "./studio-export";
 import { StudioPreview } from "./studio-preview";
 import type { StudioDialog } from "./studio-header";
 
@@ -77,6 +78,7 @@ const shortcuts = [
 ];
 
 export function StudioDialogs({ editor, dialog, onClose }: Props) {
+  if (dialog === "export") return <StudioExport editor={editor} onClose={onClose} />;
   if (dialog === "preview") {
     return <StudioPreview comic={editor.comic} startPageId={editor.page.id} onClose={onClose} />;
   }

@@ -19,6 +19,8 @@ export function useStudioSave(editor: ComicEditor, ownerId?: string) {
   const project = useQuery(api.comicProjects.getMine, cloud ? { projectId: cloud.projectId } : "skip");
   const stale = !!project && !!cloud && project.revision > cloud.revision;
   const { comic, draftKey, isCloudCurrent, savingToCloud, ready } = editor;
+  // La réponse HTTP peut arriver avant la mise à jour de la requête Convex.
+  const modified = !isCloudCurrent || (!!project && !!cloud && cloud.revision > project.revision);
 
   async function commit(mode: "manual" | "auto" | "copy" | "publish" | "replace", replacement?: Comic, versionId?: string) {
     if (running.current || !ready || !ownerId) return;
@@ -112,6 +114,6 @@ export function useStudioSave(editor: ComicEditor, ownerId?: string) {
     }
   }
 
-  return { cloud, project, stale, refresh, commit, replace, problem };
+  return { cloud, project, modified, stale, refresh, commit, replace, problem };
 }
 export type StudioSave = ReturnType<typeof useStudioSave>;

@@ -1,65 +1,66 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
-import { CloudUpload, CopyPlus, RefreshCw, History, LoaderCircle, Send } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
+import { useContext } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { StudioSave } from "@/hooks/use-studio-save";
-import { useContext } from "react";
-import { ProjectTabContext } from "./projects/project-tab";
 import { publicationAction, unpublished } from "@/lib/comic/versions";
 import { cn } from "@/lib/utils";
+import { ProjectTabContext } from "./projects/project-tab";
 
-const saveClass = "h-8 gap-1.5 rounded-md px-2 font-semibold sm:h-[34px] sm:px-2.5";
+const actionClass = "mr-0.5 h-9 cursor-pointer rounded-md px-2 text-xs font-semibold max-sm:grow sm:px-3 pointer-coarse:h-11";
+const firstSave = "Enregistrer sur mon compte";
 
 type Props = {
   editor: ComicEditor;
-  ownerId?: string;
   save: StudioSave;
-  onHistory: () => void;
+  preparing: boolean;
   onPublish: () => void;
 };
 
-export function StudioCloudSave({ editor, ownerId, save, onHistory, onPublish }: Props) {
+export function StudioCloudSave({ editor, save, preparing, onPublish }: Props) {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const returnTo = useLocation({ select: location => location.href });
-  const { savingToCloud: saving, ready } = editor;
   const tab = useContext(ProjectTabContext);
-  const { project, stale } = save;
-  const reload = stale && editor.isCloudCurrent;
-  const conflict = !reload && (stale || save.problem === "conflict");
-  const label = reload ? "Charger la dernière version du compte" : conflict ? "Enregistrer une copie" : "Enregistrer le brouillon";
-  async function saveDraft() {
-    if (reload) return save.refresh();
-    const saved = await save.commit(conflict ? "copy" : "manual");
-    if (conflict && saved) tab?.openProject({ projet: saved._id });
-  }
-  const dirty = !editor.isCloudCurrent;
-  const publish = publicationAction(project, dirty);
-  const active = !project?.publicationId || project.publicationIsPrivate || dirty || unpublished(project);
+  const { project, stale, problem, modified } = save;
+  const { isCloudCurrent, savingToCloud } = editor;
+  const busy = preparing || savingToCloud;
+  const disabled = busy || !editor.ready || isLoading || !tab?.ownerId;
 
   if (!isLoading && !isAuthenticated) return (
-    <Link to="/sign-in" search={{ retour: returnTo }} aria-label="Se connecter pour enregistrer et publier"
-      title="Se connecter pour enregistrer et publier" className={cn(buttonVariants({ variant: "secondary" }), saveClass)}>
-      <CloudUpload className="size-4" /> <span className="hidden sm:inline">Enregistrer</span>
-    </Link>
+    <Link to="/sign-in" search={{ retour: returnTo }} title="Se connecter pour enregistrer sur le compte"
+      className={cn(buttonVariants({ variant: "brand" }), actionClass)}>{firstSave}</Link>
   );
 
-  const disabled = saving || !ready || isLoading || !ownerId;
-  return (
-    <>
-      {project && <Button variant="ghost" aria-label="Historique des versions" title="Historique des versions"
-        className="hidden size-8 rounded-md lg:inline-flex" onClick={onHistory}><History /></Button>}
-      <Button type="button" variant="outline" aria-label={label} title={label} disabled={disabled || (reload && !editor.canReplace)}
-        onClick={() => void saveDraft()} className={saveClass}>
-        {saving ? <LoaderCircle className="animate-spin" /> : reload ? <RefreshCw /> : conflict ? <CopyPlus /> : <CloudUpload />}
-        <span className="hidden md:inline">{reload ? "Actualiser" : conflict ? "Créer une copie" : "Enregistrer"}</span>
+  function action(label: string, onClick: (() => void) | undefined, variant: "brand" | "outline" = "brand") {
+    return (
+      <Button type="button" variant={variant} className={actionClass}
+        disabled={disabled || !onClick} aria-busy={busy} onClick={onClick}>
+        {busy && <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin max-[370px]:hidden" />}
+        {label}
       </Button>
-      <Button type="button" variant={active ? "brand" : "secondary"} className={cn(saveClass, "mr-0.5")}
-        disabled={disabled || stale || conflict || (!!save.cloud && !project)} onClick={onPublish} aria-label={publish} title={publish}>
-        <Send />
-        <span className="hidden min-[490px]:inline xl:hidden">{publish === "Publier les modifications" ? "Mettre à jour" : publish}</span>
-        <span className="hidden xl:inline">{publish}</span>
-      </Button>
-    </>
-  );
+    );
+  }
+
+  if (stale && isCloudCurrent) return action("Actualiser le brouillon", editor.canReplace ? save.refresh : undefined);
+  if (stale || problem === "conflict" || project === null) {
+    return action("Enregistrer une copie", async () => {
+      const copy = await save.commit("copy");
+      if (copy) tab?.openProject({ projet: copy._id });
+    });
+  }
+  if (problem) return action("Réessayer", () => void save.commit("manual"));
+  if (!save.cloud) return action(firstSave, () => void save.commit("manual"));
+  if (!project) return action("Chargement…", undefined, "outline");
+  if (project.scheduledAt) return action("Gérer la programmation", onPublish, "outline");
+  if (project.publicationId && !project.publicationIsPrivate && !modified && !unpublished(project)) {
+    return (
+      <Link to="/publications/$publicationId" params={{ publicationId: project.publicationId }}
+        target="_blank" rel="noopener" className={cn(buttonVariants({ variant: "outline" }), actionClass)}>
+        Voir en ligne
+      </Link>
+    );
+  }
+  return action(publicationAction(project, modified), onPublish);
 }

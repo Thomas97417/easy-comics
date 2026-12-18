@@ -243,9 +243,9 @@ En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `r
 
 ## Enregistrer, publier et restaurer un chapitre
 
-1. L’atelier enregistre le brouillon sur l’appareil. Après le premier **Enregistrer** sur le compte, il synchronise le projet ouvert après huit secondes sans modification. **Publier** enregistre aussi les modifications avant d’ouvrir la confirmation.
+1. L’atelier enregistre le brouillon sur l’appareil. Choisir **Enregistrer sur mon compte** pour activer la synchronisation automatique du projet ouvert après huit secondes sans modification. Le statut sous le titre indique ce qui est enregistré et ce qui est en ligne. **Publier** enregistre aussi les modifications avant d’ouvrir la confirmation.
 2. Chaque publication crée une version numérotée. Pour corriger un chapitre, rouvrir le projet et choisir **Publier les modifications** dans l’atelier. Si la correction se trouve déjà dans un autre brouillon, ouvrir celui-ci dans l’atelier, choisir **Publier**, sélectionner la série puis **Corriger un chapitre existant**. Vérifier le chapitre cible avant de remplacer son brouillon. Le numéro du chapitre, son lien, les commentaires et les statistiques restent les mêmes. Cocher la case pour prévenir les abonnés de la correction.
-3. Dans **Historique des versions**, comparer au brouillon ou restaurer une version. La restauration et le remplacement conservent le brouillon précédent. La publication en ligne et les sorties programmées restent inchangées.
+3. Ouvrir le menu du titre du chapitre ou du projet pour accéder à **Exporter** et à **Historique des versions**. Dans l’historique, comparer au brouillon ou restaurer une version. La restauration et le remplacement conservent le brouillon précédent. La publication en ligne et les sorties programmées restent inchangées.
 4. Dans **Mes créations**, le menu du projet permet de retirer un chapitre. À la remise en ligne, on peut reprendre la dernière publication ou publier les modifications.
 
 Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaque nouvelle version conserve sa source et son rendu dans le stockage. Les anciennes publications sont intégrées à l’historique à la demande. Lorsque la source ne peut plus être identifiée, la restauration récupère uniquement les images, dans les limites du format du projet.
