@@ -4,7 +4,10 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { isImageCommand } from "@my-better-t-app/backend/agent/commands";
 import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { toast } from "@/components/ui/toast";
+import { prepareCuts } from "@/lib/comic/agent/panels";
 import { compose } from "@/lib/comic/agent/compose";
+import { compositionScope, useDirector, wantsDirection } from "./use-director";
+import { prepareLettering, reviewComposition } from "@/lib/comic/agent/composition/review";
 import { drawingBlob } from "@/lib/comic/agent/files";
 import type { Comic } from "@/lib/comic/model";
 import { watchDraft } from "@/lib/comic/storage";
@@ -12,7 +15,8 @@ import type { AgentProps, ProposalReview, Turn } from "./types";
 import { useFinishTurn } from "./use-finish-turn";
 import { usePlanReview } from "./use-plan-review";
 
-type Proposal = ReturnType<typeof compose> & {
+export type Proposal = ReturnType<typeof reviewComposition> & {
+  after?: boolean;
   base: Comic;
   draftKey: string;
   turn: Turn;
@@ -61,14 +65,15 @@ export function useProposal({
   const projection = useMemo<{ prepared?: Proposal; error?: string }>(() => {
     if (!selected || !stored || stored.base === comic) return { prepared: stored };
     try {
-      const result = compose(comic, stored.turn.scope, stored.plan, stored.images, false, stored);
-      return { prepared: { ...stored, ...result, base: comic, changed: true } };
+      const result = compose(comic, compositionScope(stored.turn), stored.plan, stored.images, false, stored);
+      return { prepared: { ...stored, ...reviewComposition(stored.plan, result), base: comic, changed: true } };
     } catch (error) {
       return { error: proposalError(error) };
     }
   }, [comic, selected, stored]);
   const { prepared } = projection;
-  const currentPreview = selected ? prepared : undefined;
+  const director = useDirector(selected ? prepared : undefined, active);
+  const currentPreview = director.current;
   const viewPreference = view && view.id === ready ? view.visible : undefined;
   const showing = !!currentPreview && (viewPreference ?? visible);
 
@@ -82,6 +87,7 @@ export function useProposal({
   );
 
   function commit(proposal: Proposal, notify = true, pageId = proposal.pages[0].id) {
+    if (director.pending) return false;
     if (proposal.base !== editor.comic || applied.current === proposal.turn._id || applying.current) return false;
     if (claimCommit && !claimCommit()) return false;
     applying.current = { proposal, notify, pageId };
@@ -107,6 +113,7 @@ export function useProposal({
     if (notify) toast.success("Proposition appliquée", "Annuler rétablit la version précédente.");
     void finish({
       id: proposal.turn._id, applied: true,
+      ...(proposal.after && { after: true }),
       ...(proposal.excluded?.length && { excluded: proposal.excluded }),
     }).catch(() => {
       toast.error("Changements appliqués localement", "Le fil n’a pas pu être actualisé.");
@@ -139,7 +146,15 @@ export function useProposal({
         if (!needed.has(c.id) || images.has(c.id)) continue;
         images.set(c.id, await drawingBlob(draftKey, active.outputs[i], signal));
       }
-      if (!signal.aborted) show(active, plan, images, action);
+      if (plan.commands.some((command) => command.tool === "cutPanel")) {
+        await prepareCuts(editor.comic, plan, images);
+      }
+      signal.throwIfAborted();
+      const base = editor.comic;
+      const result = compose(base, compositionScope(active), plan, images, false, cache.current);
+      const pending = prepareLettering(plan, result);
+      if (pending) await pending;
+      if (!signal.aborted) show(active, plan, images, action, base, result);
     } catch (error) {
       if (!signal.aborted)
         setFailure(proposalError(error));
@@ -148,10 +163,12 @@ export function useProposal({
     }
   });
 
-  const show = useEffectEvent((turn: Turn, plan: AgentPlan, images: Map<string, Blob>, action?: ProposalAction) => {
+  const show = useEffectEvent((turn: Turn, plan: AgentPlan, images: Map<string, Blob>, action: ProposalAction | undefined,
+    base: Comic, initial: ReturnType<typeof compose>) => {
     if (turn._id !== ready || !turn.plan || applied.current === turn._id) return;
     const ids = cache.current;
-    const result = compose(editor.comic, turn.scope, plan, images, false, ids ?? undefined);
+    const result = reviewComposition(plan, base === editor.comic ? initial :
+      compose(editor.comic, compositionScope(turn), plan, images, false, initial));
     result.pageIds.forEach((value, key) => ids?.pageIds.set(key, value));
     result.layerIds.forEach((value, key) => ids?.layerIds.set(key, value));
     const original = origin.current;
@@ -163,13 +180,23 @@ export function useProposal({
       cloudChanged;
     const proposal = { ...result, turn, plan, images, base: editor.comic, draftKey, changed, excluded };
     const automatic = !action && !excluded && turn.settings.direct && document.visibilityState === "visible";
-    if (!changed && (action === "apply" || automatic) && commit(proposal, action === "apply" || visible)) return;
+    const warning = [...result.checks.values()].some(check => check.warnings.length);
+    if (!wantsDirection(turn, plan) && !warning && !changed &&
+      (action === "apply" || automatic) && commit(proposal, action === "apply" || visible)) return;
     setPreview(proposal);
     if (selected && action) {
       setView({ id: turn._id, visible: true });
       closePanel();
     }
   });
+
+  const applyDirected = useEffectEvent(() => {
+    if (!currentPreview || !director.eligible || director.pending || director.error || excluded || cloudChanged ||
+      currentPreview.changed || !active?.settings.direct || active.direction?.stage !== "complete" ||
+      document.visibilityState !== "visible" || [...currentPreview.checks.values()].some(check => check.warnings.length)) return;
+    commit(currentPreview, visible);
+  });
+  useEffect(() => { applyDirected(); }, [currentPreview, active?.direction?.stage]);
 
   useEffect(() => {
     const request = requested.current;
@@ -210,8 +237,10 @@ export function useProposal({
   }
 
   function apply(pageId = reviewPageId) {
+    if (director.pending) return;
     if (!currentPreview) return request("apply");
-    if (showing || (!currentPreview.changed && !cloudChanged)) commit(currentPreview, true, pageId);
+    const warning = [...currentPreview.checks.values()].some(check => check.warnings.length);
+    if (showing || (!director.error && !warning && !currentPreview.changed && !cloudChanged)) commit(currentPreview, true, pageId);
     else showPreview();
   }
 
@@ -229,8 +258,15 @@ export function useProposal({
       id: currentPreview.turn._id,
       base: currentPreview.base,
       pages: currentPreview.pages,
+      sequences: currentPreview.comic.webtoon ? currentPreview.comic.pages : undefined,
       pageIds: currentPreview.pageIds,
       modifiedLayers: currentPreview.modifiedLayers,
+      checks: currentPreview.checks,
+      comparing: director.pending,
+      comparison: director.comparison && {
+        selected: director.comparison.selected,
+        choose: director.comparison.choose,
+      },
       visible: showing,
       changed: currentPreview.changed || cloudChanged,
       inspect: () => actions.current?.inspect?.(),
@@ -238,16 +274,17 @@ export function useProposal({
       show: () => actions.current?.show(),
       hide: () => actions.current?.hide(),
     });
-  }, [registerReview, currentPreview, showing, cloudChanged]);
+  }, [registerReview, currentPreview, showing, cloudChanged, director.pending, director.comparison?.selected]);
 
   return {
     origin,
+    director,
     review,
     showPreview,
     needsPreview: !showing && (currentPreview?.changed || cloudChanged),
-    working: active?.status === "planning" || active?.status === "drawing",
+    working: active?.status === "planning" || active?.status === "drawing" || director.pending,
     dismiss,
-    loading,
+    loading: loading || director.pending,
     failure: failure ?? projection.error,
     showing,
     togglePreview: showing ? hidePreview : showPreview,

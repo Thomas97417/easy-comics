@@ -6,6 +6,7 @@ import { JSDOM } from "jsdom";
 import { createElement, useState } from "react";
 import { useComicProject } from "@/hooks/use-comic-project";
 import { newPage, newPanel, newText } from "@/lib/comic/model";
+import { blankComic } from "@/lib/comic/webtoon";
 import { LayersPanel } from "../layers-panel";
 import { useLayerPanel } from "../use-layer-panel";
 import { useStudioReview } from "../use-studio-review";
@@ -20,7 +21,7 @@ for (const [key, value] of Object.entries(previous)) {
   else process.env[key] = value;
 }
 
-test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les pages à valider", async () => {
+function setupCanvas() {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
   const globals = {
     window: dom.window,
@@ -36,6 +37,64 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
   Object.assign(globalThis, globals);
   dom.window.HTMLCanvasElement.prototype.getContext = () => null;
   Object.defineProperty(dom.window.document, "fonts", { value: { load: async () => [] } });
+  return () => {
+    cleanup();
+    dom.window.close();
+    Object.assign(globalThis, previous);
+  };
+}
+
+test("l’aperçu webtoon montre l’espace proposé et la suite du chapitre avant application", async () => {
+  const restore = setupCanvas();
+  const comic = blankComic(true);
+  const initialDraft = { comic, draftKey: crypto.randomUUID() };
+  const pageId = comic.pages[0].id;
+  const turn = {
+    _id: "webtoon", requestId: "request", status: "ready", settings: defaultOptions, outputs: [],
+    scope: { active: pageId, selection: [] },
+    plan: JSON.stringify({ message: "Un silence", commands: [
+      { tool: "updatePage", pageId, patch: { height: 2400, gapAfter: 720, background: "#ffeed0" } },
+      { tool: "createPage", pageId: "fin", name: "Révélation", width: 1080, height: 2600, cover: true },
+    ] }),
+  };
+  const noop = () => {};
+  let proposal, editor;
+  function Studio() {
+    const preview = useStudioReview(useComicProject({ initialDraft }));
+    editor = preview.editor;
+    proposal = useProposal({
+      editor, visible: true, registerReview: preview.register, closePanel: noop,
+      reviewPageId: preview.page.id,
+    }, turn);
+    return createElement(Workspace, {
+      agent: true, editor, showProperties: noop, page: preview.page, readOnly: preview.readOnly,
+      review: preview.review, selectPage: preview.selectPage, keepAspect: false, tool: "select", setTool: noop,
+      showMeasurements: false, toggleMeasurements: noop, panel: null, togglePanel: noop, onEditImage: noop, onImport: noop,
+    });
+  }
+  try {
+    const ui = render(createElement(ConvexProvider, { client: { mutation: async () => {} } }, createElement(Studio)));
+    await ui.findByRole("group", { name: "Aperçu de la proposition" });
+    const active = ui.container.querySelector("[data-active-sequence]");
+    expect(active.style.backgroundColor).toBe("rgb(255, 238, 208)");
+    expect(parseFloat(active.style.paddingBottom)).toBeCloseTo(100 * 720 / 1080);
+    expect(ui.queryByRole("slider", { name: "Espace après la séquence" })).toBeNull();
+    expect(editor.comic).toBe(comic);
+    fireEvent.click(ui.getByRole("button", { name: "Modifier Révélation" }));
+    expect(ui.getByRole("img", { name: "Révélation" })).toBeTruthy();
+    await act(async () => proposal.apply());
+    expect(editor.comic.pages[0]).toMatchObject({ height: 2400, gapAfter: 720 });
+    expect(editor.comic.coverPageId).toBe(editor.page.id);
+    expect(editor.page.name).toBe("Révélation");
+    act(() => editor.undo());
+    expect(editor.comic).toEqual(comic);
+  } finally {
+    restore();
+  }
+});
+
+test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les pages à valider", async () => {
+  const restore = setupCanvas();
   const original = newPage("Ouverture", { width: 1000, height: 1400 });
   const caption = { ...newText(original, "text"), name: "Légende" };
   const frame = { ...newPanel(original), name: "Case témoin" };
@@ -58,6 +117,7 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
   const noop = () => {};
   let edited;
   let editing;
+  let proposal;
 
   function Studio() {
     const [active, setActive] = useState();
@@ -67,7 +127,7 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     const layerPanel = useLayerPanel(editor);
     edited = editor.comic;
     editing = editor;
-    const proposal = useProposal({
+    proposal = useProposal({
       editor, visible: true, registerReview: preview.register, closePanel: noop,
       reviewPageId: preview.showing ? preview.page.id : undefined,
     }, active);
@@ -78,12 +138,11 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
         onSelectionChange: noop, onImport: noop,
       }),
       createElement(Workspace, {
-        agent: true, showProperties: noop, editor, page: preview.page, readOnly, review: preview.review,
+        agent: true, showProperties: noop, editor, page: preview.page, readOnly, review: preview.review, selectPage: preview.selectPage,
         keepAspect: false, tool: "select", setTool: noop, showMeasurements: false, toggleMeasurements: noop,
         panel: null, togglePanel: noop, onEditImage: noop, onImport: noop,
       }),
       createElement("button", { onClick: () => setActive(turn) }, "Recevoir la proposition"),
-      createElement("button", { onClick: proposal.togglePreview }, proposal.showing ? "Masquer dans le fil" : "Voir dans le fil"),
     );
   }
 
@@ -132,10 +191,11 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     expect(edited.pages[0].layers[0].layers[0]).toBe(caption);
     expect(getByRole("group", { name: "Aperçu de la proposition" })).toBeTruthy();
 
-    const eye = workspace.getByRole("button", { name: "Masquer les modifications" });
-    fireEvent.click(eye);
+    expect(workspace.queryByRole("button", { name: "Masquer les modifications" })).toBeNull();
+    expect(workspace.queryByRole("button", { name: "Appliquer" })).toBeNull();
+    act(() => proposal.togglePreview());
     expect(queryByRole("group", { name: "Aperçu de la proposition" })).toBeNull();
-    expect(workspace.getByRole("button", { name: "Voir sur le canevas" })).toBe(eye);
+    const eye = workspace.getByRole("button", { name: "Voir sur le canevas" });
     expect(getByRole("img", { name: "Planche Ouverture" })).toBe(canvas);
     expect([artboard.style.width, artboard.style.height, viewport.scrollTop]).toEqual([...size, 90]);
     expect(workspace.getByRole("button", { name: "Sélection (V)" }).disabled).toBe(false);
@@ -144,7 +204,7 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     expect(layers().queryByText("Nouveau calque")).toBeNull();
 
     fireEvent.click(eye);
-    expect(workspace.getByRole("button", { name: "Masquer les modifications" })).toBe(eye);
+    expect(workspace.queryByRole("button", { name: "Voir sur le canevas" })).toBeNull();
     expect(getByRole("group", { name: "Aperçu de la proposition" })).toBeTruthy();
     fireEvent.click(pages().getByRole("button", { name: /Interlude.*calque/ }));
     const addText = workspace.getByRole("button", { name: "Ajouter un texte" });
@@ -158,7 +218,7 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     expect(editing.page.layers).toHaveLength(1);
     expect(edited.pages).toHaveLength(2);
 
-    fireEvent.click(getByRole("button", { name: "Masquer dans le fil" }));
+    act(() => proposal.togglePreview());
     fireEvent.click(pages().getByRole("button", { name: /La suite.*Nouvelle page/ }));
     expect(getByRole("img", { name: "Planche La suite" })).toBeTruthy();
     expect(layers().getByRole("button", { name: "Texte Nouveau calque" })).toBeTruthy();
@@ -166,7 +226,7 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     expect(workspace.getByRole("button", { name: "Ajouter un texte" }).disabled).toBe(true);
     expect(edited.pages).toHaveLength(2);
 
-    await act(async () => fireEvent.click(within(getByRole("group", { name: "Aperçu de la proposition" })).getByRole("button", { name: "Appliquer" })));
+    await act(async () => proposal.apply());
     expect(queryByRole("group", { name: "Aperçu de la proposition" })).toBeNull();
     expect(workspace.queryByRole("button", { name: "Voir sur le canevas" })).toBeNull();
     expect(getByRole("img", { name: "Planche La suite" })).toBeTruthy();
@@ -177,8 +237,6 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     expect(edited.pages[1].layers[0].kind).toBe("text");
     expect(mutations).toEqual([{ id: "turn", applied: true }]);
   } finally {
-    cleanup();
-    dom.window.close();
-    Object.assign(globalThis, previous);
+    restore();
   }
 });

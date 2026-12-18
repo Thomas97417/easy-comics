@@ -1,6 +1,7 @@
 import {
   canMoveLocation,
   layerLocation,
+  panelFrame,
   movableLayerLocations,
   removeLayerEntries,
   updateLayerContainer,
@@ -13,7 +14,8 @@ export function groupLayers(
   group: Omit<LayerGroup, "layers">,
 ) {
   const sources = movableLayerLocations(entries, ids);
-  if (sources.length < 2) return entries;
+  if (sources.length < 2 || sources.some(({ entry, ancestors }) =>
+    panelFrame(ancestors.at(-1))?.id === entry.id)) return entries;
 
   const commonAncestors = sources[0].ancestors;
   let depth = 0;

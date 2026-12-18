@@ -1,6 +1,6 @@
 import { maxComicPages, maxComicTitleLength, maxSequenceHeight, webtoonWidth } from "@my-better-t-app/backend/comic-file";
 import { rotatedBounds } from "./geometry";
-import { flattenLayers } from "./layer-stack";
+import { layoutLayers } from "./layer-stack";
 import { newPage, type Comic, type ComicPage, type LayerEntry, type ImagePlacement } from "./model";
 
 type Block = { entry: LayerEntry; box: ImagePlacement; index: number };
@@ -35,7 +35,7 @@ function transform(entry: LayerEntry, scale: number, x: number, y: number): Laye
   if (result.kind === "image" || result.kind === "panel") {
     result.radius *= scale;
     if (result.kind === "image" && result.imagePlacement) result.imagePlacement = rect(result.imagePlacement);
-  } else {
+  } else if (result.kind !== "effect") {
     result.fontSize *= scale;
     if (result.textStroke) result.textStroke = { ...result.textStroke, width: result.textStroke.width * scale };
   }
@@ -58,7 +58,7 @@ function sequence(page: ComicPage, entries: LayerEntry[], crop?: ImagePlacement)
 
 function adaptPage(page: ComicPage, rtl: boolean, available: number) {
   const blocks = page.layers.map((entry, index) => ({
-    entry, index, box: bounds(flattenLayers([entry]).map(rotatedBounds)),
+    entry, index, box: bounds(layoutLayers([entry]).map(rotatedBounds)),
   }));
   const whole = () => [sequence(page, page.layers)];
   if (available < 2 || blocks.some(({ box }) => !Number.isFinite(box.width))) return whole();

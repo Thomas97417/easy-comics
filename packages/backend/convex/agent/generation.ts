@@ -26,6 +26,10 @@ export class ProviderError extends Error {
   }
 }
 
+// Only an invalid completion may be corrected inside the planning budget.
+// Never replay a payment, network failure, cancellation or content refusal.
+export class PlanFormatError extends ProviderError {}
+
 export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
   const context = contextSchema.parse(JSON.parse(turn.context));
   const text = JSON.stringify({
@@ -34,8 +38,10 @@ export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
       ...context,
       layers: context.layers.map((layer) => {
         if (context.selection.includes(layer.id)) return layer;
-        const { id, kind, name, locked, parent, hidden, bounds } = layer;
-        return { id, kind, name, locked, parent, hidden, bounds, text: locked ? undefined : layer.text };
+        const { id, kind, name, locked, parent, frameId, hidden, bounds, overflow } = layer;
+        return { id, kind, name, locked, parent, frameId, hidden, bounds, overflow,
+          pattern: layer.effect?.pattern, onomatopoeia: layer.sound ? true : undefined,
+          polygon: layer.polygon, text: locked ? undefined : layer.text };
       }),
     },
     cards: turn.cards.map(({ image, ...card }) => card),
@@ -54,7 +60,7 @@ export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
 
 // Strict providers represent absent optional fields by null, including inside command unions.
 // All required fields still pass through the original strict schema and domain checks.
-function omitNullFields(value: unknown): unknown {
+export function omitNullFields(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(omitNullFields);
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(Object.entries(value).flatMap(([key, item]) =>
@@ -62,7 +68,12 @@ function omitNullFields(value: unknown): unknown {
   ));
 }
 
-export function checkPlan(content: unknown, context: AgentContext, turn: Pick<Doc<"agentTurns">, "settings">) {
+export function checkPlan(
+  content: unknown,
+  context: AgentContext,
+  turn: Pick<Doc<"agentTurns">, "settings">,
+  mode: "final" | "simulation" = "final",
+) {
   try {
     const checked = validatePlan(omitNullFields(content), context);
     if (checked.drawings.length && !allowsImages(turn.settings.role)) {
@@ -71,6 +82,10 @@ export function checkPlan(content: unknown, context: AgentContext, turn: Pick<Do
     return checked;
   } catch (error) {
     if (error instanceof ProviderError) throw error;
+    if (mode === "simulation" && error instanceof z.ZodError) {
+      const fields = error.issues.slice(0, 4).map((issue) => issue.path.join(".") || "plan");
+      throw new ProviderError(`Vérifie les paramètres ${fields.join(", ")} et leurs limites dans le schéma.`);
+    }
     if (error instanceof Error && !(error instanceof z.ZodError || error instanceof TypeError || error instanceof SyntaxError)) {
       throw new ProviderError(error.message);
     }

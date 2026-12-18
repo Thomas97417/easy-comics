@@ -1,4 +1,6 @@
-import { ImagePlus, MessageSquare, Square, Type } from "lucide-react";
+import { useContext } from "react";
+import { CreationContext } from "./creation/creation-dialog";
+import { Zap, Sparkles, Pentagon, ImagePlus, MessageSquare, Square, Type } from "lucide-react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { ComicPage } from "@/lib/comic/model";
@@ -21,6 +23,7 @@ type Props = {
 
 export function LayerListSection({ editor, page, changes, readOnly, layerPanel, onImport, onSelectionChange }: Props) {
   const ids = useStudioIds();
+  const create = useContext(CreationContext);
   return (
     <SidebarSection
       title="Calques"
@@ -40,6 +43,15 @@ export function LayerListSection({ editor, page, changes, readOnly, layerPanel, 
           </DropdownMenuItem>
           <DropdownMenuItem onClick={editor.addPanel}>
             <Square /> Case
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => create("newShape")}>
+            <Pentagon /> Case personnalisée
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => create("sound")}>
+            <Zap /> Onomatopée
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => create("effect")}>
+            <Sparkles /> Effets et trames
           </DropdownMenuItem>
         </>
       }

@@ -54,6 +54,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   }, [thread.archived, proposal.origin]);
   const transcribe = useAction(api.agent.dictation.transcribe);
   const send = useMutation(api.agent.turns.send);
+  const replay = useMutation(api.agent.director.replay);
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").slice(0, 4);
   const chatProvider = providerForModel(thread.settings.chatModel);
   const connected = Object.values(connections).some(Boolean);
@@ -117,7 +118,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       const requestId = crypto.randomUUID();
       const recap = includeSeries && previous;
       const context = contextSchema.parse({
-        ...readProject(comic, page, editor.selectedEntryIds),
+        ...readProject(comic, page, editor.selectedEntryIds, !!thread.supportsPageSettings),
         ...(recap && { previousEpisodes: recap.episodes, seriesNotes: recap.notes }),
       });
       proposal.origin.current = { requestId, comic, revision: editor.cloud?.revision };
@@ -157,7 +158,10 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         conversationKey,
         requestId,
         initialSettings: onDraftSettings ? thread.settings : undefined,
-        expectedModels: { chatModel: thread.settings.chatModel, imageModel: thread.settings.imageModel },
+        expectedModels: {
+          chatModel: thread.settings.chatModel, imageModel: thread.settings.imageModel,
+          director: !!thread.settings.director,
+        },
         text,
         context: JSON.stringify(context),
         narrative,
@@ -191,7 +195,10 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       {thread.turns.length > 0 && (
         <Messages
           draftKey={draftKey}
+          replay={!active && thread.settings.director && chatConnected
+            ? source => run(() => replay({ draftKey, conversationKey, source })) : undefined}
           pages={comic.pages}
+          webtoon={comic.webtoon}
           turns={thread.turns}
           loadEarlier={thread.loadEarlier}
           loadingEarlier={thread.loadingEarlier}
@@ -234,6 +241,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         busy={busy}
         active={!!thread.active}
         chatProvider={chatProvider}
+        director={thread.settings.director}
         role={thread.settings.role ?? "general"}
         chooseRole={(role) => change({ role })}
         needsConnection={!chatConnected}

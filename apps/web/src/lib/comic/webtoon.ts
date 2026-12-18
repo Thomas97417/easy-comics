@@ -1,8 +1,9 @@
 import { maxComicPages, maxSequenceHeight, webtoonWidth } from "@my-better-t-app/backend/comic-file";
+import { coverHeight, maximumCoverOffset } from "@my-better-t-app/backend/page-settings";
 import { clamp, rotatedBounds } from "./geometry";
 import { loadImage } from "./images";
-import { flattenLayers, mapLayers } from "./layer-stack";
-import { fillFrame, layerBase, newPage, newPanel, type Comic, type ComicPage, type Layer } from "./model";
+import { canMoveEntry, layoutLayers, layerLocations, mapLayers, panelFrame } from "./layer-stack";
+import { fillFrame, layerBase, newPage, newPanel, type Comic, type ComicPage, type LayerEntry } from "./model";
 
 export const sequenceTemplates = [
   { id: "scene", name: "Pleine largeur" },
@@ -43,7 +44,7 @@ export function blankComic(webtoon?: boolean): Comic {
 
 export function extendSequence(page: ComicPage) {
   let height = page.height;
-  for (const layer of flattenLayers(page.layers)) {
+  for (const layer of layoutLayers(page.layers)) {
     if (layer.hidden) continue;
     const rect = rotatedBounds(layer);
     height = Math.max(height, Math.ceil(rect.y + rect.height));
@@ -53,8 +54,18 @@ export function extendSequence(page: ComicPage) {
 
 export function spaceBefore(page: ComicPage, y: number, distance: number) {
   if (!distance || page.height + distance > maxSequenceHeight || y + distance < 0) return page;
-  const layers = mapLayers(page.layers, (layer) =>
-    layer.locked || layer.y < y ? layer : { ...layer, y: layer.y + distance });
+  const shift = new Set<string>();
+  const panels = new Map<string, boolean>();
+  for (const { entry, ancestors } of layerLocations(page.layers)) {
+    const parent = ancestors.find(a => a.panel);
+    if (entry.kind === "group") {
+      const frame = panelFrame(entry);
+      if (frame) panels.set(entry.id, frame.y >= y && canMoveEntry(entry));
+    } else if (!entry.locked && (parent ? panels.get(parent.id) : entry.y >= y)) {
+      shift.add(entry.id);
+    }
+  }
+  const layers = mapLayers(page.layers, layer => shift.has(layer.id) ? { ...layer, y: layer.y + distance } : layer);
   return layers === page.layers ? page : { ...page, layers, height: page.height + Math.max(0, distance) };
 }
 
@@ -89,9 +100,9 @@ export async function importSequences(files: File[]) {
 export function coverPage(comic: Comic) {
   if (!comic.webtoon) return comic.pages[0];
   const page = comic.pages.find((p) => p.id === comic.coverPageId) ?? comic.pages[0];
-  const height = Math.round(page.width * 1.4);
-  const offset = clamp(page.coverOffset ?? 0, 0, Math.max(0, page.height - height));
-  const layers: Layer[] = [];
+  const height = coverHeight(page.width);
+  const offset = clamp(page.coverOffset ?? 0, 0, maximumCoverOffset(page));
+  const layers: LayerEntry[] = [];
   let y = -offset;
   // Une séquence courte peut n’être qu’un titre. Compléter le cadre avec la suite
   // de la bande, sans laisser apparaître les parties hors cadre des calques.
@@ -104,8 +115,10 @@ export function coverPage(comic: Comic) {
         kind: "panel", radius: 0, fill: part.background,
       });
     }
-    const items = flattenLayers(part.layers).map((layer) => ({ ...layer, y: layer.y + y, clip }));
-    layers.push(...items);
+    const offset = (layer: LayerEntry): LayerEntry & { clip?: typeof clip } => layer.kind === "group"
+      ? { ...layer, layers: layer.layers.map(offset) }
+      : { ...layer, y: layer.y + y, clip };
+    layers.push(...part.layers.map(offset));
     y += part.height + (part.gapAfter ?? 0);
   }
   return { ...page, height, gapAfter: 0, layers };

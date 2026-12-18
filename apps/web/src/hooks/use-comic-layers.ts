@@ -9,6 +9,7 @@ import {
   layerLocation,
   layerLocations,
   mapLayers,
+  panelFrame,
   movableLayerLocations,
   removeLayerEntries,
   setEntriesLocked,
@@ -23,6 +24,8 @@ import type {
   LayerUpdate,
 } from "@/lib/comic/model";
 import type { MoveTarget } from "@/lib/comic/order";
+import { panelEdits } from "@/lib/comic/panels/transform";
+import { panelActions } from "./panel-actions";
 import { useLayerSelection } from "./use-layer-selection";
 
 type ChangePage = (update: (page: ComicPage) => ComicPage) => void;
@@ -41,8 +44,8 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage, protecte
       canUngroup: groups.length > 0 && groups.every(movable),
     };
   }, [selectedEntries, layerIndex]);
-  const canGroup = selectedEntries.length >= 2 && canEditSelection;
-
+  const canGroup = selectedEntries.length >= 2 && canEditSelection && selectedEntries.every(({id}) =>
+    panelFrame(layerIndex.byId.get(id)?.ancestors.at(-1))?.id !== id);
   function changeStack(update: (entries: LayerEntry[]) => LayerEntry[]) {
     changePage((current) => {
       const next = update(current.layers);
@@ -61,7 +64,7 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage, protecte
   }
 
   function updateLayers(edits: LayerEdit[]) {
-    const patches = new Map(edits.map(({ id, patch }) => [id, patch]));
+    const patches = new Map(panelEdits(page.layers, edits).map(({ id, patch }) => [id, patch]));
     editLayers(new Set(patches.keys()), (layer) => {
       const patch = patches.get(layer.id);
       if (
@@ -110,7 +113,7 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage, protecte
       if (!parent || !source) return entries;
       return dropLayerEntry(entries, id, {
         parentId: source.ancestors.at(-2)?.id ?? null,
-        sibling: { id: parent.id, side: "below" },
+        sibling: { id: parent.id, side: parent.panel ? "above" : "below" },
       }, layerIndex);
     });
   }
@@ -152,6 +155,7 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage, protecte
 
   return {
     ...selection,
+    ...panelActions(page, layerIndex, selection, protectedIds, canEditSelection, changeStack),
     layers: layerIndex.layers,
     layerIndex,
     canEditSelection,

@@ -34,6 +34,7 @@ export const maxPlanningCalls = 3;
 
 export const optionsSchema = z.strictObject({
   direct: z.boolean(),
+  director: z.boolean().optional(),
   includeMemory: z.boolean().optional(),
   role: z.enum(optionKeys(agentRoles)).optional(),
   chatModel: z.enum(optionKeys(chatModels)),

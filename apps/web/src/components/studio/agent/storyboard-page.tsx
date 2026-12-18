@@ -3,7 +3,7 @@ import { MessageSquarePlus, PencilLine } from "lucide-react";
 import { annotationKey } from "@my-better-t-app/backend/agent/annotations";
 import { Button } from "@/components/ui/button";
 import type { StoryboardPage } from "@/lib/comic/agent/storyboard";
-import { annotationTargets, focusedSection, sectionKeys, sectionName } from "@/lib/comic/agent/storyboard-content";
+import { annotationTargets, describePageSettings, focusedSection, sectionKeys, sectionName } from "@/lib/comic/agent/storyboard-content";
 import { cn } from "@/lib/utils";
 import { PageMap } from "./storyboard-map";
 import { AnnotationZone } from "./storyboard-selection";
@@ -121,6 +121,11 @@ function PageContent({ page, editable, navigation, children, estimate, close, mo
                 </Button>
               )}
             </div>
+            {page.creation && (
+              <p className="text-xs leading-5 text-muted-foreground">
+                {describePageSettings({ ...page.creation, name: undefined })}
+              </p>
+            )}
             {omitted && !section.steps.some((step) => step.illustration && props.outputs[step.illustration - 1]) ? (
               <div inert={!!selection}><Omitted review={review} keys={keys} label={title} /></div>
             ) : section ? (
@@ -134,9 +139,7 @@ function PageContent({ page, editable, navigation, children, estimate, close, mo
                   </p>
                 )}
               </>
-            ) : (
-              <p className="text-sm text-muted-foreground">Nouvelle planche{page.size && " · " + page.size.width + " × " + page.size.height + " px"}</p>
-            )}
+            ) : null}
             {draft && !selection && !!notes?.length && (
               <div className="space-y-2">
                 {notes.map((note) => (

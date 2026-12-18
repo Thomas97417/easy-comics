@@ -1,7 +1,7 @@
 import { rotatedBounds } from "../geometry";
 import type { Point } from "../geometry";
-import { flattenLayers } from "../layer-stack";
-import type { ComicPage, Geometry, LayerKind } from "../model";
+import { layerLocations, panelFrame } from "../layer-stack";
+import type { ComicPage, Geometry, Layer, LayerKind } from "../model";
 
 export const axes = ["x", "y"] as const;
 export const anchors = [0, 0.5, 1] as const;
@@ -54,9 +54,16 @@ export function nearestNeighbors(moving: Projection, layers: Reference[], tolera
   return { before, after };
 }
 
-export function visibleLayerBounds({ width, height, layers }: ComicPage) {
-  return flattenLayers(layers).flatMap((layer) => {
-    if (layer.hidden) return [];
+export function visibleLayerBounds({ width, height, layers }: ComicPage, selection: Layer[]) {
+  const moving = new Set(selection.map((layer) => layer.id));
+  return layerLocations(layers).flatMap(({ entry: layer, ancestors }) => {
+    if (layer.kind === "group" || layer.hidden) return [];
+    // A case and its contents move together. Snapping to their old positions
+    // would prevent small adjustments, especially with a full-size effect.
+    for (const group of ancestors) {
+      const frame = panelFrame(group);
+      if (frame && frame !== layer && (frame.hidden || moving.has(frame.id))) return [];
+    }
     const bounds = rotatedBounds(layer);
     if (
       bounds.x >= width ||

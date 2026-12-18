@@ -22,6 +22,7 @@ type Props = {
   readOnly: boolean;
   review?: ProposalReview;
   showReview?: () => void;
+  selectPage: (id: string) => void;
   keepAspect: boolean;
   tool: CanvasTool;
   setTool: (tool: CanvasTool) => void;
@@ -32,7 +33,7 @@ type Props = {
   imageAdjustment?: ImageAdjustment;
   onSelectLayer: (id: string | null, toggle?: boolean) => void;
   onEditImage: (id: string | null) => void;
-  onImport: (layerId?: string) => void;
+  onImport: (layerId?: string, inside?: boolean) => void;
 };
 
 export function Workspace({
@@ -44,6 +45,7 @@ export function Workspace({
   readOnly,
   review,
   showReview,
+  selectPage,
   keepAspect,
   tool,
   setTool,
@@ -57,12 +59,21 @@ export function Workspace({
   onImport,
 }: Props) {
   const { layer } = editor;
+  // A case chosen by its folder in the layer list has one set of canvas handles.
+  const canvasSelection = useMemo(() =>
+    editor.group?.panel && editor.frame ? [editor.frame] : editor.selectedLayers,
+  [editor.group, editor.frame, editor.selectedLayers]);
+  function showInspector() {
+    showProperties();
+    if (!window.matchMedia("(min-width: 1024px)").matches && panel !== "properties") togglePanel("properties");
+  }
   const editableImage =
     tool === "select" && layer?.kind === "image" && !layer.locked && !layer.hidden ? layer : undefined;
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 520, height: 610 });
   const [guide, setGuide] = useState(false);
-  const strip = editor.comic.webtoon && !review?.visible;
+  const strip = editor.comic.webtoon;
+  const sequences = review?.visible ? review.sequences : undefined;
   const keepScroll = useRef(false);
   const lastView = useRef<{ pageId: string; scale: number; guide: boolean; strip: boolean | undefined }>(null);
   const [zoom, setZoom] = useState<number | null>(null);
@@ -120,7 +131,7 @@ export function Workspace({
         guide={guide}
         toggleGuide={() => { setZoom(null); setGuide((show) => !show); }}
         agent={agent}
-        showProperties={showProperties}
+        showProperties={showInspector}
         editor={editor}
         page={page}
         review={review}
@@ -132,22 +143,24 @@ export function Workspace({
         onEditImage={onEditImage}
       />
       <ComicCanvas
+        editor={editor}
+        onProperties={showInspector}
         key={strip ? editor.draftKey : page.id}
         strip={strip ? {
-          pages: editor.comic.pages, active: page.id, guide,
+          pages: sequences ?? editor.comic.pages, active: page.id, guide,
           select: canvasTool === "select" ? (id) => {
             keepScroll.current = true;
-            editor.selectPage(id);
+            selectPage(id);
           } : undefined,
         } : undefined}
-        setGap={strip && !editor.isPageProtected(page.id) ? (gapAfter) => editor.updatePage({ gapAfter }) : undefined}
-        onImportEpisode={strip ? editor.importEpisode : undefined}
+        setGap={strip && !sequences && !editor.isPageProtected(page.id) ? (gapAfter) => editor.updatePage({ gapAfter }) : undefined}
+        onImportEpisode={strip && !sequences ? editor.importEpisode : undefined}
         page={page}
         textDraft={textDraft}
         layers={layers}
         protectedLayerIds={protectedLayerIds}
-        selectedLayers={editor.selectedLayers}
-        primaryId={layer?.id}
+        selectedLayers={canvasSelection}
+        primaryId={editor.group?.panel ? editor.frame?.id : layer?.id}
         scale={scale}
         tool={canvasTool}
         readOnly={readOnly}

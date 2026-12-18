@@ -26,8 +26,8 @@ type Progress = {
 };
 export type Publish = (progress: Progress) => Promise<boolean>;
 
-export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish): ChatMiddleware {
-  const operations: PlanningOperation[] = [];
+export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish, phases?: PlanningOperation[]): ChatMiddleware {
+  const operations: PlanningOperation[] = phases ?? [];
   // Provider IDs only correlate callbacks in this worker. Never publish them or tool inputs/results.
   const pending = new Map<string, number>();
   let published = Promise.resolve();
@@ -62,7 +62,7 @@ export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish): ChatMi
       partial = "";
       // Recheck the ticket before each paid call, including after local tools.
       await send();
-      if (calls === maxPlanningCalls || toolCount >= maxTools) return { toolChoice: "none" };
+      if (!phases && (calls === maxPlanningCalls || toolCount >= maxTools)) return { toolChoice: "none" };
     },
     async onBeforeToolCall(_, { toolName, toolCallId }) {
       if (++toolCount > maxTools) return { type: "skip", result: { error: "Limite atteinte, fournis le plan final." } };
@@ -83,7 +83,7 @@ export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish): ChatMi
     async onChunk(ctx, chunk) {
       // Only display the assistant's public message. Commands, arguments and
       // reasoning never reach the panel before validation.
-      if (chunk.type !== "TEXT_MESSAGE_CONTENT" || Date.now() < nextUpdate || updates >= 30) return;
+      if (phases || chunk.type !== "TEXT_MESSAGE_CONTENT" || Date.now() < nextUpdate || updates >= 30) return;
       const draft = parsePartialJSON(ctx.accumulatedContent);
       if (typeof draft?.message !== "string") return;
       nextUpdate = Date.now() + 450;

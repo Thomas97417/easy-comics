@@ -41,12 +41,12 @@ export function useStudioReview(project: ComicProject, agent?: AgentConversation
     [page, comic, review, pending],
   );
 
-  // Keep the corresponding original selected for comparison as soon as the preview is hidden.
+  // Don't let the previous preview overwrite a page selected in another conversation.
   useLayoutEffect(() => {
-    if (!showing || !realPage) return;
+    if (!showing || !realPage || (opening && opening !== showing.id)) return;
     if (!choice) setSelection({ reviewId: showing.id });
     if (page.id !== editor.page.id) editor.selectPage(page.id);
-  }, [showing, realPage, choice, page.id, editor.page.id, editor.selectPage]);
+  }, [showing, realPage, opening, choice, page.id, editor.page.id, editor.selectPage]);
 
   useLayoutEffect(() => {
     if (!opening) return;

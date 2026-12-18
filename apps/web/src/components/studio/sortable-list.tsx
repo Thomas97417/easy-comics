@@ -25,6 +25,8 @@ type ListProps = {
   labelledBy: string;
   items: { id: string; name: string }[];
   onMove: (id: string, targetId: string) => void;
+  canMove?: (id: string, targetId: string) => boolean;
+  onDraggingChange?: (dragging: boolean) => void;
   className: string;
   disabled?: boolean;
   children: ReactNode;
@@ -50,14 +52,23 @@ export function useListSensors(keyboardCoordinates?: KeyboardCoordinateGetter, s
   );
 }
 
-export function SortableList({ labelledBy, items, onMove, className, disabled, children }: ListProps) {
+export function SortableList({
+  labelledBy, items, onMove, canMove, onDraggingChange, className, disabled, children,
+}: ListProps) {
   const list = useRef<HTMLUListElement>(null);
+  const allowed = (id: UniqueIdentifier, targetId: UniqueIdentifier) =>
+    id === targetId || !canMove || canMove(String(id), String(targetId));
+
   const keyboardCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
     if (event.code !== "ArrowUp" && event.code !== "ArrowDown") return;
     event.preventDefault();
     const { active, over, collisionRect, droppableRects } = context;
     const index = items.findIndex((item) => item.id === (over?.id ?? active?.id));
-    const next = index >= 0 ? items[index + (event.code === "ArrowUp" ? -1 : 1)] : undefined;
+    if (index < 0 || !active) return;
+    const step = event.code === "ArrowUp" ? -1 : 1;
+    let position = index + step;
+    while (items[position] && !allowed(active.id, items[position].id)) position += step;
+    const next = items[position];
     const bounds = next && droppableRects.get(next.id);
     if (!bounds || !collisionRect) return;
     // Center the item on its neighbor even when an expanded group is taller than a row.
@@ -78,7 +89,9 @@ export function SortableList({ labelledBy, items, onMove, className, disabled, c
     ) {
       return [];
     }
-    return closestCenter(args);
+    const matches = closestCenter(args);
+    const target = matches[0]?.id;
+    return target != null && !allowed(args.active.id, target) ? [] : matches;
   };
 
   const rank = (id: UniqueIdentifier | undefined) => items.findIndex((item) => item.id === id) + 1;
@@ -105,12 +118,16 @@ export function SortableList({ labelledBy, items, onMove, className, disabled, c
       collisionDetection={collisionDetection}
       autoScroll={{ canScroll: (element) => element === list.current }}
       accessibility={{ announcements, screenReaderInstructions }}
+      onDragStart={() => onDraggingChange?.(true)}
+      onDragCancel={() => onDraggingChange?.(false)}
       onDragEnd={({ active, over }) => {
+        onDraggingChange?.(false);
         if (
           !disabled &&
           typeof active.id === "string" &&
           typeof over?.id === "string" &&
-          active.id !== over.id
+          active.id !== over.id &&
+          allowed(active.id, over.id)
         ) {
           onMove(active.id, over.id);
         }

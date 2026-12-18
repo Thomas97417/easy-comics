@@ -1,4 +1,6 @@
-import { Folder } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PanelControls } from "./creation/panel-controls";
+import { Folder, Layers } from "lucide-react";
 import { CompactCount } from "@/components/compact-count";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { layerLocation } from "@/lib/comic/layer-stack";
@@ -22,7 +24,7 @@ type Props = {
   textDraft?: TextFieldDraft;
   onToggleAspect: () => void;
   onEditImage: (id: string | null) => void;
-  onImport: (id: string) => void;
+  onImport: (id: string, inside?: boolean) => void;
 };
 
 export function PropertiesPanel({
@@ -47,27 +49,30 @@ export function PropertiesPanel({
       key={group?.id ?? layer?.id ?? page.id}
     >
       {group ? (
-        <div className="mx-4 flex items-center gap-2 rounded-[10px] border bg-muted/65 p-2.5">
-          <Folder className="size-5 shrink-0 text-primary" aria-hidden="true" />
-          <div className="min-w-0 flex-1">
-            <TextField
-              className="h-6 bg-transparent px-1.5 font-semibold"
-              label="Nom du groupe"
-              value={group.name}
-              editable={!group.locked && !inherited}
-              onCommit={(name) => editor.renameGroup(group.id, name)}
+        <>
+          <div className="mx-4 flex items-center gap-2 rounded-[10px] border bg-muted/65 p-2.5">
+            <Folder className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <TextField
+                className="h-6 bg-transparent px-1.5 font-semibold"
+                label="Nom du groupe"
+                value={group.name}
+                editable={!group.locked && !inherited}
+                onCommit={(name) => editor.renameGroup(group.id, name)}
+              />
+              <p className="pl-1.5 text-[11px] text-muted-foreground">
+                <CompactCount count={selectedLayers.length} /> {selectedLayers.length === 1 ? "calque" : "calques"}
+              </p>
+            </div>
+            <LayerLockButton
+              name={group.name}
+              locked={group.locked || !!inherited}
+              inherited={inherited}
+              onToggle={() => editor.setEntriesLocked(new Set([group.id]), !group.locked)}
             />
-            <p className="pl-1.5 text-[11px] text-muted-foreground">
-              <CompactCount count={selectedLayers.length} /> {selectedLayers.length === 1 ? "calque" : "calques"}
-            </p>
           </div>
-          <LayerLockButton
-            name={group.name}
-            locked={group.locked || !!inherited}
-            inherited={inherited}
-            onToggle={() => editor.setEntriesLocked(new Set([group.id]), !group.locked)}
-          />
-        </div>
+          <PanelControls editor={editor} onImport={onImport} />
+        </>
       ) : layer ? (
         <>
           <div className="border-b px-4 pb-4">
@@ -84,7 +89,7 @@ export function PropertiesPanel({
                   }}
                 />
                 <p className="pb-0.5 pl-1.5 text-[11px] leading-none text-muted-foreground">
-                  {layerLabels[layer.kind]}
+                  {layer.kind === "text" && layer.sound ? "Onomatopée" : layerLabels[layer.kind]}
                 </p>
               </div>
               <LayerLockButton
@@ -95,8 +100,9 @@ export function PropertiesPanel({
               />
             </div>
           </div>
+          <PanelControls editor={editor} onImport={onImport} />
           {layer.kind === "bubble" && <BubblePresetGallery layer={layer} onChange={onChange} />}
-          {(layer.kind === "text" || layer.kind === "bubble") && (
+          {(layer.kind === "text" && !layer.sound || layer.kind === "bubble") && (
             <TextAppearance layer={layer} draft={textDraft} onChange={onChange} />
           )}
           {layer.kind === "bubble" && <BubbleFields layer={layer} onChange={onChange} />}
@@ -117,9 +123,15 @@ export function PropertiesPanel({
           <AlignmentFields layer={layer} page={page} onChange={onChange} />
         </>
       ) : selectedLayers.length ? (
-        <p className="px-4 pb-4 text-xs text-muted-foreground">
-          <CompactCount count={selectedLayers.length} /> calques sélectionnés
-        </p>
+        <div className="space-y-3 px-4 pb-4 text-xs text-muted-foreground">
+          <p><CompactCount count={selectedLayers.length} /> calques sélectionnés</p>
+          {editor.canClip && <>
+            <Button variant="secondary" className="w-full rounded-lg" onClick={editor.clipSelection}>
+              <Layers /> Réunir dans une case
+            </Button>
+            <p>La première case sélectionnée dans l’ordre de dessin, ou l’image du dessous, délimite les autres calques.</p>
+          </>}
+        </div>
       ) : (
         <PageProperties editor={editor} />
       )}

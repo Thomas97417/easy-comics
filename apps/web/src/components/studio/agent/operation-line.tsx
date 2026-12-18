@@ -9,8 +9,14 @@ import { cn } from "@/lib/utils";
 import { TraceCost } from "./trace-cost";
 
 const icons = {
+  directComposition: ScanSearch,
+  compareComposition: ClipboardCheck,
+  planArtwork: Image,
+  planLettering: ScanText,
+  repairPlan: Wrench,
   inspectPage: FileText,
   inspectLayer: Layers3,
+  getStudioPresets: Layers3,
   inspectSelection: SquareDashedMousePointer,
   getPagePreview: ScanSearch,
   measureText: ScanText,

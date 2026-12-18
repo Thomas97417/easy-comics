@@ -585,17 +585,21 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(costFor("Illustration 1")).toMatch(/0,04\s\$US/);
     expect(costFor("Illustration 2")).toMatch(/0,06\s\$US/);
     expect(total.isConnected).toBe(true);
-    expect(within(reply).getByRole("button", apply).disabled).toBe(false);
-    expect(within(reply).getByRole("button", { name: "Écarter la proposition" })).toBeTruthy();
+    const applyButton = within(reply).getByRole("button", apply);
+    expect(applyButton.disabled).toBe(false);
+    const discard = within(reply).getByRole("button", { name: /^Écarter/ });
+    expect(discard.textContent.trim()).toBe("Écarter");
+    expect(applyButton.nextElementSibling).toBe(discard);
+    expect(within(reply).queryByRole("button", { name: "Masquer les modifications" })).toBeNull();
     expect(queryByRole("button", { name: "Arrêter après cet appel" })).toBeNull();
     expect(sendButton().disabled).toBe(true);
-    fireEvent.click(within(reply).getByRole("button", { name: "Masquer les modifications" }));
-    fireEvent.click(within(reply).getByRole("button", { name: "Voir sur le canevas" }));
-    expect(within(reply).getByRole("button", { name: "Masquer les modifications" })).toBeTruthy();
+    await act(async () => fireEvent.click(discard));
+    expect(finished).toHaveLength(3);
+    expect(finished[2]).toEqual({ id: active._id, applied: false });
     expect(drawingBlob).toHaveBeenCalledTimes(2);
 
     await act(async () => {
-      updateConversation(true, [{ ...result, status: "applied" }]);
+      updateConversation(true, [{ ...result, status: "dismissed" }]);
     });
     expect(within(reply).getByText("Coût · 0,1118 $US")).toBeTruthy();
     expect(within(reply).queryByRole("button", apply)).toBeNull();

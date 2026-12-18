@@ -97,6 +97,8 @@ export function useCanvasGesture(
     const gesture = active.current;
     if (!gesture || event.pointerId !== gesture.pointer) return;
     const { action, layer, layers, start, center } = gesture;
+    if (event.pointerType === "touch" && !gesture.edits && action.kind === "move" &&
+      Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 6) return;
     const delta = {
       x: (event.clientX - start.x) / gesture.scale,
       y: (event.clientY - start.y) / gesture.scale,

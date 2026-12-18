@@ -7,12 +7,20 @@ import {
   Layers3,
   LayoutGrid,
   MessageSquare,
+  ArrowUpDown,
+  ArrowUpLeft,
+  Blend,
+  Scissors,
+  Zap,
   ScanLine,
+  SlidersHorizontal,
   Type,
 } from "lucide-react";
 import { isImageCommand, type AgentCommand } from "@my-better-t-app/backend/agent/commands";
+import { effects } from "@my-better-t-app/backend/graphic-presets";
+import { shapes } from "@my-better-t-app/backend/panel-shapes";
 import type { StoryboardStep } from "@/lib/comic/agent/storyboard";
-import { storyboardItems } from "@/lib/comic/agent/storyboard-content";
+import { describePageSettings, storyboardItems } from "@/lib/comic/agent/storyboard-content";
 import { toast } from "@/components/ui/toast";
 import { fetchImage, type FileId } from "@/lib/comic/agent/files";
 import { bubblePresets } from "@/lib/comic/bubbles/presets";
@@ -27,16 +35,32 @@ import type { StoryboardDraft } from "./use-storyboard-draft";
 
 const stepIcons = {
   createPage: FileText,
+  updatePage: SlidersHorizontal,
   createLayout: LayoutGrid,
   generateImage: Image,
   editImage: ScanLine,
   addBubble: MessageSquare,
   addText: Type,
+  addSound: Zap,
+  addEffect: Blend,
+  cutPanel: Scissors,
+  placeInPanel: Frame,
+  removeFromPanel: ArrowUpLeft,
+  moveLayer: ArrowUpDown,
   updateLayer: Frame,
   groupLayers: Layers3,
 } satisfies Record<AgentCommand["tool"], typeof Image>;
 
 function description(command: AgentCommand) {
+  if (command.tool === "updatePage") return describePageSettings(command.patch);
+  if (command.tool === "cutPanel") return `Deux cases séparées de ${command.gap} px`;
+  if (command.tool === "placeInPanel") return command.overflow ? "Débordement autorisé" : "Limité à la case";
+  if (command.tool === "removeFromPanel") return "Placer au-dessus de la case";
+  if (command.tool === "moveLayer") return command.side === "above" ? "Placer devant" : "Placer derrière";
+  if (command.tool === "addEffect") {
+    const preset = effects.find((item) => item.style.pattern === command.effect.pattern);
+    return [preset?.name, command.opacity !== undefined && `Opacité ${command.opacity} %`].filter(Boolean).join(" · ");
+  }
   if (command.tool === "updateLayer") {
     const patch = command.patch;
     return (
@@ -49,6 +73,15 @@ function description(command: AgentCommand) {
         (patch.flipX !== undefined || patch.flipY !== undefined) && "Retournement",
         patch.preset && bubblePresets.find((item) => item.id === patch.preset)?.name,
         patch.bubbleTail && "Queue de bulle",
+        patch.polygon && "Forme personnalisée",
+        patch.shape && shapes.find((item) => item.id === patch.shape)?.name,
+        patch.effect && (effects.find((item) => item.style.pattern === patch.effect?.pattern)?.name ?? "Réglages de l’effet"),
+        (patch.sound || patch.soundPreset) && "Style de l’onomatopée",
+        patch.textStroke && "Contour du texte",
+        patch.verticalAlign && "Alignement vertical",
+        patch.overflow !== undefined && (patch.overflow ? "Débordement autorisé" : "Limité à la case"),
+        patch.hidden !== undefined && (patch.hidden ? "Masquer" : "Afficher"),
+        patch.locked && "Verrouiller",
         (patch.x !== undefined || patch.y !== undefined) && "Position",
         (patch.width !== undefined || patch.height !== undefined) && "Dimensions",
         (patch.imagePlacement || patch.fit) && "Cadrage",

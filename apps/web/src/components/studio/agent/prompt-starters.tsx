@@ -1,6 +1,6 @@
 import { useRef, type RefObject } from "react";
 import type { AgentRole } from "@my-better-t-app/backend/agent/models";
-import { ChevronRight, Image, LayoutGrid, ListPlus, MessageCircle, ScanLine, Type } from "lucide-react";
+import { ChevronRight, Image, LayoutGrid, ListPlus, MessageCircle, ScanLine, Scissors, Type, Zap } from "lucide-react";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IconButton, StudioMenu } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
@@ -8,16 +8,19 @@ import { ActionTooltip } from "./action-tooltip";
 type Starter = { icon: typeof Image; label: string; prompt: string };
 
 function starters(role: AgentRole, hasSelection: boolean): Starter[] {
+  const panel = hasSelection ? "la case sélectionnée" : "la première case";
   const edit = hasSelection
     ? { icon: ScanLine, label: "Modifier la sélection", prompt: "Sur la sélection, " }
     : { icon: ScanLine, label: "Modifier une case", prompt: "Dans la case " };
   if (role === "writer") return [
     { icon: LayoutGrid, label: "Découper une scène", prompt: "Propose un découpage sans illustrations pour " },
+    { icon: Scissors, label: "Diviser une case", prompt: `Découpe ${panel} en deux en diagonale, avec un espace de 16 px.` },
     { icon: MessageCircle, label: "Écrire un dialogue", prompt: "Écris un dialogue entre " },
     edit,
   ];
   if (role === "lettering") return [
     { icon: Type, label: "Créer un titre", prompt: "Ajoute un titre à la planche avec le texte " },
+    { icon: Zap, label: "Créer une onomatopée", prompt: `Dans ${panel}, ajoute un « CRAC ! » rouge à contour noir qui dépasse du cadre.` },
     { icon: MessageCircle, label: "Vérifier les bulles", prompt: "Repère les bulles qui se chevauchent sur cette planche." },
     edit,
   ];
@@ -28,6 +31,11 @@ function starters(role: AgentRole, hasSelection: boolean): Starter[] {
       prompt: "Crée une planche de 3 cases avec des dialogues. L’histoire se déroule ",
     },
     { icon: Image, label: "Générer une image", prompt: "Génère une illustration de " },
+    {
+      icon: Zap,
+      label: "Dynamiser une case",
+      prompt: `Dans ${panel}, ajoute des lignes de vitesse et une trame de points légère sur deux calques séparés. Garde les visages et les dialogues lisibles.`,
+    },
     edit,
   ];
 }

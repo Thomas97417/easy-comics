@@ -7,6 +7,7 @@ import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { activityLabels } from "../../agent/activity";
 import { contextSchema, planSchema } from "../../agent/commands";
+import { layerReferences } from "../../agent/references";
 import { checkModelSelection, imageEstimate } from "../billing/quota";
 import { maxConversationTitle, optionsSchema, providerForModel } from "../../agent/models";
 import { storyboardLayers } from "../../agent/storyboard";
@@ -173,6 +174,7 @@ export const get = query({
     ]);
     return {
       settings: optionsSchema.parse(thread?.settings ?? await initialOptions(ctx, scope.ownerId)),
+      supportsPageSettings: true,
       cards,
       memory: memory?.pages ?? [],
       active: thread?.active,
@@ -191,13 +193,14 @@ export const messages = query({
       page: await Promise.all(result.page.map(async (turn) => {
         const pending = turn.status === "ready" || turn.status === "approval";
         const sourcePlan = turn.plan ? planSchema.safeParse(JSON.parse(turn.plan)).data : undefined;
-        const existing = sourcePlan?.commands.some((c) => c.tool === "editImage" || c.tool === "updateLayer");
+        const existing = sourcePlan?.commands.some((c) => c.tool === "updatePage" ||
+          c.tool === "editImage" || c.tool === "updateLayer" || c.tool === "cutPanel" ||
+          c.tool === "moveLayer" || c.tool === "removeFromPanel" || ("panelId" in c && c.panelId));
         const context = pending ? contextSchema.parse(JSON.parse(turn.context))
           : existing || turn.excluded?.length ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined;
         const original = context?.pages.find((page) =>
           page.id === context.active && sourcePlan?.commands.some((c) => c.pageId === page.id));
-        const targets = new Set(sourcePlan?.commands.flatMap((c) =>
-          c.tool === "groupLayers" ? c.ids : "id" in c ? [c.id] : []));
+        const targets = new Set(sourcePlan?.commands.flatMap(layerReferences));
         const {
           _id,
           requestId,
@@ -238,6 +241,8 @@ export const messages = query({
           error,
           spent,
           costs: turn.costs,
+          direction: turn.direction,
+          replayedFrom: turn.replayedFrom,
           costKnown,
           imagePrice: providerForModel(settings.imageModel) === "trame" ? undefined : imagePrice,
           imageQuota: (status === "approval" || (status === "failed" && !!plan)) &&

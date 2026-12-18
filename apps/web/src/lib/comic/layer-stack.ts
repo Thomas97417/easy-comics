@@ -1,4 +1,20 @@
-import type { Layer, LayerEntry, LayerGroup } from "./model";
+import type { FrameLayer, Layer, LayerEntry, LayerGroup } from "./model";
+
+export function panelFrame(group?: LayerGroup): FrameLayer | undefined {
+  const frame = group?.panel && group.layers[0];
+  return frame && (frame.kind === "panel" || frame.kind === "image") ? frame : undefined;
+}
+
+// Children inside a clipping mask cannot expand the page or bridge the gutter
+// between adjacent panels. Only the frame and explicitly overflowing layers count.
+export function layoutLayers(entries: LayerEntry[]): Layer[] {
+  return entries.flatMap((entry): Layer[] => {
+    if (entry.kind !== "group") return [entry];
+    const frame = panelFrame(entry);
+    if (!frame) return layoutLayers(entry.layers);
+    return [frame, ...entry.layers.slice(1).filter((child): child is Layer => child.kind !== "group" && !!child.overflow)];
+  });
+}
 
 export type LayerLocation = { entry: LayerEntry; ancestors: LayerGroup[] };
 
@@ -58,7 +74,9 @@ function replaceEntries(entries: LayerEntry[], replace: (entry: LayerEntry) => L
 }
 
 function withLayers(group: LayerGroup, layers: LayerEntry[]): LayerGroup {
-  return group.layers === layers ? group : { ...group, layers };
+  if (group.layers === layers) return group;
+  if (group.panel && layers[0]?.id !== group.layers[0]?.id) return { ...group, panel: undefined, layers };
+  return { ...group, layers };
 }
 
 export function mapLayers(entries: LayerEntry[], update: (layer: Layer) => Layer): LayerEntry[] {
