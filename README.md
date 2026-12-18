@@ -197,6 +197,8 @@ Annoter un dessin, une case ou un groupe joint les images visibles correspondant
 
 La barre flottante et le chat affichent les miniatures des images jointes. Cliquer sur une miniature pour l’agrandir ou sur sa croix pour retirer uniquement l’image et conserver les consignes. Un même dessin visé par plusieurs annotations ou suggestions apparaît une seule fois. Au-delà de quatre images, seules les quatre premières sont jointes et toutes les notes sont transmises.
 
+Après l’envoi, les miniatures restent consultables sous le message dans l’historique de la conversation. Cliquer sur une miniature pour revoir la version envoyée, même après une retouche du dessin dans l’atelier.
+
 Pour viser la planche entière, cliquer sur l’icône de feuille dans la barre flottante en bas de l’écran. Dans la bulle, écrire ou dicter la modification puis valider avec la coche ou la touche Entrée. Cliquer sur un repère numéroté pour modifier la demande.
 
 Dans la barre flottante, cliquer sur le compteur pour relire, corriger ou retirer les annotations. L’œil masque les repères et la corbeille efface les annotations de l’atelier ou du découpage ouvert après confirmation. La croix de la barre ou la touche Échap quitte le mode annotation et garde le brouillon.

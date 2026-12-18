@@ -112,6 +112,8 @@ export const agentTables = {
     ...scope,
     conversationKey,
     ...references,
+    // Approval replaces sources with the inputs needed by the image model.
+    messageSources: v.optional(references.sources),
     narrative: v.optional(v.array(memoryPage.extend({ page: v.number(), ...narration }))),
     requestId: v.string(),
     settings: storedSettings,

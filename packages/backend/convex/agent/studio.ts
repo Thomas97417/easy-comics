@@ -14,7 +14,7 @@ import { storyboardLayers } from "../../agent/storyboard";
 import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
 import { initialOptions } from "./credentials";
 import { memoryFor } from "./memory";
-import { summarizeProposal } from "./review";
+import { messageImages, summarizeProposal } from "./review";
 import { card, conversationArgs, currentSettings, settings } from "./tables";
 
 export const recentCompletions = query({
@@ -228,6 +228,7 @@ export const messages = query({
           text,
           annotations,
           attachments,
+          messageImages: messageImages(turn, context),
           referencePages,
           outputs,
           plan,

@@ -206,10 +206,12 @@ export const approve = mutation({
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
     const checked = reviewedPlan(turn, excluded, changes);
     const inputs = await retouchSources(ctx, turn, checked.drawings, sources);
+    // An empty snapshot also matters: a file supplied only at approval wasn't in the message.
+    const images = { messageSources: turn.messageSources ?? turn.sources, sources: inputs };
     const plan = JSON.stringify(checked.plan);
     await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
     if (!checked.drawings.length) {
-      await ctx.db.patch(id, { plan, status: "ready", sources: inputs, imagePrice: undefined });
+      await ctx.db.patch(id, { plan, status: "ready", ...images, imagePrice: undefined });
       await ctx.db.patch(thread._id, { working: false, completion: undefined });
       return;
     }
@@ -217,7 +219,7 @@ export const approve = mutation({
     const imagePrice = settings.imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
     await requireProvider(ctx, turn.ownerId, settings.imageModel, "images", imagePrice, checked.drawings.length);
     await ctx.db.patch(id, {
-      settings, imagePrice, plan, sources: inputs, status: "drawing", step: turn.step + 1,
+      settings, imagePrice, plan, ...images, status: "drawing", step: turn.step + 1,
       costs: turn.costs ?? chatCosts(settings.chatModel, turn),
     });
     await ctx.db.patch(thread._id, { working: true });

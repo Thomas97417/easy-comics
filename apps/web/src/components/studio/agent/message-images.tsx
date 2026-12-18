@@ -11,6 +11,14 @@ export function MessageAttachments({ draftKey, turn }: { draftKey: string; turn:
       variant: page ? "page" : "attachment",
     };
   });
+  for (const { file, name } of turn.messageImages ?? []) {
+    images.push({
+      id: file,
+      source: { kind: "saved", draftKey, file },
+      title: name,
+      variant: "attachment",
+    });
+  }
   return <ImageGallery images={images} kind="attachments" />;
 }
 

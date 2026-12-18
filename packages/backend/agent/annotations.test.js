@@ -177,10 +177,13 @@ test("une case annotée fournit sa source à la retouche, les images des autres 
   expect(parts.map((part) => part.text)).toContain("Calque dessin");
   expect(parts.map((part) => part.text)).toContain("Référence pour annotations[1]");
   expect((await state()).turns[0].sourceIds).toEqual(["dessin"]);
+  const messageImages = [{ file, name: "Dessin" }, { file: other, name: "Suite" }];
+  expect((await state()).turns[0].messageImages).toEqual(messageImages);
   await alice.mutation(agent.turns.approve, { id, changes: [] });
   await queued.shift()();
   expect(calls[0]).toContain("Calque dessin");
   expect(calls[0]).not.toContain("Référence pour annotations");
+  expect((await state()).turns[0].messageImages).toEqual(messageImages);
 });
 
 test("l’illustration d’un découpage annoté est envoyée au chat sous forme d’aperçu", async () => {
@@ -196,6 +199,7 @@ test("l’illustration d’un découpage annoté est envoyée au chat sous forme
   });
   await queued.shift()();
   expect((await state()).turns[1].status).toBe("approval");
+  expect((await state()).turns[1].messageImages).toEqual([{ file: preview.outputs[0], name: "Dessin" }]);
   const { content: parts } = await lastChatMessage();
   expect(parts.map((part) => part.text)).toContain("Référence pour annotations[0]");
   expect(parts.find((part) => part.type === "image_url").image_url.url).toStartWith("data:image/jpeg;base64,");

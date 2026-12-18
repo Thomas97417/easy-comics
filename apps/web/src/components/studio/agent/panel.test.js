@@ -610,6 +610,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
           text: "Mon échange précédent",
           plan: JSON.stringify({ message: "Voici la suite.", commands: [] }),
           attachments: ["reference-page", "reference-photo", "other-page"],
+          messageImages: [{ file: "layer-image", name: "La sentinelle" }, { file: "note-image", name: "Case 3" }],
           referencePages: [{ file: "other-page", name: "Page 2" }, { file: "reference-page", name: "Page 1" }],
           outputs: [],
           spent: 0,
@@ -630,11 +631,14 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       "Agrandir « Page 1 »",
       "Agrandir « Image jointe 2 »",
       "Agrandir « Page 2 »",
+      "Agrandir « La sentinelle »",
+      "Agrandir « Case 3 »",
     ]);
     for (const attachment of attachmentButtons) {
       await waitFor(() => expect(attachment.querySelector("img")?.src).toStartWith("blob:"));
     }
-    expect(fetchImage).toHaveBeenCalledTimes(5);
+    expect(fetchImage).toHaveBeenCalledTimes(7);
+    expect(within(userMessage).queryByRole("button", { name: /Retirer/ })).toBeNull();
 
     const settings = { ...defaultOptionsByProvider.gemini, imageModel: defaultOptionsByProvider.openai.imageModel };
     responses["agent/studio:get"].settings = settings;
