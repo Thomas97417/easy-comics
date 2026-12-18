@@ -23,10 +23,11 @@ export function readProject(comic: Comic, page: ComicPage, selected: ReadonlySet
     layers: layerLocations(page.layers).map(({ entry, ancestors }) => {
       const base = {
         id: entry.id,
-        kind: entry.kind,
+        kind: entry.kind === "effect" ? "panel" as const : entry.kind,
         name: entry.name.slice(0, 200),
         parent: ancestors.at(-1)?.id,
-        locked: entry.locked || ancestors.some((a) => a.locked),
+        // The agent protocol has no procedural effect. Expose its footprint as read-only.
+        locked: entry.kind === "effect" || entry.locked || ancestors.some((a) => a.locked),
       };
       if (entry.kind === "group") return base;
       const { x, y, width, height, rotation, hidden, flipX, flipY } = entry;

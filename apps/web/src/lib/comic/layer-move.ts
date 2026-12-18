@@ -2,6 +2,7 @@ import { indexLayers, type LayerIndex } from "./layer-index";
 import {
   canMoveLocation,
   layerLocation,
+  panelFrame,
   removeLayerEntries,
   updateLayerContainer,
 } from "./layer-stack";
@@ -17,9 +18,11 @@ export type LayerDestination = {
 export function moveLayerEntry(entries: LayerEntry[], id: string, target: MoveTarget) {
   const source = layerLocation(entries, id);
   if (!source || !canMoveLocation(source)) return entries;
-  return updateLayerContainer(entries, source.ancestors.at(-1)?.id ?? null, (stack) =>
-    moveById(stack, id, target),
-  );
+  const parent = source.ancestors.at(-1);
+  return updateLayerContainer(entries, parent?.id ?? null, (stack) => {
+    const next = moveById(stack, id, target);
+    return panelFrame(parent) && next[0] !== stack[0] ? stack : next;
+  });
 }
 
 export function canDropLayer(
@@ -36,7 +39,10 @@ export function canDropLayer(
       parent.ancestors.some((ancestor) => ancestor.id === id || ancestor.locked))
   )
     return false;
+  if (panelFrame(index.byId.get(id)?.ancestors.at(-1))?.id === id) return false;
   if (!sibling) return true;
+  if (parent?.entry.kind === "group" && sibling.side === "below" && panelFrame(parent.entry)?.id === sibling.id)
+    return false;
   const target = index.byId.get(sibling.id);
   return !!target && (target.ancestors.at(-1)?.id ?? null) === parentId;
 }

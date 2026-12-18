@@ -1,4 +1,7 @@
+import { useContext } from "react";
+import { CreationContext } from "./creation/creation-dialog";
 import {
+  Pentagon, Scissors, Zap, Sparkles,
   ChevronDown,
   Hand,
   ImagePlus,
@@ -39,12 +42,13 @@ type Props = {
   onImport: () => void;
 };
 
-const divider = <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-border sm:mx-1" />;
+const divider = <span aria-hidden="true" className="hidden @[455px]:block mx-0.5 h-5 w-px shrink-0 bg-border sm:mx-1" />;
 const toolSize = "size-7 sm:size-8";
 
 export function StudioToolbar({
   editor, tool, readOnly, setTool, showMeasurements, toggleMeasurements, scale, onZoom, onImport,
 }: Props) {
+  const create = useContext(CreationContext);
   const percent = Math.round(scale * 100);
   function addToPage(add: () => void) {
     if (readOnly) return;
@@ -53,7 +57,7 @@ export function StudioToolbar({
   }
 
   return (
-    <div className="flex items-center justify-center px-2 pb-3 sm:pb-4">
+    <div className="@container flex items-center justify-center px-2 pb-3 sm:pb-4">
       <div
         role="group"
         aria-label="Outils du canevas"
@@ -98,7 +102,7 @@ export function StudioToolbar({
           label="Afficher les cotes (M)"
           aria-keyshortcuts="M"
           aria-pressed={!readOnly && showMeasurements}
-          className={toolSize}
+          className="hidden size-8 @[455px]:inline-flex"
           disabled={readOnly}
           onClick={toggleMeasurements}
         >
@@ -129,6 +133,15 @@ export function StudioToolbar({
             <DropdownMenuItem onClick={() => addToPage(editor.addPanel)}>
               <Square /> Ajouter une case
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => create("newShape")}>
+              <Pentagon /> Case personnalisée
+            </DropdownMenuItem>
+            {editor.canEditFrame && (
+              <>
+                <DropdownMenuItem onClick={() => create("shape")}><Pentagon /> Modifier la forme</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => create("cut")}><Scissors /> Découper la case</DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuSeparator />
             {editor.comic.webtoon ? sequenceTemplates.map(({ id, name }) => (
               <DropdownMenuItem key={id} onClick={() => addToPage(() => editor.addSequenceLayout(id))}>
@@ -141,10 +154,18 @@ export function StudioToolbar({
             ))}
           </StudioMenu>
         </DropdownMenu>
+        <IconButton label="Ajouter une onomatopée" className="h-7 w-auto gap-1 px-2 sm:h-8" disabled={readOnly}
+          onClick={() => create("sound")}>
+          <Zap /><span className="hidden text-[11px] font-semibold @[615px]:inline">Onomatopées</span>
+        </IconButton>
+        <IconButton label="Effets et trames" className="h-7 w-auto gap-1 px-2 sm:h-8" disabled={readOnly}
+          onClick={() => create("effect")}>
+          <Sparkles /><span className="hidden text-[11px] font-semibold @[615px]:inline">Effets</span>
+        </IconButton>
         {divider}
         <IconButton
           label="Zoom arrière"
-          className={toolSize}
+          className="hidden size-8 @[550px]:@max-[615px]:inline-flex @[700px]:inline-flex"
           disabled={scale <= 0.1}
           onClick={() => onZoom(scale / 1.2)}
         >
@@ -164,6 +185,15 @@ export function StudioToolbar({
             {percent} % <ChevronDown className="size-3 text-muted-foreground" />
           </DropdownMenuTrigger>
           <StudioMenu side="top" align="end">
+            <DropdownMenuItem disabled={scale >= 2.5} onClick={() => onZoom(scale * 1.2)}>
+              <Plus /> Zoom avant
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={scale <= 0.1} onClick={() => onZoom(scale / 1.2)}>
+              <Minus /> Zoom arrière
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={toggleMeasurements} disabled={readOnly}>
+              <Ruler /> {showMeasurements ? "Masquer les cotes" : "Afficher les cotes"}
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => onZoom(null)}>
               <Maximize /> Adapter à l’écran
             </DropdownMenuItem>
@@ -177,7 +207,7 @@ export function StudioToolbar({
         </DropdownMenu>
         <IconButton
           label="Zoom avant"
-          className={toolSize}
+          className="hidden size-8 @[550px]:@max-[615px]:inline-flex @[700px]:inline-flex"
           disabled={scale >= 2.5}
           onClick={() => onZoom(scale * 1.2)}
         >

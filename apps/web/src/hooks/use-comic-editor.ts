@@ -5,6 +5,7 @@ import { bubblePresets } from "@/lib/comic/bubbles/presets";
 import type { BubblePresetId } from "@/lib/comic/bubbles/presets";
 import { loadImage } from "@/lib/comic/images";
 import { copyLayerEntry, mapLayers } from "@/lib/comic/layer-stack";
+import { panelTarget, insertInPanel } from "@/lib/comic/panels/contents";
 import { fillFrame, layoutPanels, newImage, newPage, newPanel, newText } from "@/lib/comic/model";
 import type { Comic, ComicPage, Layout } from "@/lib/comic/model";
 import { moveById, renumberPages } from "@/lib/comic/order";
@@ -16,7 +17,7 @@ import { extendSequence, importSequences, newSequence, sequencePanels, spaceBefo
 import { useComicLayers } from "./use-comic-layers";
 import { useComicProject, type ComicProject, type ComicProjectOptions } from "./use-comic-project";
 
-export type ImageImportTarget = { layerId?: string; point?: { x: number; y: number } };
+export type ImageImportTarget = { layerId?: string; inside?: boolean; point?: { x: number; y: number } };
 
 export function useComicEditor(options?: ComicProjectOptions) {
   return useComicDraftEditor(useComicProject(options));
@@ -129,7 +130,22 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     }
     if (images.length < files.length)
       toast.warning("Certains fichiers n’ont pas pu être importés.");
-    if (target.layerId) {
+    if (target.layerId && target.inside) {
+      const frameId = target.layerId;
+      const groupId = crypto.randomUUID();
+      const ids = images.map(() => crypto.randomUUID());
+      changePage(current => {
+        const panel = panelTarget(current.layers, frameId);
+        if (!panel?.editable) return current;
+        const added = images.map(({file}, i) => ({
+          ...fillFrame(panel.frame, file), id: ids[i], border: 0, radius: 0, polygon: undefined,
+          name: file.name, fill: "transparent", opacity: 100, hidden: false,
+          fit: i === 0 && panel.frame.kind === "panel" && !panel.group ? "cover" as const : "contain" as const,
+        }));
+        return { ...current, layers: insertInPanel(current.layers, frameId, added, groupId) };
+      });
+      layers.selectImportedLayer(ids[ids.length - 1]);
+    } else if (target.layerId) {
       changePage((current) => {
         const next = mapLayers(current.layers, (frame) => {
           if (
@@ -192,7 +208,7 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     addSequenceLayout: (template: SequenceTemplate) => layers.appendLayers(sequencePanels(page, template)),
     importEpisode,
     insertSpace: (distance: number) => {
-      if (layers.layer) changePage((current) => spaceBefore(current, layers.layer!.y, distance));
+      if (layers.layer) changePage((current) => spaceBefore(current, layers.frame?.y ?? layers.layer!.y, distance));
     },
     setCover: () => edit((current) => ({ ...current, coverPageId: page.id })),
     duplicatePage,

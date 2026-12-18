@@ -3,6 +3,7 @@ import type { DragEvent, PointerEvent, RefObject } from "react";
 import { ImagePlus } from "lucide-react";
 import type { ComicPage, Layer, LayerEdit } from "@/lib/comic/model";
 import type { ImageImportTarget } from "@/hooks/use-comic-editor";
+import { panelEdits } from "@/lib/comic/panels/transform";
 import { measureSelection, smartGuideTargets } from "@/lib/comic/smart-guides";
 import { cn } from "@/lib/utils";
 import { GapHandle } from "./gap-handle";
@@ -79,12 +80,12 @@ export function ComicCanvas({
   const draft = readOnly ? undefined : gesture.draft;
   const paintedLayers = useMemo(() => {
     if (!draft) return layers;
-    const patches = new Map(draft.edits.map(({ id, patch }) => [id, patch]));
+    const patches = new Map(panelEdits(page.layers, draft.edits).map(({ id, patch }) => [id, patch]));
     return layers.map((item) => {
       const patch = patches.get(item.id);
       return patch ? { ...item, ...patch } : item;
     });
-  }, [draft, layers]);
+  }, [draft, layers, page.layers]);
   const selectedIds = new Set(selectedLayers.map((item) => item.id));
   const selected = paintedLayers.filter((item) => selectedIds.has(item.id) && !item.hidden);
   const snapGuides = draft?.guides ?? [];
@@ -163,6 +164,7 @@ export function ComicCanvas({
       />
       {canSelect && (
         <CanvasLayerOverlay
+          entries={page.layers}
           layers={layers}
           protectedLayerIds={protectedLayerIds}
           selection={selectedLayers}

@@ -241,6 +241,14 @@ Les seuils du composant [Rate Limiter de Convex](https://www.convex.dev/componen
 
 En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `retryAfter` en millisecondes. Les routes HTTP concernées renvoient le statut `429` et l’en-tête `Retry-After` en secondes. Les tests s’exécutent avec `bun test packages/backend` sans déploiement distant.
 
+## Composer une planche dans l’atelier
+
+1. Dans **Ajouter des cases**, choisissez **Case personnalisée**. Partez d’une silhouette, déplacez ses points et utilisez **+** pour ajouter un angle. Un double-clic sur un point le retire. Au clavier, utilisez les flèches et la touche Suppr.
+2. Sélectionnez une case ou une image, puis **Découper** dans les propriétés. Choisissez une orientation ou tracez un trait dans l’aperçu. Réglez l’espace et confirmez. Les deux cases restent indépendantes et conservent le même fichier image. **Annuler** rétablit la case initiale en une fois.
+3. Utilisez **Ajouter dans la case** pour superposer des images, du texte, des bulles ou des effets. Le contour masque automatiquement ce qui dépasse. Sur un calque, cochez **Autoriser le débordement** pour le faire passer devant le cadre. **Voir la case** permet de revenir au cadre, **Sortir de la case** détache le calque.
+4. Pour des calques déjà en place, sélectionnez la case et les calques avec Maj + clic, puis choisissez **Réunir dans une case**. Vous pouvez aussi glisser un calque dans une case déjà groupée depuis la liste des calques.
+5. Les boutons **Ajouter une onomatopée** et **Effets et trames** de la barre d’outils ouvrent les galeries. Si une case est sélectionnée, décochez **Limiter à la case sélectionnée** pour créer sur la page entière. Un double-clic sur le résultat rouvre les réglages.
+
 ## Créer et publier un webtoon
 
 Choisir **Créer un webtoon** sur l’accueil ou **Nouveau projet → Webtoon** dans l’atelier. Pour partir d’une BD, **Adapter en webtoon** crée un brouillon local distinct. Choisir le sens de lecture ou conserver les planches entières. Le découpage utilise les espaces entre les calques et préserve les groupes. Les cases déjà fusionnées dans une seule image restent ensemble.

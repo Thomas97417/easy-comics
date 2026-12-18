@@ -71,7 +71,7 @@ export function AppearanceFields({
           </div>
         </div>
       )}
-      {layer.kind !== "image" && layer.kind !== "bubble" && (
+      {layer.kind !== "image" && layer.kind !== "bubble" && layer.kind !== "effect" && (
         <div className="space-y-1.5">
           {isText ? (
             <label className="flex min-h-8 items-center gap-2 text-[11px] font-medium text-muted-foreground">
@@ -99,7 +99,7 @@ export function AppearanceFields({
       )}
       {layer.kind === "image" || layer.kind === "panel" ? (
         <div className="space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
+          {!layer.polygon && <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-medium text-muted-foreground">Coins arrondis</p>
             <div className="w-[85px]">
               <NumberField
@@ -112,7 +112,7 @@ export function AppearanceFields({
                 disabled={layer.locked}
               />
             </div>
-          </div>
+          </div>}
           {layer.kind === "image" && (
             <div className="space-y-1.5">
               <p className="text-[11px] font-medium text-muted-foreground">Ajustement</p>

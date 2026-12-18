@@ -1,6 +1,10 @@
-import { memo } from "react";
+import { memo, useContext, useMemo } from "react";
+import { layerLocations, panelFrame } from "@/lib/comic/layer-stack";
+import { framePoint, rectangle } from "@/lib/comic/panels/geometry";
+import { isFrame } from "@/lib/comic/panels/contents";
+import { CreationContext } from "./creation/creation-dialog";
 import { imageSelectionBounds } from "@/lib/comic/image-placement";
-import type { Layer } from "@/lib/comic/model";
+import type { Layer, LayerEntry } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import { BubbleTailHandles } from "./bubbles/bubble-tail-handles";
 import { layerPosition, Selection } from "./selection";
@@ -8,6 +12,7 @@ import type { useCanvasGesture } from "./use-canvas-gesture";
 import type { ImageAdjustment } from "./use-image-placement";
 
 type OverlayProps = {
+  entries: LayerEntry[];
   layers: Layer[];
   protectedLayerIds: ReadonlySet<string>;
   selection: Layer[];
@@ -44,7 +49,7 @@ export function CanvasLayerOverlay({ selected, primaryId, ...targets }: OverlayP
 }
 
 const LayerTargets = memo(function LayerTargets({
-  layers, protectedLayerIds,
+  entries, layers, protectedLayerIds,
   selection,
   scale,
   imageAdjustment,
@@ -53,6 +58,25 @@ const LayerTargets = memo(function LayerTargets({
   onEditImage,
   onImport,
 }: Omit<OverlayProps, "selected" | "primaryId">) {
+  const create = useContext(CreationContext);
+  const masks = useMemo(() => {
+    const byId = new Map<string, string[]>();
+    for (const { entry, ancestors } of layerLocations(entries)) {
+      if (entry.kind === "group") continue;
+      const clips: string[] = [];
+      for (const group of ancestors) {
+        const frame = panelFrame(group);
+        if (!frame || frame === entry) continue;
+        if (frame.hidden) clips.push("inset(100%)");
+        else if (!(entry.overflow && group === ancestors.at(-1))) {
+          const points = (frame.polygon ?? rectangle).map(p => framePoint(frame, p));
+          clips.push(`polygon(${points.map(p => p.x * scale + "px " + p.y * scale + "px").join(",")})`);
+        }
+      }
+      if (clips.length) byId.set(entry.id, clips);
+    }
+    return byId;
+  }, [entries, scale]);
   const selectedIds = new Set(selection.map((layer) => layer.id));
   const canMoveSelection = selection.every((layer) => !layer.locked);
 
@@ -63,18 +87,22 @@ const LayerTargets = memo(function LayerTargets({
         const inSelection = selectedIds.has(layer.id);
         const protectedByProposal = protectedLayerIds.has(layer.id);
         const movable = !protectedByProposal && !layer.locked && (!inSelection || canMoveSelection);
-        return (
+        const polygon = isFrame(layer) && layer.polygon;
+        const clipPath = polygon ? `polygon(${polygon.map(({x,y}) =>
+          (layer.flipX ? 1-x : x) * 100 + "% " + (layer.flipY ? 1-y : y) * 100 + "%").join(",")})` : undefined;
+        let target = (
           <div
             key={layer.id}
             data-layer-id={layer.id}
             data-frame-id={layer.kind === "panel" && !layer.locked && !protectedByProposal ? layer.id : undefined}
             className={cn(
-              "absolute touch-none",
+              "pointer-events-auto absolute touch-none",
               movable && "cursor-move",
               protectedByProposal && "cursor-not-allowed",
-              adjustment && "z-10",
+              (adjustment || (inSelection && selection.length === 1 && isFrame(layer) &&
+                entries.some(entry => entry.kind === "group" && panelFrame(entry)?.id === layer.id))) && "z-10",
             )}
-            style={layerPosition(layer, scale)}
+            style={{ ...layerPosition(layer, scale), clipPath }}
             onPointerDown={(event) => {
               if (event.button !== 0 || !event.isPrimary) return;
               event.stopPropagation();
@@ -92,11 +120,17 @@ const LayerTargets = memo(function LayerTargets({
             }}
             onDoubleClick={() => {
               if (protectedByProposal || layer.locked || selection.length > 1) return;
+              if (layer.kind === "text" && layer.sound) create("editSound");
+              if (layer.kind === "effect") create("editEffect");
               if (layer.kind === "panel") onImport(layer.id);
               if (layer.kind === "image") onEditImage(layer.id);
             }}
           />
         );
+        for (const mask of masks.get(layer.id) ?? []) {
+          target = <div key={layer.id} className="pointer-events-none absolute inset-0" style={{ clipPath: mask }}>{target}</div>;
+        }
+        return target;
       })}
     </div>
   );

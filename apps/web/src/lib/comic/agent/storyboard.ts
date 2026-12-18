@@ -42,7 +42,7 @@ function containingCase(sections: StoryboardSection[], box: Bounds) {
 
 function pageLayers(existing?: ComicPage, source?: StoryboardSource) {
   const live = layerLocations(existing?.layers ?? []).map(({ entry, ancestors }) => ({
-    id: entry.id, kind: entry.kind, name: entry.name, parent: ancestors.at(-1)?.id,
+    id: entry.id, kind: entry.kind === "effect" ? "panel" as const : entry.kind, name: entry.name, parent: ancestors.at(-1)?.id,
     text: "text" in entry ? entry.text : undefined,
     bounds: entry.kind === "group" ? undefined : {
       x: entry.x, y: entry.y, width: entry.width, height: entry.height,

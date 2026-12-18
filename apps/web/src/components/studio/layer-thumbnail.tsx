@@ -1,3 +1,4 @@
+import { MessageSquareText } from "lucide-react";
 import { useObjectUrl } from "@/hooks/use-object-url";
 import type { Layer } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
@@ -5,7 +6,7 @@ import { LayerIcons } from "./studio-controls";
 
 export function LayerThumbnail({ layer, className }: { layer: Layer; className?: string }) {
   const url = useObjectUrl(layer.kind === "image" ? layer.source : undefined);
-  const Icon = LayerIcons[layer.kind];
+  const Icon = layer.kind === "text" && layer.sound ? MessageSquareText : LayerIcons[layer.kind];
   return (
     <span
       className={cn(

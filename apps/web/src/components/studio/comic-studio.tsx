@@ -1,3 +1,4 @@
+import { CreationContext, CreationDialog, type CreationTool } from "./creation/creation-dialog";
 import { Activity, useEffect, useId, useRef, useState } from "react";
 import { useComicProject, type ComicProject, type ComicProjectOptions } from "@/hooks/use-comic-project";
 import { StudioIdContext } from "./studio-ids";
@@ -35,6 +36,7 @@ export function ComicStudio({ conversation, ...options }: Props) {
 }
 
 function StudioEditor({ project, conversation }: { project: ComicProject; conversation?: string | null }) {
+  const [creation, setCreation] = useState<CreationTool | null>(null);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
   const [panel, setPanel] = useState<StudioPanel | null>(conversation === undefined ? null : "properties");
@@ -58,7 +60,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
   const layerPanel = useLayerPanel(editor);
   const textDraft = useStudioTextDraft(editor, preview.page, !agent && !readOnly);
   const fileInput = useRef<HTMLInputElement>(null);
-  const importLayer = useRef<string | undefined>(undefined);
+  const importLayer = useRef<{ layerId?: string; inside?: boolean }>({});
   const { layer } = editor;
   const keepAspect = aspectPreference ?? (layer?.kind !== "panel" && layer?.kind !== "image");
   const editingImage =
@@ -76,12 +78,12 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
     }
   }, [conversation]);
 
-  function chooseImages(layerId?: string) {
+  function chooseImages(layerId?: string, inside = false) {
     if (readOnly || (layerId && editor.protectedLayerIds.has(layerId))) return;
     const input = fileInput.current;
     if (!input) return;
-    importLayer.current = layerId;
-    input.multiple = !layerId;
+    importLayer.current = { layerId, inside };
+    input.multiple = !layerId || inside;
     input.click();
   }
 
@@ -96,7 +98,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
   }
 
   useStudioShortcuts(editor, setTool, {
-    blocked: dialog !== null,
+    blocked: dialog !== null || creation !== null,
     readOnly,
     layerActions: layerPanel.actions,
     imageAdjustment,
@@ -109,7 +111,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
   });
 
   return (
-    <>
+    <CreationContext value={setCreation}>
       <StudioHeader editor={editor} openDialog={setDialog} />
       <StudioLayout
         left={(
@@ -189,7 +191,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
           const files = Array.from(event.currentTarget.files ?? []);
           event.currentTarget.value = "";
           if (!files.length) return;
-          void editor.importImages(files, { layerId: importLayer.current });
+          void editor.importImages(files, importLayer.current);
           setTool("select");
           closePanel();
         }}
@@ -202,6 +204,16 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
           onClose={() => setDialog(null)}
         />
       )}
-    </>
+      {creation && !readOnly && (
+        <CreationDialog tool={creation} editor={editor} close={(applied) => {
+          setCreation(null);
+          if (applied) {
+            setTool("select");
+            setAgent(false);
+            closePanel();
+          }
+        }} />
+      )}
+    </CreationContext>
   );
 }
