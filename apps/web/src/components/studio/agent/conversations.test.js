@@ -23,27 +23,34 @@ function mockConversations(draftKey) {
   const memories = [];
   let memory = [];
   let summaries = [{ title: "Conversation 1", working: false }];
+  let recent = summaries;
+  let archives = [];
   function update(conversationKey, update) {
     summaries = summaries.map((summary) => summary.conversationKey === conversationKey ? { ...summary, ...update } : summary);
   }
-  const publish = () => listeners.forEach((listen) => listen());
+  function publish() {
+    recent = summaries.filter((item) => item.archivedAt === undefined);
+    archives = summaries.filter((item) => item.archivedAt !== undefined);
+    listeners.forEach((listen) => listen());
+  }
   const client = {
     setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
     clearAuth: () => {},
-    watchQuery: (query, { conversationKey }) => ({
+    watchQuery: (query, { conversationKey, archived }) => ({
       localQueryResult: () => {
         const turn = turns.get(conversationKey);
         switch (getFunctionName(query)) {
           case "auth:getCurrentUser": return { _id: "creator" };
           case "agent/keys:connection": return { connected: true };
-          case "agent/studio:conversations": return summaries;
+          case "agent/studio:conversations": return archived ? archives : recent;
           case "agent/studio:recentCompletions": return {
             ownerId: "creator",
-            items: summaries.flatMap(({ conversationKey, title, completion }) => completion ? [{
+            items: recent.flatMap(({ conversationKey, title, completion }) => completion ? [{
               ...completion, draftKey, conversationKey, title,
             }] : []),
           };
           case "agent/studio:get": return {
+            archived: archives.some((item) => item.conversationKey === conversationKey),
             settings: settingsByConversation.get(conversationKey) ?? defaultOptions,
             cards: [], memory, active: turn?.status === "planning" ? turn._id : undefined,
           };
@@ -55,7 +62,7 @@ function mockConversations(draftKey) {
         return () => listeners.delete(listener);
       },
     }),
-    mutation: async (mutation, { conversationKey, requestId, text, completionId, narrative, summary, settings, title, role, pageId, context }) => {
+    mutation: async (mutation, { conversationKey, requestId, text, completionId, narrative, summary, settings, title, role, pageId, context, archived }) => {
       switch (getFunctionName(mutation)) {
         case "agent/studio:configure":
           settingsByConversation.set(conversationKey, settings);
@@ -68,6 +75,9 @@ function mockConversations(draftKey) {
           break;
         case "agent/studio:renameConversation":
           update(conversationKey, { title });
+          break;
+        case "agent/studio:setConversationArchived":
+          update(conversationKey, { archivedAt: archived ? Date.now() : undefined, lastSelected: false });
           break;
         case "agent/studio:selectConversation":
           summaries = summaries.map((item) => ({ ...item, lastSelected: item.conversationKey === conversationKey }));
@@ -351,21 +361,23 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: mainConversation });
     expect(within(await ui.findByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
     expect(quickToggle().getAttribute("aria-checked")).toBe("false");
-    await choose(/Préparer la chute/);
+    await choose(/^Préparer la chute/);
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: second });
     expect(quickToggle().getAttribute("aria-checked")).toBe("true");
-    await choose(/Préparer le décor/);
+    await choose(/^Préparer le décor/);
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: mainConversation });
     expect((await reopen()).getByText("Le décor est prêt.")).toBeTruthy();
-    await choose(/Préparer la chute/);
+    await choose(/^Préparer la chute/);
     await waitFor(() => expect(quickToggle().getAttribute("aria-checked")).toBe("true"));
     expect((await reopen()).getByText("La chute est prête.")).toBeTruthy();
-    await choose(/Préparer le décor/);
+    await choose(/^Préparer le décor/);
     expect((await reopen()).getByText("Le décor est prêt.")).toBeTruthy();
     expect(quickToggle().getAttribute("aria-checked")).toBe("false");
     expect(agent.memories).toHaveLength(4);
     const recent = await menu();
     fireEvent.click(recent.getByRole("button", { name: "Renommer la conversation" }));
+    expect(recent.getByRole("button", { name: "Par page" }).disabled).toBe(true);
+    expect(recent.getByRole("button", { name: "Conversations archivées" }).disabled).toBe(true);
     const title = recent.getByRole("textbox", { name: "Titre de la conversation" });
     function typeTitle(value) {
       fireEvent.change(title, { target: { value } });
@@ -387,10 +399,40 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     fireEvent.click(await ui.findByRole("menuitemradio", { name: /Scénariste/ }));
     await act(async () => fireEvent.click(createDialog.getByRole("button", { name: "Créer" })));
     expect(picker().textContent).toMatch(/Fiche d’Iris.*Tout le projet.*Scénariste/);
+    typeMessage("Une idée pour Iris");
     const grouped = await menu();
     fireEvent.click(grouped.getByRole("button", { name: "Par page" }));
     expect(grouped.getAllByRole("heading").map((el) => el.textContent)).toContain("Tout le projet");
     expect(grouped.getByRole("heading", { name: "Page 1" })).toBeTruthy();
+
+    async function archive(title) {
+      await act(async () => fireEvent.click(grouped.getByRole("button", { name: `Archiver « ${title} »` })));
+      expect(grouped.queryByRole("button", { name: `Archiver « ${title} »` })).toBeNull();
+    }
+    await archive("Préparer la chute");
+    expect(picker().textContent).toContain("Fiche d’Iris");
+    await archive("Fiche d’Iris");
+    expect(picker().textContent).toContain("La jetée");
+    await archive("La jetée");
+    expect(ui.getByText(/Toutes les conversations sont archivées/)).toBeTruthy();
+    expect(ui.queryByRole("textbox", { name: "Message à l’agent" })).toBeNull();
+    const archived = grouped.getAllByRole("button", { name: /^Restaurer/ });
+    expect(archived).toHaveLength(3);
+    fireEvent.keyDown(ui.getByRole("dialog", { name: /Conversations archivées/ }), { key: "ArrowDown" });
+    expect(document.activeElement).toBe(archived[0]);
+    fireEvent.keyDown(archived[0], { key: "ArrowUp" });
+    expect(document.activeElement).toBe(archived[2]);
+    await act(async () => fireEvent.click(grouped.getByRole("button", { name: "Restaurer « Fiche d’Iris »" })));
+    expect(field().value).toBe("Une idée pour Iris");
+    const restored = await menu();
+    expect(restored.queryByText("La jetée")).toBeNull();
+    fireEvent.click(restored.getByRole("button", { name: "Conversations archivées" }));
+    await restored.findByText("La jetée");
+    expect(restored.getAllByRole("button", { name: /^Restaurer/ })).toHaveLength(2);
+    fireEvent.click(restored.getByRole("button", { name: "Retour aux conversations" }));
+    expect(restored.getByText("Fiche d’Iris")).toBeTruthy();
+    fireEvent.keyDown(ui.getByRole("dialog", { name: /Conversations récentes/ }), { key: "ArrowDown" });
+    expect(document.activeElement).toBe(restored.getByRole("button", { name: /^Fiche d’Iris/ }));
   } finally {
     await act(async () => cleanup());
     layoutEffect.mockRestore();

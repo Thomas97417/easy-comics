@@ -46,8 +46,9 @@ function Chats({ conversations, selected, select, connections, keyPreviews, ...p
   keyPreviews?: ProviderKeyPreviews;
 }) {
   // Keep each visited composer and its pending uploads mounted while switching conversations.
-  const [visited, setVisited] = useState<ConversationKey[]>([selected]);
-  if (!visited.includes(selected)) setVisited((keys) => [...keys, selected]);
+  const hasConversation = conversations.length > 0;
+  const [visited, setVisited] = useState<ConversationKey[]>([]);
+  if (hasConversation && !visited.includes(selected)) setVisited((keys) => [...keys, selected]);
   const [connectionView, setConnectionView] = useState<DirectProvider | "all" | null>(null);
   const managingConnections = props.visible && connectionView !== null;
   const conversationArea = useRef<HTMLDivElement>(null);
@@ -93,8 +94,13 @@ function Chats({ conversations, selected, select, connections, keyPreviews, ...p
           visible={props.visible && !managingConnections}
           select={select}
         />
+        {!hasConversation && (
+          <p className="px-6 py-10 text-center text-sm text-balance text-muted-foreground">
+            Toutes les conversations sont archivées. Restaurez un fil ou créez une conversation avec le bouton +.
+          </p>
+        )}
         {visited.map((key) => {
-          const current = selected === key;
+          const current = hasConversation && selected === key;
           return (
             <div key={key ?? "main"} hidden={!current} className={current ? "flex min-h-0 flex-1 flex-col" : undefined}>
               <ConversationChat

@@ -45,11 +45,14 @@ function useConversationSelection(draftKey: string, conversations: ConversationS
 
   // Restore once so a change in another tab cannot switch the open composer.
   const loaded = !!current;
+  const missing = loaded && current.conversationKey !== key;
   const restore = useEffectEvent(() => {
     setSelection(current && { draftKey, key: current.conversationKey });
-    if (focus !== undefined && current && current.conversationKey === key) persist(key);
+    if (focus === undefined || !current) return;
+    if (missing) select(current.conversationKey);
+    else persist(key);
   });
-  useEffect(() => { restore(); }, [draftKey, focus, loaded]);
+  useEffect(() => { restore(); }, [draftKey, focus, loaded, missing]);
 
   function select(key: ConversationKey) {
     if (focus !== undefined) {

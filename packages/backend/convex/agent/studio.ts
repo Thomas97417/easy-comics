@@ -27,7 +27,7 @@ export const recentCompletions = query({
       .take(32);
     return {
       ownerId: user._id,
-      items: threads.flatMap(({ completion, draftKey, conversationKey, title }) => completion ? [{
+      items: threads.flatMap(({ completion, draftKey, conversationKey, title, archivedAt }) => completion && archivedAt === undefined ? [{
         id: completion.id,
         status: completion.status,
         unread: completion.unread,
@@ -48,20 +48,25 @@ function legacyPageId(context: string) {
 }
 
 export const conversations = query({
-  args: { draftKey: v.string() },
-  handler: async (ctx, { draftKey }) => {
+  args: { draftKey: v.string(), archived: v.optional(v.boolean()) },
+  handler: async (ctx, { draftKey, archived = false }) => {
     const threads = await threadsFor(ctx, await identity(ctx, draftKey)).collect();
     const main = threads.find((thread) => thread.conversationKey === undefined);
-    const selected = threads.find((thread) => thread.lastSelected) ?? main;
     const additional = threads.filter((thread) => thread.conversationKey !== undefined);
-    return Promise.all([main, ...additional].map(async (thread, index) => {
-      const turn = thread?.active && !thread.working ? await ctx.db.get(thread.active) : undefined;
+    // Number before filtering to keep untitled threads stable. A missing main thread is still usable.
+    const list = [main, ...additional].map((thread, index) => ({ thread, index }))
+      .filter(({ thread }) => (thread?.archivedAt !== undefined) === archived);
+    const selected = list.find(({ thread }) => thread?.lastSelected) ?? list[0];
+    return Promise.all(list.map(async (entry) => {
+      const { thread, index } = entry;
+      const turn = !archived && thread?.active && !thread.working ? await ctx.db.get(thread.active) : undefined;
       // Older threads did not store their page. Only read their last turn until the next message.
       const legacy = thread && thread.pageId === undefined && (thread.title || thread.active)
         ? turn ?? await historyFor(ctx, thread).first() : undefined;
       return {
         conversationKey: thread?.conversationKey,
-        lastSelected: thread === selected,
+        lastSelected: !archived && entry === selected,
+        archivedAt: thread?.archivedAt,
         title: thread?.title ?? `Conversation ${index + 1}`,
         role: thread?.settings.role ?? "general" as const,
         pageId: legacy ? legacyPageId(legacy.context) : thread?.pageId,
@@ -84,13 +89,29 @@ export const selectConversation = mutation({
         q.eq("ownerId", scope.ownerId).eq("draftKey", draftKey).eq("lastSelected", true),
       )
       .unique();
+    const next = await findThread(ctx, { ...scope, conversationKey });
+    if (!next && conversationKey !== undefined) throw new ConvexError("Conversation introuvable.");
+    if (next?.archivedAt !== undefined) throw new ConvexError("Cette conversation est archivée.");
     if (previous?.conversationKey === conversationKey) return;
-    if (conversationKey !== undefined) {
-      const next = await findThread(ctx, { ...scope, conversationKey });
-      if (!next) throw new ConvexError("Conversation introuvable.");
-      await ctx.db.patch(next._id, { lastSelected: true });
-    }
+    if (next && conversationKey !== undefined) await ctx.db.patch(next._id, { lastSelected: true });
     if (previous) await ctx.db.patch(previous._id, { lastSelected: undefined });
+  },
+});
+
+export const setConversationArchived = mutation({
+  args: { ...conversationArgs, archived: v.boolean() },
+  handler: async (ctx, { draftKey, conversationKey, archived }) => {
+    const scope = { ...(await identity(ctx, draftKey)), conversationKey };
+    const thread = archived ? await threadFor(ctx, scope) : await findThread(ctx, scope);
+    if (!thread) throw new ConvexError("Conversation introuvable.");
+    if ((thread.archivedAt !== undefined) === archived) return;
+    await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
+    if (archived) await markNotificationRead(ctx, scope.ownerId, thread.completion?.notificationId);
+    await ctx.db.patch(thread._id, {
+      archivedAt: archived ? Date.now() : undefined,
+      lastSelected: undefined,
+      completion: thread.completion && { ...thread.completion, unread: false },
+    });
   },
 });
 
@@ -151,6 +172,7 @@ export const get = query({
       cards,
       memory: memory?.pages ?? [],
       active: thread?.active,
+      archived: thread?.archivedAt !== undefined,
     };
   },
 });

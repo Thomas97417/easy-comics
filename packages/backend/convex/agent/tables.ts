@@ -71,6 +71,7 @@ export const agentTables = {
     conversationKey,
     // No selected secondary thread means the main conversation, even before its first message.
     lastSelected: v.optional(v.literal(true)),
+    archivedAt: v.optional(v.number()),
     title: v.optional(v.string()),
     pendingTitleFor: v.optional(v.id("agentTurns")),
     // null keeps a project-wide conversation out of individual page groups.

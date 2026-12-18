@@ -77,5 +77,6 @@ export async function activeFor(ctx: MutationCtx, id: Id<"agentTurns">) {
   if (!turn || turn.ownerId !== user._id) throw new ConvexError("Demande introuvable.");
   const thread = await findThread(ctx, turn);
   if (!thread || thread.active !== id) throw new ConvexError("Cette demande est terminée.");
+  if (thread.archivedAt !== undefined) throw new ConvexError("Restaurez la conversation pour continuer.");
   return { thread, turn };
 }

@@ -62,6 +62,7 @@ export const send = mutation({
     if (prior) return prior._id;
     await rateLimiter.limit(ctx, "agentRequest", { key: scope.ownerId, throws: true });
     const thread = await threadFor(ctx, scope);
+    if (thread.archivedAt !== undefined) throw new ConvexError("Restaurez la conversation avant d’envoyer un message.");
     if (thread.active !== revisionOf) throw new ConvexError("La demande en cours a changé.");
     if (requestLength(text, annotations) > maxRequestLength)
       throw new ConvexError("Le message et ses annotations dépassent 6 000 caractères.");

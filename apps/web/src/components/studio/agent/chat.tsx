@@ -1,4 +1,4 @@
-import { useContext, useId, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
@@ -43,7 +43,11 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const active = thread.turns.find((t) => t._id === thread.active);
-  const proposal = useProposal(props, active);
+  const proposal = useProposal(props, thread.archived ? undefined : active);
+  // An archived result must not apply itself to the canvas, even when restored.
+  useEffect(() => {
+    if (thread.archived) proposal.origin.current = null;
+  }, [thread.archived, proposal.origin]);
   const transcribe = useAction(api.agent.dictation.transcribe);
   const send = useMutation(api.agent.turns.send);
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").slice(0, 4);

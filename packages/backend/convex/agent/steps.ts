@@ -28,7 +28,8 @@ async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, statu
   // Renaming clears pendingTitleFor, including while the first request is running.
   const title = thread.pendingTitleFor === turn._id && suggestion ? suggestion : thread.title;
   const at = Date.now();
-  const notificationId = status === "approval" || status === "ready"
+  const archived = thread.archivedAt !== undefined;
+  const notificationId = !archived && (status === "approval" || status === "ready")
     ? await ctx.db.insert("comicNotifications", {
         recipientId: turn.ownerId,
         publishedAt: at,
@@ -46,7 +47,7 @@ async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, statu
     pendingTitleFor: status === "failed" ? thread.pendingTitleFor : undefined,
     active: status === "answered" ? undefined : turn._id,
     working: false,
-    completion: { id: `${turn._id}:${turn.step}`, status, unread: true, at, notificationId },
+    completion: { id: `${turn._id}:${turn.step}`, status, unread: !archived, at, notificationId },
   });
 }
 
