@@ -5,6 +5,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { toast } from "@/components/ui/toast";
 import { mainConversation } from "@/lib/comic/agent/notifications";
 import { useAgentPanelView } from "./agent-notifications";
+import { backgroundActivity } from "./conversations/activity";
 import type { ConversationKey, ConversationSummary } from "./types";
 
 const desktopQuery = "(min-width: 1024px)";
@@ -101,8 +102,6 @@ export function useAgentConversations({ draftKey, ready, agent, open, focus, onO
     select,
     openConversation,
     visible,
-    unread: conversations?.some(({ conversationKey, completion }) =>
-      completion?.unread && (!visible || conversationKey !== selected),
-    ),
+    activity: conversations && backgroundActivity(conversations, visible ? current : undefined),
   };
 }

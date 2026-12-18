@@ -3,7 +3,7 @@ import { ChevronDown, MessagesSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { AgentProps, ConversationKey, ConversationSummary } from "../types";
-import { ActivityIcon, BackgroundActivity } from "./activity";
+import { ActivityIcon } from "./activity";
 import { ConversationList } from "./list";
 import { ConversationLabel } from "./row";
 import { NewConversation } from "./new-conversation";
@@ -44,7 +44,6 @@ export function ConversationPicker({ editor, conversations, selected, visible, s
           ) : <MessagesSquare aria-hidden="true" className="text-muted-foreground" />}
           {current ? <ConversationLabel item={current} pageName={pageName(current)} compact /> :
             <span className="flex-1 text-[13px] font-semibold">Conversations archivées</span>}
-          {!open && <BackgroundActivity conversations={conversations} current={current} />}
           <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground group-aria-expanded/button:rotate-180" />
         </PopoverTrigger>
         <PopoverContent

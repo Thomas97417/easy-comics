@@ -1,10 +1,8 @@
-import { BotMessageSquare, SlidersHorizontal, X } from "lucide-react";
 import { lazy, Suspense, useState, type ComponentProps } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PropertiesPanel } from "../properties-panel";
-import { IconButton } from "../studio-controls";
 import { AgentLoading } from "./loading";
+import { SidebarModes } from "./sidebar-modes";
 import type { RegisterReview } from "./types";
 import type { useAgentConversations } from "./use-agent-conversations";
 import { useStudioIds } from "../studio-ids";
@@ -28,7 +26,7 @@ export function StudioSidebar({
   const ids = useStudioIds();
   const [started, setStarted] = useState(agent);
   if (agent && !started) setStarted(true);
-  const { conversations, selected, select, unread, visible } = agentConversations;
+  const { conversations, selected, select, activity, visible } = agentConversations;
 
   return (
     <aside
@@ -39,42 +37,7 @@ export function StudioSidebar({
         open ? "flex" : "hidden",
       )}
     >
-      <div className="flex h-[54px] shrink-0 items-center gap-1 border-b px-3 sm:px-4">
-        <div
-          className="flex h-full min-w-0 flex-1 items-stretch gap-3 sm:gap-4"
-          role="group"
-          aria-label="Panneau de droite"
-        >
-          {([false, true] as const).map((mode) => {
-            const Icon = mode ? BotMessageSquare : SlidersHorizontal;
-            return (
-              <Button
-                type="button"
-                variant="ghost"
-                key={String(mode)}
-                aria-pressed={agent === mode}
-                onClick={() => onMode(mode)}
-                className="h-full border-0 border-b-2 border-transparent px-0 text-[13px] font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:ring-0 aria-pressed:border-brand aria-pressed:text-foreground dark:hover:bg-transparent"
-              >
-                <Icon aria-hidden="true" className="size-3.5" />
-                {mode ? "Agents IA" : "Propriétés"}
-                {mode && unread && (
-                  <span className="size-2 shrink-0 rounded-full bg-brand">
-                    <span className="sr-only">Nouveau résultat</span>
-                  </span>
-                )}
-              </Button>
-            );
-          })}
-        </div>
-        <IconButton
-          label="Fermer le panneau de droite"
-          className="size-7 shrink-0 lg:hidden"
-          onClick={onClose}
-        >
-          <X />
-        </IconButton>
-      </div>
+      <SidebarModes agent={agent} activity={activity} onMode={onMode} onClose={onClose} />
       {!agent && (readOnly ? (
         <p className="px-4 py-3 text-xs text-muted-foreground">Appliquez la proposition pour modifier cette page.</p>
       ) : <PropertiesPanel {...props} />)}

@@ -200,6 +200,9 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     ));
     const field = () => ui.getByRole("textbox", { name: "Message à l’agent" });
     const picker = () => ui.getByRole("button", { name: /Changer de conversation/ });
+    const modes = () => within(ui.getByRole("group", { name: "Panneau de droite" }));
+    const agents = () => modes().getByRole("button", { name: /^Agents IA/ });
+    const properties = () => modes().getByRole("button", { name: "Propriétés" });
     async function menu() {
       fireEvent.click(picker());
       return within(await ui.findByRole("dialog", { name: /Conversations récentes/ }));
@@ -226,7 +229,12 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
       return within(await ui.findByRole("article", { name: "Réponse de l’agent" }));
     }
 
-    fireEvent.click(ui.getByRole("button", { name: "Agents IA" }));
+    expect(properties().getAttribute("aria-pressed")).toBe("true");
+    expect(agents().getAttribute("aria-pressed")).toBe("false");
+    fireEvent.keyDown(properties(), { key: "ArrowRight" });
+    expect(document.activeElement).toBe(agents());
+    expect(properties().getAttribute("aria-pressed")).toBe("false");
+    expect(agents().getAttribute("aria-pressed")).toBe("true");
     await ui.findByRole("textbox", { name: "Message à l’agent" });
     const memory = () => ui.getByRole("button", { name: /Mémoire narrative/ });
     const quickToggle = () => ui.getByRole("switch", { name: "Inclure la mémoire narrative dans cette conversation" });
@@ -266,6 +274,13 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(agent.memories).toEqual([undefined]);
     expect(quickToggle().getAttribute("aria-checked")).toBe("false");
     typeMessage("Brouillon du décor");
+    expect(agents().querySelector(".lucide-loader-circle")).toBeNull();
+    expect(picker().querySelector(".lucide-loader-circle")).toBeTruthy();
+    fireEvent.keyDown(agents(), { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(properties());
+    expect(agents().textContent).toContain("Génération en cours");
+    fireEvent.click(agents());
+    expect(field().value).toBe("Brouillon du décor");
     expect(ui.queryByRole("button", { name: "Envoyer" })).toBeNull();
     expect(ui.getByRole("button", { name: "Arrêter après cet appel" }).disabled).toBe(false);
 
@@ -289,7 +304,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
       actionProps: { children: "Ouvrir" },
     });
     expect(picker().textContent).toContain("Écrire le dialogue");
-    expect(picker().textContent).toContain("Autre conversation · L’agent a répondu");
+    expect(agents().textContent).toContain("Nouveau résultat");
+    expect(picker().querySelector(".rounded-full")).toBeNull();
     const list = await menu();
     const active = list.getByRole("button", { name: /Écrire le dialogue.*En cours/ });
     expect(active.getAttribute("aria-current")).toBe("true");
@@ -321,7 +337,9 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(agent.memories).toHaveLength(2);
     expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
     expect(agent.read).toEqual([main]);
-    expect(picker().textContent).toContain("Génération dans une autre conversation");
+    expect(agents().textContent).toContain("Génération en cours");
+    expect(agents().querySelector(".lucide-loader-circle")).toBeTruthy();
+    expect(picker().querySelector(".lucide-loader-circle")).toBeNull();
     const afterRead = await menu();
     expect(afterRead.queryByText("Terminé")).toBeNull();
     const running = afterRead.getByRole("button", { name: /Écrire le dialogue.*En cours/ });
@@ -419,7 +437,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
       agent.setPending(main, "ready");
       agent.setPending(second, "approval");
     });
-    expect(picker().textContent).toContain("Autre conversation · Découpage à valider");
+    expect(agents().textContent).toContain("Découpage à valider");
     const grouped = await menu();
     expect(grouped.getByRole("button", { name: /^Préparer la chute.*À valider/ })).toBeTruthy();
     expect(grouped.getByRole("button", { name: /^La jetée.*À appliquer/ })).toBeTruthy();

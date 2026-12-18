@@ -1,5 +1,4 @@
 import { LoaderCircle } from "lucide-react";
-import { agentCompletionMessages } from "@/lib/comic/agent/notifications";
 import { cn } from "@/lib/utils";
 import type { ConversationSummary } from "../types";
 
@@ -22,12 +21,12 @@ export function conversationActivity(item: ConversationSummary): Activity | unde
   return item.completion.status === "ready" ? "answered" : item.completion.status;
 }
 
-export function ActivityIcon({ activity }: { activity: Activity }) {
+export function ActivityIcon({ activity, compact = false }: { activity: Activity; compact?: boolean }) {
   if (activity === "working") {
-    return <LoaderCircle aria-hidden="true" className="size-4 text-primary motion-safe:animate-spin" />;
+    return <LoaderCircle aria-hidden="true" className={cn("text-primary motion-safe:animate-spin", compact ? "size-3.5" : "size-4")} />;
   }
   return (
-    <span aria-hidden="true" className="grid size-4 shrink-0 place-items-center">
+    <span aria-hidden="true" className={cn("grid shrink-0 place-items-center", !compact && "size-4")}>
       <span className={cn("size-2 rounded-full bg-current", activities[activity].color,
         (activity === "approval" || activity === "ready") && "bg-brand")} />
     </span>
@@ -46,19 +45,7 @@ export function ActivityLabel({ activity, unread }: { activity: Activity; unread
 
 const priority: Activity[] = ["approval", "ready", "failed", "answered", "working"];
 
-export function BackgroundActivity({ conversations, current }: {
-  conversations: ConversationSummary[];
-  current?: ConversationSummary;
-}) {
-  const statuses = new Set(conversations.filter((item) => item !== current).map(conversationActivity));
-  const activity = priority.find((status) => statuses.has(status));
-  if (!activity || (activity === "working" && current?.working)) return null;
-  const label = activity === "working" ? "Génération dans une autre conversation"
-    : `Autre conversation · ${agentCompletionMessages[activity]}`;
-  return (
-    <span title={label}>
-      <ActivityIcon activity={activity} />
-      <span className="sr-only">{label}</span>
-    </span>
-  );
+export function backgroundActivity(conversations: ConversationSummary[], current?: ConversationSummary) {
+  const statuses = new Set(conversations.map((item) => item === current ? undefined : conversationActivity(item)));
+  return priority.find((status) => statuses.has(status));
 }
