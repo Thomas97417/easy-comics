@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { ProjectTabContext } from "./projects/project-tab";
+import { AnnotateButton } from "./agent/annotations/button";
+import { StudioAnnotationContext } from "./agent/annotations/mode";
 import { StudioProjectMenu } from "./projects/studio-project-menu";
 import type { RenameTarget } from "./projects/studio-rename";
 import { StudioCloudSave } from "./studio-cloud-save";
@@ -26,6 +28,7 @@ export function StudioHeader({
   editor: ComicEditor;
   openDialog: (dialog: StudioDialog) => void;
 }) {
+  const annotations = useContext(StudioAnnotationContext);
   const [preparing, setPreparing] = useState(false);
   const tab = useContext(ProjectTabContext);
   const ownerId = tab?.ownerId;
@@ -60,7 +63,7 @@ export function StudioHeader({
   }
 
   return (
-    <header className="relative z-10 flex min-w-0 flex-col justify-center gap-2 border-b bg-background px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-1.5">
+    <header ref={annotations?.header} className="relative z-10 flex min-w-0 flex-col justify-center gap-2 border-b bg-background px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-1.5">
       <div className="flex min-w-0 items-center gap-2 sm:flex-1 md:gap-4 max-md:[&_.brand-name]:hidden">
         <BrandLink compact />
         <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border" />
@@ -70,12 +73,16 @@ export function StudioHeader({
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
+        {annotations && (
+          <AnnotateButton active={annotations.active} disabled={!editor.ready}
+            onClick={annotations.active ? annotations.finish : annotations.start} />
+        )}
         <Button
-          type="button" variant="outline"
+          type="button" variant="outline" aria-label="Aperçu"
           className="h-9 cursor-pointer gap-1.5 rounded-md px-2 text-xs font-semibold max-sm:grow sm:px-3 pointer-coarse:h-11"
           onClick={() => openDialog("preview")}
         >
-          <Eye className="size-4 max-[350px]:hidden" aria-hidden="true" /> Aperçu
+          <Eye className="size-4" aria-hidden="true" /> <span className="max-[360px]:hidden">Aperçu</span>
         </Button>
         <StudioCloudSave editor={editor} save={save} preparing={preparing} onPublish={() => void publish()} />
       </div>

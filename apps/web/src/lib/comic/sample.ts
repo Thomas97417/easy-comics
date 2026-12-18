@@ -43,7 +43,6 @@ const sampleDialogue: BubbleLayer = {
   fill: "#fffbf2",
   border: 4,
 };
-export const sampleLayerId = sampleDialogue.id;
 
 export const sampleComic: Comic = {
   title: "La Cité d’Apex",

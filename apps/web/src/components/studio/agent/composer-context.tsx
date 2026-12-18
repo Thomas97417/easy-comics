@@ -3,7 +3,8 @@ import { FileText, ScanLine, X } from "lucide-react";
 import { IconButton } from "../studio-controls";
 import type { AgentProps } from "./types";
 
-type Props = Pick<AgentProps, "editor"> & {
+type Props = {
+  editor: Pick<AgentProps["editor"], "page" | "selectedEntries">;
   id: string;
   referenceId: string;
   selectedImageCount: number;

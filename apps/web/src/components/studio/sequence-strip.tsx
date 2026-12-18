@@ -65,7 +65,7 @@ export function SequenceStrip({ pages, active, select, guide, children }: StripP
         >
           {active === page.id ? children : (
             <>
-              <div style={{ aspectRatio: page.width / page.height }}>
+              <div data-annotation-page={page.id} style={{ aspectRatio: page.width / page.height }}>
                 {i >= first && i <= last && <ComicSurface page={page} className="block size-full" previewWidth={720} />}
               </div>
               {select && <button type="button" className="absolute inset-0 cursor-pointer hover:ring-2 hover:ring-primary/40 hover:ring-inset"

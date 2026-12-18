@@ -50,6 +50,7 @@ export function PageListButton({ page, current, change, onSelect }: {
     <button
       type="button"
       aria-current={current ? "page" : undefined}
+      data-page-thumbnail={page.id}
       onClick={() => onSelect(page.id)}
       className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[9px] px-2 py-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
     >

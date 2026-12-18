@@ -35,9 +35,17 @@ export async function planRequest(
   ];
   const titlePrompt = "Dans conversationTitle, donne un titre français de 3 à 6 mots qui distingue le sujet de la demande " +
     "(ex. Répliques d’Iris, Découpage en 6 cases). Évite les formules de demande, le rôle et le numéro de page.";
-  if (turn.annotations?.length) {
+  if (turn.annotations?.some((note) => note.studio)) {
     prompts.push(
-      "Pour chaque annotation, retrouve dans history la réponse portant son sourceTurnId. " +
+      "Les annotations avec studio visent directement le projet readProject. pageId indique la planche, " +
+      "studio.layerId le calque ou groupe et studio.point la position en pixels depuis le haut gauche de la planche. " +
+      "Avec studio.ui, label indique la commande ou la zone de l’atelier visée. Explique son usage si nécessaire. " +
+      "Seule la planche active est modifiable, les autres servent de référence.",
+    );
+  }
+  if (turn.annotations?.some((note) => !note.studio)) {
+    prompts.push(
+      "Pour chaque annotation sans studio, retrouve dans history la réponse portant son sourceTurnId. " +
       "pageId désigne la planche, sectionId une case ou un groupe, commandIndex la position dans commands à partir de zéro. " +
       "excluded liste les commandes non appliquées par index ou par identifiant de case préfixé par frame:. " +
       "Pour revisionTarget, renvoie le plan complet corrigé en préservant les retouches manuelles. " +

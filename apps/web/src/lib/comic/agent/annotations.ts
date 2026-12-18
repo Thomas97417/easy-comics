@@ -7,6 +7,13 @@ export function annotationIndex(notes: Annotation[], target: AnnotationTarget) {
   return notes.findIndex((note) => annotationKey(note) === key);
 }
 
+// Older chat messages also stored the click coordinates in the label.
+export function annotationLabel({ label, studio }: AnnotationTarget) {
+  if (!studio?.point) return label;
+  const suffix = ` · ${studio.point.x}, ${studio.point.y} px`;
+  return label.endsWith(suffix) ? label.slice(0, -suffix.length) : label;
+}
+
 export function annotationError(text: string, notes?: Annotation[], invalid?: boolean) {
   if (invalid) return "Complétez les champs vides du découpage.";
   if (annotationSources(notes).size > maxAnnotatedPlans) return "Limitez les annotations à quatre découpages par message.";

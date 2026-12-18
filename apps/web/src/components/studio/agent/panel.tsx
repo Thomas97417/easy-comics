@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { ProviderKeyPreviews } from "@my-better-t-app/backend/agent/key-preview";
@@ -9,6 +9,8 @@ import { AgentConnections } from "./connections";
 import { ConversationPicker } from "./conversations/picker";
 import { AgentLoading } from "./loading";
 import { AgentSetup } from "./setup";
+import { GuestAnnotations } from "./annotations/studio";
+import { StudioAnnotationContext } from "./annotations/mode";
 import type { AgentProps, ConversationKey, ConversationSummary, OpenConnections } from "./types";
 
 type Props = AgentProps & {
@@ -25,7 +27,9 @@ export default function AgentPanel(props: Props) {
   if (!editor.ready || isLoading || (isAuthenticated && (!conversations || !user || !connection))) {
     return <AgentLoading />;
   }
-  if (!isAuthenticated || !user || !connection || !conversations) return <AgentSetup mode="sign-in" />;
+  if (!isAuthenticated || !user || !connection || !conversations) return (
+    <><AgentSetup mode="sign-in" /><GuestAnnotations editor={editor} /></>
+  );
   return (
     <Chats
       key={`${user._id}:${editor.draftKey}`}
@@ -50,6 +54,12 @@ function Chats({ conversations, selected, select, draftId, start, connections, k
   if (hasConversation && !visited.includes(selected)) setVisited((keys) => [...keys, selected]);
   const [connectionView, setConnectionView] = useState<DirectProvider | "all" | null>(null);
   const managingConnections = props.visible && connectionView !== null;
+  const annotating = useContext(StudioAnnotationContext)?.active;
+  useLayoutEffect(() => {
+    if (!annotating) return;
+    if (!hasConversation) start();
+    setConnectionView(null);
+  }, [annotating, hasConversation, start]);
   const conversationArea = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
 
@@ -135,7 +145,7 @@ function ConversationChat({ draftSettings, ...props }: ChatProps & { draftSettin
   const args = { draftKey: props.editor.draftKey, conversationKey: props.conversationKey };
   const thread = useQuery(api.agent.studio.get, args);
   const { results, status, loadMore } = usePaginatedQuery(api.agent.studio.messages, args, { initialNumItems: 10 });
-  if (!thread || status === "LoadingFirstPage") return <AgentLoading />;
+  if (!thread || status === "LoadingFirstPage") return <AgentLoading selected={props.selected} />;
 
   return (
     <Chat

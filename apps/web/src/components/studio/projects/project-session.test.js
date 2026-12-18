@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
-import { fireEvent, waitFor } from "@testing-library/react/pure";
+import { fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { newPage } from "@/lib/comic/model";
+import { sampleComic } from "@/lib/comic/sample";
 import { draftStorageKey, writeDraft } from "@/lib/comic/storage";
 import { studioSessionKey } from "@/lib/comic/studio-session";
 import { mount, project, setupProjectTabs } from "./project-tabs-test-utils";
@@ -10,6 +11,24 @@ setupProjectTabs();
 function titles(ui) {
   return ui.getAllByRole("tab").map((tab) => tab.title);
 }
+
+test("un projet issu de La Cité d’Apex s’ouvre et se rouvre sans présélectionner la bulle Dialogue", async () => {
+  const cloud = await import("@/lib/comic/cloud");
+  spyOn(cloud, "loadComicDraft").mockResolvedValue({ ...sampleComic, title: project.title });
+  async function open() {
+    const { ui } = await mount(project, "/atelier?projet=" + project._id, project.title);
+    const layers = within(await ui.findByRole("list", { name: "Calques" }));
+    return { ui, dialogue: layers.getByRole("button", { name: "Dialogue" }) };
+  }
+  const first = await open();
+  expect(first.dialogue.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(first.dialogue);
+  expect(first.dialogue.getAttribute("aria-pressed")).toBe("true");
+  first.ui.unmount();
+
+  const reopened = await open();
+  expect(reopened.dialogue.getAttribute("aria-pressed")).toBe("false");
+});
 
 test("un rechargement puis un retour à l’atelier retrouvent les onglets dans l’ordre et le dernier projet actif", async () => {
   const cloud = await import("@/lib/comic/cloud");

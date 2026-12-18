@@ -15,7 +15,7 @@
   --tools-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
-.storyboard-tools {
+.storyboard-dialog .storyboard-tools {
   bottom: var(--tools-bottom);
 }
 
@@ -37,7 +37,42 @@
 
 .storyboard-target {
   margin: 0;
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff4b23' stroke='white' stroke-width='1.8' d='M2 22V12a10 10 0 1 1 10 10Z'/%3E%3C/svg%3E") 2 22, crosshair;
+}
+
+.storyboard-target,
+[data-annotating] :not([data-annotation-toggle], [data-annotation-toggle] *) {
+  touch-action: auto !important;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff4b23' stroke='white' stroke-width='1.8' d='M2 22V12a10 10 0 1 1 10 10Z'/%3E%3C/svg%3E") 2 22, crosshair !important;
+}
+
+/* The studio menu is portaled to the body, outside the canvas grid. */
+[data-annotating] .studio-toolbar {
+  anchor-name: --studio-toolbar;
+}
+
+body > .storyboard-tools {
+  bottom: max(4.75rem, env(safe-area-inset-bottom));
+}
+
+@supports (position-anchor: --studio-toolbar) {
+  body > .storyboard-tools {
+    position-anchor: --studio-toolbar;
+    bottom: calc(anchor(top, 4rem) + 0.75rem);
+    left: anchor(center, 50%);
+    right: auto;
+    translate: -50% 0;
+    width: max-content;
+  }
+}
+
+/* Pick the sequence itself, excluding the gap covered by its activation button. */
+[data-annotating] [data-annotation-page] + button {
+  pointer-events: none;
+}
+
+[data-annotating] :is(button, input, textarea, [data-sortable-id], [data-annotation-page] [data-layer-id]):hover:not([data-annotation-toggle], [data-sortable-id] *) {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
 }
 
 @media (hover: none) {

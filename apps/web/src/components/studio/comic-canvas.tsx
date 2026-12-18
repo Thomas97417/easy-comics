@@ -148,6 +148,7 @@ export function ComicCanvas({
   const board = (
     <div
       ref={artboard}
+      data-annotation-page={page.id}
       key={page.id}
       className={cn("relative isolate", strip ? "touch-pan-y" : "studio-paper touch-none")}
       style={{ width: page.width * scale, height: page.height * scale }}
