@@ -181,7 +181,7 @@ export function newText(page: ComicPage, kind: TextLayer["kind"]): TextLayer {
     ...layerBase(layerLabels[kind], centeredBounds(page, 330, bubble ? 140 : 100)),
     kind,
     text: bubble ? "Écris ton dialogue…" : "Ton texte",
-    font: "body",
+    font: bubble ? "comic-neue" : "body",
     fontSize: bubble ? 30 : 52,
     color: "#191820",
     align: "center",

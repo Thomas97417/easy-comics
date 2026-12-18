@@ -1,79 +1,62 @@
-import { clamp } from "../geometry";
 import type { Point } from "../geometry";
-import type { BubbleLayout } from "./layout";
-import { bubbleTailBase } from "./tail-base";
-import type { BubbleTailAnchors } from "./tail-base";
+import type { BubbleTailShape } from "./style";
+import { tailCoordinates, tailPoint, type BubbleTailBase } from "./tail-base";
 
-export function traceAttachedTail(path: Path2D, outline: Point[], anchors: BubbleTailAnchors, layout: BubbleLayout) {
-  const { left, right } = anchors;
-  // Skip the section under the tail so the body and tail share a single stroked outline.
-  path.moveTo(left.x, left.y);
+export function traceAttachedTail(path: Path2D, { outline, start, end }: BubbleTailBase) {
+  // Follow the long arc, leaving the short arc open for the two tail edges.
+  path.moveTo(end.x, end.y);
   for (let step = 1; step <= outline.length; step++) {
-    const segment = (left.segment + step) % outline.length;
+    const segment = (end.segment + step) % outline.length;
     path.lineTo(outline[segment].x, outline[segment].y);
-    if (segment === right.segment) break;
+    if (segment === start.segment) break;
   }
-  path.lineTo(right.x, right.y);
-  path.lineTo(right.x, layout.bottom);
-  traceTailEdges(path, { x: left.x, y: layout.bottom }, { x: right.x, y: layout.bottom }, layout);
-  path.closePath();
+  path.lineTo(start.x, start.y);
 }
 
-function interpolate(from: number, to: number, fraction: number) {
-  return from + (to - from) * fraction;
-}
-
-// Trace from the right attachment through the tip to the left attachment.
-export function traceTailEdges(path: Path2D, left: Point, right: Point, { box, style, tip }: BubbleLayout) {
-  const width = right.x - left.x;
-  const half = width / 2;
-  const center = left.x + half;
-  const min = Math.min(box.x, tip.x);
-  const max = Math.max(box.x + box.width, tip.x);
-  if (style.tailShape === "curved") {
-    const bend = interpolate(center, tip.x, 0.24);
-    path.quadraticCurveTo(
-      clamp(bend + half * 0.76, min, max), interpolate(right.y, tip.y, 0.65), tip.x, tip.y,
-    );
-    path.quadraticCurveTo(
-      clamp(bend - half * 0.44, min, max), interpolate(left.y, tip.y, 0.65), left.x, left.y,
-    );
-  } else if (style.tailShape === "lightning") {
-    const direction = tip.x < center ? -1 : 1;
-    const firstHalf = half * 0.63;
-    const secondHalf = half * 0.44;
-    const first = clamp(interpolate(center, tip.x, 0.70), min + firstHalf, max - firstHalf);
-    const second = clamp(
-      interpolate(center, tip.x, 0.35) - direction * width * 0.26, min + secondHalf, max - secondHalf,
-    );
-    path.lineTo(first + firstHalf, interpolate(right.y, tip.y, 0.32));
-    path.lineTo(second + secondHalf, interpolate(right.y, tip.y, 0.57));
+export function traceTailEdges(
+  path: Pick<Path2D, "lineTo" | "quadraticCurveTo">,
+  base: BubbleTailBase,
+  tip: Point,
+  shape: BubbleTailShape,
+) {
+  const { start, end } = base;
+  const { along, outward } = tailCoordinates(base, tip);
+  const half = Math.hypot(start.x - end.x, start.y - end.y) / 2;
+  if (shape === "curved") {
+    const bend = along * 0.24 + half * 0.16;
+    const a = tailPoint(base, bend + half * 0.6, outward * 0.65);
+    const b = tailPoint(base, bend - half * 0.6, outward * 0.65);
+    path.quadraticCurveTo(a.x, a.y, tip.x, tip.y);
+    path.quadraticCurveTo(b.x, b.y, end.x, end.y);
+  } else if (shape === "lightning") {
+    const direction = along < -1e-6 ? -1 : 1;
+    const first = along * 0.7;
+    const second = along * 0.35 - direction * half * 0.52;
+    const line = (x: number, y: number) => {
+      const point = tailPoint(base, x, y);
+      path.lineTo(point.x, point.y);
+    };
+    line(first + half * 0.63, outward * 0.32);
+    line(second + half * 0.44, outward * 0.57);
     path.lineTo(tip.x, tip.y);
-    path.lineTo(second - secondHalf, interpolate(left.y, tip.y, 0.57));
-    path.lineTo(first - firstHalf, interpolate(left.y, tip.y, 0.32));
-    path.lineTo(left.x, left.y);
+    line(second - half * 0.44, outward * 0.57);
+    line(first - half * 0.63, outward * 0.32);
+    path.lineTo(end.x, end.y);
   } else {
     path.lineTo(tip.x, tip.y);
-    path.lineTo(left.x, left.y);
+    path.lineTo(end.x, end.y);
   }
 }
 
-export function traceThoughtDots(path: Path2D, layout: BubbleLayout) {
-  const { box, style, span, tip, bottom, reach, legacyTip } = layout;
-  const { left, right } = bubbleTailBase(layout);
-  const originX = legacyTip
-    ? clamp((span * style.tailPosition) / 100, box.x + box.width * 0.14, box.x + box.width * 0.86)
-    : (left + right) / 2;
-  const distance = legacyTip ? reach : Math.hypot(tip.x - originX, reach);
-  if (distance === 0) return;
-  const width = legacyTip ? (span * style.tailWidth) / 100 : right - left;
-  const largest = Math.min(width / 2.9, distance * 0.17);
+export function traceThoughtDots(path: Path2D, { center, width }: BubbleTailBase, tip: Point) {
+  const distance = Math.hypot(tip.x - center.x, tip.y - center.y);
+  if (!distance) return;
+  const largest = Math.min(width / 2.9, distance * 0.13);
   for (const [index, progress] of [0.26, 0.57, 0.85].entries()) {
     const radius = largest * (1 - index * 0.24);
-    const fraction = index === 2 && !legacyTip ? 1 - radius / distance : progress;
-    const along = interpolate(originX, tip.x, fraction);
-    const x = legacyTip ? clamp(along, box.x + radius, box.x + box.width - radius) : along;
-    const y = interpolate(bottom, tip.y, fraction);
+    const fraction = index === 2 ? 1 - radius / distance : progress;
+    const x = center.x + (tip.x - center.x) * fraction;
+    const y = center.y + (tip.y - center.y) * fraction;
     path.moveTo(x + radius, y);
     path.arc(x, y, radius, 0, Math.PI * 2);
     path.closePath();

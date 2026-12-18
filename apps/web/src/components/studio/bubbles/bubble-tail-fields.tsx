@@ -1,6 +1,7 @@
 import { bubbleLayout } from "@/lib/comic/bubbles/layout";
 import type { BubbleStyle } from "@/lib/comic/bubbles/style";
 import { bubbleTailSettings } from "@/lib/comic/bubbles/tail-base";
+import { moveBubbleTail } from "@/lib/comic/bubbles/tail-edit";
 import type { BubbleLayer } from "@/lib/comic/model";
 import { ChoiceField, NumberField } from "../inspector-fields";
 
@@ -58,7 +59,7 @@ export function BubbleTailFields({ layer, onChange }: Props) {
             label="Côté de la queue"
             value={values.tailSide}
             options={tailSides}
-            onSelect={(tailSide) => onChange({ tailSide })}
+            onSelect={(tailSide) => onChange(moveBubbleTail(layer, { tailSide }))}
             disabled={layer.locked}
           />
         )}
@@ -75,7 +76,9 @@ export function BubbleTailFields({ layer, onChange }: Props) {
                   min={min}
                   max={max}
                   value={values[key]}
-                  onCommit={(value) => onChange({ [key]: value })}
+                  onCommit={(value) => onChange(key === "tailPosition"
+                    ? moveBubbleTail(layer, { tailPosition: value })
+                    : { [key]: value })}
                   disabled={layer.locked}
                 />
               </div>
@@ -83,7 +86,8 @@ export function BubbleTailFields({ layer, onChange }: Props) {
           </div>
           {!layer.locked && !layer.hidden && (
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Glissez les ronds le long du contour et le losange vers le personnage.
+              Faites glisser la poignée centrale pour déplacer la queue autour de la bulle.
+              Les ronds règlent la base et le losange déplace la pointe.
             </p>
           )}
         </>

@@ -9,7 +9,6 @@ import {
 import { comicFonts, textFont } from "@/lib/comic/fonts";
 import type { ComicFont } from "@/lib/comic/fonts";
 import type { LayerUpdate, TextLayer } from "@/lib/comic/model";
-import { shouldFitText } from "@/lib/comic/paint-text";
 import { ChoiceField, ColorField, NumberField, TextField, type TextFieldDraft } from "./inspector-fields";
 import { IconButton } from "./studio-controls";
 import { TextStrokeFields } from "./text-stroke-fields";
@@ -56,7 +55,7 @@ export function TextAppearance({ layer, draft, onChange }: Props) {
       />
       <div className="grid grid-cols-2 gap-2">
         <NumberField
-          label={shouldFitText(layer) ? "Taille maximale du texte" : "Taille du texte"}
+          label={layer.kind === "bubble" ? "Taille maximale du texte" : "Taille du texte"}
           suffix="px"
           min={6}
           max={640}

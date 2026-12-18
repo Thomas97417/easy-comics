@@ -13,6 +13,8 @@ export type BubbleStyle = {
   tailPosition: number;
   tailTip: number;
   tailWidth: number;
+  // Keep the original strip and width reference fixed as the tail travels around the body.
+  tailInsetSide?: BubbleTailSide;
   // The original tail strip still determines the body bounds of saved bubbles.
   tailLength?: number;
   // Signed distance from the body's edge, as a percentage of the perpendicular dimension.
