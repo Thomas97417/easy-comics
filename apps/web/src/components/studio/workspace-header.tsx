@@ -1,4 +1,4 @@
-import { BotMessageSquare, Eye, EyeOff, FileText, Smartphone, Layers3, SlidersHorizontal } from "lucide-react";
+import { BotMessageSquare, Eye, FileText, Smartphone, Layers3, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { ComicPage } from "@/lib/comic/model";
@@ -40,8 +40,7 @@ export function WorkspaceHeader({
     showProperties();
   }
   const reviewing = review?.visible ?? false;
-  const toggleReview = review?.visible ? review.hide : showReview ?? review?.show;
-  const ReviewIcon = reviewing ? EyeOff : Eye;
+  const openReview = showReview ?? review?.show;
   const pagesButton = (
     <IconButton label={editor.comic.webtoon ? "Séquences et calques" : "Pages et calques"} aria-controls={ids.left} aria-expanded={panel === "layers"} className="lg:hidden" onClick={() => togglePanel("layers")}>
       <Layers3 aria-hidden="true" />
@@ -59,7 +58,7 @@ export function WorkspaceHeader({
       aria-label={reviewing ? "Aperçu de la proposition" : undefined}
       className={cn(
         "relative min-w-0",
-        toggleReview && "flex items-center gap-0.5 px-2.5 sm:gap-1 sm:px-6",
+        openReview && "flex items-center gap-0.5 px-2.5 sm:gap-1 sm:px-6",
         reviewing && "z-10 bg-background shadow-[inset_0_-1px_var(--border)]",
       )}
     >
@@ -68,7 +67,7 @@ export function WorkspaceHeader({
           inert={reviewing}
           className={cn(
             "flex min-h-12 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-2 sm:min-h-[49px]",
-            !toggleReview && "px-2.5 sm:px-6",
+            !openReview && "px-2.5 sm:px-6",
             reviewing && "invisible opacity-0",
           )}
         >
@@ -106,23 +105,17 @@ export function WorkspaceHeader({
               </IconButton>
             ) : <PageMarginField key={original.id} page={original} inline onChange={(margin) => editor.updatePage({ margin })} />}
           </div>
-          {!toggleReview && propertiesButton}
+          {!openReview && propertiesButton}
         </div>
         {/* Keep the editing header in flow so showing a proposal preserves the canvas viewport. */}
         {review?.visible && <Review review={review} page={page} before={pagesButton} />}
       </div>
-      {toggleReview && (
-        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-          <IconButton
-            label={reviewing ? "Masquer les modifications" : "Voir sur le canevas"}
-            aria-expanded={reviewing}
-            onClick={toggleReview}
-          >
-            <ReviewIcon aria-hidden="true" />
-          </IconButton>
-          {propertiesButton}
-        </div>
+      {openReview && !reviewing && (
+        <IconButton label="Voir sur le canevas" onClick={openReview}>
+          <Eye aria-hidden="true" />
+        </IconButton>
       )}
+      {openReview && propertiesButton}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Check, CircleAlert, ListChecks, ScanEye } from "lucide-react";
+import { CircleAlert, ListChecks, ScanEye } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { ComicPage } from "@/lib/comic/model";
@@ -61,16 +61,6 @@ export function Review({ review, page, before }: {
           <ListChecks aria-hidden="true" /> <span className="hidden sm:inline">Examiner</span>
         </Button>
       )}
-      <Button
-        type="button"
-        size="sm"
-        variant="brand"
-        disabled={review.comparing}
-        className="me-[3px] mb-[3px] h-[calc(--spacing(8)-3px)] rounded-md px-2 font-semibold sm:px-3"
-        onClick={() => review.apply(page.id)}
-      >
-        <Check aria-hidden="true" /> Appliquer
-      </Button>
     </div>
   );
 }

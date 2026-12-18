@@ -58,6 +58,7 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
   const noop = () => {};
   let edited;
   let editing;
+  let proposal;
 
   function Studio() {
     const [active, setActive] = useState();
@@ -67,7 +68,7 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     const layerPanel = useLayerPanel(editor);
     edited = editor.comic;
     editing = editor;
-    const proposal = useProposal({
+    proposal = useProposal({
       editor, visible: true, registerReview: preview.register, closePanel: noop,
       reviewPageId: preview.showing ? preview.page.id : undefined,
     }, active);
@@ -83,7 +84,6 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
         panel: null, togglePanel: noop, onEditImage: noop, onImport: noop,
       }),
       createElement("button", { onClick: () => setActive(turn) }, "Recevoir la proposition"),
-      createElement("button", { onClick: proposal.togglePreview }, proposal.showing ? "Masquer dans le fil" : "Voir dans le fil"),
     );
   }
 
@@ -132,10 +132,11 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     expect(edited.pages[0].layers[0].layers[0]).toBe(caption);
     expect(getByRole("group", { name: "Aperçu de la proposition" })).toBeTruthy();
 
-    const eye = workspace.getByRole("button", { name: "Masquer les modifications" });
-    fireEvent.click(eye);
+    expect(workspace.queryByRole("button", { name: "Masquer les modifications" })).toBeNull();
+    expect(workspace.queryByRole("button", { name: "Appliquer" })).toBeNull();
+    act(() => proposal.togglePreview());
     expect(queryByRole("group", { name: "Aperçu de la proposition" })).toBeNull();
-    expect(workspace.getByRole("button", { name: "Voir sur le canevas" })).toBe(eye);
+    const eye = workspace.getByRole("button", { name: "Voir sur le canevas" });
     expect(getByRole("img", { name: "Planche Ouverture" })).toBe(canvas);
     expect([artboard.style.width, artboard.style.height, viewport.scrollTop]).toEqual([...size, 90]);
     expect(workspace.getByRole("button", { name: "Sélection (V)" }).disabled).toBe(false);
@@ -144,7 +145,7 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     expect(layers().queryByText("Nouveau calque")).toBeNull();
 
     fireEvent.click(eye);
-    expect(workspace.getByRole("button", { name: "Masquer les modifications" })).toBe(eye);
+    expect(workspace.queryByRole("button", { name: "Voir sur le canevas" })).toBeNull();
     expect(getByRole("group", { name: "Aperçu de la proposition" })).toBeTruthy();
     fireEvent.click(pages().getByRole("button", { name: /Interlude.*calque/ }));
     const addText = workspace.getByRole("button", { name: "Ajouter un texte" });
@@ -158,7 +159,7 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     expect(editing.page.layers).toHaveLength(1);
     expect(edited.pages).toHaveLength(2);
 
-    fireEvent.click(getByRole("button", { name: "Masquer dans le fil" }));
+    act(() => proposal.togglePreview());
     fireEvent.click(pages().getByRole("button", { name: /La suite.*Nouvelle page/ }));
     expect(getByRole("img", { name: "Planche La suite" })).toBeTruthy();
     expect(layers().getByRole("button", { name: "Texte Nouveau calque" })).toBeTruthy();
@@ -166,7 +167,7 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     expect(workspace.getByRole("button", { name: "Ajouter un texte" }).disabled).toBe(true);
     expect(edited.pages).toHaveLength(2);
 
-    await act(async () => fireEvent.click(within(getByRole("group", { name: "Aperçu de la proposition" })).getByRole("button", { name: "Appliquer" })));
+    await act(async () => proposal.apply());
     expect(queryByRole("group", { name: "Aperçu de la proposition" })).toBeNull();
     expect(workspace.queryByRole("button", { name: "Voir sur le canevas" })).toBeNull();
     expect(getByRole("img", { name: "Planche La suite" })).toBeTruthy();
