@@ -6,7 +6,7 @@ export function useFinishTurn() {
     for (const { args, value } of store.getAllQueries(api.agent.studio.conversations)) {
       if (!value?.some(({ proposal }) => proposal?.id === id)) continue;
       store.setQuery(api.agent.studio.conversations, args, value.map((conversation) =>
-        conversation.proposal?.id === id ? { ...conversation, proposal: undefined } : conversation,
+        conversation.proposal?.id === id ? { ...conversation, proposal: undefined, pendingStatus: undefined } : conversation,
       ));
     }
   });

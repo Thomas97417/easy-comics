@@ -11,7 +11,7 @@ import * as direct from "./direct";
 import { checkPlan, imageBlob, planningInput, ProviderError, type Reference } from "./generation";
 import * as openrouter from "./openrouter";
 import { planRequest } from "./planner";
-import { separateMemory } from "./planSchema";
+import { separateMetadata } from "./planSchema";
 import { unseal } from "./vault";
 
 async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: string) {
@@ -81,16 +81,18 @@ export const run = internalAction({
       if (!turn.plan) {
         const { context, text } = planningInput(turn, history);
         const inputs = await references(ctx, turn);
-        const response = await planRequest(key, turn, text, context, inputs, (progress) =>
-          ctx.runMutation(steps.progress, { ...ticket, ...progress }),
+        const response = await planRequest(
+          key, turn, text, context, inputs,
+          (progress) => ctx.runMutation(steps.progress, { ...ticket, ...progress }),
+          job.suggestTitle,
         );
-        const { content, notes } = separateMemory(response);
+        const { content, notes, title } = separateMetadata(response);
         const { plan, drawings } = checkPlan(content, context, turn);
         const image = imageModels[turn.settings.imageModel as keyof typeof imageModels];
         const imagePrice = drawings.length && (image.provider === "openrouter" || image.provider === "trame")
           ? await openrouter.pricePerImage(image.model)
           : undefined;
-        await ctx.runMutation(steps.complete, { ...ticket, plan: JSON.stringify(plan), notes, imagePrice });
+        await ctx.runMutation(steps.complete, { ...ticket, plan: JSON.stringify(plan), notes, title, imagePrice });
         return;
       }
       imageCost = 0;

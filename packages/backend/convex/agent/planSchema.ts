@@ -1,7 +1,7 @@
 "use node";
 import { z } from "zod";
 import { planSchema } from "../../agent/commands";
-import type { AgentRole } from "../../agent/models";
+import { maxConversationTitle, type AgentRole } from "../../agent/models";
 import { maxNarrativePreviews, maxNarrativeSummary } from "../../agent/narrative";
 
 const noteSchema = z.strictObject({
@@ -10,15 +10,16 @@ const noteSchema = z.strictObject({
 });
 const withMemory = planSchema.extend({ memory: z.array(noteSchema).max(maxNarrativePreviews) });
 
-// Keep continuity notes out of editable commands, conversation history and dry runs.
-export function separateMemory(response: unknown) {
-  if (!response || typeof response !== "object" || !("memory" in response)) return { content: response, notes: [] };
-  const { memory, ...content } = response;
+// Keep metadata out of editable commands, conversation history and dry runs.
+export function separateMetadata(response: unknown) {
+  if (!response || typeof response !== "object" || Array.isArray(response)) return { content: response, notes: [] };
+  const { memory, conversationTitle, ...content } = response as Record<string, unknown>;
+  const title = typeof conversationTitle === "string" ? conversationTitle.replace(/\s+/g, " ").trim() : "";
   const notes = Array.isArray(memory) ? memory.slice(0, maxNarrativePreviews).flatMap((note) => {
     const parsed = noteSchema.safeParse(note);
     return parsed.success ? [parsed.data] : [];
   }) : [];
-  return { content, notes };
+  return { content, notes, title: title && title.length <= maxConversationTitle ? title : undefined };
 }
 
 export function allowsImages(role: AgentRole = "general") {
@@ -27,8 +28,10 @@ export function allowsImages(role: AgentRole = "general") {
 
 // A single source for the native response format and the optional dry run.
 // Strict providers don't accept oneOf. The literal tool names keep branches disjoint.
-export function providerSchema(role?: AgentRole, remember = false) {
-  const { $schema, ...schema } = z.toJSONSchema(remember ? withMemory : planSchema, {
+export function providerSchema(role?: AgentRole, remember = false, suggestTitle = false) {
+  const base = remember ? withMemory : planSchema;
+  const output = suggestTitle ? base.extend({ conversationTitle: z.string().max(maxConversationTitle) }) : base;
+  const { $schema, ...schema } = z.toJSONSchema(output, {
     target: "draft-7",
     override({ jsonSchema: node }) {
       if (node.oneOf) {

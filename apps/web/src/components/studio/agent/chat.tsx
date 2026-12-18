@@ -1,10 +1,10 @@
-import { useContext, useId, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { contextSchema } from "@my-better-t-app/backend/agent/commands";
 import { resolveDictation } from "@my-better-t-app/backend/agent/dictation";
-import { providerForModel, studioOnly, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { providerForModel, studioOnly, type AgentOptions, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
@@ -27,13 +27,14 @@ import type { AgentProps, ComposerAttachment, Conversation, ConversationKey, Ope
 
 export type ChatProps = AgentProps & {
   conversationKey: ConversationKey;
+  onDraftSettings?: (settings: AgentOptions) => void;
   selected: boolean;
   claimCommit: () => boolean;
   connections: ProviderConnections;
   openConnections: OpenConnections;
 };
 
-export function Chat({ thread, connections, conversationKey, openConnections, ...props }: ChatProps & { thread: Conversation }) {
+export function Chat({ thread, connections, conversationKey, onDraftSettings, openConnections, ...props }: ChatProps & { thread: Conversation }) {
   const { editor, visible } = props;
   const { draftKey, comic, page, selectedLayers } = editor;
   const story = useMemo(() => storyPages(comic, page.id), [comic, page.id]);
@@ -43,7 +44,11 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const active = thread.turns.find((t) => t._id === thread.active);
-  const proposal = useProposal(props, active);
+  const proposal = useProposal(props, thread.archived ? undefined : active);
+  // An archived result must not apply itself to the canvas, even when restored.
+  useEffect(() => {
+    if (thread.archived) proposal.origin.current = null;
+  }, [thread.archived, proposal.origin]);
   const transcribe = useAction(api.agent.dictation.transcribe);
   const send = useMutation(api.agent.turns.send);
   const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").slice(0, 4);
@@ -56,7 +61,10 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const draft = useStoryboardDraft(active, busy, {
     ...dictation, visible: visible || !!(props.selected && proposal.review?.open),
   });
-  const change = useAgentSettings(draftKey, conversationKey, thread.settings);
+  const configure = useAgentSettings(draftKey, conversationKey, thread.settings);
+  const change = onDraftSettings
+    ? (patch: Partial<AgentOptions>) => onDraftSettings({ ...thread.settings, ...patch })
+    : configure;
   const previous = useQuery(api.comicSeries.previousEpisodes, connected && visible && comic.targetSeries
     ? { seriesId: comic.targetSeries, draftKey } : "skip");
   const chatConnected = connections[chatProvider];
@@ -147,6 +155,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
         draftKey,
         conversationKey,
         requestId,
+        initialSettings: onDraftSettings ? thread.settings : undefined,
         expectedModels: { chatModel: thread.settings.chatModel, imageModel: thread.settings.imageModel },
         text,
         context: JSON.stringify(context),

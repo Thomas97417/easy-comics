@@ -11,13 +11,13 @@ import {
 } from "../../agent/annotations";
 import { contextSchema, maxAgentAttachments, planSchema } from "../../agent/commands";
 import { chatCosts } from "../../agent/costs";
-import { optionsSchema } from "../../agent/models";
+import { maxConversationTitle, optionsSchema } from "../../agent/models";
 import { revisePlan, validatePlan } from "../../agent/validate";
 import { activeFor, annotatedTurn, cardsFor, identity, owned, threadFor } from "./access";
 import { requireProvider } from "./credentials";
 import { snapshotNarrative } from "./memory";
 import { retouchSources, reviewedPlan } from "./review";
-import { conversationArgs, narrativeInput, references } from "./tables";
+import { conversationArgs, narrativeInput, references, settings } from "./tables";
 
 const planChanges = v.array(v.object({ index: v.number(), value: v.string() }));
 
@@ -36,6 +36,7 @@ export const send = mutation({
     ...conversationArgs,
     requestId: v.string(),
     text: v.string(),
+    initialSettings: v.optional(settings),
     expectedModels: v.optional(v.object({ chatModel: v.string(), imageModel: v.string() })),
     context: v.string(),
     narrative: v.optional(v.array(narrativeInput)),
@@ -48,7 +49,7 @@ export const send = mutation({
     ctx,
     {
       draftKey, conversationKey, requestId, text, context, narrative, attachments, referencePages, sources,
-      revisionOf, annotations, changes, expectedModels,
+      revisionOf, annotations, changes, expectedModels, initialSettings,
     },
   ): Promise<Id<"agentTurns">> => {
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
@@ -61,7 +62,9 @@ export const send = mutation({
       .unique();
     if (prior) return prior._id;
     await rateLimiter.limit(ctx, "agentRequest", { key: scope.ownerId, throws: true });
-    const thread = await threadFor(ctx, scope);
+    // The first message and its thread commit together, including any settings chosen in the composer.
+    const thread = await threadFor(ctx, scope, initialSettings);
+    if (thread.archivedAt !== undefined) throw new ConvexError("Restaurez la conversation avant d’envoyer un message.");
     if (thread.active !== revisionOf) throw new ConvexError("La demande en cours a changé.");
     if (requestLength(text, annotations) > maxRequestLength)
       throw new ConvexError("Le message et ses annotations dépassent 6 000 caractères.");
@@ -164,7 +167,11 @@ export const send = mutation({
     await ctx.db.patch(thread._id, {
       active: id,
       working: true,
-      title: thread.title ?? (title.length > 60 ? title.slice(0, 59).join("").trimEnd() + "…" : title.join("")),
+      pageId: thread.pageId === null ? null : data.active,
+      lastMessageAt: Date.now(),
+      pendingTitleFor: thread.title ? undefined : id,
+      title: thread.title ?? (title.length > maxConversationTitle
+        ? title.slice(0, maxConversationTitle - 1).join("").trimEnd() + "…" : title.join("")),
     });
     await schedule(ctx, id, 0);
     return id;

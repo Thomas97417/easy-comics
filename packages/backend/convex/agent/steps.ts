@@ -22,11 +22,14 @@ function current(turn: Doc<"agentTurns"> | null, step: number): turn is Doc<"age
 
 type Completion = NonNullable<Doc<"agentThreads">["completion"]>;
 
-async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, status: Completion["status"]) {
+async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, status: Completion["status"], suggestion?: string) {
   const thread = await findThread(ctx, turn);
   if (thread?.active !== turn._id) return;
+  // Renaming clears pendingTitleFor, including while the first request is running.
+  const title = thread.pendingTitleFor === turn._id && suggestion ? suggestion : thread.title;
   const at = Date.now();
-  const notificationId = status === "approval" || status === "ready"
+  const archived = thread.archivedAt !== undefined;
+  const notificationId = !archived && (status === "approval" || status === "ready")
     ? await ctx.db.insert("comicNotifications", {
         recipientId: turn.ownerId,
         publishedAt: at,
@@ -35,14 +38,16 @@ async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, statu
           draftKey: turn.draftKey,
           conversationKey: turn.conversationKey,
           status,
-          title: thread.title ?? "Conversation de l’atelier",
+          title: title ?? "Conversation de l’atelier",
         },
       })
     : undefined;
   await ctx.db.patch(thread._id, {
+    title,
+    pendingTitleFor: status === "failed" ? thread.pendingTitleFor : undefined,
     active: status === "answered" ? undefined : turn._id,
     working: false,
-    completion: { id: `${turn._id}:${turn.step}`, status, unread: true, at, notificationId },
+    completion: { id: `${turn._id}:${turn.step}`, status, unread: !archived, at, notificationId },
   });
 }
 
@@ -109,6 +114,7 @@ export const take = internalMutation({
       return null;
     }
     const history = turn.status === "planning" ? await planningHistory(ctx, turn) : [];
+    const suggestTitle = turn.status === "planning" && !history.length && (await findThread(ctx, turn))?.pendingTitleFor === id;
     await ctx.db.patch(id, {
       running: true,
       ...(turn.status === "drawing" && {
@@ -118,7 +124,7 @@ export const take = internalMutation({
         ],
       }),
     });
-    return { turn, history, sealed, provider };
+    return { turn, history, sealed, provider, suggestTitle };
   },
 });
 
@@ -164,10 +170,11 @@ export const complete = internalMutation({
     cost: v.optional(v.number()),
     imagePrice: v.optional(v.number()),
     plan: v.optional(v.string()),
+    title: v.optional(v.string()),
     notes: v.optional(v.array(narrativeNote)),
     storage: v.optional(v.id("_storage")),
   },
-  handler: async (ctx, { id, step, cost, imagePrice, plan, notes, storage }): Promise<boolean> => {
+  handler: async (ctx, { id, step, cost, imagePrice, plan, notes, title, storage }): Promise<boolean> => {
     const turn = await ctx.db.get(id);
     if (turn?.step === step && turn.status === "dismissed") {
       await settle(ctx, turn, cost);
@@ -184,7 +191,7 @@ export const complete = internalMutation({
         running: false, partial: undefined, plan, status, imagePrice,
         operations: closeOperations(turn.operations, "interrupted"),
       });
-      await reportCompletion(ctx, turn, status);
+      await reportCompletion(ctx, turn, status, title);
       return true;
     }
     if (turn.status !== "drawing" || !storage || !turn.plan) return false;

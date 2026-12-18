@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { StudioMenu } from "../studio-controls";
 
-const roles = {
+export const roles = {
   general: { icon: Sparkles, hint: "Tous les outils de création" },
   writer: { icon: PenLine, hint: "Récit et dialogues, sans génération d’images" },
   illustrator: { icon: Paintbrush, hint: "Cadrage, illustration et retouche" },
