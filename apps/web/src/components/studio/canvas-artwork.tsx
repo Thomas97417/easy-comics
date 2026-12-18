@@ -1,9 +1,9 @@
 import { useMemo } from "react";
-import type { ComicPage, Layer } from "@/lib/comic/model";
+import type { BubbleLayer, ComicPage, Layer } from "@/lib/comic/model";
 import { layerLocations, mapLayers } from "@/lib/comic/layer-stack";
 import { createDraftPainter } from "@/lib/comic/paint";
 import { ComicSurface } from "./comic-surface";
-import { useDraftText, type TextFieldDraft } from "./use-studio-text-draft";
+import { useDraftValue, type TextFieldDraft } from "./use-studio-text-draft";
 
 type Props = {
   page: ComicPage;
@@ -12,12 +12,14 @@ type Props = {
   draftLayers: Layer[];
   dimmed?: Set<string>;
   textDraft?: TextFieldDraft;
+  bubbleToAdd?: BubbleLayer | null;
 };
 
-export function CanvasArtwork({ page, webtoon, layers, draftLayers, textDraft, dimmed }: Props) {
-  const text = useDraftText(textDraft);
-  const font = useDraftText(textDraft?.font);
+export function CanvasArtwork({ page, webtoon, layers, draftLayers, textDraft, bubbleToAdd, dimmed }: Props) {
+  const text = useDraftValue(textDraft);
+  const font = useDraftValue(textDraft?.font);
   const painted = useMemo(() => {
+    if (bubbleToAdd) return [...layers, bubbleToAdd];
     if (dimmed?.size) return draftLayers.map((layer) =>
       dimmed.has(layer.id) ? { ...layer, opacity: layer.opacity * 0.12 } : layer);
     if (text === null && font === null) return draftLayers;
@@ -26,7 +28,7 @@ export function CanvasArtwork({ page, webtoon, layers, draftLayers, textDraft, d
         (layer.kind !== "text" && layer.kind !== "bubble")) return layer;
       return { ...layer, text: text ?? layer.text, font: font ?? layer.font };
     });
-  }, [text, font, textDraft, draftLayers, dimmed]);
+  }, [text, font, textDraft, draftLayers, dimmed, bubbleToAdd, layers]);
   const first = painted === layers ? -1 : painted.findIndex((layer, index) => layer !== layers[index]);
   const masked = useMemo(() => layerLocations(page.layers).some(({ entry }) =>
     entry.kind === "group" && entry.panel), [page.layers]);
@@ -35,13 +37,14 @@ export function CanvasArtwork({ page, webtoon, layers, draftLayers, textDraft, d
     [page, layers, first, masked],
   );
   const preview = useMemo(() => {
+    if (bubbleToAdd && masked) return { page: { ...page, layers: [...page.layers, bubbleToAdd] } };
     if (first < 0) return { page };
     const byId = new Map(painted.map(layer => [layer.id, layer]));
     return {
       page: { ...page, layers: masked ? mapLayers(page.layers, layer => byId.get(layer.id) ?? layer) : painted },
       paintDraft: paintDraft && ((canvas: HTMLCanvasElement) => paintDraft(canvas, painted)),
     };
-  }, [first, page, painted, paintDraft, masked]);
+  }, [first, page, painted, paintDraft, masked, bubbleToAdd]);
 
   return (
     <ComicSurface

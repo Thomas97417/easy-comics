@@ -1,4 +1,6 @@
-import type { BubbleLayer } from "../model";
+import { clamp } from "../geometry";
+import { newText, type BubbleLayer, type ComicPage } from "../model";
+import type { BubbleBounds } from "./layout";
 import { bubbleStyleOf, classicBubbleStyle } from "./style";
 import type { BubbleStyle } from "./style";
 
@@ -75,6 +77,22 @@ export const bubblePresets = [
 ] as const satisfies readonly BubblePreset[];
 
 export type BubblePresetId = (typeof bubblePresets)[number]["id"];
+
+export function newBubble(page: ComicPage, presetId?: BubblePresetId, visible?: BubbleBounds): BubbleLayer {
+  const preset = bubblePresets.find(({ id }) => id === presetId) ?? bubblePresets[0];
+  const layer: BubbleLayer = { ...newText(page, "bubble"), kind: "bubble", ...preset.appearance, text: preset.text };
+  // Keep the usual centre unless the new bubble would be clipped or hidden by the menu.
+  if (visible && visible.width > 0 && visible.height > 0) {
+    const { x, y, width, height } = visible;
+    if (layer.x < x || layer.x + layer.width > x + width) {
+      layer.x = clamp(Math.round(x + (width - layer.width) / 2), 0, page.width - layer.width);
+    }
+    if (layer.y < y || layer.y + layer.height > y + height) {
+      layer.y = clamp(Math.round(y + (height - layer.height) / 2), 0, page.height - layer.height);
+    }
+  }
+  return layer;
+}
 
 export function matchesBubblePreset(layer: BubbleLayer, appearance: BubbleAppearance) {
   const { fill, border, borderColor, bubbleStyle } = appearance;

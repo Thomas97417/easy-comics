@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { clamp } from "@/lib/comic/geometry";
 import { StudioMenu } from "./studio-controls";
-import { useDraftText, type TextFieldDraft } from "./use-studio-text-draft";
+import { useDraftValue, type TextFieldDraft } from "./use-studio-text-draft";
 
 type NumberProps = {
   label: string;
@@ -206,7 +206,7 @@ export function TextField({
   onCommit: (value: string) => void;
 }) {
   const [localDraft, setLocalDraft] = useState<string | null>(null);
-  const sharedDraft = useDraftText(controlledDraft);
+  const sharedDraft = useDraftValue(controlledDraft);
   const draft = controlledDraft ? sharedDraft : localDraft;
   const setDraft = controlledDraft?.onChange ?? setLocalDraft;
   const attributes = {

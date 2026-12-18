@@ -112,6 +112,10 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
     imageAdjustment,
     toggleMeasurements,
     dismiss: () => {
+      if (textDraft.field?.bubble.getSnapshot()) {
+        textDraft.field.bubble.onChange(null);
+        return;
+      }
       closePanel();
       if (layer && editor.frame && layer.id !== editor.frame.id) editor.selectLayer(editor.frame.id);
       else if (editingImage) setImageEditId(null);

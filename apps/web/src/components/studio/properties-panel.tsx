@@ -102,7 +102,9 @@ export function PropertiesPanel({
             </div>
           </div>
           <PanelControls editor={editor} onImport={onImport} />
-          {layer.kind === "bubble" && <BubblePresetGallery layer={layer} onChange={onChange} />}
+          {layer.kind === "bubble" && (
+            <BubblePresetGallery layer={layer} onChange={onChange} onPreview={textDraft?.bubble.onChange} />
+          )}
           {(layer.kind === "text" && !layer.sound || layer.kind === "bubble") && (
             <TextAppearance layer={layer} draft={textDraft} onChange={onChange} />
           )}

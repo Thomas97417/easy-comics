@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, type RefObject } from "react";
 import { CreationContext } from "./creation/creation-dialog";
 import {
   Pentagon, Scissors, Zap, Sparkles,
@@ -25,13 +25,14 @@ import {
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { sequenceTemplates } from "@/lib/comic/webtoon";
-import { layouts } from "@/lib/comic/model";
+import { layouts, type BubbleLayer } from "@/lib/comic/model";
 import { BubbleToolbar } from "./bubbles/bubble-toolbar";
 import type { CanvasTool } from "./comic-canvas";
 import { IconButton, StudioMenu } from "./studio-controls";
 
 type Props = {
   editor: ComicEditor;
+  viewport: RefObject<HTMLDivElement | null>;
   tool: CanvasTool;
   readOnly?: boolean;
   setTool: (tool: CanvasTool) => void;
@@ -40,13 +41,14 @@ type Props = {
   scale: number;
   onZoom: (scale: number | null) => void;
   onImport: () => void;
+  onPreviewBubble: (layer: BubbleLayer | null) => void;
 };
 
 const divider = <span aria-hidden="true" className="hidden @[455px]:block mx-0.5 h-5 w-px shrink-0 bg-border sm:mx-1" />;
 const toolSize = "size-7 sm:size-8";
 
 export function StudioToolbar({
-  editor, tool, readOnly, setTool, showMeasurements, toggleMeasurements, scale, onZoom, onImport,
+  editor, viewport, tool, readOnly, setTool, showMeasurements, toggleMeasurements, scale, onZoom, onImport, onPreviewBubble,
 }: Props) {
   const create = useContext(CreationContext);
   const percent = Math.round(scale * 100);
@@ -120,7 +122,13 @@ export function StudioToolbar({
         >
           <Type />
         </IconButton>
-        <BubbleToolbar disabled={readOnly} onAdd={(preset) => addToPage(() => editor.addBubble(preset))} />
+        <BubbleToolbar
+          page={editor.page}
+          viewport={viewport}
+          disabled={readOnly}
+          onPreview={onPreviewBubble}
+          onAdd={(preset, visible) => addToPage(() => editor.addBubble(preset, visible))}
+        />
         <DropdownMenu disabled={readOnly}>
           <DropdownMenuTrigger
             render={

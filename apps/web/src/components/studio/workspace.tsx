@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { clamp } from "@/lib/comic/geometry";
 import { flattenLayers } from "@/lib/comic/layer-stack";
-import type { ComicPage } from "@/lib/comic/model";
+import type { BubbleLayer, ComicPage } from "@/lib/comic/model";
 import type { ProposalReview } from "./agent/types";
 import { ComicCanvas } from "./comic-canvas";
 import type { CanvasTool } from "./comic-canvas";
@@ -72,6 +72,7 @@ export function Workspace({
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 520, height: 610 });
   const [guide, setGuide] = useState(false);
+  const [bubbleToAdd, setBubbleToAdd] = useState<BubbleLayer | null>(null);
   const strip = editor.comic.webtoon;
   const sequences = review?.visible ? review.sequences : undefined;
   const keepScroll = useRef(false);
@@ -157,6 +158,7 @@ export function Workspace({
         onImportEpisode={strip && !sequences ? editor.importEpisode : undefined}
         page={page}
         textDraft={textDraft}
+        bubbleToAdd={readOnly ? null : bubbleToAdd}
         layers={layers}
         protectedLayerIds={protectedLayerIds}
         selectedLayers={canvasSelection}
@@ -176,6 +178,8 @@ export function Workspace({
       />
       <StudioToolbar
         editor={editor}
+        viewport={viewport}
+        onPreviewBubble={setBubbleToAdd}
         tool={canvasTool}
         readOnly={readOnly}
         setTool={setTool}

@@ -1,10 +1,11 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import type { BubbleAppearance } from "@/lib/comic/bubbles/presets";
 import type { ComicFont } from "@/lib/comic/fonts";
 import type { ComicPage } from "@/lib/comic/model";
 
-// Keep typing and font previews local to their subscribers, outside undo and autosave.
-function draftValue<T extends string>() {
+// Keep typing and appearance previews local to their subscribers, outside undo and autosave.
+function draftValue<T>() {
   let current: T | null = null;
   const listeners = new Set<() => void>();
   return {
@@ -22,7 +23,7 @@ function draftValue<T extends string>() {
 }
 
 function createTextDraft(layerId: string) {
-  return { layerId, ...draftValue<string>(), font: draftValue<ComicFont>() };
+  return { layerId, ...draftValue<string>(), font: draftValue<ComicFont>(), bubble: draftValue<BubbleAppearance>() };
 }
 
 export type TextFieldDraft = ReturnType<typeof createTextDraft>;
@@ -30,7 +31,7 @@ export type TextFieldDraft = ReturnType<typeof createTextDraft>;
 const emptyText = () => null;
 const emptySubscribe = () => () => {};
 
-export function useDraftText<T extends string>(draft?: ReturnType<typeof draftValue<T>>) {
+export function useDraftValue<T>(draft?: ReturnType<typeof draftValue<T>>) {
   return useSyncExternalStore(draft?.subscribe ?? emptySubscribe, draft?.getSnapshot ?? emptyText, emptyText);
 }
 

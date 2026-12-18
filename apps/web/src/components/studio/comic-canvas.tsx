@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { DragEvent, PointerEvent, RefObject } from "react";
 import { ImagePlus } from "lucide-react";
-import type { ComicPage, Layer, LayerEdit } from "@/lib/comic/model";
+import type { BubbleLayer, ComicPage, Layer, LayerEdit } from "@/lib/comic/model";
 import type { ComicEditor, ImageImportTarget } from "@/hooks/use-comic-editor";
 import { panelEdits } from "@/lib/comic/panels/transform";
 import { measureSelection, smartGuideTargets } from "@/lib/comic/smart-guides";
@@ -13,7 +13,7 @@ import { CanvasGuides } from "./canvas-guides";
 import { CanvasLayerOverlay } from "./canvas-layer-overlay";
 import { useCanvasGesture } from "./use-canvas-gesture";
 import type { ImageAdjustment } from "./use-image-placement";
-import type { TextFieldDraft } from "./use-studio-text-draft";
+import { useDraftValue, type TextFieldDraft } from "./use-studio-text-draft";
 
 export type CanvasTool = "select" | "pan";
 
@@ -25,6 +25,7 @@ type Props = {
   setGap?: (value: number) => void;
   onImportEpisode?: (files: File[]) => void;
   textDraft?: TextFieldDraft;
+  bubbleToAdd?: BubbleLayer | null;
   layers: Layer[];
   protectedLayerIds: ReadonlySet<string>;
   selectedLayers: Layer[];
@@ -46,6 +47,7 @@ type Props = {
 export function ComicCanvas({
   editor, onProperties, page, strip, setGap, onImportEpisode,
   textDraft,
+  bubbleToAdd,
   layers,
   protectedLayerIds,
   selectedLayers,
@@ -82,16 +84,25 @@ export function ComicCanvas({
   });
 
   const draft = readOnly ? undefined : gesture.draft;
+  const appearance = useDraftValue(textDraft?.bubble);
+  const previewingBubble = !!(appearance || bubbleToAdd);
   const paintedLayers = useMemo(() => {
+    if (appearance && !draft) {
+      return layers.map((item) =>
+        item.kind === "bubble" && item.id === textDraft?.layerId && !item.locked
+          ? { ...item, ...appearance }
+          : item,
+      );
+    }
     if (!draft) return layers;
     const patches = new Map(panelEdits(page.layers, draft.edits).map(({ id, patch }) => [id, patch]));
     return layers.map((item) => {
       const patch = patches.get(item.id);
       return patch ? { ...item, ...patch } : item;
     });
-  }, [draft, layers, page.layers]);
+  }, [draft, layers, page.layers, appearance, textDraft]);
   const selectedIds = new Set(selectedLayers.map((item) => item.id));
-  const selected = paintedLayers.filter((item) => selectedIds.has(item.id) && !item.hidden);
+  const selected = previewingBubble ? [] : paintedLayers.filter((item) => selectedIds.has(item.id) && !item.hidden);
   const snapGuides = draft?.guides ?? [];
   const measurements = showMeasurements && canSelect && !imageAdjustment
     ? measureSelection(selected, targets).filter(({ axis }) =>
@@ -148,6 +159,7 @@ export function ComicCanvas({
   const board = (
     <div
       ref={artboard}
+      data-artboard=""
       data-annotation-page={page.id}
       key={page.id}
       className={cn("relative isolate", strip ? "touch-pan-y" : "studio-paper touch-none")}
@@ -166,6 +178,7 @@ export function ComicCanvas({
         layers={layers}
         draftLayers={paintedLayers}
         textDraft={textDraft}
+        bubbleToAdd={bubbleToAdd}
         dimmed={canSelect ? dimmed : undefined}
       />
       {canSelect && (
@@ -191,7 +204,7 @@ export function ComicCanvas({
       )}
       {setGap && canSelect && <GapHandle gap={page.gapAfter ?? 0} scale={scale} commit={setGap} />}
       <CanvasGuides guides={[...snapGuides, ...measurements]} page={page} scale={scale} />
-      {!layers.length && canSelect && (
+      {!layers.length && !bubbleToAdd && canSelect && (
         <button
           type="button"
           className="absolute inset-0 m-auto flex h-fit w-fit max-w-[90%] flex-col items-center gap-2 rounded-xl border border-dashed bg-background/85 px-4 py-4 text-center text-xs font-medium text-muted-foreground hover:border-primary hover:text-primary"
