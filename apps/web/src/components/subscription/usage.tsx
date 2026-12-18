@@ -58,11 +58,11 @@ function Consumption({ usage }: { usage: Subscription["usage"] }) {
               </div>
             );
           })}
-          <p className="col-span-full text-pretty text-muted-foreground">
-            {used > 100 + 1e-8
-              ? "La consommation dépasse le quota de votre offre actuelle. Aucun supplément ne sera facturé."
-              : "Part du quota hebdomadaire utilisée sur tous vos projets, hors appels personnels."}
-          </p>
+          {used > 100 + 1e-8 && (
+            <p className="col-span-full text-pretty text-muted-foreground">
+              La consommation dépasse le quota de votre offre actuelle. Aucun supplément ne sera facturé.
+            </p>
+          )}
         </div>
       </CollapsibleContent>
     </Collapsible>

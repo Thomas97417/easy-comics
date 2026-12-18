@@ -64,7 +64,8 @@ test("la jauge et le détail de la consommation suivent le quota du compte", asy
   const { account, popover, connection } = await setup();
   const arcs = () => [...account.querySelectorAll("circle[pathLength]")].map((arc) => arc.getAttribute("stroke-dasharray"));
   expect(arcs()).toEqual(["64 100"]);
-  expect(account.textContent).toContain("64 % restants");
+  expect(within(account).queryByText("64")).toBeNull();
+  expect(within(account).getByText(/64 % restants/).classList.contains("sr-only")).toBe(true);
   expect(popover.getByRole("progressbar", { name: /Quota Trame/ }).value).toBe(64);
   expect(popover.getByText(/Réinitialisation le/).dateTime).toBe(new Date(subscription.resetsAt).toISOString());
   const details = popover.getByRole("button", { name: /Détail de la consommation.*36 %/ });
@@ -82,6 +83,8 @@ test("la jauge et le détail de la consommation suivent le quota du compte", asy
     chatAvailable: { "trame/flash": false, "trame/flash-lite": false },
   } } }));
   expect(arcs()).toEqual(["0 100"]);
+  expect(within(account).queryByText("0")).toBeNull();
+  expect(account.textContent).toContain("0 % restants · Quota insuffisant");
   expect(popover.getByRole("status").textContent).toContain("Quota Trame épuisé");
 });
 
@@ -95,7 +98,7 @@ test("le compte gratuit donne accès aux réglages sans afficher de quota", asyn
 });
 
 test("le détail ouvert suit le coût des appels même si le solde ne permet plus aucune demande", async () => {
-  const { popover, click, mutation, connection } = await setup();
+  const { account, popover, click, mutation, connection } = await setup();
   click(/Détail de la consommation/);
   const update = (remaining, images) => act(async () => connection.set({
     gemini: true, billing: { enabled: true, subscription: {
@@ -107,6 +110,9 @@ test("le détail ouvert suit le coût des appels même si le solde ne permet plu
   expect(popover.getByText("91 %")).toBeTruthy();
   expect(popover.getByRole("progressbar").value).toBe(1);
   expect(popover.getByRole("status").textContent).toContain("Solde insuffisant");
+  await update(0.04, 91.96);
+  expect(account.textContent).toContain("< 0,1 % restants");
+  expect(popover.getByText("< 0,1 %")).toBeTruthy();
   await update(0, 94);
   expect(popover.getByRole("progressbar").value).toBe(0);
   expect(popover.getByText(/Aucun supplément/)).toBeTruthy();

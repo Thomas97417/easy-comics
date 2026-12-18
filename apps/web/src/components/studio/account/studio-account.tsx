@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentProps, type RefObject } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
-import { ChevronUp, CircleAlert, LogIn } from "lucide-react";
+import { ChevronUp, LogIn } from "lucide-react";
 import { planNames } from "@/components/subscription/access";
 import { percent, ResetTime } from "@/components/subscription/usage";
 import { UsageRing } from "@/components/subscription/usage-ring";
@@ -10,7 +10,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useProfileImage } from "@/hooks/use-profile-image";
-import { exhaustedQuota } from "@/lib/comic/agent/limits";
 import { useStudioAgent } from "../agent/studio-agent";
 import { AccountDetails } from "./account-details";
 import { AccountDropZone } from "./account-drop-zone";
@@ -50,7 +49,6 @@ function AccountButton({ anchor }: { anchor: RefObject<HTMLDivElement | null> })
   const plan = subscription ? planNames[subscription.tier] : "Trame Gratuit";
   // An older Convex deployment has no shared balance. Its two percentages cannot be added.
   const sub = subscription?.usage ? subscription : undefined;
-  const warning = sub && exhaustedQuota(sub);
   const position = {
     anchor, side: "top", sideOffset: 0, align: "start", collisionPadding: 0,
     collisionAvoidance: { side: "none", align: "none" },
@@ -66,17 +64,7 @@ function AccountButton({ anchor }: { anchor: RefObject<HTMLDivElement | null> })
               <span className="truncate text-[13px] font-semibold">{name}</span>
               <span className="truncate text-[11.5px] font-normal text-muted-foreground">{plan}</span>
             </span>
-            {sub ? (
-              <span className="relative">
-                <UsageRing remaining={sub.remaining} />
-                <span className="sr-only">
-                  Quota Trame · {percent(sub.remaining)} restants
-                  {warning && " · Quota insuffisant"}
-                </span>
-                {warning && <CircleAlert aria-hidden="true"
-                  className="absolute -top-0.5 -right-0.5 size-4 rounded-full bg-background fill-destructive text-destructive-foreground ring-1 ring-background" />}
-              </span>
-            ) : <ChevronUp aria-hidden="true" className="text-muted-foreground" />}
+            {sub ? <UsageRing subscription={sub} /> : <ChevronUp aria-hidden="true" className="text-muted-foreground" />}
           </PopoverTrigger>
         } />
         {sub && (
