@@ -3,10 +3,10 @@ import { Check, ChevronUp, LoaderCircle, Sparkles, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { agentRoles, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
+import { money } from "@/lib/comic/agent/costs";
 import type { ComicPage } from "@/lib/comic/model";
 import { GeneratedImages, MessageAttachments } from "./message-images";
 import { Storyboard } from "./storyboard";
-import { money } from "./storyboard-approval";
 import { PlanningActivity } from "./planning-activity";
 import { MessageAnnotations } from "./message-annotations";
 import { draftForTurn, type StoryboardDraft } from "./use-storyboard-draft";
@@ -85,7 +85,7 @@ export function Messages({
   useEffect(() => {
     const scroll = viewport.current;
     if (visible && !hidden && scroll && keepLatestInView.current) scroll.scrollTop = scroll.scrollHeight;
-  }, [visible, hidden, latest, active?.status, active?.outputs.length, active?.partial, active?.calls]);
+  }, [visible, hidden, latest, active?.status, active?.outputs.length, active?.partial, active?.calls, active?.operations?.length]);
 
   return (
     <div

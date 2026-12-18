@@ -5,6 +5,20 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@keyframes trace-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  [data-slot="trace-line"][data-status="running"] > [data-slot="trace-title"] {
+    background: linear-gradient(105deg, var(--muted-foreground) 38%, var(--foreground) 50%, var(--muted-foreground) 62%) 0 0 / 200% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: trace-shimmer 2s linear infinite;
+  }
+}
+
 :root {
   --brand: #ff4b23;
   --brand-foreground: #121211;

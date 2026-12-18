@@ -63,12 +63,16 @@ test("le téléchargement d’une case suit le fichier généré même si les im
       { tool: "generateImage", pageId: "p", id: "a", prompt: "Le train" },
     ], []);
     const props = { pageName: page.name, section: "Case 1", steps: page.sections[0].steps, draftKey: "test" };
-    const ui = render(createElement(StoryboardSteps, { ...props, outputs: ["quai"] }));
+    const client = new QueryClient();
+    const view = (outputs) => createElement(QueryClientProvider, { client }, createElement(StoryboardSteps, { ...props, outputs }));
+    const ui = render(view(["quai"]));
     expect(ui.getByText("Le train")).toBeTruthy();
     expect(ui.queryByRole("button")).toBeNull();
-    ui.rerender(createElement(StoryboardSteps, { ...props, outputs: ["quai", "train"] }));
+    ui.rerender(view(["quai", "train"]));
+    await waitFor(() => expect(ui.getByRole("button", { name: /Agrandir/ }).querySelector("img")?.src).toStartWith("blob:"));
     await act(async () => fireEvent.click(ui.getByRole("button", { name: "Télécharger l’illustration 2" })));
     expect(fetchImage).toHaveBeenCalledWith("test", "train");
+    client.clear();
     expect(names).toEqual(["Illustration 2.png"]);
   } finally {
     cleanup();
@@ -77,7 +81,7 @@ test("le téléchargement d’une case suit le fichier généré même si les im
   }
 });
 
-test("la vue d’ensemble affiche la retouche à son emplacement et regroupe le dialogue sous la case 3", async () => {
+test("une retouche seule conserve le numéro de case et son dialogue sans vue d’ensemble", async () => {
   const { window } = new JSDOM("<!doctype html><html><body></body></html>");
   const restore = installDom(window);
   const client = new QueryClient();
@@ -100,15 +104,14 @@ test("la vue d’ensemble affiche la retouche à son emplacement et regroupe le 
   }
   try {
     const ui = render(createElement(QueryClientProvider, { client }, createElement(Review)));
-    const map = ui.getByRole("button", { name: "Aller à la case 3" });
-    expect(map.style.top).toBe("70%");
-    expect(map.style.width).toBe("90%");
-    await waitFor(() => expect(map.querySelector("img")?.src).toStartWith("blob:"));
+    expect(ui.queryByRole("button", { name: "Aller à la case 3" })).toBeNull();
     expect(ui.queryByText("Éléments de la planche")).toBeNull();
-    const section = within(ui.getByRole("heading", { name: "Case 3" }).closest("li"));
+    const section = within(ui.getByRole("region", { name: "Case 3" }));
+    const preview = section.getByRole("button", { name: /Agrandir/ });
+    await waitFor(() => expect(preview.querySelector("img")?.src).toStartWith("blob:"));
     expect(section.getByText("Les portes blindées")).toBeTruthy();
     expect(section.getByText("Mais à quel prix ?")).toBeTruthy();
-    expect(section.getByRole("button", { name: "Annoter · Page 3 · Case 3" })).toBeTruthy();
+    expect(ui.getByRole("button", { name: /Annoter/ })).toBeTruthy();
     expect(section.getByRole("button", { name: "Télécharger l’illustration 1" })).toBeTruthy();
   } finally {
     cleanup();
@@ -181,20 +184,21 @@ test("les découpages illustrés gardent leurs boutons et leurs annotations prop
   const [page] = organizeStoryboard([
     { tool: "generateImage", pageId: "p2", id: "c1", prompt: "Un terminal" },
   ], []);
-  const label = "Page 2 · Case 1 · Illustration 1";
+  const label = "Page 2 · Case 1 · Illustration";
+  const client = new QueryClient();
+  page.name = "Page 2";
   const target = { commandIndex: 0, pageId: page.id, label };
   let draft;
   function Review({ active, turn }) {
     draft = useStoryboardDraft(active, false);
-    return createElement(StoryboardSteps, {
-      draft: draftForTurn(draft, turn), section: "Case 1", pageName: "Page 2",
-      draftKey: "test", steps: page.sections[0].steps, outputs: ["file"],
-    });
+    return createElement(QueryClientProvider, { client }, createElement(StoryboardPageView, {
+      draft: draftForTurn(draft, turn), page, draftKey: "test", outputs: ["file"],
+    }));
   }
   try {
     const ui = render(createElement(Review, { active: ready, turn: ready }));
     expect(ui.getByRole("button", { name: "Télécharger l’illustration 1" })).toBeTruthy();
-    expect(ui.getByRole("button", { name: "Annoter · " + label })).toBeTruthy();
+    expect(ui.getByRole("button", { name: /Annoter/ })).toBeTruthy();
     expect(draft.revisionOf).toBeUndefined();
     act(() => draft.annotate({ ...target, sourceTurnId: ready._id }, "Plus de contraste"));
     expect(draft.revisionOf).toBe(ready._id);
@@ -202,7 +206,7 @@ test("les découpages illustrés gardent leurs boutons et leurs annotations prop
     ui.rerender(createElement(Review, { turn: applied }));
     expect(draft.revisionOf).toBeUndefined();
     expect(ui.queryByText("Plus de contraste")).toBeNull();
-    expect(ui.getByRole("button", { name: "Annoter · " + label })).toBeTruthy();
+    expect(ui.getByRole("button", { name: /Annoter/ })).toBeTruthy();
     act(() => draft.annotate({ ...target, sourceTurnId: applied._id }, "Une lumière rouge"));
     expect(draft.notes).toHaveLength(2);
     expect(ui.getByText("Une lumière rouge")).toBeTruthy();
@@ -215,6 +219,7 @@ test("les découpages illustrés gardent leurs boutons et leurs annotations prop
     act(() => draft.clear());
     expect(draft.notes).toHaveLength(0);
   } finally {
+    client.clear();
     cleanup();
     restore();
   }
@@ -499,7 +504,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(sendButton().disabled).toBe(false);
     expect(sendButton().type).toBe("submit");
     expect(sendButton().textContent).toBe("");
-    expect(getByRole("button", { name: "Valider et générer 2 images" })).toBeTruthy();
+    expect(getByRole("button", { name: "Générer 2 images" })).toBeTruthy();
     expect(getByRole("button", { name: "Ouvrir le découpage" }).getAttribute("aria-haspopup")).toBe("dialog");
     expect(getByText("1 planche · 2 cases · 2 illustrations")).toBeTruthy();
     expect(queryByRole("list", illustrations)).toBeNull();
@@ -548,6 +553,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const second = { name: "Agrandir « Illustration 2 »" };
     await waitFor(() => expect(first.querySelector("img")?.src).toStartWith("blob:"));
     expect(gallery.queryByRole("button", second)).toBeNull();
+    expect(getByText("Génération de l’image 2 sur 2…")).toBeTruthy();
     expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("2");
     expect(getByRole("button", { name: "Références (personnages et style)" })).toBeTruthy();
     expect(mode.disabled).toBe(true);
@@ -556,9 +562,28 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(finished[1]).toEqual({ id: active._id, applied: false });
     const apply = { name: "Appliquer" };
     expect(within(reply).queryByRole("button", apply)).toBeNull();
+    const result = {
+      ...active, outputs: ["output-sky", "output-moon"], calls: 2, spent: 0.1118,
+      costs: {
+        chat: { amount: 0.0118, known: true },
+        images: [{ amount: 0.04, known: true }, { amount: 0.06, known: true }],
+      },
+      operations: [1, 2].map((image) => ({ tool: "illustration", image, startedAt: 1, durationMs: 1200, status: "done" })),
+    };
     await act(async () => {
-      updateConversation(true, [{ ...active, status: "ready", outputs: ["output-sky", "output-moon"] }], active._id);
+      updateConversation(true, [{ ...result, status: "ready" }], active._id);
     });
+    const total = within(reply).getByText("Coût · 0,1118 $US");
+    const storyboard = within(reply).getByRole("button", { name: "Ouvrir le découpage" });
+    expect(storyboard.compareDocumentPosition(total) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const details = within(reply).getByRole("button", { name: "2 étapes effectuées" });
+    expect(details.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => fireEvent.click(details));
+    const costFor = (label) => within(reply).getByText(label).closest('[data-slot="trace-line"]').textContent;
+    expect(costFor("Chat")).toMatch(/0,0118\s\$US/);
+    expect(costFor("Illustration 1")).toMatch(/0,04\s\$US/);
+    expect(costFor("Illustration 2")).toMatch(/0,06\s\$US/);
+    expect(total.isConnected).toBe(true);
     expect(within(reply).getByRole("button", apply).disabled).toBe(false);
     expect(within(reply).getByRole("button", { name: "Écarter la proposition" })).toBeTruthy();
     expect(queryByRole("button", { name: "Arrêter après cet appel" })).toBeNull();
@@ -569,8 +594,9 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(drawingBlob).toHaveBeenCalledTimes(2);
 
     await act(async () => {
-      updateConversation(true, [{ ...active, status: "applied", outputs: ["output-sky", "output-moon"] }]);
+      updateConversation(true, [{ ...result, status: "applied" }]);
     });
+    expect(within(reply).getByText("Coût · 0,1118 $US")).toBeTruthy();
     expect(within(reply).queryByRole("button", apply)).toBeNull();
     expect(field.value).toBe(draft);
     expect(sendButton().disabled).toBe(false);
@@ -618,7 +644,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(queryByRole("button", connect)).toBeNull();
     expect(getByRole("textbox", message).disabled).toBe(false);
     expect(getByText("Chat facturé via Google Gemini")).toBeTruthy();
-    const approve = { name: "Valider et générer 2 images" };
+    const approve = { name: "Générer 2 images" };
     expect(getByRole("button", approve).disabled).toBe(true);
     const revision = getByRole("textbox", message);
     typeText(revision, "Rends le ciel plus sombre");

@@ -1,4 +1,4 @@
-import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { FunctionArgs } from "convex/server";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { maxDictationSeconds } from "@my-better-t-app/backend/agent/dictation";
@@ -8,7 +8,13 @@ import { comicActionMessage } from "@/lib/comic/cloud";
 import { DictationError, recognizeDictation, recordDictation, type Recording } from "@/lib/comic/agent/dictation";
 
 type Transcribe = (args: FunctionArgs<typeof api.agent.dictation.transcribe>) => Promise<string>;
-export type Dictation = { provider?: PersonalProvider; disconnected?: boolean; transcribe: Transcribe; visible: boolean };
+export type Dictation = {
+  provider?: PersonalProvider;
+  disconnected?: boolean;
+  transcribe: Transcribe;
+  visible: boolean;
+  microphone?: RefObject<AbortController | null>;
+};
 
 type State =
   | { phase: "requesting" | "transcribing" }
@@ -22,7 +28,12 @@ function errorMessage(error: unknown) {
   return comicActionMessage(error, "Dictée impossible. Vérifiez le micro et votre connexion.");
 }
 
-export function useDictation({ provider, transcribe, visible, disconnected }: Dictation, draftKey: string, insert: (text: string) => void) {
+export function useDictation(
+  { provider, transcribe, visible, disconnected, microphone }: Dictation,
+  draftKey: string,
+  field: RefObject<HTMLTextAreaElement | null>,
+  setText: Dispatch<SetStateAction<string>>,
+) {
   const session = useRef<AbortController | null>(null);
   const [state, setState] = useState<State | null>(null);
 
@@ -62,6 +73,11 @@ export function useDictation({ provider, transcribe, visible, disconnected }: Di
     if (session.current || !visible || disconnected) return;
     const controller = new AbortController();
     const { signal } = controller;
+    // The chat and the annotation popover share one microphone.
+    if (microphone) {
+      microphone.current?.abort();
+      microphone.current = controller;
+    }
     session.current = controller;
     setState({ phase: "requesting" });
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -70,6 +86,7 @@ export function useDictation({ provider, transcribe, visible, disconnected }: Di
       function finish() {
         clearTimeout(timer);
         if (signal.aborted) return;
+        if (microphone?.current === controller) microphone.current = null;
         setState({ phase: "transcribing" });
         stop();
       }
@@ -90,11 +107,14 @@ export function useDictation({ provider, transcribe, visible, disconnected }: Di
       }
       if (signal.aborted) return;
       if (!text.trim()) throw new DictationError("Aucune parole détectée. Réessayez en parlant plus près du micro.");
-      insert(text.trim());
+      const transcript = text.trim();
+      setText((current) => current && !/\s$/.test(current) ? current + " " + transcript : current + transcript);
+      field.current?.focus({ preventScroll: true });
     } catch (error) {
       if (!signal.aborted) toast.error(errorMessage(error));
     } finally {
       clearTimeout(timer);
+      if (microphone?.current === controller) microphone.current = null;
       if (session.current === controller) {
         session.current = null;
         setState(null);

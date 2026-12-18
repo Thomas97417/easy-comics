@@ -68,7 +68,11 @@ const patch = z.strictObject({
   radius: z.number().min(0).max(4000).optional(),
 });
 const label = { pageId: id, id, text, bounds, ...lettering };
-const picture = { pageId: id, id, prompt: z.string().trim().min(1).max(3000) };
+const picture = {
+  pageId: id, id, prompt: z.string().trim().min(1).max(3000),
+  // Reading copy for the storyboard. Older plans only have the generation prompt.
+  scene: z.string().trim().max(360).optional(),
+};
 const command = z.discriminatedUnion("tool", [
   z.strictObject({ tool: z.literal("createPage"), pageId: id, name, width: size, height: size, gapAfter: sequenceGap }),
   z.strictObject({

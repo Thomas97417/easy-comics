@@ -3,7 +3,7 @@ import { internal } from "../convex/_generated/api";
 import { agent, draftKey, provider, restoreMocks, sendArgs, setup } from "./fixtures";
 import { layoutBounds } from "./layout";
 import { frameKey, reviewPlan } from "./review";
-import { validatePlan } from "./validate";
+import { revisePlan, validatePlan } from "./validate";
 
 afterEach(restoreMocks);
 
@@ -18,6 +18,21 @@ const input = {
   layers: [layer("a", "image"), layer("b", "image"), layer("line", "bubble")],
 };
 const dialogue = update("line", { text: "Plus vite !" });
+
+test("le résumé appartient au découpage et disparaît si son prompt change", () => {
+  const scene = "Le train entre en gare.";
+  const prompt = "A train enters the station.";
+  const proposal = plan(
+    { tool: "generateImage", pageId: "p1", id: "train", bounds, scene, prompt },
+    retouch("a"),
+  );
+  const { plan: checked, drawings } = validatePlan(proposal, input);
+  expect(checked.commands[0].scene).toBe(scene);
+  expect(drawings[0].prompt).toBe(prompt);
+  expect(drawings[0]).not.toHaveProperty("scene");
+  expect(revisePlan(checked, [{ index: 0, value: prompt }])).toEqual(checked);
+  expect(revisePlan(checked, [{ index: 0, value: "A boat arrives." }]).commands[0]).not.toHaveProperty("scene");
+});
 
 test("les verrous de toute la hiérarchie sont vérifiés sans dépendre de la sélection", () => {
   const layers = [
@@ -64,11 +79,12 @@ test("une case retirée conserve les coordonnées des autres et les dépendances
 
 test("la validation partielle ne transmet que la retouche acceptée avec sa source fournie à la confirmation", async () => {
   const { alice, state, queued, t } = await setup();
-  const calls = provider(plan(retouch("a"), retouch("b"), dialogue));
+  const calls = provider(plan(retouch("a"), { ...retouch("b"), scene: "La lumière du quai change." }, dialogue));
   const id = await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify(input) });
   await queued.shift()();
   const [approval] = (await state()).turns;
   expect(approval.status).toBe("approval");
+  expect(JSON.parse(approval.plan).commands[1].scene).toBe("La lumière du quai change.");
   expect(approval.storyboardSource.layers.map((l) => l.id)).toEqual(["a", "b", "line"]);
   const args = { id, excluded: ["0"], changes: [{ index: 1, value: "Fond plus sombre" }] };
   await expect(alice.mutation(agent.turns.approve, args)).rejects.toThrow("introuvable");
@@ -85,6 +101,7 @@ test("la validation partielle ne transmet que la retouche acceptée avec sa sour
   expect(calls[0]).toContain("Fond plus sombre");
   const [ready] = (await state()).turns;
   expect(ready.status).toBe("ready");
+  expect(JSON.parse(ready.plan).commands[0]).not.toHaveProperty("scene");
   expect(JSON.parse(ready.plan).commands.map((c) => c.id)).toEqual(["b", "line"]);
   expect(ready.outputs).toHaveLength(1);
   await expect(alice.mutation(agent.turns.finish, { id, applied: true, excluded: ["0", "1"] }))

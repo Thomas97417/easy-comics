@@ -5,6 +5,7 @@ import { authComponent } from "../auth";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
+import { activityLabels } from "../../agent/activity";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { checkModelSelection, imageEstimate } from "../billing/quota";
 import { maxConversationTitle, optionsSchema, providerForModel } from "../../agent/models";
@@ -184,6 +185,7 @@ export const messages = query({
           plan,
           partial,
           activity,
+          operations,
           calls,
           tokens,
           error,
@@ -203,11 +205,13 @@ export const messages = query({
           outputs,
           plan,
           partial,
-          activity,
+          activity: activity ?? (operations && activityLabels(operations)),
+          operations,
           calls,
           tokens,
           error,
           spent,
+          costs: turn.costs,
           costKnown,
           imagePrice: providerForModel(settings.imageModel) === "trame" ? undefined : imagePrice,
           imageQuota: (status === "approval" || (status === "failed" && !!plan)) &&

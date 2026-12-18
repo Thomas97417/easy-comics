@@ -9,6 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { compose } from "@/lib/comic/agent/compose";
+import { annotationError } from "@/lib/comic/agent/annotations";
 import type { ComicPage } from "@/lib/comic/model";
 import { readProject } from "@/lib/comic/agent/project";
 import { prepareNarrative, storyPages } from "@/lib/comic/agent/narrative";
@@ -42,7 +43,6 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const active = thread.turns.find((t) => t._id === thread.active);
-  const draft = useStoryboardDraft(active, busy);
   const proposal = useProposal(props, active);
   const transcribe = useAction(api.agent.dictation.transcribe);
   const send = useMutation(api.agent.turns.send);
@@ -50,6 +50,12 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const chatProvider = providerForModel(thread.settings.chatModel);
   const connected = Object.values(connections).some(Boolean);
   const { provider, disconnected } = resolveDictation(thread.settings, connections);
+  const microphone = useRef<AbortController | null>(null);
+  const dictation = { provider, disconnected, transcribe, visible, draftKey, microphone };
+  // The canvas can open the review dialog while the chat panel is collapsed.
+  const draft = useStoryboardDraft(active, busy, {
+    ...dictation, visible: visible || !!(props.selected && proposal.review?.open),
+  });
   const change = useAgentSettings(draftKey, conversationKey, thread.settings);
   const previous = useQuery(api.comicSeries.previousEpisodes, connected && visible && comic.targetSeries
     ? { seriesId: comic.targetSeries, draftKey } : "skip");
@@ -58,6 +64,16 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const exhausted = subscription?.chatAvailable[thread.settings.chatModel] === false ||
     (subscription?.tier === "pro" && studioOnly(thread.settings.chatModel));
   const showReferences = connected && referencesOpen;
+  const batch = {
+    notes: draft.notes,
+    issue: annotationError("", draft.notes, draft.invalid)
+      ?? (!chatConnected ? "Connectez le modèle de chat pour envoyer vos annotations."
+        : exhausted ? "Le modèle de chat est indisponible avec votre abonnement actuel."
+        : proposal.working || thread.active !== draft.revisionOf ? "Terminez la demande en cours avant l’envoi."
+        : undefined),
+    // Text and attachments in the chat may belong to a different request.
+    send: () => submit("", [], thread.settings.includeMemory ?? true),
+  };
 
   function closeReferences() {
     setReferencesOpen(false);
@@ -170,7 +186,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
           loadEarlier={thread.loadEarlier}
           loadingEarlier={thread.loadingEarlier}
           active={active}
-          draft={draft}
+          draft={{ ...draft, batch }}
           visible={visible}
           hidden={showReferences}
           busy={busy}
@@ -196,7 +212,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
         editor={editor}
         previous={previous}
         connected={connected}
-        dictation={{ provider, disconnected, transcribe, visible }}
+        dictation={dictation}
         draft={draft.id || draft.notes.length ? draft : undefined}
         story={story}
         memory={thread.memory}

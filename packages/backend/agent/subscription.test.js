@@ -202,6 +202,9 @@ test("l’approbation contrôle le lot et le choix personnel ne prélève rien s
   while (queued.length) await queued.shift()();
   expect(await usage()).toMatchObject({ chat: 90, images: 100 });
   expect((await state()).turns[0]).toMatchObject({ status: "ready", spent: 0.08 });
+  expect((await state()).turns[0].costs).toEqual({
+    chat: "included", images: [{ amount: 0.04, known: true }, { amount: 0.04, known: true }],
+  });
   const images = globalThis.fetch.mock.calls.map(([url, init]) => new Request(url, init)).filter((r) => r.url.endsWith("/images"));
   expect(images.map((r) => r.headers.get("authorization"))).toEqual(["Bearer test-only", "Bearer test-only"]);
 });
@@ -331,6 +334,7 @@ test("Studio facture les modèles avancés à Trame et ajuste les deux jauges se
   await alice.mutation(agent.turns.approve, { id, changes: [] });
   while (queued.length) await queued.shift()();
   expect((await state()).turns[0]).toMatchObject({ status: "ready", spent: 0 });
+  expect((await state()).turns[0].costs).toEqual({ chat: "included", images: ["included", "included"] });
   expect(await usage()).toMatchObject({ chat: 97.5, images: 90 });
   const models = [];
   for (const [input, init] of globalThis.fetch.mock.calls) {

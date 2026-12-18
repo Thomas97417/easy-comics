@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useMutation } from "convex/react";
-import { Check, CircleAlert, Eye, EyeOff, LoaderCircle, RotateCw, X } from "lucide-react";
+import { Check, CircleAlert, Eye, EyeOff, Image, LoaderCircle, RotateCw, X } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
+import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
+import { Elapsed } from "./operation-line";
 import { TurnModel, useTurnModel } from "./turn-model";
 import { ConnectProvider } from "./connections";
 import type { OpenConnections, Turn } from "./types";
@@ -29,39 +31,29 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
   const connected = connections[provider];
   const ready = turn.status === "ready";
   const done = turn.outputs.length;
+  const drawing = turn.operations?.find((op) => op.tool === "illustration" && op.status === "running");
   const error = ready ? proposal.failure : failed ? turn.error : undefined;
   const PreviewIcon = proposal.loading ? LoaderCircle : proposal.showing ? EyeOff : Eye;
-  if (ready && !proposal.apply) return null;
+  if (turn.status === "planning" || (ready && !proposal.apply)) return null;
 
   return (
     <div className="space-y-2.5">
-      {proposal.working && (
-        <div
-          role="status"
-          className="space-y-2 rounded-md border border-l-2 border-l-brand bg-card px-3 py-2.5"
-        >
-          <div className="flex items-center gap-2 text-xs font-semibold">
-            <LoaderCircle
-              aria-hidden="true"
-              className="size-3.5 shrink-0 text-primary motion-safe:animate-spin"
-            />
-            {turn.status === "drawing" ? "Génération des images" : turn.partial
-              ? "Rédaction de la réponse…" : "Préparation de la proposition…"}
-          </div>
-          {turn.status === "drawing" && imageCount > 0 && (
-            <>
-              <progress
-                aria-label="Progression des illustrations"
-                className="block h-1 w-full appearance-none overflow-hidden rounded-full bg-border accent-brand [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-brand"
-                value={done}
-                max={imageCount}
-              />
-              <p className="text-[11px] leading-4 text-muted-foreground tabular-nums">
-                {done} / {imageCount} {imageCount === 1 ? "image prête" : "images prêtes"}
-              </p>
-            </>
-          )}
-        </div>
+      {turn.status === "drawing" && (
+        <Trace role="status">
+          <TraceLine status="running" className="w-full font-medium">
+            <TraceIcon className="text-primary"><Image /></TraceIcon>
+            <TraceTitle className="flex-1">
+              {imageCount === 1 ? "Génération de l’image…" : `Génération de l’image ${done + 1} sur ${imageCount}…`}
+            </TraceTitle>
+            {drawing && <Elapsed key={drawing.startedAt} startedAt={drawing.startedAt} />}
+          </TraceLine>
+          <progress
+            aria-label="Progression des illustrations"
+            className="block h-1 w-full appearance-none overflow-hidden rounded-full bg-border accent-brand [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-brand"
+            value={done}
+            max={imageCount}
+          />
+        </Trace>
       )}
       {error && (
         <div
@@ -103,7 +95,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
             disabled={busy || proposal.loading}
             onClick={() => proposal.apply?.()}
           >
-            <Check aria-hidden="true" /> Appliquer {proposal.review?.excluded.length ? "(" + proposal.review.count + ")" : ""}
+            <Check aria-hidden="true" /> Appliquer
           </Button>
           <Button
             variant="secondary"
