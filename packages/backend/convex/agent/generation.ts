@@ -1,4 +1,5 @@
 "use node";
+import sharp from "sharp";
 import { z } from "zod";
 import { contextSchema, type AgentContext } from "../../agent/commands";
 import { maxNarrativePreviews, narrativeTargets } from "../../agent/narrative";
@@ -10,6 +11,12 @@ export const planTokenLimit = 16_000;
 export const imageRatios = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"] as const;
 
 export type Reference = { page?: boolean; label: string; mimeType: string; base64: string };
+export async function previewReference(blob: Blob, label: string, size: number): Promise<Reference> {
+  const jpeg = await sharp(Buffer.from(await blob.arrayBuffer()), { limitInputPixels: 40000000 })
+    .rotate().resize(size, size, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer();
+  return { label, mimeType: "image/jpeg", base64: jpeg.toString("base64") };
+}
+
 export function inlineImage(reference: Reference) {
   return {
     type: "image",
@@ -33,6 +40,7 @@ export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
   const context = contextSchema.parse(JSON.parse(turn.context));
   const annotated = new Set(turn.annotations?.flatMap(({ studio }) =>
     studio?.layerId && !studio.ui ? [studio.layerId] : []));
+  for (const source of turn.sources) annotated.add(source.layerId);
   const text = JSON.stringify({
     history,
     readProject: {

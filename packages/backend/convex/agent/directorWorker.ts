@@ -1,6 +1,5 @@
 "use node";
 import { z } from "zod";
-import sharp from "sharp";
 import { v } from "convex/values";
 import type { ImagePart, TextPart } from "@tanstack/ai";
 import { requestWithAnnotations } from "../../agent/annotations";
@@ -8,7 +7,7 @@ import { contextSchema, isImageCommand, planSchema } from "../../agent/commands"
 import { comparison, critique, refine } from "../../agent/direction";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { inlineImage, omitNullFields, providerTimeout, ProviderError } from "./generation";
+import { inlineImage, omitNullFields, previewReference, providerTimeout, ProviderError } from "./generation";
 import { requestModel } from "./planner";
 import { trackPlanning } from "./progress";
 import { unseal } from "./vault";
@@ -58,9 +57,7 @@ export const run = internalAction({
         const blob = storage && await ctx.storage.get(storage);
         if (!blob) throw new ProviderError("Un aperçu a expiré.");
         const size = label.startsWith("Rendu") ? 1200 : originals.length > 4 ? 480 : 900;
-        const jpeg = await sharp(Buffer.from(await blob.arrayBuffer()), { limitInputPixels: 40000000 })
-          .rotate().resize(size, size, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer();
-        parts.push({ type: "text", content: label }, inlineImage({ label, mimeType: "image/jpeg", base64: jpeg.toString("base64") }));
+        parts.push({ type: "text", content: label }, inlineImage(await previewReference(blob, label, size)));
       }
       // Measure this call independently, even if earlier image costs were unavailable.
       const tracker = trackPlanning({ ...turn, costKnown: true, spent: 0 }, async update => {

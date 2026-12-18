@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { act, fireEvent, within } from "@testing-library/react/pure";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
 import { getFunctionName } from "convex/server";
@@ -77,7 +77,7 @@ test("un clic dans l’atelier annote le calque ou la commande sans les activer 
   await click("Envoyer à l’IA");
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({
-    text: "", attachments: [],
+    text: "", attachments: [], sources: [],
     annotations: [
       { pageId: board.dataset.annotationPage, label: "Ouverture · Texte", studio: { layerId: layer.dataset.layerId, point: { x: 200, y: 280 } }, text: "Centre le titre." },
       { studio: { ui: true }, label: "Atelier · Aperçu", text: "Comment prévisualiser ?" },
@@ -150,4 +150,47 @@ test("l’envoi suit la planche annotée et refuse un calque disparu", async () 
   expect(sent[0].annotations).toEqual([
     { pageId: context.active, label: "Interlude", text: "Ajoute une marge.", studio: {} },
   ]);
+});
+
+test("la barre d’annotation et le chat joignent le dessin visé une seule fois à l’envoi", async () => {
+  const { currentDraftKey, writeDraft } = await import("@/lib/comic/storage");
+  const { newImage, newPage } = await import("@/lib/comic/model");
+  const files = await import("@/lib/comic/agent/files");
+  const upload = spyOn(files, "uploadReference").mockResolvedValue("source");
+  const page = newPage("Ouverture");
+  const image = newImage(page, new File(["dessin"], "Le signal.png"), { naturalWidth: 450, naturalHeight: 140 });
+  page.layers.push(image);
+  const draftKey = crypto.randomUUID();
+  await writeDraft(currentDraftKey, { draftKey, comic: { title: "L’orage", pages: [page] } });
+  const sent = [];
+  const mutation = async (name, args) => { if (getFunctionName(name) === "agent/turns:send") sent.push(args); };
+  const { ui, button } = await mount(project, "/atelier", "L’orage", { queries, mutation });
+  const click = async (name) => act(async () => fireEvent.click(button(name)));
+  const board = ui.getByRole("img", { name: "Planche Ouverture" }).parentElement;
+  board.getBoundingClientRect = () => ({ left: 0, top: 0, width: page.width, height: page.height });
+  const layer = board.querySelector("[data-layer-id]");
+  for (const chat of [false, true]) {
+    await click("Annoter avec l’IA");
+    await ui.findByRole("group", { name: "Outils d’annotation" });
+    for (const offset of [10, 30]) {
+      await act(async () => fireEvent.click(layer, { clientX: image.x + offset, clientY: image.y + 10 }));
+      type(ui.getByRole("textbox", { name: "Modification demandée" }), "Ajoute une lumière.");
+      await click("Ajouter l’annotation");
+    }
+    expect(upload).toHaveBeenCalledTimes(sent.length);
+    expect(ui.getByRole("group", { name: "Outils d’annotation" }).parentElement.textContent)
+      .toContain("1 image sera jointe aux annotations.");
+    if (chat) {
+      await click("2 annotations");
+      await click("Voir dans le chat");
+      expect(ui.getByText("1 image sera jointe aux annotations.")).toBeTruthy();
+      await click("Envoyer");
+    } else await click("Envoyer à l’IA");
+    expect(sent).toHaveLength(chat ? 2 : 1);
+    expect(upload).toHaveBeenCalledTimes(sent.length);
+    expect(sent.at(-1).annotations).toHaveLength(2);
+    expect(sent.at(-1).sources).toEqual([{ layerId: image.id, file: "source" }]);
+    expect(sent.at(-1).attachments).toEqual([]);
+    expect(JSON.parse(sent.at(-1).context).selection).toEqual([]);
+  }
 });

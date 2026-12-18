@@ -2,6 +2,7 @@ import type { Annotation, AnnotationTarget } from "@my-better-t-app/backend/agen
 import { clamp, type Point } from "../geometry";
 import { layerLocation } from "../layer-stack";
 import type { Comic, ComicPage } from "../model";
+import { annotationImages, layerAtPoint, type IllustratedTurn } from "./annotation-images";
 
 export type StudioAnchor = Point & { element: Element };
 export type StudioPick = { target: AnnotationTarget; anchor: StudioAnchor };
@@ -37,32 +38,33 @@ export function pickStudioTarget(pages: ComicPage[], active: ComicPage, element:
   if (row && page.id === pageId) return { target, anchor: anchorAt(row, click) };
 
   const layerId = element.closest<HTMLElement>("[data-layer-id]")?.dataset.layerId ?? row?.dataset.sortableId;
-  const layer = layerId && layerLocation(page.layers, layerId)?.entry;
-  const name = layer ? " · " + layer.name.slice(0, 100) : "";
+  const layer = layerId ? layerLocation(page.layers, layerId)?.entry : undefined;
+  const label = (name?: string) => name ? " · " + name.slice(0, 100) : "";
   if (board && page.id === pageId) {
     const anchor = anchorAt(board, click);
     const point = { x: Math.round(anchor.x * page.width), y: Math.round(anchor.y * page.height) };
+    const hit = layer ?? layerAtPoint(page, point);
     return {
       anchor,
       target: {
-        ...target, label: target.label + name,
-        studio: { point, layerId: layer ? layer.id : undefined },
+        ...target, label: target.label + label(hit?.name),
+        studio: { point, layerId: hit?.id },
       },
     };
   }
   if (row && layer) {
-    return { anchor: anchorAt(row, click), target: { ...target, label: target.label + name, studio: { layerId: layer.id } } };
+    return { anchor: anchorAt(row, click), target: { ...target, label: target.label + label(layer.name), studio: { layerId: layer.id } } };
   }
   const control = element.closest("button, a, input, textarea, select, [role=tab], [role=slider]") ?? element;
   return {
     anchor: anchorAt(control, click),
     target: {
-      ...target, label: controlLabel(control) + name, studio: { ui: true, layerId: layer ? layer.id : undefined },
+      ...target, label: controlLabel(control) + label(layer?.name), studio: { ui: true, layerId: layer?.id },
     },
   };
 }
 
-export function studioRequest(comic: Comic, active: ComicPage, notes: Annotation[]) {
+export function studioRequest(comic: Comic, active: ComicPage, notes: Annotation[], turns: IllustratedTurn[] = []) {
   const targets = notes.filter((note) => note.studio);
   const pages = new Set(targets.map((note) => note.pageId));
   const page = pages.size && !pages.has(active.id)
@@ -73,13 +75,17 @@ export function studioRequest(comic: Comic, active: ComicPage, notes: Annotation
     return !source || (studio?.layerId && !layerLocation(source.layers, studio.layerId)) ||
       (studio?.point && (studio.point.x > source.width || studio.point.y > source.height));
   });
+  const { images, notice } = annotationImages(comic.pages, notes, turns);
   return {
-    page,
+    page, images,
     // readProject only exposes the layers of the page that can be edited.
     annotations: notes.length ? notes.map((note) => note.studio?.layerId && note.pageId !== page.id
       ? { ...note, studio: note.studio.point ? { point: note.studio.point } : { ui: true as const } }
       : note) : undefined,
     issue: missing ? "Une zone annotée est absente du projet. Appliquez la proposition correspondante ou retirez l’annotation." : undefined,
-    notice: pages.size > 1 ? `Seule « ${page.name} » sera modifiable. Les autres pages servent de référence.` : undefined,
+    notice: [
+      pages.size > 1 && `Seule « ${page.name} » sera modifiable. Les autres pages servent de référence.`,
+      notice,
+    ].filter(Boolean).join(" ") || undefined,
   };
 }

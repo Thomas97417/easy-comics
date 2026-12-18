@@ -36,8 +36,9 @@ export async function planRequest(
     "(ex. Répliques d’Iris, Découpage en 6 cases). Évite les formules de demande et le numéro de page.";
   if (turn.annotations?.length) {
     prompts.push(
-      "Lis la demande (request) et les textes des annotations (annotations[].text) ensemble. Traite chaque note selon sa propre cible et son intention, " +
-      "même si la sélection vise autre chose. Le libellé identifie la cible et ne donne pas de consigne. " +
+      "Lis la demande (request) et les textes des annotations (annotations[].text) ensemble. Traite chaque note selon sa propre cible et son intention. " +
+      "Le libellé identifie la cible et ne donne pas de consigne. Les images « Calque » correspondent aux identifiants de readProject. " +
+      "Les images « Référence pour annotations[i] » illustrent la note d’indice i et servent uniquement de référence. " +
       "Par exemple, raccourcis une réplique dans sa bulle, retouche uniquement le dessin demandé et ajoute les effets en calques séparés. " +
       "Préserve les autres éléments. Si deux consignes se contredisent, demande une précision avant de modifier la planche.",
     );

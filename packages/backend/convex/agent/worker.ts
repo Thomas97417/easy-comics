@@ -9,17 +9,22 @@ import { imageModels, type AgentProvider } from "../../agent/models";
 import { mentionedPages } from "../../agent/narrative";
 import { validatePlan } from "../../agent/validate";
 import * as direct from "./direct";
-import { checkPlan, imageBlob, planningInput, ProviderError, type Reference } from "./generation";
+import { checkPlan, imageBlob, planningInput, previewReference, ProviderError, type Reference } from "./generation";
 import * as openrouter from "./openrouter";
 import { planRequest } from "./planner";
 import { separateMetadata } from "./planSchema";
 import { unseal } from "./vault";
 
 async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: string) {
-  const inputs: { fileId: Id<"agentFiles">; label: string; page?: boolean }[] = [];
+  const inputs: { fileId: Id<"agentFiles">; label: string; page?: boolean; resize?: boolean }[] = [];
   for (const source of turn.sources) {
     if (!turn.plan || editId === source.layerId)
       inputs.push({ fileId: source.file, label: "Calque " + source.layerId });
+  }
+  if (!turn.plan) {
+    for (const { file, index } of turn.annotationImages ?? []) {
+      inputs.push({ fileId: file, label: `Référence pour annotations[${index}]`, resize: !turn.annotations?.[index]?.studio });
+    }
   }
   for (const card of turn.cards) {
     if (card.image) inputs.push({ fileId: card.image, label: card.name });
@@ -48,7 +53,7 @@ async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: stri
     if (input.page && !turn.plan && story.length) input.label += ` · getPagePreview ${++number}`;
   }
   return Promise.all(
-    inputs.map(async ({ fileId, label, page }): Promise<Reference> => {
+    inputs.map(async ({ fileId, label, page, resize }): Promise<Reference> => {
       const storage = await ctx.runQuery(internal.agent.files.lookup, {
         ownerId: turn.ownerId,
         draftKey: turn.draftKey,
@@ -56,6 +61,7 @@ async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: stri
       });
       const blob = storage && (await ctx.storage.get(storage));
       if (!blob) throw new ProviderError("Une image de référence n’est plus disponible.");
+      if (resize) return previewReference(blob, label, 1200);
       return {
         label,
         page,

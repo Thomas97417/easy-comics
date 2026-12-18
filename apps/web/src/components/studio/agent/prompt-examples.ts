@@ -22,48 +22,59 @@ export function promptExamples(selection: LayerEntry[], editable: boolean, annot
     { icon: ScanLine, label: "Modifier une case", prompt: "Dans la case " },
   ];
 
-  const review = { icon: Eye, label: "Vérifier la lisibilité", prompt: "Vérifie la lisibilité de la sélection sans modifier la planche." };
+  const layer = entry.kind === "group" ? panelFrame(entry) ?? entry : entry;
+  const name = (item: LayerEntry) => {
+    const text = "text" in item && item.text.trim();
+    const excerpt = text ? ` (${text.length > 45 ? text.slice(0, 45) + "…" : text})` : "";
+    return `« ${item.name.trim() || "Sans nom"} »${excerpt}`;
+  };
+  const names = selection.map(name).join(", ");
+  const target = selection.length === 1 ? `le calque ${names}` : `les calques ${names}`;
+  const review = {
+    icon: Eye, label: "Vérifier la lisibilité",
+    prompt: `Sans modifier la planche, vérifie la lisibilité ${selection.length === 1 ? "du calque" : "des calques"} ${names}.`,
+  };
   if (!editable) return [
     review,
-    { icon: MessageCircle, label: "Demander conseil", prompt: "Sans modifier les calques, comment améliorer la sélection pour " },
+    { icon: MessageCircle, label: "Demander conseil", prompt: `Sans modifier la planche, comment améliorer ${target} pour ` },
   ];
 
-  const edit = { icon: Pencil, label: "Modifier la sélection", prompt: "Sur la sélection, " };
-  const layer = entry.kind === "group" ? panelFrame(entry) ?? entry : entry;
+  const edit = { icon: Pencil, label: "Modifier la sélection", prompt: `Sur ${target}, ` };
   if (selection.length > 1 || layer.kind === "group") return [
-    { icon: LayoutGrid, label: "Vérifier les chevauchements", prompt: "Repère les chevauchements gênants dans la sélection." },
+    { icon: LayoutGrid, label: "Vérifier les chevauchements", prompt: `Repère les chevauchements gênants qui concernent ${target}.` },
     review, edit,
   ];
 
+  const ref = name(layer);
   switch (layer.kind) {
     case "bubble": return [
-      { icon: Scissors, label: "Raccourcir la réplique", prompt: "Raccourcis la réplique de la bulle sélectionnée en gardant le même ton." },
-      { icon: MessageCircle, label: "Rendre le dialogue plus naturel", prompt: "Rends la réplique de cette bulle plus naturelle sans changer son sens." },
-      { icon: Type, label: "Ajuster la bulle au texte", prompt: "Ajuste la taille de cette bulle pour que le texte tienne sans déborder." },
+      { icon: Scissors, label: "Raccourcir la réplique", prompt: `Raccourcis la réplique de la bulle ${ref} en gardant le même ton.` },
+      { icon: MessageCircle, label: "Rendre le dialogue plus naturel", prompt: `Rends la réplique de la bulle ${ref} plus naturelle sans changer son sens.` },
+      { icon: Type, label: "Ajuster la bulle au texte", prompt: `Ajuste la taille de la bulle ${ref} pour que le texte tienne sans déborder.` },
       edit,
     ];
     case "image": return [
-      { icon: Crop, label: "Modifier le cadrage", prompt: "Recadre l’image sélectionnée sans la redessiner pour " },
-      { icon: Image, label: "Retoucher l’image", prompt: "Retouche uniquement l’image sélectionnée pour " },
-      { icon: Zap, label: "Ajouter des lignes de vitesse", prompt: "Ajoute des lignes de vitesse sur un calque séparé dans l’image sélectionnée." },
+      { icon: Crop, label: "Modifier le cadrage", prompt: `Recadre l’image ${ref} sans la redessiner pour ` },
+      { icon: Image, label: "Retoucher l’image", prompt: `Retouche uniquement l’image ${ref} pour ` },
+      { icon: Zap, label: "Ajouter des lignes de vitesse", prompt: `Ajoute des lignes de vitesse sur un calque séparé dans l’image ${ref}.` },
       edit,
     ];
     case "panel": return [
-      { icon: Image, label: "Illustrer la case", prompt: "Illustre la case sélectionnée avec " },
-      { icon: Scissors, label: "Diviser la case", prompt: "Découpe la case sélectionnée en deux en diagonale, avec un espace de 16 px." },
-      { icon: MessageCircle, label: "Ajouter une bulle", prompt: "Dans la case sélectionnée, ajoute une bulle qui dit " },
+      { icon: Image, label: "Illustrer la case", prompt: `Illustre la case ${ref} avec ` },
+      { icon: Scissors, label: "Diviser la case", prompt: `Découpe la case ${ref} en deux en diagonale, avec un espace de 16 px.` },
+      { icon: MessageCircle, label: "Ajouter une bulle", prompt: `Dans la case ${ref}, ajoute une bulle qui dit ` },
       edit,
     ];
     case "text": return [
       layer.sound
-        ? { icon: Zap, label: "Accentuer l’onomatopée", prompt: "Accentue la courbure et le relief de l’onomatopée sélectionnée." }
-        : { icon: Type, label: "Corriger le texte", prompt: "Corrige l’orthographe et la ponctuation du texte sélectionné." },
-      { icon: AlignCenter, label: "Centrer le texte", prompt: "Centre le texte sélectionné dans son cadre." },
+        ? { icon: Zap, label: "Accentuer l’onomatopée", prompt: `Accentue la courbure et le relief de l’onomatopée ${ref}.` }
+        : { icon: Type, label: "Corriger le texte", prompt: `Corrige l’orthographe et la ponctuation du texte ${ref}.` },
+      { icon: AlignCenter, label: "Centrer le texte", prompt: `Centre le texte ${ref} dans son cadre.` },
       review, edit,
     ];
     case "effect": return [
-      { icon: Zap, label: "Renforcer l’effet", prompt: "Augmente la densité de l’effet sélectionné." },
-      { icon: Eye, label: "Atténuer l’effet", prompt: "Réduis l’opacité de l’effet sélectionné de moitié." },
+      { icon: Zap, label: "Renforcer l’effet", prompt: `Augmente la densité de l’effet ${ref}.` },
+      { icon: Eye, label: "Atténuer l’effet", prompt: `Réduis l’opacité de l’effet ${ref} de moitié.` },
       edit,
     ];
   }

@@ -34,10 +34,14 @@ async function illustratedPreview() {
   };
 }
 
-async function lastChat() {
+async function lastChatMessage() {
   const requests = globalThis.fetch.mock.calls.map(([url, init]) => new Request(url, init));
   const body = await requests.findLast((request) => request.url.endsWith("/chat/completions")).json();
-  return JSON.parse(routerText(body.messages[1]));
+  return body.messages[1];
+}
+
+async function lastChat() {
+  return JSON.parse(routerText(await lastChatMessage()));
 }
 
 test("annoter un aperçu généré remplace seulement la proposition et garde les illustrations", async () => {
@@ -129,4 +133,70 @@ test("une note d’atelier ne peut pas remplacer seule un aperçu ou se faire pa
     ...revision, annotations: [...revision.annotations, { ...note, sourceTurnId: id }],
   })).rejects.toThrow("annotation");
   await alice.mutation(agent.turns.send, { ...revision, annotations: [...revision.annotations, note] });
+});
+
+test("une case annotée fournit sa source à la retouche, les images des autres pages restent dans le chat", async () => {
+  const { t, alice, queued, state } = await setup();
+  const upload = (value) => t.run(async (ctx) => ctx.db.insert("agentFiles", {
+    draftKey, ownerId: "alice", storage: await ctx.storage.store(new Blob([value], { type: "image/jpeg" })),
+  }));
+  const file = await upload("dessin");
+  const other = await upload("autre");
+  const calls = provider({
+    message: "Retouche",
+    commands: [{ tool: "editImage", pageId: "p1", id: "dessin", prompt: "Plus de lumière" }],
+  });
+  const context = JSON.parse(sendArgs.context);
+  context.pages.push({ ...context.pages[0], id: "p2", name: "Suite" });
+  context.layers = [
+    { id: "case", kind: "group", frameId: "dessin", name: "Le signal", locked: false },
+    { id: "dessin", name: "Dessin", parent: "case", kind: "image", locked: false,
+      bounds: { x: 5, y: 5, width: 900, height: 900 } },
+    { id: "titre", name: "Titre", parent: "case", kind: "text", locked: false, text: "Voyage" },
+  ];
+  const args = {
+    ...sendArgs, context: JSON.stringify(context), sources: [{ layerId: "dessin", file }], text: "",
+    annotations: [
+      { pageId: "p1", label: "Le signal", text: "Éclaire la scène.", studio: { layerId: "case" } },
+      { pageId: "p2", label: "Suite", text: "Comme ici.", studio: { point: { x: 10, y: 50 } } },
+    ],
+    annotationImages: [{ index: 1, file: other }],
+  };
+  for (const studio of [{ layerId: "titre" }, { layerId: "dessin", ui: true }, {}]) {
+    const annotations = [{ ...args.annotations[0], studio }, args.annotations[1]];
+    await expect(alice.mutation(agent.turns.send, { ...args, annotations })).rejects.toThrow("calque annoté");
+  }
+  await expect(alice.mutation(agent.turns.send, { ...args, annotationImages: [{ index: 3, file: other }] }))
+    .rejects.toThrow("Annotation introuvable");
+  await expect(alice.mutation(agent.turns.send, { ...args, annotationImages: Array(4).fill(args.annotationImages[0]) }))
+    .rejects.toThrow("trop volumineuse");
+  const id = await alice.mutation(agent.turns.send, args);
+  await queued.shift()();
+  const { content: parts } = await lastChatMessage();
+  expect(parts.filter((part) => part.type === "image_url")).toHaveLength(2);
+  expect(parts.map((part) => part.text)).toContain("Calque dessin");
+  expect(parts.map((part) => part.text)).toContain("Référence pour annotations[1]");
+  expect((await state()).turns[0].sourceIds).toEqual(["dessin"]);
+  await alice.mutation(agent.turns.approve, { id, changes: [] });
+  await queued.shift()();
+  expect(calls[0]).toContain("Calque dessin");
+  expect(calls[0]).not.toContain("Référence pour annotations");
+});
+
+test("l’illustration d’un découpage annoté est envoyée au chat sous forme d’aperçu", async () => {
+  const { alice, queued, id, preview, followup, state } = await illustratedPreview();
+  // The original note targets the bubble, not the illustration.
+  await expect(alice.mutation(agent.turns.send, {
+    ...followup, revisionOf: id, annotationImages: [{ index: 0, file: preview.outputs[0] }],
+  })).rejects.toThrow("Illustration du découpage introuvable");
+  await alice.mutation(agent.turns.send, {
+    ...followup, revisionOf: id,
+    annotations: [{ ...followup.annotations[0], commandIndex: 0, label: "Dessin", text: "Élargis cette case." }],
+    annotationImages: [{ index: 0, file: preview.outputs[0] }],
+  });
+  await queued.shift()();
+  expect((await state()).turns[1].status).toBe("approval");
+  const { content: parts } = await lastChatMessage();
+  expect(parts.map((part) => part.text)).toContain("Référence pour annotations[0]");
+  expect(parts.find((part) => part.type === "image_url").image_url.url).toStartWith("data:image/jpeg;base64,");
 });

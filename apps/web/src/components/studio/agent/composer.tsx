@@ -33,7 +33,6 @@ type Props = Pick<AgentProps, "editor"> & {
   onMemoryChange: (enabled: boolean) => void;
   empty: boolean;
   referencesOpen: boolean;
-  selectedImageCount: number;
   active?: boolean;
   chatProvider: AgentProvider;
   director?: boolean;
@@ -58,7 +57,6 @@ export function Composer({
   onMemoryChange,
   empty,
   referencesOpen,
-  selectedImageCount,
   active,
   chatProvider,
   director,
@@ -79,10 +77,8 @@ export function Composer({
   const field = draft?.field ?? defaultField;
   const revising = !!draft?.revisionOf;
   const contextId = useId();
-  const referenceId = contextId + "-reference";
   const page = studio?.page ?? editor.page;
   const selectedEntries = page === editor.page ? editor.selectedEntries : [];
-  const hasSelection = selectedEntries.length > 0;
   const examples = promptExamples(selectedEntries, editor.canEditSelection, !!draft?.notes.length);
   const canShare = previous && !revising && (!previous.image || attachments.length < maxAgentAttachments);
   const reusing = reuseAttachments && attachments.length === 0;
@@ -147,16 +143,7 @@ export function Composer({
           }
         }}
       >
-        <ComposerContext
-          editor={{ page, selectedEntries }}
-          id={contextId}
-          referenceId={referenceId}
-          selectedImageCount={selectedImageCount}
-          removeReference={() => {
-            editor.selectLayer(null);
-            field.current?.focus({ preventScroll: true });
-          }}
-        >
+        <ComposerContext id={contextId} pageName={page.name}>
           {previous && !revising && (
             <label className="flex items-center">
               <span className="min-w-0 flex-1 border-r px-2.5 py-1.5">
@@ -208,7 +195,7 @@ export function Composer({
           </div>
           <MessageField
             ref={field}
-            contextId={hasSelection ? `${contextId} ${referenceId}` : contextId}
+            contextId={contextId}
             revising={revising}
             canSend={canSend}
             text={text}
@@ -263,7 +250,6 @@ export function Composer({
             provider={chatProvider}
             dictationProvider={dictation.provider}
             includesMemory={!!memory && includeMemory && story.length > 0}
-            selectedImages={selectedImageCount}
           />
         )}
       </form>

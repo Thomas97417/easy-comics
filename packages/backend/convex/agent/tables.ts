@@ -40,6 +40,8 @@ export const references = {
   attachments: v.array(v.id("agentFiles")),
   referencePages: v.optional(v.array(v.object({ file: v.id("agentFiles"), name: v.string() }))),
   sources: v.array(v.object({ layerId: v.string(), file: v.id("agentFiles") })),
+  // Read-only illustrations on other pages or in earlier proposals, indexed by annotation.
+  annotationImages: v.optional(v.array(v.object({ index: v.number(), file: v.id("agentFiles") }))),
 };
 const narrativePage = {
   pageId: v.string(),

@@ -41,9 +41,9 @@ export function SendButton({ stop, busy, disabled }: { stop?: () => void; busy?:
   );
 }
 
-export function ChatCosts({ provider: chatProvider, dictationProvider, includesMemory, selectedImages, director }: {
+export function ChatCosts({ provider: chatProvider, dictationProvider, includesMemory, director }: {
   director?: boolean;
-  provider: AgentProvider; dictationProvider?: AgentProvider; includesMemory: boolean; selectedImages: number;
+  provider: AgentProvider; dictationProvider?: AgentProvider; includesMemory: boolean;
 }) {
   return (
     <details className="group mt-2 text-[11px] leading-4 text-muted-foreground">
@@ -59,7 +59,6 @@ export function ChatCosts({ provider: chatProvider, dictationProvider, includesM
         {chatProvider === "trame" && " Chaque appel utilise le quota Trame partagé avec les images."}{" "}
         Le contexte du projet, les fiches et les pièces jointes accompagnent votre message.
         {includesMemory && " La mémoire partage le même appel et peut augmenter le coût en jetons."}
-        {!!selectedImages && " Jusqu’à quatre images de la sélection sont également transmises."}
       </p>
       <p className="pt-1.5">
         {dictationProvider

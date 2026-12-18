@@ -4,6 +4,7 @@ import { isImageCommand, type AgentContext, type AgentPlan } from "./commands";
 export const maxRequestLength = 6000;
 export const maxAnnotationLength = 1200;
 export const maxAnnotatedPlans = 4;
+export const maxAnnotationImages = 4;
 export const annotation = v.object({
   sourceTurnId: v.optional(v.id("agentTurns")),
   pageId: v.string(),
@@ -67,6 +68,16 @@ export function validateAnnotations(plan: AgentPlan, notes: Annotation[]) {
     "Cette annotation ne correspond pas au découpage ou existe déjà.");
 }
 
+// Illustration files follow the global order of image commands, even across pages.
+export function matchesIllustration(plan: AgentPlan, note: Annotation, output: number) {
+  if (output < 0) return false;
+  let number = 0;
+  return plan.commands.some((command, index) => {
+    if (!isImageCommand(command) || number++ !== output || command.pageId !== note.pageId) return false;
+    return note.commandIndex !== undefined ? note.commandIndex === index : !!note.sectionId;
+  });
+}
+
 export function validateStudioAnnotations(context: AgentContext, notes: Annotation[]) {
   validateNotes(notes, ({ studio, sourceTurnId, sectionId, commandIndex, pageId }) => {
     if (!studio || sourceTurnId || sectionId !== undefined || commandIndex !== undefined) return false;
@@ -77,4 +88,24 @@ export function validateStudioAnnotations(context: AgentContext, notes: Annotati
     return !point || (!ui && Number.isInteger(point.x) && point.x >= 0 && point.x <= page.width &&
       Number.isInteger(point.y) && point.y >= 0 && point.y <= page.height);
   }, "Cette annotation ne correspond plus à l’atelier ou existe déjà.");
+}
+
+// Older clients explicitly listed the source layers in selection. New ones use annotations only.
+export function isImageSource(context: AgentContext, notes: Annotation[], id: string) {
+  const layers = new Map(context.layers.map((item) => [item.id, item]));
+  const image = layers.get(id);
+  if (image?.kind !== "image") return false;
+  if (context.selection.includes(id)) return true;
+  const targets = new Set(notes.flatMap(({ studio }) => studio?.layerId && !studio.ui ? [studio.layerId] : []));
+  if (targets.has(id)) return true;
+  const visited = new Set<string>();
+  let parent = image.parent;
+  while (parent && !visited.has(parent)) {
+    visited.add(parent);
+    const group = layers.get(parent);
+    if (group?.kind !== "group") return false;
+    if (targets.has(parent) || (group.frameId && targets.has(group.frameId) && layers.get(group.frameId)?.kind === "panel")) return true;
+    parent = group.parent;
+  }
+  return false;
 }

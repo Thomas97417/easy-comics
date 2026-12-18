@@ -7,9 +7,10 @@ import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { closeOperations } from "../../agent/activity";
 import {
-  annotation, annotationSources, maxAnnotatedPlans, maxRequestLength, requestLength, validateAnnotations, validateStudioAnnotations,
+  annotation, annotationSources, isImageSource, matchesIllustration, maxAnnotatedPlans, maxAnnotationImages,
+  maxRequestLength, requestLength, validateAnnotations, validateStudioAnnotations,
 } from "../../agent/annotations";
-import { contextSchema, maxAgentAttachments, planSchema } from "../../agent/commands";
+import { contextSchema, maxAgentAttachments, planSchema, type AgentPlan } from "../../agent/commands";
 import { chatCosts } from "../../agent/costs";
 import { maxConversationTitle, optionsSchema } from "../../agent/models";
 import { revisePlan, validatePlan } from "../../agent/validate";
@@ -49,7 +50,7 @@ export const send = mutation({
     ctx,
     {
       draftKey, conversationKey, requestId, text, context, narrative, attachments, referencePages, sources,
-      revisionOf, annotations, changes, expectedModels, initialSettings,
+      revisionOf, annotations, annotationImages, changes, expectedModels, initialSettings,
     },
   ): Promise<Id<"agentTurns">> => {
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
@@ -78,11 +79,14 @@ export const send = mutation({
     const sourcesOfNotes = annotationSources(notes);
     if (sourcesOfNotes.size > maxAnnotatedPlans)
       throw new ConvexError("Limitez les annotations à quatre découpages par message.");
+    const storyboards = new Map<Id<"agentTurns">, { plan: AgentPlan; outputs: Id<"agentFiles">[] }>();
     for (const sourceId of sourcesOfNotes) {
       if (sourceId === revisionOf) continue;
       const source = await annotatedTurn(ctx, scope, sourceId);
       if (!source?.plan) throw new ConvexError("Découpage de référence introuvable.");
-      validateAnnotations(planSchema.parse(JSON.parse(source.plan)), notes.filter((note) => note.sourceTurnId === sourceId));
+      const plan = planSchema.parse(JSON.parse(source.plan));
+      validateAnnotations(plan, notes.filter((note) => note.sourceTurnId === sourceId));
+      storyboards.set(sourceId, { plan, outputs: source.outputs });
     }
     if (revisionOf) {
       const previous = await ctx.db.get(revisionOf);
@@ -91,6 +95,7 @@ export const send = mutation({
         throw new ConvexError("Découpage déjà validé.");
       const plan = planSchema.parse(JSON.parse(previous.plan));
       validateAnnotations(plan, revisionNotes);
+      storyboards.set(revisionOf, { plan, outputs: previous.outputs });
       const revised = changes?.length
         ? validatePlan(revisePlan(plan, changes), contextSchema.parse(JSON.parse(previous.context)))
         : undefined;
@@ -115,7 +120,7 @@ export const send = mutation({
       !requestId ||
       attachments.length > maxAgentAttachments ||
       (referencePages?.length ?? 0) > attachments.length ||
-      sources.length > 4
+      sources.length + (annotationImages?.length ?? 0) > maxAnnotationImages
     )
       throw new ConvexError("Demande trop volumineuse.");
     const pageFiles = referencePages?.map(({ file }) => file) ?? [];
@@ -123,16 +128,22 @@ export const send = mutation({
       throw new ConvexError("Les pages de référence doivent être jointes à la demande.");
     const data = contextSchema.parse(JSON.parse(context));
     validateStudioAnnotations(data, studioNotes);
-    if (
-      sources.some(
-        (s) =>
-          !data.selection.includes(s.layerId) ||
-          !data.layers.some((l) => l.id === s.layerId && l.kind === "image"),
-      )
-    ) {
-      throw new ConvexError("Source non sélectionnée.");
+    if (sources.some(({ layerId }) => !isImageSource(data, studioNotes, layerId))) {
+      throw new ConvexError("Cette image ne correspond pas à un calque annoté.");
     }
-    await Promise.all([...attachments, ...sources.map((s) => s.file)].map((file) => owned(ctx, scope, file)));
+    for (const { index, file } of annotationImages ?? []) {
+      const note = annotations?.[index];
+      if (!note || !Number.isInteger(index)) throw new ConvexError("Annotation introuvable.");
+      if (note.studio) {
+        if (note.pageId === data.active) throw new ConvexError("Utilisez le calque annoté de la planche active.");
+      } else {
+        const source = note.sourceTurnId && storyboards.get(note.sourceTurnId);
+        if (!source || !matchesIllustration(source.plan, note, source.outputs.indexOf(file)))
+          throw new ConvexError("Illustration du découpage introuvable.");
+      }
+    }
+    const files = [...attachments, ...sources.map((s) => s.file), ...(annotationImages ?? []).map((s) => s.file)];
+    await Promise.all(files.map((file) => owned(ctx, scope, file)));
     const cards = (await cardsFor(ctx, scope)).map(({ kind, name, description, image }) => ({
       kind,
       name,
@@ -149,6 +160,7 @@ export const send = mutation({
       settings: currentSettings(thread.settings),
       text: request,
       annotations,
+      annotationImages,
       revisionOf,
       context: JSON.stringify(data),
       narrative: narrative && thread.settings.includeMemory !== false

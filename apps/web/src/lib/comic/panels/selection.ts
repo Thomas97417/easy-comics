@@ -38,7 +38,7 @@ export function panelLayerMoves(members: Layer[], index: LayerIndex, protectedId
   return moves;
 }
 
-function contains(layer: Layer, point: Point) {
+export function layerContainsPoint(layer: Layer, point: Point) {
   if (isFrame(layer) && layer.polygon) {
     return (
       panelHit(
@@ -60,6 +60,6 @@ function contains(layer: Layer, point: Point) {
 
 export function layersAtPoint(frame: FrameLayer, members: Layer[], point: Point) {
   if (frame.hidden) return [];
-  const inside = contains(frame, point);
-  return members.filter((item) => !item.hidden && (inside || item.overflow) && contains(item, point));
+  const inside = layerContainsPoint(frame, point);
+  return members.filter((item) => !item.hidden && (inside || item.overflow) && layerContainsPoint(item, point));
 }

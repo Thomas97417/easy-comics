@@ -11,15 +11,15 @@ import { newImage, newPage, newText } from "@/lib/comic/model";
 import { promptExamples } from "./prompt-examples";
 
 test("les exemples suivent le cadre d’une case et les verrous de la sélection", () => {
-  const group = { kind: "group", panel: true, layers: [{ kind: "panel" }, { kind: "bubble" }] };
+  const group = { kind: "group", name: "Le signal", panel: true, layers: [{ kind: "panel", name: "Case 1" }, { kind: "bubble" }] };
   const labels = (editable) => promptExamples([group], editable, false).map(({ label }) => label);
   expect(labels(true)).toContain("Illustrer la case");
-  group.layers[0] = { kind: "image" };
+  group.layers[0] = { kind: "image", name: "Le signal" };
   expect(labels(true)).toContain("Retoucher l’image");
   expect(labels(false)).toEqual(["Vérifier la lisibilité", "Demander conseil"]);
 });
 
-test("retirer le repère conserve le brouillon, la portée et le réglage de mémoire narrative", async () => {
+test("la sélection guide les exemples sans joindre d’image ni cibler le message", async () => {
   const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
   const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   const { window } = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -57,7 +57,7 @@ test("retirer le repère conserve le brouillon, la portée et le réglage de mé
         createElement("button", { onClick: () => selection.selectLayer(image.id) }, "Sélectionner l’image"),
         createElement("button", { onClick: () => selection.selectEntries([bubble.id, image.id]) }, "Sélectionner les deux"),
         createElement(Chat, {
-          editor: { page, comic, draftKey: "repere", ...selection, canEditSelection: true },
+          editor: { page, comic, draftKey: "exemples", ...selection, canEditSelection: true },
           thread, visible: true, selected: true, conversationKey: null,
           connections: { openrouter: true },
         }),
@@ -78,8 +78,8 @@ test("retirer le repère conserve le brouillon, la portée et le réglage de mé
     expect(button("Créer une planche")).toBeTruthy();
     expect(toggle().getAttribute("aria-checked")).toBe("false");
     fireEvent.click(button("Sélectionner la bulle"));
-    expect(ui.getByText("Repère pour l’agent")).toBeTruthy();
-    expect(ui.getByText(bubble.name)).toBeTruthy();
+    expect(ui.queryByText("Repère pour l’agent")).toBeNull();
+    expect(ui.queryByText(bubble.name)).toBeNull();
     expect(ui.getByText(page.name)).toBeTruthy();
     expect(ui.queryByText("Planche active")).toBeNull();
     expect(ui.queryByText("Tous les calques modifiables")).toBeNull();
@@ -89,31 +89,28 @@ test("retirer le repère conserve le brouillon, la portée et le réglage de mé
     expect(input.value).toStartWith("Garde le ton familier.\nRaccourcis la réplique");
     expect(window.document.activeElement).toBe(input);
     expect(sent).toHaveLength(0);
-    typeMessage("Déplace cette bulle.");
+    expect(input.value).toContain("« Bulle de gauche »");
     await act(async () => fireEvent.click(button("Envoyer")));
     const first = JSON.parse(sent[0].context);
     expect(sent[0].narrative).toBeUndefined();
     expect(first.active).toBe(page.id);
-    expect(first.selection).toEqual([bubble.id]);
+    expect(first.selection).toEqual([]);
     expect(first.layers.map(({ id }) => id)).toEqual([bubble.id, image.id]);
 
     fireEvent.click(button("Sélectionner l’image"));
-    expect(ui.getByText("Image jointe au message")).toBeTruthy();
+    expect(ui.queryByText("Image jointe au message")).toBeNull();
     expect(ui.queryByText("Raccourcir la réplique")).toBeNull();
     fireEvent.click(button("Modifier le cadrage"));
-    expect(input.value).toStartWith("Recadre l’image sélectionnée");
+    expect(input.value).toStartWith("Recadre l’image « Réverbère »");
     fireEvent.click(button("Sélectionner les deux"));
-    expect(ui.getByText("2 calques")).toBeTruthy();
     expect(ui.queryByText("Modifier le cadrage")).toBeNull();
     expect(button("Vérifier les chevauchements")).toBeTruthy();
-    expect(input.value).toStartWith("Recadre l’image sélectionnée");
+    expect(input.value).toStartWith("Recadre l’image « Réverbère »");
     expect(sent).toHaveLength(1);
-    expect(ui.getByRole("textbox", { description: /Repère pour l’agent.*2 calques.*Image jointe au message/ })).toBe(input);
+    expect(ui.queryByRole("button", { name: "Retirer le repère" })).toBeNull();
     expect(button(/Mémoire narrative.*Désactivée/)).toBeTruthy();
     const text = "Décale tous les calques.";
     typeMessage(text);
-    fireEvent.click(button("Retirer le repère"));
-    expect(button("Créer une planche")).toBeTruthy();
     expect(ui.queryByText("Repère pour l’agent")).toBeNull();
     expect(ui.queryByText("Image jointe au message")).toBeNull();
     expect(toggle().getAttribute("aria-checked")).toBe("false");
@@ -123,6 +120,7 @@ test("retirer le repère conserve le brouillon, la portée et le réglage de mé
     await act(async () => fireEvent.click(button("Envoyer")));
     expect(sent[1].text).toBe(text);
     expect(sent[1].sources).toEqual([]);
+    expect(sent[1].annotationImages).toBeUndefined();
     expect(sent[1].narrative).toBeUndefined();
     expect(JSON.parse(sent[1].context)).toMatchObject({
       active: page.id, selection: [], layers: [expect.objectContaining({ id: bubble.id }), expect.objectContaining({ id: image.id })],

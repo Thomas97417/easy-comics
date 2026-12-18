@@ -51,7 +51,7 @@ function mount(provider = "openai", { connected = !!provider, disconnected = fal
   const transcribe = mock(async () => "Une bulle !");
   const composer = (visible) => createElement(Composer, {
     editor: { page, comic: { pages: [page] }, selectedEntries: [], selectedLayers: [] },
-    chatProvider: "openai", submit, empty: true, selectedImageCount: 0,
+    chatProvider: "openai", submit, empty: true,
     dictation: { provider, visible, transcribe, disconnected }, connected, needsConnection: !connected,
   });
   const ui = render(composer(true));

@@ -57,7 +57,6 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   const transcribe = useAction(api.agent.dictation.transcribe);
   const send = useMutation(api.agent.turns.send);
   const replay = useMutation(api.agent.director.replay);
-  const selectedImages = selectedLayers.filter((layer) => layer.kind === "image").slice(0, 4);
   const chatProvider = providerForModel(thread.settings.chatModel);
   const connected = Object.values(connections).some(Boolean);
   const { provider, disconnected } = resolveDictation(thread.settings, connections);
@@ -67,7 +66,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   const draft = useStoryboardDraft(active, busy, {
     ...dictation, visible: visible || !!(props.selected && proposal.review?.open),
   });
-  const studio = useMemo(() => studioRequest(comic, page, draft.notes), [comic, page, draft.notes]);
+  const studio = useMemo(() => studioRequest(comic, page, draft.notes, thread.turns), [comic, page, draft.notes, thread.turns]);
   const story = useMemo(() => storyPages(comic, studio.page.id), [comic, studio.page.id]);
   useSelectedRequest(props.selected && (busy || proposal.working));
   const change = useAgentSettings(draftKey, conversationKey, thread.settings, onDraftSettings);
@@ -123,7 +122,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       const requestId = crypto.randomUUID();
       const recap = includeSeries && previous;
       const context = contextSchema.parse({
-        ...readProject(comic, studio.page, studio.page === page ? editor.selectedEntryIds : new Set(), !!thread.supportsPageSettings),
+        ...readProject(comic, studio.page, new Set(), !!thread.supportsPageSettings),
         ...(recap && { previousEpisodes: recap.episodes, seriesNotes: recap.notes }),
       });
       proposal.origin.current = { requestId, comic, revision: editor.cloud?.revision };
@@ -152,12 +151,14 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
             requestWithAnnotations(text, draft.notes),
           )
         : undefined;
-      const sources = await Promise.all(
-        (studio.page === page ? selectedImages : []).map(async (layer) => ({
-          layerId: layer.id,
-          file: await uploadReference(draftKey, layer.source),
-        })),
-      );
+      // Only live images on the editable page may be reused for a retouch.
+      const images = await Promise.all(studio.images.map(async (ref) => {
+        if ("file" in ref) return ref;
+        const file = await uploadReference(draftKey, ref.image.source);
+        return draft.notes[ref.index].pageId === studio.page.id
+          ? { layerId: ref.image.id, file } : { index: ref.index, file };
+      }));
+      const annotationImages = images.filter((item) => "index" in item);
       await send({
         draftKey,
         conversationKey,
@@ -172,7 +173,8 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         narrative,
         attachments: uploaded.map(({ file }) => file),
         referencePages: referencePages.length ? referencePages : undefined,
-        sources,
+        sources: images.filter((item) => "layerId" in item),
+        annotationImages: annotationImages.length ? annotationImages : undefined,
         revisionOf: draft.revisionOf,
         annotations: studio.annotations,
         changes: draft.edits.length ? draft.edits : undefined,
@@ -227,7 +229,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
           id={referencesId}
           draftKey={draftKey}
           cards={thread.cards}
-          selection={selectedImages[0]?.source}
+          selection={selectedLayers.find((layer) => layer.kind === "image")?.source}
           close={closeReferences}
         />
       )}
@@ -244,7 +246,6 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         onMemoryChange={(includeMemory) => change({ includeMemory })}
         empty={thread.turns.length === 0}
         referencesOpen={showReferences}
-        selectedImageCount={selectedImages.length}
         busy={busy}
         active={!!thread.active}
         chatProvider={chatProvider}
