@@ -9,7 +9,8 @@ import { AccountDropZone } from "./account-drop-zone";
 setupProjectTabs();
 
 const subscription = {
-  tier: "pro", chat: 72, images: 38, resetsAt: Date.now() + 86400000, expiresAt: Date.now() + 172800000,
+  tier: "pro", remaining: 64, usage: { chat: 8, images: 28 },
+  resetsAt: Date.now() + 86400000, expiresAt: Date.now() + 172800000,
   chatAvailable: { "trame/flash": true, "trame/flash-lite": true },
   imageRates: { "trame/seedream": 10, "trame/nano-banana": 25 },
 };
@@ -56,17 +57,23 @@ async function setup({ sub = subscription, draft = false, working = false } = {}
   return { ui, button, account, popover, click, saved, settings, conversationKey, connection };
 }
 
-test("les anneaux suivent les quotas du compte et le choix d’une clé ne change que les images du fil actif", async () => {
+test("le quota unique suit les dépenses et le choix d’une clé ne change que les images du fil actif", async () => {
   const { account, popover, click, saved, settings, conversationKey, connection } = await setup();
   const arcs = () => [...account.querySelectorAll("circle[pathLength]")].map((arc) => arc.getAttribute("stroke-dasharray"));
-  expect(arcs()).toEqual(["72 100", "38 100"]);
-  expect(popover.getByRole("progressbar", { name: /Images/ }).value).toBe(38);
-  expect(popover.getByText(/Limites réinitialisées/).dateTime).toBe(new Date(subscription.resetsAt).toISOString());
-  const imageProgress = popover.getByRole("progressbar", { name: /Images/ });
-  fireEvent.pointerOver(imageProgress);
-  expect(account.querySelector("circle[stroke-width='4.7']").getAttribute("stroke-dasharray")).toBe("38 100");
-  fireEvent.pointerOut(imageProgress);
-  expect(account.querySelector("circle[stroke-width='4.7']")).toBeNull();
+  expect(arcs()).toEqual(["64 100"]);
+  expect(account.textContent).toContain("64 % restants");
+  expect(popover.getByRole("progressbar", { name: /Quota Trame/ }).value).toBe(64);
+  expect(popover.getByText(/Réinitialisation le/).dateTime).toBe(new Date(subscription.resetsAt).toISOString());
+  const details = popover.getByRole("button", { name: /Détail de la consommation.*36 %/ });
+  expect(details.getAttribute("aria-expanded")).toBe("false");
+  expect(popover.queryByText("28 %")).toBeNull();
+  fireEvent.click(details);
+  expect(details.getAttribute("aria-expanded")).toBe("true");
+  expect(popover.getByText("8 %")).toBeTruthy();
+  expect(popover.getByText("28 %")).toBeTruthy();
+  expect(popover.getAllByRole("progressbar")).toHaveLength(1);
+  fireEvent.click(details);
+  expect(details.getAttribute("aria-expanded")).toBe("false");
   click(/^Images.*Seedream/);
   expect(popover.getByRole("button", { name: /Nano Banana 3.*Studio requis/ }).disabled).toBe(true);
   click(/Nano Banana 2.1 · Clé personnelle Google Gemini/);
@@ -74,12 +81,15 @@ test("les anneaux suivent les quotas du compte et le choix d’une clé ne chang
   expect(saved).toEqual([["agent/studio:configure", expect.objectContaining({
     conversationKey, settings: { ...settings, imageModel: defaultOptionsByProvider.gemini.imageModel },
   })]]);
-  await act(async () => connection.set({ gemini: true, billing: { enabled: true, subscription: { ...subscription, images: 0 } } }));
-  expect(arcs()).toEqual(["72 100", "0 100"]);
-  expect(popover.getByRole("status").textContent).toContain("Limite Images atteinte");
+  await act(async () => connection.set({ gemini: true, billing: { enabled: true, subscription: {
+    ...subscription, remaining: 0, usage: { chat: 72, images: 28 },
+    chatAvailable: { "trame/flash": false, "trame/flash-lite": false },
+  } } }));
+  expect(arcs()).toEqual(["0 100"]);
+  expect(popover.getByRole("status").textContent).toContain("Quota Trame épuisé");
   expect(saved).toHaveLength(1);
   click(/^Images.*Ma clé Gemini/);
-  expect(popover.getByRole("button", { name: /Seedream.*Limite insuffisante/ }).disabled).toBe(true);
+  expect(popover.getByRole("button", { name: /Seedream.*Quota insuffisant/ }).disabled).toBe(true);
   await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Retour au compte"));
   fireEvent.keyDown(document.activeElement, { key: "Escape" });
   expect(popover.getByText("Facturation de cette conversation")).toBeTruthy();
@@ -94,7 +104,7 @@ test("avant le premier envoi, le compte et le chat partagent le même brouillon 
   await waitFor(() => expect(ui.queryByRole("dialog")).toBeNull());
   fireEvent.click(button("Agents IA"));
   expect(await ui.findByText("Chat facturé via Google Gemini")).toBeTruthy();
-  expect(ui.queryByRole("progressbar", { name: /Assistant/ })).toBeNull();
+  expect(ui.queryByRole("progressbar")).toBeNull();
   expect(saved).toEqual([]);
 });
 
@@ -107,13 +117,14 @@ test("pendant la génération les sources sont visibles et verrouillées, sans f
 });
 
 test("un solde positif insuffisant bloque les modèles Trame concernés, jamais la clé personnelle", async () => {
-  const { popover, click, saved, connection } = await setup({ sub: { ...subscription, images: 4 } });
-  expect(popover.getByRole("status").textContent).toContain("Limite Images atteinte");
+  const { popover, click, saved, connection } = await setup({ sub: { ...subscription, remaining: 4, usage: { chat: 68, images: 28 } } });
+  expect(popover.queryByRole("status")).toBeNull();
+  expect(popover.getByRole("button", { name: /Assistant.*Claude/ }).textContent).not.toContain("insuffisant");
   click(/^Images.*Seedream/);
-  expect(popover.getByRole("button", { name: /Seedream.*Limite insuffisante/ }).disabled).toBe(true);
+  expect(popover.getByRole("button", { name: /Seedream.*Quota insuffisant/ }).disabled).toBe(true);
   expect(popover.getByRole("button", { name: /Nano Banana 2.1 · Clé personnelle/ }).disabled).toBe(false);
   await act(async () => connection.set({ gemini: true, billing: { enabled: true, subscription: {
-    ...subscription, images: 10, tier: "studio", imageRates: { ...subscription.imageRates, "trame/nano-banana-3": 10 },
+    ...subscription, remaining: 10, usage: { chat: 62, images: 28 }, tier: "studio", imageRates: { ...subscription.imageRates, "trame/nano-banana-3": 10 },
   } } }));
   expect(popover.getByRole("button", { name: /Seedream/ }).disabled).toBe(false);
   expect(popover.getByRole("button", { name: /Nano Banana 3/ }).disabled).toBe(false);
@@ -121,11 +132,30 @@ test("un solde positif insuffisant bloque les modèles Trame concernés, jamais 
   expect(saved).toEqual([]);
 });
 
+test("le détail ouvert suit le coût des appels même si le solde ne permet plus aucune demande", async () => {
+  const { popover, click, saved, connection } = await setup();
+  click(/Détail de la consommation/);
+  const update = (remaining, images) => act(async () => connection.set({
+    gemini: true, billing: { enabled: true, subscription: {
+      ...subscription, remaining, usage: { chat: 8, images },
+      chatAvailable: { "trame/flash": false, "trame/flash-lite": false },
+    } },
+  }));
+  await update(1, 91);
+  expect(popover.getByText("91 %")).toBeTruthy();
+  expect(popover.getByRole("progressbar").value).toBe(1);
+  expect(popover.getByRole("status").textContent).toContain("Solde insuffisant");
+  await update(0, 94);
+  expect(popover.getByRole("progressbar").value).toBe(0);
+  expect(popover.getByText(/Aucun supplément/)).toBeTruthy();
+  expect(saved).toEqual([]);
+});
+
 test("en mode invité, le lien de connexion conserve le retour vers l’atelier", async () => {
   const { ui } = await mount(undefined, "/atelier?local=true");
   const link = await ui.findByRole("link", { name: "Se connecter à Trame" });
   expect(new URL(link.href).searchParams.get("retour")).toStartWith("/atelier");
-  expect(ui.queryByRole("progressbar", { name: /Assistant/ })).toBeNull();
+  expect(ui.queryByRole("progressbar")).toBeNull();
 });
 
 test("le survol avec des fichiers propose l’import sur la barre et respecte la lecture seule", () => {

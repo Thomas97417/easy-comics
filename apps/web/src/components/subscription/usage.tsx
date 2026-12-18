@@ -1,7 +1,12 @@
-import { ImageIcon, MessageCircle, RefreshCw } from "lucide-react";
+import { ChevronDown, ImageIcon, MessageCircle, RefreshCw } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { exhaustedQuota, lowQuotaPercent } from "@/lib/comic/agent/limits";
 import { cn } from "@/lib/utils";
-import { buckets, quotaColors, quotaNames, UsageRing, type Bucket } from "./usage-ring";
 import type { Subscription } from "./access";
+
+export const buckets = ["chat", "images"] as const;
+export type Bucket = typeof buckets[number];
+export const quotaNames = { chat: "Assistant", images: "Images" };
 
 const date = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const percentage = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
@@ -19,51 +24,78 @@ export function ResetTime({ subscription }: { subscription: Subscription }) {
     <span className="inline-flex items-center gap-1.5 leading-4 text-muted-foreground">
       <RefreshCw aria-hidden="true" className="size-3 shrink-0" />
       <time dateTime={new Date(at).toISOString()}>
-        {ending ? "Fin de l’abonnement le " : "Limites réinitialisées le "}{date.format(at)}
+        {ending ? "Fin de l’abonnement le " : "Réinitialisation le "}{date.format(at)}
       </time>
     </span>
   );
 }
 
-export function Usage({ subscription, compact = false, onHighlight }: {
-  subscription: Subscription;
-  compact?: boolean;
-  onHighlight?: (bucket?: Bucket) => void;
-}) {
+function Consumption({ usage }: { usage: Subscription["usage"] }) {
+  const used = usage.chat + usage.images;
   return (
-    <div className={compact ? "space-y-3 text-xs" : "space-y-4 text-sm"}>
-      <div className={compact ? "grid gap-3" : "grid gap-5 sm:grid-cols-2 sm:gap-8"}>
-        {buckets.map((bucket) => {
-          const value = subscription[bucket];
-          const Icon = bucket === "chat" ? MessageCircle : ImageIcon;
-          const name = quotaNames[bucket];
-          return (
-            <div key={bucket} className="min-w-0"
-              onPointerEnter={() => onHighlight?.(bucket)} onPointerLeave={() => onHighlight?.()}>
-              <div className="flex items-center justify-between gap-1">
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  {compact ? <UsageRing subscription={subscription} single={bucket} /> :
-                    <Icon aria-hidden="true" className="size-4 text-primary" />}
-                  {name}
+    <Collapsible>
+      <CollapsibleTrigger className="group flex min-h-8 w-full cursor-pointer items-center gap-1.5 rounded-sm text-left font-medium hover:text-primary focus-visible:ring-2 focus-visible:ring-ring">
+        Détail de la consommation
+        <span className="ml-auto text-muted-foreground tabular-nums">{percent(used)}</span>
+        <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-aria-expanded:rotate-180 motion-safe:transition-transform" />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden motion-safe:transition-[height] motion-safe:duration-200 data-ending-style:h-0 data-starting-style:h-0">
+        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 py-2">
+          {buckets.map((bucket) => {
+            const Icon = bucket === "chat" ? MessageCircle : ImageIcon;
+            return (
+              <div key={bucket} className="col-span-full grid grid-cols-subgrid items-center">
+                <span className="inline-flex items-center gap-1.5">
+                  <Icon aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                  {quotaNames[bucket]}
                 </span>
-                <span className={cn("font-semibold tabular-nums", value <= 10 && "text-primary")}>{percent(value)}
-                  {compact && <span className="text-[11px] font-normal text-muted-foreground"> restants</span>}
+                <span aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-border">
+                  <span className={cn("block h-full rounded-full motion-safe:transition-[width]",
+                    bucket === "chat" ? "bg-brand dark:bg-primary" : "bg-teal-600 dark:bg-teal-400")}
+                    style={{ width: Math.min(usage[bucket], 100) + "%" }} />
                 </span>
+                <span className="text-right font-medium tabular-nums">{percent(usage[bucket])}</span>
               </div>
-              <progress
-                aria-label={name + " · capacité restante cette semaine"}
-                value={value}
-                max={100}
-                className={cn(
-                  "block w-full appearance-none overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-current",
-                  compact ? ["mt-1.5 h-1.5", quotaColors[bucket]] : "mt-2 h-2 text-brand",
-                )}
-              />
-            </div>
-          );
-        })}
+            );
+          })}
+          <p className="col-span-full text-pretty text-muted-foreground">
+            {used > 100 + 1e-8
+              ? "La consommation dépasse le quota de votre offre actuelle. Aucun supplément ne sera facturé."
+              : "Part du quota hebdomadaire utilisée sur tous vos projets, hors appels personnels."}
+          </p>
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+export function Usage({ subscription, compact = false }: { subscription: Subscription; compact?: boolean }) {
+  const { remaining, usage } = subscription;
+  if (!usage) return <p role="status" className="text-muted-foreground">Quota temporairement indisponible.</p>;
+  const low = remaining <= lowQuotaPercent;
+  return (
+    <div className={compact ? "space-y-1.5 text-xs" : "space-y-3 text-sm"}>
+      <div className="flex items-baseline gap-1.5">
+        <strong className={cn("font-semibold tracking-tight tabular-nums", compact ? "text-xl" : "text-2xl",
+          low && "text-destructive")}>{percent(remaining)}</strong>
+        <span className="text-muted-foreground">restants</span>
       </div>
+      <progress
+        aria-label="Quota Trame restant cette semaine"
+        value={remaining}
+        max={100}
+        className={cn(
+          "block w-full appearance-none overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-current",
+          compact ? "h-1.5" : "h-2", low ? "text-destructive" : "text-brand dark:text-primary",
+        )}
+      />
       <ResetTime subscription={subscription} />
+      {exhaustedQuota(subscription) && (
+        <p role="status" className="text-pretty text-destructive">
+          {remaining === 0 ? "Quota Trame épuisé." : "Solde insuffisant pour un nouvel appel Trame."} Aucun changement automatique de fournisseur.
+        </p>
+      )}
+      <Consumption usage={usage} />
     </div>
   );
 }

@@ -116,10 +116,10 @@ const sections = [
           La date de fin d’accès s’affiche après la résiliation.
         </p>
         <p>
-          L’assistant et les illustrations ont chacun une limite. Les capacités se renouvellent tous
+          L’assistant et les illustrations partagent un quota Trame qui se renouvelle tous
           les sept jours à partir de la souscription, sans report. La consommation varie selon les
           modèles et les demandes. Si le coût d’un appel reste inconnu, Trame conserve son estimation.
-          Quand la capacité est insuffisante, vous pouvez attendre le renouvellement ou choisir votre
+          Quand le solde est insuffisant, vous pouvez attendre le renouvellement ou choisir votre
           propre fournisseur. Trame ne facture aucun dépassement.
         </p>
         <p>

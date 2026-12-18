@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { api, components, internal } from "../convex/_generated/api";
 import { httpRouter } from "convex/server";
 import { createPolar, polar } from "../convex/billing/client";
-import { week } from "../convex/billing/config";
+import { week, weeklyBudget } from "../convex/billing/config";
 import { defaultOptions, defaultOptionsByProvider } from "./models";
 import { agent, draftKey, provider, restoreMocks, routerStream, sendArgs, setup } from "./fixtures";
 
@@ -15,6 +15,7 @@ const env = {
   POLAR_PRO_PRODUCT_ID: "pro-id",
   POLAR_STUDIO_PRODUCT_ID: "studio-id",
   TRAME_OPENROUTER_KEY: "trame-only",
+  TRAME_WEEKLY_USD: "0.20",
   TRAME_WEEKLY_CHAT_USD: "0.10",
   TRAME_WEEKLY_IMAGES_USD: "0.20",
 };
@@ -133,9 +134,28 @@ test.each(["Pro", "Studio"])("Trame %s utilise Haiku par défaut et conserve les
   expect((await alice.query(agent.studio.get, { draftKey })).settings.chatModel).toBe("trame/flash");
 });
 
-test("clé Trame, appels d’outils et illustrations consomment deux limites indépendantes", async () => {
+test("les anciens budgets et les dépenses en cours sont réunis sans remise à zéro", async () => {
+  delete process.env.TRAME_WEEKLY_USD;
+  expect(weeklyBudget("pro")).toBe(300_000);
+  expect(weeklyBudget("studio")).toBe(1_200_000);
+  const { t, usage } = await subscriber();
+  await t.run((ctx) => ctx.db.insert("trameUsage", {
+    ownerId: "alice", subscriptionId: "sub", weekStart: start + week * 2, chat: 90_000, images: 150_000,
+  }));
+  expect(await usage()).toMatchObject({
+    remaining: 20, usage: { chat: 30, images: 50 }, chatAvailable: { "trame/flash": true },
+    imageRates: { "trame/seedream": 6 },
+  });
+  process.env.TRAME_WEEKLY_USD = "0";
+  expect(weeklyBudget("pro")).toBeUndefined();
+  process.env.TRAME_WEEKLY_USD = "0.20";
+  expect(weeklyBudget("pro")).toBe(200_000);
+  expect(await usage()).toMatchObject({ remaining: 0, chatAvailable: { "trame/flash-lite": false } });
+});
+
+test("les appels d’outils et les illustrations partagent le quota Trame avec un détail par usage", async () => {
   const { alice, bob, usage, queued, state, update } = await subscriber();
-  expect(await usage()).toMatchObject({ chat: 100, images: 100, resetsAt: start + week * 3 });
+  expect(await usage()).toMatchObject({ remaining: 100, usage: { chat: 0, images: 0 }, resetsAt: start + week * 3 });
   await bob.mutation(agent.studio.configure, { draftKey, settings: defaultOptionsByProvider.trame });
   await expect(bob.mutation(agent.turns.send, sendArgs)).rejects.toThrow("Abonnement");
   await expect(alice.action(api.billing.polar.redirect, { destination: "studio" })).rejects.toThrow("déjà");
@@ -146,11 +166,11 @@ test("clé Trame, appels d’outils et illustrations consomment deux limites ind
   const id = await alice.mutation(agent.turns.send, sendArgs);
   await queued.shift()();
   expect((await state()).turns[0]).toMatchObject({ status: "approval", imageQuota: 20, spent: 0, calls: 2 });
-  expect(await usage()).toMatchObject({ chat: 75, images: 100 });
+  expect(await usage()).toMatchObject({ remaining: 87.5, usage: { chat: 12.5, images: 0 } });
   await alice.mutation(agent.turns.approve, { id, changes: [] });
   while (queued.length) await queued.shift()();
   expect(calls).toHaveLength(2);
-  expect(await usage()).toMatchObject({ chat: 75, images: 60 });
+  expect(await usage()).toMatchObject({ remaining: 47.5, usage: { chat: 12.5, images: 40 } });
   for (const [input, init] of globalThis.fetch.mock.calls) {
     const request = new Request(input instanceof Request ? input.clone() : input, init);
     if (request.url.endsWith("/chat/completions")) {
@@ -161,15 +181,15 @@ test("clé Trame, appels d’outils et illustrations consomment deux limites ind
     expect((await request.json()).model).toBe("bytedance-seed/seedream-5-0-flash");
   }
   await update({ cancelAtPeriodEnd: true, currentPeriodStart: iso(now) });
-  expect(await usage()).toMatchObject({ canceling: true, chat: 75, images: 60 });
+  expect(await usage()).toMatchObject({ canceling: true, remaining: 47.5, usage: { chat: 12.5, images: 40 } });
   await update({ productId: "studio-id", modifiedAt: iso(now + 100) });
-  expect(await usage()).toMatchObject({ tier: "studio", chat: 93.75, images: 90 });
+  expect(await usage()).toMatchObject({ tier: "studio", remaining: 86.875, usage: { chat: 3.125, images: 10 } });
   await update({ status: "past_due", modifiedAt: iso(now + 200) });
   expect(await usage()).toBeNull();
 });
 
 test("deux conversations ne peuvent pas dépenser la même réserve et la semaine suivante repart à 100 %", async () => {
-  process.env.TRAME_WEEKLY_CHAT_USD = "0.005";
+  process.env.TRAME_WEEKLY_USD = "0.005";
   const { t, alice, usage, update } = await subscriber();
   const id = await alice.mutation(agent.turns.send, sendArgs);
   const other = await alice.mutation(agent.turns.send, { ...sendArgs, draftKey: crypto.randomUUID() });
@@ -178,29 +198,41 @@ test("deux conversations ne peuvent pas dépenser la même réserve et la semain
   for (const ticket of [id, other]) await t.mutation(steps.take, { id: ticket, step: 0 });
   expect(await t.mutation(steps.progress, { ...progress, id })).toBe(true);
   expect(await t.mutation(steps.progress, { ...progress, id: other })).toBe(false);
-  expect((await usage()).chat).toBe(0);
-  await expect(alice.mutation(agent.turns.send, { ...sendArgs, draftKey: crypto.randomUUID() })).rejects.toThrow("Limite");
+  expect((await usage()).remaining).toBe(0);
+  await expect(alice.mutation(agent.turns.send, { ...sendArgs, draftKey: crypto.randomUUID() })).rejects.toThrow("Quota Trame");
   await t.mutation(steps.progress, { ...progress, id, usageCost: 0.0025 });
   await t.mutation(steps.progress, { ...progress, id, usageCost: 0.0025 });
-  expect((await usage()).chat).toBe(50);
+  expect((await usage()).remaining).toBe(50);
   await update({ currentPeriodStart: iso(now), currentPeriodEnd: iso(now + week * 4) });
-  expect((await usage()).chat).toBe(50);
+  expect((await usage()).remaining).toBe(50);
   const clock = spyOn(Date, "now").mockReturnValue(now + week);
-  expect(await usage()).toMatchObject({ chat: 100, images: 100, resetsAt: start + week * 4 });
+  expect(await usage()).toMatchObject({ remaining: 100, usage: { chat: 0, images: 0 }, resetsAt: start + week * 4 });
   clock.mockRestore();
 });
 
-test("l’approbation contrôle le lot et le choix personnel ne prélève rien sur Trame", async () => {
-  process.env.TRAME_WEEKLY_IMAGES_USD = "0.04";
+test("les images peuvent épuiser le solde de l’assistant dans tous les projets", async () => {
+  process.env.TRAME_WEEKLY_USD = "0.09";
+  const { alice, usage, queued } = await subscriber();
+  provider(undefined, undefined, "trame-only");
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  await alice.mutation(agent.turns.approve, { id, changes: [] });
+  while (queued.length) await queued.shift()();
+  expect(await usage()).toMatchObject({ remaining: 0, chatAvailable: { "trame/flash-lite": false } });
+  await expect(alice.mutation(agent.turns.send, { ...sendArgs, draftKey: crypto.randomUUID() })).rejects.toThrow("Quota Trame");
+});
+
+test("le chat réduit le budget du lot et le choix personnel ne prélève rien sur Trame", async () => {
+  process.env.TRAME_WEEKLY_USD = "0.08";
   const { alice, state, usage, queued } = await subscriber();
   const calls = provider(undefined, undefined, "trame-only");
   const id = await alice.mutation(agent.turns.send, sendArgs);
   await queued.shift()();
-  await expect(alice.mutation(agent.turns.approve, { id, changes: [] })).rejects.toThrow("illustrations");
+  await expect(alice.mutation(agent.turns.approve, { id, changes: [] })).rejects.toThrow("Quota Trame");
   expect(calls).toHaveLength(0);
   await alice.mutation(agent.turns.approve, { id, changes: [], imageModel: defaultOptions.imageModel });
   while (queued.length) await queued.shift()();
-  expect(await usage()).toMatchObject({ chat: 90, images: 100 });
+  expect(await usage()).toMatchObject({ remaining: 87.5, usage: { chat: 12.5, images: 0 } });
   expect((await state()).turns[0]).toMatchObject({ status: "ready", spent: 0.08 });
   expect((await state()).turns[0].costs).toEqual({
     chat: "included", images: [{ amount: 0.04, known: true }, { amount: 0.04, known: true }],
@@ -209,7 +241,7 @@ test("l’approbation contrôle le lot et le choix personnel ne prélève rien s
   expect(images.map((r) => r.headers.get("authorization"))).toEqual(["Bearer test-only", "Bearer test-only"]);
 });
 
-test("une réponse tardive après annulation ne modifie pas la limite de la nouvelle semaine", async () => {
+test("une réponse tardive après annulation ne modifie pas le quota de la nouvelle semaine", async () => {
   const { t, alice, usage } = await subscriber();
   const steps = internal.agent.steps;
   const progress = { step: 0, calls: 1, tokens: 0, partial: "", activity: [], costKnown: true, spent: 0 };
@@ -221,14 +253,14 @@ test("une réponse tardive après annulation ne modifie pas la limite de la nouv
   };
   const first = await startCall(crypto.randomUUID());
   await alice.mutation(agent.turns.finish, { id: first, applied: false });
-  expect((await usage()).chat).toBe(95);
+  expect((await usage()).remaining).toBe(97.5);
   const clock = spyOn(Date, "now").mockReturnValue(now + week);
   try {
     const second = await startCall(crypto.randomUUID());
     expect(await t.mutation(steps.progress, { ...progress, id: first, usageCost: 0.06 })).toBe(false);
-    expect((await usage()).chat).toBe(95);
+    expect((await usage()).remaining).toBe(97.5);
     await t.mutation(steps.fail, { id: second, step: 0, error: "Délai dépassé" });
-    expect((await usage()).chat).toBe(95);
+    expect((await usage()).remaining).toBe(97.5);
   } finally {
     clock.mockRestore();
   }
@@ -241,7 +273,7 @@ test("un changement de fournisseur dans un autre onglet ne débite pas le compte
   await expect(alice.mutation(agent.turns.send, { ...sendArgs, expectedModels: { chatModel, imageModel } }))
     .rejects.toThrow("modèles de la conversation ont changé");
   expect(queued).toHaveLength(0);
-  expect((await usage()).chat).toBe(100);
+  expect((await usage()).remaining).toBe(100);
 });
 
 test("un refus non facturé libère la réserve et la reprise vérifie à nouveau les droits", async () => {
@@ -252,7 +284,7 @@ test("un refus non facturé libère la réserve et la reprise vérifie à nouvea
   await alice.mutation(agent.turns.approve, { id, changes: [] });
   await queued.shift()();
   expect((await state()).turns[0].status).toBe("failed");
-  expect((await usage()).images).toBe(100);
+  expect((await usage()).usage.images).toBe(0);
   await update({ currentPeriodEnd: iso(now - 1) });
   await expect(alice.mutation(agent.turns.resume, { id })).rejects.toThrow("Abonnement");
   await alice.mutation(agent.turns.resume, { id, model: defaultOptions.imageModel });
@@ -277,7 +309,7 @@ test("Pro ne peut ni sélectionner ni approuver un modèle Studio, même avec Op
   await expect(alice.mutation(agent.turns.approve, { id, changes: [], imageModel: "trame/nano-banana-3" }))
     .rejects.toThrow("Trame Studio");
   expect(calls).toHaveLength(0);
-  expect((await usage()).images).toBe(100);
+  expect((await usage()).usage.images).toBe(0);
 });
 
 test("la rétrogradation entre la validation et le dessin bloque la dépense Studio et la reprise", async () => {
@@ -300,13 +332,13 @@ test("la rétrogradation entre la validation et le dessin bloque la dépense Stu
   await alice.mutation(agent.turns.resume, { id, model: "openai/gpt-image-2.6-sunburst" });
   while (queued.length) await queued.shift()();
   expect(calls).toHaveLength(2);
-  expect((await usage()).images).toBe(100);
+  expect((await usage()).usage.images).toBe(0);
   await alice.mutation(agent.turns.finish, { id, applied: true });
   await expect(alice.mutation(agent.turns.send, { ...sendArgs, requestId: crypto.randomUUID() })).rejects.toThrow("Trame Studio");
   await alice.mutation(agent.studio.configure, { draftKey, settings: defaultOptionsByProvider.trame });
 });
 
-test("OpenRouter personnel contourne uniquement les limites Trame et utilise la clé de son propriétaire", async () => {
+test("OpenRouter personnel contourne uniquement le quota Trame et utilise la clé de son propriétaire", async () => {
   const { alice, usage, queued, state } = await subscriber();
   const settings = { direct: false, chatModel: "google/gemini-4-hydrogen", imageModel: "google/gemini-nano-banana-3" };
   await alice.mutation(agent.studio.configure, { draftKey, settings });
@@ -316,7 +348,7 @@ test("OpenRouter personnel contourne uniquement les limites Trame et utilise la 
   await alice.mutation(agent.turns.approve, { id, changes: [] });
   while (queued.length) await queued.shift()();
   expect((await state()).turns[0]).toMatchObject({ status: "ready", settings });
-  expect(await usage()).toMatchObject({ chat: 100, images: 100 });
+  expect(await usage()).toMatchObject({ remaining: 100, usage: { chat: 0, images: 0 } });
   for (const [input, init] of globalThis.fetch.mock.calls) {
     const request = new Request(input instanceof Request ? input.clone() : input, init);
     if (request.url.endsWith("/endpoints")) continue;
@@ -325,7 +357,7 @@ test("OpenRouter personnel contourne uniquement les limites Trame et utilise la 
   }
 });
 
-test("Studio facture les modèles avancés à Trame et ajuste les deux jauges selon le coût reçu", async () => {
+test("Studio facture les modèles avancés à Trame et ajuste le quota partagé selon le coût reçu", async () => {
   const { alice, usage, queued, state } = await subscriber({ productId: "studio-id" });
   provider(undefined, undefined, "trame-only");
   await alice.mutation(agent.studio.configure, { draftKey, settings: advanced });
@@ -335,7 +367,7 @@ test("Studio facture les modèles avancés à Trame et ajuste les deux jauges se
   while (queued.length) await queued.shift()();
   expect((await state()).turns[0]).toMatchObject({ status: "ready", spent: 0 });
   expect((await state()).turns[0].costs).toEqual({ chat: "included", images: ["included", "included"] });
-  expect(await usage()).toMatchObject({ chat: 97.5, images: 90 });
+  expect(await usage()).toMatchObject({ remaining: 88.75, usage: { chat: 1.25, images: 10 } });
   const models = [];
   for (const [input, init] of globalThis.fetch.mock.calls) {
     const request = new Request(input instanceof Request ? input.clone() : input, init);

@@ -59,8 +59,8 @@ export function SubscriptionPanel({ ownerId, checkout }: { ownerId: string; chec
             {portal}
           </div>
           <div className="space-y-5 p-5 sm:p-6">
-            <section aria-label="Limites hebdomadaires" className="space-y-4">
-              <h3 className="comic-type section-title text-xl">Capacité restante cette semaine</h3>
+            <section aria-label="Quota hebdomadaire" className="space-y-4">
+              <h3 className="comic-type section-title text-xl">Quota Trame de la semaine</h3>
               <Usage subscription={sub} />
               <p className="text-sm leading-5 text-muted-foreground">
                 Le portail Polar vous permet de changer d’offre, de consulter vos factures ou de résilier.

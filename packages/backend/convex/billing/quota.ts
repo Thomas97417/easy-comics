@@ -3,7 +3,7 @@ import { studioOnly, trameChat, trameImages } from "../../agent/catalog";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { activeSubscription, usageFor } from "./account";
-import { micros, configured, week, weeklyLimits } from "./config";
+import { micros, configured, week, weeklyBudget } from "./config";
 
 // Conservative admission estimates, not the final price. Reconcile against
 // usage.cost for each individual request, including intermediate tool calls.
@@ -38,33 +38,34 @@ function estimate(model: string, price?: number) {
 async function access(ctx: QueryCtx, ownerId: string) {
   const sub = await activeSubscription(ctx, ownerId);
   if (!sub) return;
-  const limits = weeklyLimits(sub.tier);
-  if (!limits) return;
+  const budget = weeklyBudget(sub.tier);
+  if (!budget) return;
   const usage = await usageFor(ctx, ownerId, sub.id);
   const counters = usage?.weekStart === sub.weekStart
     ? { weekStart: sub.weekStart, chat: usage.chat, images: usage.images }
     : { weekStart: sub.weekStart, chat: 0, images: 0 };
-  return { usage, sub, limits, counters };
+  // Both counters include pending reservations and are updated in the same transaction.
+  const remaining = Math.max(0, budget - counters.chat - counters.images);
+  return { usage, sub, budget, counters, remaining };
 }
 
 export async function billingStatus(ctx: QueryCtx, ownerId: string) {
   if (!configured()) return;
   const state = await access(ctx, ownerId);
-  if (!state) return { enabled: !!weeklyLimits("pro"), subscription: null };
-  const { limits, counters, sub } = state;
-  function remaining(bucket: Bucket) {
-    return Math.max(0, 100 * (limits[bucket] - counters[bucket]) / limits[bucket]);
-  }
+  if (!state) return { enabled: !!weeklyBudget("pro"), subscription: null };
+  const { budget, counters, sub, remaining } = state;
+  const percent = (amount: number) => 100 * amount / budget;
   const included = (id: string) => sub.tier === "studio" || !studioOnly(id);
   return {
     enabled: true,
     subscription: {
       tier: sub.tier, canceling: sub.canceling, expiresAt: sub.expiresAt,
-      resetsAt: counters.weekStart + week, chat: remaining("chat"), images: remaining("images"),
+      resetsAt: counters.weekStart + week, remaining: percent(remaining),
+      usage: { chat: percent(counters.chat), images: percent(counters.images) },
       imageRates: Object.fromEntries(Object.keys(trameImages).filter(included)
-        .map((id) => [id, 100 * estimate(id) / limits.images])),
+        .map((id) => [id, percent(estimate(id))])),
       chatAvailable: Object.fromEntries(Object.keys(trameChat).filter(included)
-        .map((id) => [id, limits.chat - counters.chat >= estimate(id)])),
+        .map((id) => [id, remaining >= estimate(id)])),
     },
   };
 }
@@ -72,9 +73,9 @@ export async function billingStatus(ctx: QueryCtx, ownerId: string) {
 export async function imageEstimate(ctx: QueryCtx, turn: Turn) {
   if (!turn.imagePrice) return;
   const sub = await activeSubscription(ctx, turn.ownerId);
-  const limits = sub && weeklyLimits(sub.tier);
-  if (limits && (sub.tier === "studio" || !studioOnly(turn.settings.imageModel)))
-    return 100 * estimate(turn.settings.imageModel, turn.imagePrice) / limits.images;
+  const budget = sub && weeklyBudget(sub.tier);
+  if (budget && (sub.tier === "studio" || !studioOnly(turn.settings.imageModel)))
+    return 100 * estimate(turn.settings.imageModel, turn.imagePrice) / budget;
 }
 
 export async function checkQuota(
@@ -86,9 +87,8 @@ export async function checkQuota(
     throw new ConvexError("Modèle Trame indisponible.");
   if (state.sub.tier !== "studio" && studioOnly(model)) throw new ConvexError(studioRequired);
   const amount = estimate(model, price);
-  if (!Number.isSafeInteger(amount) || state.counters[bucket] + count * amount > state.limits[bucket]) {
-    const label = bucket === "chat" ? "de l’assistant" : "des illustrations";
-    throw new ConvexError("Limite hebdomadaire " + label + " insuffisante. Choisissez un autre modèle ou un fournisseur personnel.");
+  if (!Number.isSafeInteger(amount) || count * amount > state.remaining) {
+    throw new ConvexError("Quota Trame insuffisant pour cette demande. Choisissez un autre modèle ou un fournisseur personnel.");
   }
   return { ...state, amount };
 }

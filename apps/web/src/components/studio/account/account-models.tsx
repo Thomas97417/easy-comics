@@ -3,8 +3,7 @@ import { Check, ChevronRight, Image, KeyRound, MessageSquareText, Sparkles } fro
 import {
   chatModels, connectedPersonalProvider, imageModels, providerNames, type AgentOptions, type AgentProvider,
 } from "@my-better-t-app/backend/agent/models";
-import { buckets, quotaNames, type Bucket } from "@/components/subscription/usage-ring";
-import { percent } from "@/components/subscription/usage";
+import { buckets, percent, quotaNames, type Bucket } from "@/components/subscription/usage";
 import { Button } from "@/components/ui/button";
 import { insufficientQuota } from "@/lib/comic/agent/limits";
 import { useModelChoices, type ModelChoice } from "../agent/model-choices";
@@ -40,17 +39,17 @@ export function AccountModels({ draftKey, conversationKey, settings, onDraftSett
   function warning(choice: ModelChoice<string>) {
     if (choice.locked) return "Studio requis";
     if (choice.unavailable) return choice.unavailable;
-    if (insufficientQuota(sub, choice.value)) return "Limite insuffisante";
+    if (insufficientQuota(sub, choice.value)) return "Quota insuffisant";
   }
 
   return (
     <div key={bucket ?? "overview"} className="p-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150">
       {disabled && <p role="status" className="px-2 py-1 text-muted-foreground">Réglages verrouillés pendant la demande.</p>}
       {bucket === "chat" ? (
-        <ModelList choices={chat} value={settings.chatModel} remaining={sub?.chat} warning={warning} disabled={disabled}
+        <ModelList choices={chat} value={settings.chatModel} remaining={sub?.remaining} warning={warning} disabled={disabled}
           select={(chatModel) => { change({ chatModel }); navigate(); }} />
       ) : bucket === "images" ? (
-        <ModelList choices={images} value={settings.imageModel} remaining={sub?.images} warning={warning} disabled={disabled}
+        <ModelList choices={images} value={settings.imageModel} remaining={sub?.remaining} warning={warning} disabled={disabled}
           select={(imageModel) => { change({ imageModel }); navigate(); }} />
       ) : (
         <>

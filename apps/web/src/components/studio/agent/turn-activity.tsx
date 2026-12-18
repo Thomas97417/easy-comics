@@ -113,7 +113,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
           connections={connections} busy={busy} />
       )}
       {failed && locked && <p className="text-xs text-primary">Ce modèle nécessite Trame Studio. Choisissez un autre modèle pour reprendre.</p>}
-      {failed && insufficient && <p className="text-xs text-primary">Limite insuffisante pour ce modèle.</p>}
+      {failed && insufficient && <p className="text-xs text-primary">Quota Trame insuffisant pour ce modèle.</p>}
       {failed && (
         <Button
           variant="outline"

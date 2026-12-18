@@ -49,8 +49,8 @@ export function SubscriptionAccess({ connections, settings, change, openConnecti
     <div className="shrink-0 space-y-2 border-b bg-card px-4 py-2 text-xs">
       {locked && <p role="status" className="leading-4 text-primary">Votre sélection contient un modèle réservé à Trame Studio.</p>}
       {low && <p role="status" className="leading-4 text-primary">
-        {chatLow && imageLow ? "Limites insuffisantes pour ces modèles." : chatLow
-          ? "Limite insuffisante pour ce modèle de conversation." : "Limite insuffisante pour ce modèle d’illustration."}
+        {chatLow && imageLow ? "Quota Trame insuffisant pour ces modèles." : chatLow
+          ? "Quota Trame insuffisant pour ce modèle de conversation." : "Quota Trame insuffisant pour ce modèle d’illustration."}
       </p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button type="button" variant="outline" size="sm" className="rounded-md text-[11px]" disabled={disabled}

@@ -2,15 +2,15 @@ import { useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { ChevronUp, CircleAlert, LogIn } from "lucide-react";
 import { planNames, type Subscription } from "@/components/subscription/access";
-import { percent } from "@/components/subscription/usage";
-import { buckets, quotaNames, UsageRing, type Bucket } from "@/components/subscription/usage-ring";
+import { percent, ResetTime } from "@/components/subscription/usage";
+import { UsageRing } from "@/components/subscription/usage-ring";
 import { ProfileAvatar } from "@/components/thumbnail";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useProfileImage } from "@/hooks/use-profile-image";
-import { exhaustedQuotas } from "@/lib/comic/agent/limits";
+import { exhaustedQuota } from "@/lib/comic/agent/limits";
 import { useStudioAgent } from "../agent/studio-agent";
 import type { useAgentConversations } from "../agent/use-agent-conversations";
 import { AccountDetails } from "./account-details";
@@ -23,15 +23,9 @@ export type AccountProps = {
 function QuotaPreview({ sub }: { sub: Subscription }) {
   return (
     <TooltipContent align="start" sideOffset={10}
-      className="grid w-52 gap-1.5 rounded-xl bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-border [&>[data-side]]:bg-popover">
-      <strong className="font-semibold">Limites Trame restantes</strong>
-      {buckets.map((bucket) => (
-        <span key={bucket} className="flex items-center gap-2">
-          <UsageRing subscription={sub} single={bucket} />
-          {quotaNames[bucket]}
-          <span className="ml-auto font-medium tabular-nums">{percent(sub[bucket])}</span>
-        </span>
-      ))}
+      className="grid gap-1.5 rounded-xl bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-border [&>[data-side]]:bg-popover">
+      <strong className="font-semibold tabular-nums">Quota Trame · {percent(sub.remaining)} restants</strong>
+      <ResetTime subscription={sub} />
     </TooltipContent>
   );
 }
@@ -50,22 +44,19 @@ export function StudioAccount(props: AccountProps) {
   const { user, connection, isLoading, isAuthenticated } = useStudioAgent();
   const avatar = useProfileImage(user?.image);
   const [open, setOpen] = useState(false);
-  const [highlight, setHighlight] = useState<Bucket>();
   if (isLoading || (isAuthenticated && (!user || !connection))) {
     return <Skeleton className="h-13 rounded-lg" />;
   }
   if (!user || !connection) return <GuestAccount />;
 
   const name = user.name?.trim() || "Mon compte";
-  const sub = connection.billing?.subscription;
-  const plan = sub ? planNames[sub.tier] : "Trame Gratuit";
-  const exhausted = sub && exhaustedQuotas(sub);
-  const warning = exhausted && (exhausted.chat || exhausted.images);
+  const subscription = connection.billing?.subscription;
+  const plan = subscription ? planNames[subscription.tier] : "Trame Gratuit";
+  // An older Convex deployment has no shared balance. Its two percentages cannot be added.
+  const sub = subscription?.usage ? subscription : undefined;
+  const warning = sub && exhaustedQuota(sub);
   return (
-    <Popover open={open} onOpenChange={(next) => {
-      setOpen(next);
-      setHighlight(undefined);
-    }}>
+    <Popover open={open} onOpenChange={setOpen}>
       <Tooltip disabled={!sub || open}>
         <TooltipTrigger delay={180} render={
           <PopoverTrigger render={<Button type="button" variant="ghost" />}
@@ -77,10 +68,10 @@ export function StudioAccount(props: AccountProps) {
             </span>
             {sub ? (
               <span className="relative">
-                <UsageRing subscription={sub} highlight={highlight} />
+                <UsageRing remaining={sub.remaining} />
                 <span className="sr-only">
-                  Limites restantes · Assistant {percent(sub.chat)} · Images {percent(sub.images)}
-                  {warning && " · Limite atteinte"}
+                  Quota Trame · {percent(sub.remaining)} restants
+                  {warning && " · Quota insuffisant"}
                 </span>
                 {warning && <CircleAlert aria-hidden="true"
                   className="absolute -top-0.5 -right-0.5 size-4 rounded-full bg-background fill-destructive text-destructive-foreground ring-1 ring-background" />}
@@ -92,7 +83,7 @@ export function StudioAccount(props: AccountProps) {
       </Tooltip>
       <PopoverContent side="top" align="start" sideOffset={12} collisionPadding={8}
         className="max-h-(--available-height) w-[21rem] max-w-[calc(100vw-1rem)] gap-0 overflow-y-auto overscroll-contain rounded-2xl p-0 shadow-xl motion-reduce:animate-none [scrollbar-width:thin]">
-        <AccountDetails key={props.agent.selected ?? "main"} {...props} onHighlight={setHighlight} />
+        <AccountDetails key={props.agent.selected ?? "main"} {...props} />
       </PopoverContent>
     </Popover>
   );

@@ -20,7 +20,9 @@ export function useTurnModel(turn: Turn, selected: string, count = 1) {
   const insufficient = !!sub && (turn.plan
     ? insufficientImages(sub, estimate)
     : sub.chatAvailable[selected] === false);
-  return { locked, estimate, insufficient: !locked && insufficient };
+  const projectedRemaining = sub && !locked && !insufficient && estimate !== undefined
+    ? Math.max(0, sub.remaining - estimate) : undefined;
+  return { locked, estimate, projectedRemaining, insufficient: !locked && insufficient };
 }
 
 export function TurnModel({ image, value, change, connections, busy }: {
