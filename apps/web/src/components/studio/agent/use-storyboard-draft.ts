@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { annotationKey, type Annotation, type AnnotationTarget } from "@my-better-t-app/backend/agent/annotations";
+import type { Annotation, AnnotationTarget } from "@my-better-t-app/backend/agent/annotations";
+import { annotationIndex } from "@/lib/comic/agent/annotations";
 import type { StoryboardPage } from "@/lib/comic/agent/storyboard";
 import type { Dictation } from "./dictation/use-dictation";
 import type { Turn } from "./types";
@@ -15,7 +16,7 @@ export function useStoryboardDraft(active: Turn | undefined, busy: boolean, dict
   const id = active?.status === "approval" ? active._id : undefined;
   const [draft, setDraft] = useState<DraftState>({ id, changes: {}, notes: [] });
   const field = useRef<HTMLTextAreaElement>(null);
-  const anchor = useRef<HTMLButtonElement>(null);
+  const anchor = useRef<HTMLParagraphElement>(null);
 
   // Only edits to the pending plan expire with it. Notes on older plans belong to the chat.
   if (draft.id !== id) {
@@ -29,7 +30,7 @@ export function useStoryboardDraft(active: Turn | undefined, busy: boolean, dict
   function annotate(target: AnnotationTarget, text: string) {
     setDraft((current) => {
       const notes = [...current.notes];
-      const index = notes.findIndex((note) => annotationKey(note) === annotationKey(target));
+      const index = annotationIndex(notes, target);
       if (text.trim()) notes[index < 0 ? notes.length : index] = { ...target, text: text.trim() };
       else if (index >= 0) notes.splice(index, 1);
       return { ...current, notes };
@@ -62,7 +63,14 @@ export function useStoryboardDraft(active: Turn | undefined, busy: boolean, dict
   };
 }
 
-export type StoryboardDraft = ReturnType<typeof useStoryboardDraft> & { sourceTurnId?: Turn["_id"] };
+export type StoryboardDraft = ReturnType<typeof useStoryboardDraft> & {
+  sourceTurnId?: Turn["_id"];
+  batch?: {
+    notes: Annotation[];
+    issue?: string;
+    send: () => Promise<boolean>;
+  };
+};
 
 // Different proposals routinely reuse the same page aliases and command indices.
 export function draftForTurn(draft: StoryboardDraft, turn: Turn): StoryboardDraft {

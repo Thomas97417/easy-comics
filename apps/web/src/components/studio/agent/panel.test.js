@@ -111,7 +111,7 @@ test("une retouche seule conserve le numéro de case et son dialogue sans vue d�
     await waitFor(() => expect(preview.querySelector("img")?.src).toStartWith("blob:"));
     expect(section.getByText("Les portes blindées")).toBeTruthy();
     expect(section.getByText("Mais à quel prix ?")).toBeTruthy();
-    expect(section.getByRole("button", { name: "Demander une modification à l’IA" })).toBeTruthy();
+    expect(ui.getByRole("button", { name: /Annoter/ })).toBeTruthy();
     expect(section.getByRole("button", { name: "Télécharger l’illustration 1" })).toBeTruthy();
   } finally {
     cleanup();
@@ -198,7 +198,7 @@ test("les découpages illustrés gardent leurs boutons et leurs annotations prop
   try {
     const ui = render(createElement(Review, { active: ready, turn: ready }));
     expect(ui.getByRole("button", { name: "Télécharger l’illustration 1" })).toBeTruthy();
-    expect(ui.getByRole("button", { name: "Demander une modification à l’IA" })).toBeTruthy();
+    expect(ui.getByRole("button", { name: /Annoter/ })).toBeTruthy();
     expect(draft.revisionOf).toBeUndefined();
     act(() => draft.annotate({ ...target, sourceTurnId: ready._id }, "Plus de contraste"));
     expect(draft.revisionOf).toBe(ready._id);
@@ -206,7 +206,7 @@ test("les découpages illustrés gardent leurs boutons et leurs annotations prop
     ui.rerender(createElement(Review, { turn: applied }));
     expect(draft.revisionOf).toBeUndefined();
     expect(ui.queryByText("Plus de contraste")).toBeNull();
-    expect(ui.getByRole("button", { name: "Demander une modification à l’IA" })).toBeTruthy();
+    expect(ui.getByRole("button", { name: /Annoter/ })).toBeTruthy();
     act(() => draft.annotate({ ...target, sourceTurnId: applied._id }, "Une lumière rouge"));
     expect(draft.notes).toHaveLength(2);
     expect(ui.getByText("Une lumière rouge")).toBeTruthy();

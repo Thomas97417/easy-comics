@@ -124,13 +124,13 @@ export function StoryboardSteps({ selection, steps, pageName, section, outputs, 
           <li key={index} className="group/step relative text-sm leading-relaxed">
             {selection && <AnnotationZone selection={selection} index={index} />}
             <div className="space-y-2" inert={!!selection}>
-              <div className="flex items-center gap-2 text-[13px] font-semibold text-muted-foreground">
+              <div className={cn("flex items-center gap-2 text-[13px] font-semibold text-muted-foreground", selection && "pr-6")}>
                 <Icon aria-hidden="true" className="size-4 shrink-0" />
                 {excluded && review
                   ? <Omitted review={review} keys={[String(index)]} label={label} />
                   : <span>{label}</span>}
                 {target && <span className="truncate font-normal">{target}</span>}
-                {output && (
+                {output && !selection && (
                   <IconButton
                     label={"Télécharger l’illustration " + illustration}
                     className="-my-1.5 ml-auto size-7"

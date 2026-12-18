@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation } from "convex/react";
-import { ArrowRight, LayoutGrid, Maximize2, MessageSquareText, X } from "lucide-react";
+import { LayoutGrid, Maximize2, MessageSquareText, X } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
@@ -144,74 +144,64 @@ export function Storyboard({ draftKey, pages, turn, plan, draft, proposal, check
         className="flex max-h-[94dvh] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-xl border bg-card p-0 shadow-xl ring-0 sm:max-h-[90dvh] sm:max-w-[min(44rem,94vw)] data-[multiple=true]:md:max-w-[min(54rem,94vw)]"
         data-multiple={pageCases > 1}
       >
-        <header className="flex shrink-0 items-center gap-2 border-b py-3 pr-2 pl-4 sm:gap-3 sm:px-6 sm:py-4">
-          <div className="hidden size-10 place-items-center rounded-lg bg-accent text-accent-foreground sm:grid">
-            <LayoutGrid aria-hidden="true" className="size-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <DialogTitle className="comic-type text-lg">{title}</DialogTitle>
-            <DialogDescription className="mt-1 text-[11px] text-pretty sm:text-xs">{pageDescription}</DialogDescription>
-          </div>
-          <DialogClose render={<IconButton label="Fermer" />}>
-            <X aria-hidden="true" />
-          </DialogClose>
-        </header>
-        <div inert={busy} className="flex min-h-0 flex-col">
-          <StoryboardPageView
-            key={page.id + ":" + turn.status}
-            review={review}
-            originals={originals}
-            page={page}
-            draft={draft}
-            draftKey={draftKey}
-            outputs={turn.outputs}
-            editable={editable}
-            close={close}
-            estimate={editable ? (count) => <ImageEstimate turn={turn} imageModel={imageModel} count={count} /> : undefined}
-            navigation={sheets.length > 1 && (
-              <nav aria-label="Planches du découpage" className="flex shrink-0 gap-4 overflow-x-auto border-b px-4 sm:px-6">
-                {sheets.map((sheet, index) => (
-                  <button
-                    type="button" key={sheet.id}
-                    aria-pressed={page === sheet}
-                    className="max-w-48 shrink-0 truncate border-b-2 border-transparent py-2.5 font-medium text-muted-foreground hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground"
-                    onClick={() => {
-                      setOpen(true);
-                      draft?.locate();
-                      setSelected(index);
-                    }}
-                  >
-                    {sheet.nameIndex === undefined ? sheet.name : changes[sheet.nameIndex]?.trim() || sheet.name}
-                  </button>
-                ))}
-              </nav>
-            )}
-          >
-            {notes > 0 && (
-              <footer className="flex shrink-0 items-center justify-between gap-2 border-t bg-muted/40 p-3 sm:px-6 sm:py-4">
-                <p role="status" className="flex items-center gap-2 text-xs font-medium">
-                  <MessageSquareText aria-hidden="true" className="size-4 shrink-0 text-primary" />
-                  <span>{annotationCount} <span className="hidden sm:inline">dans le brouillon</span></span>
-                </p>
-                <Button type="button" className="rounded-lg" variant="secondary" onClick={close}>
-                  Voir dans le chat <ArrowRight aria-hidden="true" />
-                </Button>
-              </footer>
-            )}
-            {approval}
-            {proposal && review && !notes && (turn.status === "ready" || !review.count) && (
-              <ReviewFooter
-                count={review.count}
-                failure={proposal.failure}
-                disabled={busy || proposal.loading}
-                changed={!!proposal.needsPreview}
-                preview={() => { close(); proposal.showPreview(); }}
-                apply={() => { close(); proposal.apply?.(); }}
-                discard={() => run(async () => { await proposal.dismiss(); close(); })}
-              />
-            )}
-          </StoryboardPageView>
-        </div>
+        <StoryboardPageView
+          key={turn.status}
+          header={(action) => (
+            <header className="flex shrink-0 items-center gap-2 border-b py-3 pr-2 pl-4 sm:gap-3 sm:px-6 sm:py-4">
+              <div className="hidden size-10 place-items-center rounded-lg bg-accent text-accent-foreground sm:grid">
+                <LayoutGrid aria-hidden="true" className="size-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="comic-type text-lg">{title}</DialogTitle>
+                <DialogDescription className="mt-1 text-[11px] text-pretty sm:text-xs">{pageDescription}</DialogDescription>
+              </div>
+              {action}
+              <DialogClose render={<IconButton label="Fermer" />}>
+                <X aria-hidden="true" />
+              </DialogClose>
+            </header>
+          )}
+          review={review}
+          originals={originals}
+          page={page}
+          draft={draft}
+          draftKey={draftKey}
+          outputs={turn.outputs}
+          editable={editable}
+          close={close}
+          estimate={editable ? (count) => <ImageEstimate turn={turn} imageModel={imageModel} count={count} /> : undefined}
+          navigation={sheets.length > 1 && (
+            <nav aria-label="Planches du découpage" className="flex shrink-0 gap-4 overflow-x-auto border-b px-4 sm:px-6">
+              {sheets.map((sheet, index) => (
+                <button
+                  type="button" key={sheet.id}
+                  aria-pressed={page === sheet}
+                  className="max-w-48 shrink-0 truncate border-b-2 border-transparent py-2.5 font-medium text-muted-foreground hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground"
+                  onClick={() => {
+                    setOpen(true);
+                    draft?.locate();
+                    setSelected(index);
+                  }}
+                >
+                  {sheet.nameIndex === undefined ? sheet.name : changes[sheet.nameIndex]?.trim() || sheet.name}
+                </button>
+              ))}
+            </nav>
+          )}
+        >
+          {approval}
+          {proposal && review && !notes && (turn.status === "ready" || !review.count) && (
+            <ReviewFooter
+              count={review.count}
+              failure={proposal.failure}
+              disabled={busy || proposal.loading}
+              changed={!!proposal.needsPreview}
+              preview={() => { close(); proposal.showPreview(); }}
+              apply={() => { close(); proposal.apply?.(); }}
+              discard={() => run(async () => { await proposal.dismiss(); close(); })}
+            />
+          )}
+        </StoryboardPageView>
       </DialogContent>
     </Dialog>
   );

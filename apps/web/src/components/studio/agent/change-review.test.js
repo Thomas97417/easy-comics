@@ -1,6 +1,8 @@
 import { expect, spyOn, test } from "bun:test";
 import * as effects from "@base-ui/utils/useIsoLayoutEffect";
 import { ConvexProvider } from "convex/react";
+import { getFunctionName } from "convex/server";
+import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
 import { createElement, useLayoutEffect } from "react";
 import { JSDOM } from "jsdom";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react/pure";
@@ -15,6 +17,7 @@ const { usePlanReview } = await import("./use-plan-review");
 const { useStoryboardDraft, draftForTurn } = await import("./use-storyboard-draft");
 const { useProposal } = await import("./use-proposal");
 const { StoryboardPageView } = await import("./storyboard-page");
+const { Chat } = await import("./chat");
 for (const [key, value] of Object.entries(prior)) {
   if (value === undefined) delete process.env[key];
   else process.env[key] = value;
@@ -114,7 +117,7 @@ test("les choix par modification, par case ou pour toute la planche pilotent le 
   }
 });
 
-test("relecture d’une case, édition réversible, estimation et demande dictée sur un dialogue", async () => {
+function installReviewDom() {
   const { window } = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
   const globals = {
     window, document: window.document, Node: window.Node, Element: window.Element, HTMLElement: window.HTMLElement,
@@ -129,6 +132,17 @@ test("relecture d’une case, édition réversible, estimation et demande dicté
   window.PointerEvent ??= window.MouseEvent;
   window.HTMLElement.prototype.attachEvent = () => {};
   window.HTMLElement.prototype.detachEvent = () => {};
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+  return async () => {
+    await act(async () => cleanup());
+    portal.mockRestore();
+    window.close();
+    Object.assign(globalThis, saved);
+  };
+}
+
+test("relecture d’une case, édition réversible, estimation et demande dictée sur un dialogue", async () => {
+  const restore = installReviewDom();
   let cancelled = 0;
   window.SpeechRecognition = class {
     start() {
@@ -192,7 +206,7 @@ test("relecture d’une case, édition réversible, estimation et demande dicté
     expect(ui.queryByText(scene)).toBeNull();
     expect(ui.getByText("Daylight.")).toBeTruthy();
     expect(draft.edits).toEqual([{ index: 2, value: "Daylight." }, { index: 3, value: "Attends !" }]);
-    click("Demander une modification à l’IA");
+    click(/Annoter/);
     expect(ui.queryByText("Générer")).toBeNull();
     expect(ui.queryByRole("combobox")).toBeNull();
     expect(ui.getByRole("button", { name: "Planche entière" })).toBeTruthy();
@@ -200,7 +214,7 @@ test("relecture d’une case, édition réversible, estimation et demande dicté
     expect(ui.getByRole("button", { name: "Cibler · Page 6 · Case 1 · Illustration" })).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(ui.getByText("Générer")).toBeTruthy();
-    click("Demander une modification à l’IA");
+    click(/Annoter/);
     await act(async () => click("Cibler · Page 6 · Case 1 · Illustration"));
     await act(async () => click("Dicter le message"));
     await act(async () => click("Fermer la bulle"));
@@ -209,12 +223,12 @@ test("relecture d’une case, édition réversible, estimation et demande dicté
     await act(async () => click("Cibler · Page 6 · Case 1 · Dialogue"));
     type("Modification demandée", "Écourte");
     await act(async () => click("Dicter le message"));
-    expect(ui.queryByRole("button", { name: "Ajouter au brouillon du chat" })).toBeNull();
+    expect(ui.queryByRole("button", { name: "Ajouter l’annotation" })).toBeNull();
     await act(async () => click("Valider la dictée"));
     expect(ui.getByRole("textbox").value).toBe("Écourte la réplique.");
     expect(draft.notes).toEqual([]);
-    await act(async () => click("Ajouter au brouillon du chat"));
-    expect(closed).toBe(true);
+    await act(async () => click("Ajouter l’annotation"));
+    expect(closed).toBe(false);
     expect(draft.notes).toEqual([{
       sourceTurnId: "turn", pageId, commandIndex: 3, label: "Page 6 · Case 1 · Dialogue", text: "Écourte la réplique.",
     }]);
@@ -226,12 +240,90 @@ test("relecture d’une case, édition réversible, estimation et demande dicté
     });
     await act(async () => click("Planche entière"));
     type("Modification demandée", "Ajoute une marge.");
-    await act(async () => click("Ajouter au brouillon du chat"));
+    await act(async () => click("Ajouter l’annotation"));
     expect(draft.notes[2]).toEqual({ sourceTurnId: "turn", pageId, label: "Page 6", text: "Ajoute une marge." });
+    expect(closed).toBe(false);
+    await act(async () => click("3 annotations"));
+    await act(async () => click("Modifier l’annotation · Page 6 · Case 1"));
+    expect(ui.getByRole("textbox").value).toBe("Assombris la case.");
+    type("Modification demandée", "Assombris le fond.");
+    await act(async () => click("Enregistrer l’annotation"));
+    expect(draft.notes[1].text).toBe("Assombris le fond.");
+    await act(async () => click("Retirer l’annotation · Page 6"));
+    expect(draft.notes).toHaveLength(2);
+    await act(async () => fireEvent.keyDown(ui.getByRole("list", { name: "Annotations du découpage" }), { key: "Escape" }));
+    await act(async () => click("Terminer"));
+    expect(closed).toBe(false);
+    expect(ui.getByText("2 annotations")).toBeTruthy();
   } finally {
-    await act(async () => cleanup());
-    portal.mockRestore();
-    window.close();
-    Object.assign(globalThis, saved);
+    await restore();
+  }
+});
+
+test("le découpage regroupe les annotations de plusieurs planches et conserve le brouillon du chat", async () => {
+  const restore = installReviewDom();
+  const page = newPage("Prologue");
+  const editor = {
+    draftKey: "test", page, comic: { title: "Test", pages: [page] },
+    selectedEntries: [], selectedLayers: [], selectedEntryIds: new Set(),
+  };
+  const commands = ["a", "b"].flatMap((pageId, i) => [
+    { tool: "createPage", pageId, name: "Page " + (i + 1), width: 1000, height: 1400 },
+    { tool: "generateImage", pageId, id: "img" + i, prompt: "Un château." },
+  ]);
+  const turn = {
+    _id: "active", requestId: "test", status: "approval", text: "Deux pages", settings: defaultOptions,
+    plan: JSON.stringify({ commands, message: "Suite" }), outputs: [], attachments: [],
+    scope: { active: page.id, selection: [] }, spent: 0, costKnown: true,
+  };
+  const sent = [];
+  let offline = true;
+  const client = {
+    mutation: async (name, args) => {
+      if (offline) throw new Error("Hors ligne");
+      sent.push({ name: getFunctionName(name), ...args });
+    },
+  };
+  try {
+    const ui = render(createElement(ConvexProvider, { client }, createElement(Chat, {
+      editor, visible: true, selected: true, connections: { openrouter: true },
+      thread: { settings: defaultOptions, active: turn._id, turns: [turn], cards: [] },
+    })));
+    const click = async (name) => act(async () => fireEvent.click(ui.getByRole("button", { name })));
+    function type(name, value) {
+      const field = ui.getByRole("textbox", { name });
+      fireEvent.focusIn(field);
+      fireEvent.change(field, { target: { value } });
+      fireEvent.keyUp(field, { key: "End" });
+    }
+    type("Message à l’agent", "À garder pour plus tard");
+    await click("Ouvrir le découpage");
+    await click(/Annoter/);
+    await click("Cibler · Page 1 · Case 1 · Illustration");
+    type("Modification demandée", "Ajoute une tour.");
+    await click("Ajouter l’annotation");
+    await click("Page 2");
+    await click("Planche entière");
+    type("Modification demandée", "Inverse les cases.");
+    await click("Ajouter l’annotation");
+    expect(sent).toHaveLength(0);
+    await click("Envoyer à l’IA");
+    expect(ui.getByRole("dialog", { name: "Découpage" })).toBeTruthy();
+    expect(ui.getByRole("button", { name: "2 annotations" })).toBeTruthy();
+    offline = false;
+    await click("Envoyer à l’IA");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      name: "agent/turns:send", text: "", attachments: [], revisionOf: turn._id,
+      annotations: [
+        { sourceTurnId: turn._id, pageId: "a", commandIndex: 1, text: "Ajoute une tour." },
+        { sourceTurnId: turn._id, pageId: "b", text: "Inverse les cases." },
+      ],
+    });
+    expect(ui.queryByRole("dialog", { name: "Découpage" })).toBeNull();
+    expect(ui.queryByRole("list", { name: "Annotations du découpage" })).toBeNull();
+    expect(ui.getByRole("textbox", { name: "Message à l’agent" }).value).toBe("À garder pour plus tard");
+  } finally {
+    await restore();
   }
 });

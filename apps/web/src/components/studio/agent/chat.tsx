@@ -9,6 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { compose } from "@/lib/comic/agent/compose";
+import { annotationError } from "@/lib/comic/agent/annotations";
 import type { ComicPage } from "@/lib/comic/model";
 import { readProject } from "@/lib/comic/agent/project";
 import { prepareNarrative, storyPages } from "@/lib/comic/agent/narrative";
@@ -63,6 +64,16 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const exhausted = subscription?.chatAvailable[thread.settings.chatModel] === false ||
     (subscription?.tier === "pro" && studioOnly(thread.settings.chatModel));
   const showReferences = connected && referencesOpen;
+  const batch = {
+    notes: draft.notes,
+    issue: annotationError("", draft.notes, draft.invalid)
+      ?? (!chatConnected ? "Connectez le modèle de chat pour envoyer vos annotations."
+        : exhausted ? "Le modèle de chat est indisponible avec votre abonnement actuel."
+        : proposal.working || thread.active !== draft.revisionOf ? "Terminez la demande en cours avant l’envoi."
+        : undefined),
+    // Text and attachments in the chat may belong to a different request.
+    send: () => submit("", [], thread.settings.includeMemory ?? true),
+  };
 
   function closeReferences() {
     setReferencesOpen(false);
@@ -175,7 +186,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
           loadEarlier={thread.loadEarlier}
           loadingEarlier={thread.loadingEarlier}
           active={active}
-          draft={draft}
+          draft={{ ...draft, batch }}
           visible={visible}
           hidden={showReferences}
           busy={busy}

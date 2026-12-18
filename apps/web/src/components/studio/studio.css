@@ -16,12 +16,12 @@
   }
 }
 
-.storyboard-target > span {
+.storyboard-anchor {
   left: var(--pick-x, 50%);
   top: var(--pick-y, 50%);
 }
 
-.storyboard-target[data-short] > span {
+.storyboard-target[data-short] > .storyboard-anchor {
   inset-block: 0;
 }
 

@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { MessageSquarePlus, PencilLine } from "lucide-react";
+import { Check, MessageSquarePlus, PencilLine } from "lucide-react";
 import { annotationKey } from "@my-better-t-app/backend/agent/annotations";
 import { Button } from "@/components/ui/button";
 import type { StoryboardPage } from "@/lib/comic/agent/storyboard";
 import { annotationTargets, focusedSection, sectionKeys, sectionName } from "@/lib/comic/agent/storyboard-content";
 import { cn } from "@/lib/utils";
 import { PageMap } from "./storyboard-map";
-import { AnnotationZone, SelectionBar } from "./storyboard-selection";
+import { AnnotationZone } from "./storyboard-selection";
+import { StoryboardAnnotations } from "./storyboard-annotations";
 import { StoryboardEditor } from "./storyboard-editor";
 import { StoryboardSteps, type StepProps } from "./storyboard-steps";
 import { Omitted } from "./storyboard-review";
@@ -14,15 +15,45 @@ import { Omitted } from "./storyboard-review";
 type Props = StepProps & {
   page: StoryboardPage;
   editable?: boolean;
+  header?: (action: ReactNode) => ReactNode;
   navigation?: ReactNode;
   children?: ReactNode;
   estimate?: (count: number) => ReactNode;
   close: () => void;
 };
 
-export function StoryboardPageView({ page, editable, navigation, children, estimate, close, ...props }: Props) {
+type Mode = "read" | "edit" | "ask";
+
+export function StoryboardPageView({ header, ...props }: Props) {
+  const [mode, setMode] = useState<Mode>("read");
+  const asking = mode === "ask";
+  const action = props.draft && mode !== "edit" && (
+    <Button
+      type="button" variant="outline" aria-pressed={asking} disabled={props.draft.busy}
+      title={asking ? "Quitter le mode annotation" : "Demander une modification à l’IA"}
+      className={cn("shrink-0 rounded-lg", asking
+        ? "border-blue-500/45 bg-blue-500/10 text-blue-700 hover:bg-blue-500/20 dark:border-blue-500/45 dark:text-blue-300 dark:hover:bg-blue-500/20"
+        : "border-primary/30 bg-accent/70 text-accent-foreground hover:bg-accent dark:border-primary/30 dark:hover:bg-accent")}
+      onClick={() => setMode(asking ? "read" : "ask")}
+    >
+      {asking ? <><Check aria-hidden="true" /> Terminer</> : (
+        <><MessageSquarePlus aria-hidden="true" /> <span>Annoter<span className="hidden sm:inline"> avec l’IA</span></span></>
+      )}
+    </Button>
+  );
+  return (
+    <>
+      {header ? header(action) : action}
+      <PageContent key={props.page.id} {...props} mode={mode} setMode={setMode} />
+    </>
+  );
+}
+
+function PageContent({ page, editable, navigation, children, estimate, close, mode, setMode, ...props }: Props & {
+  mode: Mode;
+  setMode: (mode: Mode) => void;
+}) {
   const { draft, review } = props;
-  const [mode, setMode] = useState<"read" | "edit" | "ask">("read");
   const [active, setActive] = useState(() => focusedSection(page, draft?.focus));
   const section = page.sections[active] ?? page.sections[0];
   const name = page.nameIndex === undefined ? page.name : draft?.changes[page.nameIndex] || page.name;
@@ -32,7 +63,7 @@ export function StoryboardPageView({ page, editable, navigation, children, estim
   const mapped = !!page.size && page.sections.length > 1 && page.sections.every((item) => item.bounds);
   const targets = annotationTargets(page, name, section, draft?.sourceTurnId);
   const notes = draft?.notes.filter((note) => targets.some((target) => annotationKey(note) === annotationKey(target)));
-  const selection = mode === "ask" && draft ? { draft, targets, close } : undefined;
+  const selection = mode === "ask" && draft ? { draft, targets } : undefined;
   const content = useRef<HTMLDivElement>(null);
   const back = () => setMode("read");
 
@@ -48,7 +79,7 @@ export function StoryboardPageView({ page, editable, navigation, children, estim
     }
     window.addEventListener("keydown", escape, true);
     return () => window.removeEventListener("keydown", escape, true);
-  }, [mode]);
+  }, [mode, setMode]);
 
   if (mode === "edit" && review?.edit) return (
     <StoryboardEditor page={page} section={section} review={review} draft={editable ? draft : undefined}
@@ -56,7 +87,7 @@ export function StoryboardPageView({ page, editable, navigation, children, estim
   );
 
   return (
-    <div ref={content} className="flex min-h-0 flex-col">
+    <div ref={content} inert={draft?.busy} className="flex min-h-0 flex-col">
       {navigation}
       {page.sections.length > 1 && (
         <nav aria-label="Cases de la planche" className={cn(
@@ -78,7 +109,7 @@ export function StoryboardPageView({ page, editable, navigation, children, estim
           <div className="relative isolate space-y-5 p-4 sm:p-6">
             {selection && <AnnotationZone selection={selection} />}
             <div className="flex items-start justify-between gap-3">
-              <h3 className="py-1 text-base leading-6 font-semibold tracking-tight sm:text-lg">
+              <h3 className={cn("py-1 text-base leading-6 font-semibold tracking-tight sm:text-lg", selection && "pr-6")}>
                 {page.sections.length === 1 && section.group && section.number === 1
                   ? section.group.name
                   : [title, section?.group?.name !== title && section?.group?.name].filter(Boolean).join(" · ")}
@@ -105,24 +136,23 @@ export function StoryboardPageView({ page, editable, navigation, children, estim
             ) : (
               <p className="text-sm text-muted-foreground">Nouvelle planche{page.size && " · " + page.size.width + " × " + page.size.height + " px"}</p>
             )}
-            {draft && !selection && (
+            {draft && !selection && !!notes?.length && (
               <div className="space-y-2">
-                {notes?.map((note) => (
-                  <p key={annotationKey(note)} className="rounded-md border-l-2 border-primary/70 bg-accent/65 px-3 py-2 text-xs leading-5 whitespace-pre-wrap text-accent-foreground">
+                {notes.map((note) => (
+                  <p key={annotationKey(note)} tabIndex={-1}
+                    ref={draft.focus && annotationKey(draft.focus) === annotationKey(note) ? draft.anchor : undefined}
+                    className="rounded-md border-l-2 border-primary/70 bg-accent/65 px-3 py-2 text-xs leading-5 whitespace-pre-wrap text-accent-foreground">
                     <span className="block font-semibold">{note.label}</span>{note.text}
                   </p>
                 ))}
-                <Button ref={draft.focus ? draft.anchor : undefined} variant="link" type="button"
-                  className="h-auto max-w-full justify-start px-0 py-2 text-left text-[13px] whitespace-normal"
-                  onClick={() => setMode("ask")}>
-                  <MessageSquarePlus aria-hidden="true" /> Demander une modification à l’IA
-                </Button>
               </div>
             )}
           </div>
         </section>
       </div>
-      {selection ? <SelectionBar selection={selection} cancel={back} /> : children}
+      {draft && (selection || draft.notes.length > 0) ? (
+        <StoryboardAnnotations draft={draft} selection={selection} close={close} />
+      ) : children}
     </div>
   );
 }

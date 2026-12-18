@@ -1,11 +1,11 @@
 import { useRef, useState, type ReactElement, type RefObject } from "react";
-import { ArrowUp, Check, Trash2, X } from "lucide-react";
-import {
-  annotationKey, maxAnnotationLength, type AnnotationTarget,
-} from "@my-better-t-app/backend/agent/annotations";
+import { Check, Trash2, X } from "lucide-react";
+import { maxAnnotationLength, type AnnotationTarget } from "@my-better-t-app/backend/agent/annotations";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverClose, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
+import { annotationIndex } from "@/lib/comic/agent/annotations";
+import { cn } from "@/lib/utils";
 import { IconButton } from "../studio-controls";
 import { DictationBar, DictationButton } from "./dictation/controls";
 import { useDictation } from "./dictation/use-dictation";
@@ -16,19 +16,26 @@ type Props = {
   target: AnnotationTarget;
   trigger: ReactElement;
   anchor?: RefObject<HTMLSpanElement | null>;
-  onSave?: () => void;
 };
 
-export function AnnotationEditor({ draft, target, trigger, anchor, onSave }: Props) {
+export function AnnotationBadge({ number, className }: { number: number; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn(
+      "grid size-5 shrink-0 place-items-center rounded-full bg-blue-600 text-[11px] font-semibold text-white", className,
+    )}>{number}</span>
+  );
+}
+
+export function AnnotationEditor({ draft, target, trigger, anchor }: Props) {
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
-  const note = draft.notes.find((item) => annotationKey(item) === annotationKey(target));
+  const notes = draft.batch?.notes ?? draft.notes;
+  const note = notes[annotationIndex(notes, target)];
 
   function save(text: string) {
     if (draft.busy) return;
     draft.annotate(target, text);
     setOpen(false);
-    if (text) onSave?.();
   }
 
   return (
@@ -56,7 +63,7 @@ function AnnotationBubble({ draft, target, input, open, initial, save }: Pick<Pr
   const voice = useDictation({ ...dictation, visible: open && dictation.visible }, dictation.draftKey, input, setText);
   const excess = text.length - maxAnnotationLength;
   const canSave = !voice.state && !draft.busy && !!text.trim() && excess <= 0;
-  const action = initial ? "Enregistrer l’annotation" : "Ajouter au brouillon du chat";
+  const action = initial ? "Enregistrer l’annotation" : "Ajouter l’annotation";
   return (
     <>
       <div className="flex items-center gap-1 pl-2">
@@ -95,9 +102,9 @@ function AnnotationBubble({ draft, target, input, open, initial, save }: Pick<Pr
           <div className="flex h-9 items-center gap-1.5">
             <DictationButton provider={dictation.provider} disconnected={dictation.disconnected}
               disabled={draft.busy || !dictation.visible} start={voice.start} />
-            <Button type="button" className="size-9 rounded-full" size="icon" variant="secondary"
+            <Button type="button" className="size-9 rounded-full" size="icon"
               disabled={!canSave} aria-label={action} title={action} onClick={() => save(text.trim())}>
-              {initial ? <Check aria-hidden="true" /> : <ArrowUp aria-hidden="true" />}
+              <Check aria-hidden="true" />
             </Button>
           </div>
         )}

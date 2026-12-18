@@ -1,9 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
 import { maxDictationSeconds } from "@my-better-t-app/backend/agent/dictation";
-import {
-  annotationSources, maxAnnotatedPlans, maxRequestLength, requestLength,
-} from "@my-better-t-app/backend/agent/annotations";
+import { annotationError } from "@/lib/comic/agent/annotations";
 import { providerNames, type AgentProvider, type AgentRole } from "@my-better-t-app/backend/agent/models";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/components/ui/toast";
@@ -85,11 +83,10 @@ export function Composer({
   const hasSelection = selectedEntries.length > 0;
   const canShare = previous && !revising && (!previous.image || attachments.length < maxAgentAttachments);
   const reusing = reuseAttachments && attachments.length === 0;
-  const excess = requestLength(text, draft?.notes) - maxRequestLength;
-  const tooManyPlans = annotationSources(draft?.notes).size > maxAnnotatedPlans;
+  const issue = annotationError(text, draft?.notes, draft?.invalid);
   const voice = useDictation(dictation, editor.draftKey, field, setText);
-  const canSend = !voice.state && !needsConnection && !exhausted && !busy && !stop && (!active || revising) && !draft?.invalid
-    && !tooManyPlans && excess <= 0 && !!(text.trim() || draft?.notes.length);
+  const canSend = !voice.state && !needsConnection && !exhausted && !busy && !stop && (!active || revising)
+    && !issue && !!(text.trim() || draft?.notes.length);
   const disabled = stop ? busy : !canSend;
 
   function choose(prompt: string) {
@@ -199,19 +196,7 @@ export function Composer({
                 Terminez la proposition en cours avant d’envoyer vos annotations.
               </p>
             )}
-            {tooManyPlans && (
-              <p role="alert" className="px-3 pt-2 text-xs text-destructive">
-                Limitez les annotations à quatre découpages par message.
-              </p>
-            )}
-            {excess > 0 && (
-              <p role="alert" className="px-3 pt-2 text-xs text-destructive">
-                Raccourcissez le message ou les annotations de {excess} caractères.
-              </p>
-            )}
-            {draft?.invalid && (
-              <p role="alert" className="px-3 pt-2 text-xs text-destructive">Complétez les champs vides du découpage.</p>
-            )}
+            {issue && <p role="alert" className="px-3 pt-2 text-xs text-destructive">{issue}</p>}
             <AttachmentList attachments={attachments} busy={busy} remove={removeAttachment} />
             {reusing && (
               <p className="px-3 pt-2 text-[11px] leading-4 text-muted-foreground">
