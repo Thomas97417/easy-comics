@@ -130,16 +130,26 @@ export function ChoiceField<T extends string>({
   options,
   disabled,
   onSelect,
+  onPreview,
 }: {
   label: string;
   value?: T;
   options: readonly { value: T; name: string; style?: CSSProperties }[];
   disabled?: boolean;
   onSelect: (value: T) => void;
+  onPreview?: (value: T | null) => void;
 }) {
   const selected = options.find((item) => item.value === value);
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={(open) => { if (!open) onPreview?.(null); }}
+      onItemHighlighted={(element, { reason }) => {
+        // Opening the menu can focus the first item without any user navigation.
+        if (!onPreview || !element || reason === "none") return;
+        const option = options.find((item) => item.value === element.dataset.value);
+        if (option) onPreview(option.value);
+      }}
+    >
       <DropdownMenuTrigger
         aria-label={label}
         disabled={disabled}
@@ -158,7 +168,15 @@ export function ChoiceField<T extends string>({
       </DropdownMenuTrigger>
       <StudioMenu align="end">
         {options.map((item) => (
-          <DropdownMenuItem key={item.value} onClick={() => onSelect(item.value)}>
+          <DropdownMenuItem
+            key={item.value}
+            data-value={item.value}
+            onPointerEnter={(event) => {
+              if (event.pointerType !== "touch") onPreview?.(item.value);
+            }}
+            onPointerLeave={() => onPreview?.(null)}
+            onClick={() => onSelect(item.value)}
+          >
             <span className="flex-1" style={item.style}>{item.name}</span>{" "}
             {item.value === value && <Check className="size-3.5 text-primary" />}
           </DropdownMenuItem>

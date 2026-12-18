@@ -6,18 +6,11 @@ import {
   AlignRight,
   AlignStartHorizontal,
 } from "lucide-react";
-import { comicFonts, textFont } from "@/lib/comic/fonts";
-import type { ComicFont } from "@/lib/comic/fonts";
 import type { LayerUpdate, TextLayer } from "@/lib/comic/model";
-import { ChoiceField, ColorField, NumberField, TextField, type TextFieldDraft } from "./inspector-fields";
+import { FontField } from "./font-field";
+import { ColorField, NumberField, TextField, type TextFieldDraft } from "./inspector-fields";
 import { IconButton } from "./studio-controls";
 import { TextStrokeFields } from "./text-stroke-fields";
-
-const fonts = (Object.keys(comicFonts) as ComicFont[]).map((value) => ({
-  value,
-  name: comicFonts[value].name,
-  style: { font: textFont(value, 14) },
-}));
 
 const horizontalAlignments = [
   { value: "left", label: "Texte à gauche", Icon: AlignLeft },
@@ -46,10 +39,9 @@ export function TextAppearance({ layer, draft, onChange }: Props) {
         multiline
         onCommit={(text) => onChange({ text })}
       />
-      <ChoiceField
-        label="Police"
+      <FontField
         value={layer.font}
-        options={fonts}
+        onPreview={draft?.font.onChange}
         onSelect={(font) => onChange({ font })}
         disabled={layer.locked}
       />

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import type { ComicFont } from "@/lib/comic/fonts";
 import { motion, newEffect, newSound, sounds, type SoundLayer } from "@/lib/comic/graphics/styles";
 import { rotatedBounds } from "@/lib/comic/geometry";
 import type { ComicPage, EffectLayer, LayerEntry } from "@/lib/comic/model";
@@ -53,7 +54,9 @@ export function GraphicsDesigner({
     if (edit && layer?.kind === "text" && layer.sound) return { ...layer, sound: layer.sound };
     return sound ? newSound(page, sounds[0], target) : newEffect(page, motion[0], target);
   });
-  const preview = previewPage(page, draft, inside ? panel : undefined, edit);
+  const [previewFont, setPreviewFont] = useState<ComicFont | null>(null);
+  const artwork = draft.kind === "text" && previewFont ? { ...draft, font: previewFont } : draft;
+  const preview = previewPage(page, artwork, inside ? panel : undefined, edit);
   const ratio = preview.width / preview.height;
   function apply() {
     const next =
@@ -107,7 +110,13 @@ export function GraphicsDesigner({
         </label>
       )}
       {draft.kind === "text" ? (
-        <SoundControls layer={draft} change={change} custom={custom} onText={() => setCustom(true)} />
+        <SoundControls
+          layer={draft}
+          change={change}
+          custom={custom}
+          onText={() => setCustom(true)}
+          onPreviewFont={setPreviewFont}
+        />
       ) : (
         <EffectControls layer={draft} change={change} />
       )}
