@@ -4,9 +4,8 @@ import { exhaustedQuota, lowQuotaPercent } from "@/lib/comic/agent/limits";
 import { cn } from "@/lib/utils";
 import type { Subscription } from "./access";
 
-export const buckets = ["chat", "images"] as const;
-export type Bucket = typeof buckets[number];
-export const quotaNames = { chat: "Assistant", images: "Images" };
+const buckets = ["chat", "images"] as const;
+const quotaNames = { chat: "Assistant", images: "Images" };
 
 const date = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const percentage = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
@@ -24,7 +23,8 @@ export function ResetTime({ subscription }: { subscription: Subscription }) {
     <span className="inline-flex items-center gap-1.5 leading-4 text-muted-foreground">
       <RefreshCw aria-hidden="true" className="size-3 shrink-0" />
       <time dateTime={new Date(at).toISOString()}>
-        {ending ? "Fin de l’abonnement le " : "Réinitialisation le "}{date.format(at)}
+        {ending ? "Fin de l’abonnement le " : "Réinitialisation le "}
+        <span className="inline-block">{date.format(at)}</span>
       </time>
     </span>
   );
@@ -34,9 +34,9 @@ function Consumption({ usage }: { usage: Subscription["usage"] }) {
   const used = usage.chat + usage.images;
   return (
     <Collapsible>
-      <CollapsibleTrigger className="group flex min-h-8 w-full cursor-pointer items-center gap-1.5 rounded-sm text-left font-medium hover:text-primary focus-visible:ring-2 focus-visible:ring-ring">
+      <CollapsibleTrigger className="group flex min-h-8 w-full cursor-pointer items-center gap-1 rounded-sm text-left font-medium hover:text-primary focus-visible:ring-2 focus-visible:ring-ring">
         Détail de la consommation
-        <span className="ml-auto text-muted-foreground tabular-nums">{percent(used)}</span>
+        <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{percent(used)}</span>
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-aria-expanded:rotate-180 motion-safe:transition-transform" />
       </CollapsibleTrigger>
       <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden motion-safe:transition-[height] motion-safe:duration-200 data-ending-style:h-0 data-starting-style:h-0">
@@ -58,11 +58,11 @@ function Consumption({ usage }: { usage: Subscription["usage"] }) {
               </div>
             );
           })}
-          <p className="col-span-full text-pretty text-muted-foreground">
-            {used > 100 + 1e-8
-              ? "La consommation dépasse le quota de votre offre actuelle. Aucun supplément ne sera facturé."
-              : "Part du quota hebdomadaire utilisée sur tous vos projets, hors appels personnels."}
-          </p>
+          {used > 100 + 1e-8 && (
+            <p className="col-span-full text-pretty text-muted-foreground">
+              La consommation dépasse le quota de votre offre actuelle. Aucun supplément ne sera facturé.
+            </p>
+          )}
         </div>
       </CollapsibleContent>
     </Collapsible>
