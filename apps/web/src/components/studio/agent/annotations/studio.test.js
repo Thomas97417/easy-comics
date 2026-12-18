@@ -169,7 +169,8 @@ test("la barre d’annotation et le chat joignent le dessin visé une seule fois
   const board = ui.getByRole("img", { name: "Planche Ouverture" }).parentElement;
   board.getBoundingClientRect = () => ({ left: 0, top: 0, width: page.width, height: page.height });
   const layer = board.querySelector("[data-layer-id]");
-  for (const chat of [false, true]) {
+  let uploads = 0;
+  for (const mode of ["bar", "chat", "removeInBar", "removeInChat"]) {
     await click("Annoter avec l’IA");
     await ui.findByRole("group", { name: "Outils d’annotation" });
     for (const offset of [10, 30]) {
@@ -177,20 +178,37 @@ test("la barre d’annotation et le chat joignent le dessin visé une seule fois
       type(ui.getByRole("textbox", { name: "Modification demandée" }), "Ajoute une lumière.");
       await click("Ajouter l’annotation");
     }
-    expect(upload).toHaveBeenCalledTimes(sent.length);
-    expect(ui.getByRole("group", { name: "Outils d’annotation" }).parentElement.textContent)
-      .toContain("1 image sera jointe aux annotations.");
-    if (chat) {
+    expect(upload).toHaveBeenCalledTimes(uploads);
+    const toolbar = within(ui.getByRole("group", { name: "Outils d’annotation" }).parentElement);
+    expect(toolbar.queryByText(/image sera jointe/)).toBeNull();
+    const preview = toolbar.getByRole("button", { name: "Agrandir « Le signal »" });
+    expect(preview.querySelector("img")).toBeTruthy();
+    if (mode === "bar") {
+      await act(async () => fireEvent.click(preview));
+      const dialog = await ui.findByRole("dialog", { name: "Le signal" });
+      expect(within(dialog).getByRole("img", { name: "Le signal" })).toBeTruthy();
+      await act(async () => fireEvent.keyDown(dialog, { key: "Escape" }));
+      expect(button("2 annotations")).toBeTruthy();
+    }
+    if (mode === "removeInBar") {
+      fireEvent.click(toolbar.getByRole("button", { name: "Retirer Le signal" }));
+      expect(toolbar.queryByRole("list", { name: "Pièces jointes" })).toBeNull();
+    }
+    if (mode !== "bar") {
       await click("2 annotations");
       await click("Voir dans le chat");
-      expect(ui.getByText("1 image sera jointe aux annotations.")).toBeTruthy();
+      if (mode === "removeInBar") expect(ui.queryByRole("list", { name: "Pièces jointes" })).toBeNull();
+      else expect(button("Agrandir « Le signal »")).toBeTruthy();
+      if (mode === "removeInChat") await click("Retirer Le signal");
       await click("Envoyer");
     } else await click("Envoyer à l’IA");
-    expect(sent).toHaveLength(chat ? 2 : 1);
-    expect(upload).toHaveBeenCalledTimes(sent.length);
+    const included = mode === "bar" || mode === "chat";
+    if (included) uploads++;
+    expect(upload).toHaveBeenCalledTimes(uploads);
     expect(sent.at(-1).annotations).toHaveLength(2);
-    expect(sent.at(-1).sources).toEqual([{ layerId: image.id, file: "source" }]);
+    expect(sent.at(-1).sources).toEqual(included ? [{ layerId: image.id, file: "source" }] : []);
     expect(sent.at(-1).attachments).toEqual([]);
     expect(JSON.parse(sent.at(-1).context).selection).toEqual([]);
   }
+  expect(sent).toHaveLength(4);
 });

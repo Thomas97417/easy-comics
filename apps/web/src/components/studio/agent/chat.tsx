@@ -3,7 +3,7 @@ import { useAction, useMutation, useQuery } from "convex/react";
 import { ZodError } from "zod";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { requestWithAnnotations } from "@my-better-t-app/backend/agent/annotations";
-import { contextSchema } from "@my-better-t-app/backend/agent/commands";
+import { contextSchema, maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
 import { resolveDictation } from "@my-better-t-app/backend/agent/dictation";
 import { providerForModel, studioOnly, type AgentOptions, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -12,6 +12,7 @@ import { comicActionMessage } from "@/lib/comic/cloud";
 import { compose } from "@/lib/comic/agent/compose";
 import { insufficientQuota } from "@/lib/comic/agent/limits";
 import { annotationError } from "@/lib/comic/agent/annotations";
+import { draftImageInputs } from "@/lib/comic/agent/annotation-images";
 import { studioRequest } from "@/lib/comic/agent/studio-annotations";
 import type { ComicPage } from "@/lib/comic/model";
 import { readProject } from "@/lib/comic/agent/project";
@@ -28,6 +29,7 @@ import { References } from "./references";
 import { AgentSetup } from "./setup";
 import { useProposal } from "./use-proposal";
 import { useStoryboardDraft } from "./use-storyboard-draft";
+import { useDraftImages } from "./use-draft-images";
 import { StudioAnnotations } from "./annotations/studio";
 import type { AgentProps, ComposerAttachment, Conversation, ConversationKey, OpenConnections } from "./types";
 
@@ -67,6 +69,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
     ...dictation, visible: visible || !!(props.selected && proposal.review?.open),
   });
   const studio = useMemo(() => studioRequest(comic, page, draft.notes, thread.turns), [comic, page, draft.notes, thread.turns]);
+  const pictures = useDraftImages(draftKey, studio.images);
   const story = useMemo(() => storyPages(comic, studio.page.id), [comic, studio.page.id]);
   useSelectedRequest(props.selected && (busy || proposal.working));
   const change = useAgentSettings(draftKey, conversationKey, thread.settings, onDraftSettings);
@@ -79,6 +82,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   const showReferences = connected && referencesOpen;
   const batch = {
     notes: draft.notes,
+    gallery: pictures.batch,
     notice: studio.notice,
     issue: studio.issue ?? annotationError("", draft.notes, draft.invalid)
       ?? (!chatConnected ? "Connectez le modèle de chat pour envoyer vos annotations."
@@ -86,7 +90,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         : proposal.working || thread.active !== draft.revisionOf ? "Terminez la demande en cours avant l’envoi."
         : undefined),
     // Text and attachments in the chat may belong to a different request.
-    send: () => submit("", [], thread.settings.includeMemory ?? true),
+    send: () => submit("", [], thread.settings.includeMemory ?? true, false, "annotations"),
   };
 
   function closeReferences() {
@@ -117,17 +121,24 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       setBusy(false);
     }
   }
-  async function submit(text: string, attachments: ComposerAttachment[], includeMemory: boolean, includeSeries?: boolean) {
+  async function submit(
+    text: string, attachments: ComposerAttachment[], includeMemory: boolean, includeSeries?: boolean,
+    from: "chat" | "annotations" = "chat",
+  ) {
     const ok = await run(async () => {
       const requestId = crypto.randomUUID();
       const recap = includeSeries && previous;
+      const inputs = draftImageInputs(studio.page, from === "chat" ? pictures.chat.images : pictures.batch.images);
+      if (attachments.length + inputs.attachments.length + Number(!!(recap && recap.image)) > maxAgentAttachments)
+        throw new Error("Quatre pièces jointes maximum, y compris les images d’une autre page.");
       const context = contextSchema.parse({
-        ...readProject(comic, studio.page, new Set(), !!thread.supportsPageSettings),
+        ...readProject(comic, studio.page, inputs.selected, !!thread.supportsPageSettings),
         ...(recap && { previousEpisodes: recap.episodes, seriesNotes: recap.notes }),
       });
       proposal.origin.current = { requestId, comic, revision: editor.cloud?.revision };
       const uploaded: { file: FileId; page?: ComicPage; pageName?: string }[] = await Promise.all(
-        attachments.map(async (item) => {
+        [...attachments, ...inputs.attachments].map(async (item) => {
+          if ("source" in item) return { file: await uploadReference(draftKey, item.source) };
           if (item.kind === "image") return { file: await uploadReference(draftKey, item.file) };
           return {
             file: await uploadPageReference(draftKey, item.page),
@@ -152,13 +163,14 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
           )
         : undefined;
       // Only live images on the editable page may be reused for a retouch.
-      const images = await Promise.all(studio.images.map(async (ref) => {
-        if ("file" in ref) return ref;
-        const file = await uploadReference(draftKey, ref.image.source);
-        return draft.notes[ref.index].pageId === studio.page.id
-          ? { layerId: ref.image.id, file } : { index: ref.index, file };
-      }));
-      const annotationImages = images.filter((item) => "index" in item);
+      const [sources, annotationImages] = await Promise.all([
+        Promise.all(inputs.sources.map(async (image) => ({
+          layerId: image.id, file: await uploadReference(draftKey, image.source),
+        }))),
+        Promise.all(inputs.annotations.map(async (ref) => ({
+          index: ref.index, file: "file" in ref ? ref.file : await uploadReference(draftKey, ref.image.source),
+        }))),
+      ]);
       await send({
         draftKey,
         conversationKey,
@@ -173,7 +185,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         narrative,
         attachments: uploaded.map(({ file }) => file),
         referencePages: referencePages.length ? referencePages : undefined,
-        sources: images.filter((item) => "layerId" in item),
+        sources,
         annotationImages: annotationImages.length ? annotationImages : undefined,
         revisionOf: draft.revisionOf,
         annotations: studio.annotations,
@@ -181,6 +193,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       });
     });
     if (ok) {
+      if (from === "chat") pictures.clear();
       draft.clear();
       setReferencesOpen(false);
     }
@@ -240,6 +253,8 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         dictation={dictation}
         draft={draft.id || draft.notes.length ? draft : undefined}
         studio={studio}
+        gallery={pictures.chat}
+        attachSelection={pictures.attach}
         story={story}
         memory={thread.memory}
         includeMemory={thread.settings.includeMemory}

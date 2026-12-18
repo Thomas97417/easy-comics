@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react/pure";
 import { defaultOptionsByProvider } from "@my-better-t-app/backend/agent/models";
 import { ConvexProvider } from "convex/react";
@@ -38,7 +38,7 @@ test("les exemples suivent le cadre d’une case et les verrous de la sélection
   expect(labels(false)).toEqual(["Vérifier la lisibilité", "Demander conseil"]);
 });
 
-test("la sélection guide les exemples sans joindre d’image ni cibler le message", async () => {
+test("seul un clic sur une suggestion liée au dessin le joint, même sans mémoire narrative", async () => {
   const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
   const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   const { window } = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -66,6 +66,8 @@ test("la sélection guide les exemples sans joindre d’image ni cibler le messa
     },
   };
 
+  const files = await import("@/lib/comic/agent/files");
+  const upload = spyOn(files, "uploadReference").mockResolvedValue("fichier");
   try {
     const { Chat } = await import("./chat");
     Object.assign(globalThis, globals);
@@ -117,10 +119,16 @@ test("la sélection guide les exemples sans joindre d’image ni cibler le messa
     expect(first.layers.map(({ id }) => id)).toEqual([bubble.id, image.id]);
 
     fireEvent.click(button("Sélectionner l’image"));
+    expect(ui.queryByRole("list", { name: "Pièces jointes" })).toBeNull();
     expect(ui.queryByText("Image jointe au message")).toBeNull();
     expect(ui.queryByText("Raccourcir la réplique")).toBeNull();
     fireEvent.click(button("Modifier le cadrage"));
     const framing = "Recadre l’image « Réverbère » pour mettre en valeur le sujet principal, sans la redessiner.";
+    expect(input.value).toBe(framing);
+    expect(button("Agrandir « Réverbère »").querySelector("img").src).toStartWith("blob:");
+    expect(upload).not.toHaveBeenCalled();
+    fireEvent.click(button("Retirer Réverbère"));
+    expect(ui.queryByRole("list", { name: "Pièces jointes" })).toBeNull();
     expect(input.value).toBe(framing);
     expect(button("Envoyer").disabled).toBe(false);
     fireEvent.click(button("Sélectionner les deux"));
@@ -143,7 +151,23 @@ test("la sélection guide les exemples sans joindre d’image ni cibler le messa
     expect(JSON.parse(sent[1].context)).toMatchObject({
       active: page.id, selection: [], layers: [expect.objectContaining({ id: bubble.id }), expect.objectContaining({ id: image.id })],
     });
+    expect(upload).not.toHaveBeenCalled();
+
+    fireEvent.click(button("Sélectionner l’image"));
+    fireEvent.click(button("Retoucher l’image"));
+    fireEvent.click(button("Ajouter des lignes de vitesse"));
+    fireEvent.click(button("Sélectionner la bulle"));
+    expect(button("Retirer Réverbère")).toBeTruthy();
+    expect(upload).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(button("Envoyer")));
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload).toHaveBeenCalledWith("exemples", image.source);
+    expect(sent[2].narrative).toBeUndefined();
+    expect(sent[2].sources).toEqual([{ layerId: image.id, file: "fichier" }]);
+    expect(JSON.parse(sent[2].context).selection).toEqual([image.id]);
+    expect(ui.queryByRole("list", { name: "Pièces jointes" })).toBeNull();
   } finally {
+    upload.mockRestore();
     cleanup();
     window.close();
     Object.assign(globalThis, previous);

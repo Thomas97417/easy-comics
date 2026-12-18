@@ -27,7 +27,7 @@ export function layerAtPoint(page: ComicPage, point: Point) {
   )?.entry;
 }
 
-function studioImages(page: ComicPage, layerId: string): ImageLayer[] {
+export function studioImages(page: ComicPage, layerId: string): ImageLayer[] {
   const location = layerLocation(page.layers, layerId);
   if (!location) return [];
   const { entry, ancestors } = location;
@@ -38,10 +38,16 @@ function studioImages(page: ComicPage, layerId: string): ImageLayer[] {
       ? [entry] : []);
 }
 
-type Reference = { index: number } & ({ image: ImageLayer } | { file: FileId });
+export type DraftImage =
+  | { id: string; image: ImageLayer; pageId: string; index?: number }
+  | { id: string; file: FileId; index: number; label: string };
+
+export function layerImage(pageId: string, image: ImageLayer, index?: number): DraftImage {
+  return { id: pageId + "/" + image.id, pageId, image, index };
+}
 
 export function annotationImages(pages: ComicPage[], notes: Annotation[], turns: IllustratedTurn[]) {
-  const unique = new Map<string, Reference>();
+  const unique = new Map<string, DraftImage>();
   const sheets = new Map<string, ReturnType<typeof organizeStoryboard>>();
   notes.forEach((note, index) => {
     const { studio, pageId, sourceTurnId, commandIndex } = note;
@@ -49,8 +55,8 @@ export function annotationImages(pages: ComicPage[], notes: Annotation[], turns:
       const page = pages.find((item) => item.id === pageId);
       if (!page || studio.ui || !studio.layerId) return;
       for (const image of studioImages(page, studio.layerId)) {
-        const key = pageId + "/" + image.id;
-        if (!unique.has(key)) unique.set(key, { index, image });
+        const ref = layerImage(pageId, image, index);
+        if (!unique.has(ref.id)) unique.set(ref.id, ref);
       }
       return;
     }
@@ -67,13 +73,42 @@ export function annotationImages(pages: ComicPage[], notes: Annotation[], turns:
       for (const step of section.steps) {
         if (!step.illustration || (commandIndex !== undefined && step.index !== commandIndex)) continue;
         const file = turn.outputs[step.illustration - 1];
-        if (file && !unique.has(file)) unique.set(file, { index, file });
+        if (file && !unique.has(file)) unique.set(file, { id: file, index, file, label: note.label });
       }
     }
   });
-  const images = [...unique.values()].slice(0, maxAnnotationImages);
-  const notice = unique.size > images.length ? `Seules les ${images.length} premières images sur ${unique.size} seront jointes.`
-    : images.length === 1 ? "1 image sera jointe aux annotations."
-    : images.length ? `${images.length} images seront jointes aux annotations.` : undefined;
+  return [...unique.values()];
+}
+
+export function limitDraftImages(items: DraftImage[]) {
+  const images = items.slice(0, maxAnnotationImages);
+  const notice = items.length > images.length
+    ? `Seules les ${images.length} premières images sur ${items.length} seront jointes.`
+    : undefined;
   return { images, notice };
+}
+
+export function draftImageInputs(page: ComicPage, images: DraftImage[]) {
+  const selected = new Set<string>();
+  const attachments: ImageLayer[] = [];
+  const sources: ImageLayer[] = [];
+  const annotations: ({ index: number } & ({ file: FileId } | { image: ImageLayer }))[] = [];
+  for (const ref of images) {
+    if ("file" in ref) {
+      annotations.push({ index: ref.index, file: ref.file });
+    } else if (ref.index !== undefined) {
+      if (ref.pageId === page.id) sources.push(ref.image);
+      else annotations.push({ index: ref.index, image: ref.image });
+    } else {
+      const current = page.id === ref.pageId && layerLocation(page.layers, ref.image.id)?.entry;
+      if (current && current.kind === "image" && current.source === ref.image.source) {
+        selected.add(ref.image.id);
+        sources.push(ref.image);
+      } else {
+        // Keep the preview the user chose if the page or the original drawing changed.
+        attachments.push(ref.image);
+      }
+    }
+  }
+  return { selected, attachments, sources, annotations };
 }

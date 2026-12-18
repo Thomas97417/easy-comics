@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverClose, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { IconButton } from "../../studio-controls";
 import { MessageAnnotations } from "../message-annotations";
+import { ImageGallery } from "../image-gallery";
 import { AnnotatePage, type Selection } from "../storyboard-selection";
 import type { StoryboardDraft } from "../use-storyboard-draft";
 
@@ -75,6 +76,7 @@ export function AnnotationTools({ draft, selection, close }: Props) {
     sources > 0 && notes.some((note) => note.studio) && "L’envoi inclut les annotations de l’atelier et du découpage.",
     sources === 1 && !draft.sourceTurnId && !draft.notes.length && "Le brouillon concerne un découpage de cette conversation.",
     batch?.notice,
+    batch?.gallery?.notice,
     draft.revisingPreview && "L’envoi remplacera l’aperçu en cours. Les illustrations resteront dans le chat.",
   ].filter(Boolean).join(" ");
   const disabled = busy || !batch || !!batch.issue || !notes.length;
@@ -85,6 +87,10 @@ export function AnnotationTools({ draft, selection, close }: Props) {
 
   return (
     <div className="storyboard-tools fixed inset-x-0 z-40 mx-auto flex w-fit max-w-[calc(100vw-1rem)] flex-col items-center gap-1.5">
+      {batch?.gallery && (
+        <ImageGallery images={batch.gallery.items} kind="attachments" remove={batch.gallery.remove} busy={busy}
+          className="max-w-full flex-nowrap overflow-x-auto rounded-xl border bg-popover p-1 shadow-xl [&>li]:shrink-0" />
+      )}
       {!!notes.length && (batch?.issue || notice) && (
         <p role={batch?.issue ? "alert" : "status"}
           className="max-w-lg rounded-lg border bg-popover px-3 py-1.5 text-center text-xs shadow-lg [&[role=alert]]:text-destructive">

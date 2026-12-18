@@ -116,6 +116,7 @@ export function ImageGallery({
     <Dialog>
       <ul
         aria-label={illustrations ? "Illustrations générées" : "Pièces jointes"}
+        data-draft-images={!!remove || undefined}
         className={cn(illustrations ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-1.5", className)}
       >
         {images.map((image, position) => (

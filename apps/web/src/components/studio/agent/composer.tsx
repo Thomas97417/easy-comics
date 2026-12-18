@@ -6,7 +6,7 @@ import type { studioRequest } from "@/lib/comic/agent/studio-annotations";
 import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/components/ui/toast";
-import type { ComicPage } from "@/lib/comic/model";
+import type { ComicPage, LayerEntry } from "@/lib/comic/model";
 import type { Memory, Story } from "@/lib/comic/agent/narrative";
 import { ChatCosts, SendButton } from "./composer-actions";
 import { ComposerContext } from "./composer-context";
@@ -16,6 +16,7 @@ import { AttachmentList, AttachmentMenu } from "./attachments";
 import { MessageField } from "./message-field";
 import { MessageAnnotations } from "./message-annotations";
 import type { StoryboardDraft } from "./use-storyboard-draft";
+import type { DraftGallery } from "./use-draft-images";
 import { NarrativeMemory } from "./narrative-memory";
 import { promptExamples } from "./prompt-examples";
 import { PromptMenu, PromptStarters } from "./prompt-starters";
@@ -40,6 +41,8 @@ type Props = Pick<AgentProps, "editor"> & {
   exhausted?: boolean;
   draft?: StoryboardDraft;
   studio?: ReturnType<typeof studioRequest>;
+  gallery: DraftGallery;
+  attachSelection: (page: ComicPage, entries: LayerEntry[]) => void;
   reuseAttachments?: boolean;
   busy?: boolean;
   stop?: () => void;
@@ -64,6 +67,8 @@ export function Composer({
   exhausted,
   draft,
   studio,
+  gallery,
+  attachSelection,
   reuseAttachments,
   busy,
   stop,
@@ -89,6 +94,7 @@ export function Composer({
   const disabled = stop ? busy : !canSend;
 
   function choose(prompt: string) {
+    if (!draft?.notes.length && selectedEntries.length) attachSelection(page, selectedEntries);
     setText((current) => (current ? current + "\n" + prompt : prompt));
   }
 
@@ -186,7 +192,8 @@ export function Composer({
               </p>
             )}
             {issue && <p role="alert" className="px-3 pt-2 text-xs text-destructive">{issue}</p>}
-            <AttachmentList attachments={attachments} busy={busy} remove={removeAttachment} />
+            {gallery?.notice && <p role="status" className="px-3 pt-2 text-[11px] text-muted-foreground">{gallery.notice}</p>}
+            <AttachmentList attachments={attachments} gallery={gallery} busy={busy} remove={removeAttachment} />
             {reusing && (
               <p className="px-3 pt-2 text-[11px] leading-4 text-muted-foreground">
                 Les pièces jointes du découpage précédent seront réutilisées.

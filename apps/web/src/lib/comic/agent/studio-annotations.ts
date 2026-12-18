@@ -75,17 +75,13 @@ export function studioRequest(comic: Comic, active: ComicPage, notes: Annotation
     return !source || (studio?.layerId && !layerLocation(source.layers, studio.layerId)) ||
       (studio?.point && (studio.point.x > source.width || studio.point.y > source.height));
   });
-  const { images, notice } = annotationImages(comic.pages, notes, turns);
   return {
-    page, images,
+    page, images: annotationImages(comic.pages, notes, turns),
     // readProject only exposes the layers of the page that can be edited.
     annotations: notes.length ? notes.map((note) => note.studio?.layerId && note.pageId !== page.id
       ? { ...note, studio: note.studio.point ? { point: note.studio.point } : { ui: true as const } }
       : note) : undefined,
     issue: missing ? "Une zone annotée est absente du projet. Appliquez la proposition correspondante ou retirez l’annotation." : undefined,
-    notice: [
-      pages.size > 1 && `Seule « ${page.name} » sera modifiable. Les autres pages servent de référence.`,
-      notice,
-    ].filter(Boolean).join(" ") || undefined,
+    notice: pages.size > 1 ? `Seule « ${page.name} » sera modifiable. Les autres pages servent de référence.` : undefined,
   };
 }
