@@ -1,19 +1,19 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "../_generated/dataModel";
 import { mutation, query } from "../_generated/server";
 import { authComponent } from "../auth";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
-import { contextSchema, isImageCommand, planSchema } from "../../agent/commands";
+import { contextSchema, planSchema } from "../../agent/commands";
 import { checkModelSelection, imageEstimate } from "../billing/quota";
-import { optionsSchema, providerForModel } from "../../agent/models";
+import { maxConversationTitle, optionsSchema, providerForModel } from "../../agent/models";
 import { storyboardLayers } from "../../agent/storyboard";
 import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
 import { initialOptions } from "./credentials";
 import { memoryFor } from "./memory";
-import { card, conversationArgs, settings } from "./tables";
+import { summarizeProposal } from "./review";
+import { agentRole, card, conversationArgs, settings } from "./tables";
 
 export const recentCompletions = query({
   args: {},
@@ -38,35 +38,10 @@ export const recentCompletions = query({
   },
 });
 
-function summarizeProposal(turn: Doc<"agentTurns">) {
-  if (turn.status !== "ready" || !turn.plan) return;
+function legacyPageId(context: string) {
   try {
-    const { commands } = planSchema.parse(JSON.parse(turn.plan));
-    if (!commands.length) return;
-    const pageIds = new Set(commands.map(({ pageId }) => pageId));
-    const newPages = commands.flatMap((command) => {
-      if (command.tool !== "createPage") return [];
-      const { pageId: id, name, width, height } = command;
-      pageIds.delete(id);
-      return [{ id, name, width, height }];
-    });
-    const { active, layers } = contextSchema.parse(JSON.parse(turn.context));
-    const originalIds = new Set(layers.map(({ id }) => id));
-    const modifiedIds = new Set(commands.flatMap((command) => {
-      if (command.pageId !== active) return [];
-      if (command.tool === "groupLayers") return command.ids;
-      if (command.tool === "updateLayer" || isImageCommand(command)) return [command.id];
-      return [];
-    }).filter((id) => originalIds.has(id)));
-    return {
-      id: turn._id,
-      pageIds: [...pageIds],
-      newPages,
-      modifiedLayers: modifiedIds.size ? { pageId: active, ids: [...modifiedIds] } : undefined,
-      createdAt: turn._creationTime,
-    };
+    return contextSchema.shape.active.safeParse(JSON.parse(context).active).data;
   } catch {
-    // An unreadable historical plan should not prevent listing the other conversations.
     return undefined;
   }
 }
@@ -80,10 +55,17 @@ export const conversations = query({
     const additional = threads.filter((thread) => thread.conversationKey !== undefined);
     return Promise.all([main, ...additional].map(async (thread, index) => {
       const turn = thread?.active && !thread.working ? await ctx.db.get(thread.active) : undefined;
+      // Older threads did not store their page. Only read their last turn until the next message.
+      const legacy = thread && thread.pageId === undefined && (thread.title || thread.active)
+        ? turn ?? await historyFor(ctx, thread).first() : undefined;
       return {
         conversationKey: thread?.conversationKey,
         lastSelected: thread === selected,
         title: thread?.title ?? `Conversation ${index + 1}`,
+        role: thread?.settings.role ?? "general" as const,
+        pageId: legacy ? legacyPageId(legacy.context) : thread?.pageId,
+        updatedAt: Math.max(thread?.lastMessageAt ?? legacy?._creationTime ?? thread?._creationTime ?? 0,
+          thread?.completion?.at ?? 0),
         working: thread?.working ?? (turn?.status === "planning" || turn?.status === "drawing"),
         completion: thread?.completion,
         proposal: turn ? summarizeProposal(turn) : undefined,
@@ -111,14 +93,35 @@ export const selectConversation = mutation({
   },
 });
 
+function conversationTitle(value: string) {
+  return comicText(value.replace(/\s+/g, " "), maxConversationTitle, "Le titre", true);
+}
+
+export const renameConversation = mutation({
+  args: { ...conversationArgs, title: v.string() },
+  handler: async (ctx, { draftKey, conversationKey, title }) => {
+    const thread = await threadFor(ctx, { ...(await identity(ctx, draftKey)), conversationKey });
+    await rateLimiter.limit(ctx, "agentEdit", { key: thread.ownerId, throws: true });
+    await ctx.db.patch(thread._id, { title: conversationTitle(title), pendingTitleFor: undefined });
+  },
+});
+
 export const createConversation = mutation({
-  args: { draftKey: v.string(), conversationKey: v.string() },
-  handler: async (ctx, { draftKey, conversationKey }) => {
+  args: {
+    draftKey: v.string(), conversationKey: v.string(), title: v.optional(v.string()),
+    pageId: v.optional(v.union(v.string(), v.null())), role: v.optional(agentRole),
+  },
+  handler: async (ctx, { draftKey, conversationKey, title, pageId, role }) => {
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
     if (!isUuid(conversationKey)) throw new ConvexError("Conversation invalide.");
     if (await findThread(ctx, scope)) return;
+    if (pageId != null && !contextSchema.shape.active.safeParse(pageId).success) throw new ConvexError("Page invalide.");
     await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
-    await ctx.db.insert("agentThreads", { ...scope, settings: await initialOptions(ctx, scope.ownerId) });
+    const options = await initialOptions(ctx, scope.ownerId);
+    await ctx.db.insert("agentThreads", {
+      ...scope, pageId, title: title === undefined ? undefined : conversationTitle(title),
+      settings: role ? { ...options, role } : options,
+    });
   },
 });
 

@@ -55,7 +55,7 @@ function mockConversations(draftKey) {
         return () => listeners.delete(listener);
       },
     }),
-    mutation: async (mutation, { conversationKey, requestId, text, completionId, narrative, summary, settings }) => {
+    mutation: async (mutation, { conversationKey, requestId, text, completionId, narrative, summary, settings, title, role, pageId, context }) => {
       switch (getFunctionName(mutation)) {
         case "agent/studio:configure":
           settingsByConversation.set(conversationKey, settings);
@@ -64,7 +64,10 @@ function mockConversations(draftKey) {
           memory = [{ ...memory[0], summary, corrected: true }];
           break;
         case "agent/studio:createConversation":
-          summaries = [...summaries, { conversationKey, title: "Conversation 2", working: false }];
+          summaries = [...summaries, { conversationKey, title: title ?? "Conversation 2", working: false, role, pageId }];
+          break;
+        case "agent/studio:renameConversation":
+          update(conversationKey, { title });
           break;
         case "agent/studio:selectConversation":
           summaries = summaries.map((item) => ({ ...item, lastSelected: item.conversationKey === conversationKey }));
@@ -75,7 +78,7 @@ function mockConversations(draftKey) {
             _id: requestId, requestId, text, status: "planning", settings: defaultOptions,
             attachments: [], outputs: [], spent: 0, costKnown: true,
           });
-          update(conversationKey, { title: text, working: true });
+          update(conversationKey, { title: text, working: true, pageId: JSON.parse(context).active });
           break;
         case "agent/studio:markCompletionRead": {
           const { completion } = summaries.find((summary) => summary.conversationKey === conversationKey);
@@ -119,6 +122,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
   Object.defineProperty(dom.window.document, "fonts", { value: { load: async () => [] } });
   const globals = {
     window: dom.window, document: dom.window.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement,
+    FormData: dom.window.FormData,
     Node: dom.window.Node, getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
     requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
@@ -181,6 +185,15 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
       ),
     ));
     const field = () => ui.getByRole("textbox", { name: "Message à l’agent" });
+    const picker = () => ui.getByRole("button", { name: /Changer de conversation/ });
+    async function menu() {
+      fireEvent.click(picker());
+      return within(await ui.findByRole("dialog", { name: /Conversations récentes/ }));
+    }
+    async function choose(name) {
+      const list = await menu();
+      await act(async () => fireEvent.click(list.getByRole("button", { name })));
+    }
     function typeMessage(text) {
       const input = field();
       fireEvent.focusIn(input);
@@ -243,6 +256,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(ui.getByRole("button", { name: "Arrêter après cet appel" }).disabled).toBe(false);
 
     await act(async () => fireEvent.click(ui.getByRole("button", { name: "Nouvelle conversation" })));
+    expect(ui.getByRole("button", { name: "Contexte · Page 1" })).toBeTruthy();
+    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Créer" })));
     expect(field().value).toBe("");
     expect(quickToggle().getAttribute("aria-checked")).toBe("true");
     await send("Écrire le dialogue");
@@ -259,8 +274,16 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
       data: { position: "bottom-left" },
       actionProps: { children: "Ouvrir" },
     });
-    const unreadConversation = ui.getByRole("button", { name: /Préparer le décor.*Nouveau résultat/ });
-    fireEvent.click(unreadConversation);
+    expect(picker().textContent).toContain("Écrire le dialogue");
+    const list = await menu();
+    const active = list.getByRole("button", { name: /Écrire le dialogue.*En cours/ });
+    expect(active.getAttribute("aria-current")).toBe("true");
+    fireEvent.keyDown(active, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(list.getByRole("button", { name: /Préparer le décor.*Page 1.*Généraliste.*Non lu/ }));
+    expect(agent.read).toHaveLength(0);
+    fireEvent.click(list.getByRole("button", { name: "Par page" }));
+    expect(list.getAllByRole("heading", { name: "Page 1" })).toHaveLength(1);
+    fireEvent.click(list.getByRole("button", { name: /Préparer le décor.*Non lu/ }));
     await waitFor(() => expect(field().value).toBe("Brouillon du décor"));
     expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(false);
     fireEvent.click(memory());
@@ -279,7 +302,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
     expect(agent.read).toEqual([main]);
 
-    fireEvent.click(ui.getByRole("button", { name: /Écrire le dialogue.*En cours/ }));
+    await choose(/Écrire le dialogue.*En cours/);
     fireEvent.click(ui.getByRole("button", { name: "Propriétés" }));
     act(() => agent.finish(second, "Le dialogue est prêt."));
     expect(ui.getByRole("button", { name: "Agents IA Nouveau résultat" })).toBeTruthy();
@@ -328,19 +351,46 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: mainConversation });
     expect(within(await ui.findByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
     expect(quickToggle().getAttribute("aria-checked")).toBe("false");
-    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Préparer la chute" })));
+    await choose(/Préparer la chute/);
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: second });
     expect(quickToggle().getAttribute("aria-checked")).toBe("true");
-    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Préparer le décor" })));
+    await choose(/Préparer le décor/);
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: mainConversation });
     expect((await reopen()).getByText("Le décor est prêt.")).toBeTruthy();
-    fireEvent.click(ui.getByRole("button", { name: "Préparer la chute" }));
+    await choose(/Préparer la chute/);
     await waitFor(() => expect(quickToggle().getAttribute("aria-checked")).toBe("true"));
     expect((await reopen()).getByText("La chute est prête.")).toBeTruthy();
-    fireEvent.click(ui.getByRole("button", { name: "Préparer le décor" }));
+    await choose(/Préparer le décor/);
     expect((await reopen()).getByText("Le décor est prêt.")).toBeTruthy();
     expect(quickToggle().getAttribute("aria-checked")).toBe("false");
     expect(agent.memories).toHaveLength(4);
+    const recent = await menu();
+    fireEvent.click(recent.getByRole("button", { name: "Renommer la conversation" }));
+    const title = recent.getByRole("textbox", { name: "Titre de la conversation" });
+    function typeTitle(value) {
+      fireEvent.change(title, { target: { value } });
+      fireEvent.keyUp(title, { key: "End" });
+    }
+    typeTitle("   ");
+    expect(recent.getByRole("button", { name: "Enregistrer le titre" }).disabled).toBe(true);
+    typeTitle("La jetée");
+    await act(async () => fireEvent.click(recent.getByRole("button", { name: "Enregistrer le titre" })));
+    expect(picker().textContent).toContain("La jetée");
+    expect((await reopen()).getByText("Le décor est prêt.")).toBeTruthy();
+    expect(picker().textContent).toContain("La jetée");
+    fireEvent.click(ui.getByRole("button", { name: "Nouvelle conversation" }));
+    const createDialog = within(await ui.findByRole("dialog", { name: "Nouvelle conversation" }));
+    fireEvent.change(createDialog.getByRole("textbox", { name: /Titre/ }), { target: { value: "Fiche d’Iris" } });
+    fireEvent.click(createDialog.getByRole("button", { name: /Contexte/ }));
+    fireEvent.click(await ui.findByRole("menuitemradio", { name: "Tout le projet" }));
+    fireEvent.click(createDialog.getByRole("button", { name: /Rôle de l’agent/ }));
+    fireEvent.click(await ui.findByRole("menuitemradio", { name: /Scénariste/ }));
+    await act(async () => fireEvent.click(createDialog.getByRole("button", { name: "Créer" })));
+    expect(picker().textContent).toMatch(/Fiche d’Iris.*Tout le projet.*Scénariste/);
+    const grouped = await menu();
+    fireEvent.click(grouped.getByRole("button", { name: "Par page" }));
+    expect(grouped.getAllByRole("heading").map((el) => el.textContent)).toContain("Tout le projet");
+    expect(grouped.getByRole("heading", { name: "Page 1" })).toBeTruthy();
   } finally {
     await act(async () => cleanup());
     layoutEffect.mockRestore();

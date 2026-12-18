@@ -9,7 +9,7 @@ import {
   annotation, annotationSources, maxAnnotatedPlans, maxRequestLength, requestLength, validateAnnotations,
 } from "../../agent/annotations";
 import { contextSchema, maxAgentAttachments, planSchema } from "../../agent/commands";
-import { optionsSchema } from "../../agent/models";
+import { maxConversationTitle, optionsSchema } from "../../agent/models";
 import { revisePlan, validatePlan } from "../../agent/validate";
 import { activeFor, annotatedTurn, cardsFor, identity, owned, threadFor } from "./access";
 import { requireProvider } from "./credentials";
@@ -162,7 +162,11 @@ export const send = mutation({
     await ctx.db.patch(thread._id, {
       active: id,
       working: true,
-      title: thread.title ?? (title.length > 60 ? title.slice(0, 59).join("").trimEnd() + "…" : title.join("")),
+      pageId: thread.pageId === null ? null : data.active,
+      lastMessageAt: Date.now(),
+      pendingTitleFor: thread.title ? undefined : id,
+      title: thread.title ?? (title.length > maxConversationTitle
+        ? title.slice(0, maxConversationTitle - 1).join("").trimEnd() + "…" : title.join("")),
     });
     await schedule(ctx, id, 0);
     return id;

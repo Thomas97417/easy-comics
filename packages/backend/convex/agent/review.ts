@@ -1,5 +1,5 @@
 import { ConvexError } from "convex/values";
-import { contextSchema, planSchema } from "../../agent/commands";
+import { contextSchema, isImageCommand, planSchema } from "../../agent/commands";
 import { reviewPlan } from "../../agent/review";
 import { revisePlan, validatePlan, type Drawing } from "../../agent/validate";
 import type { Doc } from "../_generated/dataModel";
@@ -7,6 +7,39 @@ import type { MutationCtx } from "../_generated/server";
 import { owned } from "./access";
 
 type Turn = Doc<"agentTurns">;
+
+export function summarizeProposal(turn: Turn) {
+  if (turn.status !== "ready" || !turn.plan) return;
+  try {
+    const { commands } = planSchema.parse(JSON.parse(turn.plan));
+    if (!commands.length) return;
+    const pageIds = new Set(commands.map(({ pageId }) => pageId));
+    const newPages = commands.flatMap((command) => {
+      if (command.tool !== "createPage") return [];
+      const { pageId: id, name, width, height } = command;
+      pageIds.delete(id);
+      return [{ id, name, width, height }];
+    });
+    const { active, layers } = contextSchema.parse(JSON.parse(turn.context));
+    const originalIds = new Set(layers.map(({ id }) => id));
+    const modifiedIds = new Set(commands.flatMap((command) => {
+      if (command.pageId !== active) return [];
+      if (command.tool === "groupLayers") return command.ids;
+      if (command.tool === "updateLayer" || isImageCommand(command)) return [command.id];
+      return [];
+    }).filter((id) => originalIds.has(id)));
+    return {
+      id: turn._id,
+      pageIds: [...pageIds],
+      newPages,
+      modifiedLayers: modifiedIds.size ? { pageId: active, ids: [...modifiedIds] } : undefined,
+      createdAt: turn._creationTime,
+    };
+  } catch {
+    // An unreadable historical plan should not prevent listing the other conversations.
+    return undefined;
+  }
+}
 
 export function reviewedPlan(turn: Turn, excluded: string[], changes: { index: number; value: string }[] = []) {
   if (!turn.plan) throw new ConvexError("Proposition introuvable.");

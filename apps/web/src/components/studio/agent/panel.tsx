@@ -6,7 +6,7 @@ import type { DirectProvider, ProviderConnections } from "@my-better-t-app/backe
 import { BillingContext, useAgentAccess } from "@/components/subscription/access";
 import { Chat, type ChatProps } from "./chat";
 import { AgentConnections } from "./connections";
-import { ConversationPicker } from "./conversation-picker";
+import { ConversationPicker } from "./conversations/picker";
 import { AgentLoading } from "./loading";
 import { AgentSetup } from "./setup";
 import type { AgentProps, ConversationKey, ConversationSummary, OpenConnections } from "./types";
@@ -87,7 +87,7 @@ function Chats({ conversations, selected, select, connections, keyPreviews, ...p
         className={managingConnections ? undefined : "flex min-h-0 flex-1 flex-col outline-none"}
       >
         <ConversationPicker
-          draftKey={props.editor.draftKey}
+          editor={props.editor}
           conversations={conversations}
           selected={selected}
           visible={props.visible && !managingConnections}

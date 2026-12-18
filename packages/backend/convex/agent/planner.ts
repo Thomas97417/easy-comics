@@ -18,6 +18,7 @@ import { studioTools } from "./tools";
 
 export async function planRequest(
   key: string, turn: Doc<"agentTurns">, text: string, context: AgentContext, references: Reference[], publish: Publish,
+  suggestTitle = false,
 ): Promise<unknown> {
   const model = chatModels[turn.settings.chatModel as keyof typeof chatModels];
   if (!model) throw new ProviderError("Modèle de conversation indisponible.");
@@ -26,14 +27,18 @@ export async function planRequest(
   const messages: ModelMessage[] = [{ role: "user", content: parts }];
   const role = turn.settings.role ?? "general";
   const remember = narrativeTargets(turn.narrative).length > 0;
-  const outputSchema = providerSchema(role, remember);
+  const outputSchema = providerSchema(role, remember, suggestTitle);
   const router = model.provider === "openrouter" || model.provider === "trame";
-  const toolSchema = router ? undefined : remember ? providerSchema(role) : outputSchema;
+  const toolSchema = router ? undefined : remember || suggestTitle ? providerSchema(role) : outputSchema;
   const middleware = [trackPlanning(turn, publish)];
   const systemPrompts = [
     instructions, roleInstructions[role], toolInstructions, ...(allowsImages(role) ? [imageInstructions] : []),
     ...(turn.narrative?.length ? [memoryInstructions] : []),
   ];
+  if (suggestTitle) systemPrompts.push(
+    "Dans conversationTitle, donne un titre français de 3 à 6 mots qui distingue le sujet de la demande " +
+    "(ex. Répliques d’Iris, Découpage en 6 cases). Évite les formules de demande, le rôle et le numéro de page.",
+  );
   if (turn.annotations?.length) {
     systemPrompts.push(
       "Pour chaque annotation, retrouve dans history la réponse portant son sourceTurnId. " +

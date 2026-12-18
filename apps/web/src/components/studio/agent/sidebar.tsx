@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PropertiesPanel } from "../properties-panel";
 import { IconButton } from "../studio-controls";
-import { UnreadDot } from "./conversation-picker";
 import { AgentLoading } from "./loading";
 import type { RegisterReview } from "./types";
 import type { useAgentConversations } from "./use-agent-conversations";
@@ -59,7 +58,11 @@ export function StudioSidebar({
               >
                 <Icon aria-hidden="true" className="size-3.5" />
                 {mode ? "Agents IA" : "Propriétés"}
-                {mode && unread && <UnreadDot />}
+                {mode && unread && (
+                  <span className="size-2 shrink-0 rounded-full bg-brand">
+                    <span className="sr-only">Nouveau résultat</span>
+                  </span>
+                )}
               </Button>
             );
           })}

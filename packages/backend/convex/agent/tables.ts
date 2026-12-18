@@ -8,6 +8,7 @@ export const conversationKey = v.optional(v.string());
 export const conversationArgs = { draftKey: v.string(), conversationKey };
 export const directProvider = v.union(v.literal("gemini"), v.literal("openai"));
 export const agentProvider = v.union(v.literal("openrouter"), directProvider);
+export const agentRole = v.union(v.literal("general"), v.literal("writer"), v.literal("illustrator"), v.literal("lettering"));
 export const directKeyPreview = v.union(
   v.object({ prefix: v.string(), suffix: v.string(), maskedLength: v.optional(v.number()) }),
   v.null(),
@@ -15,7 +16,7 @@ export const directKeyPreview = v.union(
 export const settings = v.object({
   direct: v.boolean(),
   includeMemory: v.optional(v.boolean()),
-  role: v.optional(v.union(v.literal("general"), v.literal("writer"), v.literal("illustrator"), v.literal("lettering"))),
+  role: v.optional(agentRole),
   chatModel: v.string(),
   imageModel: v.string(),
   dictation: v.optional(v.union(v.literal("auto"), v.literal("browser"), agentProvider)),
@@ -69,6 +70,10 @@ export const agentTables = {
     // No selected secondary thread means the main conversation, even before its first message.
     lastSelected: v.optional(v.literal(true)),
     title: v.optional(v.string()),
+    pendingTitleFor: v.optional(v.id("agentTurns")),
+    // null keeps a project-wide conversation out of individual page groups.
+    pageId: v.optional(v.union(v.string(), v.null())),
+    lastMessageAt: v.optional(v.number()),
     settings,
     active: v.optional(v.id("agentTurns")),
     working: v.optional(v.boolean()),
