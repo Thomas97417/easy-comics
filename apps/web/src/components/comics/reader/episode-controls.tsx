@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, BookOpen, RotateCcw } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { Publication } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,17 @@ const chapterButton = cn(
 const primaryButton = cn(chapterButton, "bg-brand text-brand-foreground hover:bg-[#ff603c]");
 const secondaryButton = "inline-flex h-10 items-center gap-1.5 rounded-md px-2 text-[13px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground";
 
+export function ChapterEnd({ chapter, children }: { chapter?: number; children: ReactNode }) {
+  return (
+    <div id="fin-du-chapitre" className="mx-auto max-w-[34rem] scroll-mt-[40dvh] bg-background px-4 py-8 text-center sm:px-7 sm:py-10">
+      <h2 className="comic-type flex items-center justify-center gap-4 text-3xl before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border sm:text-4xl">
+        <span>{chapter ? `Fin du chapitre ${chapter}` : "Fin de la lecture"}<span aria-hidden="true" className="text-brand">.</span></span>
+      </h2>
+      {children}
+    </div>
+  );
+}
+
 export function EpisodeEnd({ publication, openChapter, fullscreen, restart }: {
   publication: Publication;
   openChapter: (id: string, fromEnd: boolean) => void;
@@ -53,10 +64,7 @@ export function EpisodeEnd({ publication, openChapter, fullscreen, restart }: {
     <SeriesLike seriesId={series._id} liked={!!viewer?.followedSeries} count={series.follows} />
   );
   return (
-    <div id="fin-du-chapitre" className="mx-auto max-w-[34rem] scroll-mt-[40dvh] bg-background px-4 py-8 text-center sm:px-7 sm:py-10">
-      <h2 className="comic-type flex items-center justify-center gap-4 text-3xl before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border sm:text-4xl">
-        <span>{series ? `Fin du chapitre ${series.chapter ?? 1}` : "Fin de la lecture"}<span aria-hidden="true" className="text-brand">.</span></span>
-      </h2>
+    <ChapterEnd chapter={series ? series.chapter ?? 1 : undefined}>
       {previousChapter && !nextChapter && <p className="mt-2 text-sm text-muted-foreground">Dernier chapitre disponible</p>}
       {series && multiple && (
         <nav aria-label="Navigation entre les chapitres" className="mt-6 flex gap-2 sm:gap-3">
@@ -96,6 +104,6 @@ export function EpisodeEnd({ publication, openChapter, fullscreen, restart }: {
             : <ChapterCommentsButton count={commentCount} label="Voir les commentaires du chapitre" />)}
         </div>
       )}
-    </div>
+    </ChapterEnd>
   );
 }

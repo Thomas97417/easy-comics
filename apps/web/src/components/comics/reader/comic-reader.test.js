@@ -6,6 +6,37 @@ import { SeriesReadLink } from "./series-read-link";
 
 setupReaderTests();
 
+test("en page entière, chaque moitié de la planche tourne la page dans le bon sens", () => {
+  const { view, images, key } = renderReader(["1", "2", "3"]);
+  function clickPage(clientX) {
+    const sheet = view.querySelector(".reader-sheet");
+    sheet.getBoundingClientRect = () => ({ left: 300, width: 400 });
+    fireEvent.click(sheet.querySelector("img"), { clientX });
+  }
+
+  clickPage(450);
+  expect(images()).toEqual(["1"]);
+  clickPage(550);
+  expect(images()).toEqual(["2"]);
+  key("f");
+  clickPage(550);
+  expect(images()).toEqual(["3"]);
+  clickPage(550);
+  expect(images()).toEqual(["3"]);
+  clickPage(450);
+  expect(images()).toEqual(["2"]);
+});
+
+test("le clic sur la planche ne tourne pas la page en zoom avant ou en double page", () => {
+  const { click, view, images } = renderReader(["1", "2", "3"]);
+  click("Zoom avant");
+  fireEvent.click(view.querySelector("img"), { clientX: 600 });
+  expect(images()).toEqual(["1"]);
+  click("Double page");
+  fireEvent.click(view.querySelector("img"), { clientX: 600 });
+  expect(images()).toEqual(["1", "2"]);
+});
+
 test("les flèches respectent les limites et la double page impaire, même en changeant de mode", () => {
   const { click, images, key } = renderReader(["1", "2", "3", "4", "5"]);
   key("ArrowLeft");

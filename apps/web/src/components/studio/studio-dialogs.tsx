@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
-import { PagePreview, PreviewDialog } from "@/components/comics/page-preview";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { AdaptDialog } from "./adapt-dialog";
 import { layerShortcuts, shortcutText } from "./layer-shortcuts";
+import { StudioPreview } from "./studio-preview";
 import type { StudioDialog } from "./studio-header";
 
 type Props = {
@@ -22,14 +22,6 @@ type Props = {
   dialog: StudioDialog;
   onClose: () => void;
 };
-
-function Preview({ editor }: Pick<Props, "editor">) {
-  return (
-    <PreviewDialog title={editor.comic.title}>
-      <PagePreview webtoon={editor.comic.webtoon} pages={editor.comic.pages} startPageId={editor.page.id} />
-    </PreviewDialog>
-  );
-}
 
 function Rename({ editor, onClose }: Omit<Props, "dialog">) {
   const [title, setTitle] = useState(editor.comic.title);
@@ -85,6 +77,9 @@ const shortcuts = [
 ];
 
 export function StudioDialogs({ editor, dialog, onClose }: Props) {
+  if (dialog === "preview") {
+    return <StudioPreview comic={editor.comic} startPageId={editor.page.id} onClose={onClose} />;
+  }
   return (
     <Dialog
       open
@@ -93,7 +88,6 @@ export function StudioDialogs({ editor, dialog, onClose }: Props) {
       }}
     >
       {dialog === "adapt" && <AdaptDialog comic={editor.comic} onClose={onClose} />}
-      {dialog === "preview" ? <Preview editor={editor} /> : null}
       {dialog === "rename" ? <Rename editor={editor} onClose={onClose} /> : null}
       {dialog === "shortcuts" ? (
         <DialogContent className="max-h-[calc(100svh-2rem)] grid-rows-[auto_minmax(0,1fr)] rounded-xl p-5 sm:max-w-md">
