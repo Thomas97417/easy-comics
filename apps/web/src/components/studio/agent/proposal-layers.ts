@@ -45,7 +45,11 @@ export function proposalLayerChanges(
     for (const { entry, ancestors } of layerLocations(proposed.layers)) {
       const before = previous.get(entry.id);
       if (!before) changes.set(entry.id, "new");
-      else if (before.entry !== entry || before.ancestors.at(-1)?.id !== ancestors.at(-1)?.id) {
+      else if (
+        before.entry !== entry ||
+        before.ancestors.at(-1)?.id !== ancestors.at(-1)?.id ||
+        (review?.modifiedLayers.pageId === page.id && review.modifiedLayers.ids.has(entry.id))
+      ) {
         changes.set(entry.id, "modified");
       }
     }

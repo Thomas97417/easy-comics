@@ -1,21 +1,19 @@
 import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { validatePlan } from "@my-better-t-app/backend/agent/validate";
-import { bubblePresets } from "../bubbles/presets";
-import { bubbleStyleOf } from "../bubbles/style";
-import { aimBubbleTail } from "../bubbles/tail-edit";
+import { layerReferences } from "@my-better-t-app/backend/agent/references";
+import { shapePoints } from "@my-better-t-app/backend/panel-shapes";
+import { applyAppearance, createArtwork } from "./appearance";
+import { clipLayer, cutArtwork, frameFor, moveArtwork } from "./panels";
+import { panelEdits } from "../panels/transform";
 import { groupLayers } from "../layer-groups";
-import { layerLocation, mapLayers } from "../layer-stack";
-import { fillFrame, layoutPanels, newPage, newPanel, newText } from "../model";
-import type { Comic, ComicPage, Layer, LayerEntry } from "../model";
+import { layerLocation, layerLocations, mapLayers } from "../layer-stack";
+import { fillFrame, layoutPanels, newPage, newPanel } from "../model";
+import type { Comic, ComicPage, Layer } from "../model";
 import { encodeComicFile } from "../project-file";
 import { readProject } from "./project";
 
 export type Scope = { active: string; selection: string[] };
 type ProposalIds = { pageIds: ReadonlyMap<string, string>; layerIds: ReadonlyMap<string, string> };
-
-function appearance(preset: string) {
-  return bubblePresets.find((item) => item.id === preset)!.appearance;
-}
 
 export function compose(
   comic: Comic,
@@ -38,7 +36,14 @@ export function compose(
   const { plan } = validatePlan(value, context);
   const pages = new Map<string, ComicPage>();
   const ids = new Map<string, string>();
-  const modifiedIds = new Set<string>();
+  const existing = new Set(context.layers.map((item) => item.id));
+  const modifiedIds = new Set(plan.commands.flatMap(layerReferences).filter((key) => existing.has(key)));
+  function allocate(key: string) {
+    const id = ids.get(key) ?? previousIds?.layerIds.get(key) ?? crypto.randomUUID();
+    ids.set(key, id);
+    return id;
+  }
+  const groupId = (id: string) => allocate(":panel:" + id);
   const resolve = (id: string) => ids.get(id) ?? id;
   for (const c of plan.commands) {
     if (c.tool === "createPage") {
@@ -50,13 +55,12 @@ export function compose(
     }
     const page = pages.get(c.pageId) ?? active;
     let layers = page.layers;
-    function add(id: string, entry: LayerEntry) {
+    function add(id: string, entry: Layer, panelId?: string) {
       entry.id = previousIds?.layerIds.get(id) ?? entry.id;
       ids.set(id, entry.id);
-      layers = [...layers, entry];
+      layers = panelId ? clipLayer(layers, resolve(panelId), entry, groupId(panelId)) : [...layers, entry];
     }
     function update(id: string, transform: (layer: Layer) => Layer) {
-      if (!ids.has(id)) modifiedIds.add(id);
       let found = false;
       layers = mapLayers(layers, (layer) => {
         if (layer.id !== resolve(id) || layer.locked) return layer;
@@ -71,7 +75,10 @@ export function compose(
           c.layout === "custom"
             ? c.frames.map((frame) => newPanel(page, frame.bounds))
             : layoutPanels(page, c.layout);
-        frames.forEach((frame, i) => add(c.frames[i].id, { ...frame, name: "Case " + (i + 1) }));
+        frames.forEach((frame, i) => {
+          const { id, shape, polygon } = c.frames[i];
+          add(id, { ...frame, name: "Case " + (i + 1), polygon: shapePoints(shape, polygon) });
+        });
         break;
       }
       case "editImage":
@@ -79,55 +86,67 @@ export function compose(
         const source = images.get(c.id);
         if (!source && !draft) throw new Error("Illustration manquante.");
         if (c.tool === "generateImage" && !layerLocation(layers, resolve(c.id))) {
-          add(c.id, { ...newPanel(page, c.bounds), name: "Illustration", border: 0 });
+          const parent = c.panelId ? frameFor(layers, resolve(c.panelId)) : undefined;
+          const box =
+            c.bounds ?? (parent && { x: parent.x, y: parent.y, width: parent.width, height: parent.height });
+          add(
+            c.id,
+            { ...newPanel(page, box), rotation: parent?.rotation ?? 0, name: "Illustration", border: 0 },
+            c.panelId,
+          );
         }
         update(c.id, (frame) => {
           if (frame.kind !== "panel" && frame.kind !== "image") throw new Error("Case incompatible.");
-          return fillFrame(frame, source ?? new Blob());
+          const filled = fillFrame(frame, source ?? new Blob());
+          if (frame.kind === "image") filled.imagePlacement = frame.imagePlacement;
+          return filled;
         });
         break;
       }
+      case "addEffect":
+      case "addSound":
       case "addBubble":
       case "addText": {
-        const { bounds, text, font, align, color, fontSize } = c;
-        const layer = newText(page, c.tool === "addBubble" ? "bubble" : "text");
-        add(c.id, {
-          ...layer,
-          ...bounds,
-          text,
-          font: font ?? layer.font,
-          align: align ?? layer.align,
-          color: color ?? layer.color,
-          fontSize: fontSize ?? layer.fontSize,
-          ...(c.tool === "addBubble" ? appearance(c.preset) : {}),
-        });
+        const parent = c.panelId ? frameFor(layers, resolve(c.panelId)) : undefined;
+        add(c.id, createArtwork(page, c, parent), c.panelId);
         break;
       }
+      case "placeInPanel":
+      case "removeFromPanel":
+      case "moveLayer":
+        layers = moveArtwork(layers, c, resolve, groupId);
+        break;
+      case "cutPanel":
+        layers = cutArtwork(layers, resolve(c.id), c, allocate, draft);
+        if (layerLocations(layers).length > 600) throw new Error("Trop de calques après cette découpe.");
+        break;
       case "updateLayer": {
-        const { preset, bubbleTail, ...patch } = c.patch;
-        update(c.id, (layer) => {
-          const updated = { ...layer, ...(preset && appearance(preset)), ...patch };
-          if (!bubbleTail || updated.kind !== "bubble") return updated;
-          const { target, ...settings } = bubbleTail;
-          const bubble = { ...updated, bubbleStyle: { ...bubbleStyleOf(updated), ...settings } };
-          if (!target) return bubble;
-          const point = { x: page.width * (target.x / 100), y: page.height * (target.y / 100) };
-          return { ...bubble, bubbleStyle: aimBubbleTail(bubble, point, settings) };
-        });
+        const { x, y, width, height, rotation, flipX, flipY } = c.patch;
+        const patch = Object.fromEntries(
+          Object.entries({ x, y, width, height, rotation, flipX, flipY }).filter(
+            ([, value]) => value !== undefined,
+          ),
+        );
+        const edits = panelEdits(layers, [{ id: resolve(c.id), patch }]);
+        update(c.id, (layer) => applyAppearance(page, layer, c.patch));
+        if (edits.length > 1) {
+          const children = new Map(edits.slice(1).map((edit) => [edit.id, edit.patch]));
+          layers = mapLayers(layers, (layer) =>
+            children.has(layer.id) ? { ...layer, ...children.get(layer.id) } : layer,
+          );
+          for (const id of children.keys()) if (existing.has(id)) modifiedIds.add(id);
+        }
         break;
       }
       case "groupLayers": {
-        const id = previousIds?.layerIds.get(c.id) ?? crypto.randomUUID();
+        const id = allocate(c.id);
         const next = groupLayers(layers, new Set(c.ids.map(resolve)), {
           id,
           kind: "group",
           locked: false,
           name: c.name,
         });
-        if (next === layers)
-          throw new Error("Regroupement impossible. Vérifiez les calques et les verrous.");
-        for (const target of c.ids) if (!ids.has(target)) modifiedIds.add(target);
-        ids.set(c.id, id);
+        if (next === layers) throw new Error("Regroupement impossible. Vérifiez les calques et les verrous.");
         layers = next;
         break;
       }

@@ -3,6 +3,7 @@ import { v, type Infer } from "convex/values";
 export const planningLabels = {
   inspectPage: "Lecture de la planche",
   inspectLayer: "Lecture du calque",
+  getStudioPresets: "Consultation des modèles de l’atelier",
   inspectSelection: "Vérification de la sélection",
   getPagePreview: "Examen de la planche",
   measureText: "Estimation de la place du texte",

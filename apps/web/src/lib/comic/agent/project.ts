@@ -1,7 +1,7 @@
 import type { AgentContext } from "@my-better-t-app/backend/agent/commands";
 import { bubbleLayout } from "../bubbles/layout";
 import { bubbleTailSettings } from "../bubbles/tail-base";
-import { layerLocations, selectedLayerEntries } from "../layer-stack";
+import { layerLocations, panelFrame, selectedLayerEntries } from "../layer-stack";
 import type { Comic, ComicPage } from "../model";
 
 export function readProject(comic: Comic, page: ComicPage, selected: ReadonlySet<string>): AgentContext {
@@ -23,31 +23,31 @@ export function readProject(comic: Comic, page: ComicPage, selected: ReadonlySet
     layers: layerLocations(page.layers).map(({ entry, ancestors }) => {
       const base = {
         id: entry.id,
-        kind: entry.kind === "effect" ? "panel" as const : entry.kind,
+        kind: entry.kind,
         name: entry.name.slice(0, 200),
         parent: ancestors.at(-1)?.id,
-        // The agent protocol has no procedural effect. Expose its footprint as read-only.
-        locked: entry.kind === "effect" || entry.locked || ancestors.some((a) => a.locked),
+        locked: entry.locked || ancestors.some((a) => a.locked),
       };
-      if (entry.kind === "group") return base;
+      if (entry.kind === "group") return { ...base, frameId: panelFrame(entry)?.id };
       const { x, y, width, height, rotation, hidden, flipX, flipY } = entry;
       return {
         ...base,
         bounds: { x, y, width, height },
         rotation,
         hidden,
+        overflow: entry.overflow,
+        fill: entry.fill, opacity: entry.opacity, border: entry.border, borderColor: entry.borderColor,
+        ...("radius" in entry && { radius: entry.radius, polygon: entry.polygon }),
+        ...(entry.kind === "image" && { fit: entry.fit, imagePlacement: entry.imagePlacement }),
+        ...(entry.kind === "effect" && { effect: entry.effect }),
+        ...(entry.kind === "text" && { sound: entry.sound }),
         ...(flipX && { flipX }),
         ...(flipY && { flipY }),
         ...("text" in entry && {
           text: entry.text.slice(0, 1200), fontSize: entry.fontSize, font: entry.font, align: entry.align,
-          color: entry.color,
+          color: entry.color, textStroke: entry.textStroke, verticalAlign: entry.verticalAlign,
         }),
-        ...(selection.has(entry.id) && {
-          fill: entry.fill, opacity: entry.opacity, border: entry.border, borderColor: entry.borderColor,
-          ...("radius" in entry && { radius: entry.radius }),
-          ...(entry.kind === "image" && { fit: entry.fit }),
-        }),
-        ...(entry.kind === "bubble" && selection.has(entry.id) && {
+        ...(entry.kind === "bubble" && {
           bubbleTail: bubbleTailSettings(bubbleLayout(entry)),
         }),
       };

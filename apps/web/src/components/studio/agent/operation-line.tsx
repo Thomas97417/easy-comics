@@ -11,6 +11,7 @@ import { TraceCost } from "./trace-cost";
 const icons = {
   inspectPage: FileText,
   inspectLayer: Layers3,
+  getStudioPresets: Layers3,
   inspectSelection: SquareDashedMousePointer,
   getPagePreview: ScanSearch,
   measureText: ScanText,

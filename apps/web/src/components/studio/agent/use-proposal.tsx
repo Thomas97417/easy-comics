@@ -4,6 +4,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { isImageCommand } from "@my-better-t-app/backend/agent/commands";
 import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { toast } from "@/components/ui/toast";
+import { prepareCuts } from "@/lib/comic/agent/panels";
 import { compose } from "@/lib/comic/agent/compose";
 import { drawingBlob } from "@/lib/comic/agent/files";
 import type { Comic } from "@/lib/comic/model";
@@ -138,6 +139,9 @@ export function useProposal({
         signal.throwIfAborted();
         if (!needed.has(c.id) || images.has(c.id)) continue;
         images.set(c.id, await drawingBlob(draftKey, active.outputs[i], signal));
+      }
+      if (plan.commands.some((command) => command.tool === "cutPanel")) {
+        await prepareCuts(editor.comic, plan, images);
       }
       if (!signal.aborted) show(active, plan, images, action);
     } catch (error) {

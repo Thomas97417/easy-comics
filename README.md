@@ -167,6 +167,10 @@ Dans **Atelier → Agents IA**, cliquer sur le micro à côté de la flèche d�
 
 L’agent peut modifier les calques déverrouillés de la planche active. Indiquer une case, citer un dialogue ou annoter une bulle suffit si la cible est identifiable. La sélection sur le canevas reste facultative. Un groupe verrouillé protège tous ses descendants.
 
+L’agent peut découper une case, dessiner son contour, y placer des calques sous un masque d’écrêtage et changer leur ordre. Les effets, trames et onomatopées restent modifiables dans l’atelier. On peut préciser la direction des traits, la densité des points, la courbure des lettres ou la couleur du contour, sans relancer la génération de l’illustration.
+
+> Dans la deuxième case, dirige les rayons vers le poing et ajoute un « CRAC ! » rouge à contour noir qui dépasse du cadre. Garde le visage et le dialogue bien dégagés.
+
 Ouvrir le découpage depuis le chat ou, en mode **Aperçu**, cliquer sur **Examiner** au-dessus du canevas. La fenêtre affiche une case à la fois. Sur une planche à plusieurs cases, choisir une case dans la miniature ou dans la barre de navigation sur mobile. Pour les nouvelles illustrations, l’agent fournit un résumé en français avec le prompt. **Prompt complet** permet de consulter les consignes de génération. Si le résumé manque ou si le prompt a été modifié, le découpage affiche directement le prompt ou un extrait.
 
 Tout est inclus par défaut. **Modifier** permet de décocher des éléments et, avant la génération, de corriger les prompts et les textes. Les cadres et le regroupement des calques se règlent dans **Options de la planche**. L’estimation suit les illustrations sélectionnées. **Enregistrer** conserve les choix pour la proposition en cours. **Annuler** restaure les choix précédents. Retirer une case conserve la position des autres cases. Rétablir un élément réactive les créations dont il dépend.

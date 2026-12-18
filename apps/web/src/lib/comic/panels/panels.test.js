@@ -150,5 +150,8 @@ test("archive, couverture webtoon et contexte IA prÃ©servent les contenus et lâ€
   expect(cover.layers[0].layers[1].effect).toEqual(speed.effect);
   expect(cover.layers[0].layers[2].sound).toEqual(sound.sound);
   const context = contextSchema.parse(readProject(decoded, decoded.pages[0], new Set([speed.id])));
-  expect(context.layers.find((layer) => layer.id === speed.id).locked).toBe(true);
+  expect(context.layers.find((layer) => layer.id === speed.id)).toMatchObject({
+    locked: false, kind: "effect", effect: speed.effect,
+  });
+  expect(context.layers.find((layer) => layer.id === sound.id).sound).toEqual(sound.sound);
 });

@@ -261,3 +261,49 @@ test("après un refus, la reprise avec outils respecte le rôle, comptabilise le
   expect(calls).toHaveBeenCalledTimes(2);
   expect(queued).toHaveLength(0);
 });
+
+test("l’agent consulte les modèles, retrouve un effet écrêté et valide un plan modifiable sans illustration", async () => {
+  const { alice, state, queued } = await setup();
+  const requests = [];
+  const pageId = "p1";
+  const effect = { pattern: "dots", centerX: 50, centerY: 50, angle: -17, density: 47, color: "#101010", weight: 51 };
+  const layers = [
+    { id: "group", kind: "group", name: "Scène", locked: false, frameId: "frame" },
+    { id: "frame", kind: "image", name: "Case 1", parent: "group", bounds, locked: false },
+    { id: "tone", kind: "effect", name: "Ombre", parent: "group", bounds, locked: false, effect },
+  ];
+  const result = {
+    message: "Tonnerre !",
+    commands: [
+      { tool: "updateLayer", pageId, id: "tone", patch: { effect: { density: 34, color: null }, opacity: 65 } },
+      { tool: "addSound", pageId, id: "boom", panelId: "frame", preset: "boum", text: "BAM", sound: { bend: 30 } },
+      { tool: "addEffect", pageId, id: "rain", panelId: "frame", effect: { pattern: "rain", angle: -72 } },
+      { tool: "moveLayer", pageId, id: "rain", targetId: "boom", side: "below" },
+    ],
+  };
+  spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    requests.push(await new Request(input, init).json());
+    if (requests.length === 1) return routerStream(toolCalls(
+      ["getStudioPresets", { category: "sounds" }],
+      ["inspectLayer", { id: "tone" }],
+      ["proposeChanges", { plan: JSON.stringify(result) }],
+    ));
+    return routerStream({ content: JSON.stringify(result) });
+  });
+  await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify({ ...context, layers, selection: [] }) });
+  await queued.shift()();
+  const turn = (await state()).turns[0];
+  expect(turn).toMatchObject({ status: "ready", outputs: [] });
+  const schema = JSON.stringify(routerPlanSchema(requests[0]));
+  for (const key of ["addSound", "addEffect", "polygon", "cutPanel", "placeInPanel", "removeFromPanel", "moveLayer", "textStroke", "overflow"])
+    expect(schema).toContain(key);
+  const toolResult = (name) =>
+    JSON.parse(routerText(requests[1].messages.find((m) => m.tool_call_id === "call_" + name)));
+  expect(toolResult("inspectLayer")).toMatchObject({
+    editable: true, layer: { kind: "effect", effect }, panel: { panelId: "frame", frontToBack: ["tone"] },
+  });
+  expect(toolResult("getStudioPresets").presets.boum).toMatchObject({ text: "BOUM !", sound: { depth: 12 } });
+  expect(toolResult("proposeChanges")).toMatchObject({ valid: true, commands: 4, images: 0 });
+  expect(JSON.parse(turn.plan).commands[0].patch.effect).toEqual({ density: 34 });
+  expect(turn.storyboardSource.layers.find(layer => layer.id === "tone").frameId).toBe("frame");
+});

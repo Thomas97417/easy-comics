@@ -2,6 +2,8 @@
 import { toolDefinition } from "@tanstack/ai";
 import sharp from "sharp";
 import { z } from "zod";
+import { effects, effectOpacity, soundPresets } from "../../graphic-presets";
+import { cuts, shapes } from "../../panel-shapes";
 import type { AgentContext } from "../../agent/commands";
 import { lockedLayerIds } from "../../agent/validate";
 import type { Doc } from "../_generated/dataModel";
@@ -53,6 +55,16 @@ export function studioTools(
   const offset = z.number().int().min(0).max(600);
   return [
     toolDefinition({
+      name: "getStudioPresets",
+      description: "Consulte les modèles réels et leurs réglages par défaut pour les formes, coupes, effets et trames ou onomatopées.",
+      inputSchema: z.strictObject({ category: z.enum(["shapes", "cuts", "effects", "sounds"]) }),
+    }).server(({ category }) => {
+      if (category === "shapes") return { shapes };
+      if (category === "cuts") return { cuts };
+      if (category === "sounds") return { presets: soundPresets };
+      return { effects: effects.map(({ name, style }) => ({ name, effect: style, opacity: effectOpacity(style.pattern) })) };
+    }),
+    toolDefinition({
       name: "inspectPage",
       description: "Lit les dimensions et la mémoire narrative d'une planche. Sur la planche active, lit aussi les calques avec leur texte, par lots de 12 (offset initial 0).",
       inputSchema: z.strictObject({ pageId: id, offset }),
@@ -68,11 +80,20 @@ export function studioTools(
     }),
     toolDefinition({
       name: "inspectLayer",
-      description: "Lit les propriétés disponibles d’un calque de la page active et vérifie s’il est modifiable.",
+      description: "Lit les réglages complets du calque, ses verrous et la pile de sa case, du premier plan au fond.",
       inputSchema: z.strictObject({ id }),
     }).server(({ id }) => {
       const layer = layers.find((item) => item.id === id);
-      return layer ? { layer, editable: !protectedIds.has(id) } : { error: "Calque inconnu." };
+      if (!layer) return { error: "Calque inconnu." };
+      const mask = layers.find((item) => item.frameId && (item.id === layer.parent || item.id === id));
+      const children = mask && layers.filter((item) => item.parent === mask.id && item.id !== mask.frameId).reverse();
+      const panel = mask && children && {
+        panelId: mask.frameId,
+        editable: !protectedIds.has(mask.id),
+        frontToBack: [...children.filter((item) => item.overflow), ...children.filter((item) => !item.overflow)]
+          .map((item) => item.id),
+      };
+      return { layer, editable: !protectedIds.has(id), panel };
     }),
     toolDefinition({
       name: "inspectSelection",
@@ -95,7 +116,7 @@ export function studioTools(
     }).server((candidate) => {
       try {
         const content = !schema && "plan" in candidate ? JSON.parse(candidate.plan) : candidate;
-        const { plan, drawings } = checkPlan(content, context, turn);
+        const { plan, drawings } = checkPlan(content, context, turn, "simulation");
         return { valid: true, commands: plan.commands.length, images: drawings.length };
       } catch (error) {
         return { valid: false, error: error instanceof ProviderError ? error.message : "Plan invalide." };

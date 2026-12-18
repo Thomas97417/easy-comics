@@ -61,16 +61,19 @@ function splitContents(group: LayerGroup, pieces: FrameLayer[], index: number) {
   });
 }
 
-export function splitPanel(entries: LayerEntry[], id: string, parts: Point[][], placement?: ImagePlacement) {
+export function splitPanel(
+  entries: LayerEntry[], id: string, parts: Point[][], placement?: ImagePlacement,
+  duplicate: (second: LayerEntry, first: LayerEntry) => LayerEntry = copyLayerEntry,
+) {
   if (parts.length !== 2) return entries;
   return replacePanel(entries, id, (frame, group) => {
     const pieces = parts.map((points) => cropFrame(frame, points, placement));
-    return pieces.map((part, index) => {
+    const [first, second] = pieces.map((part, index) => {
       const piece = { ...part, name: frame.name + " " + (index + 1) };
-      const entry = group
+      return group
         ? { ...group, name: group.name + " " + (index + 1), layers: [piece, ...splitContents(group, pieces, index)] }
         : piece;
-      return index ? copyLayerEntry(entry) : entry;
     });
+    return [first, duplicate(second, first)];
   });
 }

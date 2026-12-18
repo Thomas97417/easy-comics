@@ -1,6 +1,6 @@
 import type { AgentContext } from "./commands";
 
-type SourceLayer = Pick<AgentContext["layers"][number], "id" | "kind" | "name" | "parent" | "bounds" | "text">;
+type SourceLayer = Pick<AgentContext["layers"][number], "id" | "kind" | "name" | "parent" | "bounds" | "text" | "frameId">;
 
 export type StoryboardSource = AgentContext["pages"][number] & {
   layers: ReturnType<typeof storyboardLayers>;
@@ -25,6 +25,10 @@ export function storyboardLayers(layers: SourceLayer[], selected?: ReadonlySet<s
   for (const layer of layers) {
     if (layer.kind !== "image" && layer.kind !== "panel") continue;
     for (const group of ancestors(layer)) frames.set(group, frames.has(group) ? null : layer.id);
+  }
+  // An explicit mask wins even when several illustrations share it.
+  for (const layer of layers) {
+    if (layer.kind === "group" && layer.frameId) frames.set(layer.id, layer.frameId);
   }
 
   return layers.filter(({ id }) => !selected || selected.has(id)).map((layer) => {

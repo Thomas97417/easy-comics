@@ -1,6 +1,7 @@
 import { maxSeriesNotes } from "../series-tags";
 import { maxWebtoonGap, maxSequenceHeight, webtoonWidth } from "../comic-file";
 import { z } from "zod";
+import { color, effect, graphicOptions, outline, percent, point, sound, soundPreset, textStroke, verticalAlign } from "./graphics";
 
 export { defaultOptions, optionsSchema, type AgentOptions } from "./models";
 
@@ -12,11 +13,9 @@ const size = z.number().int().min(200).max(4000);
 // Gemini tool declarations accept minimum, but not draft-7 exclusiveMinimum.
 const dimension = z.number().min(0).max(8000).refine((value) => value > 0);
 const coordinate = z.number().min(-8000).max(8000);
-const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const name = z.string().trim().min(1).max(100);
 export const bounds = z.strictObject({ x: coordinate, y: coordinate, width: dimension, height: dimension });
 const preset = z.enum(["dialogue", "thought", "shout", "whisper", "radio", "narration"]);
-const percent = z.number().min(0).max(100);
 const bubbleTail = z.strictObject({
   tailShape: z.enum(["pointed", "curved", "lightning", "dots", "none"]),
   tailSide: z.enum(["bottom", "left", "top", "right"]),
@@ -30,7 +29,9 @@ const bubbleTailPatch = bubbleTail.partial().extend({
 });
 const text = z.string().trim().min(1).max(1200);
 const lettering = {
-  fontSize: z.number().min(6).max(500).optional(),
+  fontSize: z.number().min(6).max(640).optional(),
+  textStroke: textStroke.partial().optional(),
+  verticalAlign: verticalAlign.optional(),
   font: z
     .enum([
       "display",
@@ -59,15 +60,22 @@ const patch = z.strictObject({
   fill: z.union([color, z.literal("transparent")]).optional(),
   border: z.number().min(0).max(100).optional(),
   borderColor: color.optional(),
-  opacity: z.number().min(0).max(100).optional(),
-  rotation: z.number().min(-360).max(360).optional(),
+  ...graphicOptions,
+  ...outline,
+  effect: effect.partial().optional(),
+  sound: sound.partial().optional(),
+  soundPreset: soundPreset.optional(),
+  hidden: z.boolean().optional(),
+  locked: z.boolean().optional(),
   flipX: z.boolean().optional(),
   flipY: z.boolean().optional(),
   fit: z.enum(["cover", "contain"]).optional(),
   imagePlacement: bounds.optional(),
   radius: z.number().min(0).max(4000).optional(),
 });
-const label = { pageId: id, id, text, bounds, ...lettering };
+const element = { pageId: id, id, panelId: id.optional() };
+const label = { ...element, text, bounds, ...lettering };
+const graphic = { ...element, ...graphicOptions, bounds: bounds.optional() };
 const picture = {
   pageId: id, id, prompt: z.string().trim().min(1).max(3000),
   // Reading copy for the storyboard. Older plans only have the generation prompt.
@@ -80,14 +88,29 @@ const command = z.discriminatedUnion("tool", [
     pageId: id,
     layout: z.enum(["strips", "grid", "split", "custom"]),
     frames: z
-      .array(z.strictObject({ id, bounds: bounds.optional() }))
+      .array(z.strictObject({ id, bounds: bounds.optional(), ...outline }))
       .min(1)
       .max(16),
   }),
-  z.strictObject({ tool: z.literal("generateImage"), ...picture, bounds: bounds.optional() }),
+  z.strictObject({ tool: z.literal("generateImage"), ...picture, panelId: id.optional(), bounds: bounds.optional() }),
   z.strictObject({ tool: z.literal("editImage"), ...picture }),
   z.strictObject({ tool: z.literal("addBubble"), ...label, preset }),
   z.strictObject({ tool: z.literal("addText"), ...label }),
+  z.strictObject({
+    tool: z.literal("addSound"), ...graphic, ...lettering, text: text.max(120),
+    preset: soundPreset.optional(), sound: sound.partial().optional(),
+  }),
+  z.strictObject({
+    tool: z.literal("addEffect"), ...graphic, effect: effect.partial().required({ pattern: true }),
+  }),
+  z.strictObject({
+    tool: z.literal("cutPanel"), pageId: id, id, secondId: id, from: point, to: point, gap: z.number().min(0).max(120),
+  }),
+  z.strictObject({
+    tool: z.literal("placeInPanel"), pageId: id, id, panelId: id, overflow: z.boolean().optional(),
+  }),
+  z.strictObject({ tool: z.literal("removeFromPanel"), pageId: id, id }),
+  z.strictObject({ tool: z.literal("moveLayer"), pageId: id, id, targetId: id, side: z.enum(["above", "below"]) }),
   z.strictObject({ tool: z.literal("updateLayer"), pageId: id, id, patch }),
   z.strictObject({ tool: z.literal("groupLayers"), pageId: id, id, name, ids: z.array(id).min(2).max(64) }),
 ]);
@@ -121,10 +144,18 @@ export const contextSchema = z.strictObject({
     .array(
       z.strictObject({
         id,
-        kind: z.enum(["text", "bubble", "image", "panel", "group"]),
+        kind: z.enum(["text", "bubble", "image", "panel", "group", "effect"]),
         name: z.string().max(200),
         locked: z.boolean(),
         parent: id.optional(),
+        frameId: id.optional(),
+        overflow: z.boolean().optional(),
+        polygon: z.array(point).max(128).optional(),
+        imagePlacement: z.strictObject({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).optional(),
+        effect: effect.optional(),
+        sound: sound.optional(),
+        textStroke: textStroke.extend({ width: z.number() }).optional(),
+        verticalAlign: verticalAlign.optional(),
         text: z.string().max(1200).optional(),
         bounds: bounds.optional(),
         hidden: z.boolean().optional(),
@@ -155,6 +186,12 @@ export const toolLabels = {
   generateImage: "Illustration",
   editImage: "Retouche",
   addText: "Texte",
+  addEffect: "Effet graphique",
+  addSound: "Onomatopée",
+  cutPanel: "Découpe de la case",
+  placeInPanel: "Masque d’écrêtage",
+  removeFromPanel: "Sortie de la case",
+  moveLayer: "Ordre des calques",
   addBubble: "Bulle",
   updateLayer: "Modification",
   groupLayers: "Groupe",

@@ -1,5 +1,6 @@
 import type { AgentCommand, AgentPlan } from "./commands";
 import { layoutBounds } from "./layout";
+import { layerReferences } from "./references";
 
 type Source = { width: number; height: number; layers: { id: string }[] };
 export const frameKey = (id: string) => "frame:" + id;
@@ -12,6 +13,7 @@ export function reviewPlan(plan: AgentPlan, source?: Source, excluded: string[] 
   const contents = new Set(commands.filter((c) => c.tool !== "createPage").map((c) => c.pageId));
   const created = new Map<string, string>();
   const fills = new Map<string, string>();
+  const placements = new Map<string, string>();
   const requirements = new Map<string, string[]>();
 
   commands.forEach((c, i) => {
@@ -25,18 +27,26 @@ export function reviewPlan(plan: AgentPlan, source?: Source, excluded: string[] 
         created.set(id, frameKey(id));
       }
     } else {
-      const depends = c.tool === "groupLayers" ? c.ids : [c.id];
+      const depends = layerReferences(c);
       const required = depends.flatMap((id) => created.get(id) ?? []);
+      if (c.tool === "removeFromPanel" || c.tool === "moveLayer" || (c.tool === "updateLayer" && c.patch.overflow !== undefined)) {
+        required.push(...depends.flatMap((id) => placements.get(id) ?? []));
+      }
       if (c.tool === "updateLayer" && (c.patch.fit || c.patch.imagePlacement)) {
         const fill = fills.get(c.id);
         if (fill) required.push(fill);
       }
       requirements.set(key, required);
       if (c.tool === "generateImage") {
-        if (!created.has(c.id) && c.bounds && !source?.layers.some((layer) => layer.id === c.id))
+        if (!created.has(c.id) && (c.bounds || c.panelId) && !source?.layers.some((layer) => layer.id === c.id))
           created.set(c.id, key);
         else fills.set(c.id, key);
-      } else if (c.tool !== "editImage" && c.tool !== "updateLayer") {
+      } else if (c.tool === "cutPanel") {
+        created.set(c.secondId, key);
+        created.set(c.id, key);
+      } else if (c.tool === "placeInPanel" || c.tool === "removeFromPanel") {
+        placements.set(c.id, key);
+      } else if (c.tool === "groupLayers" || "text" in c || c.tool === "addEffect") {
         created.set(c.id, key);
       }
     }
@@ -76,7 +86,7 @@ export function reviewPlan(plan: AgentPlan, source?: Source, excluded: string[] 
     const page = pages.get(c.pageId) ?? source;
     const preset = c.layout !== "custom" && page ? layoutBounds(page, c.layout) : undefined;
     const frames = c.frames.flatMap((frame, index) => omit.has(frameKey(frame.id))
-      ? [] : [{ id: frame.id, bounds: preset?.[index] ?? frame.bounds }]);
+      ? [] : [{ ...frame, bounds: preset?.[index] ?? frame.bounds }]);
     if (frames.length === c.frames.length) retained.push(c);
     else if (frames.length) retained.push({ ...c, layout: "custom", frames });
   });

@@ -7,7 +7,8 @@ import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { activityLabels } from "../../agent/activity";
-import { contextSchema, isImageCommand, planSchema } from "../../agent/commands";
+import { contextSchema, planSchema } from "../../agent/commands";
+import { layerReferences } from "../../agent/references";
 import { checkModelSelection, imageEstimate } from "../billing/quota";
 import { optionsSchema, providerForModel } from "../../agent/models";
 import { storyboardLayers } from "../../agent/storyboard";
@@ -55,9 +56,7 @@ function summarizeProposal(turn: Doc<"agentTurns">) {
     const originalIds = new Set(layers.map(({ id }) => id));
     const modifiedIds = new Set(commands.flatMap((command) => {
       if (command.pageId !== active) return [];
-      if (command.tool === "groupLayers") return command.ids;
-      if (command.tool === "updateLayer" || isImageCommand(command)) return [command.id];
-      return [];
+      return layerReferences(command);
     }).filter((id) => originalIds.has(id)));
     return {
       id: turn._id,
@@ -162,13 +161,14 @@ export const messages = query({
       page: await Promise.all(result.page.map(async (turn) => {
         const pending = turn.status === "ready" || turn.status === "approval";
         const sourcePlan = turn.plan ? planSchema.safeParse(JSON.parse(turn.plan)).data : undefined;
-        const existing = sourcePlan?.commands.some((c) => c.tool === "editImage" || c.tool === "updateLayer");
+        const existing = sourcePlan?.commands.some((c) =>
+          c.tool === "editImage" || c.tool === "updateLayer" || c.tool === "cutPanel" ||
+          c.tool === "moveLayer" || c.tool === "removeFromPanel" || ("panelId" in c && c.panelId));
         const context = pending ? contextSchema.parse(JSON.parse(turn.context))
           : existing || turn.excluded?.length ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined;
         const original = context?.pages.find((page) =>
           page.id === context.active && sourcePlan?.commands.some((c) => c.pageId === page.id));
-        const targets = new Set(sourcePlan?.commands.flatMap((c) =>
-          c.tool === "groupLayers" ? c.ids : "id" in c ? [c.id] : []));
+        const targets = new Set(sourcePlan?.commands.flatMap(layerReferences));
         const {
           _id,
           requestId,
