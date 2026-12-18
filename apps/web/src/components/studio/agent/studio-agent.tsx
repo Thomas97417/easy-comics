@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { AgentOptions, ProviderConnections } from "@my-better-t-app/backend/agent/models";
@@ -14,10 +14,9 @@ function useAgentSession() {
     gemini: !!connection?.gemini,
     openai: !!connection?.openai,
   };
-  // Both sidebars can edit a new conversation before its first message creates a thread.
+  // Keep draft settings until the first message creates a conversation.
   const [draft, setDraft] = useState<{ id: string; settings: AgentOptions }>();
-  const [pending, setPending] = useState(false);
-  return { isLoading, isAuthenticated, user, connection, connections, draft, setDraft, pending, setPending };
+  return { isLoading, isAuthenticated, user, connection, connections, draft, setDraft };
 }
 
 const StudioAgentContext = createContext<ReturnType<typeof useAgentSession> | null>(null);
@@ -43,14 +42,4 @@ export function useDraftSettings(id?: string) {
     draftSettings: draft?.id === id ? draft?.settings : undefined,
     onDraftSettings: id ? (settings: AgentOptions) => setDraft({ id, settings }) : undefined,
   };
-}
-
-// Cover local uploads too, before Convex reports a running request.
-export function useSelectedRequest(pending: boolean) {
-  const setPending = useContext(StudioAgentContext)?.setPending;
-  useLayoutEffect(() => {
-    if (!pending || !setPending) return;
-    setPending(true);
-    return () => setPending(false);
-  }, [pending, setPending]);
 }

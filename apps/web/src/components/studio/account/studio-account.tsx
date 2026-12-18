@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useRef, useState, type ComponentProps, type RefObject } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { ChevronUp, CircleAlert, LogIn } from "lucide-react";
-import { planNames, type Subscription } from "@/components/subscription/access";
+import { planNames } from "@/components/subscription/access";
 import { percent, ResetTime } from "@/components/subscription/usage";
 import { UsageRing } from "@/components/subscription/usage-ring";
 import { ProfileAvatar } from "@/components/thumbnail";
@@ -12,23 +12,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useProfileImage } from "@/hooks/use-profile-image";
 import { exhaustedQuota } from "@/lib/comic/agent/limits";
 import { useStudioAgent } from "../agent/studio-agent";
-import type { useAgentConversations } from "../agent/use-agent-conversations";
 import { AccountDetails } from "./account-details";
+import { AccountDropZone } from "./account-drop-zone";
 
-export type AccountProps = {
-  draftKey: string;
-  agent: Pick<ReturnType<typeof useAgentConversations>, "current" | "selected" | "draftId" | "conversations">;
-};
-
-function QuotaPreview({ sub }: { sub: Subscription }) {
-  return (
-    <TooltipContent align="start" sideOffset={10}
-      className="grid gap-1.5 rounded-xl bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-border [&>[data-side]]:bg-popover">
-      <strong className="font-semibold tabular-nums">Quota Trame · {percent(sub.remaining)} restants</strong>
-      <ResetTime subscription={sub} />
-    </TooltipContent>
-  );
-}
+const accountSurface = "w-(--anchor-width) max-w-screen rounded-tr-xl border-t border-r bg-popover text-popover-foreground shadow-lg ring-0 duration-100 motion-reduce:animate-none";
 
 function GuestAccount() {
   const returnTo = useLocation({ select: (location) => location.href });
@@ -40,7 +27,16 @@ function GuestAccount() {
   );
 }
 
-export function StudioAccount(props: AccountProps) {
+export function StudioAccount(props: Pick<ComponentProps<typeof AccountDropZone>, "readOnly" | "importImages">) {
+  const bar = useRef<HTMLDivElement>(null);
+  return (
+    <AccountDropZone ref={bar} {...props}>
+      <AccountButton anchor={bar} />
+    </AccountDropZone>
+  );
+}
+
+function AccountButton({ anchor }: { anchor: RefObject<HTMLDivElement | null> }) {
   const { user, connection, isLoading, isAuthenticated } = useStudioAgent();
   const avatar = useProfileImage(user?.image);
   const [open, setOpen] = useState(false);
@@ -55,6 +51,10 @@ export function StudioAccount(props: AccountProps) {
   // An older Convex deployment has no shared balance. Its two percentages cannot be added.
   const sub = subscription?.usage ? subscription : undefined;
   const warning = sub && exhaustedQuota(sub);
+  const position = {
+    anchor, side: "top", sideOffset: 0, align: "start", collisionPadding: 0,
+    collisionAvoidance: { side: "none", align: "none" },
+  } as const;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tooltip disabled={!sub || open}>
@@ -79,11 +79,16 @@ export function StudioAccount(props: AccountProps) {
             ) : <ChevronUp aria-hidden="true" className="text-muted-foreground" />}
           </PopoverTrigger>
         } />
-        {sub && <QuotaPreview sub={sub} />}
+        {sub && (
+          <TooltipContent {...position} showArrow={false} className={`${accountSurface} grid gap-1.5 px-3.5 py-3`}>
+            <strong className="font-semibold tabular-nums">Quota Trame · {percent(sub.remaining)} restants</strong>
+            <ResetTime subscription={sub} />
+          </TooltipContent>
+        )}
       </Tooltip>
-      <PopoverContent side="top" align="start" sideOffset={12} collisionPadding={8}
-        className="max-h-(--available-height) w-[21rem] max-w-[calc(100vw-1rem)] gap-0 overflow-y-auto overscroll-contain rounded-2xl p-0 shadow-xl motion-reduce:animate-none [scrollbar-width:thin]">
-        <AccountDetails key={props.agent.selected ?? "main"} {...props} />
+      <PopoverContent {...position}
+        className={`${accountSurface} max-h-(--available-height) gap-0 overflow-y-auto overscroll-contain p-0 [scrollbar-width:thin]`}>
+        <AccountDetails />
       </PopoverContent>
     </Popover>
   );
