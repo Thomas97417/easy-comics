@@ -10,6 +10,25 @@ import { indexLayers } from "@/lib/comic/layer-index";
 import { newImage, newPage, newText } from "@/lib/comic/model";
 import { promptExamples } from "./prompt-examples";
 
+test("les suggestions sont des phrases complètes dans chaque contexte de l’atelier", () => {
+  const image = { kind: "image", name: "La sentinelle" };
+  const text = { kind: "text", name: "Titre", text: "Le retour" };
+  const selections = [
+    [], [image], [text], [image, text], [{ ...text, sound: {} }],
+    [{ kind: "panel", name: "Case 1" }], [{ kind: "bubble", name: "Dialogue", text: "Où es-tu ?" }],
+    [{ kind: "effect", name: "Pluie" }], [{ kind: "group", name: "Scène", layers: [image, text] }],
+  ];
+  const examples = [
+    ...selections.flatMap((selection) => promptExamples(selection, true, false)),
+    ...promptExamples([image], false, false),
+    ...promptExamples([image], true, true),
+  ];
+  for (const { prompt } of examples) {
+    expect(prompt).toBe(prompt.trim());
+    expect(prompt).toMatch(/[.!?]$/);
+  }
+});
+
 test("les exemples suivent le cadre d’une case et les verrous de la sélection", () => {
   const group = { kind: "group", name: "Le signal", panel: true, layers: [{ kind: "panel", name: "Case 1" }, { kind: "bubble" }] };
   const labels = (editable) => promptExamples([group], editable, false).map(({ label }) => label);
@@ -101,24 +120,23 @@ test("la sélection guide les exemples sans joindre d’image ni cibler le messa
     expect(ui.queryByText("Image jointe au message")).toBeNull();
     expect(ui.queryByText("Raccourcir la réplique")).toBeNull();
     fireEvent.click(button("Modifier le cadrage"));
-    expect(input.value).toStartWith("Recadre l’image « Réverbère »");
+    const framing = "Recadre l’image « Réverbère » pour mettre en valeur le sujet principal, sans la redessiner.";
+    expect(input.value).toBe(framing);
+    expect(button("Envoyer").disabled).toBe(false);
     fireEvent.click(button("Sélectionner les deux"));
     expect(ui.queryByText("Modifier le cadrage")).toBeNull();
     expect(button("Vérifier les chevauchements")).toBeTruthy();
-    expect(input.value).toStartWith("Recadre l’image « Réverbère »");
+    expect(input.value).toBe(framing);
     expect(sent).toHaveLength(1);
     expect(ui.queryByRole("button", { name: "Retirer le repère" })).toBeNull();
     expect(button(/Mémoire narrative.*Désactivée/)).toBeTruthy();
-    const text = "Décale tous les calques.";
-    typeMessage(text);
     expect(ui.queryByText("Repère pour l’agent")).toBeNull();
     expect(ui.queryByText("Image jointe au message")).toBeNull();
     expect(toggle().getAttribute("aria-checked")).toBe("false");
     expect(ui.getByRole("textbox", { description: page.name })).toBe(input);
-    expect(input.value).toBe(text);
     expect(window.document.activeElement).toBe(input);
     await act(async () => fireEvent.click(button("Envoyer")));
-    expect(sent[1].text).toBe(text);
+    expect(sent[1].text).toBe(framing);
     expect(sent[1].sources).toEqual([]);
     expect(sent[1].annotationImages).toBeUndefined();
     expect(sent[1].narrative).toBeUndefined();

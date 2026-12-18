@@ -16,7 +16,7 @@ export function PromptStarters({ examples, busy, choose }: Props) {
     <section className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5">
       <h2 className="comic-type section-title text-xl">Nouvelle demande</h2>
       <p className="mt-2 text-[13px] leading-5 text-pretty text-muted-foreground">
-        Décrivez votre idée ou annotez la planche. Cliquez sur un exemple pour l’ajouter à votre message.
+        Décrivez votre idée, annotez la planche ou choisissez un exemple. Vous pouvez l’envoyer tel quel ou le modifier.
       </p>
       <ul className="mt-4 divide-y border-y">
         {examples.map(({ icon: Icon, label, prompt }) => (

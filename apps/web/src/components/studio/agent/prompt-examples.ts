@@ -11,15 +11,27 @@ export function promptExamples(selection: LayerEntry[], editable: boolean, annot
   if (annotated) return [
     { icon: ScanLine, label: "Limiter les modifications", prompt: "Modifie uniquement les éléments annotés." },
     { icon: Eye, label: "Demander un avis", prompt: "Donne-moi ton avis sur mes annotations sans modifier la planche." },
-    { icon: Pencil, label: "Préciser une consigne", prompt: "Pour l’ensemble de mes annotations, " },
+    { icon: Pencil, label: "Préserver le style", prompt: "Applique mes annotations en conservant le style du dessin et le ton des dialogues." },
   ];
 
   const [entry] = selection;
   if (!entry) return [
-    { icon: LayoutGrid, label: "Créer une planche", prompt: "Crée une planche de 3 cases avec des dialogues. L’histoire se déroule " },
-    { icon: MessageCircle, label: "Écrire un dialogue", prompt: "Écris un dialogue entre " },
-    { icon: Image, label: "Générer une image", prompt: "Génère une illustration de " },
-    { icon: ScanLine, label: "Modifier une case", prompt: "Dans la case " },
+    {
+      icon: LayoutGrid, label: "Créer une planche",
+      prompt: "Crée une planche de trois cases avec des dialogues courts et une chute surprenante. Inspire-toi de mon histoire ou invente une scène si le projet est vide.",
+    },
+    {
+      icon: MessageCircle, label: "Écrire un dialogue",
+      prompt: "Écris un dialogue de quatre répliques entre deux personnages dont l’un cache un secret.",
+    },
+    {
+      icon: Image, label: "Générer une image",
+      prompt: "Génère une illustration de BD montrant une rue déserte la nuit, avec des néons qui se reflètent dans les flaques.",
+    },
+    {
+      icon: Type, label: "Ajouter un cartouche",
+      prompt: "Ajoute un cartouche « Le lendemain matin » en haut à gauche de la première case. Si la planche est vide, crée d’abord cette case.",
+    },
   ];
 
   const layer = entry.kind === "group" ? panelFrame(entry) ?? entry : entry;
@@ -36,10 +48,13 @@ export function promptExamples(selection: LayerEntry[], editable: boolean, annot
   };
   if (!editable) return [
     review,
-    { icon: MessageCircle, label: "Demander conseil", prompt: `Sans modifier la planche, comment améliorer ${target} pour ` },
+    { icon: MessageCircle, label: "Demander conseil", prompt: `Propose deux façons de mieux intégrer ${target} à la composition sans modifier la planche.` },
   ];
 
-  const edit = { icon: Pencil, label: "Modifier la sélection", prompt: `Sur ${target}, ` };
+  const edit = {
+    icon: Pencil, label: "Ajuster le placement",
+    prompt: `Repositionne ${target} pour éviter les chevauchements gênants sans changer les dimensions des éléments.`,
+  };
   if (selection.length > 1 || layer.kind === "group") return [
     { icon: LayoutGrid, label: "Vérifier les chevauchements", prompt: `Repère les chevauchements gênants qui concernent ${target}.` },
     review, edit,
@@ -54,15 +69,21 @@ export function promptExamples(selection: LayerEntry[], editable: boolean, annot
       edit,
     ];
     case "image": return [
-      { icon: Crop, label: "Modifier le cadrage", prompt: `Recadre l’image ${ref} sans la redessiner pour ` },
-      { icon: Image, label: "Retoucher l’image", prompt: `Retouche uniquement l’image ${ref} pour ` },
+      {
+        icon: Crop, label: "Modifier le cadrage",
+        prompt: `Recadre l’image ${ref} pour mettre en valeur le sujet principal, sans la redessiner.`,
+      },
+      {
+        icon: Image, label: "Retoucher l’image",
+        prompt: `Retouche uniquement l’image ${ref} pour renforcer le contraste entre le sujet et l’arrière-plan tout en conservant le style du dessin.`,
+      },
       { icon: Zap, label: "Ajouter des lignes de vitesse", prompt: `Ajoute des lignes de vitesse sur un calque séparé dans l’image ${ref}.` },
       edit,
     ];
     case "panel": return [
-      { icon: Image, label: "Illustrer la case", prompt: `Illustre la case ${ref} avec ` },
+      { icon: Image, label: "Illustrer la case", prompt: `Illustre la case ${ref} avec un plan d’ensemble qui situe l’action dans son décor.` },
       { icon: Scissors, label: "Diviser la case", prompt: `Découpe la case ${ref} en deux en diagonale, avec un espace de 16 px.` },
-      { icon: MessageCircle, label: "Ajouter une bulle", prompt: `Dans la case ${ref}, ajoute une bulle qui dit ` },
+      { icon: MessageCircle, label: "Ajouter une bulle", prompt: `Dans la case ${ref}, ajoute une bulle avec une courte réplique qui fait avancer la scène.` },
       edit,
     ];
     case "text": return [

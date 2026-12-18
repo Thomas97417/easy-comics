@@ -63,7 +63,9 @@ function mount(provider = "openai", { connected = !!provider, disconnected = fal
 
 test("la validation libère le micro et complète le brouillon sans envoyer le message", async () => {
   const { field, click, submit, transcribe, stop, ui } = mount();
-  await click("Modifier une case");
+  await click("Ajouter un cartouche");
+  const draft = field.value;
+  expect(draft).toStartWith("Ajoute un cartouche");
   await click("Dicter le message");
   expect(ui.getByRole("status").textContent).toBe("Dictée en cours");
   expect(transcribe).not.toHaveBeenCalled();
@@ -75,10 +77,10 @@ test("la validation libère le micro et complète le brouillon sans envoyer le m
   expect(request).toMatchObject({ provider: "openai", format: "webm" });
   expect(new TextDecoder().decode(request.audio)).toBe("début fin");
   expect(document.activeElement).toBe(field);
-  expect(field.value).toBe("Dans la case Une bulle !");
+  expect(field.value).toBe(draft + " Une bulle !");
   await click("Dicter le message");
   await click("Valider la dictée");
-  expect(field.value).toBe("Dans la case Une bulle ! Une bulle !");
+  expect(field.value).toBe(draft + " Une bulle ! Une bulle !");
   expect(submit).not.toHaveBeenCalled();
   await click("Envoyer");
   expect(submit).toHaveBeenCalledWith(field.value, [], true);
@@ -86,7 +88,8 @@ test("la validation libère le micro et complète le brouillon sans envoyer le m
 
 test("l’annulation, Échap et le changement de conversation coupent le micro sans appel payant", async () => {
   const { field, click, hide, transcribe, stop } = mount();
-  await click("Modifier une case");
+  await click("Ajouter un cartouche");
+  const draft = field.value;
   await click("Dicter le message");
   await click("Annuler la dictée");
   await click("Dicter le message");
@@ -95,7 +98,7 @@ test("l’annulation, Échap et le changement de conversation coupent le micro s
   await act(async () => hide());
   expect(stop).toHaveBeenCalledTimes(3);
   expect(transcribe).not.toHaveBeenCalled();
-  expect(field.value).toBe("Dans la case ");
+  expect(field.value).toBe(draft);
 });
 
 test("une autorisation accordée après annulation libère immédiatement le micro", async () => {
@@ -150,7 +153,8 @@ test("un refus du micro ou du fournisseur préserve la saisie sans changer de se
   const error = spyOn(toast, "error").mockImplementation(() => {});
   window.SpeechRecognition = mock();
   getUserMedia.mockRejectedValueOnce(new DOMException("refus", "NotAllowedError"));
-  await click("Modifier une case");
+  await click("Ajouter un cartouche");
+  const draft = field.value;
   await click("Dicter le message");
   expect(error.mock.calls[0][0]).toContain("Autorisez");
   transcribe.mockRejectedValueOnce(new Error("erreur réseau"));
@@ -158,7 +162,7 @@ test("un refus du micro ou du fournisseur préserve la saisie sans changer de se
   await click("Valider la dictée");
   expect(error).toHaveBeenCalledTimes(2);
   expect(window.SpeechRecognition).not.toHaveBeenCalled();
-  expect(field.value).toBe("Dans la case ");
+  expect(field.value).toBe(draft);
 });
 
 test("Web Speech laisse les outils et l’envoi disponibles avec un compte IA connecté", async () => {
@@ -185,7 +189,7 @@ test("un fournisseur de dictée déconnecté bloque uniquement le micro", async 
   const mic = ui.getByRole("button", { name: "Dicter le message" });
   expect(mic.disabled).toBe(true);
   expect(mic.getAttribute("aria-description")).toContain("Google Gemini");
-  await click("Modifier une case");
+  await click("Ajouter un cartouche");
   await click("Envoyer");
   expect(submit).toHaveBeenCalledTimes(1);
   expect(getUserMedia).not.toHaveBeenCalled();

@@ -210,7 +210,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     fireEvent.click(ui.getByRole("button", { name: "Exemples de demande" }));
     const example = await ui.findByRole("menuitem", { name: "Écrire un dialogue" });
     await act(async () => fireEvent.click(example));
-    expect(field().value).toBe("Écris un dialogue entre ");
+    expect(field().value).toBe("Écris un dialogue de quatre répliques entre deux personnages dont l’un cache un secret.");
+    expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(false);
     expect(agent.mutations).toHaveLength(beforeExample);
     fireEvent.click(quickToggle());
     await send("Réviser le dialogue");
