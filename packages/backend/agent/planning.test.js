@@ -55,7 +55,13 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
   const turn = (await state()).turns[0];
   expect(turn).toMatchObject({ status: "ready", calls: maxPlanningCalls, tokens: 450, costKnown: true, settings });
   expect(turn.spent).toBeCloseTo(0.06);
+  expect(turn.costs).toEqual({ chat: { amount: turn.spent, known: true }, images: [] });
   expect(turn.partial).toBeUndefined();
+  expect(turn.operations.map(({ tool, status }) => [tool, status])).toEqual([
+    ["inspectPage", "done"], ["inspectSelection", "done"], ["inspectLayer", "done"],
+    ["validateLayout", "review"], ["measureText", "done"], ["proposeChanges", "review"],
+  ]);
+  expect(turn.operations.every((item) => item.durationMs >= 0)).toBe(true);
   expect(turn.activity).toContain("Vérification de la proposition · à revoir");
   expect(JSON.parse(turn.plan).commands[0].patch).toEqual({ x: 280 });
   expect(requests).toHaveLength(3);
@@ -119,6 +125,7 @@ test("le coût d’un plan refusé persiste et la reprise conserve le cumul", as
   const turn = (await state()).turns[0];
   expect(turn).toMatchObject({ status: "answered", calls: 2, costKnown: true });
   expect(turn.spent).toBeCloseTo(0.03);
+  expect(turn.costs.chat).toEqual({ amount: turn.spent, known: true });
   expect(response).toHaveBeenCalledTimes(2);
 });
 

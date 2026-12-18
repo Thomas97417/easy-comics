@@ -1,13 +1,11 @@
 import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { percent } from "@/components/subscription/usage";
+import { money } from "@/lib/comic/agent/costs";
 import { TurnModel, useTurnModel } from "./turn-model";
 import { ConnectProvider } from "./connections";
 import type { OpenConnections, Turn } from "./types";
-
-export function money(cost: number) {
-  return Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(cost);
-}
 
 type Props = {
   turn: Turn;
@@ -25,30 +23,22 @@ type Props = {
 export function Approval({
   turn, imageModel, setImageModel, count, busy, connections, openConnections, confirm, invalid, retouch,
 }: Props) {
-  const { locked, estimate, insufficient } = useTurnModel(turn, imageModel, count);
+  const { locked, insufficient } = useTurnModel(turn, imageModel, count);
   if (!count) return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 p-3 sm:px-6">
       <span className="text-xs text-muted-foreground">{invalid ? "Complétez les champs retenus." : "Aucune image à générer"}</span>
       <Button variant="brand" disabled={busy || invalid} className="rounded-md font-semibold" onClick={confirm}>
-        Continuer sans génération
+        Continuer sans image
       </Button>
     </div>
   );
   const provider = providerForModel(imageModel);
-  const price = imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
   const connected = connections[provider];
   return (
     <div className="@container shrink-0 border-t bg-muted/40">
       <div className="flex flex-col gap-3 px-3 py-3 @lg:flex-row @lg:items-center @lg:justify-between @lg:px-6 @lg:py-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap justify-between gap-x-2 text-xs @lg:justify-start">
-            <span>Estimation</span>
-            <span className="font-mono font-semibold tabular-nums">
-              {provider === "trame"
-                ? locked ? "Trame Studio requis" : estimate ? "≈ " + percent(estimate) + " de la limite images" : "Abonnement requis"
-                : price !== undefined ? "≈ " + money(price * count) : "Coût variable"}
-            </span>
-          </div>
+        <div className="min-w-0 space-y-1">
+          <ImageEstimate turn={turn} imageModel={imageModel} count={count} />
           <TurnModel image value={imageModel} change={setImageModel} connections={connections} busy={busy} />
           {insufficient && (
             <p role="status" className="text-xs text-primary">
@@ -69,9 +59,26 @@ export function Approval({
           className="rounded-md font-semibold disabled:shadow-none @lg:h-9 @lg:px-4"
           onClick={confirm}
         >
-          Valider et générer {count} image{count === 1 ? "" : "s"}
+          Générer {count} image{count === 1 ? "" : "s"} <ArrowRight aria-hidden="true" />
         </Button>
       </div>
+    </div>
+  );
+}
+
+export function ImageEstimate({ turn, imageModel, count }: Pick<Props, "turn" | "imageModel" | "count">) {
+  const { locked, estimate } = useTurnModel(turn, imageModel, count);
+  const provider = providerForModel(imageModel);
+  const price = imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
+  if (!count) return <span role="status" className="text-xs text-muted-foreground">Aucune image à générer</span>;
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-2 text-xs" aria-live="polite">
+      <span>Estimation</span>
+      <span className="font-mono text-sm font-semibold tabular-nums">
+        {provider === "trame"
+          ? locked ? "Trame Studio requis" : estimate ? "≈ " + percent(estimate) + " de la limite images" : "Abonnement requis"
+          : price !== undefined ? "≈ " + money(price * count) : "Coût variable"}
+      </span>
     </div>
   );
 }

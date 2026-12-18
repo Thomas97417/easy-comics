@@ -134,7 +134,12 @@ export function revisePlan(plan: AgentPlan, changes: { index: number; value: str
   for (const { index, value } of changes) {
     const c = commands[index];
     ensure(c);
-    if (isImageCommand(c)) commands[index] = { ...c, prompt: value };
+    if (isImageCommand(c)) {
+      if (c.prompt !== value.trim()) {
+        const { scene, ...picture } = c;
+        commands[index] = { ...picture, prompt: value };
+      }
+    }
     else if (c.tool === "addText" || c.tool === "addBubble") commands[index] = { ...c, text: value };
     else if (c.tool === "updateLayer" && c.patch.text)
       commands[index] = { ...c, patch: { ...c.patch, text: value } };

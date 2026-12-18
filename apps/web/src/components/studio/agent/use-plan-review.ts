@@ -5,6 +5,10 @@ import type { Turn } from "./types";
 
 export type PlanReview = ReturnType<typeof reviewPlan> & {
   decide?: (keys: string[], accept: boolean) => void;
+  edit?: {
+    preview: (excluded: string[]) => ReturnType<typeof reviewPlan>;
+    save: (excluded: string[]) => void;
+  };
 };
 
 export function usePlanReview(active?: Turn) {
@@ -22,11 +26,15 @@ export function usePlanReview(active?: Turn) {
   return {
     original,
     excluded,
-    review: review && {
+    review: original && review && {
       ...review,
       open: dialog === stage,
       setOpen: (open: boolean) => setDialog(open ? stage : undefined),
       decide: (keys: string[], accept: boolean) => setChoices({ stage, excluded: review.choose(keys, accept) }),
+      edit: {
+        preview: (excluded: string[]) => reviewPlan(original, source, excluded),
+        save: (excluded: string[]) => setChoices({ stage, excluded }),
+      },
     },
   };
 }

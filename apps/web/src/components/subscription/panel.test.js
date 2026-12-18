@@ -159,7 +159,7 @@ test("après un passage à Pro, l’agent bloque le dessin Studio et propose de 
         createElement(Approval, { turn: { settings, plan: "{}" }, connections, imageModel: settings.imageModel, count: 1 }),
       ))));
     expect(ui.getByText("Trame Studio requis")).toBeTruthy();
-    expect(ui.getByRole("button", { name: "Valider et générer 1 image" }).disabled).toBe(true);
+    expect(ui.getByRole("button", { name: "Générer 1 image" }).disabled).toBe(true);
     fireEvent.click(ui.getByRole("button", { name: "Utiliser les modèles Pro" }));
     expect(edits).toEqual([{ imageModel: "trame/seedream" }]);
   });
@@ -176,7 +176,7 @@ test("une limite épuisée ne bloque que le modèle concerné et le changement d
         createElement(Approval, { turn: { settings, plan: "{}", imageQuota: 8 }, connections, imageModel: settings.imageModel, count: 2 }),
       )));
     const ui = render(view(subscription));
-    const generate = () => ui.getByRole("button", { name: "Valider et générer 2 images" });
+    const generate = () => ui.getByRole("button", { name: "Générer 2 images" });
     expect(ui.getByText("≈ 16 % de la limite images")).toBeTruthy();
     expect(generate().disabled).toBe(false);
     expect(edits).toHaveLength(0);
