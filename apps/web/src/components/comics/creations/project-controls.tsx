@@ -1,47 +1,66 @@
+import { ListFilter, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { FormatFilter } from "@/lib/comic/series-sort";
-import { LayoutToggle, type CollectionLayout } from "../layout-toggle";
-import { ReadingFormatMenu } from "../reading-format-menu";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup,
+  DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { CreationFilters } from "@/lib/comic/creations";
+import { cn } from "@/lib/utils";
 
-const visibilities = [
-  { id: "all", label: "Tous" },
-  { id: "public", label: "Publics" },
-  { id: "private", label: "Privés" },
-] as const;
+const formats = { all: "Tous les formats", planches: "BD", webtoon: "Webtoon" };
+const visibilities = { all: "Tous les projets", public: "En ligne", private: "Privés", scheduled: "Programmés" };
 
-export type ProjectVisibility = (typeof visibilities)[number]["id"];
+export type ProjectCounts = Record<"all" | "public" | "private", number>;
 
-export function ProjectControls({ format, onFormatChange, visibility, onVisibilityChange, layout, onLayoutChange }: {
-  format?: FormatFilter;
-  onFormatChange: (format?: FormatFilter) => void;
-  visibility: ProjectVisibility;
-  onVisibilityChange: (value: ProjectVisibility) => void;
-  layout?: CollectionLayout;
-  onLayoutChange: (value: CollectionLayout) => void;
-}) {
+type Props = {
+  filters: CreationFilters;
+  onChange: (filters: CreationFilters) => void;
+  counts?: ProjectCounts;
+};
+
+export function ProjectControls({ filters, onChange, counts }: Props) {
+  const { visibility, format } = filters;
   return (
-    <>
-      <div className="order-last flex w-full flex-wrap items-center justify-between gap-2 lg:order-none lg:flex-1 lg:max-xl:@container xl:ml-3">
-        <div role="group" aria-label="Visibilité des projets" className="flex gap-4 @sm/projects:gap-6 lg:max-xl:gap-4">
-          {visibilities.map(({ id, label }) => (
-            <Button
-              key={id} type="button" variant="ghost" aria-pressed={visibility === id}
-              onClick={() => onVisibilityChange(id)}
-              className="h-10 border-0 border-b-2 px-0 text-[13px] font-semibold text-muted-foreground hover:bg-transparent aria-pressed:border-brand aria-pressed:text-foreground @sm/projects:text-sm dark:hover:bg-transparent"
-            >
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Filtrer les créations" title="Filtrer les créations"
+        render={<Button type="button" size="icon-lg" variant="ghost" className={cn(
+          "rounded-md text-muted-foreground pointer-coarse:size-10", (visibility || format) && "bg-accent text-accent-foreground",
+        )} />}
+      >
+        <ListFilter aria-hidden="true" className="size-[18px]" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52 rounded-lg p-1 [&_[role=menuitemradio]]:cursor-pointer [&_[role=menuitemradio]]:rounded-md [&_[role=menuitemradio]]:text-[13px]">
+        <DropdownMenuRadioGroup value={visibility ?? "all"} aria-label="Visibilité des projets"
+          onValueChange={value => onChange({ format, visibility: value === "all" ? undefined : value })}>
+          <DropdownMenuLabel>Visibilité</DropdownMenuLabel>
+          {Object.entries(visibilities).map(([id, label]) => (
+            <DropdownMenuRadioItem value={id} key={id} closeOnClick>
               {label}
-            </Button>
+              {!format && counts && (id === "all" || id === "public" || id === "private") &&
+                <span className="ml-auto text-xs text-muted-foreground">{counts[id]}</span>}
+            </DropdownMenuRadioItem>
           ))}
-        </div>
-        <div>
-          <ReadingFormatMenu format={format} onChange={onFormatChange} compact />
-        </div>
-      </div>
-      {layout && (
-        <div className="ml-auto rounded-lg border bg-card p-1">
-          <LayoutToggle label="Affichage des projets" value={layout} onChange={onLayoutChange} />
-        </div>
-      )}
-    </>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuRadioGroup value={format ?? "all"} aria-label="Format de lecture"
+          onValueChange={value => onChange({ visibility, format: value === "all" ? undefined : value })}>
+          <DropdownMenuLabel>Format</DropdownMenuLabel>
+          {Object.entries(formats).map(([id, label]) => (
+            <DropdownMenuRadioItem value={id} key={id} closeOnClick>{label}</DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function ActiveFilters({ filters: { format, visibility }, onChange }: Props) {
+  if (!format && !visibility) return null;
+  return (
+    <Button variant="secondary" className="mb-4 gap-2 rounded-md" onClick={() => onChange({})}>
+      {[format && formats[format], visibility && visibilities[visibility]].filter(Boolean).join(" · ")}
+      <X aria-hidden="true" /><span className="sr-only">Effacer les filtres</span>
+    </Button>
   );
 }

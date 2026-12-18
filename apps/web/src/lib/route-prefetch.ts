@@ -1,7 +1,7 @@
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { QueryClient } from "@tanstack/react-query";
 import type { ConvexReactClient, Watch } from "convex/react";
-import { notifications, ownSeries, prefetchLifetime, projects } from "./comic/route-lists";
+import { notifications, ownSeries, prefetchLifetime, studioProjects } from "./comic/route-lists";
 
 // Conserver uniquement les abonnements Convex. Les composants peuvent les reprendre
 // même si le serveur n'a pas encore répondu au moment du clic.
@@ -50,7 +50,7 @@ export function createPrivatePrefetch(client: ConvexReactClient, queries: QueryC
       const userId = owner;
       keep("counts", client.watchQuery(api.comicCreations.countMine, {}));
       keep("series", client.watchQuery(ownSeries.query, ownSeries.page({})));
-      keep("projects", client.watchQuery(projects.query, projects.page({})), ({ page }) => {
+      keep("projects", client.watchQuery(studioProjects.query, studioProjects.page({})), ({ page }) => {
         void import("./comic/thumbnail").then(({ prefetchThumbnails }) => {
           if (owner === userId) prefetchThumbnails(queries, client, userId, page);
         }).catch(() => undefined);

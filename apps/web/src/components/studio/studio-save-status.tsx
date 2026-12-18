@@ -1,79 +1,67 @@
-import { useEffect, useState } from "react";
 import { CircleCheck, LoaderCircle, TriangleAlert } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { ComicEditor } from "@/hooks/use-comic-editor";
+import type { StudioSave } from "@/hooks/use-studio-save";
+import { publicationStatus, unpublished } from "@/lib/comic/versions";
+import { cn } from "@/lib/utils";
 
-const statuses = {
-  saving: {
-    Icon: LoaderCircle,
-    label: "Enregistrement…",
-    detail: "Enregistrement sur cet appareil",
-    className: "motion-safe:animate-spin",
-  },
-  saved: {
-    Icon: CircleCheck,
-    label: "Brouillon local",
-    detail: "Enregistré sur cet appareil",
-    className: "text-[#338469] dark:text-emerald-400",
-  },
-  cloud: {
-    Icon: CircleCheck,
-    label: "Enregistré dans Mes créations",
-    detail: "Enregistré dans Mes créations",
-    className: "text-[#338469] dark:text-emerald-400",
-  },
-  failed: {
-    Icon: TriangleAlert,
-    label: "Sauvegarde indisponible",
-    detail: "Le navigateur n’a pas pu enregistrer ce projet",
-    className: "text-destructive",
-  },
-};
+type Props = { editor: ComicEditor; save: StudioSave };
 
-type SaveStatus = keyof typeof statuses;
+function status({ editor, save }: Props, localPending: boolean) {
+  const { project, stale, problem, cloud, modified } = save;
+  const { isCloudCurrent, savingToCloud, saveStatus } = editor;
+  if (!editor.ready) return { text: "Ouverture du brouillon…", pending: true };
+  if (stale || problem === "conflict") return { text: "Brouillon plus récent sur le compte", warning: true };
+  if (project === null) return { text: "Projet introuvable sur le compte", warning: true };
+  if (problem && !savingToCloud) {
+    return { text: saveStatus === "saved" ? "Enregistré sur cet appareil uniquement" : "Échec de l’enregistrement", warning: true };
+  }
+  if (saveStatus === "failed" && !(cloud && isCloudCurrent)) {
+    return { text: "Échec de l’enregistrement sur cet appareil", warning: true };
+  }
+  const pending = savingToCloud || (localPending && !(cloud && isCloudCurrent));
+  if (!project) {
+    if (pending) return { text: "Enregistrement…", pending };
+    if (cloud) return { text: "Chargement du projet…", pending: true };
+    return { text: "Enregistré sur cet appareil" };
+  }
 
-const savingDelay = 400;
-const minimumSavingTime = 500;
-const successDelay = 150;
+  const saved = pending ? "Enregistrement…" : isCloudCurrent ? "Enregistré" : "Sur cet appareil";
+  if (project.scheduledAt) return { text: `${saved} · ${publicationStatus(project, modified)}`, pending };
+  if (!project.publicationId) {
+    return { text: pending || !isCloudCurrent ? `${saved} · Brouillon privé` : "Brouillon privé enregistré", pending };
+  }
+  const changed = modified || unpublished(project);
+  const visibility = project.publicationIsPrivate ? "Hors ligne" : "En ligne";
+  if (changed && !project.publicationIsPrivate && (project.publishedRevision !== undefined || modified)) {
+    return { text: `${saved} · Modifications non publiées`, pending };
+  }
+  const note = !changed ? "" : project.publishedRevision === undefined ? " · Brouillon à vérifier" : " · Brouillon modifié";
+  return { text: `${saved} · ${visibility}${note}`, pending };
+}
 
-export function StudioSaveStatus({ status }: { status: SaveStatus }) {
-  const [display, setDisplay] = useState<{ status: SaveStatus | null; shownAt: number }>({
-    status: status === "saving" ? null : status,
-    shownAt: 0,
-  });
-
+export function StudioSaveStatus(props: Props) {
+  // Les écritures IndexedDB très brèves ne doivent pas faire clignoter le statut à chaque frappe.
+  const [localPending, setLocalPending] = useState(false);
+  const writing = props.editor.saveStatus === "saving";
   useEffect(() => {
-    if (display.status === status) return;
-
-    let delay = 0;
-    if (status === "saving") {
-      delay = savingDelay;
-    } else if (status !== "failed" && display.status === "saving") {
-      delay = Math.max(0, minimumSavingTime - (performance.now() - display.shownAt));
-    } else if (status !== "failed" && display.status !== null) {
-      delay = successDelay;
-    }
-
-    const show = () => setDisplay({ status, shownAt: performance.now() });
-    if (delay === 0) {
-      show();
+    if (!writing) {
+      setLocalPending(false);
       return;
     }
-    const timeout = window.setTimeout(show, delay);
-    return () => window.clearTimeout(timeout);
-  }, [status, display]);
-
-  const visible = display.status && statuses[display.status];
+    const timer = window.setTimeout(() => setLocalPending(true), 400);
+    return () => window.clearTimeout(timer);
+  }, [writing]);
+  const { text, pending, warning } = status(props, writing && localPending);
+  const Icon = warning ? TriangleAlert : pending ? LoaderCircle : CircleCheck;
   return (
-    <span
-      title={visible?.detail}
-      role="status"
-      className="mr-0.5 flex min-h-3.5 min-w-3.5 items-center gap-1.5 text-[11px] font-medium text-muted-foreground sm:mr-2"
-    >
-      {visible && (
-        <>
-          <visible.Icon aria-hidden="true" className={`size-3.5 ${visible.className}`} />
-          <span className="sr-only md:not-sr-only max-[1152px]:group-has-data-series/studio-header:sr-only">{visible.label}</span>
-        </>
-      )}
-    </span>
+    <div role="status" className={cn(
+      "flex items-start gap-1.5 px-1.5 text-[11px] leading-4 font-medium sm:px-2 sm:text-xs",
+      warning ? "text-destructive" : "text-muted-foreground",
+    )}>
+      <Icon aria-hidden="true" className={cn("mt-px size-3.5 shrink-0",
+        pending ? "motion-safe:animate-spin" : !warning && "text-emerald-700 dark:text-emerald-400")} />
+      <span>{text}</span>
+    </div>
   );
 }

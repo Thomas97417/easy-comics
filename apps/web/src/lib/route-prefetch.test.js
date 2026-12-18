@@ -40,7 +40,7 @@ test("un survol privé requiert une session et les abonnements expirent sans se 
     expect([...active.values()]).toEqual([
       ["comicCreations:countMine", {}],
       ["comicSeries:listMine", first(12)],
-      ["comicProjects:listMine", first(12)],
+      ["comicProjects:studioList", first(64)],
       ["auth:getCurrentUser", {}],
       ["comicNotifications:listMine", first(20)],
     ]);

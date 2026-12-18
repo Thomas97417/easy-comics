@@ -19,6 +19,21 @@ export default defineSchema({
     series: v.number(),
     pending: v.boolean(),
   }).index("by_owner", ["ownerId"]),
+  comicVersions: defineTable({
+    projectId: v.id("comicProjects"),
+    at: v.number(),
+    title: v.string(),
+    pageCount: v.number(),
+    // Sans numéro, il s’agit d’une sauvegarde avant remplacement du brouillon.
+    number: v.optional(v.number()),
+    slices: v.optional(v.array(v.number())),
+    targetSeries: v.optional(v.string()),
+    original: v.optional(v.id("_storage")),
+    pages: v.optional(v.array(v.id("_storage"))),
+    description: v.optional(v.string()),
+  })
+    .index("by_project", ["projectId", "at"])
+    .index("by_original", ["original"]),
   comicProjects: defineTable({
     webtoon: v.optional(v.literal(true)),
     ownerId: v.string(),
@@ -33,12 +48,16 @@ export default defineSchema({
       job: v.id("_scheduled_functions"), at: v.number(), seriesId: v.id("series"),
       title: v.string(), description: v.string(), revision: v.number(),
       pages: v.array(v.id("_storage")), cover: v.id("_storage"), slices: v.array(v.number()),
+      original: v.optional(v.id("_storage")), pageCount: v.optional(v.number()),
       season: v.optional(v.number()),
     })),
     original: v.id("_storage"),
     revision: v.number(),
     updatedAt: v.number(),
     publicationId: v.optional(v.id("publications")),
+    publicationVersion: v.optional(v.number()),
+    publishedRevision: v.optional(v.number()),
+    draftDescription: v.optional(v.string()),
     publicationIsPrivate: v.optional(v.literal(true)),
   })
     .index("by_owner_and_schedule", ["ownerId", "scheduled.at"])
@@ -179,7 +198,7 @@ export default defineSchema({
     body: v.string(),
   }).index("by_publication", ["publicationId"]),
   comicNotifications: defineTable(v.union(
-    v.object({ ...notificationFields, publicationId: v.id("publications") }),
+    v.object({ ...notificationFields, publicationId: v.id("publications"), updated: v.optional(v.literal(true)) }),
     v.object({
       ...notificationFields,
       agent: v.object({

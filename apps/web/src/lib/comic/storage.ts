@@ -141,6 +141,13 @@ export async function findLocalDraft(draftKey: string) {
   if (draft?.draftKey === draftKey) return { storageKey, draft };
 }
 
+export async function hasLocalChanges(project: { _id: string; ownerId: string; draftKey: string }) {
+  const [saved, local] = await Promise.all([readDraft(`cloud:${project._id}`), findLocalDraft(project.draftKey)]);
+  return [saved, local?.draft].some(item =>
+    item?.cloud?.projectId === project._id && item.cloud.ownerId === project.ownerId && !item.cloud.clean,
+  );
+}
+
 // A single channel per tab receives only writes originating in other tabs.
 let updates: BroadcastChannel | undefined;
 function draftUpdates() {

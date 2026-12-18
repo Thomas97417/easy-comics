@@ -5,7 +5,6 @@ import { useEffect } from "react";
 import { ComicCollectionPage } from "@/components/comics/comic-layout";
 import { ProjectList } from "@/components/comics/creations/project-list";
 import { PublishDialog } from "@/components/comics/creations/publish-dialog";
-import { MySeries } from "@/components/comics/creations/series-list";
 
 export const Route = createFileRoute("/mes-creations")({
   validateSearch: (search: Record<string, unknown>): { publier?: string } => ({
@@ -32,11 +31,7 @@ function CreationsPage() {
   const project = useQuery(api.comicProjects.getMine, publier && isAuthenticated ? { projectId: publier } : "skip");
   return (
     <ComicCollectionPage className="pt-4 pb-12 sm:pt-7 sm:pb-16">
-      <h1 className="sr-only">Mes créations</h1>
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(18.5rem,31%)] xl:gap-10">
-        <ProjectList counts={counts?.projects} />
-        <MySeries count={counts?.series} />
-      </div>
+      <ProjectList counts={counts?.projects} />
       {publier && (
         <PublishDialog
           key={publier} project={project}

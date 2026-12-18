@@ -1,6 +1,5 @@
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { Link } from "@tanstack/react-router";
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage, type SavedProject } from "@/lib/comic/cloud";
 import { ComicDialogContent } from "../comic-dialog";
-import { SectionHeading } from "./creation-ui";
 
 function localTime(at: number) {
   return new Date(at).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
@@ -31,7 +29,7 @@ export function ReleaseFields({ existing, date, setDate, season, setSeason, busy
           <Checkbox checked={date !== undefined} onCheckedChange={(on) => setDate(on ? "" : undefined)} />
           Programmer la sortie
         </label>
-      ) : <p className="text-xs text-muted-foreground">Pour programmer la sortie, choisissez une série déjà créée dans Mes séries.</p>}
+      ) : <p className="text-xs text-muted-foreground">Pour programmer la sortie, choisissez une série existante dans « Mes créations ».</p>}
       {date !== undefined && (
         <label className="block space-y-2">
           <span>Date et heure locales · {Intl.DateTimeFormat().resolvedOptions().timeZone}</span>
@@ -40,27 +38,6 @@ export function ReleaseFields({ existing, date, setDate, season, setSeason, busy
         </label>
       )}
     </fieldset>
-  );
-}
-
-export function ReleaseCalendar() {
-  const { isAuthenticated } = useConvexAuth();
-  const releases = useQuery(api.comicProjects.calendar, isAuthenticated ? {} : "skip");
-  if (!releases?.length) return null;
-  return (
-    <section className="space-y-3" aria-labelledby="release-calendar">
-      <SectionHeading id="release-calendar" title="Sorties prévues" />
-      <ul className="divide-y rounded-lg border bg-card">
-        {releases.map(({ projectId, title, revision, at }) => (
-          <li key={projectId}>
-            <Link to="/mes-creations" search={{ publier: projectId }} className="block p-3 text-sm hover:bg-accent">
-              <strong className="block truncate">{title}</strong>
-              <span className="text-xs text-muted-foreground">{localTime(at)} · Version {revision}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -83,7 +60,11 @@ export function ScheduledRelease({ project, at, onClose }: { project: SavedProje
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
       <ComicDialogContent title="Chapitre programmé" busy={busy}>
         <div className="space-y-5 p-6">
-          <DialogDescription>Sortie prévue le {localTime(at)}. Pour modifier la version à publier ou la date, annulez cette programmation puis programmez à nouveau le chapitre.</DialogDescription>
+          <DialogDescription className="text-sm wrap-anywhere">
+            « {project.scheduledTitle} » sortira le {localTime(at)}.
+            {project.scheduledRevision !== project.revision && " Vos dernières modifications resteront privées."}
+            {" "}Pour modifier la version à publier ou la date, annulez cette programmation puis programmez à nouveau le chapitre.
+          </DialogDescription>
           <Button variant="outline" disabled={busy} onClick={() => void stop()}>Annuler la programmation</Button>
         </div>
       </ComicDialogContent>

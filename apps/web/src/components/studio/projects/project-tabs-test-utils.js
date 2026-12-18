@@ -2,6 +2,7 @@ import { afterEach, beforeEach, mock, spyOn } from "bun:test";
 import * as effects from "@base-ui/utils/useIsoLayoutEffect";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react/pure";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConvexProviderWithAuth } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
@@ -56,7 +57,7 @@ export function delayedPage() {
   };
 }
 
-function mockClient(project, { series, chapters = [], drafts = [], queries = {}, mutation }) {
+export function mockClient(project, { mutation, series, chapters = [], drafts = [], queries = {} }) {
   const projects = { page: chapters.length ? [...chapters, ...drafts] : [project], isDone: true, continueCursor: "" };
   const seriesList = { page: series ? [series] : [], isDone: true, continueCursor: "" };
   const draftList = {
@@ -73,9 +74,12 @@ function mockClient(project, { series, chapters = [], drafts = [], queries = {},
     return getFunctionName(reference) + (cursor ? ":" + cursor : "");
   }
   return {
-    mutation,
     setAuth: (_, ready) => ready(!!project),
     clearAuth: () => {},
+    mutation,
+    async query(reference, args) {
+      return this.watchQuery(reference, args).localQueryResult();
+    },
     watchQuery: (reference, args) => queries[queryKey(reference, args)] ?? ({
       onUpdate: () => () => {},
       localQueryResult() {
@@ -96,18 +100,12 @@ function mockClient(project, { series, chapters = [], drafts = [], queries = {},
 let dispose;
 let previousEnv;
 let ProjectTabs;
-export function setupProjectTabs() {
+export function setupProjectDom() {
   beforeEach(async () => {
     const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
     previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
     Object.assign(process.env, env);
-    ProjectTabs = (await import("./project-tabs")).ProjectTabs;
     dispose = installDom();
-    const original = {
-      draftKey: crypto.randomUUID(),
-      comic: { title: "L’orage", pages: [newPage("Ouverture"), newPage("Interlude")] },
-    };
-    await writeDraft(currentDraftKey, original);
   });
 
   afterEach(async () => {
@@ -116,6 +114,18 @@ export function setupProjectTabs() {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
+  });
+}
+
+export function setupProjectTabs() {
+  setupProjectDom();
+  beforeEach(async () => {
+    ProjectTabs = (await import("./project-tabs")).ProjectTabs;
+    const original = {
+      draftKey: crypto.randomUUID(),
+      comic: { title: "L’orage", pages: [newPage("Ouverture"), newPage("Interlude")] },
+    };
+    await writeDraft(currentDraftKey, original);
   });
 }
 
@@ -148,7 +158,7 @@ export async function mount(project, url = "/atelier", expected = "L’orage", c
   const auth = { isAuthenticated: !!project, isLoading: false, fetchAccessToken: async () => "test" };
   const Atelier = () => createElement(ProjectTabs, { search: route.useSearch(), ownerId: project?.ownerId });
   const ui = render(createElement(StrictMode, null, createElement(RouterContextProvider, { router },
-    createElement(ConvexProviderWithAuth, { client: mockClient(project, collection), useAuth: () => auth }, createElement(Atelier)),
+    createElement(ConvexProviderWithAuth, { client: mockClient(project, collection), useAuth: () => auth }, createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Atelier))),
   )));
   const button = (name) => ui.getByRole("button", { name });
   const selected = (name) => ui.findByRole("tab", { name, selected: true });

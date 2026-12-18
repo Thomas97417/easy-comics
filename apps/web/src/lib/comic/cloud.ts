@@ -31,8 +31,8 @@ export async function request(path: string, params: Record<string, string>, opti
   return response;
 }
 
-export async function saveComicDraft(comic: Comic, draftKey: string, revision: number): Promise<SavedProject> {
-  const response = await request("/comics/draft", { draftKey, revision: String(revision) }, {
+export async function saveComicDraft(comic: Comic, draftKey: string, revision: number, backup = false): Promise<SavedProject> {
+  const response = await request("/comics/draft", { draftKey, revision: String(revision), ...(backup && { backup: "1" }) }, {
     method: "POST",
     body: encodeComicFile(comic),
   });
@@ -48,13 +48,18 @@ export async function loadComicDraft(project: Pick<SavedProject, "_id" | "revisi
 
 export async function publishSavedComic(
   project: SavedProject,
-  options: { publishAt?: number; season?: number; seriesId?: Id<"series">; seriesTitle?: string; tags?: SeriesTag[]; description: string },
+  options: { notify?: boolean; publishAt?: number; season?: number; seriesId?: Id<"series">; seriesTitle?: string; tags?: SeriesTag[]; description: string },
   onProgress: (completed: number) => void,
 ): Promise<{ publicationId: Id<"publications"> } | { scheduledAt: number }> {
   const comic = await loadComicDraft(project);
   const { pageImage, episodeImages } = await import("./export");
   const form = new FormData();
   form.set("description", options.description);
+  if (project.publicationId) {
+    form.set("baseVersion", String(project.publicationVersion ?? 1));
+    if (project.publicationIsPrivate) form.set("republish", "1");
+    if (options.notify) form.set("notify", "1");
+  }
   if (options.season !== undefined) form.set("season", String(options.season));
   if (options.publishAt !== undefined) form.set("publishAt", String(options.publishAt));
   if (options.seriesId) form.set("seriesId", options.seriesId);

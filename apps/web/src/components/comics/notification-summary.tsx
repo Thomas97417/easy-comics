@@ -34,7 +34,10 @@ export function NotificationSummary({ notification, compact = false }: {
   );
 }
 
-function publicationDescription({ seriesTitle, creatorName, chapter }: Extract<ComicNotification, { kind: "publication" }>) {
+function publicationDescription({ seriesTitle, creatorName, chapter, updated }: Extract<ComicNotification, { kind: "publication" }>) {
+  if (updated) return seriesTitle
+    ? `${creatorName} a mis à jour le chapitre ${chapter} de « ${seriesTitle} ».`
+    : `${creatorName} a mis à jour cette BD.`;
   return seriesTitle
     ? `${creatorName} a publié le chapitre ${chapter} de « ${seriesTitle} ».`
     : `${creatorName} a publié une nouvelle BD.`;

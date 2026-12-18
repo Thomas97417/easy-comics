@@ -13,11 +13,13 @@ import { OpenProject } from "./open-project";
 import { ProjectEditor } from "./project-editor";
 import {
   findTab, ProjectTabContext,
-  type ProjectDialog, type ProjectInfo, type ProjectTab, type StudioSearch,
+  type Correction, type ProjectDialog, type ProjectInfo, type ProjectTab, type StudioSearch,
 } from "./project-tab";
 import { ProjectTabBar } from "./project-tab-bar";
 
 type PanelProps = {
+  correction?: Correction;
+  setCorrection: (correction?: Correction) => void;
   id: string;
   ownerId?: string;
   search: StudioSearch;
@@ -27,7 +29,7 @@ type PanelProps = {
   openProject: (search: StudioSearch) => void;
 };
 
-const ProjectPanel = memo(function ProjectPanel({ id, ownerId, search, active, conversation, update, openProject }: PanelProps) {
+const ProjectPanel = memo(function ProjectPanel({ id, ownerId, search, active, conversation, update, openProject, correction, setCorrection }: PanelProps) {
   // Un onglet restauré attend sa première activation avant de charger ses planches.
   const [visited, setVisited] = useState(active);
   if (active && !visited) setVisited(true);
@@ -38,7 +40,7 @@ const ProjectPanel = memo(function ProjectPanel({ id, ownerId, search, active, c
       value={id}
       className="col-start-1 row-span-3 row-start-1 grid min-h-0 min-w-0 grid-cols-1 grid-rows-subgrid text-base/normal [&[inert]]:hidden"
     >
-      <ProjectTabContext value={{ active, ownerId, report, openProject }}>
+      <ProjectTabContext value={{ active, ownerId, report, openProject, correction, setCorrection }}>
         {visited && <ProjectEditor search={search} conversation={conversation === mainConversation ? null : conversation} />}
       </ProjectTabContext>
     </TabsContent>
@@ -47,6 +49,7 @@ const ProjectPanel = memo(function ProjectPanel({ id, ownerId, search, active, c
 
 export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId?: string }) {
   const navigate = useNavigate();
+  const [correction, setCorrection] = useState<Correction>();
   const [dialog, setDialog] = useState<ProjectDialog>();
   const [closingId, setClosingId] = useState<string>();
   const key = studioSessionKey(ownerId);
@@ -108,7 +111,7 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
         const tab = tabs.find((item) => item.id === id);
         if (tab) void open(tab.search);
       }}
-      className="grid h-svh grid-cols-1 grid-rows-[52px_38px_minmax(0,1fr)] gap-0 overflow-hidden bg-background sm:grid-rows-[60px_38px_minmax(0,1fr)]"
+      className="grid h-svh grid-cols-1 grid-rows-[minmax(52px,auto)_38px_minmax(0,1fr)] gap-0 overflow-hidden bg-background sm:grid-rows-[minmax(60px,auto)_38px_minmax(0,1fr)]"
     >
       <ProjectTabBar
         tabs={tabs} panels={panels} active={active} onOpen={open} onClose={close} openDialog={setDialog}
@@ -116,7 +119,8 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
       />
       {panels.map((tab) => (
         <ProjectPanel
-          key={tab.id} id={tab.id} ownerId={ownerId} search={tab.search} active={tab === active}
+          key={tab.id} id={tab.id} ownerId={ownerId}
+          correction={tab === active ? correction : undefined} setCorrection={setCorrection} search={tab.search} active={tab === active}
           conversation={tab === active ? target.conversation : undefined}
           update={update} openProject={open}
         />

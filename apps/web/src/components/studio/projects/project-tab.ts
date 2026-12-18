@@ -1,4 +1,5 @@
 import { createContext, useContext, useLayoutEffect } from "react";
+import type { SavedProject } from "@/lib/comic/cloud";
 import type { ComicProject } from "@/hooks/use-comic-project";
 import { currentDraftKey } from "@/lib/comic/storage";
 import { projectKey, type StoredTab, type StudioSearch } from "@/lib/comic/studio-session";
@@ -15,7 +16,11 @@ export function findTab(tabs: ProjectTab[], search: StudioSearch) {
     (search.projet ? tab.info?.projectId === search.projet : search.brouillon && tab.info?.draftKey === search.brouillon));
 }
 
+export type Correction = { source: SavedProject; targetId: string };
+
 type TabContext = {
+  correction?: Correction;
+  setCorrection: (correction?: Correction) => void;
   active: boolean;
   ownerId?: string;
   report: (info?: ProjectInfo) => void;
