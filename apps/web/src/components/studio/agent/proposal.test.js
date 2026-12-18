@@ -82,6 +82,7 @@ for (const scenario of ["direct", "aperçu", "conversation", "édition concurren
           super();
           channel = this;
         }
+        postMessage() {}
       };
     }
     const prior = { window: globalThis.window, document: globalThis.document };

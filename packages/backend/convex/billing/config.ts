@@ -18,11 +18,17 @@ export function configured() {
     process.env.POLAR_WEBHOOK_SECRET && process.env.SITE_URL);
 }
 
-export function weeklyLimits(tier: Plan) {
-  const multiplier = tier === "studio" ? 4 : 1;
-  const chat = Math.round(Number(process.env.TRAME_WEEKLY_CHAT_USD) * micros) * multiplier;
-  const images = Math.round(Number(process.env.TRAME_WEEKLY_IMAGES_USD) * micros) * multiplier;
-  if (!process.env.TRAME_OPENROUTER_KEY || !Number.isSafeInteger(chat) || !Number.isSafeInteger(images) ||
-      chat <= 0 || images <= 0) return;
-  return { chat, images };
+export function weeklyBudget(tier: Plan) {
+  if (!process.env.TRAME_OPENROUTER_KEY) return;
+  const studioBudget = tier === "studio" ? process.env.TRAME_WEEKLY_STUDIO_USD : undefined;
+  const budget = studioBudget ?? process.env.TRAME_WEEKLY_USD;
+  // Keep the full allowance on deployments still using the two previous settings.
+  const amounts = budget === undefined
+    ? [process.env.TRAME_WEEKLY_CHAT_USD, process.env.TRAME_WEEKLY_IMAGES_USD]
+    : [budget];
+  const parts = amounts.map((usd) => Math.round(Number(usd) * micros));
+  if (parts.some((part) => !Number.isSafeInteger(part) || part <= 0)) return;
+  const multiplier = tier === "studio" && studioBudget === undefined ? 4 : 1;
+  const total = parts.reduce((sum, part) => sum + part, 0) * multiplier;
+  if (Number.isSafeInteger(total)) return total;
 }

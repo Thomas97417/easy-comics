@@ -138,7 +138,7 @@ const sections = [
         pour vous associer à un client Polar. Vous saisissez vos informations de paiement chez Polar.
         Le composant Polar de Convex synchronise les informations de facturation et d’abonnement.
         Trame enregistre la consommation hebdomadaire de l’assistant et des illustrations pour
-        appliquer les limites de votre offre. Consultez la{" "}
+        appliquer le quota commun de votre offre. Consultez la{" "}
         <a href="https://polar.sh/legal/privacy-policy">politique de confidentialité de Polar</a>
         {" "}pour connaître le traitement de vos données de paiement.
       </p>

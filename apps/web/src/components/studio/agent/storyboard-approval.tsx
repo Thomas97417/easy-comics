@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { percent } from "@/components/subscription/usage";
 import { money } from "@/lib/comic/agent/costs";
+import { lowQuotaPercent } from "@/lib/comic/agent/limits";
 import { TurnModel, useTurnModel } from "./turn-model";
 import { ConnectProvider } from "./connections";
 import type { OpenConnections, Turn } from "./types";
@@ -23,7 +24,7 @@ type Props = {
 export function Approval({
   turn, imageModel, setImageModel, count, busy, connections, openConnections, confirm, invalid, retouch,
 }: Props) {
-  const { locked, insufficient } = useTurnModel(turn, imageModel, count);
+  const { locked, insufficient, projectedRemaining } = useTurnModel(turn, imageModel, count);
   if (!count) return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 p-3 sm:px-6">
       <span className="text-xs text-muted-foreground">{invalid ? "Complétez les champs retenus." : "Aucune image à générer"}</span>
@@ -40,9 +41,15 @@ export function Approval({
         <div className="min-w-0 space-y-1">
           <ImageEstimate turn={turn} imageModel={imageModel} count={count} />
           <TurnModel image value={imageModel} change={setImageModel} connections={connections} busy={busy} />
+          {projectedRemaining !== undefined && projectedRemaining <= lowQuotaPercent && (
+            <p role="status" className="text-xs text-primary">
+              {projectedRemaining === 0 ? "Cette génération pourrait épuiser le quota Trame." :
+                `Il resterait environ ${percent(projectedRemaining)} du quota partagé avec l’assistant.`}
+            </p>
+          )}
           {insufficient && (
             <p role="status" className="text-xs text-primary">
-              Capacité insuffisante. Retirez des images ou sélectionnez un autre modèle ci-dessus.
+              Quota Trame insuffisant. Retirez des images ou sélectionnez un autre modèle ci-dessus.
             </p>
           )}
           {retouch && <p className="text-[11px] leading-4 text-muted-foreground">Chaque retouche transmet son image source au fournisseur.</p>}
@@ -76,7 +83,7 @@ export function ImageEstimate({ turn, imageModel, count }: Pick<Props, "turn" | 
       <span>Estimation</span>
       <span className="font-mono text-sm font-semibold tabular-nums">
         {provider === "trame"
-          ? locked ? "Trame Studio requis" : estimate ? "≈ " + percent(estimate) + " de la limite images" : "Abonnement requis"
+          ? locked ? "Trame Studio requis" : estimate ? "≈ " + percent(estimate) + " du quota Trame" : "Abonnement requis"
           : price !== undefined ? "≈ " + money(price * count) : "Coût variable"}
       </span>
     </div>

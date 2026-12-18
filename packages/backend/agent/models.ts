@@ -29,6 +29,7 @@ export const agentRoles = {
   lettering: "Lettrage",
 } as const;
 export type AgentRole = keyof typeof agentRoles;
+export const maxConversationTitle = 60;
 export const maxPlanningCalls = 3;
 
 export const optionsSchema = z.strictObject({

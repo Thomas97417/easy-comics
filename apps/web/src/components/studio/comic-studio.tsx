@@ -4,6 +4,8 @@ import { useComicProject, type ComicProject, type ComicProjectOptions } from "@/
 import { StudioIdContext } from "./studio-ids";
 import { useProjectTab } from "./projects/project-tab";
 import { LayersPanel } from "./layers-panel";
+import { StudioAccount } from "./account/studio-account";
+import { StudioAgentProvider } from "./agent/studio-agent";
 import { StudioSidebar } from "./agent/sidebar";
 import { useAgentConversations } from "./agent/use-agent-conversations";
 import { StudioDialogs } from "./studio-dialogs";
@@ -29,7 +31,9 @@ export function ComicStudio({ conversation, ...options }: Props) {
   return (
     <StudioIdContext value={id}>
       <Activity mode={tab && !tab.active ? "hidden" : "visible"}>
-        <StudioEditor project={project} conversation={conversation} />
+        <StudioAgentProvider>
+          <StudioEditor project={project} conversation={conversation} />
+        </StudioAgentProvider>
       </Activity>
     </StudioIdContext>
   );
@@ -119,6 +123,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
           <LayersPanel
             editor={editor}
             layerPanel={layerPanel}
+            account={<StudioAccount draftKey={editor.draftKey} agent={agentConversations} />}
             open={panel === "layers"}
             onClose={closePanel}
             review={preview.review}

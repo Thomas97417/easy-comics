@@ -56,7 +56,7 @@ export function ChatCosts({ provider: chatProvider, dictationProvider, includesM
       <p className="pt-1.5">
         L’agent peut effectuer jusqu’à {maxPlanningCalls} appels par tentative pour consulter les outils.
         {director && " Le Directeur peut faire deux appels de plus pour analyser les illustrations et comparer les pages rendues, y compris les calques visibles existants."}
-        {chatProvider === "trame" && " Chaque appel utilise la limite de l’assistant."}{" "}
+        {chatProvider === "trame" && " Chaque appel utilise le quota Trame partagé avec les images."}{" "}
         Le contexte du projet, les fiches et les pièces jointes accompagnent votre message.
         {includesMemory && " La mémoire partage le même appel et peut augmenter le coût en jetons."}
         {!!selectedImages && " Jusqu’à quatre images de la sélection sont également transmises."}

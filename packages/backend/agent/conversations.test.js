@@ -6,6 +6,27 @@ import { agent, draftKey, messageArgs, provider, routerStream, routerText, resto
 
 afterEach(restoreMocks);
 
+test("un premier envoi refusé ne laisse aucun fil et les réglages du brouillon accompagnent le nouvel essai", async () => {
+  const { t, alice, queued } = await setup();
+  const scope = { draftKey, conversationKey: crypto.randomUUID() };
+  const initialSettings = { ...defaultOptions, role: "writer", includeMemory: false };
+  const request = { ...sendArgs, ...scope, initialSettings };
+  const threads = () => t.run((ctx) => ctx.db.query("agentThreads").collect());
+  await expect(alice.mutation(agent.turns.send, { ...request, conversationKey: "invalide" })).rejects.toThrow("Conversation invalide");
+  await expect(alice.mutation(agent.turns.send, { ...request, text: " " })).rejects.toThrow("demande");
+  expect(await threads()).toEqual([]);
+  expect(queued).toHaveLength(0);
+
+  const id = await alice.mutation(agent.turns.send, request);
+  expect(await threads()).toMatchObject([{ ...scope, pageId: null, settings: initialSettings, active: id }]);
+  expect((await t.run((ctx) => ctx.db.get(id))).settings).toEqual(initialSettings);
+  await expect(alice.mutation(agent.turns.send, {
+    ...request, requestId: crypto.randomUUID(), initialSettings: defaultOptions,
+  })).rejects.toThrow("existe déjà");
+  expect((await alice.query(agent.studio.get, scope)).settings).toEqual(initialSettings);
+  expect(queued).toHaveLength(1);
+});
+
 test("la dernière conversation sélectionnée est propre au compte et à la BD, même sans message", async () => {
   const { alice, bob, queued } = await setup();
   const second = { draftKey, conversationKey: crypto.randomUUID() };
@@ -135,11 +156,13 @@ test("une ancienne confirmation de lecture préserve le résultat d’une nouvel
   await queued.shift()();
   const approval = (await list()).completion;
   expect(approval).toMatchObject({ status: "approval", unread: true });
+  expect((await list()).pendingStatus).toBe("approval");
   expect((await list()).proposal).toBeUndefined();
 
   await alice.mutation(agent.turns.approve, { id, changes: [] });
   await queued.shift()();
   expect(await list()).toMatchObject({ working: true, completion: approval });
+  expect((await list()).pendingStatus).toBeUndefined();
   await queued.shift()();
   const ready = (await list()).completion;
   expect(ready).toMatchObject({ status: "ready", unread: true });
@@ -153,7 +176,9 @@ test("une ancienne confirmation de lecture préserve le résultat d’une nouvel
   expect((await list()).completion).toEqual(ready);
   await alice.mutation(agent.studio.markCompletionRead, { ...conversation, completionId: ready.id });
   expect((await list()).completion).toMatchObject({ id: ready.id, unread: false });
+  expect((await list()).pendingStatus).toBe("ready");
   expect((await list()).proposal).toEqual(proposal);
   await alice.mutation(agent.turns.finish, { id, applied: true });
   expect((await list()).proposal).toBeUndefined();
+  expect((await list()).pendingStatus).toBeUndefined();
 });

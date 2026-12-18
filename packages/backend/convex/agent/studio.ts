@@ -1,6 +1,5 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "../_generated/dataModel";
 import { mutation, query } from "../_generated/server";
 import { authComponent } from "../auth";
 import { markNotificationRead } from "../comicNotifications";
@@ -10,12 +9,13 @@ import { activityLabels } from "../../agent/activity";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { layerReferences } from "../../agent/references";
 import { checkModelSelection, imageEstimate } from "../billing/quota";
-import { optionsSchema, providerForModel } from "../../agent/models";
+import { maxConversationTitle, optionsSchema, providerForModel } from "../../agent/models";
 import { storyboardLayers } from "../../agent/storyboard";
 import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
 import { initialOptions } from "./credentials";
 import { memoryFor } from "./memory";
-import { card, conversationArgs, settings } from "./tables";
+import { summarizeProposal } from "./review";
+import { agentRole, card, conversationArgs, settings } from "./tables";
 
 export const recentCompletions = query({
   args: {},
@@ -28,7 +28,7 @@ export const recentCompletions = query({
       .take(32);
     return {
       ownerId: user._id,
-      items: threads.flatMap(({ completion, draftKey, conversationKey, title }) => completion ? [{
+      items: threads.flatMap(({ completion, draftKey, conversationKey, title, archivedAt }) => completion && archivedAt === undefined ? [{
         id: completion.id,
         status: completion.status,
         unread: completion.unread,
@@ -40,51 +40,44 @@ export const recentCompletions = query({
   },
 });
 
-function summarizeProposal(turn: Doc<"agentTurns">) {
-  if (turn.status !== "ready" || !turn.plan) return;
+function legacyPageId(context: string) {
   try {
-    const { commands } = planSchema.parse(JSON.parse(turn.plan));
-    if (!commands.length) return;
-    const pageIds = new Set(commands.map(({ pageId }) => pageId));
-    const newPages = commands.flatMap((command) => {
-      if (command.tool !== "createPage") return [];
-      const { pageId: id, name, width, height } = command;
-      pageIds.delete(id);
-      return [{ id, name, width, height }];
-    });
-    const { active, layers } = contextSchema.parse(JSON.parse(turn.context));
-    const originalIds = new Set(layers.map(({ id }) => id));
-    const modifiedIds = new Set(commands.flatMap((command) => {
-      if (command.pageId !== active) return [];
-      return layerReferences(command);
-    }).filter((id) => originalIds.has(id)));
-    return {
-      id: turn._id,
-      pageIds: [...pageIds],
-      newPages,
-      modifiedLayers: modifiedIds.size ? { pageId: active, ids: [...modifiedIds] } : undefined,
-      createdAt: turn._creationTime,
-    };
+    return contextSchema.shape.active.safeParse(JSON.parse(context).active).data;
   } catch {
-    // An unreadable historical plan should not prevent listing the other conversations.
     return undefined;
   }
 }
 
 export const conversations = query({
-  args: { draftKey: v.string() },
-  handler: async (ctx, { draftKey }) => {
+  args: { draftKey: v.string(), archived: v.optional(v.boolean()) },
+  handler: async (ctx, { draftKey, archived = false }) => {
     const threads = await threadsFor(ctx, await identity(ctx, draftKey)).collect();
     const main = threads.find((thread) => thread.conversationKey === undefined);
-    const selected = threads.find((thread) => thread.lastSelected) ?? main;
     const additional = threads.filter((thread) => thread.conversationKey !== undefined);
-    return Promise.all([main, ...additional].map(async (thread, index) => {
-      const turn = thread?.active && !thread.working ? await ctx.db.get(thread.active) : undefined;
+    // Number before filtering to keep untitled threads stable. A missing main thread is still usable.
+    const list = [main, ...additional].map((thread, index) => ({ thread, index }))
+      .filter(({ thread }) => (thread?.archivedAt !== undefined) === archived);
+    const selected = list.find(({ thread }) => thread?.lastSelected) ?? list[0];
+    return Promise.all(list.map(async (entry) => {
+      const { thread, index } = entry;
+      const turn = !archived && thread?.active && !thread.working ? await ctx.db.get(thread.active) : undefined;
+      // Older threads did not store their page. Only read their last turn until the next message.
+      const legacy = thread && thread.pageId === undefined && (thread.title || thread.active)
+        ? turn ?? await historyFor(ctx, thread).first() : undefined;
       return {
         conversationKey: thread?.conversationKey,
-        lastSelected: thread === selected,
+        implicit: !thread,
+        lastSelected: !archived && entry === selected,
+        archivedAt: thread?.archivedAt,
         title: thread?.title ?? `Conversation ${index + 1}`,
+        role: thread?.settings.role ?? "general" as const,
+        pageId: legacy ? legacyPageId(legacy.context) : thread?.pageId,
+        updatedAt: Math.max(thread?.lastMessageAt ?? legacy?._creationTime ?? thread?._creationTime ?? 0,
+          thread?.completion?.at ?? 0),
         working: thread?.working ?? (turn?.status === "planning" || turn?.status === "drawing"),
+        // Reading the notification does not resolve a pending decision.
+        pendingStatus: turn?.status === "approval" || turn?.status === "ready" || turn?.status === "failed"
+          ? turn.status : undefined,
         completion: thread?.completion,
         proposal: turn ? summarizeProposal(turn) : undefined,
       };
@@ -101,24 +94,61 @@ export const selectConversation = mutation({
         q.eq("ownerId", scope.ownerId).eq("draftKey", draftKey).eq("lastSelected", true),
       )
       .unique();
+    const next = await findThread(ctx, { ...scope, conversationKey });
+    if (!next && conversationKey !== undefined) throw new ConvexError("Conversation introuvable.");
+    if (next?.archivedAt !== undefined) throw new ConvexError("Cette conversation est archivée.");
     if (previous?.conversationKey === conversationKey) return;
-    if (conversationKey !== undefined) {
-      const next = await findThread(ctx, { ...scope, conversationKey });
-      if (!next) throw new ConvexError("Conversation introuvable.");
-      await ctx.db.patch(next._id, { lastSelected: true });
-    }
+    if (next && conversationKey !== undefined) await ctx.db.patch(next._id, { lastSelected: true });
     if (previous) await ctx.db.patch(previous._id, { lastSelected: undefined });
   },
 });
 
+export const setConversationArchived = mutation({
+  args: { ...conversationArgs, archived: v.boolean() },
+  handler: async (ctx, { draftKey, conversationKey, archived }) => {
+    const scope = { ...(await identity(ctx, draftKey)), conversationKey };
+    const thread = archived ? await threadFor(ctx, scope) : await findThread(ctx, scope);
+    if (!thread) throw new ConvexError("Conversation introuvable.");
+    if ((thread.archivedAt !== undefined) === archived) return;
+    await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
+    if (archived) await markNotificationRead(ctx, scope.ownerId, thread.completion?.notificationId);
+    await ctx.db.patch(thread._id, {
+      archivedAt: archived ? Date.now() : undefined,
+      lastSelected: undefined,
+      completion: thread.completion && { ...thread.completion, unread: false },
+    });
+  },
+});
+
+function conversationTitle(value: string) {
+  return comicText(value.replace(/\s+/g, " "), maxConversationTitle, "Le titre", true);
+}
+
+export const renameConversation = mutation({
+  args: { ...conversationArgs, title: v.string() },
+  handler: async (ctx, { draftKey, conversationKey, title }) => {
+    const thread = await threadFor(ctx, { ...(await identity(ctx, draftKey)), conversationKey });
+    await rateLimiter.limit(ctx, "agentEdit", { key: thread.ownerId, throws: true });
+    await ctx.db.patch(thread._id, { title: conversationTitle(title), pendingTitleFor: undefined });
+  },
+});
+
 export const createConversation = mutation({
-  args: { draftKey: v.string(), conversationKey: v.string() },
-  handler: async (ctx, { draftKey, conversationKey }) => {
+  args: {
+    draftKey: v.string(), conversationKey: v.string(), title: v.optional(v.string()),
+    pageId: v.optional(v.union(v.string(), v.null())), role: v.optional(agentRole),
+  },
+  handler: async (ctx, { draftKey, conversationKey, title, pageId, role }) => {
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
     if (!isUuid(conversationKey)) throw new ConvexError("Conversation invalide.");
     if (await findThread(ctx, scope)) return;
+    if (pageId != null && !contextSchema.shape.active.safeParse(pageId).success) throw new ConvexError("Page invalide.");
     await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
-    await ctx.db.insert("agentThreads", { ...scope, settings: await initialOptions(ctx, scope.ownerId) });
+    const options = await initialOptions(ctx, scope.ownerId);
+    await ctx.db.insert("agentThreads", {
+      ...scope, pageId, title: title === undefined ? undefined : conversationTitle(title),
+      settings: role ? { ...options, role } : options,
+    });
   },
 });
 
@@ -148,6 +178,7 @@ export const get = query({
       cards,
       memory: memory?.pages ?? [],
       active: thread?.active,
+      archived: thread?.archivedAt !== undefined,
     };
   },
 });

@@ -20,6 +20,7 @@ import { studioTools } from "./tools";
 
 export async function planRequest(
   key: string, turn: Doc<"agentTurns">, text: string, context: AgentContext, references: Reference[], publish: Publish,
+  suggestTitle = false,
 ): Promise<unknown> {
   const model = chatModels[turn.settings.chatModel as keyof typeof chatModels];
   if (!model) throw new ProviderError("Modèle de conversation indisponible.");
@@ -32,6 +33,8 @@ export async function planRequest(
     instructions, pageInstructions(context.webtoon), roleInstructions[role], ...(staged ? [] : [toolInstructions]), ...(allowsImages(role) ? [imageInstructions] : []),
     ...(turn.narrative?.length ? [memoryInstructions] : []),
   ];
+  const titlePrompt = "Dans conversationTitle, donne un titre français de 3 à 6 mots qui distingue le sujet de la demande " +
+    "(ex. Répliques d’Iris, Découpage en 6 cases). Évite les formules de demande, le rôle et le numéro de page.";
   if (turn.annotations?.length) {
     prompts.push(
       "Pour chaque annotation, retrouve dans history la réponse portant son sourceTurnId. " +
@@ -44,16 +47,19 @@ export async function planRequest(
     );
   }
   const deadline = Date.now() + providerTimeout;
+  const { webtoon } = context;
   if (staged) {
     return planInStages(turn, context, publish, (phase, instruction, data, tracker) => {
-      const schema = providerSchema(role, remember && phase === "artwork", phase, context.webtoon);
+      const title = suggestTitle && phase === "artwork";
+      const schema = providerSchema(role, remember && phase === "artwork", title, { phase, webtoon });
       return requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify(data) }],
-        [...prompts, instruction], schema, tracker, deadline);
+        [...prompts, ...(title ? [titlePrompt] : []), instruction], schema, tracker, deadline);
     });
   }
-  const outputSchema = providerSchema(role, remember, undefined, context.webtoon);
+  if (suggestTitle) prompts.push(titlePrompt);
+  const outputSchema = providerSchema(role, remember, suggestTitle, { webtoon });
   const router = model.provider === "openrouter" || model.provider === "trame";
-  const toolSchema = router ? undefined : remember ? providerSchema(role, false, undefined, context.webtoon) : outputSchema;
+  const toolSchema = router ? undefined : remember || suggestTitle ? providerSchema(role, false, false, { webtoon }) : outputSchema;
   return requestModel(key, turn, parts, prompts, outputSchema, trackPlanning(turn, publish), deadline,
     studioTools(context, turn, references, toolSchema));
 }

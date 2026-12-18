@@ -1,11 +1,10 @@
 import { createContext, useEffect, useRef, useState } from "react";
 import { useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import type { AgentConnection } from "@/lib/comic/agent/limits";
 
-type Connection = FunctionReturnType<typeof api.agent.keys.connection>;
-export type Subscription = NonNullable<NonNullable<Connection["billing"]>["subscription"]>;
-export const BillingContext = createContext<Connection["billing"]>(undefined);
+export type { Subscription } from "@/lib/comic/agent/limits";
+export const BillingContext = createContext<AgentConnection["billing"]>(undefined);
 export const planNames = { pro: "Trame Pro", studio: "Trame Studio" };
 
 // Convex re-runs queries on writes. A clock boundary can also be crossed
@@ -13,7 +12,7 @@ export const planNames = { pro: "Trame Pro", studio: "Trame Studio" };
 export function useAgentAccess(ownerId?: string) {
   const [refresh, setRefresh] = useState<number>();
   const result = useQuery(api.agent.keys.connection, !ownerId ? "skip" : refresh ? { refresh } : {});
-  const last = useRef<{ ownerId: string; value: Connection } | undefined>(undefined);
+  const last = useRef<{ ownerId: string; value: AgentConnection } | undefined>(undefined);
   useEffect(() => {
     if (ownerId && result) last.current = { ownerId, value: result };
     if (!ownerId) last.current = undefined;
