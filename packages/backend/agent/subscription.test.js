@@ -19,8 +19,11 @@ const env = {
   TRAME_WEEKLY_CHAT_USD: "0.10",
   TRAME_WEEKLY_IMAGES_USD: "0.20",
 };
-const saved = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
-beforeEach(() => { Object.assign(process.env, env); });
+const saved = Object.fromEntries([...Object.keys(env), "TRAME_WEEKLY_STUDIO_USD"].map((key) => [key, process.env[key]]));
+beforeEach(() => {
+  Object.assign(process.env, env);
+  delete process.env.TRAME_WEEKLY_STUDIO_USD;
+});
 afterEach(() => {
   restoreMocks();
   for (const [key, value] of Object.entries(saved)) {
@@ -151,6 +154,37 @@ test("les anciens budgets et les dépenses en cours sont réunis sans remise à 
   process.env.TRAME_WEEKLY_USD = "0.20";
   expect(weeklyBudget("pro")).toBe(200_000);
   expect(await usage()).toMatchObject({ remaining: 0, chatAvailable: { "trame/flash-lite": false } });
+});
+
+test("les budgets explicites de Pro et Studio s’appliquent aux dépenses de la semaine sans les réinitialiser", async () => {
+  process.env.TRAME_WEEKLY_USD = "1.25";
+  process.env.TRAME_WEEKLY_STUDIO_USD = "4.15";
+  expect(weeklyBudget("pro")).toBe(1_250_000);
+  expect(weeklyBudget("studio")).toBe(4_150_000);
+  const { t, alice, usage, update } = await subscriber();
+  const id = await t.run((ctx) => ctx.db.insert("trameUsage", {
+    ownerId: "alice", subscriptionId: "sub", weekStart: start + week * 2, chat: 250_000, images: 1_000_000,
+  }));
+  expect(await usage()).toMatchObject({ remaining: 0, usage: { chat: 20, images: 80 } });
+  await update({ productId: "studio-id", modifiedAt: iso(now + 100) });
+  const studio = await usage();
+  expect(studio.remaining).toBeCloseTo(100 * 2.90 / 4.15);
+  expect(studio.chat).toBe(studio.remaining);
+  expect(studio.images).toBe(studio.remaining);
+  expect(studio.imageRates["trame/sunburst"]).toBeCloseTo(100 * 0.15 / 4.15);
+  await t.run((ctx) => ctx.db.patch(id, { images: 3_900_000 }));
+  expect((await usage()).remaining).toBe(0);
+  await expect(alice.mutation(agent.turns.send, sendArgs)).rejects.toThrow("Quota Trame");
+});
+
+test("seule l’absence de budget Studio déclenche le multiplicateur historique", () => {
+  process.env.TRAME_WEEKLY_USD = "1.25";
+  expect(weeklyBudget("studio")).toBe(5_000_000);
+  for (const value of ["", "0", "-1", "4,15"]) {
+    process.env.TRAME_WEEKLY_STUDIO_USD = value;
+    expect(weeklyBudget("studio")).toBeUndefined();
+    expect(weeklyBudget("pro")).toBe(1_250_000);
+  }
 });
 
 test("les appels d’outils et les illustrations partagent le quota Trame avec un détail par usage", async () => {

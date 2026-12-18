@@ -55,12 +55,15 @@ export async function billingStatus(ctx: QueryCtx, ownerId: string) {
   if (!state) return { enabled: !!weeklyBudget("pro"), subscription: null };
   const { budget, counters, sub, remaining } = state;
   const percent = (amount: number) => 100 * amount / budget;
+  const balance = percent(remaining);
   const included = (id: string) => sub.tier === "studio" || !studioOnly(id);
   return {
     enabled: true,
     subscription: {
       tier: sub.tier, canceling: sub.canceling, expiresAt: sub.expiresAt,
-      resetsAt: counters.weekStart + week, remaining: percent(remaining),
+      resetsAt: counters.weekStart + week, remaining: balance,
+      // Older clients still check these fields before sending or approving a request.
+      chat: balance, images: balance,
       usage: { chat: percent(counters.chat), images: percent(counters.images) },
       imageRates: Object.fromEntries(Object.keys(trameImages).filter(included)
         .map((id) => [id, percent(estimate(id))])),

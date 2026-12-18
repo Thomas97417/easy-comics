@@ -211,11 +211,14 @@ L’intégration est facultative. Le [composant Convex Polar](https://www.convex
 | `POLAR_PRO_PRODUCT_ID`, `POLAR_STUDIO_PRODUCT_ID` | Deux identifiants de produits distincts de cette organisation |
 | `TRAME_OPENROUTER_KEY` | Clé dédiée à Trame avec un plafond de dépenses chez OpenRouter |
 | `TRAME_WEEKLY_USD` | Budget hebdomadaire partagé entre assistant et images par abonné Pro, en dollars, nombre positif avec point décimal |
+| `TRAME_WEEKLY_STUDIO_USD` | Budget hebdomadaire complet par abonné Studio, en dollars. En son absence, Convex utilise quatre fois le budget Pro. |
 
 4. Lancer `bun run dev` à la racine. Pour importer les produits créés avant l’activation du webhook, exécuter `bunx --bun convex run billing/polar:syncProducts` depuis `packages/backend`.
 5. Avec une adresse vérifiée, ouvrir **Paramètres → Abonnement**. Vérifier les prix, payer en mode test, puis contrôler l’activation après réception du webhook signé. Tester un changement d’offre et une résiliation depuis le portail. **Les générations OpenRouter restent payantes en mode test Polar.**
 
-Le quota Trame est commun à l’assistant et aux images, tous projets confondus. Il revient à 100 % tous les sept jours à partir du début de l’abonnement, sans cumul. Studio multiplie le budget Pro par quatre. Un changement d’offre sur le même abonnement conserve la consommation de la semaine. Une résiliation en fin de période laisse l’accès ouvert jusqu’à l’échéance. Le retour du paiement ne donne aucun droit à lui seul.
+Le quota Trame est commun à l’assistant et aux images, tous projets confondus. Il revient à 100 % tous les sept jours à partir du début de l’abonnement, sans cumul. Un changement d’offre sur le même abonnement conserve la consommation de la semaine. Une résiliation en fin de période laisse l’accès ouvert jusqu’à l’échéance. Le retour du paiement ne donne aucun droit à lui seul.
+
+Avec `TRAME_WEEKLY_USD=1.25` et `TRAME_WEEKLY_STUDIO_USD=4.15`, Studio dispose de 3,32 fois le budget de Pro. Les mentions commerciales de l’interface sont indépendantes de ces variables.
 
 Pour les déploiements existants, en l’absence de `TRAME_WEEKLY_USD`, Convex additionne les deux anciens budgets `TRAME_WEEKLY_CHAT_USD` et `TRAME_WEEKLY_IMAGES_USD`. La nouvelle variable, si elle existe, est prioritaire. Les dépenses et réservations de la semaine en cours restent comptabilisées sans migration.
 
