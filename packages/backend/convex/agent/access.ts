@@ -43,6 +43,16 @@ export function cardsFor(ctx: QueryCtx, { ownerId, draftKey }: Scope) {
     .withIndex("by_draft", (q) => q.eq("ownerId", ownerId).eq("draftKey", draftKey))
     .collect();
 }
+
+export function conversationCards(cards: Doc<"agentCards">[], thread: Doc<"agentThreads"> | null) {
+  // Only existing threads without a selection inherit the old project switches.
+  const disabled = thread ? thread.disabledCardIds : [];
+  return cards.map((card) => ({
+    ...card,
+    enabled: disabled === undefined ? card.enabled !== false : !disabled.includes(card._id),
+  }));
+}
+
 export function historyFor(ctx: QueryCtx, { ownerId, draftKey, conversationKey }: ConversationScope) {
   return ctx.db
     .query("agentTurns")
@@ -59,7 +69,10 @@ export async function annotatedTurn(ctx: QueryCtx, scope: ConversationScope, id:
     (turn.status === "applied" || (turn.status === "dismissed" && turn.outputs.length > 0))
   ) return turn;
 }
-export async function threadFor(ctx: MutationCtx, scope: ConversationScope, initialSettings?: Doc<"agentThreads">["settings"]) {
+export async function threadFor(
+  ctx: MutationCtx, scope: ConversationScope, initialSettings?: Doc<"agentThreads">["settings"],
+  disabledCardIds: Id<"agentCards">[] = [],
+) {
   const thread = await findThread(ctx, scope);
   if (thread) {
     if (initialSettings) throw new ConvexError("Cette conversation existe déjà.");
@@ -70,7 +83,7 @@ export async function threadFor(ctx: MutationCtx, scope: ConversationScope, init
   const defaults = await initialOptions(ctx, scope.ownerId);
   const settings = initialSettings ? optionsSchema.parse(initialSettings) : defaults;
   if (initialSettings) await checkModelSelection(ctx, scope.ownerId, defaults, settings);
-  const id = await ctx.db.insert("agentThreads", { ...scope, settings, pageId: initialSettings ? null : undefined });
+  const id = await ctx.db.insert("agentThreads", { ...scope, settings, disabledCardIds, pageId: initialSettings ? null : undefined });
   return (await ctx.db.get(id))!;
 }
 export async function owned(ctx: MutationCtx, scope: Scope, id: Id<"agentFiles"> | Id<"agentCards">) {

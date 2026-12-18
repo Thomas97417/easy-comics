@@ -10,7 +10,7 @@ test("les fiches de référence restent disponibles sans mémoire et partagent l
     fireEvent.click(agents());
     await ui.findByRole("textbox", { name: "Message à l’agent" });
     typeMessage("Conserve la même ambiance.");
-    const references = button(/Références · 7 fiches · Mémoire narrative activée/);
+    const references = button(/Références · 7 fiches actives · Mémoire narrative activée/);
     fireEvent.click(references);
     fireEvent.click(ui.getByRole("switch", { name: /Inclure la mémoire narrative/ }));
     expect(references.getAttribute("aria-label")).toContain("Mémoire narrative désactivée");
@@ -23,6 +23,7 @@ test("les fiches de référence restent disponibles sans mémoire et partagent l
     fireEvent.keyUp(name, { key: "End" });
     await click("Enregistrer");
     expect(group("Styles").getByRole("button", { name: "Modifier Encre bleue" })).toBeTruthy();
+    expect(ui.getByRole("switch", { name: "Utiliser la fiche « Encre bleue »" }).getAttribute("aria-checked")).toBe("true");
     expect(group("Personnages").getByText("Iris 1")).toBeTruthy();
     expect(references.getAttribute("aria-label")).toContain("8 fiches");
     expect(button("Ajouter un personnage").disabled).toBe(true);
@@ -40,7 +41,7 @@ test("les fiches de référence restent disponibles sans mémoire et partagent l
     await click("Supprimer");
     expect(group("Styles").queryByText("Encre bleue")).toBeNull();
     expect(button("Ajouter un style").disabled).toBe(false);
-    expect(references.getAttribute("aria-label")).toContain("7 fiches · Mémoire narrative désactivée");
+    expect(references.getAttribute("aria-label")).toContain("7 fiches actives · Mémoire narrative désactivée");
     fireEvent.keyDown(button("Ajouter un style"), { key: "Escape" });
     expect(document.activeElement).toBe(references);
     expect(field().value).toBe("Conserve la même ambiance.");
@@ -49,4 +50,64 @@ test("les fiches de référence restent disponibles sans mémoire et partagent l
     cards: Array.from({ length: 7 }, (_, i) => ({
       _id: String(i), name: "Iris " + (i + 1), kind: "character", description: "Hologramme bleu",
     })),
+  }));
+
+test("les choix de fiches restent propres au fil, y compris avant le premier envoi", () =>
+  withStudio(async ({ agents, ui, openDraft, send, agent, choose }) => {
+    const button = (name) => ui.getByRole("button", { name });
+    const toggle = (name) => ui.getByRole("switch", { name: `Utiliser la fiche « ${name} »` });
+    const checked = (name) => toggle(name).getAttribute("aria-checked");
+    const click = (element) => act(async () => fireEvent.click(element));
+    await click(agents());
+    await ui.findByRole("textbox", { name: "Message à l’agent" });
+    const references = button(/^Références · 2 fiches actives/);
+    await click(references);
+    expect(checked("Iris")).toBe("true");
+    await click(toggle("Iris"));
+    expect(checked("Iris")).toBe("false");
+    expect(checked("Aquarelle")).toBe("true");
+    expect(references.getAttribute("aria-label")).toContain("1 fiche active · Mémoire narrative activée");
+    expect(references.textContent).toBe("1");
+    await click(button("Modifier Iris"));
+    await click(button("Enregistrer"));
+    expect(checked("Iris")).toBe("false");
+    await click(toggle("Aquarelle"));
+    expect(references.getAttribute("aria-label")).toContain("Aucune fiche active");
+    expect(references.textContent).toBe("");
+    await click(button("Retour à la conversation"));
+    await openDraft();
+    const before = agent.mutations.length;
+    await click(button(/^Références · 2 fiches actives/));
+    expect(checked("Iris")).toBe("true");
+    expect(checked("Aquarelle")).toBe("true");
+    await click(ui.getByRole("switch", { name: /Inclure la mémoire narrative/ }));
+    await click(toggle("Aquarelle"));
+    expect(checked("Iris")).toBe("true");
+    expect(checked("Aquarelle")).toBe("false");
+    await click(button("Retour à la conversation"));
+    expect(agent.mutations).toHaveLength(before);
+    await choose(/^Conversation 1/);
+    expect(button(/^Références · Aucune fiche active · Mémoire narrative activée/)).toBeTruthy();
+    await openDraft();
+    expect(button(/^Références · 1 fiche active · Mémoire narrative désactivée/)).toBeTruthy();
+    await send("Prépare la suite.");
+    expect(agent.sent[0].expectedCardIds).toEqual(["iris"]);
+    expect(agent.sent[0].initialDisabledCardIds).toEqual(["bleu"]);
+    expect(agent.memories).toEqual([undefined]);
+    await click(button(/^Références · 1 fiche active/));
+    expect(checked("Aquarelle")).toBe("false");
+    await click(toggle("Aquarelle"));
+    expect(checked("Aquarelle")).toBe("true");
+    await click(button("Retour à la conversation"));
+    await choose(/^Conversation 1/);
+    expect(button(/^Références · Aucune fiche active/)).toBeTruthy();
+    await choose(/^Prépare la suite/);
+    expect(button(/^Références · 2 fiches actives · Mémoire narrative désactivée/)).toBeTruthy();
+    await openDraft();
+    expect(button(/^Références · 2 fiches actives · Mémoire narrative activée/)).toBeTruthy();
+  }, {
+    cards: [
+      { _id: "iris", kind: "character", name: "Iris", description: "Hologramme" },
+      { _id: "bleu", kind: "style", name: "Aquarelle", description: "Bleu" },
+    ],
   }));

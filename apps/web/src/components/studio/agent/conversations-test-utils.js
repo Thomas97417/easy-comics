@@ -18,8 +18,10 @@ function mockConversations(draftKey, implicit, cards) {
   const listeners = new Set();
   const turns = new Map();
   const settingsByConversation = new Map();
+  const disabledByConversation = new Map();
   const read = [];
   const memories = [];
+  const sent = [];
   const mutations = [];
   let memory = [];
   let summaries = [{ title: "Conversation 1", working: false, implicit }];
@@ -52,7 +54,8 @@ function mockConversations(draftKey, implicit, cards) {
           case "agent/studio:get": return {
             archived: archives.some((item) => item.conversationKey === conversationKey),
             settings: settingsByConversation.get(conversationKey) ?? defaultOptions,
-            cards, memory, active: turn?.status === "planning" ? turn._id : undefined,
+            cards: cards.map((card) => ({ ...card, enabled: !disabledByConversation.get(conversationKey)?.has(card._id) })),
+            memory, active: turn?.status === "planning" ? turn._id : undefined,
           };
           case "agent/studio:messages": return { page: turn ? [turn] : [], isDone: true, continueCursor: "" };
         }
@@ -70,6 +73,13 @@ function mockConversations(draftKey, implicit, cards) {
           const { id, kind, name, description, image } = args;
           const card = { _id: id ?? crypto.randomUUID(), kind, name, description, image };
           cards = id ? cards.map((item) => item._id === id ? card : item) : [...cards, card];
+          break;
+        }
+        case "agent/studio:setCardEnabled": {
+          const disabled = disabledByConversation.get(conversationKey) ?? new Set();
+          if (args.enabled) disabled.delete(args.id);
+          else disabled.add(args.id);
+          disabledByConversation.set(conversationKey, disabled);
           break;
         }
         case "agent/studio:removeCard":
@@ -91,9 +101,11 @@ function mockConversations(draftKey, implicit, cards) {
           summaries = summaries.map((item) => ({ ...item, lastSelected: item.conversationKey === conversationKey }));
           break;
         case "agent/turns:send": {
+          sent.push(args);
           if (initialSettings) {
             summaries = [...summaries, { conversationKey, pageId: null }];
             settingsByConversation.set(conversationKey, initialSettings);
+            disabledByConversation.set(conversationKey, new Set(args.initialDisabledCardIds));
           }
           memories.push(narrative);
           turns.set(conversationKey, {
@@ -117,6 +129,7 @@ function mockConversations(draftKey, implicit, cards) {
   };
   return {
     client,
+    sent,
     memories,
     mutations,
     read,

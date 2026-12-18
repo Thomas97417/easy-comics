@@ -24,6 +24,7 @@ import { Composer } from "./composer";
 import { Messages } from "./messages";
 import { Options } from "./options";
 import { useAgentSettings } from "./use-agent-settings";
+import { useConversationCards } from "./use-conversation-cards";
 import { useSelectedRequest } from "./studio-agent";
 import { References } from "./references";
 import { NarrativeMemory } from "./narrative-memory";
@@ -81,6 +82,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   const exhausted = insufficientQuota(subscription, thread.settings.chatModel) ||
     (subscription?.tier === "pro" && studioOnly(thread.settings.chatModel));
   const includeMemory = thread.settings.includeMemory ?? true;
+  const references = useConversationCards(draftKey, conversationKey, thread.cards, !!onDraftSettings);
   const batch = {
     notes: draft.notes,
     gallery: pictures.batch,
@@ -177,6 +179,8 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         conversationKey,
         requestId,
         initialSettings: onDraftSettings ? thread.settings : undefined,
+        initialDisabledCardIds: references.initialDisabledCardIds,
+        expectedCardIds: references.expectedCardIds,
         expectedModels: {
           chatModel: thread.settings.chatModel, imageModel: thread.settings.imageModel,
           director: !!thread.settings.director,
@@ -242,7 +246,8 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         <References
           id={referencesId}
           draftKey={draftKey}
-          cards={thread.cards}
+          cards={references.cards}
+          onCardChange={busy ? undefined : references.setEnabled}
           selection={selectedLayers.find((layer) => layer.kind === "image")?.source}
           close={closeReferences}
           memory={
@@ -291,7 +296,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
             referencesId={referencesId}
             referencesOpen={referencesOpen}
             referencesTrigger={referencesTrigger}
-            count={thread.cards.length}
+            activeCount={references.activeCount}
             memoryPages={includeMemory ? story.length : undefined}
             disabled={proposal.working || busy}
           />

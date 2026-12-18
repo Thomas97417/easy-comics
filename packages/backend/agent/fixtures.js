@@ -95,6 +95,13 @@ export function routerText({ content }) {
   return Array.isArray(content) ? content.map((part) => part.text).join("\n") : content;
 }
 
+export function requestsTo(path) {
+  return Promise.all(globalThis.fetch.mock.calls
+    .map(([input, init]) => new Request(input instanceof Request ? input.clone() : input, init))
+    .filter((request) => request.url.endsWith(path))
+    .map((request) => request.json()));
+}
+
 export function routerPlanSchema(request) {
   expect(request.stream).toBe(true);
   expect(request.response_format).toBeUndefined();

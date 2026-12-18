@@ -20,7 +20,7 @@ export function Options({
   referencesId,
   referencesOpen,
   referencesTrigger,
-  count,
+  activeCount,
   memoryPages,
   disabled,
 }: {
@@ -33,7 +33,7 @@ export function Options({
   referencesId: string;
   referencesOpen: boolean;
   referencesTrigger: Ref<HTMLButtonElement>;
-  count: number;
+  activeCount?: number;
   memoryPages?: number;
   disabled: boolean;
 }) {
@@ -42,7 +42,9 @@ export function Options({
   const memory = active
     ? "Mémoire narrative activée · " + (memoryPages ? comicPages(memoryPages) : "Aucune page à inclure")
     : "Mémoire narrative désactivée";
-  const title = count ? `Références · ${count} ${count === 1 ? "fiche" : "fiches"}` : "Références";
+  const title = activeCount === undefined ? "Références"
+    : activeCount === 0 ? "Références · Aucune fiche active"
+    : `Références · ${activeCount} ${activeCount === 1 ? "fiche active" : "fiches actives"}`;
   return (
     <>
       <ActionTooltip description={
@@ -62,11 +64,11 @@ export function Options({
           onClick={toggleReferences}
         >
           <Book aria-hidden="true" className="size-[18px]" />
-          {count > 0 && (
+          {!!activeCount && (
             <span
               aria-hidden="true"
               className="absolute -top-0.5 -right-0.5 grid size-3 place-items-center rounded-full bg-secondary text-[9px] leading-none font-semibold text-secondary-foreground ring-1 ring-background"
-            >{count}</span>
+            >{activeCount}</span>
           )}
         </IconButton>
       </ActionTooltip>

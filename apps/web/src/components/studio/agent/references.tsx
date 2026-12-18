@@ -9,6 +9,7 @@ type Props = {
   id: string;
   draftKey: string;
   cards: Card[];
+  onCardChange?: (card: Card, enabled: boolean) => void;
   selection?: Blob | string;
   memory: ReactNode;
   close: () => void;
@@ -20,7 +21,7 @@ const groups = [
   { kind: "style", title: "Styles", add: "Ajouter un style", hint: "Trait, couleurs, ambiance…", icon: Palette },
 ] as const;
 
-export function References({ id, draftKey, cards, memory, selection, close }: Props) {
+export function References({ id, draftKey, cards, onCardChange, memory, selection, close }: Props) {
   const [editing, setEditing] = useState<{ kind: Card["kind"]; card?: Card }>();
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = `${id}-title`;
@@ -72,7 +73,7 @@ export function References({ id, draftKey, cards, memory, selection, close }: Pr
             </span>
           </div>
           <p className="mt-1 text-xs leading-4 text-pretty text-muted-foreground">
-            L’agent utilise ces fiches dans toutes les conversations du projet.
+            Les fiches sont partagées dans le projet. Choisissez celles à envoyer dans cette conversation.
           </p>
           {full && <p className="mt-2 text-xs text-primary">Limite de huit fiches atteinte.</p>}
           <div className="mt-2 divide-y">
@@ -99,7 +100,8 @@ export function References({ id, draftKey, cards, memory, selection, close }: Pr
                   {!!items.length && (
                     <ul className="mt-1 space-y-1">
                       {items.map((card) => (
-                        <ReferenceItem key={card._id} card={card} draftKey={draftKey} edit={() => setEditing({ kind, card })} />
+                        <ReferenceItem key={card._id} card={card} draftKey={draftKey}
+                          onCardChange={onCardChange} edit={() => setEditing({ kind, card })} />
                       ))}
                     </ul>
                   )}

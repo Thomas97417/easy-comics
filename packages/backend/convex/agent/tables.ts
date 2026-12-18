@@ -87,6 +87,7 @@ export const agentTables = {
     pageId: v.optional(v.union(v.string(), v.null())),
     lastMessageAt: v.optional(v.number()),
     settings: storedSettings,
+    disabledCardIds: v.optional(v.array(v.id("agentCards"))),
     active: v.optional(v.id("agentTurns")),
     working: v.optional(v.boolean()),
     completion: v.optional(v.object({
@@ -101,7 +102,11 @@ export const agentTables = {
     .index("by_conversation", ["ownerId", "draftKey", "conversationKey"])
     .index("by_selection", ["ownerId", "draftKey", "lastSelected"])
     .index("by_owner_and_completion", ["ownerId", "completion.at"]),
-  agentCards: defineTable({ ...scope, ...card }).index("by_draft", ["ownerId", "draftKey"]),
+  agentCards: defineTable({
+    ...scope,
+    ...card,
+    enabled: v.optional(v.boolean()), // Legacy project preference for threads without their own selection.
+  }).index("by_draft", ["ownerId", "draftKey"]),
   agentMemories: defineTable({ ...scope, pages: v.array(memoryPage) }).index("by_draft", ["ownerId", "draftKey"]),
   agentFiles: defineTable({ ...scope, storage: v.id("_storage"), pending: v.optional(v.boolean()) }).index(
     "by_owner",

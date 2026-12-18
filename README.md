@@ -209,9 +209,13 @@ Dans la barre flottante, cliquer sur le compteur pour relire, corriger ou retire
 
 ### Références et mémoire narrative
 
-Dans **Agent IA**, le bouton en forme de livre ouvre **Références**. Un livre orange coché indique que la mémoire narrative est activée dans cette conversation. Survoler le bouton pour vérifier son état et le nombre de pages concernées.
+Dans **Agent IA**, le bouton en forme de livre ouvre **Références**. Un livre orange coché indique que la mémoire narrative est activée dans cette conversation. Le chiffre sur le livre indique le nombre de fiches actives. Survoler le bouton pour vérifier l’état de la mémoire et le nombre de pages concernées.
 
-Sous **Fiches du projet**, choisir **+** à côté de **Personnages** ou **Styles**. Donner un nom à la fiche, puis ajouter une description ou une image si nécessaire. Pour reprendre un dessin de la planche, le sélectionner dans l’atelier et choisir **Utiliser la sélection**. Les huit fiches possibles sont communes à toutes les conversations du projet, même quand la mémoire narrative est désactivée.
+Sous **Fiches du projet**, choisir **+** à côté de **Personnages** ou **Styles**. Donner un nom à la fiche, puis ajouter une description ou une image si nécessaire. Pour reprendre un dessin de la planche, le sélectionner dans l’atelier et choisir **Utiliser la sélection**.
+
+Chaque nouvelle conversation démarre avec toutes les fiches actives. Les interrupteurs permettent de choisir les fiches envoyées dans cette conversation, indépendamment de la mémoire narrative. Les choix du brouillon sont enregistrés avec le premier message. Ensuite, chaque changement est enregistré immédiatement pour ce fil. Une demande déjà envoyée garde ses références d’origine pour le chat et les illustrations.
+
+La création, la modification et la suppression d’une fiche s’appliquent à tout le projet. Chaque nouvelle fiche est active par défaut dans tous les fils. Désactiver une fiche dans un fil conserve sa place parmi les huit disponibles.
 
 Pour créer une suite, ouvrir la dernière planche et décrire la scène dans **Agent IA**. Par exemple, « Prépare une page 5 en quatre cases. Fais revenir le drone de la page 1. »
 

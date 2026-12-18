@@ -14,7 +14,7 @@ import { contextSchema, maxAgentAttachments, planSchema, type AgentPlan } from "
 import { chatCosts } from "../../agent/costs";
 import { maxConversationTitle, optionsSchema } from "../../agent/models";
 import { revisePlan, validatePlan } from "../../agent/validate";
-import { activeFor, annotatedTurn, cardsFor, identity, owned, threadFor } from "./access";
+import { activeFor, annotatedTurn, cardsFor, conversationCards, identity, owned, threadFor } from "./access";
 import { requireProvider } from "./credentials";
 import { snapshotNarrative } from "./memory";
 import { retouchSources, reviewedPlan } from "./review";
@@ -38,7 +38,9 @@ export const send = mutation({
     requestId: v.string(),
     text: v.string(),
     initialSettings: v.optional(settings),
+    initialDisabledCardIds: v.optional(v.array(v.id("agentCards"))),
     expectedModels: v.optional(v.object({ chatModel: v.string(), imageModel: v.string(), director: v.optional(v.boolean()) })),
+    expectedCardIds: v.optional(v.array(v.id("agentCards"))),
     context: v.string(),
     narrative: v.optional(v.array(narrativeInput)),
     revisionOf: v.optional(v.id("agentTurns")),
@@ -50,7 +52,7 @@ export const send = mutation({
     ctx,
     {
       draftKey, conversationKey, requestId, text, context, narrative, attachments, referencePages, sources,
-      revisionOf, annotations, annotationImages, changes, expectedModels, initialSettings,
+      revisionOf, annotations, annotationImages, changes, expectedModels, expectedCardIds, initialSettings, initialDisabledCardIds,
     },
   ): Promise<Id<"agentTurns">> => {
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
@@ -64,7 +66,13 @@ export const send = mutation({
     if (prior) return prior._id;
     await rateLimiter.limit(ctx, "agentRequest", { key: scope.ownerId, throws: true });
     // The first message and its thread commit together, including any settings chosen in the composer.
-    const thread = await threadFor(ctx, scope, initialSettings);
+    const projectCards = await cardsFor(ctx, scope);
+    if (initialDisabledCardIds && (!initialSettings || initialDisabledCardIds.length > projectCards.length ||
+        new Set(initialDisabledCardIds).size !== initialDisabledCardIds.length ||
+        initialDisabledCardIds.some((id) => !projectCards.some((card) => card._id === id)))) {
+      throw new ConvexError("Sélection de fiches invalide.");
+    }
+    const thread = await threadFor(ctx, scope, initialSettings, initialDisabledCardIds);
     if (thread.archivedAt !== undefined) throw new ConvexError("Restaurez la conversation avant d’envoyer un message.");
     if (thread.active !== revisionOf) throw new ConvexError("La demande en cours a changé.");
     if (requestLength(text, annotations) > maxRequestLength)
@@ -144,7 +152,13 @@ export const send = mutation({
     }
     const files = [...attachments, ...sources.map((s) => s.file), ...(annotationImages ?? []).map((s) => s.file)];
     await Promise.all(files.map((file) => owned(ctx, scope, file)));
-    const cards = (await cardsFor(ctx, scope)).map(({ kind, name, description, image }) => ({
+    // Both planning and illustration must use the same selection, even after a later toggle.
+    const activeCards = conversationCards(projectCards, thread).filter((card) => card.enabled);
+    if (expectedCardIds && (activeCards.length !== expectedCardIds.length ||
+        activeCards.some((card) => !expectedCardIds.includes(card._id)))) {
+      throw new ConvexError("Les fiches actives ont changé. Vérifiez les références avant de renvoyer.");
+    }
+    const cards = activeCards.map(({ kind, name, description, image }) => ({
       kind,
       name,
       description,
