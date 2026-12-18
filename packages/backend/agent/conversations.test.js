@@ -135,11 +135,13 @@ test("une ancienne confirmation de lecture préserve le résultat d’une nouvel
   await queued.shift()();
   const approval = (await list()).completion;
   expect(approval).toMatchObject({ status: "approval", unread: true });
+  expect((await list()).pendingStatus).toBe("approval");
   expect((await list()).proposal).toBeUndefined();
 
   await alice.mutation(agent.turns.approve, { id, changes: [] });
   await queued.shift()();
   expect(await list()).toMatchObject({ working: true, completion: approval });
+  expect((await list()).pendingStatus).toBeUndefined();
   await queued.shift()();
   const ready = (await list()).completion;
   expect(ready).toMatchObject({ status: "ready", unread: true });
@@ -153,7 +155,9 @@ test("une ancienne confirmation de lecture préserve le résultat d’une nouvel
   expect((await list()).completion).toEqual(ready);
   await alice.mutation(agent.studio.markCompletionRead, { ...conversation, completionId: ready.id });
   expect((await list()).completion).toMatchObject({ id: ready.id, unread: false });
+  expect((await list()).pendingStatus).toBe("ready");
   expect((await list()).proposal).toEqual(proposal);
   await alice.mutation(agent.turns.finish, { id, applied: true });
   expect((await list()).proposal).toBeUndefined();
+  expect((await list()).pendingStatus).toBeUndefined();
 });

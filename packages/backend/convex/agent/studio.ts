@@ -73,6 +73,9 @@ export const conversations = query({
         updatedAt: Math.max(thread?.lastMessageAt ?? legacy?._creationTime ?? thread?._creationTime ?? 0,
           thread?.completion?.at ?? 0),
         working: thread?.working ?? (turn?.status === "planning" || turn?.status === "drawing"),
+        // Reading the notification does not resolve a pending decision.
+        pendingStatus: turn?.status === "approval" || turn?.status === "ready" || turn?.status === "failed"
+          ? turn.status : undefined,
         completion: thread?.completion,
         proposal: turn ? summarizeProposal(turn) : undefined,
       };

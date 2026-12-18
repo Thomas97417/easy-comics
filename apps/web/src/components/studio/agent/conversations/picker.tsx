@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, LoaderCircle, MessagesSquare } from "lucide-react";
+import { ChevronDown, MessagesSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { AgentProps, ConversationKey, ConversationSummary } from "../types";
+import { ActivityIcon, BackgroundActivity } from "./activity";
 import { ConversationList } from "./list";
 import { ConversationLabel } from "./row";
 import { NewConversation } from "./new-conversation";
@@ -19,7 +20,6 @@ export function ConversationPicker({ editor, conversations, selected, visible, s
   const currentButton = useRef<HTMLButtonElement>(null);
   const { page, comic, draftKey } = editor;
   const current = conversations.find((item) => item.conversationKey === selected);
-  const backgroundWork = conversations.some((item) => item !== current && item.working);
   useEffect(() => { setOpen(false); }, [visible, draftKey]);
 
   const pages = new Map(comic.pages.map((item, index) =>
@@ -40,16 +40,11 @@ export function ConversationPicker({ editor, conversations, selected, visible, s
         >
           <span className="sr-only">Changer de conversation · </span>
           {current?.working ? (
-            <><LoaderCircle aria-hidden="true" className="text-primary motion-safe:animate-spin" /><span className="sr-only">En cours</span></>
+            <><ActivityIcon activity="working" /><span className="sr-only">En cours</span></>
           ) : <MessagesSquare aria-hidden="true" className="text-muted-foreground" />}
           {current ? <ConversationLabel item={current} pageName={pageName(current)} compact /> :
             <span className="flex-1 text-[13px] font-semibold">Conversations archivées</span>}
-          {backgroundWork && !current?.working && !open && (
-            <span title="Génération dans une autre conversation">
-              <LoaderCircle aria-hidden="true" className="size-3.5 text-muted-foreground motion-safe:animate-spin" />
-              <span className="sr-only">Génération dans une autre conversation</span>
-            </span>
-          )}
+          {!open && <BackgroundActivity conversations={conversations} current={current} />}
           <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground group-aria-expanded/button:rotate-180" />
         </PopoverTrigger>
         <PopoverContent

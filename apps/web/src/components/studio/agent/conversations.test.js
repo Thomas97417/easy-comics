@@ -106,6 +106,10 @@ function mockConversations(draftKey) {
     memories,
     read,
     keys: () => summaries.map(({ conversationKey }) => conversationKey),
+    setPending(conversationKey, pendingStatus) {
+      update(conversationKey, { pendingStatus });
+      publish();
+    },
     finish(conversationKey, message) {
       const turn = turns.get(conversationKey);
       if (!memory.length && memories.at(-1)?.length) memory = [{ ...memories.at(-1)[0], summary: "Au port" }];
@@ -285,9 +289,15 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
       actionProps: { children: "Ouvrir" },
     });
     expect(picker().textContent).toContain("Écrire le dialogue");
+    expect(picker().textContent).toContain("Autre conversation · L’agent a répondu");
     const list = await menu();
     const active = list.getByRole("button", { name: /Écrire le dialogue.*En cours/ });
     expect(active.getAttribute("aria-current")).toBe("true");
+    expect(active.firstElementChild.matches("svg.lucide-loader-circle")).toBe(true);
+    expect(active.querySelectorAll("svg")).toHaveLength(1);
+    const finished = list.getByRole("button", { name: /Préparer le décor.*Terminé.*Non lu/ });
+    expect(finished.firstElementChild.querySelector(".rounded-full")).toBeTruthy();
+    expect(finished.querySelector("svg")).toBeNull();
     fireEvent.keyDown(active, { key: "ArrowDown" });
     expect(document.activeElement).toBe(list.getByRole("button", { name: /Préparer le décor.*Page 1.*Généraliste.*Non lu/ }));
     expect(agent.read).toHaveLength(0);
@@ -311,8 +321,13 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(agent.memories).toHaveLength(2);
     expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le décor est prêt.")).toBeTruthy();
     expect(agent.read).toEqual([main]);
-
-    await choose(/Écrire le dialogue.*En cours/);
+    expect(picker().textContent).toContain("Génération dans une autre conversation");
+    const afterRead = await menu();
+    expect(afterRead.queryByText("Terminé")).toBeNull();
+    const running = afterRead.getByRole("button", { name: /Écrire le dialogue.*En cours/ });
+    expect(running.firstElementChild.matches("svg.lucide-loader-circle")).toBe(true);
+    expect(running.querySelectorAll("svg")).toHaveLength(1);
+    await act(async () => fireEvent.click(running));
     fireEvent.click(ui.getByRole("button", { name: "Propriétés" }));
     act(() => agent.finish(second, "Le dialogue est prêt."));
     expect(ui.getByRole("button", { name: "Agents IA Nouveau résultat" })).toBeTruthy();
@@ -400,10 +415,22 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     await act(async () => fireEvent.click(createDialog.getByRole("button", { name: "Créer" })));
     expect(picker().textContent).toMatch(/Fiche d’Iris.*Tout le projet.*Scénariste/);
     typeMessage("Une idée pour Iris");
+    act(() => {
+      agent.setPending(main, "ready");
+      agent.setPending(second, "approval");
+    });
+    expect(picker().textContent).toContain("Autre conversation · Découpage à valider");
     const grouped = await menu();
+    expect(grouped.getByRole("button", { name: /^Préparer la chute.*À valider/ })).toBeTruthy();
+    expect(grouped.getByRole("button", { name: /^La jetée.*À appliquer/ })).toBeTruthy();
     fireEvent.click(grouped.getByRole("button", { name: "Par page" }));
     expect(grouped.getAllByRole("heading").map((el) => el.textContent)).toContain("Tout le projet");
     expect(grouped.getByRole("heading", { name: "Page 1" })).toBeTruthy();
+    expect(grouped.getByText("À valider")).toBeTruthy();
+    act(() => agent.setPending(second, "failed"));
+    expect(grouped.getByRole("button", { name: /^Préparer la chute.*Erreur/ })).toBeTruthy();
+    act(() => agent.setPending(main, undefined));
+    expect(grouped.queryByText("À appliquer")).toBeNull();
 
     async function archive(title) {
       await act(async () => fireEvent.click(grouped.getByRole("button", { name: `Archiver « ${title} »` })));
