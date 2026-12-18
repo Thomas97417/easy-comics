@@ -39,6 +39,9 @@ test("réunir, détacher, découper et annuler sans perdre les calques du brouil
     expect(result.current.page).toBe(before);
     act(() => result.current.redo());
     expect(result.current.page.layers).toHaveLength(2);
+    act(() => result.current.undo());
+    act(() => result.current.addToPanel(frame.id, [newEffect(page, tones[1], frame)]));
+    expect(result.current.layer.id).toBe(frame.id);
     expect(page.layers).toEqual([frame, tone, sound]);
   } finally {
     unmount();

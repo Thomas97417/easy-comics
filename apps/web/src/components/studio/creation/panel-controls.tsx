@@ -107,6 +107,9 @@ export function PanelControls({
               Sortir de la case
             </Button>
           </div>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            Glissez le bord de la case pour tout déplacer. Échap resélectionne la case.
+          </p>
           <label className="flex cursor-pointer items-center gap-2 py-1 text-xs">
             <Checkbox
               disabled={layer.locked}
@@ -159,7 +162,7 @@ export function PanelControls({
           )}
           {members.length ? (
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Les calques de cette case suivent son contour. Sélectionnez-en un pour le laisser dépasser.
+              Glissez la case pour déplacer tout son contenu. Double-cliquez sur un élément pour le modifier.
             </p>
           ) : (
             <AttachMenu editor={editor} />

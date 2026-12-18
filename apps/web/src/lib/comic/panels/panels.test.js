@@ -10,6 +10,7 @@ import { decodeComicFile, encodeComicFile } from "../project-file";
 import { coverPage, newSequence, extendSequence, spaceBefore } from "../webtoon";
 import { insertInPanel, splitPanel } from "./contents";
 import { cropFrame, cutPolygons, cuts, framePoint, rectangle, shapes, validPolygon } from "./geometry";
+import { panelHit, panelMasks, visibleTargets } from "./picking";
 import { panelEdits } from "./transform";
 
 const page = newPage("Planche");
@@ -17,6 +18,27 @@ const panel = newPanel(page, { x: 20, y: 30, width: 400, height: 300 });
 const speed = newEffect(page, motion[0], panel);
 const sound = newSound(page, sounds[0], panel);
 const group = insertInPanel([panel], panel.id, [speed, sound], "case");
+
+test("les bords suivent le polygone tourné à chaque zoom, même pour un calque qui déborde", () => {
+  const frame = { ...panel, rotation: 35, flipX: true, polygon: shapes[3].points };
+  const over = { ...sound, overflow: true };
+  const entries = insertInPanel([frame], frame.id, [speed, over], "case");
+  const layers = [frame, speed, over, newPanel(page)];
+  for (const zoom of [0.25, 1, 2]) {
+    const masks = panelMasks(entries, layers, zoom);
+    const { parent, clips } = masks.get(over.id);
+    expect(clips).toHaveLength(0);
+    expect(masks.get(speed.id).clips).toHaveLength(1);
+    expect(visibleTargets(layers, masks, speed)).toEqual([frame, over, speed, layers[3]]);
+    const hit = (x, y) => {
+      const p = framePoint(frame, { x, y });
+      return panelHit(parent.points, { x: p.x * zoom, y: p.y * zoom }, 6);
+    };
+    expect(hit(0.25, 0.5)).toBe("edge");
+    expect(hit(0.5, 0.6)).toBe("inside");
+    expect(hit(0.05, 0.1)).toBe("outside");
+  }
+});
 
 test("les quatre coupes laissent la gouttière demandée, sans modifier la case source", () => {
   for (const cut of cuts) {

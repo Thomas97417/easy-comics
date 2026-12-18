@@ -66,7 +66,7 @@ export function ComicCanvas({
   const pan = useRef<{ id: number; x: number; y: number; left: number; top: number }>(null);
   const [panning, setPanning] = useState(false);
   const [dropping, setDropping] = useState(false);
-  const targets = useMemo(() => smartGuideTargets(page), [page]);
+  const targets = useMemo(() => smartGuideTargets(page, selectedLayers), [page, selectedLayers]);
   const canSelect = !readOnly && tool === "select";
   const gesture = useCanvasGesture(artboard, {
     targets,

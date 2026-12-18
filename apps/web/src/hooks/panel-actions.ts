@@ -16,7 +16,7 @@ export function panelActions(
 ) {
   const { selectedEntries, selectLayer } = selection;
   const { layer, group } = selection;
-  const parent = layer && layerIndex.byId.get(layer.id)?.ancestors.at(-1);
+  const parent = layer && layerIndex.byId.get(layer.id)?.ancestors.filter((group) => group.panel).at(-1);
   const container = panelFrame(group ?? parent);
   const frame = container ?? (isFrame(layer) ? layer : undefined);
   const panel = frame && panelTarget(page.layers, frame.id);
@@ -32,7 +32,9 @@ export function panelActions(
   function addToPanel(frameId: string, added: Layer[]) {
     const groupId = crypto.randomUUID();
     changeStack((entries) => insertInPanel(entries, frameId, added, groupId));
-    selectLayer(added.at(-1)?.id ?? null);
+    // Keep the frame ready to move when its new artwork fills the whole case.
+    const last = added.at(-1);
+    selectLayer(last?.kind === "text" || last?.kind === "bubble" ? last.id : frameId);
   }
 
   function addPanelText(kind: "bubble" | "text") {
@@ -80,6 +82,7 @@ export function panelActions(
       const next = insertInPanel(remaining, frameId, [moved], groupId);
       return next === remaining ? entries : next;
     });
+    if (layer.kind === "effect" || layer.kind === "image") selectLayer(frameId);
   }
 
   function cutPanel(cut: Cut, placement?: ImagePlacement) {

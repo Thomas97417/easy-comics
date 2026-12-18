@@ -249,6 +249,8 @@ En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `r
 4. Pour des calques déjà en place, sélectionnez la case et les calques avec Maj + clic, puis choisissez **Réunir dans une case**. Vous pouvez aussi glisser un calque dans une case déjà groupée depuis la liste des calques.
 5. Les boutons **Ajouter une onomatopée** et **Effets et trames** de la barre d’outils ouvrent les galeries. Si une case est sélectionnée, décochez **Limiter à la case sélectionnée** pour créer sur la page entière. Un double-clic sur le résultat rouvre les réglages.
 
+Sur le canevas, cliquez ou glissez dans une case pour la sélectionner ou la déplacer avec son contenu. Double-cliquez sur un élément pour le modifier, ou choisissez-le dans **Calques** s’il est recouvert. Quand vous manipulez un élément, faites glisser le bord de la case pour déplacer l’ensemble ou appuyez sur **Échap** pour revenir à la case.
+
 ## Créer et publier un webtoon
 
 Choisir **Créer un webtoon** sur l’accueil ou **Nouveau projet → Webtoon** dans l’atelier. Pour partir d’une BD, **Adapter en webtoon** crée un brouillon local distinct. Choisir le sens de lecture ou conserver les planches entières. Le découpage utilise les espaces entre les calques et préserve les groupes. Les cases déjà fusionnées dans une seule image restent ensemble.

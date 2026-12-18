@@ -105,7 +105,8 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
     toggleMeasurements,
     dismiss: () => {
       closePanel();
-      if (editingImage) setImageEditId(null);
+      if (layer && editor.frame && layer.id !== editor.frame.id) editor.selectLayer(editor.frame.id);
+      else if (editingImage) setImageEditId(null);
       else editor.selectLayer(null);
     },
   });

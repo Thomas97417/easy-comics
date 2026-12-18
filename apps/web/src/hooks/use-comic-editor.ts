@@ -144,7 +144,7 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
         }));
         return { ...current, layers: insertInPanel(current.layers, frameId, added, groupId) };
       });
-      layers.selectImportedLayer(ids[ids.length - 1]);
+      layers.selectImportedLayer(frameId);
     } else if (target.layerId) {
       changePage((current) => {
         const next = mapLayers(current.layers, (frame) => {
