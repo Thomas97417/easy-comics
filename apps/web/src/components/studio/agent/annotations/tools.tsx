@@ -2,10 +2,10 @@ import { ChevronUp, Eye, EyeOff, MessageSquareText, MousePointer2, Trash2, X } f
 import { annotationSources } from "@my-better-t-app/backend/agent/annotations";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverClose, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
-import { IconButton } from "../studio-controls";
-import { MessageAnnotations } from "./message-annotations";
-import { AnnotatePage, type Selection } from "./storyboard-selection";
-import type { StoryboardDraft } from "./use-storyboard-draft";
+import { IconButton } from "../../studio-controls";
+import { MessageAnnotations } from "../message-annotations";
+import { AnnotatePage, type Selection } from "../storyboard-selection";
+import type { StoryboardDraft } from "../use-storyboard-draft";
 
 type Props = {
   draft: StoryboardDraft;
@@ -46,31 +46,35 @@ function AnnotationList({ draft, close }: Pick<Props, "draft" | "close">) {
 
 function ClearAnnotations({ draft }: Pick<Props, "draft">) {
   const source = draft.sourceTurnId;
+  const scope = source ? "de ce découpage" : "de l’atelier";
   return (
     <Popover modal>
-      <PopoverTrigger disabled={!source || !draft.notes.length || draft.busy}
-        render={<IconButton label="Effacer les annotations de ce découpage" className="hover:text-destructive" />}>
+      <PopoverTrigger disabled={!draft.notes.length || draft.busy}
+        render={<IconButton label={"Effacer les annotations " + scope} className="hover:text-destructive" />}>
         <Trash2 aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent side="top" sideOffset={12} className="max-w-[calc(100vw-2rem)] rounded-xl border p-3 shadow-xl ring-0">
-        <PopoverTitle>Effacer {draft.notes.length === 1 ? "l’annotation" : `les ${draft.notes.length} annotations`} de ce découpage ?</PopoverTitle>
+        <PopoverTitle>Effacer {draft.notes.length === 1 ? "l’annotation" : `les ${draft.notes.length} annotations`} {scope} ?</PopoverTitle>
         <div className="flex justify-end gap-2">
           <PopoverClose render={<Button type="button" variant="ghost" className="rounded-md" />}>Annuler</PopoverClose>
           <PopoverClose render={<Button type="button" variant="destructive" className="rounded-md" />}
-            onClick={() => source && draft.clearAnnotations(source)}>Effacer</PopoverClose>
+            onClick={() => draft.clearAnnotations(source)}>Effacer</PopoverClose>
         </div>
       </PopoverContent>
     </Popover>
   );
 }
 
-export function StoryboardAnnotations({ draft, selection, close }: Props) {
+export function AnnotationTools({ draft, selection, close }: Props) {
   const { batch, busy } = draft;
   const notes = batch?.notes ?? draft.notes;
   const sources = annotationSources(notes).size;
   const notice = [
     sources > 1 && `L’envoi regroupe les annotations de ${sources} découpages.`,
-    sources === 1 && !draft.notes.length && "Le brouillon concerne un autre découpage de cette conversation.",
+    sources === 1 && draft.sourceTurnId && !draft.notes.length && "Le brouillon concerne un autre découpage de cette conversation.",
+    sources > 0 && notes.some((note) => note.studio) && "L’envoi inclut les annotations de l’atelier et du découpage.",
+    sources === 1 && !draft.sourceTurnId && !draft.notes.length && "Le brouillon concerne un découpage de cette conversation.",
+    batch?.notice,
     draft.revisingPreview && "L’envoi remplacera l’aperçu en cours. Les illustrations resteront dans le chat.",
   ].filter(Boolean).join(" ");
   const disabled = busy || !batch || !!batch.issue || !notes.length;
@@ -80,7 +84,7 @@ export function StoryboardAnnotations({ draft, selection, close }: Props) {
   }
 
   return (
-    <div className="storyboard-tools fixed inset-x-0 z-30 mx-auto flex w-fit max-w-[calc(100vw-1rem)] flex-col items-center gap-1.5">
+    <div className="storyboard-tools fixed inset-x-0 z-40 mx-auto flex w-fit max-w-[calc(100vw-1rem)] flex-col items-center gap-1.5">
       {!!notes.length && (batch?.issue || notice) && (
         <p role={batch?.issue ? "alert" : "status"}
           className="max-w-lg rounded-lg border bg-popover px-3 py-1.5 text-center text-xs shadow-lg [&[role=alert]]:text-destructive">

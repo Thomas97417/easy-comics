@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState, type ComponentProps } from "react";
+import { lazy, Suspense, useContext, useState, type ComponentProps } from "react";
+import { StudioAnnotationContext } from "./annotations/mode";
 import { cn } from "@/lib/utils";
 import { PropertiesPanel } from "../properties-panel";
 import { AgentLoading } from "./loading";
@@ -24,8 +25,9 @@ export function StudioSidebar({
   agent, onMode, open, onClose, readOnly, registerReview, reviewPageId, agentConversations, ...props
 }: Props) {
   const ids = useStudioIds();
+  const annotating = useContext(StudioAnnotationContext)?.active;
   const [started, setStarted] = useState(agent);
-  if (agent && !started) setStarted(true);
+  if ((agent || annotating) && !started) setStarted(true);
   const { conversations, selected, select, draftId, start, activity, visible } = agentConversations;
 
   return (

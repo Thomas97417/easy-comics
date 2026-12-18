@@ -103,6 +103,7 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
 
   return (
     <Tabs
+      data-studio=""
       value={active.id}
       onValueChange={(id) => {
         const tab = tabs.find((item) => item.id === id);

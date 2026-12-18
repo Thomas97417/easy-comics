@@ -19,6 +19,8 @@ import { toast } from "@/components/ui/toast";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { ExportFormat } from "@/lib/comic/export";
 import { ProjectTabContext } from "./projects/project-tab";
+import { AnnotateButton } from "./agent/annotations/button";
+import { StudioAnnotationContext } from "./agent/annotations/mode";
 import { StudioProjectMenu } from "./projects/studio-project-menu";
 import { StudioCloudSave } from "./studio-cloud-save";
 import { StudioMenu } from "./studio-controls";
@@ -40,6 +42,7 @@ export function StudioHeader({
   openDialog: (dialog: StudioDialog) => void;
 }) {
   const [exporting, setExporting] = useState(false);
+  const annotations = useContext(StudioAnnotationContext);
   const ownerId = useContext(ProjectTabContext)?.ownerId;
   const cloudProject = editor.cloud?.ownerId === ownerId ? editor.cloud : undefined;
 
@@ -57,7 +60,7 @@ export function StudioHeader({
   }
 
   return (
-    <header className="group/studio-header relative z-10 flex min-w-0 items-center justify-between gap-2 border-b bg-background px-2.5 sm:gap-4 sm:px-5">
+    <header ref={annotations?.header} className="group/studio-header relative z-10 flex min-w-0 items-center justify-between gap-2 border-b bg-background px-2.5 sm:gap-4 sm:px-5">
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
         <BrandLink compact />
         <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border" />
@@ -68,6 +71,10 @@ export function StudioHeader({
           key={editor.draftKey}
           status={cloudProject && editor.isCloudCurrent ? "cloud" : editor.saveStatus}
         />
+        {annotations && (
+          <AnnotateButton active={annotations.active} disabled={!editor.ready}
+            onClick={annotations.active ? annotations.finish : annotations.start} />
+        )}
         <Button
           type="button"
           variant="outline"

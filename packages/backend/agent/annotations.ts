@@ -1,5 +1,5 @@
 import { ConvexError, v, type Infer } from "convex/values";
-import { isImageCommand, type AgentPlan } from "./commands";
+import { isImageCommand, type AgentContext, type AgentPlan } from "./commands";
 
 export const maxRequestLength = 6000;
 export const maxAnnotationLength = 1200;
@@ -9,6 +9,11 @@ export const annotation = v.object({
   pageId: v.string(),
   sectionId: v.optional(v.string()),
   commandIndex: v.optional(v.number()),
+  studio: v.optional(v.object({
+    layerId: v.optional(v.string()),
+    point: v.optional(v.object({ x: v.number(), y: v.number() })),
+    ui: v.optional(v.literal(true)),
+  })),
   label: v.string(),
   text: v.string(),
 });
@@ -19,7 +24,8 @@ export function annotationSources(notes: Annotation[] = []) {
   return new Set(notes.flatMap((note) => note.sourceTurnId ? [note.sourceTurnId] : []));
 }
 
-export function annotationKey({ sourceTurnId, pageId, sectionId, commandIndex }: AnnotationTarget) {
+export function annotationKey({ sourceTurnId, pageId, sectionId, commandIndex, studio, label }: AnnotationTarget) {
+  if (studio) return JSON.stringify(["studio", pageId, studio.layerId, studio.point?.x, studio.point?.y, studio.ui && label]);
   return JSON.stringify([sourceTurnId, pageId, sectionId, commandIndex]);
 }
 
@@ -39,16 +45,31 @@ function hasTarget({ commands }: AgentPlan, { pageId, sectionId, commandIndex }:
   });
 }
 
-export function validateAnnotations(plan: AgentPlan, notes: Annotation[]) {
+function validateNotes(notes: Annotation[], valid: (note: Annotation) => boolean, error: string) {
   const keys = new Set<string>();
   for (const note of notes) {
     const key = annotationKey(note);
-    if (!hasTarget(plan, note) || keys.has(key)) {
-      throw new ConvexError("Cette annotation ne correspond pas au découpage ou existe déjà.");
-    }
+    if (!valid(note) || keys.has(key)) throw new ConvexError(error);
     if (!note.label.trim() || note.label.length > 360 || !note.text.trim() || note.text.length > maxAnnotationLength) {
       throw new ConvexError("Vérifiez la longueur de l’annotation.");
     }
     keys.add(key);
   }
+}
+
+export function validateAnnotations(plan: AgentPlan, notes: Annotation[]) {
+  validateNotes(notes, (note) => !note.studio && hasTarget(plan, note),
+    "Cette annotation ne correspond pas au découpage ou existe déjà.");
+}
+
+export function validateStudioAnnotations(context: AgentContext, notes: Annotation[]) {
+  validateNotes(notes, ({ studio, sourceTurnId, sectionId, commandIndex, pageId }) => {
+    if (!studio || sourceTurnId || sectionId !== undefined || commandIndex !== undefined) return false;
+    const page = context.pages.find((item) => item.id === pageId);
+    if (!page) return false;
+    const { point, layerId, ui } = studio;
+    if (layerId !== undefined && (pageId !== context.active || !context.layers.some((item) => item.id === layerId))) return false;
+    return !point || (!ui && Number.isInteger(point.x) && point.x >= 0 && point.x <= page.width &&
+      Number.isInteger(point.y) && point.y >= 0 && point.y <= page.height);
+  }, "Cette annotation ne correspond plus à l’atelier ou existe déjà.");
 }

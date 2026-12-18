@@ -1,7 +1,7 @@
 import { ArrowUpRight, MessageSquareText, PencilLine, X } from "lucide-react";
 import { annotationKey, type Annotation } from "@my-better-t-app/backend/agent/annotations";
 import { IconButton } from "../studio-controls";
-import { AnnotationBadge, AnnotationEditor } from "./storyboard-annotation";
+import { AnnotationBadge, AnnotationEditor } from "./annotations/editor";
 import type { StoryboardDraft } from "./use-storyboard-draft";
 
 export function MessageAnnotations({ notes, draft, inStoryboard = false }: {
@@ -11,7 +11,7 @@ export function MessageAnnotations({ notes, draft, inStoryboard = false }: {
 }) {
   return (
     <ul
-      aria-label="Annotations du découpage"
+      aria-label={notes.some((note) => note.studio) ? "Annotations" : "Annotations du découpage"}
       className={draft && !inStoryboard ? "studio-scroll-area max-h-40 space-y-1.5 overflow-y-auto overscroll-contain px-2 pt-2" : "space-y-2 pt-1"}
     >
       {notes.map((note, index) => (
@@ -19,7 +19,7 @@ export function MessageAnnotations({ notes, draft, inStoryboard = false }: {
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-accent-foreground">
             {inStoryboard ? <AnnotationBadge number={index + 1} />
               : <MessageSquareText aria-hidden="true" className="size-3.5 shrink-0 text-primary" />}
-            {draft && !inStoryboard ? (
+            {draft && !inStoryboard && !note.studio ? (
               <button
                 type="button" className="flex min-w-0 flex-1 items-center gap-1 text-left hover:underline"
                 aria-label={"Voir dans le découpage · " + note.label} title={note.label}

@@ -20,7 +20,7 @@ export function useStoryboardDraft(active: Turn | undefined, busy: boolean, dict
 
   // Only edits to the pending plan expire with it. Notes on older plans belong to the chat.
   if (draft.id !== id) {
-    setDraft({ id, changes: {}, notes: draft.notes.filter((note) => note.sourceTurnId !== draft.id) });
+    setDraft({ id, changes: {}, notes: draft.notes.filter((note) => note.studio || note.sourceTurnId !== draft.id) });
   }
   const targetsActive = !!active && draft.notes.some((note) => note.sourceTurnId === active._id);
   const revisingPreview = active?.status === "ready" && targetsActive;
@@ -43,7 +43,7 @@ export function useStoryboardDraft(active: Turn | undefined, busy: boolean, dict
     setDraft((current) => {
       const previous = current.changes[index]?.trim() || page.name;
       const name = value.trim() || page.name;
-      const notes = current.notes.map((note) => note.sourceTurnId === id && note.pageId === page.id
+      const notes = current.notes.map((note) => !note.studio && note.sourceTurnId === id && note.pageId === page.id
         ? { ...note, label: name + note.label.slice(previous.length) }
         : note,
       );
@@ -53,8 +53,8 @@ export function useStoryboardDraft(active: Turn | undefined, busy: boolean, dict
 
   return {
     ...draft, busy, dictation, field, anchor, annotate, rename, revisionOf, revisingPreview,
-    clearAnnotations: (source: Turn["_id"]) => setDraft((current) => ({
-      ...current, notes: current.notes.filter((note) => note.sourceTurnId !== source),
+    clearAnnotations: (source?: Turn["_id"]) => setDraft((current) => ({
+      ...current, notes: current.notes.filter((note) => source ? note.sourceTurnId !== source : !note.studio),
     })),
     clear: () => setDraft((current) => ({ id: current.id, changes: {}, notes: [] })),
     edits: Object.entries(draft.changes).map(([index, value]) => ({ index: Number(index), value })),
@@ -71,6 +71,7 @@ export type StoryboardDraft = ReturnType<typeof useStoryboardDraft> & {
   batch?: {
     notes: Annotation[];
     issue?: string;
+    notice?: string;
     send: () => Promise<boolean>;
   };
 };

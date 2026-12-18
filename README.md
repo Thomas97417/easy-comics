@@ -187,9 +187,15 @@ Ouvrir le découpage depuis le chat ou, en mode **Aperçu**, cliquer sur **Exami
 
 Tout est inclus par défaut. **Modifier** permet de décocher des éléments et, avant la génération, de corriger les prompts et les textes. Les cadres et le regroupement des calques se règlent dans **Options de la planche**. L’estimation suit les illustrations sélectionnées. **Enregistrer** conserve les choix pour la proposition en cours. **Annuler** restaure les choix précédents. Retirer une case conserve la position des autres cases. Rétablir un élément réactive les créations dont il dépend.
 
-Cliquer sur **Annoter avec l’IA** en haut du découpage, puis sur l’illustration, le dialogue ou le texte à corriger. Le contour orange indique la zone ciblée. Le titre et les marges permettent de choisir la case entière. Pour viser la planche, cliquer sur l’icône de feuille dans la barre flottante en bas de l’écran. Dans la bulle, écrire ou dicter la modification puis valider avec la coche ou la touche Entrée. Le mode annotation reste actif, même en changeant de case ou de planche. Sélectionner à nouveau une zone annotée permet de modifier la demande.
+### Annoter avec l’IA
 
-Dans la barre flottante, cliquer sur le compteur pour relire, corriger ou retirer les annotations. L’œil masque les repères et la corbeille efface les annotations du découpage après confirmation. La croix de la barre ou la touche Échap quitte le mode annotation et garde le brouillon.
+Dans l’en-tête de l’atelier, cliquer sur **Annoter avec l’IA**, à côté d’**Aperçu**. Cliquer ensuite sur la planche, un calque, une page ou une commande de l’interface. Sur le canevas, la note indique la position en pixels sur la planche et le calque visé. Si la demande concerne plusieurs pages existantes, la barre indique laquelle l’agent peut modifier. Les autres servent de référence.
+
+Dans la fenêtre de découpage, le même bouton permet de cibler une illustration, un dialogue ou un texte. Le contour orange indique la zone ciblée. Le titre et les marges permettent de choisir la case entière.
+
+Pour viser la planche entière, cliquer sur l’icône de feuille dans la barre flottante en bas de l’écran. Dans la bulle, écrire ou dicter la modification puis valider avec la coche ou la touche Entrée. Cliquer sur un repère numéroté pour modifier la demande.
+
+Dans la barre flottante, cliquer sur le compteur pour relire, corriger ou retirer les annotations. L’œil masque les repères et la corbeille efface les annotations de l’atelier ou du découpage ouvert après confirmation. La croix de la barre ou la touche Échap quitte le mode annotation et garde le brouillon.
 
 **Envoyer** transmet toutes les annotations de la conversation en une seule demande. Les textes et les pièces jointes en attente dans le champ du chat restent dans le brouillon. Pour les joindre à la demande, ouvrir le compteur et choisir **Voir dans le chat**, puis envoyer le message depuis le chat.
 

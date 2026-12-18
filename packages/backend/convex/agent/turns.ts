@@ -7,7 +7,7 @@ import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { closeOperations } from "../../agent/activity";
 import {
-  annotation, annotationSources, maxAnnotatedPlans, maxRequestLength, requestLength, validateAnnotations,
+  annotation, annotationSources, maxAnnotatedPlans, maxRequestLength, requestLength, validateAnnotations, validateStudioAnnotations,
 } from "../../agent/annotations";
 import { contextSchema, maxAgentAttachments, planSchema } from "../../agent/commands";
 import { chatCosts } from "../../agent/costs";
@@ -68,11 +68,12 @@ export const send = mutation({
     if (thread.active !== revisionOf) throw new ConvexError("La demande en cours a changé.");
     if (requestLength(text, annotations) > maxRequestLength)
       throw new ConvexError("Le message et ses annotations dépassent 6 000 caractères.");
-    if (!revisionOf && (annotations?.some((note) => !note.sourceTurnId) || changes?.length))
+    const notes = annotations?.filter((note) => !note.studio) ?? [];
+    const studioNotes = annotations?.filter((note) => note.studio) ?? [];
+    if (!revisionOf && (notes.some((note) => !note.sourceTurnId) || changes?.length))
       throw new ConvexError("Aucun découpage à réviser.");
-    const notes = annotations ?? [];
     const revisionNotes = notes.filter((note) => !note.sourceTurnId || note.sourceTurnId === revisionOf);
-    if (revisionOf && notes.length && !revisionNotes.length)
+    if (revisionOf && annotations?.length && !revisionNotes.length)
       throw new ConvexError("Terminez la proposition en cours avant d’envoyer vos annotations.");
     const sourcesOfNotes = annotationSources(notes);
     if (sourcesOfNotes.size > maxAnnotatedPlans)
@@ -121,6 +122,7 @@ export const send = mutation({
     if (new Set(pageFiles).size !== pageFiles.length || pageFiles.some((file) => !attachments.includes(file)))
       throw new ConvexError("Les pages de référence doivent être jointes à la demande.");
     const data = contextSchema.parse(JSON.parse(context));
+    validateStudioAnnotations(data, studioNotes);
     if (
       sources.some(
         (s) =>
@@ -138,7 +140,9 @@ export const send = mutation({
       image,
     }));
     const request = comicText(text, maxRequestLength, "La demande", !annotations?.length)
-      || "Révise le découpage en tenant compte de mes annotations.";
+      || (studioNotes.length && !revisionOf
+        ? "Tiens compte de mes annotations dans l’atelier."
+        : "Révise le découpage en tenant compte de mes annotations.");
     const id = await ctx.db.insert("agentTurns", {
       ...scope,
       requestId,

@@ -87,3 +87,46 @@ test("une annotation retrouve le découpage appliqué au-delà des six derniers 
   expect(source.revisionTarget).toBeUndefined();
   expect(images).toHaveLength(1);
 });
+
+test("l’atelier transmet les points, le calque et la commande à l’agent sans découpage préalable", async () => {
+  const { alice, queued, state } = await setup();
+  provider({ message: "Je centre le texte.", commands: [] });
+  const context = JSON.stringify({
+    ...JSON.parse(sendArgs.context),
+    layers: [{ id: "titre", name: "Titre", kind: "text", locked: false, text: "Voyage" }],
+  });
+  const note = {
+    pageId: "p1", label: "Page 1 · Titre", text: "Centre le texte.",
+    studio: { layerId: "titre", point: { x: 200, y: 280 } },
+  };
+  const annotations = [
+    note, { ...note, studio: { point: { x: 320, y: 500 } }, text: "Ajoute une étoile." },
+    { pageId: "p1", studio: { ui: true }, label: "Atelier · Aperçu", text: "Comment prévisualiser ?" },
+    { pageId: "p1", studio: {}, label: "Page 1", text: "Utilise un fond jaune." },
+  ];
+  for (const invalid of [
+    note, { ...note, pageId: "absente" }, { ...note, commandIndex: 0 }, { ...note, sectionId: "c1" },
+    { ...note, studio: { layerId: "absent" } }, { ...note, studio: { point: { x: 0, y: 1401 } } },
+    { ...note, studio: { point: { x: -1, y: 5 } } }, { ...note, text: " " },
+  ]) {
+    await expect(alice.mutation(agent.turns.send, { ...sendArgs, context, text: "", annotations: [note, invalid] }))
+      .rejects.toThrow("annotation");
+  }
+  await alice.mutation(agent.turns.send, { ...sendArgs, context, text: "", annotations });
+  await queued.shift()();
+  const [turn] = (await state()).turns;
+  expect(turn).toMatchObject({ annotations, text: "Tiens compte de mes annotations dans l’atelier." });
+  expect(turn.revisionOf).toBeUndefined();
+  expect(await lastChat()).toMatchObject({ annotations, readProject: { active: "p1" } });
+});
+
+test("une note d’atelier ne peut pas remplacer seule un aperçu ou se faire passer pour une note de découpage", async () => {
+  const { alice, id, followup } = await illustratedPreview();
+  const note = { pageId: "p1", studio: {}, label: "Page 1", text: "Modifie la marge." };
+  const revision = { ...followup, revisionOf: id };
+  await expect(alice.mutation(agent.turns.send, { ...revision, annotations: [note] })).rejects.toThrow("Terminez");
+  await expect(alice.mutation(agent.turns.send, {
+    ...revision, annotations: [...revision.annotations, { ...note, sourceTurnId: id }],
+  })).rejects.toThrow("annotation");
+  await alice.mutation(agent.turns.send, { ...revision, annotations: [...revision.annotations, note] });
+});

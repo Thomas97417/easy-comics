@@ -6,16 +6,17 @@ import { Popover, PopoverClose, PopoverContent, PopoverTitle, PopoverTrigger } f
 import { Textarea } from "@/components/ui/textarea";
 import { annotationIndex } from "@/lib/comic/agent/annotations";
 import { cn } from "@/lib/utils";
-import { IconButton } from "../studio-controls";
-import { DictationBar, DictationButton } from "./dictation/controls";
-import { useDictation } from "./dictation/use-dictation";
-import type { StoryboardDraft } from "./use-storyboard-draft";
+import { IconButton } from "../../studio-controls";
+import { DictationBar, DictationButton } from "../dictation/controls";
+import { useDictation } from "../dictation/use-dictation";
+import type { StoryboardDraft } from "../use-storyboard-draft";
 
 type Props = {
   draft: StoryboardDraft;
   target: AnnotationTarget;
   trigger: ReactElement;
   anchor?: RefObject<HTMLSpanElement | null>;
+  onDismiss?: () => void;
 };
 
 export function AnnotationBadge({ number, className }: { number: number; className?: string }) {
@@ -26,23 +27,28 @@ export function AnnotationBadge({ number, className }: { number: number; classNa
   );
 }
 
-export function AnnotationEditor({ draft, target, trigger, anchor }: Props) {
-  const [open, setOpen] = useState(false);
+export function AnnotationEditor({ draft, target, trigger, anchor, onDismiss }: Props) {
+  const [open, setOpen] = useState(!!onDismiss);
   const input = useRef<HTMLTextAreaElement>(null);
   const notes = draft.batch?.notes ?? draft.notes;
   const note = notes[annotationIndex(notes, target)];
 
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    if (!next) onDismiss?.();
+  }
+
   function save(text: string) {
     if (draft.busy) return;
     draft.annotate(target, text);
-    setOpen(false);
+    changeOpen(false);
   }
 
   return (
-    <Popover modal open={open} onOpenChange={setOpen}>
+    <Popover modal open={open} onOpenChange={changeOpen}>
       <PopoverTrigger render={trigger} disabled={draft.busy} />
       <PopoverContent
-        anchor={anchor} side={anchor ? "bottom" : "top"} align={anchor ? "center" : "end"} sideOffset={12}
+        anchor={anchor} side={anchor || onDismiss ? "bottom" : "top"} align={anchor || onDismiss ? "center" : "end"} sideOffset={12}
         initialFocus={input}
         className="max-h-[min(80dvh,var(--available-height))] w-88 max-w-[calc(100vw-1.5rem)] gap-0 overflow-y-auto rounded-3xl border bg-popover p-2 shadow-xl ring-0"
       >

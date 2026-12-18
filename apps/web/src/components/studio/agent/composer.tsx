@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
 import { maxDictationSeconds } from "@my-better-t-app/backend/agent/dictation";
 import { annotationError } from "@/lib/comic/agent/annotations";
+import type { studioRequest } from "@/lib/comic/agent/studio-annotations";
 import { providerNames, type AgentProvider, type AgentRole } from "@my-better-t-app/backend/agent/models";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/components/ui/toast";
@@ -41,6 +42,7 @@ type Props = Pick<AgentProps, "editor"> & {
   needsConnection: boolean;
   exhausted?: boolean;
   draft?: StoryboardDraft;
+  studio?: ReturnType<typeof studioRequest>;
   reuseAttachments?: boolean;
   busy?: boolean;
   stop?: () => void;
@@ -67,6 +69,7 @@ export function Composer({
   needsConnection,
   exhausted,
   draft,
+  studio,
   reuseAttachments,
   busy,
   stop,
@@ -81,11 +84,12 @@ export function Composer({
   const revising = !!draft?.revisionOf;
   const contextId = useId();
   const referenceId = contextId + "-reference";
-  const { selectedEntries, page } = editor;
+  const page = studio?.page ?? editor.page;
+  const selectedEntries = page === editor.page ? editor.selectedEntries : [];
   const hasSelection = selectedEntries.length > 0;
   const canShare = previous && !revising && (!previous.image || attachments.length < maxAgentAttachments);
   const reusing = reuseAttachments && attachments.length === 0;
-  const issue = annotationError(text, draft?.notes, draft?.invalid);
+  const issue = studio?.issue ?? annotationError(text, draft?.notes, draft?.invalid);
   const voice = useDictation(dictation, editor.draftKey, field, setText);
   const canSend = !voice.state && !needsConnection && !exhausted && !busy && !stop && (!active || revising)
     && !issue && !!(text.trim() || draft?.notes.length);
@@ -148,7 +152,7 @@ export function Composer({
         }}
       >
         <ComposerContext
-          editor={editor}
+          editor={{ page, selectedEntries }}
           id={contextId}
           referenceId={referenceId}
           selectedImageCount={selectedImageCount}
@@ -188,6 +192,7 @@ export function Composer({
         <div className="flex min-h-20 flex-col overflow-y-auto rounded-xl border border-input bg-background transition-colors focus-within:border-foreground/50 [scrollbar-width:thin]">
           <div className="shrink-0">
             {!!draft?.notes.length && <MessageAnnotations notes={draft.notes} draft={draft} />}
+            {studio?.notice && <p className="px-3 pt-2 text-[11px] leading-4 text-muted-foreground">{studio.notice}</p>}
             {draft?.revisingPreview && (
               <p className="px-3 pt-2 text-[11px] leading-4 text-muted-foreground">
                 L’envoi remplacera l’aperçu en cours. Les illustrations resteront dans le chat.

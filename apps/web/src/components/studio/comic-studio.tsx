@@ -6,6 +6,7 @@ import { useProjectTab } from "./projects/project-tab";
 import { LayersPanel } from "./layers-panel";
 import { StudioAccount } from "./account/studio-account";
 import { StudioAgentProvider } from "./agent/studio-agent";
+import { StudioAnnotationContext, useStudioAnnotationMode } from "./agent/annotations/mode";
 import { StudioSidebar } from "./agent/sidebar";
 import { useAgentConversations } from "./agent/use-agent-conversations";
 import { StudioDialogs } from "./studio-dialogs";
@@ -48,19 +49,22 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
   const [aspectPreference, setAspectPreference] = useState<boolean>();
   const [showMeasurements, setShowMeasurements] = useState(false);
   const [imageEditId, setImageEditId] = useState<string | null>(null);
+  function openChat() {
+    setAgent(true);
+    setPanel("properties");
+  }
   const agentConversations = useAgentConversations({
     draftKey: project.draftKey,
     ready: project.ready,
     agent,
     open: panel === "properties",
     focus: conversation,
-    onOpen: () => {
-      setAgent(true);
-      setPanel("properties");
-    },
+    onOpen: openChat,
   });
   const preview = useStudioReview(project, agentConversations);
   const { editor, readOnly } = preview;
+  const annotations = useStudioAnnotationMode(preview.page, preview.showing
+    ? [...preview.showing.pages, ...editor.comic.pages] : editor.comic.pages, openChat);
   const layerPanel = useLayerPanel(editor);
   const textDraft = useStudioTextDraft(editor, preview.page, !agent && !readOnly);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -102,7 +106,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
   }
 
   useStudioShortcuts(editor, setTool, {
-    blocked: dialog !== null || creation !== null,
+    blocked: dialog !== null || creation !== null || annotations.active,
     readOnly,
     layerActions: layerPanel.actions,
     imageAdjustment,
@@ -116,111 +120,113 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
   });
 
   return (
-    <CreationContext value={setCreation}>
-      <StudioHeader editor={editor} openDialog={setDialog} />
-      <StudioLayout
-        left={(
-          <LayersPanel
-            editor={editor}
-            layerPanel={layerPanel}
-            account={<StudioAccount draftKey={editor.draftKey} agent={agentConversations} />}
-            open={panel === "layers"}
-            onClose={closePanel}
-            review={preview.review}
-            pendingPages={preview.pendingPages}
-            page={preview.page}
-            readOnly={readOnly}
-            layerChanges={preview.layerChanges}
-            onSelectPage={preview.selectPage}
-            onSelectionChange={(keepOpen) => {
-              setTool("select");
-              if (!keepOpen) closePanel();
-            }}
-            onImport={() => chooseImages()}
-          />
-        )}
-        right={(
-          <StudioSidebar
-            key={editor.draftKey}
+    <StudioAnnotationContext value={annotations}>
+      <CreationContext value={setCreation}>
+        <StudioHeader editor={editor} openDialog={setDialog} />
+        <StudioLayout
+          left={(
+            <LayersPanel
+              editor={editor}
+              layerPanel={layerPanel}
+              account={<StudioAccount draftKey={editor.draftKey} agent={agentConversations} />}
+              open={panel === "layers"}
+              onClose={closePanel}
+              review={preview.review}
+              pendingPages={preview.pendingPages}
+              page={preview.page}
+              readOnly={readOnly}
+              layerChanges={preview.layerChanges}
+              onSelectPage={preview.selectPage}
+              onSelectionChange={(keepOpen) => {
+                setTool("select");
+                if (!keepOpen) closePanel();
+              }}
+              onImport={() => chooseImages()}
+            />
+          )}
+          right={(
+            <StudioSidebar
+              key={editor.draftKey}
+              agent={agent}
+              onMode={setAgent}
+              readOnly={readOnly}
+              registerReview={preview.register}
+              reviewPageId={preview.showing ? preview.page.id : undefined}
+              agentConversations={agentConversations}
+              editor={editor}
+              keepAspect={keepAspect}
+              adjustingImage={!!imageAdjustment}
+              textDraft={textDraft.field}
+              onToggleAspect={() => setAspectPreference(!keepAspect)}
+              onEditImage={editImage}
+              open={panel === "properties"}
+              onClose={closePanel}
+              onImport={chooseImages}
+            />
+          )}
+          closePanel={panel ? closePanel : undefined}
+        >
+          <Workspace
             agent={agent}
-            onMode={setAgent}
-            readOnly={readOnly}
-            registerReview={preview.register}
-            reviewPageId={preview.showing ? preview.page.id : undefined}
-            agentConversations={agentConversations}
+            showProperties={() => setAgent(false)}
             editor={editor}
-            keepAspect={keepAspect}
-            adjustingImage={!!imageAdjustment}
+            page={preview.page}
             textDraft={textDraft.field}
-            onToggleAspect={() => setAspectPreference(!keepAspect)}
+            readOnly={readOnly}
+            review={preview.review}
+            showReview={preview.showReview}
+            selectPage={preview.selectPage}
+            keepAspect={keepAspect}
+            tool={annotations.active ? "select" : tool}
+            setTool={setTool}
+            showMeasurements={showMeasurements}
+            toggleMeasurements={toggleMeasurements}
+            panel={panel}
+            togglePanel={(next) => setPanel(panel === next ? null : next)}
+            imageAdjustment={imageAdjustment}
+            onSelectLayer={(id, toggle) => {
+              // A canvas selection can unmount the text field on pointerdown, before blur.
+              textDraft.commit();
+              if (id && toggle) editor.selectEntry(id, true);
+              else editor.selectLayer(id);
+            }}
             onEditImage={editImage}
-            open={panel === "properties"}
-            onClose={closePanel}
             onImport={chooseImages}
           />
-        )}
-        closePanel={panel ? closePanel : undefined}
-      >
-        <Workspace
-          agent={agent}
-          showProperties={() => setAgent(false)}
-          editor={editor}
-          page={preview.page}
-          textDraft={textDraft.field}
-          readOnly={readOnly}
-          review={preview.review}
-          showReview={preview.showReview}
-          selectPage={preview.selectPage}
-          keepAspect={keepAspect}
-          tool={tool}
-          setTool={setTool}
-          showMeasurements={showMeasurements}
-          toggleMeasurements={toggleMeasurements}
-          panel={panel}
-          togglePanel={(next) => setPanel(panel === next ? null : next)}
-          imageAdjustment={imageAdjustment}
-          onSelectLayer={(id, toggle) => {
-            // A canvas selection can unmount the text field on pointerdown, before blur.
-            textDraft.commit();
-            if (id && toggle) editor.selectEntry(id, true);
-            else editor.selectLayer(id);
-          }}
-          onEditImage={editImage}
-          onImport={chooseImages}
-        />
-      </StudioLayout>
-      <input
-        ref={fileInput}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={(event) => {
-          const files = Array.from(event.currentTarget.files ?? []);
-          event.currentTarget.value = "";
-          if (!files.length) return;
-          void editor.importImages(files, importLayer.current);
-          setTool("select");
-          closePanel();
-        }}
-      />
-      {dialog && (
-        <StudioDialogs
-          key={dialog}
-          editor={editor}
-          dialog={dialog}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {creation && !readOnly && (
-        <CreationDialog tool={creation} editor={editor} close={(applied) => {
-          setCreation(null);
-          if (applied) {
+        </StudioLayout>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(event) => {
+            const files = Array.from(event.currentTarget.files ?? []);
+            event.currentTarget.value = "";
+            if (!files.length) return;
+            void editor.importImages(files, importLayer.current);
             setTool("select");
-            setAgent(false);
             closePanel();
-          }
-        }} />
-      )}
-    </CreationContext>
+          }}
+        />
+        {dialog && (
+          <StudioDialogs
+            key={dialog}
+            editor={editor}
+            dialog={dialog}
+            onClose={() => setDialog(null)}
+          />
+        )}
+        {creation && !readOnly && (
+          <CreationDialog tool={creation} editor={editor} close={(applied) => {
+            setCreation(null);
+            if (applied) {
+              setTool("select");
+              setAgent(false);
+              closePanel();
+            }
+          }} />
+        )}
+      </CreationContext>
+    </StudioAnnotationContext>
   );
 }

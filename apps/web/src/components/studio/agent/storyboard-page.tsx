@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { MessageSquarePlus, PencilLine } from "lucide-react";
+import { PencilLine } from "lucide-react";
 import { annotationKey } from "@my-better-t-app/backend/agent/annotations";
 import { Button } from "@/components/ui/button";
 import type { StoryboardPage } from "@/lib/comic/agent/storyboard";
@@ -7,7 +7,8 @@ import { annotationTargets, describePageSettings, focusedSection, sectionKeys, s
 import { cn } from "@/lib/utils";
 import { PageMap } from "./storyboard-map";
 import { AnnotationZone } from "./storyboard-selection";
-import { StoryboardAnnotations } from "./storyboard-annotations";
+import { AnnotateButton } from "./annotations/button";
+import { AnnotationTools } from "./annotations/tools";
 import { StoryboardEditor } from "./storyboard-editor";
 import { StoryboardSteps, type StepProps } from "./storyboard-steps";
 import { Omitted } from "./storyboard-review";
@@ -28,14 +29,7 @@ export function StoryboardPageView({ header, ...props }: Props) {
   const [mode, setMode] = useState<Mode>("read");
   const [hideMarkers, setHideMarkers] = useState(false);
   const action = props.draft && mode === "read" && (
-    <Button
-      type="button" variant="outline" disabled={props.draft.busy}
-      title="Demander une modification à l’IA"
-      className="shrink-0 rounded-lg border-primary/30 bg-accent/70 text-accent-foreground hover:bg-accent dark:border-primary/30 dark:hover:bg-accent"
-      onClick={() => { setHideMarkers(false); setMode("ask"); }}
-    >
-      <MessageSquarePlus aria-hidden="true" /> <span>Annoter<span className="hidden sm:inline"> avec l’IA</span></span>
-    </Button>
+    <AnnotateButton disabled={props.draft.busy} onClick={() => { setHideMarkers(false); setMode("ask"); }} />
   );
   return (
     <>
@@ -155,7 +149,7 @@ function PageContent({ page, editable, navigation, children, estimate, close, mo
         </section>
       </div>
       {draft && (selection || draft.notes.length > 0) ? (
-        <StoryboardAnnotations draft={draft} selection={selection} close={close} />
+        <AnnotationTools draft={draft} selection={selection} close={close} />
       ) : children}
     </div>
   );

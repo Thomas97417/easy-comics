@@ -4,7 +4,7 @@ import type { AnnotationTarget } from "@my-better-t-app/backend/agent/annotation
 import { IconButton } from "../studio-controls";
 import { annotationIndex } from "@/lib/comic/agent/annotations";
 import { cn } from "@/lib/utils";
-import { AnnotationBadge, AnnotationEditor } from "./storyboard-annotation";
+import { AnnotationBadge, AnnotationEditor } from "./annotations/editor";
 import type { StoryboardDraft } from "./use-storyboard-draft";
 
 export type Selection = {
@@ -54,7 +54,7 @@ export function AnnotationZone({ selection, index }: { selection: Selection; ind
 export function AnnotatePage({ selection }: { selection: Selection }) {
   const page = selection.targets.find((item) => !item.sectionId && item.commandIndex === undefined);
   const hasCase = selection.targets.some((item) => item.sectionId);
-  if (!page || !hasCase) return null;
+  if (!page || (!hasCase && !page.studio)) return null;
   const { draft } = selection;
   const number = annotationIndex(draft.batch?.notes ?? draft.notes, page) + 1;
   return (
