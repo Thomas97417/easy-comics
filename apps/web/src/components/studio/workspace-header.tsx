@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Review } from "./agent/review";
 import type { ProposalReview } from "./agent/types";
 import { ImageAdjustmentControls } from "./image-adjustment-controls";
+import { PanelBreadcrumbs } from "./panel-selection/breadcrumbs";
 import { PageMarginField } from "./page-margin-field";
 import { IconButton } from "./studio-controls";
 import type { ImageAdjustment } from "./use-image-placement";
@@ -33,6 +34,11 @@ export function WorkspaceHeader({
 }: Props) {
   const ids = useStudioIds();
   const original = editor.page;
+  const inPanel = editor.panel?.group;
+  function showPage() {
+    editor.selectLayer(null);
+    showProperties();
+  }
   const reviewing = review?.visible ?? false;
   const toggleReview = review?.visible ? review.hide : showReview ?? review?.show;
   const ReviewIcon = reviewing ? EyeOff : Eye;
@@ -57,7 +63,7 @@ export function WorkspaceHeader({
         reviewing && "z-10 bg-background shadow-[inset_0_-1px_var(--border)]",
       )}
     >
-      <div className="relative min-w-0 flex-1">
+      <div className="@container relative min-w-0 flex-1">
         <div
           inert={reviewing}
           className={cn(
@@ -68,20 +74,16 @@ export function WorkspaceHeader({
         >
           <div className="flex min-w-0 flex-1 items-center gap-1">
             {pagesButton}
-            <Button
-              variant="ghost"
-              className="min-w-0 shrink cursor-pointer gap-2 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground"
-              onClick={() => {
-                editor.selectLayer(null);
-                showProperties();
-                if (!window.matchMedia("(min-width: 1024px)").matches && panel !== "properties")
-                  togglePanel("properties");
-              }}
-            >
-              <FileText className="size-3.5" /> <span className="truncate">{original.name}</span>
-            </Button>
+            {inPanel ? (
+              <PanelBreadcrumbs editor={editor} showPage={showPage} showProperties={showProperties} />
+            ) : (
+              <Button variant="ghost" onClick={showPage}
+                className="min-w-0 shrink cursor-pointer gap-2 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground">
+                <FileText className="size-3.5" /> <span className="truncate">{original.name}</span>
+              </Button>
+            )}
           </div>
-          {editableImage && (
+          {editableImage && (!inPanel || imageAdjustment || editor.layer?.id === editor.frame?.id) && (
             <ImageAdjustmentControls
               key={editableImage.id}
               layer={editableImage}
@@ -93,7 +95,8 @@ export function WorkspaceHeader({
           )}
           <div className="order-last flex w-full shrink-0 items-center justify-end gap-1 min-[520px]:order-none min-[520px]:w-auto">
             {!imageAdjustment && (
-              <span className="inline-flex h-8 w-32 items-center justify-center rounded-[7px] border bg-background/80 px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums">
+              <span className={cn("inline-flex h-8 w-32 items-center justify-center rounded-[7px] border bg-background/80 px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums",
+                inPanel && "min-[520px]:@max-[665px]:hidden")}>
                 {original.width} × {original.height} px
               </span>
             )}

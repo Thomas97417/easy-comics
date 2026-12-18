@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, type ReactElement } from "react";
 import {
   ArrowUpLeft,
   Frame,
@@ -53,6 +53,38 @@ function AttachMenu({ editor }: { editor: ComicEditor }) {
             </span>
           </DropdownMenuItem>
         ))}
+      </StudioMenu>
+    </DropdownMenu>
+  );
+}
+
+export function AddToPanelMenu({ editor, onImport, children }: {
+  editor: ComicEditor;
+  onImport: (id: string, inside?: boolean) => void;
+  children: ReactElement;
+}) {
+  const open = useContext(CreationContext);
+  const { frame, canEditFrame } = editor;
+  if (!frame) return null;
+  return (
+    <DropdownMenu disabled={!canEditFrame}>
+      <DropdownMenuTrigger render={children} />
+      <StudioMenu align="start">
+        <DropdownMenuItem onClick={() => onImport(frame.id, true)}>
+          <ImagePlus /> Images
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => editor.addPanelText("bubble")}>
+          <MessageSquare /> Bulle
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => editor.addPanelText("text")}>
+          <Type /> Texte
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => open("sound")}>
+          <Zap /> Onomatopée
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => open("effect")}>
+          <Sparkles /> Effets et trames
+        </DropdownMenuItem>
       </StudioMenu>
     </DropdownMenu>
   );
@@ -129,28 +161,11 @@ export function PanelControls({
               <Scissors /> Découper
             </Button>
           </div>
-          <DropdownMenu disabled={!canEditFrame}>
-            <DropdownMenuTrigger render={<Button className={actionClass + " w-full"} variant="secondary" />}>
+          <AddToPanelMenu editor={editor} onImport={onImport}>
+            <Button className={actionClass + " w-full"} variant="secondary">
               <Plus /> Ajouter dans la case
-            </DropdownMenuTrigger>
-            <StudioMenu align="start">
-              <DropdownMenuItem onClick={() => onImport(frame.id, true)}>
-                <ImagePlus /> Images
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => editor.addPanelText("bubble")}>
-                <MessageSquare /> Bulle
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => editor.addPanelText("text")}>
-                <Type /> Texte
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => open("sound")}>
-                <Zap /> Onomatopée
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => open("effect")}>
-                <Sparkles /> Effets et trames
-              </DropdownMenuItem>
-            </StudioMenu>
-          </DropdownMenu>
+            </Button>
+          </AddToPanelMenu>
           {group && (
             <Button
               variant="outline"
@@ -162,7 +177,7 @@ export function PanelControls({
           )}
           {members.length ? (
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Glissez la case pour déplacer tout son contenu. Double-cliquez sur un élément pour le modifier.
+              Glissez la case pour tout déplacer. Double-cliquez pour choisir un élément, ou ouvrez la liste des calques au-dessus de la case.
             </p>
           ) : (
             <AttachMenu editor={editor} />

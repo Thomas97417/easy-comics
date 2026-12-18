@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import type { DragEvent, PointerEvent, RefObject } from "react";
 import { ImagePlus } from "lucide-react";
 import type { ComicPage, Layer, LayerEdit } from "@/lib/comic/model";
-import type { ImageImportTarget } from "@/hooks/use-comic-editor";
+import type { ComicEditor, ImageImportTarget } from "@/hooks/use-comic-editor";
 import { panelEdits } from "@/lib/comic/panels/transform";
 import { measureSelection, smartGuideTargets } from "@/lib/comic/smart-guides";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,8 @@ import type { TextFieldDraft } from "./use-studio-text-draft";
 export type CanvasTool = "select" | "pan";
 
 type Props = {
+  editor: ComicEditor;
+  onProperties: () => void;
   page: ComicPage;
   strip?: StripProps;
   setGap?: (value: number) => void;
@@ -38,11 +40,11 @@ type Props = {
   onEditImage: (id: string) => void;
   onCommit: (edits: LayerEdit[]) => void;
   onDropImages: (files: File[], target: ImageImportTarget) => void;
-  onImport: (layerId?: string) => void;
+  onImport: (layerId?: string, inside?: boolean) => void;
 };
 
 export function ComicCanvas({
-  page, strip, setGap, onImportEpisode,
+  editor, onProperties, page, strip, setGap, onImportEpisode,
   textDraft,
   layers,
   protectedLayerIds,
@@ -66,6 +68,8 @@ export function ComicCanvas({
   const pan = useRef<{ id: number; x: number; y: number; left: number; top: number }>(null);
   const [panning, setPanning] = useState(false);
   const [dropping, setDropping] = useState(false);
+  const [dimmed, setDimmed] = useState<Set<string>>();
+  const parentId = editor.frame && primaryId && editor.frame.id !== primaryId ? editor.frame.id : null;
   const targets = useMemo(() => smartGuideTargets(page, selectedLayers), [page, selectedLayers]);
   const canSelect = !readOnly && tool === "select";
   const gesture = useCanvasGesture(artboard, {
@@ -148,7 +152,7 @@ export function ComicCanvas({
       className={cn("relative isolate", strip ? "touch-pan-y" : "studio-paper touch-none")}
       style={{ width: page.width * scale, height: page.height * scale }}
       onPointerDown={(event) => {
-        if (canSelect && event.button === 0) onSelect(null);
+        if (canSelect && event.button === 0) onSelect(parentId);
       }}
       onPointerMove={gesture.move}
       onPointerUp={(event) => gesture.finish(event, true)}
@@ -161,9 +165,15 @@ export function ComicCanvas({
         layers={layers}
         draftLayers={paintedLayers}
         textDraft={textDraft}
+        dimmed={canSelect ? dimmed : undefined}
       />
       {canSelect && (
         <CanvasLayerOverlay
+          editor={editor}
+          viewport={viewport}
+          onProperties={onProperties}
+          dragging={!!draft}
+          onDim={setDimmed}
           entries={page.layers}
           layers={layers}
           protectedLayerIds={protectedLayerIds}
@@ -206,7 +216,11 @@ export function ComicCanvas({
         tool === "pan" && "touch-none cursor-grab",
         panning && "cursor-grabbing",
       )}
-      onPointerDown={startPan}
+      onPointerDown={(event) => {
+        startPan(event);
+        if (canSelect && parentId && event.button === 0 && event.target instanceof Element &&
+          !artboard.current?.contains(event.target) && !event.target.closest("button")) onSelect(parentId);
+      }}
       onPointerMove={movePan}
       onLostPointerCapture={finishPan}
       onDragOver={(event) => {

@@ -1,184 +1,129 @@
-import { memo, useContext, useMemo, useRef } from "react";
-import { panelHit, panelMasks, visibleTargets } from "@/lib/comic/panels/picking";
-import { isFrame } from "@/lib/comic/panels/contents";
-import { CreationContext } from "./creation/creation-dialog";
-import { imageSelectionBounds } from "@/lib/comic/image-placement";
+import { useEffect, useMemo, useState, type RefObject } from "react";
+import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { Layer, LayerEntry } from "@/lib/comic/model";
-import { cn } from "@/lib/utils";
-import { BubbleTailHandles } from "./bubbles/bubble-tail-handles";
-import { layerPosition, Selection } from "./selection";
-import type { useCanvasGesture } from "./use-canvas-gesture";
-import type { ImageAdjustment } from "./use-image-placement";
+import { isFrame } from "@/lib/comic/panels/contents";
+import { panelMasks } from "@/lib/comic/panels/picking";
+import { panelContents } from "@/lib/comic/panels/selection";
+import { Selection } from "./selection";
+import { CanvasSelection } from "./panel-selection/canvas-selection";
+import { LayerTargets, type TargetProps } from "./panel-selection/layer-targets";
+import { PanelFocus } from "./panel-selection/focus";
+import { PanelPicker, type PickRequest } from "./panel-selection/picker";
+import { PanelToolbar } from "./panel-selection/toolbar";
 
-type OverlayProps = {
+type OverlayProps = Omit<TargetProps, "masks" | "onPick" | "onHover" | "fixedFrames"> & {
+  editor: ComicEditor;
+  viewport: RefObject<HTMLDivElement | null>;
   entries: LayerEntry[];
-  layers: Layer[];
-  protectedLayerIds: ReadonlySet<string>;
-  selection: Layer[];
   selected: Layer[];
   primaryId?: string;
-  scale: number;
-  imageAdjustment?: ImageAdjustment;
-  startGesture: ReturnType<typeof useCanvasGesture>["start"];
-  onSelect: (id: string, toggle?: boolean) => void;
-  onEditImage: (id: string) => void;
-  onImport: (id: string) => void;
+  dragging: boolean;
+  onProperties: () => void;
+  onDim: (ids?: Set<string>) => void;
 };
 
-export function CanvasLayerOverlay({ selected, primaryId, ...targets }: OverlayProps) {
-  const { scale, imageAdjustment, startGesture } = targets;
-  return (
-    <>
-      <LayerTargets {...targets} />
-      {selected.map((layer) =>
-        layer.id === primaryId ? (
-          <CanvasSelection
-            key={layer.id}
-            layer={layer}
-            scale={scale}
-            imageAdjustment={imageAdjustment}
-            startGesture={startGesture}
-          />
-        ) : (
-          <Selection key={layer.id} layer={layer} scale={scale} />
-        ),
-      )}
-    </>
-  );
-}
-
-const LayerTargets = memo(function LayerTargets({
-  entries, layers, protectedLayerIds,
-  selection,
-  scale,
-  imageAdjustment,
-  startGesture,
-  onSelect,
-  onEditImage,
-  onImport,
-}: Omit<OverlayProps, "selected" | "primaryId">) {
-  const create = useContext(CreationContext);
-  const surface = useRef<HTMLDivElement>(null);
+export function CanvasLayerOverlay({
+  editor,
+  viewport,
+  entries,
+  selected,
+  primaryId,
+  dragging,
+  onProperties,
+  onDim,
+  ...targets
+}: OverlayProps) {
+  const { layers, scale, imageAdjustment, startGesture, onSelect, onEditImage, onImport } = targets;
   const masks = useMemo(() => panelMasks(entries, layers, scale), [entries, layers, scale]);
-  const selectedIds = new Set(selection.map((layer) => layer.id));
-  const canMoveSelection = selection.every((layer) => !layer.locked);
-  const active = selection.length === 1 ? selection[0] : undefined;
-  const ordered = visibleTargets(layers, masks, active);
+  const fixedFrames = useMemo(() => {
+    const ids = new Set<string>();
+    for (const layer of layers) {
+      const mask = masks.get(layer.id);
+      if (mask && (layer.locked || targets.protectedLayerIds.has(layer.id))) ids.add(mask.parent.frame.id);
+    }
+    return ids;
+  }, [masks, layers, targets.protectedLayerIds]);
+  const [picker, setPicker] = useState<PickRequest>();
+  const [hover, setHover] = useState<string>();
+  const [preview, setPreview] = useState<string>();
+  const active = layers.find((item) => item.id === primaryId);
+  const parent = active && masks.get(active.id)?.parent.frame;
+  const frame = parent ?? (isFrame(active) ? active : undefined);
+  const members = useMemo(() => (frame ? panelContents(layers, masks, frame) : []), [layers, masks, frame]);
+  const selectedLayer = selected.find((item) => item.id === primaryId);
+  const current =
+    selectedLayer && fixedFrames.has(selectedLayer.id) ? { ...selectedLayer, locked: true } : selectedLayer;
+  const choosing = picker && picker.frameId === frame?.id;
+  const highlight = layers.find((item) => item.id === (preview ?? hover) && !item.hidden);
 
-  return (
-    <div ref={surface} className="absolute inset-0 overflow-hidden">
-      {ordered.map((layer) => {
-        const mask = masks.get(layer.id);
-        const frame = mask?.parent.frame;
-        const adjustment = imageAdjustment?.layer.id === layer.id ? imageAdjustment : undefined;
-        const inSelection = selectedIds.has(layer.id);
-        const preferred = inSelection || !frame ? layer : frame;
-        const protectedByProposal = protectedLayerIds.has(layer.id);
-        const blocked = protectedByProposal || protectedLayerIds.has(preferred.id);
-        const movable = !blocked && !preferred.locked && (!selectedIds.has(preferred.id) || canMoveSelection);
-        const polygon = isFrame(layer) && layer.polygon;
-        const clipPath = polygon ? `polygon(${polygon.map(({x,y}) =>
-          (layer.flipX ? 1-x : x) * 100 + "% " + (layer.flipY ? 1-y : y) * 100 + "%").join(",")})` : undefined;
-        let target = (
-          <div
-            key={layer.id}
-            data-layer-id={layer.id}
-            data-frame-id={layer.kind === "panel" && !layer.locked && !protectedByProposal ? layer.id : undefined}
-            className={cn(
-              "pointer-events-auto absolute touch-none",
-              movable && "cursor-move",
-              blocked && "cursor-not-allowed",
-              adjustment && "z-10",
-            )}
-            style={{ ...layerPosition(layer, scale), clipPath }}
-            onPointerDown={(event) => {
-              if (event.button !== 0 || !event.isPrimary) return;
-              event.stopPropagation();
-              if (protectedByProposal) return;
-              if (event.shiftKey) {
-                onSelect(layer.id, true);
-                return;
-              }
-              let picked = preferred;
-              if (mask && (mask.overflow || (inSelection && selection.length === 1))) {
-                const rect = surface.current!.getBoundingClientRect();
-                const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-                const hit = panelHit(mask.parent.points, point, event.pointerType === "touch" ? 10 : 6);
-                if (hit === "edge") picked = mask.parent.frame;
-                else if (hit === "outside" && mask.overflow) picked = layer;
-              }
-              if (protectedLayerIds.has(picked.id)) return;
-              if (adjustment && picked === layer) {
-                if (adjustment.placement) startGesture(event, layer, { kind: "move-image", placement: adjustment.placement });
-                return;
-              }
-              const selected = selectedIds.has(picked.id);
-              if (!selected) onSelect(picked.id);
-              startGesture(event, picked, { kind: "move" }, selected ? selection : [picked]);
-            }}
-            onDoubleClick={(event) => {
-              if (event.shiftKey || protectedByProposal || selection.length > 1 || adjustment) return;
-              if (!inSelection) onSelect(layer.id);
-              if (layer.locked) return;
-              if (layer.kind === "text" && layer.sound) create("editSound");
-              if (layer.kind === "effect") create("editEffect");
-              if (layer.kind === "panel") onImport(layer.id);
-              if (layer.kind === "image") onEditImage(layer.id);
-            }}
-          />
-        );
-        for (const clipPath of mask?.clips ?? []) {
-          target = <div key={layer.id} className="pointer-events-none absolute inset-0" style={{ clipPath }}>{target}</div>;
-        }
-        return target;
-      })}
-    </div>
-  );
-});
+  useEffect(() => () => onDim(), [frame?.id, onDim]);
 
-type SelectionProps = Pick<OverlayProps, "scale" | "startGesture" | "imageAdjustment"> & {
-  layer: Layer;
-};
-
-function CanvasSelection({ layer, scale, imageAdjustment, startGesture }: SelectionProps) {
-  if (layer.locked) return <Selection layer={layer} scale={scale} />;
-
-  if (layer.kind === "image" && imageAdjustment?.layer.id === layer.id) {
-    const placement = layer.imagePlacement ?? imageAdjustment.placement;
-    return (
-      <>
-        <Selection layer={layer} scale={scale} />
-        {placement && (
-          <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-            <Selection
-              layer={imageSelectionBounds(layer, placement)}
-              scale={scale}
-              resizeLabel="Redimensionner l’image"
-              onResize={(event, handle) =>
-                startGesture(event, layer, { kind: "resize-image", placement, handle })
-              }
-            />
-          </div>
-        )}
-      </>
-    );
+  function onPreview(id?: string) {
+    setPreview(id);
+    onDim(id ? new Set(members.filter((item) => item.id !== id).map((item) => item.id)) : undefined);
+  }
+  function dismiss() {
+    setPicker(undefined);
+    onPreview();
+  }
+  function choose(id: string) {
+    dismiss();
+    onSelect(id);
   }
 
   return (
-    <Selection
-      layer={layer}
-      scale={scale}
-      showEdges={layer.kind === "panel" || layer.kind === "image"}
-      onResize={(event, handle) => startGesture(event, layer, { kind: "resize", handle })}
-      onRotate={(event) => startGesture(event, layer, { kind: "rotate" })}
-    >
-      {layer.kind === "bubble" && (
-        <BubbleTailHandles
-          layer={layer}
+    <>
+      <LayerTargets {...targets} masks={masks} fixedFrames={fixedFrames} onPick={setPicker} onHover={setHover} />
+      <PanelFocus
+        parent={parent ?? (choosing ? frame : undefined)}
+        current={current}
+        preview={dragging ? undefined : highlight}
+        previewClip={highlight && masks.get(highlight.id)?.clips.at(-1)}
+        scale={scale}
+      />
+      <div className={parent ? "studio-child-selection" : frame ? "studio-frame-selection" : undefined}>
+        {selected.map((layer) =>
+          layer.id === primaryId && current ? (
+            <CanvasSelection
+              key={layer.id}
+              layer={current}
+              scale={scale}
+              imageAdjustment={imageAdjustment}
+              startGesture={startGesture}
+            />
+          ) : (
+            <Selection key={layer.id} layer={layer} scale={scale} />
+          ),
+        )}
+      </div>
+      {frame && !frame.hidden && (
+        <PanelToolbar
+          key={frame.id}
+          editor={editor}
+          frame={frame}
+          members={members}
+          viewport={viewport}
           scale={scale}
-          onPointerDown={(event, control) => startGesture(event, layer, { kind: "bubble-tail", control })}
+          adjusting={!!imageAdjustment}
+          dragging={dragging || !!choosing}
+          onSelect={choose}
+          onPreview={onPreview}
+          onImport={onImport}
+          onEditImage={onEditImage}
+          onProperties={onProperties}
         />
       )}
-    </Selection>
+      {frame && choosing && (
+        <PanelPicker
+          frame={frame}
+          editor={editor}
+          members={members.filter((item) => picker.ids.includes(item.id))}
+          point={picker.point}
+          onSelect={choose}
+          onPreview={onPreview}
+          dismiss={dismiss}
+        />
+      )}
+    </>
   );
 }

@@ -6,6 +6,15 @@ import { framePoint, rectangle } from "./geometry";
 
 type Outline = { frame: FrameLayer; points: Point[]; clip: string };
 
+export type PanelMasks = ReturnType<typeof panelMasks>;
+
+export function frameVertices(frame: FrameLayer, scale: number) {
+  return (frame.polygon ?? rectangle).map((vertex) => {
+    const p = framePoint(frame, vertex);
+    return { x: p.x * scale, y: p.y * scale };
+  });
+}
+
 export function panelMasks(entries: LayerEntry[], layers: Layer[], scale: number) {
   // Use the effective layers so inherited locks also apply to canvas gestures.
   const byId = new Map(layers.map((layer) => [layer.id, layer]));
@@ -23,10 +32,7 @@ export function panelMasks(entries: LayerEntry[], layers: Layer[], scale: number
       if (!isFrame(frame)) continue;
       let outline = outlines.get(frame.id);
       if (!outline) {
-        const points = (frame.polygon ?? rectangle).map((vertex) => {
-          const p = framePoint(frame, vertex);
-          return { x: p.x * scale, y: p.y * scale };
-        });
+        const points = frameVertices(frame, scale);
         const clip = `polygon(${points.map(p => p.x + "px " + p.y + "px").join(",")})`;
         outline = { frame, points, clip };
         outlines.set(frame.id, outline);
@@ -43,7 +49,7 @@ export function panelMasks(entries: LayerEntry[], layers: Layer[], scale: number
 
 // A child chosen in the layer list remains draggable under a full-size effect.
 // Only change hit order inside its own panel, never the order of the artwork.
-export function visibleTargets(layers: Layer[], masks: ReturnType<typeof panelMasks>, active?: Layer) {
+export function visibleTargets(layers: Layer[], masks: PanelMasks, active?: Layer) {
   const visible = layers.filter((layer) => !layer.hidden);
   const parent = active && masks.get(active.id)?.parent;
   if (!parent) return visible;
