@@ -71,10 +71,15 @@ export const downloadComicDraft = httpAction(async (ctx, request) => {
     projectId: url.searchParams.get("projectId") ?? "",
   });
   if (!project) return fail("Projet introuvable.", 404);
-  if (revisionParam(url, 1) !== project.revision) return fail("La version enregistrée a changé. Réessayez.", 409);
+  const versionId = url.searchParams.get("versionId");
+  if (!versionId && revisionParam(url, 1) !== project.revision) return fail("La version enregistrée a changé. Réessayez.", 409);
   const limited = await limitFileRequest(ctx, "downloadDraft", user._id);
   if (limited) return limited;
-  const file = await ctx.storage.get(project.original);
+  const source = versionId ? await ctx.runQuery(internal.comics.versions.source, {
+    projectId: project._id, versionId, ownerId: user._id,
+  }) : project.original;
+  if (!source) return fail("Version introuvable.", 404);
+  const file = await ctx.storage.get(source);
   if (!file) return fail("La version enregistrée n’est plus disponible. Réessayez.", 409);
   return new Response(file, { headers: { ...headers(), "Content-Type": comicFileType } });
 });
@@ -106,7 +111,7 @@ export const uploadComicDraft = httpAction(async (ctx, request) => {
   try {
     const result = await ctx.runMutation(internal.comicProjects.store, {
       ownerId: user._id, draftKey, revision, title, pageCount: comic.pages.length, original,
-      slices: archive.slices, targetSeries: comic.targetSeries,
+      slices: archive.slices, targetSeries: comic.targetSeries, backup: url.searchParams.get("backup") === "1",
     });
     if (!result) return fail("Une autre version de ce projet a été enregistrée. Enregistrez une copie pour conserver vos modifications.", 409);
     usedUpload = result.usedUpload;
@@ -132,8 +137,6 @@ export const publishComic = httpAction(async (ctx, request) => {
     ownerId: user._id,
   });
   if (!project) return fail("Projet introuvable.", 404);
-  if (project.publicationIsPrivate) return fail("Remettez la publication en ligne depuis Mes créations.", 409);
-  if (project.publicationId) return json({ publicationId: project.publicationId });
   if (revision !== project.revision) return fail("Le projet a été modifié. Rouvrez la fenêtre de publication.", 409);
   if (hasOversizedBody(request)) return fail("La publication dépasse 80 Mio.", 413);
 
@@ -168,6 +171,8 @@ export const publishComic = httpAction(async (ctx, request) => {
     for (const page of images) uploaded.push(await ctx.storage.store(page));
     const result = await ctx.runMutation(internal.comics.publishing.publish, {
       ownerId: user._id, name: user.name, projectId: project._id, revision, description,
+      baseVersion: form.has("baseVersion") ? Number(form.get("baseVersion")) : undefined,
+      republish: form.get("republish") === "1", notify: form.get("notify") === "1",
       seriesId: typeof seriesId === "string" && seriesId ? seriesId : undefined,
       seriesTitle: seriesTitle ?? undefined,
       tags,

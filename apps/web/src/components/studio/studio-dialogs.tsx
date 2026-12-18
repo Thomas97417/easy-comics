@@ -1,19 +1,9 @@
-import { useState } from "react";
-import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { AdaptDialog } from "./adapt-dialog";
 import { layerShortcuts, shortcutText } from "./layer-shortcuts";
+import { StudioRename } from "./projects/studio-rename";
+import { StudioExport } from "./studio-export";
 import { StudioPreview } from "./studio-preview";
 import type { StudioDialog } from "./studio-header";
 
@@ -22,44 +12,6 @@ type Props = {
   dialog: StudioDialog;
   onClose: () => void;
 };
-
-function Rename({ editor, onClose }: Omit<Props, "dialog">) {
-  const [title, setTitle] = useState(editor.comic.title);
-  return (
-    <DialogContent className="rounded-xl p-5">
-      <DialogHeader>
-        <DialogTitle>Renommer le projet</DialogTitle>
-      </DialogHeader>
-      <form
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!title.trim()) return;
-          editor.rename(title.trim());
-          onClose();
-        }}
-      >
-        <div className="space-y-2">
-          <Label htmlFor="studio-project-name">Nom du projet</Label>
-          <Input
-            id="studio-project-name"
-            maxLength={maxComicTitleLength}
-            value={title}
-            onChange={(event) => setTitle(event.currentTarget.value)}
-          />
-        </div>
-        <DialogFooter>
-          <DialogClose render={<Button type="button" variant="outline" className="rounded-lg" />}>
-            Annuler
-          </DialogClose>
-          <Button type="submit" className="rounded-lg" disabled={!title.trim()}>
-            Enregistrer
-          </Button>
-        </DialogFooter>
-      </form>
-    </DialogContent>
-  );
-}
 
 const shortcuts = [
   ["Changer de projet dans la barre d’onglets", "← / →"],
@@ -77,6 +29,8 @@ const shortcuts = [
 ];
 
 export function StudioDialogs({ editor, dialog, onClose }: Props) {
+  if (typeof dialog === "object") return <StudioRename target={dialog} editor={editor} onClose={onClose} />;
+  if (dialog === "export") return <StudioExport editor={editor} onClose={onClose} />;
   if (dialog === "preview") {
     return <StudioPreview comic={editor.comic} startPageId={editor.page.id} onClose={onClose} />;
   }
@@ -88,7 +42,6 @@ export function StudioDialogs({ editor, dialog, onClose }: Props) {
       }}
     >
       {dialog === "adapt" && <AdaptDialog comic={editor.comic} onClose={onClose} />}
-      {dialog === "rename" ? <Rename editor={editor} onClose={onClose} /> : null}
       {dialog === "shortcuts" ? (
         <DialogContent className="max-h-[calc(100svh-2rem)] grid-rows-[auto_minmax(0,1fr)] rounded-xl p-5 sm:max-w-md">
           <DialogTitle>Raccourcis clavier</DialogTitle>

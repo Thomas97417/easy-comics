@@ -93,7 +93,7 @@ test("sans compte, les notes restent locales et Échap ferme la bulle puis quitt
   await act(async () => fireEvent.click(button("Ajouter l’annotation")));
   expect(button("Envoyer à l’IA").disabled).toBe(true);
   expect(ui.getByText(/Connectez-vous à Trame pour envoyer/)).toBeTruthy();
-  await act(async () => fireEvent.click(button("Exporter")));
+  await act(async () => fireEvent.click(button("Aperçu")));
   await act(async () => fireEvent.keyDown(ui.getByRole("textbox", { name: "Modification demandée" }), { key: "Escape" }));
   expect(button("1 annotation")).toBeTruthy();
   fireEvent.keyDown(window, { key: "Escape" });

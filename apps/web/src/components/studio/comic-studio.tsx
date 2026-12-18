@@ -210,7 +210,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
         />
         {dialog && (
           <StudioDialogs
-            key={dialog}
+            key={typeof dialog === "string" ? dialog : dialog.rename}
             editor={editor}
             dialog={dialog}
             onClose={() => setDialog(null)}

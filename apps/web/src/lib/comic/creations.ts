@@ -1,0 +1,73 @@
+import type { OwnedSeries, SavedProject } from "./cloud";
+import { comicChapters } from "./format";
+import { projectSeriesId } from "./project-groups";
+import type { FormatFilter } from "./series-sort";
+
+export type CreationFilters = {
+  format?: FormatFilter;
+  visibility?: "public" | "private" | "scheduled";
+};
+
+export type CreationGroup = {
+  series?: OwnedSeries;
+  projects: SavedProject[];
+};
+
+export function creationGroups(projects: SavedProject[], series: OwnedSeries[], filters: CreationFilters = {}) {
+  const groups = new Map<string, CreationGroup>();
+  const standalone: CreationGroup = { projects: [] };
+  const matches = (item: OwnedSeries | SavedProject) =>
+    !filters.format || !!item.webtoon === (filters.format === "webtoon");
+
+  for (const item of series) {
+    if (matches(item)) groups.set(item._id, { series: item, projects: [] });
+  }
+  for (const project of projects) {
+    if (!matches(project)) continue;
+    const online = !!project.publicationId && !project.publicationIsPrivate;
+    if (filters.visibility === "public" && !online) continue;
+    if (filters.visibility === "private" && online) continue;
+    if (filters.visibility === "scheduled" && !project.scheduledAt) continue;
+
+    const id = projectSeriesId(project);
+    const group = id && groups.get(id);
+    if (group && !!group.series?.webtoon === !!project.webtoon) group.projects.push(project);
+    else standalone.projects.push(project);
+  }
+
+  // Les projets arrivent du plus récent au plus ancien. Classer les séries avant
+  // de réordonner les chapitres pour conserver la date de la dernière activité.
+  const result = [...groups.values()].filter(group => !filters.visibility || group.projects.length > 0);
+  result.sort((a, b) => (b.projects[0]?.updatedAt ?? 0) - (a.projects[0]?.updatedAt ?? 0));
+  for (const group of result) {
+    group.projects.sort((a, b) => (b.chapter ?? Number.MAX_SAFE_INTEGER) - (a.chapter ?? Number.MAX_SAFE_INTEGER));
+  }
+  if (standalone.projects.length) result.push(standalone);
+  return result;
+}
+
+export function releaseDate(at: number) {
+  const date = new Date(at);
+  const day = date.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  return `${day} à ${date.toLocaleTimeString("fr-FR", { timeStyle: "short" })}`;
+}
+
+export function groupSummary({ series, projects }: CreationGroup) {
+  if (!series) return `${projects.length} projet${projects.length > 1 ? "s" : ""}`;
+  let online = 0, offline = 0, drafts = 0;
+  let next = Infinity;
+  for (const project of projects) {
+    if (project.scheduledAt) next = Math.min(next, project.scheduledAt);
+    else if (!project.publicationId) drafts++;
+    else if (project.publicationIsPrivate) offline++;
+    else online++;
+  }
+  return [
+    series.webtoon ? "Webtoon" : "BD",
+    !projects.length && "Aucun chapitre",
+    online && `${comicChapters(online)} en ligne`,
+    drafts && `${drafts} brouillon${drafts > 1 ? "s" : ""}`,
+    offline && `${offline} hors ligne`,
+    next !== Infinity && `Sortie le ${releaseDate(next)}`,
+  ].filter(Boolean).join(" · ");
+}

@@ -8,6 +8,7 @@ import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
 import { syncSeriesCatalog } from "./comics/seriesCatalog";
 import { requireComicUser } from "./comics/shared";
+import { archiveLegacy, backupDraft, releaseOriginal, restoreVersion } from "./comics/versions";
 import { getViewCounter } from "./comics/views";
 import { setChapterPublished } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
@@ -17,10 +18,15 @@ function projectSummary(project: Doc<"comicProjects">) {
     _id: project._id,
     draftKey: project.draftKey,
     title: project.title,
+    draftDescription: project.draftDescription,
     pageCount: project.pageCount,
     webtoon: project.webtoon,
     targetSeries: project.targetSeries,
     scheduledAt: project.scheduled?.at,
+    scheduledTitle: project.scheduled?.title,
+    scheduledRevision: project.scheduled?.revision,
+    publicationVersion: project.publicationId ? project.publicationVersion ?? 1 : undefined,
+    publishedRevision: project.publishedRevision ?? (project.publicationId && project.revision === 1 ? 1 : undefined),
     revision: project.revision,
     hasThumbnail: !!project.thumbnail,
     updatedAt: project.updatedAt,
@@ -34,18 +40,28 @@ async function projectPublication(ctx: QueryCtx, project: Doc<"comicProjects">) 
   if (!project.publicationId) return null;
   const chapter = await ctx.db.get(project.publicationId);
   if (!chapter) return null;
-  const [series, views, stats] = await Promise.all([
+  const [series, info, stats] = await Promise.all([
     chapter.seriesId ? ctx.db.get(chapter.seriesId) : null,
+    publishedInfo(ctx, chapter),
+    chapterStats(ctx, chapter),
+  ]);
+  return {
+    ...info,
+    ...stats,
+    seriesTitle: series?.title,
+    chapter: chapter.chapter,
+    genre: chapter.genre ?? (series?.tags ? series.tags[0] : series?.genre),
+  };
+}
+
+async function chapterStats(ctx: QueryCtx, chapter: Doc<"publications">) {
+  const [views, stats] = await Promise.all([
     getViewCounter(ctx, chapter._id),
     chapter.webtoon ? ctx.db.query("episodeStats")
       .withIndex("by_publication", (q) => q.eq("publicationId", chapter._id)).unique() : null,
   ]);
   return {
     readingStats: stats ? { started: stats.started, halfway: stats.halfway, finished: stats.finished } : undefined,
-    seriesTitle: series?.title,
-    chapter: chapter.chapter,
-    genre: chapter.genre ?? (series?.tags ? series.tags[0] : series?.genre),
-    description: chapter.description,
     viewCount: views?.count ?? 0,
     likeCount: chapter.likeCount,
     commentCount: chapter.commentCount,
@@ -93,6 +109,16 @@ export const listMine = query({
   },
 });
 
+export const publicationStats = query({
+  args: { projectId: v.id("comicProjects") },
+  handler: async (ctx, { projectId }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    const project = user && await findOwnedProject(ctx, projectId, user._id);
+    const chapter = project?.publicationId && await ctx.db.get(project.publicationId);
+    return chapter ? chapterStats(ctx, chapter) : null;
+  },
+});
+
 export const calendar = query({
   args: {},
   handler: async (ctx) => {
@@ -108,13 +134,16 @@ export const calendar = query({
 });
 
 export const setPublished = mutation({
-  args: { projectId: v.id("comicProjects"), published: v.boolean() },
-  handler: async (ctx, { projectId, published }) => {
+  args: { projectId: v.id("comicProjects"), published: v.boolean(), version: v.optional(v.number()) },
+  handler: async (ctx, { projectId, published, version }) => {
     const user = await requireComicUser(ctx);
     const project = await ctx.db.get(projectId);
     if (!project || project.ownerId !== user._id) throw new ConvexError("Projet introuvable.");
     const publication = project.publicationId && await ctx.db.get(project.publicationId);
-    if (!publication) throw new ConvexError("Publiez d’abord ce projet depuis Mes créations.");
+    if (!publication) throw new ConvexError("Publiez d’abord ce projet depuis l’atelier.");
+    if (version !== undefined && version !== (project.publicationVersion ?? 1)) {
+      throw new ConvexError("La publication a changé. Vérifiez la dernière version.");
+    }
     const isPublished = !publication.isPrivate;
     if (isPublished === published) return;
 
@@ -126,12 +155,19 @@ export const setPublished = mutation({
   },
 });
 
+async function publishedInfo(ctx: QueryCtx, chapter: Doc<"publications">) {
+  const cover = chapter.cover ?? chapter.pages[0];
+  return { title: chapter.title, description: chapter.description, pageCount: chapter.pages.length,
+    cover: !chapter.isPrivate && cover ? await ctx.storage.getUrl(cover) : null };
+}
+
 async function studioProject(ctx: QueryCtx, project: Doc<"comicProjects">) {
   // La série choisie à la publication peut différer de celle du brouillon original.
   const publication = project.publicationId && await ctx.db.get(project.publicationId);
   const seriesId = publication?.seriesId ?? project.scheduled?.seriesId;
   return {
     ...projectSummary(project),
+    ...(publication && { live: await publishedInfo(ctx, publication) }),
     ...(seriesId && { seriesId, chapter: publication?.chapter }),
   };
 }
@@ -150,11 +186,12 @@ export const studioList = query({
 });
 
 export const getMine = query({
-  args: { projectId: v.string() },
-  handler: async (ctx, { projectId }) => {
+  args: { projectId: v.string(), revision: v.optional(v.number()) },
+  handler: async (ctx, { projectId, revision }) => {
     const user = await authComponent.safeGetAuthUser(ctx);
     const project = user && await findOwnedProject(ctx, projectId, user._id);
-    return project ? studioProject(ctx, project) : null;
+    if (!project || (revision !== undefined && project.revision !== revision)) return null;
+    return studioProject(ctx, project);
   },
 });
 
@@ -172,10 +209,10 @@ export const getOwned = internalQuery({
   handler: (ctx, { projectId, ownerId }) => findOwnedProject(ctx, projectId, ownerId),
 });
 
-const thumbnailRef = { projectId: v.id("comicProjects"), revision: v.number() };
+const revisionRef = { projectId: v.id("comicProjects"), revision: v.number() };
 
 export const saveThumbnail = mutation({
-  args: { ...thumbnailRef, image: v.bytes() },
+  args: { ...revisionRef, image: v.bytes() },
   handler: async (ctx, { projectId, revision, image }) => {
     const user = await requireComicUser(ctx);
     const project = await findOwnedProject(ctx, projectId, user._id);
@@ -192,7 +229,7 @@ export const saveThumbnail = mutation({
 
 // Le contenu des brouillons reste privé, sans URL de stockage partageable.
 export const getThumbnail = action({
-  args: thumbnailRef,
+  args: revisionRef,
   handler: async (ctx, { projectId, revision }): Promise<ArrayBuffer | null> => {
     const user = await authComponent.safeGetAuthUser(ctx);
     if (!user) return null;
@@ -200,6 +237,18 @@ export const getThumbnail = action({
     if (!project?.thumbnail || project.revision !== revision) return null;
     const image = await ctx.storage.get(project.thumbnail);
     return image ? image.arrayBuffer() : null;
+  },
+});
+
+export const restore = mutation({
+  args: { ...revisionRef, versionId: v.string() },
+  handler: async (ctx, { projectId, revision, versionId }) => {
+    const user = await requireComicUser(ctx);
+    const project = await findOwnedProject(ctx, projectId, user._id);
+    if (!project) throw new ConvexError("Projet introuvable.");
+    if (revision !== project.revision) throw new ConvexError("Le brouillon a changé. Vérifiez-le avant de restaurer.");
+    await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
+    return projectSummary(await restoreVersion(ctx, project, versionId));
   },
 });
 
@@ -211,6 +260,7 @@ export const store = internalMutation({
     pageCount: v.number(),
     slices: v.optional(v.array(v.number())),
     targetSeries: v.optional(v.string()),
+    backup: v.optional(v.boolean()),
     original: v.id("_storage"),
     revision: v.number(),
   },
@@ -236,10 +286,15 @@ export const store = internalMutation({
       webtoon, slices: args.slices, targetSeries: args.targetSeries,
     };
     if (project) {
+      await archiveLegacy(ctx, project);
+      if (args.backup) await backupDraft(ctx, project);
+      if (project.scheduled?.revision === project.revision && !project.scheduled.original) {
+        await ctx.db.patch(project._id, { scheduled: { ...project.scheduled, original: project.original, pageCount: project.pageCount } });
+      }
       await ctx.db.patch(project._id, updates);
-      await ctx.storage.delete(project.original);
+      if (project.scheduled?.revision !== project.revision && !args.backup) await releaseOriginal(ctx, project.original);
       if (project.thumbnail) await ctx.storage.delete(project.thumbnail);
-      return { project: projectSummary({ ...project, ...updates }), usedUpload: true };
+      return { project: projectSummary((await ctx.db.get(project._id))!), usedUpload: true };
     }
     const projectId = await ctx.db.insert("comicProjects", { ownerId, draftKey, ...updates });
     await recordCreations(ctx, ownerId);

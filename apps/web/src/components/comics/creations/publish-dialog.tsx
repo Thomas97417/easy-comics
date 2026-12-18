@@ -1,29 +1,82 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { Globe2, LoaderCircle, Send } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { CompactCount } from "@/components/compact-count";
-import { Button } from "@/components/ui/button";
+import { useContext, useEffect, useState, type FormEvent } from "react";
+import { ProjectTabContext } from "@/components/studio/projects/project-tab";
+import { hasLocalChanges } from "@/lib/comic/storage";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
-import { ComicRequestError, comicActionMessage, publishSavedComic, type OwnedSeries, type SavedProject } from "@/lib/comic/cloud";
-import { comicSequences, comicPages } from "@/lib/comic/format";
+import { ComicRequestError, publishSavedComic, type OwnedSeries, type SavedProject } from "@/lib/comic/cloud";
 import { ComicDialogContent } from "../comic-dialog";
 import { ComicLoading } from "../comic-layout";
 import { SeriesTagPicker } from "../series/series-tag-picker";
 import { ChapterDialogActions, ChapterDialogLayout, chapterDialogSubmit, chapterDialogWidth } from "./chapter-dialog-layout";
 import { ScheduledRelease, ReleaseFields } from "./release-calendar";
 import { ChapterSeriesPicker } from "./chapter-series-picker";
-import { readButton } from "./creation-ui";
+import { ChapterUpdateDialog } from "./chapter-update-dialog";
+import { CorrectionPicker } from "./correction-picker";
 import { SynopsisField } from "./synopsis-field";
 
-export function PublishDialog({ project, onClose }: { project: SavedProject | null | undefined; onClose: () => void }) {
+export function PublishDialog({ project, onClose, studio = false }: {
+  project: SavedProject | null | undefined; onClose: () => void; studio?: boolean;
+}) {
+  if (!project) return (
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      <ComicDialogContent title="Publication">
+        {project === undefined ? <ComicLoading label="Chargement du projet…" /> :
+          <p role="alert" className="p-6 text-sm text-destructive">Ce projet est introuvable.</p>}
+      </ComicDialogContent>
+    </Dialog>
+  );
+  if (project.scheduledAt) return <ScheduledRelease project={project} at={project.scheduledAt} onClose={onClose} />;
+  return <CheckedPublication key={project._id} project={project} studio={studio} onClose={onClose} />;
+}
+
+function CheckedPublication({ project, studio, onClose }: {
+  project: SavedProject; studio: boolean; onClose: () => void;
+}) {
+  const [check, setCheck] = useState<"pending" | "ready" | "modified" | "unknown">(studio ? "ready" : "pending");
+  useEffect(() => {
+    if (check !== "pending") return;
+    let active = true;
+    hasLocalChanges(project).then(
+      changed => { if (active) setCheck(changed ? "modified" : "ready"); },
+      () => { if (active) setCheck("unknown"); },
+    );
+    return () => { active = false; };
+  }, [check, project]);
+
+  if (check !== "ready") return (
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      <ComicDialogContent title="Vérifier le brouillon">
+        {check === "pending" ? <ComicLoading label="Vérification des modifications locales…" /> :
+          <div className="grid gap-4 p-5 text-sm">
+            <DialogDescription>
+              {check === "modified" ? "Cet appareil contient des modifications non synchronisées." : "Impossible de vérifier le brouillon de cet appareil."}
+              {" "}Seule la version enregistrée sur le compte sera publiée.
+            </DialogDescription>
+            <Link to="/atelier" search={{ projet: project._id }} className={buttonVariants()}>Ouvrir dans l’atelier</Link>
+            <Button variant="outline" onClick={() => setCheck("ready")}>Continuer avec la version du compte</Button>
+          </div>}
+      </ComicDialogContent>
+    </Dialog>
+  );
+
+  if (project.publicationId) return <ChapterUpdateDialog project={project} onClose={onClose} />;
+  return <FirstPublication initial={project} onClose={onClose} studio={studio} />;
+}
+
+// Le contenu validé reste celui présenté à l’ouverture, même si un autre appareil enregistre.
+function FirstPublication({ initial, onClose, studio }: { initial: SavedProject; onClose: () => void; studio: boolean }) {
+  const [project] = useState(initial);
+  const tab = useContext(ProjectTabContext);
+  const [correcting, setCorrecting] = useState(false);
   const navigate = useNavigate();
-  const setPublished = useMutation(api.comicProjects.setPublished);
-  const webtoon = project?.webtoon;
-  const target = project?.targetSeries;
+  const webtoon = project.webtoon;
+  const target = project.targetSeries;
   const suggested = useQuery(api.comicSeries.getMine, target ? { seriesId: target } : "skip");
   const [choice, setChoice] = useState<OwnedSeries | null>();
   const series = choice === undefined && suggested && suggested.webtoon === webtoon ? suggested : choice ?? undefined;
@@ -33,32 +86,22 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
   const [tags, setTags] = useState<SeriesTag[]>([]);
   const [description, setDescription] = useState("");
   const [preparing, setPreparing] = useState<number>();
-  const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState<string>();
-  const busy = restoring || preparing !== undefined;
-  const publicationId = project?.publicationId;
-  const isPrivate = project?.publicationIsPrivate;
-  const seriesTitle = enteredSeriesTitle ?? project?.title ?? "";
+  const busy = preparing !== undefined;
+  const seriesTitle = enteredSeriesTitle ?? project.title;
   const canPublish = !busy && (!target || suggested !== undefined) && (!!series || !!seriesTitle.trim());
 
-  async function restorePublication() {
-    if (!project || busy) return;
-    setRestoring(true);
-    setError(undefined);
-    try {
-      await setPublished({ projectId: project._id, published: true });
-      toast.success("Chapitre remis en ligne.");
+  if (correcting && series && tab) return (
+    <CorrectionPicker series={series} onBack={() => setCorrecting(false)} onSelect={targetId => {
+      tab.setCorrection({ source: project, targetId });
       onClose();
-    } catch (failure) {
-      setError(comicActionMessage(failure, "Impossible de remettre cette publication en ligne. Réessayez."));
-    } finally {
-      setRestoring(false);
-    }
-  }
+      tab.openProject({ projet: targetId });
+    }} />
+  );
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!project || publicationId || !canPublish) return;
+    if (!canPublish) return;
     setPreparing(0);
     setError(undefined);
     try {
@@ -78,6 +121,7 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
       }
       const { publicationId } = result;
       toast.success("Chapitre publié.");
+      if (studio) return onClose();
       await navigate({ to: "/publications/$publicationId", params: { publicationId } });
     } catch (failure) {
       setError(failure instanceof ComicRequestError ? failure.message : "La publication a échoué. Vérifiez que toutes les images du projet s’affichent, puis réessayez.");
@@ -86,40 +130,20 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
     }
   }
 
-  if (project?.scheduledAt) return <ScheduledRelease project={project} at={project.scheduledAt} onClose={onClose} />;
-
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <ComicDialogContent
-        title={isPrivate ? "Remettre le chapitre en ligne ?"
-          : publicationId ? "Chapitre en ligne" : "Publier un chapitre"}
-        className={project && !publicationId ? chapterDialogWidth : undefined} busy={busy}
-      >
-        {project === undefined ? <ComicLoading label="Chargement du projet…" /> : !project ? (
-          <p role="alert" className="p-6 text-sm text-destructive">Ce projet est introuvable.</p>
-        ) : isPrivate ? (
-          <div className="space-y-5 p-6">
-            <DialogDescription className="text-sm wrap-anywhere">
-              La version déjà publiée de « {project.title} » redeviendra publique et retrouvera sa place dans la série.
-            </DialogDescription>
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <ChapterDialogActions busy={busy}>
-              <Button type="button" className={chapterDialogSubmit} disabled={busy} onClick={() => void restorePublication()}>
-                <Globe2 className="size-4" aria-hidden="true" /> {restoring ? "Remise en ligne…" : "Remettre en ligne"}
-              </Button>
-            </ChapterDialogActions>
-          </div>
-        ) : publicationId ? (
-          <div className="space-y-5 p-6">
-            <DialogDescription className="text-sm wrap-anywhere">{project.title} · <CompactCount count={project.pageCount} format={project.webtoon ? comicSequences : comicPages} /></DialogDescription>
-            <Link to="/publications/$publicationId" params={{ publicationId }} className={readButton}>Lire le chapitre</Link>
-          </div>
-        ) : (
+      <ComicDialogContent title="Publier un chapitre" className={chapterDialogWidth} busy={busy}>
           <form onSubmit={submit}>
             <ChapterDialogLayout project={project} busy={busy}>
               <ChapterSeriesPicker
                 webtoon={webtoon} series={series} onSelect={(value) => { setChoice(value ?? null); setDate(undefined); }} title={seriesTitle} onTitleChange={setSeriesTitle} disabled={busy}
               />
+              {series && series.chapterCount > 0 && (tab
+                ? <Button type="button" disabled={busy} variant="outline" className="h-auto rounded-md py-2 whitespace-normal"
+                    onClick={() => setCorrecting(true)}>Corriger un chapitre existant</Button>
+                : <Link to="/atelier" search={{ projet: project._id }} className="text-sm font-semibold underline underline-offset-2">
+                    Pour corriger un chapitre existant, ouvrez ce projet dans l’atelier.
+                  </Link>)}
               <SynopsisField value={description} onChange={setDescription} disabled={busy} />
               {webtoon && <ReleaseFields busy={busy} existing={!!series} season={season} setSeason={setSeason} date={date} setDate={setDate} />}
               {!series && <SeriesTagPicker value={tags} onChange={setTags} disabled={busy} />}
@@ -141,7 +165,6 @@ export function PublishDialog({ project, onClose }: { project: SavedProject | nu
               </ChapterDialogActions>
             </ChapterDialogLayout>
           </form>
-        )}
       </ComicDialogContent>
     </Dialog>
   );

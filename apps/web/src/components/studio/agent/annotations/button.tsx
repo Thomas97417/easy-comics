@@ -15,7 +15,7 @@ export function AnnotateButton({ onClick, disabled, active }: {
       aria-label="Annoter avec l’IA" title={active ? "Quitter le mode annotation (Échap)" : "Annoter avec l’IA"}
       className={cn(
         "shrink-0 rounded-lg border-primary/30 bg-accent/70 text-accent-foreground hover:bg-accent dark:border-primary/30 dark:hover:bg-accent",
-        studio && "cursor-pointer px-2 font-semibold aria-pressed:ring-2 aria-pressed:ring-brand sm:h-[34px] sm:px-3",
+        studio && "h-9 cursor-pointer px-2 font-semibold aria-pressed:ring-2 aria-pressed:ring-brand sm:px-3 pointer-coarse:h-11",
       )}
     >
       <MessageSquarePlus aria-hidden="true" />

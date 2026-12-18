@@ -1,7 +1,7 @@
 import { QueryClientContext } from "@tanstack/react-query";
 import { useConvex, useConvexAuth } from "convex/react";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
-import { useRouteList } from "@/hooks/use-route-list";
+import { useCompleteRouteList } from "@/hooks/use-route-list";
 import { groupProjects } from "@/lib/comic/project-groups";
 import { studioProjects, studioSeries } from "@/lib/comic/route-lists";
 import { currentDraftKey, draftStorageKey, listLocalDrafts, watchDraftWrites, type DraftSummary } from "@/lib/comic/storage";
@@ -48,17 +48,11 @@ function useLocalProjects() {
 
 export function useProjectLists(ownerId?: string) {
   const { isAuthenticated, isLoading } = useConvexAuth();
-  const account = useRouteList(studioProjects, isAuthenticated ? {} : "skip");
-  const series = useRouteList(studioSeries, isAuthenticated ? {} : "skip");
-  // Ne pas couper une série entre deux pages, ni exclure ses anciens chapitres de la recherche.
-  useEffect(() => {
-    if (account.status === "CanLoadMore") account.loadMore();
-    if (series.status === "CanLoadMore") series.loadMore();
-  }, [account, series]);
+  const account = useCompleteRouteList(studioProjects, isAuthenticated ? {} : "skip");
+  const series = useCompleteRouteList(studioSeries, isAuthenticated ? {} : "skip");
   const drafts = useLocalProjects();
-  const ready = !isLoading && drafts !== undefined &&
-    (!isAuthenticated || (account.status === "Exhausted" && series.status === "Exhausted"));
-  const groups = ready ? groupProjects(account.results, drafts ?? [], series.results) : [];
+  const ready = !isLoading && drafts !== undefined && (!isAuthenticated || (!!account && !!series));
+  const groups = ready ? groupProjects(account ?? [], drafts ?? [], series ?? []) : [];
   const client = useConvex();
   const queries = useContext(QueryClientContext);
   const previews = groups.slice(0, visibleRows).flatMap(({ items }) => {

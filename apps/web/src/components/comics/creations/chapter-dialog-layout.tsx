@@ -18,6 +18,7 @@ export function ChapterDialogLayout({ project, busy, children }: { project: Save
       <div className="flex items-center border-b bg-muted/50 sm:flex-col sm:justify-center sm:border-r sm:border-b-0">
         <ProjectCover project={project} disabled={busy} className="h-26 w-24 shrink-0 p-2.5 sm:h-72 sm:w-full sm:flex-1 sm:p-6 sm:[&>img]:max-h-62" />
         <div className="min-w-0 p-4 sm:w-full sm:border-t sm:py-5 sm:text-center">
+          <p className="mb-1 text-xs font-medium text-muted-foreground">Brouillon enregistré</p>
           <h3 title={project.title} className="line-clamp-3 text-base leading-tight font-extrabold tracking-tight wrap-anywhere sm:text-xl">{project.title}</h3>
           <p className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
             <Files aria-hidden="true" className="size-4" /> <CompactCount count={project.pageCount} format={project.webtoon ? comicSequences : comicPages} />
@@ -35,7 +36,7 @@ export function ChapterDialogActions({ busy, cancelRef, children }: {
   children: ReactNode;
 }) {
   return (
-    <DialogFooter className="mt-auto gap-3 min-[375px]:flex-row min-[375px]:items-start min-[375px]:justify-end">
+    <DialogFooter className="mt-auto gap-3 min-[440px]:flex-row min-[440px]:items-start min-[440px]:justify-end">
       <DialogClose
         ref={cancelRef} disabled={busy}
         render={<Button type="button" variant="outline" className={cn(creationButton, "h-[calc(2.5rem_+_3px)]")} />}
