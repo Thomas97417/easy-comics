@@ -37,7 +37,7 @@ export function bubbleLettering(
   stroke: number,
 ) {
   context.textAlign = "left";
-  if (layout.style.shape !== "double") return fitBlock(context, layer, textArea(layout, stroke), stroke);
+  if (layout.style.shape !== "double") return [fitBlock(context, layer, textArea(layout, stroke), stroke)];
 
   const lobes = doubleLobes(layout.box, layout.style);
   const { vertical, reversed } = lobeOrder(lobes);
@@ -56,11 +56,12 @@ export function bubbleLettering(
   });
   const measure = ({ text, area }: typeof blocks[number], fontSize: number) =>
     fitBlock(context, { ...layer, text, fontSize }, area, stroke);
-  // Both replies share the largest size that fits the more crowded lobe.
-  const fitted = blocks.map(block => measure(block, layer.fontSize));
+  const fitted = blocks.map((block, i) => measure(block, i === 0 ? layer.fontSize : layer.secondFontSize ?? layer.fontSize));
+  if (layer.secondFontSize !== undefined) return fitted;
+
+  // In shared mode keep the largest size that fits both replies.
   const size = Math.min(...fitted.map(block => block.size));
-  const rows = fitted.flatMap((block, i) => block.size === size ? block.rows : measure(blocks[i], size).rows);
-  return { font: textFont(layer.font, size), rows };
+  return fitted.map((block, i) => block.size === size ? block : measure(blocks[i], size));
 }
 
 function fitBlock(context: CanvasRenderingContext2D, layer: BubbleLayer, area: ReturnType<typeof textArea>, stroke: number) {

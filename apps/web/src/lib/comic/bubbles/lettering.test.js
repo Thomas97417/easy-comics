@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+import { textFont } from "../fonts";
 import { newPage, newText } from "../model";
+import { paintText } from "../paint-text";
 import { joinDialogue, splitDialogue } from "./double";
 import { bubbleLayout } from "./layout";
 import { bubbleLettering } from "./lettering";
@@ -7,12 +9,8 @@ import { dialogueWords } from "./line-breaks";
 import { classicBubbleStyle } from "./style";
 
 const bubble = newText(newPage("Test"), "bubble");
-function lettering(text, shape, options = {}, stroke = 0) {
-  const layer = {
-    ...bubble, text, fontSize: 20, width: 240, height: 126, ...options,
-    bubbleStyle: { ...classicBubbleStyle, shape, tailShape: "none", ...options.bubbleStyle },
-  };
-  const ctx = {
+function context() {
+  return {
     measureText(text) {
       const size = parseFloat(this.font.match(/(\d+)px/)[1]);
       return {
@@ -22,7 +20,15 @@ function lettering(text, shape, options = {}, stroke = 0) {
       };
     },
   };
-  return bubbleLettering(ctx, layer, bubbleLayout(layer), stroke);
+}
+
+function lettering(text, shape, options = {}, stroke = 0) {
+  const layer = {
+    ...bubble, text, fontSize: 20, width: 240, height: 126, ...options,
+    bubbleStyle: { ...classicBubbleStyle, shape, tailShape: "none", ...options.bubbleStyle },
+  };
+  const blocks = bubbleLettering(context(), layer, bubbleLayout(layer), stroke);
+  return { blocks, font: blocks[0].font, rows: blocks.flatMap(block => block.rows) };
 }
 
 test("les lignes épousent la bulle et gardent les sauts de ligne de l’auteur", () => {
@@ -36,7 +42,8 @@ test("les lignes épousent la bulle et gardent les sauts de ligne de l’auteur"
 });
 
 test("les deux répliques restent de part et d’autre du raccord et partagent la même taille", () => {
-  const { rows, font } = lettering("Hé !\n\nTu ne devineras jamais ce qui vient de se passer.", "double");
+  const { rows, font, blocks } = lettering("Hé !\n\nTu ne devineras jamais ce qui vient de se passer.", "double");
+  expect(blocks[1].font).toBe(font);
   expect(rows.length).toBeGreaterThan(2);
   expect(rows[0].text).toBe("Hé !");
   expect(rows[0].x).toBeGreaterThan(120);
@@ -45,6 +52,36 @@ test("les deux répliques restent de part et d’autre du raccord et partagent l
     expect(row.x + row.text.length * size / 2).toBeLessThan(120);
   }
   expect(rows.slice(1).map(row => row.text).join(" ")).toBe("Tu ne devineras jamais ce qui vient de se passer.");
+});
+
+test("une réplique longue réduit uniquement son propre lettrage en mode indépendant", () => {
+  const text = "Oh !\n\nTu ne devineras jamais ce qui vient de se passer.";
+  const { blocks } = lettering(text, "double", { fontSize: 25, secondFontSize: 25 });
+  expect(blocks[0].size).toBe(25);
+  expect(blocks[1].size).toBeLessThan(25);
+  const smaller = lettering(text, "double", { fontSize: 12, secondFontSize: 25 });
+  expect(smaller.blocks[0].size).toBe(12);
+  expect(smaller.blocks[1]).toEqual(blocks[1]);
+  const single = lettering("Oh !", "oval", { fontSize: 25, secondFontSize: 10 });
+  expect(single.blocks).toHaveLength(1);
+  expect(single.blocks[0].size).toBe(25);
+});
+
+test("la planche peint chaque texte et son contour à la taille de sa réplique", () => {
+  const layer = {
+    ...bubble, text: "Oh !\n\nAh !", fontSize: 32, secondFontSize: 14,
+    textStroke: { enabled: true, color: "#fff", width: 2 },
+    bubbleStyle: { ...classicBubbleStyle, shape: "double" },
+  };
+  const strokes = [], fills = [];
+  const ctx = {
+    ...context(), setLineDash() {},
+    strokeText(text) { strokes.push([text, this.font]); },
+    fillText(text) { fills.push([text, this.font]); },
+  };
+  paintText(ctx, layer, layer.border, bubbleLayout(layer));
+  expect(fills).toEqual([["Oh !", textFont(layer.font, 32)], ["Ah !", textFont(layer.font, 14)]]);
+  expect(strokes).toEqual(fills);
 });
 
 test("les répliques restent dans leur moitié quand les deux bulles sont superposées verticalement", () => {

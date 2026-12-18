@@ -57,18 +57,24 @@ export function paintText(
   context.fillStyle = layer.color;
   context.textAlign = layer.align;
   context.textBaseline = "alphabetic";
-  const layout = bubble && layer.kind === "bubble"
+  const blocks = bubble && layer.kind === "bubble"
     ? bubbleLettering(context, layer, bubble, strokeWidth)
-    : plainLettering(context, layer, border, strokeWidth);
-  if (!layout) return;
-  context.font = layout.font;
+    : [plainLettering(context, layer, border, strokeWidth)];
   if (stroke && strokeWidth > 0) {
     context.strokeStyle = stroke.color;
     // The fill covers the inner half of the stroke.
     context.lineWidth = strokeWidth * 2;
     context.lineJoin = "round";
     context.setLineDash([]);
-    layout.rows.forEach(({ text, x, y, width }) => context.strokeText(text, x, y, width));
+    for (const block of blocks) {
+      if (!block) continue;
+      context.font = block.font;
+      block.rows.forEach(({ text, x, y, width }) => context.strokeText(text, x, y, width));
+    }
   }
-  layout.rows.forEach(({ text, x, y, width }) => context.fillText(text, x, y, width));
+  for (const block of blocks) {
+    if (!block) continue;
+    context.font = block.font;
+    block.rows.forEach(({ text, x, y, width }) => context.fillText(text, x, y, width));
+  }
 }

@@ -1,4 +1,5 @@
 import { maxComicPages, maxComicTitleLength, maxSequenceHeight, webtoonWidth } from "@my-better-t-app/backend/comic-file";
+import { scaledFontSizes } from "./fonts";
 import { rotatedBounds, unionBounds } from "./geometry";
 import { layoutLayers } from "./layer-stack";
 import { newPage, type Comic, type ComicPage, type LayerEntry, type ImagePlacement } from "./model";
@@ -28,7 +29,7 @@ function transform(entry: LayerEntry, scale: number, x: number, y: number): Laye
     result.radius *= scale;
     if (result.kind === "image" && result.imagePlacement) result.imagePlacement = rect(result.imagePlacement);
   } else if (result.kind !== "effect") {
-    result.fontSize *= scale;
+    Object.assign(result, scaledFontSizes(result, scale));
     if (result.textStroke) result.textStroke = { ...result.textStroke, width: result.textStroke.width * scale };
   }
   return result;

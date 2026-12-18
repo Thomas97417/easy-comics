@@ -71,6 +71,8 @@ export type BubbleLayer = LayerBase & TextOptions & {
   bubbleStyle?: BubbleStyle;
   // The blank line between replies, even if a reply contains its own paragraphs.
   dialogueBreak?: number;
+  // When set, fit the replies separately in reading order. The first uses fontSize.
+  secondFontSize?: number;
 };
 export type TextLayer = (LayerBase & TextOptions & { kind: "text"; sound?: SoundStyle }) | BubbleLayer;
 export type Layer = FrameLayer | TextLayer | EffectLayer;
@@ -79,7 +81,7 @@ export type LayerUpdate = Partial<
   Omit<LayerBase, "id" | "locked"> &
     Pick<ImageLayer, "fit" | "radius" | "imagePlacement" | "polygon"> &
     { effect: EffectStyle; sound: SoundStyle } &
-    Pick<BubbleLayer, "bubbleStyle" | "dialogueBreak"> &
+    Pick<BubbleLayer, "bubbleStyle" | "dialogueBreak" | "secondFontSize"> &
     TextOptions
 >;
 export type LayerEdit = { id: string; patch: LayerUpdate };

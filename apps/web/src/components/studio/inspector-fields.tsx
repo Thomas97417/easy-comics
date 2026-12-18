@@ -83,6 +83,10 @@ export function NumberField({
   );
 }
 
+export function FontSizeField(props: Pick<NumberProps, "label" | "value" | "onCommit" | "disabled" | "className">) {
+  return <NumberField {...props} suffix="px" min={6} max={640} />;
+}
+
 export function ColorField({
   label,
   value,
@@ -189,6 +193,7 @@ export function ChoiceField<T extends string>({
 export type { TextFieldDraft } from "./use-studio-text-draft";
 
 export function TextField({
+  id,
   label,
   value,
   editable = true,
@@ -198,6 +203,7 @@ export function TextField({
   onPreview,
   onCommit,
 }: {
+  id?: string;
   label: string;
   value: string;
   editable?: boolean;
@@ -216,6 +222,7 @@ export function TextField({
     onPreview?.(value);
   }
   const attributes = {
+    id,
     "aria-label": label,
     disabled: !editable,
     value: draft ?? value,

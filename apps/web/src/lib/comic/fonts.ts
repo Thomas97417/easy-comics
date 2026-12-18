@@ -1,3 +1,5 @@
+import type { TextLayer } from "./model";
+
 export const comicFonts = {
   display: { name: "Titre condensé", weight: "italic 900", family: '"Barlow Condensed", sans-serif' },
   body: { name: "Sans-serif", weight: "700", family: '"Inter Variable", sans-serif' },
@@ -17,4 +19,12 @@ export type ComicFont = keyof typeof comicFonts;
 export function textFont(font: ComicFont, size: number) {
   const { weight, family } = Object.hasOwn(comicFonts, font) ? comicFonts[font] : comicFonts.body;
   return `${weight} ${size}px ${family}`;
+}
+
+export function scaledFontSizes(layer: TextLayer, scale: number, min = 0) {
+  const scaled = (size: number) => Math.max(min, size * scale);
+  const fontSize = scaled(layer.fontSize);
+  return layer.kind === "bubble" && layer.secondFontSize !== undefined
+    ? { fontSize, secondFontSize: scaled(layer.secondFontSize) }
+    : { fontSize };
 }

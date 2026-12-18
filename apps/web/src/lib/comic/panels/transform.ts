@@ -1,3 +1,4 @@
+import { scaledFontSizes } from "../fonts";
 import { normalizeAngle, rotate } from "../geometry";
 import { flattenLayers, panelFrame } from "../layer-stack";
 import type { FrameLayer, Layer, LayerEdit, LayerEntry, LayerUpdate } from "../model";
@@ -40,7 +41,7 @@ export function transformChild(layer: Layer, from: FrameLayer, to: FrameLayer): 
     flipX: layer.flipX !== flipX,
     flipY: layer.flipY !== flipY,
     rotation: normalizeAngle(to.rotation + angle),
-    ...("fontSize" in layer && { fontSize: Math.max(1, layer.fontSize * Math.min(sx, sy)) }),
+    ...("fontSize" in layer && scaledFontSizes(layer, Math.min(sx, sy), 1)),
     ...("textStroke" in layer &&
       layer.textStroke && {
         textStroke: { ...layer.textStroke, width: layer.textStroke.width * Math.min(sx, sy) },

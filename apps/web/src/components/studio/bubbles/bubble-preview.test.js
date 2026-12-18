@@ -96,6 +96,42 @@ test("le menu d’ajout montre la future bulle sans créer de calque avant valid
   expect(painted()).toEqual([]);
 });
 
+test("les tailles indépendantes suivent les répliques et peuvent être réunies ou annulées", async () => {
+  window.PointerEvent ??= window.MouseEvent;
+  const { button, painted, ui } = await studio();
+  fireEvent.click(button("Ajouter une bulle"));
+  fireEvent.click(button("Double"));
+  const [original] = painted();
+  const common = () => ui.queryByRole("spinbutton", { name: "Taille maximale du texte" });
+  const separate = () => ui.getByRole("checkbox", { name: "Tailles indépendantes" });
+  const input = (side) => ui.getByRole("spinbutton", { name: "Taille maximale du texte · Bulle de " + side });
+  function resize(side, value) {
+    const field = input(side);
+    fireEvent.focus(field);
+    fireEvent.input(field, { target: { value } });
+    fireEvent.keyUp(field, { key: value.at(-1) });
+    fireEvent.blur(field);
+  }
+  expect(common().valueAsNumber).toBe(original.fontSize);
+  fireEvent.click(separate());
+  expect(common()).toBeNull();
+  expect(input("gauche").valueAsNumber).toBe(original.fontSize);
+  resize("droite", "28");
+  expect(painted()[0]).toMatchObject({ fontSize: 28, secondFontSize: original.fontSize });
+  resize("gauche", "14");
+  expect(painted()[0]).toMatchObject({ fontSize: 28, secondFontSize: 14, text: original.text });
+  fireEvent.mouseDown(button("Sens de lecture"), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: "Gauche puis droite" }));
+  await waitFor(() => expect(ui.queryByRole("menu")).toBeNull());
+  expect(input("gauche").valueAsNumber).toBe(28);
+  expect(input("droite").valueAsNumber).toBe(14);
+  fireEvent.click(separate());
+  expect(common().valueAsNumber).toBe(28);
+  expect(painted()[0].secondFontSize).toBeUndefined();
+  fireEvent.click(button("Annuler"));
+  expect(input("droite").valueAsNumber).toBe(14);
+});
+
 test("redimensionner une réplique donne un aperçu, peut être annulé et conserve le sens de lecture", async () => {
   const { button, canvas, painted, ui } = await studio();
   fireEvent.mouseDown(button(/^Zoom à/), { button: 0 });

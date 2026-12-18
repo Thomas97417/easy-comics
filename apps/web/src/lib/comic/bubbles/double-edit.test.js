@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
+import { adaptWebtoon } from "../adapt-webtoon";
 import { selectionBounds } from "../geometry";
-import { newPage } from "../model";
+import { newPage, newPanel } from "../model";
+import { transformChild } from "../panels/transform";
 import { decodeComicFile, encodeComicFile } from "../project-file";
 import { editDoubleBubble } from "./double-edit";
 import { doubleLobes, doubleOutline, lobeCenter, lobeDistance, lobeJunction } from "./double-geometry";
@@ -61,6 +63,19 @@ test("le contour reste fermé et les deux centres accessibles quand on tire dans
     expect(inside).toBe(false);
     expect(path.filter(p => lobes.every(part => Math.abs(lobeDistance(part, p) - 1) < 1e-6))).toHaveLength(2);
   }
+});
+
+test("les deux tailles de texte sont enregistrées et suivent les changements d’échelle de la planche", async () => {
+  const layer = { ...bubble, fontSize: 24, secondFontSize: 15 };
+  const edited = { ...layer, ...editDoubleBubble(layer, 1, { x: -40, y: 30 }, { x: -1, y: 1 }) };
+  const comic = { title: "Test", pages: [{ ...page, width: 540, layers: [edited] }] };
+  const saved = await decodeComicFile(encodeComicFile(comic));
+  expect(saved.pages[0].layers[0]).toMatchObject({ fontSize: 24, secondFontSize: 15 });
+  const vertical = adaptWebtoon(saved, "whole");
+  expect(vertical.pages[0].layers[0]).toMatchObject({ fontSize: 48, secondFontSize: 30 });
+  const frame = newPanel(page);
+  const smaller = { ...frame, width: frame.width / 2, height: frame.height / 2 };
+  expect(transformChild(edited, frame, smaller)).toMatchObject({ fontSize: 12, secondFontSize: 7.5 });
 });
 
 test("la queue suit sa réplique et peut toujours faire le tour d’une double bulle enregistrée", async () => {

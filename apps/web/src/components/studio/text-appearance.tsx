@@ -9,7 +9,7 @@ import {
 import type { LayerUpdate, TextLayer } from "@/lib/comic/model";
 import { DoubleDialogue } from "./bubbles/double-dialogue";
 import { FontField } from "./font-field";
-import { ColorField, NumberField, TextField, type TextFieldDraft } from "./inspector-fields";
+import { ColorField, FontSizeField, TextField, type TextFieldDraft } from "./inspector-fields";
 import { IconButton } from "./studio-controls";
 import { TextStrokeFields } from "./text-stroke-fields";
 
@@ -29,10 +29,12 @@ type Props = { layer: TextLayer; draft?: TextFieldDraft; onChange: (patch: Layer
 
 export function TextAppearance({ layer, draft, onChange }: Props) {
   const verticalAlign = layer.verticalAlign ?? "center";
+  const double = layer.kind === "bubble" && layer.bubbleStyle?.shape === "double";
+  const independent = double && layer.secondFontSize !== undefined;
   return (
     <section className="space-y-2.5 border-b px-4 py-4">
       <h3 className="text-[13px] font-semibold">Texte</h3>
-      {layer.kind === "bubble" && layer.bubbleStyle?.shape === "double" ? (
+      {double ? (
         <DoubleDialogue layer={layer} draft={draft} onChange={onChange} />
       ) : (
         <TextField
@@ -44,22 +46,23 @@ export function TextAppearance({ layer, draft, onChange }: Props) {
           onCommit={(text) => onChange({ text })}
         />
       )}
-      <FontField
-        value={layer.font}
-        onPreview={draft?.font.onChange}
-        onSelect={(font) => onChange({ font })}
-        disabled={layer.locked}
-      />
-      <div className="grid grid-cols-2 gap-2">
-        <NumberField
-          label={layer.kind === "bubble" ? "Taille maximale du texte" : "Taille du texte"}
-          suffix="px"
-          min={6}
-          max={640}
-          value={layer.fontSize}
-          onCommit={(fontSize) => onChange({ fontSize })}
-          disabled={layer.locked}
-        />
+      <div className={independent ? "grid grid-cols-[minmax(0,1fr)_6rem] gap-2" : "grid grid-cols-2 gap-x-2 gap-y-2.5"}>
+        <div className={independent ? "min-w-0" : "col-span-2"}>
+          <FontField
+            value={layer.font}
+            onPreview={draft?.font.onChange}
+            onSelect={(font) => onChange({ font })}
+            disabled={layer.locked}
+          />
+        </div>
+        {!independent && (
+          <FontSizeField
+            label={layer.kind === "bubble" ? "Taille maximale du texte" : "Taille du texte"}
+            value={layer.fontSize}
+            onCommit={(fontSize) => onChange({ fontSize })}
+            disabled={layer.locked}
+          />
+        )}
         <ColorField
           label="Couleur du texte"
           value={layer.color}

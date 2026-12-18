@@ -1,8 +1,10 @@
+import { useId } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { joinDialogue, splitDialogue } from "@/lib/comic/bubbles/double";
 import { doubleLobes, lobeOrder } from "@/lib/comic/bubbles/double-geometry";
 import { bubbleLayout } from "@/lib/comic/bubbles/layout";
 import type { BubbleLayer, LayerUpdate } from "@/lib/comic/model";
-import { ChoiceField, TextField, type TextFieldDraft } from "../inspector-fields";
+import { ChoiceField, FontSizeField, TextField, type TextFieldDraft } from "../inspector-fields";
 
 type Props = {
   layer: BubbleLayer;
@@ -11,6 +13,7 @@ type Props = {
 };
 
 export function DoubleDialogue({ layer, draft, onChange }: Props) {
+  const fieldId = useId();
   const { box, style } = bubbleLayout(layer);
   const { vertical, reversed } = lobeOrder(doubleLobes(box, style));
   const reverse = reversed !== (vertical ? layer.flipY : layer.flipX);
@@ -38,14 +41,38 @@ export function DoubleDialogue({ layer, draft, onChange }: Props) {
           onChange({ bubbleStyle: { ...style, firstLobe, lobes: lobes && [lobes[1], lobes[0]] } });
         }}
       />
+      <label className="flex min-h-6 items-center gap-2 text-[11px] font-medium text-muted-foreground">
+        <Checkbox
+          className="rounded-sm"
+          checked={layer.secondFontSize !== undefined}
+          disabled={layer.locked}
+          onCheckedChange={(independent) => onChange({ secondFontSize: independent ? layer.fontSize : undefined })}
+        />
+        Tailles indépendantes
+      </label>
       {replies.map((reply, index) => {
         const last = (index === 0) === reverse;
         const label = vertical ? (last ? "Bulle du bas" : "Bulle du haut") : (last ? "Bulle de droite" : "Bulle de gauche");
         const combine = (value: string) => index ? joinDialogue(replies[0], value) : joinDialogue(value, replies[1]);
         return (
-          <label key={index} className="block space-y-1 text-[11px] font-medium text-muted-foreground">
-            <span>{index + 1} · {label}</span>
+          <div key={index} className="space-y-1 text-[11px] font-medium text-muted-foreground">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor={fieldId + index}>{index + 1} · {label}</label>
+              {layer.secondFontSize !== undefined && (
+                <div className="flex items-center gap-1.5">
+                  Taille max.
+                  <FontSizeField
+                    label={`Taille maximale du texte · ${label}`}
+                    className="h-7 w-20 text-foreground"
+                    value={index === 0 ? layer.fontSize : layer.secondFontSize}
+                    onCommit={(size) => onChange(index === 0 ? { fontSize: size } : { secondFontSize: size })}
+                    disabled={layer.locked}
+                  />
+                </div>
+              )}
+            </div>
             <TextField
+              id={fieldId + index}
               label={label}
               value={reply}
               multiline
@@ -54,7 +81,7 @@ export function DoubleDialogue({ layer, draft, onChange }: Props) {
               onPreview={(value) => draft?.replies.onChange(value === null ? null : combine(value))}
               onCommit={(value) => onChange(combine(value))}
             />
-          </label>
+          </div>
         );
       })}
     </>
