@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { act, fireEvent, within } from "@testing-library/react/pure";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
 import { getFunctionName } from "convex/server";
+import { annotationLabel } from "@/lib/comic/agent/annotations";
 import { mount, project, setupProjectTabs } from "../../projects/project-tabs-test-utils";
 
 setupProjectTabs();
@@ -42,10 +43,10 @@ test("un clic dans l’atelier annote le calque ou la commande sans les activer 
     fireEvent.pointerDown(layer, { button: 0, isPrimary: true });
     fireEvent.click(layer, { clientX: 200, clientY: 190 });
   });
-  expect(ui.getByText("Ouverture · Texte · 200, 280 px")).toBeTruthy();
+  expect(ui.getByText("Ouverture · Texte")).toBeTruthy();
   type(input(), "Décale le titre.");
   await click("Ajouter l’annotation");
-  expect(button(/Annotation 1 ·/).style.left).toBe("200px");
+  expect(button("Annotation 1 · Ouverture · Texte").style.left).toBe("200px");
   top = -200;
   fireEvent.scroll(viewport);
   expect(ui.queryByRole("button", { name: /Annotation 1 ·/ })).toBeNull();
@@ -74,13 +75,19 @@ test("un clic dans l’atelier annote le calque ou la commande sans les activer 
   expect(sent[0]).toMatchObject({
     text: "", attachments: [],
     annotations: [
-      { pageId: board.dataset.annotationPage, studio: { layerId: layer.dataset.layerId, point: { x: 200, y: 280 } }, text: "Centre le titre." },
+      { pageId: board.dataset.annotationPage, label: "Ouverture · Texte", studio: { layerId: layer.dataset.layerId, point: { x: 200, y: 280 } }, text: "Centre le titre." },
       { studio: { ui: true }, label: "Atelier · Aperçu", text: "Comment prévisualiser ?" },
     ],
   });
   expect(sent[0].revisionOf).toBeUndefined();
   expect(field.value).toBe("Brouillon distinct");
   expect(ui.queryByRole("group", { name: "Outils d’annotation" })).toBeNull();
+});
+
+test("les anciennes annotations masquent uniquement les coordonnées du clic", () => {
+  const label = "Page 1 · La ville basse · 674, 376 px";
+  expect(annotationLabel({ label, studio: { point: { x: 674, y: 376 } } })).toBe("Page 1 · La ville basse");
+  expect(annotationLabel({ label, studio: {} })).toBe(label);
 });
 
 test("sans compte, les notes restent locales et Échap ferme la bulle puis quitte le mode", async () => {

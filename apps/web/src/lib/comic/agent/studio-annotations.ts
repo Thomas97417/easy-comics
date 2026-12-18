@@ -45,7 +45,7 @@ export function pickStudioTarget(pages: ComicPage[], active: ComicPage, element:
     return {
       anchor,
       target: {
-        ...target, label: target.label + name + " · " + point.x + ", " + point.y + " px",
+        ...target, label: target.label + name,
         studio: { point, layerId: layer ? layer.id : undefined },
       },
     };

@@ -1,5 +1,6 @@
 import { ArrowUpRight, MessageSquareText, PencilLine, X } from "lucide-react";
 import { annotationKey, type Annotation } from "@my-better-t-app/backend/agent/annotations";
+import { annotationLabel } from "@/lib/comic/agent/annotations";
 import { IconButton } from "../studio-controls";
 import { AnnotationBadge, AnnotationEditor } from "./annotations/editor";
 import type { StoryboardDraft } from "./use-storyboard-draft";
@@ -28,7 +29,7 @@ export function MessageAnnotations({ notes, draft, inStoryboard = false }: {
                 <span className="truncate">{note.label}</span>
                 <ArrowUpRight aria-hidden="true" className="size-3 shrink-0" />
               </button>
-            ) : <span className="min-w-0 flex-1">{note.label}</span>}
+            ) : <span className="min-w-0 flex-1">{annotationLabel(note)}</span>}
             {draft && (
               <IconButton
                 label={"Retirer l’annotation · " + note.label} className="-my-1 -mr-1.5 size-6"
