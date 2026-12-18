@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { annotationKey, type Annotation, type AnnotationTarget } from "@my-better-t-app/backend/agent/annotations";
 import type { StoryboardPage } from "@/lib/comic/agent/storyboard";
+import type { Dictation } from "./dictation/use-dictation";
 import type { Turn } from "./types";
 
 type DraftState = {
@@ -10,7 +11,7 @@ type DraftState = {
   focus?: AnnotationTarget;
 };
 
-export function useStoryboardDraft(active: Turn | undefined, busy: boolean) {
+export function useStoryboardDraft(active: Turn | undefined, busy: boolean, dictation: Dictation & { draftKey: string }) {
   const id = active?.status === "approval" ? active._id : undefined;
   const [draft, setDraft] = useState<DraftState>({ id, changes: {}, notes: [] });
   const field = useRef<HTMLTextAreaElement>(null);
@@ -50,7 +51,7 @@ export function useStoryboardDraft(active: Turn | undefined, busy: boolean) {
   }
 
   return {
-    ...draft, busy, field, anchor, annotate, rename, revisionOf, revisingPreview,
+    ...draft, busy, dictation, field, anchor, annotate, rename, revisionOf, revisingPreview,
     clear: () => setDraft((current) => ({ id: current.id, changes: {}, notes: [] })),
     edits: Object.entries(draft.changes).map(([index, value]) => ({ index: Number(index), value })),
     invalid: Object.values(draft.changes).some((value) => !value.trim()),

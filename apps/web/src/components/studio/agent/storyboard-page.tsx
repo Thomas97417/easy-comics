@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { MessageSquarePlus, PencilLine } from "lucide-react";
 import { annotationKey } from "@my-better-t-app/backend/agent/annotations";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,7 @@ import type { StoryboardPage } from "@/lib/comic/agent/storyboard";
 import { annotationTargets, focusedSection, sectionKeys, sectionName } from "@/lib/comic/agent/storyboard-content";
 import { cn } from "@/lib/utils";
 import { PageMap } from "./storyboard-map";
-import { StoryboardRequest } from "./storyboard-annotation";
+import { AnnotationZone, SelectionBar } from "./storyboard-selection";
 import { StoryboardEditor } from "./storyboard-editor";
 import { StoryboardSteps, type StepProps } from "./storyboard-steps";
 import { Omitted } from "./storyboard-review";
@@ -32,18 +32,31 @@ export function StoryboardPageView({ page, editable, navigation, children, estim
   const mapped = !!page.size && page.sections.length > 1 && page.sections.every((item) => item.bounds);
   const targets = annotationTargets(page, name, section, draft?.sourceTurnId);
   const notes = draft?.notes.filter((note) => targets.some((target) => annotationKey(note) === annotationKey(target)));
+  const selection = mode === "ask" && draft ? { draft, targets, close } : undefined;
+  const content = useRef<HTMLDivElement>(null);
   const back = () => setMode("read");
+
+  useLayoutEffect(() => {
+    if (mode !== "ask") return;
+    const region = content.current;
+    region?.querySelector<HTMLButtonElement>(".storyboard-target")?.focus({ preventScroll: true });
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || region?.querySelector("[data-popup-open]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMode("read");
+    }
+    window.addEventListener("keydown", escape, true);
+    return () => window.removeEventListener("keydown", escape, true);
+  }, [mode]);
 
   if (mode === "edit" && review?.edit) return (
     <StoryboardEditor page={page} section={section} review={review} draft={editable ? draft : undefined}
       estimate={estimate} back={back} />
   );
-  if (mode === "ask" && draft) return (
-    <StoryboardRequest draft={draft} targets={targets} cancel={back} close={close} />
-  );
 
   return (
-    <>
+    <div ref={content} className="flex min-h-0 flex-col">
       {navigation}
       {page.sections.length > 1 && (
         <nav aria-label="Cases de la planche" className={cn(
@@ -61,52 +74,55 @@ export function StoryboardPageView({ page, editable, navigation, children, estim
       )}
       <div className="flex min-h-0 flex-1">
         {mapped && <PageMap page={page} active={active} jump={setActive} {...props} />}
-        <section key={active} aria-label={title} className="studio-scroll-area min-w-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 wrap-anywhere sm:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="py-1 text-base leading-6 font-semibold tracking-tight sm:text-lg">
-              {page.sections.length === 1 && section.group && section.number === 1
-                ? section.group.name
-                : [title, section?.group?.name !== title && section?.group?.name].filter(Boolean).join(" · ")}
-            </h3>
-            {review?.edit && (
-              <Button type="button" variant="outline" className="rounded-md" onClick={() => setMode("edit")}>
-                <PencilLine aria-hidden="true" /> Modifier
-              </Button>
+        <section key={active} aria-label={title} className="studio-scroll-area min-w-0 flex-1 overflow-y-auto overscroll-contain wrap-anywhere">
+          <div className="relative isolate space-y-5 p-4 sm:p-6">
+            {selection && <AnnotationZone selection={selection} />}
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="py-1 text-base leading-6 font-semibold tracking-tight sm:text-lg">
+                {page.sections.length === 1 && section.group && section.number === 1
+                  ? section.group.name
+                  : [title, section?.group?.name !== title && section?.group?.name].filter(Boolean).join(" · ")}
+              </h3>
+              {!selection && review?.edit && (
+                <Button type="button" variant="outline" className="rounded-md" onClick={() => setMode("edit")}>
+                  <PencilLine aria-hidden="true" /> Modifier
+                </Button>
+              )}
+            </div>
+            {omitted && !section.steps.some((step) => step.illustration && props.outputs[step.illustration - 1]) ? (
+              <div inert={!!selection}><Omitted review={review} keys={keys} label={title} /></div>
+            ) : section ? (
+              <>
+                {!!section.members?.length && <p className="text-sm text-muted-foreground">{section.members.join(" · ")}</p>}
+                {section.steps.length ? (
+                  <StoryboardSteps selection={selection} pageName={name} section={title} steps={section.steps} {...props} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {section.group ? "Regrouper les calques de la planche." : "Case vide"}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">Nouvelle planche{page.size && " · " + page.size.width + " × " + page.size.height + " px"}</p>
+            )}
+            {draft && !selection && (
+              <div className="space-y-2">
+                {notes?.map((note) => (
+                  <p key={annotationKey(note)} className="rounded-md border-l-2 border-primary/70 bg-accent/65 px-3 py-2 text-xs leading-5 whitespace-pre-wrap text-accent-foreground">
+                    <span className="block font-semibold">{note.label}</span>{note.text}
+                  </p>
+                ))}
+                <Button ref={draft.focus ? draft.anchor : undefined} variant="link" type="button"
+                  className="h-auto max-w-full justify-start px-0 py-2 text-left text-[13px] whitespace-normal"
+                  onClick={() => setMode("ask")}>
+                  <MessageSquarePlus aria-hidden="true" /> Demander une modification à l’IA
+                </Button>
+              </div>
             )}
           </div>
-          {omitted && !section.steps.some((step) => step.illustration && props.outputs[step.illustration - 1]) ? (
-            <Omitted review={review} keys={keys} label={title} />
-          ) : section ? (
-            <>
-              {!!section.members?.length && <p className="text-sm text-muted-foreground">{section.members.join(" · ")}</p>}
-              {section.steps.length ? (
-                <StoryboardSteps pageName={name} section={title} steps={section.steps} {...props} />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {section.group ? "Regrouper les calques de la planche." : "Case vide"}
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">Nouvelle planche{page.size && " · " + page.size.width + " × " + page.size.height + " px"}</p>
-          )}
-          {draft && (
-            <div className="space-y-2">
-              {notes?.map((note) => (
-                <p key={annotationKey(note)} className="rounded-md border-l-2 border-primary/70 bg-accent/65 px-3 py-2 text-xs leading-5 whitespace-pre-wrap text-accent-foreground">
-                  <span className="block font-semibold">{note.label}</span>{note.text}
-                </p>
-              ))}
-              <Button ref={draft.focus ? draft.anchor : undefined} variant="link" type="button"
-                className="h-auto max-w-full justify-start px-0 py-2 text-left text-[13px] whitespace-normal"
-                onClick={() => setMode("ask")}>
-                <MessageSquarePlus aria-hidden="true" /> Demander une modification à l’IA
-              </Button>
-            </div>
-          )}
         </section>
       </div>
-      {children}
-    </>
+      {selection ? <SelectionBar selection={selection} cancel={back} /> : children}
+    </div>
   );
 }

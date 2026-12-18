@@ -87,10 +87,7 @@ export function Composer({
   const reusing = reuseAttachments && attachments.length === 0;
   const excess = requestLength(text, draft?.notes) - maxRequestLength;
   const tooManyPlans = annotationSources(draft?.notes).size > maxAnnotatedPlans;
-  const voice = useDictation(dictation, editor.draftKey, (transcript) => {
-    setText((current) => current && !/\s$/.test(current) ? current + " " + transcript : current + transcript);
-    field.current?.focus({ preventScroll: true });
-  });
+  const voice = useDictation(dictation, editor.draftKey, field, setText);
   const canSend = !voice.state && !needsConnection && !exhausted && !busy && !stop && (!active || revising) && !draft?.invalid
     && !tooManyPlans && excess <= 0 && !!(text.trim() || draft?.notes.length);
   const disabled = stop ? busy : !canSend;

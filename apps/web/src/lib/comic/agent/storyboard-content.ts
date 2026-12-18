@@ -55,7 +55,7 @@ export function annotationTargets(page: StoryboardPage, name: string, section?: 
   if (section) {
     const id = sectionId(section);
     const prefix = [name, sectionName(section)].join(" · ");
-    if (id && page.sections.length > 1) targets.unshift({ pageId, sourceTurnId, sectionId: id, label: prefix });
+    if (id) targets.unshift({ pageId, sourceTurnId, sectionId: id, label: prefix });
     for (const { index, label } of storyboardItems(section.steps)) {
       targets.push({ pageId, sourceTurnId, commandIndex: index, label: prefix + " · " + label });
     }

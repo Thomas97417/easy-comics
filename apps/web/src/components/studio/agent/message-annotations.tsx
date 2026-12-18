@@ -35,7 +35,7 @@ export function MessageAnnotations({ notes, draft }: { notes: Annotation[]; draf
           </div>
           {draft ? (
             <AnnotationEditor
-              draft={draft} target={note} note={note}
+              draft={draft} target={note}
               trigger={
                 <button
                   type="button" aria-label={"Modifier l’annotation · " + note.label}

@@ -1,6 +1,7 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+import * as effects from "@base-ui/utils/useIsoLayoutEffect";
 import { ConvexProvider } from "convex/react";
-import { createElement } from "react";
+import { createElement, useLayoutEffect } from "react";
 import { JSDOM } from "jsdom";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react/pure";
 import { useComicEditor } from "@/hooks/use-comic-editor";
@@ -113,14 +114,30 @@ test("les choix par modification, par case ou pour toute la planche pilotent le 
   }
 });
 
-test("relecture d’une case, édition réversible, estimation et demande ciblée dans le chat", () => {
+test("relecture d’une case, édition réversible, estimation et demande dictée sur un dialogue", async () => {
   const { window } = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
-  const globals = { window, document: window.document, Element: window.Element, HTMLElement: window.HTMLElement };
+  const globals = {
+    window, document: window.document, Node: window.Node, Element: window.Element, HTMLElement: window.HTMLElement,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    ResizeObserver: class { observe() {} disconnect() {} },
+  };
+  const portal = spyOn(effects, "useIsoLayoutEffect").mockImplementation(useLayoutEffect);
   const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, globals);
   window.PointerEvent ??= window.MouseEvent;
   window.HTMLElement.prototype.attachEvent = () => {};
   window.HTMLElement.prototype.detachEvent = () => {};
+  let cancelled = 0;
+  window.SpeechRecognition = class {
+    start() {
+      this.onstart();
+      this.onresult({ results: [[{ transcript: "la réplique." }]] });
+    }
+    stop() { this.onend(); }
+    abort() { cancelled++; }
+  };
   const pageId = "suite";
   const bounds = { x: 0, y: 0, width: 1000, height: 1400 };
   const prompt = "Dark rainy corridor.";
@@ -136,7 +153,7 @@ test("relecture d’une case, édition réversible, estimation et demande ciblé
   const turn = { _id: "turn", status: "approval", plan: JSON.stringify({ commands, message: "Suite" }) };
   let draft, review, closed = false;
   function Studio() {
-    draft = draftForTurn(useStoryboardDraft(turn, false), turn);
+    draft = draftForTurn(useStoryboardDraft(turn, false, { visible: true, draftKey: "test" }), turn);
     review = usePlanReview(turn).review;
     return createElement(StoryboardPageView, {
       page, review, draft, editable: true, outputs: [], close: () => { closed = true; },
@@ -177,16 +194,43 @@ test("relecture d’une case, édition réversible, estimation et demande ciblé
     expect(draft.edits).toEqual([{ index: 2, value: "Daylight." }, { index: 3, value: "Attends !" }]);
     click("Demander une modification à l’IA");
     expect(ui.queryByText("Générer")).toBeNull();
-    const target = ui.getByRole("option", { name: "Page 6 · Case 1 · Dialogue" });
-    fireEvent.change(ui.getByRole("combobox"), { target: { value: target.value } });
-    type("Votre demande", "Écourte la réplique.");
-    click("Voir dans le chat");
+    expect(ui.queryByRole("combobox")).toBeNull();
+    expect(ui.getByRole("button", { name: "Planche entière" })).toBeTruthy();
+    expect(ui.getByRole("button", { name: "Cibler · Page 6 · Case 1" })).toBeTruthy();
+    expect(ui.getByRole("button", { name: "Cibler · Page 6 · Case 1 · Illustration" })).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(ui.getByText("Générer")).toBeTruthy();
+    click("Demander une modification à l’IA");
+    await act(async () => click("Cibler · Page 6 · Case 1 · Illustration"));
+    await act(async () => click("Dicter le message"));
+    await act(async () => click("Fermer la bulle"));
+    expect(cancelled).toBe(1);
+    expect(draft.notes).toEqual([]);
+    await act(async () => click("Cibler · Page 6 · Case 1 · Dialogue"));
+    type("Modification demandée", "Écourte");
+    await act(async () => click("Dicter le message"));
+    expect(ui.queryByRole("button", { name: "Ajouter au brouillon du chat" })).toBeNull();
+    await act(async () => click("Valider la dictée"));
+    expect(ui.getByRole("textbox").value).toBe("Écourte la réplique.");
+    expect(draft.notes).toEqual([]);
+    await act(async () => click("Ajouter au brouillon du chat"));
     expect(closed).toBe(true);
     expect(draft.notes).toEqual([{
       sourceTurnId: "turn", pageId, commandIndex: 3, label: "Page 6 · Case 1 · Dialogue", text: "Écourte la réplique.",
     }]);
+    await act(async () => click("Cibler · Page 6 · Case 1"));
+    type("Modification demandée", "Assombris la case.");
+    await act(async () => fireEvent.keyDown(ui.getByRole("textbox"), { key: "Enter" }));
+    expect(draft.notes[1]).toEqual({
+      sourceTurnId: "turn", pageId, sectionId: "image", label: "Page 6 · Case 1", text: "Assombris la case.",
+    });
+    await act(async () => click("Planche entière"));
+    type("Modification demandée", "Ajoute une marge.");
+    await act(async () => click("Ajouter au brouillon du chat"));
+    expect(draft.notes[2]).toEqual({ sourceTurnId: "turn", pageId, label: "Page 6", text: "Ajoute une marge." });
   } finally {
-    cleanup();
+    await act(async () => cleanup());
+    portal.mockRestore();
     window.close();
     Object.assign(globalThis, saved);
   }

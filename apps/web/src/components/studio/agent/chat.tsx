@@ -42,7 +42,6 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const active = thread.turns.find((t) => t._id === thread.active);
-  const draft = useStoryboardDraft(active, busy);
   const proposal = useProposal(props, active);
   const transcribe = useAction(api.agent.dictation.transcribe);
   const send = useMutation(api.agent.turns.send);
@@ -50,6 +49,12 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
   const chatProvider = providerForModel(thread.settings.chatModel);
   const connected = Object.values(connections).some(Boolean);
   const { provider, disconnected } = resolveDictation(thread.settings, connections);
+  const microphone = useRef<AbortController | null>(null);
+  const dictation = { provider, disconnected, transcribe, visible, draftKey, microphone };
+  // The canvas can open the review dialog while the chat panel is collapsed.
+  const draft = useStoryboardDraft(active, busy, {
+    ...dictation, visible: visible || !!(props.selected && proposal.review?.open),
+  });
   const change = useAgentSettings(draftKey, conversationKey, thread.settings);
   const previous = useQuery(api.comicSeries.previousEpisodes, connected && visible && comic.targetSeries
     ? { seriesId: comic.targetSeries, draftKey } : "skip");
@@ -196,7 +201,7 @@ export function Chat({ thread, connections, conversationKey, openConnections, ..
         editor={editor}
         previous={previous}
         connected={connected}
-        dictation={{ provider, disconnected, transcribe, visible }}
+        dictation={dictation}
         draft={draft.id || draft.notes.length ? draft : undefined}
         story={story}
         memory={thread.memory}

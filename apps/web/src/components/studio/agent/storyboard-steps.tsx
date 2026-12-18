@@ -20,6 +20,7 @@ import { comicActionMessage } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../studio-controls";
 import { ImageGallery } from "./image-gallery";
+import { AnnotationZone, type Selection } from "./storyboard-selection";
 import { Omitted } from "./storyboard-review";
 import type { PlanReview } from "./use-plan-review";
 import type { StoryboardDraft } from "./use-storyboard-draft";
@@ -101,7 +102,8 @@ function Scene({ prompt, scene }: { prompt: string; scene?: string }) {
   );
 }
 
-export function StoryboardSteps({ steps, pageName, section, outputs, draftKey, draft, review, originals }: StepProps & {
+export function StoryboardSteps({ selection, steps, pageName, section, outputs, draftKey, draft, review, originals }: StepProps & {
+  selection?: Selection;
   steps: StoryboardStep[];
   pageName: string;
   section?: string;
@@ -116,59 +118,62 @@ export function StoryboardSteps({ steps, pageName, section, outputs, draftKey, d
         const text = draft?.changes[index]?.trim() || value;
         const excluded = review?.excluded.includes(String(index));
         if (excluded && review && !output) return (
-          <li key={index}><Omitted review={review} keys={[String(index)]} label={label} /></li>
+          <li key={index} inert={!!selection}><Omitted review={review} keys={[String(index)]} label={label} /></li>
         );
         return (
-          <li key={index} className="group/step space-y-2 text-sm leading-relaxed">
-            <div className="flex items-center gap-2 text-[13px] font-semibold text-muted-foreground">
-              <Icon aria-hidden="true" className="size-4 shrink-0" />
-              {excluded && review
-                ? <Omitted review={review} keys={[String(index)]} label={label} />
-                : <span>{label}</span>}
-              {target && <span className="truncate font-normal">{target}</span>}
-              {output && (
-                <IconButton
-                  label={"Télécharger l’illustration " + illustration}
-                  className="-my-1.5 ml-auto size-7"
-                  onClick={() => void download(draftKey, output, illustration)}
-                >
-                  <Download aria-hidden="true" />
-                </IconButton>
-              )}
-            </div>
-            {output && (
-              <div className={original ? "max-w-80" : "max-w-44"}>
-                {original && <div className="grid grid-cols-2 gap-2 pb-1 text-[11px] text-muted-foreground">
-                  <span>Avant</span><span>Proposition</span>
-                </div>}
-                <ImageGallery kind="illustrations" className={original ? undefined : "grid-cols-1"} images={[
-                  ...original ? [{
-                    id: "original", source: { kind: "image" as const, file: original },
-                    title: "Avant · " + (section ?? pageName), variant: "illustration" as const,
-                  }] : [],
-                  {
-                    id: output, source: { kind: "saved", draftKey, file: output },
-                    title: label + " · " + (section ?? pageName), variant: "illustration",
-                  },
-                ]} />
+          <li key={index} className="group/step relative text-sm leading-relaxed">
+            {selection && <AnnotationZone selection={selection} index={index} />}
+            <div className="space-y-2" inert={!!selection}>
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-muted-foreground">
+                <Icon aria-hidden="true" className="size-4 shrink-0" />
+                {excluded && review
+                  ? <Omitted review={review} keys={[String(index)]} label={label} />
+                  : <span>{label}</span>}
+                {target && <span className="truncate font-normal">{target}</span>}
+                {output && (
+                  <IconButton
+                    label={"Télécharger l’illustration " + illustration}
+                    className="-my-1.5 ml-auto size-7"
+                    onClick={() => void download(draftKey, output, illustration)}
+                  >
+                    <Download aria-hidden="true" />
+                  </IconButton>
+                )}
               </div>
-            )}
-            {review && before && before !== text && (
-              <p className="whitespace-pre-wrap text-muted-foreground line-through">
-                <span className="sr-only">Avant · </span>{before}
-              </p>
-            )}
-            {text && (isImageCommand(command) ? (
-              <Scene prompt={text} scene={text === command.prompt ? command.scene : undefined} />
-            ) : (
-              <p className={cn(
-                "whitespace-pre-wrap",
-                command.tool === "addBubble" && "relative mb-3 w-fit max-w-full rounded-2xl border-2 border-brand-foreground bg-white px-4 py-2 font-medium text-brand-foreground after:absolute after:-bottom-2 after:left-6 after:size-3.5 after:rotate-45 after:skew-x-[-12deg] after:border-r-2 after:border-b-2 after:border-brand-foreground after:bg-white",
-              )}>
-                {before && <span className="sr-only">Proposition · </span>}{text}
-              </p>
-            ))}
-            {detail && <p className="text-xs leading-5 text-muted-foreground">{detail}</p>}
+              {output && (
+                <div className={original ? "max-w-80" : "max-w-44"}>
+                  {original && <div className="grid grid-cols-2 gap-2 pb-1 text-[11px] text-muted-foreground">
+                    <span>Avant</span><span>Proposition</span>
+                  </div>}
+                  <ImageGallery kind="illustrations" className={original ? undefined : "grid-cols-1"} images={[
+                    ...original ? [{
+                      id: "original", source: { kind: "image" as const, file: original },
+                      title: "Avant · " + (section ?? pageName), variant: "illustration" as const,
+                    }] : [],
+                    {
+                      id: output, source: { kind: "saved", draftKey, file: output },
+                      title: label + " · " + (section ?? pageName), variant: "illustration",
+                    },
+                  ]} />
+                </div>
+              )}
+              {review && before && before !== text && (
+                <p className="whitespace-pre-wrap text-muted-foreground line-through">
+                  <span className="sr-only">Avant · </span>{before}
+                </p>
+              )}
+              {text && (isImageCommand(command) ? (
+                <Scene prompt={text} scene={text === command.prompt ? command.scene : undefined} />
+              ) : (
+                <p className={cn(
+                  "whitespace-pre-wrap",
+                  command.tool === "addBubble" && "relative mb-3 w-fit max-w-full rounded-2xl border-2 border-brand-foreground bg-white px-4 py-2 font-medium text-brand-foreground after:absolute after:-bottom-2 after:left-6 after:size-3.5 after:rotate-45 after:skew-x-[-12deg] after:border-r-2 after:border-b-2 after:border-brand-foreground after:bg-white",
+                )}>
+                  {before && <span className="sr-only">Proposition · </span>}{text}
+                </p>
+              ))}
+              {detail && <p className="text-xs leading-5 text-muted-foreground">{detail}</p>}
+            </div>
           </li>
         );
       })}

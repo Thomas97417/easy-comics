@@ -171,7 +171,7 @@ Ouvrir le découpage depuis le chat ou, en mode **Aperçu**, cliquer sur **Exami
 
 Tout est inclus par défaut. **Modifier** permet de décocher des éléments et, avant la génération, de corriger les prompts et les textes. Les cadres et le regroupement des calques se règlent dans **Options de la planche**. L’estimation suit les illustrations sélectionnées. **Enregistrer** conserve les choix pour la proposition en cours. **Annuler** restaure les choix précédents. Retirer une case conserve la position des autres cases. Rétablir un élément réactive les créations dont il dépend.
 
-Pour demander une correction, cliquer sur **Demander une modification à l’IA**, choisir la cible et rédiger sa demande. **Voir dans le chat** ajoute cette demande au brouillon. On peut en ajouter d’autres avant d’envoyer le message.
+Cliquer sur **Demander une modification à l’IA** puis sur l’illustration, le dialogue ou le texte à corriger. Le contour bleu indique la zone ciblée. Le titre et les marges permettent de choisir la case entière. Pour viser la planche, utiliser **Planche entière**. Dans la bulle, écrire ou dicter la modification avec le micro du chat. La flèche ou la touche Entrée ajoute la demande au brouillon du chat. On peut en ajouter d’autres avant d’envoyer le message.
 
 **Générer** lance les illustrations retenues et joint les sources de retouche manquantes. Si seuls les dialogues restent, choisir **Continuer sans image**. Retirer une image déjà générée évite de l’insérer dans le projet, sans annuler son coût. Le mode **Automatique** applique les changements au projet inchangé dès qu’ils sont prêts.
 
