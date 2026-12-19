@@ -158,12 +158,10 @@ export const send = mutation({
         activeCards.some((card) => !expectedCardIds.includes(card._id)))) {
       throw new ConvexError("Les fiches actives ont changé. Vérifiez les références avant de renvoyer.");
     }
-    const cards = activeCards.map(({ kind, name, description, image }) => ({
-      kind,
-      name,
-      description,
-      image,
-    }));
+    // Future plot points guide the planner only. Never append them to every drawing prompt.
+    const storyGuide = activeCards.find((card) => card.kind === "story")?.description;
+    const cards = activeCards.flatMap(({ kind, name, description, image }) =>
+      kind === "story" ? [] : [{ kind, name, description, image }]);
     const request = comicText(text, maxRequestLength, "La demande", !annotations?.length)
       || (studioNotes.length && !revisionOf
         ? "Tiens compte de mes annotations dans l’atelier."
@@ -187,6 +185,7 @@ export const send = mutation({
       })),
       sources,
       cards,
+      storyGuide,
       status: "planning",
       outputs: [],
       step: 0,

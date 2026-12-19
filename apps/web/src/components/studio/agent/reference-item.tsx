@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "convex/react";
-import { Palette, PencilLine, Trash2, UserRound } from "lucide-react";
+import { PencilLine, Trash2, type LucideIcon } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -12,17 +12,17 @@ import type { Card } from "./types";
 
 type Props = {
   card: Card;
+  icon: LucideIcon;
   draftKey: string;
   edit: () => void;
   onCardChange?: (card: Card, enabled: boolean) => void;
 };
 
-export function ReferenceItem({ card, draftKey, edit, onCardChange }: Props) {
+export function ReferenceItem({ card, icon: Icon, draftKey, edit, onCardChange }: Props) {
   const remove = useMutation(api.agent.studio.removeCard);
   const enabled = card.enabled !== false;
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const Icon = card.kind === "style" ? Palette : UserRound;
 
   return (
     <li className={cn("rounded-lg border p-1", enabled ? "bg-card" : "bg-muted/30")}>

@@ -14,7 +14,7 @@ import { inlineImage, PlanFormatError, planTokenLimit, ProviderError, providerTi
 import { readRouterPlan } from "./openrouter";
 import { openRouterError } from "./routerErrors";
 import { providerSchema } from "./planSchema";
-import { imageInstructions, instructions, memoryInstructions, pageInstructions, toolInstructions } from "./prompt";
+import { imageInstructions, instructions, memoryInstructions, pageInstructions, storyInstructions, toolInstructions } from "./prompt";
 import { trackPlanning, type Publish } from "./progress";
 import { studioTools } from "./tools";
 
@@ -30,6 +30,7 @@ export async function planRequest(
   const staged = !turn.revisionOf && !turn.annotations?.length && needsComposition(turn.text);
   const prompts = [
     instructions, pageInstructions(context.webtoon), ...(staged ? [] : [toolInstructions]), imageInstructions,
+    ...(turn.storyGuide ? [storyInstructions] : []),
     ...(turn.narrative?.length ? [memoryInstructions] : []),
   ];
   const titlePrompt = "Dans conversationTitle, donne un titre français de 3 à 6 mots qui distingue le sujet de la demande " +

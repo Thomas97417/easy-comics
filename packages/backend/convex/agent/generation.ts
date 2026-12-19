@@ -54,6 +54,7 @@ export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
       }),
     },
     cards: turn.cards.map(({ image, ...card }) => card),
+    storyGuide: turn.storyGuide,
     narrativeMemory: turn.narrative?.length ? {
       pages: turn.narrative.map(({ page, pageId, excerpt, illustrated, summary, corrected, preview }, index, pages) => ({
         page, pageId, illustrated, summary, corrected, hasPreview: !!preview,

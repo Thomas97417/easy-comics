@@ -30,12 +30,13 @@ export function currentSettings({ role: _legacy, ...options }: Infer<typeof stor
   return options;
 }
 
-export const card = {
+const visualCard = {
   kind: v.union(v.literal("style"), v.literal("character")),
   name: v.string(),
   description: v.string(),
   image: v.optional(v.id("agentFiles")),
 };
+export const card = { ...visualCard, kind: v.union(visualCard.kind, v.literal("story")) };
 export const references = {
   attachments: v.array(v.id("agentFiles")),
   referencePages: v.optional(v.array(v.object({ file: v.id("agentFiles"), name: v.string() }))),
@@ -138,7 +139,8 @@ export const agentTables = {
       error: v.optional(v.string()),
     })),
     context: v.string(),
-    cards: v.array(v.object(card)),
+    cards: v.array(v.object(visualCard)),
+    storyGuide: v.optional(v.string()),
     status,
     plan: v.optional(v.string()),
     excluded: v.optional(v.array(v.string())),

@@ -8,6 +8,7 @@ import { rateLimiter } from "../rateLimits";
 import { activityLabels } from "../../agent/activity";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { layerReferences } from "../../agent/references";
+import { maxStoryGuideLength, maxVisualCards, storyGuideName } from "../../agent/cards";
 import { checkModelSelection, imageEstimate } from "../billing/quota";
 import { maxConversationTitle, optionsSchema, providerForModel } from "../../agent/models";
 import { storyboardLayers } from "../../agent/storyboard";
@@ -280,22 +281,30 @@ export const saveCard = mutation({
   handler: async (ctx, { draftKey, id, name, description, kind, image }) => {
     const scope = await identity(ctx, draftKey);
     await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
+    const story = kind === "story";
+    if (story && image) throw new ConvexError("La fiche Histoire et univers accepte uniquement du texte.");
+    const cards = await cardsFor(ctx, scope);
+    if (id) {
+      const current = cards.find((item) => item._id === id);
+      if (!current) throw new ConvexError("Référence introuvable.");
+      if ((current.kind === "story") !== story) throw new ConvexError("Type de fiche incompatible.");
+    } else if (story) {
+      if (cards.some((item) => item.kind === "story"))
+        throw new ConvexError("Le projet a déjà une fiche Histoire et univers.");
+    } else if (cards.filter((item) => item.kind !== "story").length >= maxVisualCards) {
+      throw new ConvexError("Limite de huit fiches de personnages et de styles par projet.");
+    }
     if (image) await owned(ctx, scope, image);
     const data = {
       ...scope,
       kind,
-      name: comicText(name, 80, "Le nom", true),
-      description: comicText(description, 1500, "La description"),
+      name: story ? storyGuideName : comicText(name, 80, "Le nom", true),
+      description: story ? comicText(description, maxStoryGuideLength, "Le texte", true)
+        : comicText(description, 1500, "La description"),
       image,
     };
-    if (id) {
-      await owned(ctx, scope, id);
-      await ctx.db.patch(id, data);
-    } else {
-      if ((await cardsFor(ctx, scope)).length >= 8)
-        throw new ConvexError("Limite de huit fiches par projet.");
-      await ctx.db.insert("agentCards", data);
-    }
+    if (id) await ctx.db.patch(id, data);
+    else await ctx.db.insert("agentCards", data);
   },
 });
 

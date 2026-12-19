@@ -2,6 +2,53 @@ import { expect, test } from "bun:test";
 import { act, fireEvent, within } from "@testing-library/react/pure";
 import { withStudio } from "./conversations-test-utils";
 
+test("Histoire et univers offre un seul champ texte, même avec huit fiches visuelles", () =>
+  withStudio(async ({ agents, ui }) => {
+    const button = (name) => ui.getByRole("button", { name });
+    const click = (name) => act(async () => fireEvent.click(button(name)));
+    const story = () => ui.getByRole("textbox", { name: "Grandes lignes du scénario" });
+    const write = (value) => {
+      const field = story();
+      fireEvent.focusIn(field);
+      fireEvent.change(field, { target: { value } });
+      fireEvent.keyUp(field, { key: "End" });
+    };
+    const toggle = () => ui.getByRole("switch", { name: "Utiliser la fiche « Histoire et univers »" });
+    const add = "Ajouter la fiche Histoire et univers";
+    const text = "Chaque mensonge efface un souvenir.\nIris cherche son frère.";
+    fireEvent.click(agents());
+    await ui.findByRole("textbox", { name: "Message à l’agent" });
+    await click(/^Références · 8 fiches actives/);
+    expect(button("Ajouter un style").disabled).toBe(true);
+    await click(add);
+    expect(ui.queryByRole("button", { name: "Choisir une image" })).toBeNull();
+    expect(ui.queryByRole("textbox", { name: "Nom" })).toBeNull();
+    expect(button("Enregistrer").disabled).toBe(true);
+    expect(story().maxLength).toBe(6000);
+    write(text);
+    expect(button("Enregistrer").disabled).toBe(false);
+    await click("Enregistrer");
+    expect(ui.queryByRole("button", { name: add })).toBeNull();
+    expect(toggle().getAttribute("aria-checked")).toBe("true");
+    expect(button(/^Références · 9 fiches actives/)).toBeTruthy();
+    await act(async () => fireEvent.click(toggle()));
+    await click("Modifier Histoire et univers");
+    expect(story().value).toBe(text);
+    write("Iris cherche sa sœur.");
+    await click("Enregistrer");
+    expect(toggle().getAttribute("aria-checked")).toBe("false");
+    await act(async () => fireEvent.click(toggle()));
+    expect(ui.getByText("Iris cherche sa sœur.")).toBeTruthy();
+    await click("Supprimer Histoire et univers");
+    await click("Supprimer");
+    expect(button(add).disabled).toBe(false);
+    expect(button("Ajouter un personnage").disabled).toBe(true);
+  }, {
+    cards: Array.from({ length: 8 }, (_, i) => ({
+      _id: String(i), name: "Iris " + (i + 1), kind: "character", description: "Hologramme bleu",
+    })),
+  }));
+
 test("les fiches de référence restent disponibles sans mémoire et partagent la limite du projet", () =>
   withStudio(async ({ agent, agents, ui, typeMessage, field }) => {
     const button = (name) => ui.getByRole("button", { name });
