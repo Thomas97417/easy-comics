@@ -2,8 +2,8 @@ import { ConvexError } from "convex/values";
 import { storyGuideName } from "../../agent/cards";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { cardSeries, draftCards, legacyCards, seriesCards } from "./card-series";
-import { mergedGuide } from "./series-guide";
+import { cardSeries, draftCards, legacyCards, seriesCards } from "./cardSeries";
+import { mergedGuide } from "./seriesGuide";
 
 type Scope = { ownerId: string; draftKey: string };
 type Card = Omit<Doc<"agentCards">, "_id"> & {

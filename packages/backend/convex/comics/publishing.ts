@@ -12,7 +12,7 @@ import { chapterContent, recordVersion, updateChapter } from "./chapterUpdates";
 import { releaseOriginal } from "./versions";
 import { scheduleThumbnail } from "./thumbnails";
 import { syncCreatorSearch } from "./visibility";
-import { shareDraftCards } from "../agent/card-series";
+import { shareDraftCards } from "../agent/cardSeries";
 
 export const publish = internalMutation({
   args: {

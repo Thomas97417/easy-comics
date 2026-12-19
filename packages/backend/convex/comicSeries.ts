@@ -13,8 +13,8 @@ import {
   publicCreatorSeries, requireComicUser, seriesCard, seriesLike,
 } from "./comics/shared";
 import { releaseInfo } from "./comics/seriesInfo";
-import { legacyCards } from "./agent/card-series";
-import { mergedGuide, saveGuide, seriesGuide } from "./agent/series-guide";
+import { legacyCards } from "./agent/cardSeries";
+import { mergedGuide, saveGuide, seriesGuide } from "./agent/seriesGuide";
 import { getViewCounter } from "./comics/views";
 import { latestChapterNumber, publicChapterCount, publicSeriesChapters } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";

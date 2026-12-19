@@ -15,7 +15,7 @@ import { chatCosts } from "../../agent/costs";
 import { maxConversationTitle, optionsSchema } from "../../agent/models";
 import { revisePlan, validatePlan } from "../../agent/validate";
 import { activeFor, annotatedTurn, identity, owned, threadFor } from "./access";
-import { conversationCards, writableLibrary } from "./card-library";
+import { conversationCards, writableLibrary } from "./cardLibrary";
 import { maxVisualCards } from "../../agent/cards";
 import { requireProvider } from "./credentials";
 import { snapshotNarrative } from "./memory";

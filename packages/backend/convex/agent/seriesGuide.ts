@@ -2,7 +2,7 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { maxStoryGuideLength } from "../../agent/cards";
-import { legacyCards, seriesCards, type CardSeries } from "./card-series";
+import { legacyCards, seriesCards, type CardSeries } from "./cardSeries";
 import { comicText } from "../comics/shared";
 
 // Les notes de travail ne font jamais partie des documents du catalogue.

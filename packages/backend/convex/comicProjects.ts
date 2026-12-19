@@ -8,7 +8,7 @@ import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
 import { syncSeriesCatalog } from "./comics/seriesCatalog";
 import { findProjectByDraft, requireComicUser } from "./comics/shared";
-import { shareSavedCards } from "./agent/card-series";
+import { shareSavedCards } from "./agent/cardSeries";
 import { archiveLegacy, backupDraft, releaseOriginal, restoreVersion } from "./comics/versions";
 import { getViewCounter } from "./comics/views";
 import { setChapterPublished } from "./comics/visibility";
