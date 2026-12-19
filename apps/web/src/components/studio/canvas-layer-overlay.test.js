@@ -87,6 +87,31 @@ function mountBoard(scale = 1) {
   return { ui, frame, image, effect, drag, tap, target, actions, getEditor: () => editor, close };
 }
 
+test("les quatre coins permettent de faire pivoter une case et son contenu sans la redimensionner", async () => {
+  const { ui, frame, getEditor, close } = mountBoard(0.5);
+  try {
+    act(() => getEditor().selectEntry(frame.id));
+    const corners = ui.getAllByTitle(/^Faire pivoter · Coin/);
+    expect(new Set(corners.map(node => node.style.cursor)).size).toBe(4);
+    expect(ui.getAllByTitle(/^Redimensionner · Coin/)).toHaveLength(4);
+    const corner = ui.getByTitle("Faire pivoter · Coin supérieur droit");
+    const nextCursor = ui.getByTitle("Faire pivoter · Coin inférieur droit").style.cursor;
+
+    // At 50% zoom the center is (60, 40). Shift snaps the drag to a quarter turn.
+    for (const [type, clientX, clientY] of [["pointerdown", 122, 3], ["pointermove", 100, 100], ["pointerup", 100, 100]]) {
+      const event = new window.MouseEvent(type, { bubbles: true, clientX, clientY, shiftKey: true });
+      fireEvent(corner, Object.assign(event, { pointerId: 1, isPrimary: true }));
+    }
+    expect(getEditor().layer).toEqual({ ...frame, rotation: 90 });
+    expect(getEditor().layers.map(layer => layer.rotation)).toEqual([90, 90, 90]);
+    expect(corner.style.cursor).toBe(nextCursor);
+    act(() => getEditor().setEntriesLocked(new Set([frame.id]), true));
+    expect(ui.queryAllByTitle(/^Faire pivoter · Coin/)).toHaveLength(0);
+  } finally {
+    await close();
+  }
+});
+
 test("saisir une réplique, un rond ou la jonction d’une double bulle au zoom de la planche", async () => {
   for (const scale of [0.5, 1.5]) {
     const { ui, target, getEditor, close } = mountBoard(scale);
