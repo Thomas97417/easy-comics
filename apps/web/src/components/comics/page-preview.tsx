@@ -39,29 +39,36 @@ export function PagePreview({ pages, webtoon }: { pages: ComicPage[]; webtoon?: 
           className="block h-auto max-h-full w-auto max-w-full object-contain shadow-md"
         />
       </div>
-      {pages.length > 1 && (
-        <div className="flex items-center justify-center gap-4 px-3 py-3">
-          <IconButton
-            label="Page précédente"
-            className={pageButton}
-            disabled={index === 0}
-            onClick={() => setIndex(index - 1)}
-          >
-            <ChevronLeft />
-          </IconButton>
-          <span role="status" className="min-w-16 text-center text-sm font-bold tabular-nums">
-            Page {index + 1} sur {pages.length}
-          </span>
-          <IconButton
-            label="Page suivante"
-            className={pageButton}
-            disabled={index >= pages.length - 1}
-            onClick={() => setIndex(index + 1)}
-          >
-            <ChevronRight />
-          </IconButton>
-        </div>
-      )}
+      <PageNavigation index={index} count={pages.length} setIndex={setIndex} />
     </>
+  );
+}
+
+type NavigationProps = { index: number; count: number; setIndex: (index: number) => void };
+
+export function PageNavigation({ index, count, setIndex }: NavigationProps) {
+  if (count < 2) return null;
+  return (
+    <div className="flex items-center justify-center gap-4 px-3 py-3">
+      <IconButton
+        label="Page précédente"
+        className={pageButton}
+        disabled={index === 0}
+        onClick={() => setIndex(index - 1)}
+      >
+        <ChevronLeft />
+      </IconButton>
+      <span role="status" className="min-w-16 text-center text-sm font-bold tabular-nums">
+        Page {index + 1} sur {count}
+      </span>
+      <IconButton
+        label="Page suivante"
+        className={pageButton}
+        disabled={index >= count - 1}
+        onClick={() => setIndex(index + 1)}
+      >
+        <ChevronRight />
+      </IconButton>
+    </div>
   );
 }
