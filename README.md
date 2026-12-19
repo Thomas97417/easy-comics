@@ -183,7 +183,9 @@ L’agent peut découper une case, dessiner son contour, y placer des calques so
 
 > Dans la deuxième case, dirige les rayons vers le poing et ajoute un « CRAC ! » rouge à contour noir qui dépasse du cadre. Garde le visage et le dialogue bien dégagés.
 
-Le menu **Police** propose 50 polices réparties en 10 groupes. Les aperçus se chargent à mesure qu’ils apparaissent dans le menu. Survolez un nom ou utilisez les flèches du clavier pour essayer une police sur la planche. Appuyez sur Échap pour conserver la police d’origine.
+Le menu **Police** propose 50 polices réparties en 10 groupes. Recherchez un nom ou une catégorie, même sans les accents. Les aperçus se chargent à mesure qu’ils apparaissent dans le menu. Survolez un nom ou utilisez les flèches du clavier pour essayer une police sur la planche. Appuyez sur Échap pour conserver la police d’origine.
+
+Cliquez sur l’étoile à côté d’une police pour l’ajouter aux **Favoris** ou l’en retirer. **Récentes** affiche les huit dernières polices distinctes que vous avez choisies, de la plus récente à la plus ancienne. Les simples aperçus ne comptent pas. Ces deux listes sont conservées dans le navigateur, séparément pour chaque compte et pour le mode invité.
 
 L’agent dispose du même catalogue. Il peut choisir selon le style de la BD, l’ambiance de la scène, la voix du personnage et l’émotion de la réplique. Il peut s’appuyer sur les fiches de personnages et de styles ainsi que sur les polices déjà utilisées dans la planche active. Vous pouvez aussi lui indiquer une police par son nom.
 

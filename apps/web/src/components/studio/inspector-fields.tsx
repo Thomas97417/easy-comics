@@ -4,6 +4,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { StudioMenu } from "./studio-controls";
 import { useNumberField, type NumberFieldOptions } from "./use-number-field";
@@ -102,9 +103,12 @@ export function ColorField({
   );
 }
 
-export function ChoiceTrigger({ label, disabled, children }: { label: string; disabled?: boolean; children: ReactNode }) {
+export function ChoiceTrigger({ label, disabled, children, popover }: {
+  label: string; disabled?: boolean; children: ReactNode; popover?: boolean;
+}) {
+  const Trigger = popover ? PopoverTrigger : DropdownMenuTrigger;
   return (
-    <DropdownMenuTrigger
+    <Trigger
       aria-label={label}
       disabled={disabled}
       render={
@@ -117,7 +121,7 @@ export function ChoiceTrigger({ label, disabled, children }: { label: string; di
     >
       <span className="truncate">{children}</span>
       <ChevronDown className="size-3.5 text-muted-foreground" />
-    </DropdownMenuTrigger>
+    </Trigger>
   );
 }
 
