@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
   Check, CircleAlert, ClipboardCheck, FileText, Image, Layers3, Ruler, ScanSearch, ScanText, SquareDashedMousePointer, Wrench, X,
 } from "lucide-react";
@@ -7,6 +7,7 @@ import { TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components
 import { traceModel, type ActivityStep } from "@/lib/comic/agent/activity";
 import { cn } from "@/lib/utils";
 import { TraceCost, TraceDuration } from "./trace-cost";
+import { TraceAction, TraceActions } from "./trace-action";
 
 const icons = {
   directComposition: ScanSearch,
@@ -36,16 +37,17 @@ export function Elapsed({ startedAt }: { startedAt: number }) {
 }
 
 export function OperationLine({ step }: { step: ActivityStep }) {
+  const action = useContext(TraceActions)?.action(step);
   const { tool, status, durationMs, startedAt, label } = step;
   const Icon = tool ? icons[tool] : ClipboardCheck;
   const running = status === "running";
   const problem = status === "review" || status === "interrupted";
   const Indicator = status === "review" ? CircleAlert : status === "interrupted" ? X : Check;
   return (
-    <div className="w-full! min-w-0 flex-col">
+    <TraceAction action={action} className="w-full! min-w-0 flex-col">
       <TraceLine status={running ? "running" : problem ? "error" : undefined} className="w-full flex-wrap gap-x-1.5 gap-y-0.5">
         <TraceIcon className={cn(running && "text-primary")}><Icon /></TraceIcon>
-        <TraceTitle className="flex-[1_1_7rem] overflow-visible text-clip whitespace-normal">
+        <TraceTitle className="flex-[1_1_5rem] overflow-visible text-clip whitespace-normal">
           {label}{running && "…"}
           {status === "corrected" && <span className="font-medium text-foreground"> · correction validée</span>}
           {status === "review" && " · à revoir"}
@@ -54,17 +56,21 @@ export function OperationLine({ step }: { step: ActivityStep }) {
         {running && <span className="sr-only">En cours</span>}
         {status === "done" && <span className="sr-only">Étape terminée</span>}
         {running && startedAt !== undefined && <Elapsed startedAt={startedAt} />}
-        {durationMs !== undefined && <TraceDuration ms={durationMs} />}
-        {!running && <TraceIcon><Indicator className="size-3" /></TraceIcon>}
+        {!running && (
+          <span className="ml-auto flex items-center gap-1">
+            {durationMs !== undefined && <TraceDuration ms={durationMs} />}
+            <TraceIcon><Indicator className="size-3" /></TraceIcon>
+          </span>
+        )}
         {step.cost && <TraceCost cost={step.cost} />}
       </TraceLine>
       {(step.target || step.detail || step.model) && (
-        <div className="mt-0.5 pl-5 text-[11px] leading-4 text-muted-foreground">
+        <span className="mt-0.5 block pl-5 text-[11px] leading-4 text-muted-foreground">
           {step.target && <span className="font-medium text-foreground">{step.target}</span>}
           {step.target && step.detail && " · "}{step.detail}
-          {step.model && <div>{traceModel(step.model)}</div>}
-        </div>
+          {step.model && <span className="block">{traceModel(step.model)}</span>}
+        </span>
       )}
-    </div>
+    </TraceAction>
   );
 }

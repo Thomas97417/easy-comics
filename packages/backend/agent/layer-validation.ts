@@ -14,11 +14,18 @@ type Target = Size &
     copied?: boolean;
   };
 
+export class PlanIssue extends Error {
+  constructor(message: string, readonly reason: "invalid" | "locked" | "missing" | "page" | "duplicate" | "frame") {
+    super(message);
+  }
+}
+
 export function ensure(
   ok: unknown,
   message = "Découpage invalide. Précisez les cases ou les calques à modifier.",
+  reason: PlanIssue["reason"] = "invalid",
 ): asserts ok {
-  if (!ok) throw new Error(message);
+  if (!ok) throw new PlanIssue(message, reason);
 }
 
 // The selection is only a hint. Inherit locks even if the snapshot only marks the group.
@@ -66,16 +73,16 @@ export function planLayers(context: AgentContext) {
   return function forPage(pageId: string) {
     function lookup(id: string) {
       const t = targets.get(id);
-      ensure(t && t.pageId === pageId, "Calque indisponible sur cette planche. Vérifiez son identifiant.");
+      ensure(t && t.pageId === pageId, "Calque indisponible sur cette planche. Vérifiez son identifiant.", "missing");
       return t;
     }
     function edit(id: string) {
       const t = lookup(id);
-      ensure(t.editable, "Calque indisponible. Vérifiez les verrous des calques et groupes.");
+      ensure(t.editable, "Calque indisponible. Vérifiez les verrous des calques et groupes.", "locked");
       return t;
     }
     function insert(id: string, kind: Target["kind"], size: Size) {
-      ensure(!targets.has(id), "Chaque nouvel élément doit avoir un identifiant unique.");
+      ensure(!targets.has(id), "Chaque nouvel élément doit avoir un identifiant unique.", "duplicate");
       const t: Target = { pageId, kind, editable: true, width: size.width, height: size.height };
       targets.set(id, t);
       return t;
@@ -189,7 +196,7 @@ export function planLayers(context: AgentContext) {
 
 function validatePatch(t: Target, patch: Extract<AgentCommand, { tool: "updateLayer" }>["patch"]) {
   ensure(t.kind !== "group" && Object.keys(patch).length);
-  ensure(patch.locked !== false, "Seul le créateur peut déverrouiller un calque.");
+  ensure(patch.locked !== false, "Seul le créateur peut déverrouiller un calque.", "locked");
   ensure(!patch.shape || !patch.polygon, "Choisissez une silhouette ou un polygone.");
   for (const key of Object.keys(patch)) {
     if (["text", "font", "fontSize", "align", "verticalAlign", "color", "textStroke"].includes(key))

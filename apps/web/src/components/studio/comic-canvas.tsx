@@ -11,6 +11,7 @@ import { LayerPreview } from "./number-preview";
 import { SequenceStrip, type StripProps } from "./sequence-strip";
 import { CanvasArtwork } from "./canvas-artwork";
 import { CanvasGuides } from "./canvas-guides";
+import { TraceHighlight } from "./agent/trace-canvas";
 import { CanvasLayerOverlay } from "./canvas-layer-overlay";
 import { MangaOverlay } from "./bubbles/manga-overlay";
 import { MangaEditorContext } from "./bubbles/use-manga-editor";
@@ -218,6 +219,7 @@ export function ComicCanvas({
       )}
       {setGap && canSelect && <GapHandle gap={page.gapAfter ?? 0} scale={scale} commit={setGap} />}
       <CanvasGuides guides={[...snapGuides, ...measurements]} page={page} scale={scale} />
+      <TraceHighlight page={page} scale={scale} viewport={viewport} />
       {!layers.length && !bubbleToAdd && canSelect && (
         <button
           type="button"

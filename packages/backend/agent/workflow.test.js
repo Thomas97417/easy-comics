@@ -98,6 +98,25 @@ test("découpage obligatoire en mode direct, double soumission et reprise après
   expect((await state()).active).toBeUndefined();
 });
 
+test("les liens du canevas ne conservent que les cases appliquées, après les exclusions", async () => {
+  const { alice, state, queued } = await setup();
+  provider();
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  await alice.mutation(agent.turns.approve, { id, changes: [] });
+  await queued.shift()();
+  await queued.shift()();
+  const finish = layers => alice.mutation(agent.turns.finish, {
+    id, applied: true, excluded: ["frame:b"], links: { pages: [], layers },
+  });
+  const layer = { alias: "a", id: crypto.randomUUID() };
+  await expect(finish([{ ...layer, alias: "b" }])).rejects.toThrow("Lien de canevas");
+  await expect(finish([{ ...layer, id: "invalide" }])).rejects.toThrow("Lien de canevas");
+  await expect(finish([layer, layer])).rejects.toThrow("Lien de canevas");
+  await finish([layer]);
+  expect((await state()).turns[0].trace.links).toEqual({ pages: [], layers: [layer] });
+});
+
 test("une image facturée mais illisible est comptée une seule fois avant reprise", async () => {
   const { alice, state, queued } = await setup();
   provider();

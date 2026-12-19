@@ -1,4 +1,4 @@
-import type { PlanningOperation } from "./activity";
+import type { Operation, PlanningOperation } from "./activity";
 import type { AgentContext, AgentPlan } from "./commands";
 import { lockedLayerIds } from "./layer-validation";
 
@@ -14,6 +14,40 @@ function count(n: number, label: string) {
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? value as Record<string, unknown> : {};
+}
+
+// Keep only indices into the immutable project snapshot, never tool-supplied IDs.
+export function toolFocus(tool: Tool, args: unknown, context?: AgentContext) {
+  if (!context) return;
+  const { pageId, id, boxes } = record(args);
+  const page = context.pages.findIndex(p => p.id === (tool === "inspectPage" ? pageId : context.active));
+  if (page < 0) return;
+  if (tool === "inspectPage") return { page, layers: [] };
+  const ids = tool === "inspectLayer" ? [id] : tool === "inspectSelection" ? context.selection :
+    tool === "validateLayout" && Array.isArray(boxes) ? boxes.slice(0, 64).map(box => record(box).id) : [];
+  const selected = new Set(ids);
+  const layers = context.layers.flatMap((layer, i) => selected.has(layer.id) ? [i] : []);
+  if (layers.length) return { page, layers };
+}
+
+export function layoutFocus(value: unknown, context?: AgentContext) {
+  const { overlaps, outside } = record(value);
+  if (!context || !Array.isArray(overlaps) || !Array.isArray(outside)) return;
+  const conflicts = new Set([...overlaps.flat(), ...outside]);
+  if (!conflicts.size) return;
+  const page = context.pages.findIndex(p => p.id === context.active);
+  const layers = context.layers.flatMap((layer, i) => conflicts.has(layer.id) ? [i] : []);
+  if (page >= 0) return { page, layers };
+}
+
+export function traceLocations(operations?: Operation[], context?: AgentContext) {
+  if (!context || !operations?.some(op => "focus" in op && op.focus)) return;
+  return operations.map(op => {
+    if (!("focus" in op) || !op.focus) return null;
+    const pageId = context.pages[op.focus.page]?.id;
+    const layerIds = op.focus.layers.flatMap(i => context.layers[i]?.id ?? []);
+    return pageId ? { pageId, layerIds } : null;
+  });
 }
 
 // Worker-local only. A successful check on different layers must not clear an earlier alert.

@@ -27,6 +27,28 @@ const view = (turn) => createElement(PlanningActivity, { turn });
 const step = { tool: "inspectPage", status: "running", startedAt: Date.now() };
 const done = { ...step, status: "done", durationMs: 1200 };
 
+test("la trace distingue la correction en cours, la réussite et l’échec sans compter deux fois le même problème", async () => {
+  const check = { ...done, tool: "proposeChanges", status: "review", detail: "Case introuvable" };
+  const repair = { ...step, tool: "repairPlan", repair: "model" };
+  const ui = render(view({ status: "planning", operations: [check, repair] }));
+  expect(ui.getByRole("status").textContent).toBe("Correction automatique en cours…");
+  expect(ui.getByText("Correction par l’agent…")).toBeTruthy();
+  const operations = [{ ...check, status: "corrected" }, { ...repair, status: "done", cost: { amount: .02, known: true } }];
+  ui.rerender(view({ status: "approval", operations }));
+  const header = ui.getByRole("button");
+  expect(header.textContent).toBe("2 étapes effectuées · 1 correction automatique");
+  await act(async () => fireEvent.click(header));
+  expect(ui.container.textContent).toContain("correction validée");
+  expect(ui.container.textContent).toContain("Case introuvable");
+  expect(ui.getByText("Correction par l’agent").closest('[data-slot="trace-line"]').textContent).toMatch(/0,02\s\$US/);
+  ui.rerender(view({ status: "approval", operations: [operations[0], { ...repair, status: "done", repair: "local" }] }));
+  expect(ui.getByText("Correction automatique locale")).toBeTruthy();
+  expect(ui.container.textContent).not.toContain("$US");
+  ui.rerender(view({ status: "failed", operations: [check, { ...repair, status: "review" }] }));
+  expect(header.textContent).toBe("Échec de la correction automatique");
+  expect(ui.container.textContent).not.toContain("correction validée");
+});
+
 test("les étapes apparaissent en direct puis se replient avec les compteurs à la fin de la réponse", async () => {
   const ui = render(view({ status: "planning" }));
   expect(ui.getByRole("status").textContent).toBe("Préparation de la proposition…");

@@ -10,6 +10,8 @@ import type { ComicPage } from "@/lib/comic/model";
 import { GeneratedImages, MessageAttachments } from "./message-images";
 import { Storyboard } from "./storyboard";
 import { PlanningActivity } from "./planning-activity";
+import { WorkPlanPanel } from "./work-plan-panel";
+import { TraceNavigation } from "./trace-navigation";
 import { MessageAnnotations } from "./message-annotations";
 import { draftForTurn, type StoryboardDraft } from "./use-storyboard-draft";
 import { TurnActivity } from "./turn-activity";
@@ -149,7 +151,11 @@ export function Messages({
                   <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
                   Agent IA
                 </h3>
-                <PlanningActivity turn={turn} targets={targets} preview={current ? proposal.director.current : undefined} />
+                <WorkPlanPanel turn={turn} plan={plan} proposal={current ? proposal : undefined} />
+                <TraceNavigation turn={turn} pages={pages} draftKey={draftKey} plan={plan}
+                  director={current ? proposal.director : undefined}>
+                  <PlanningActivity turn={turn} targets={targets} preview={current ? proposal.director.current : undefined} />
+                </TraceNavigation>
                 {current && turn.status === "planning" && turn.partial && (
                   <p className="whitespace-pre-wrap" aria-busy="true">{turn.partial}</p>
                 )}

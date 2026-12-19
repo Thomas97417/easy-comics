@@ -222,6 +222,37 @@ test("les appels d’outils et les illustrations partagent le quota Trame avec u
   expect(await usage()).toBeNull();
 });
 
+test("Trame compte chaque appel de correction une fois et garde les prix internes hors de la trace", async () => {
+  const { alice, usage, queued, state } = await subscriber();
+  const mock = spyOn(globalThis, "fetch").mockImplementation(async () => {
+    const patch = { margin: mock.mock.calls.length === 1 ? 600 : 40 };
+    const commands = [{ tool: "updatePage", pageId: "p1", patch }];
+    return routerStream({ content: JSON.stringify({ message: "Marges", commands }) }, .015);
+  });
+  await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  const [turn] = (await state()).turns;
+  expect(mock).toHaveBeenCalledTimes(2);
+  expect(turn).toMatchObject({ status: "ready", calls: 2, spent: 0, planningUsage: { cost: "included" } });
+  expect(turn.operations.at(-1)).toMatchObject({ repair: "model", status: "done", cost: "included" });
+  expect(await usage()).toMatchObject({ remaining: 85, usage: { chat: 15, images: 0 } });
+});
+
+test("un quota épuisé entre le diagnostic et la correction bloque l’appel suivant", async () => {
+  process.env.TRAME_WEEKLY_USD = "0.01";
+  const { alice, usage, queued, state } = await subscriber();
+  const commands = [{ tool: "updatePage", pageId: "p1", patch: { margin: 600 } }];
+  const mock = spyOn(globalThis, "fetch").mockImplementation(async () =>
+    routerStream({ content: JSON.stringify({ message: "Marges", commands }) }, .01));
+  await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  const [turn] = (await state()).turns;
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(turn).toMatchObject({ status: "failed", error: expect.stringContaining("Quota Trame"), calls: 1 });
+  expect(turn.operations.at(-1)).toMatchObject({ repair: "model", status: "interrupted" });
+  expect((await usage()).remaining).toBe(0);
+});
+
 test("deux conversations ne peuvent pas dépenser la même réserve et la semaine suivante repart à 100 %", async () => {
   process.env.TRAME_WEEKLY_USD = "0.005";
   const { t, alice, usage, update } = await subscriber();

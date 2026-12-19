@@ -51,6 +51,9 @@ test("le fil conducteur guide le scénario sans être injecté dans chaque dessi
   const text = "Dessine Iris sur le quai.";
   const id = await alice.mutation(agent.turns.send, { ...sendArgs, text, expectedCardIds: [guide._id, ink._id] });
   await alice.mutation(agent.studio.setCardEnabled, { draftKey, id: guide._id, enabled: false });
+  const trace = (await state()).turns[0].trace;
+  expect(trace.cards[1]).toEqual({ name: storyGuideName, kind: "story" });
+  expect((await alice.query(agent.studio.traceCard, { id, index: 1 })).description).toBe(story.description);
   await queued.shift()();
   const [chat] = await requestsTo("/chat/completions");
   const input = JSON.parse(routerText(chat.messages[1]));

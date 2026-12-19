@@ -8,6 +8,8 @@ import { reservation } from "../billing/tables";
 export const scope = { ownerId: v.string(), draftKey: v.string() };
 export const conversationKey = v.optional(v.string());
 export const conversationArgs = { draftKey: v.string(), conversationKey };
+const link = v.object({ alias: v.string(), id: v.string() });
+export const appliedLinks = v.object({ pages: v.array(link), layers: v.array(link) });
 export const directProvider = v.union(v.literal("gemini"), v.literal("openai"));
 export const agentProvider = v.union(v.literal("openrouter"), directProvider);
 export const directKeyPreview = v.union(
@@ -155,6 +157,7 @@ export const agentTables = {
     status,
     plan: v.optional(v.string()),
     excluded: v.optional(v.array(v.string())),
+    links: v.optional(appliedLinks),
     partial: v.optional(v.string()),
     activity: v.optional(v.array(v.string())), // Historical planning labels.
     operations: v.optional(v.array(operation)),

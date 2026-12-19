@@ -11,6 +11,7 @@
 import type * as agent_access from "../agent/access.js";
 import type * as agent_cardLibrary from "../agent/cardLibrary.js";
 import type * as agent_cardSeries from "../agent/cardSeries.js";
+import type * as agent_corrections from "../agent/corrections.js";
 import type * as agent_credentials from "../agent/credentials.js";
 import type * as agent_dictation from "../agent/dictation.js";
 import type * as agent_direct from "../agent/direct.js";
@@ -94,6 +95,7 @@ declare const fullApi: ApiFromModules<{
   "agent/access": typeof agent_access;
   "agent/cardLibrary": typeof agent_cardLibrary;
   "agent/cardSeries": typeof agent_cardSeries;
+  "agent/corrections": typeof agent_corrections;
   "agent/credentials": typeof agent_credentials;
   "agent/dictation": typeof agent_dictation;
   "agent/direct": typeof agent_direct;

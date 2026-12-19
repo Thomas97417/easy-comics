@@ -30,6 +30,10 @@ const timing = {
 export const planningOperation = v.object({
   ...timing, tool: v.union(...planningTools.map((tool) => v.literal(tool))),
   invalidPlan: v.optional(v.literal(true)),
+  repair: v.optional(v.union(v.literal("local"), v.literal("model"))),
+  correctedCommands: v.optional(v.array(v.number())),
+  focus: v.optional(v.object({ page: v.number(), layers: v.array(v.number()) })),
+  reference: v.optional(v.id("agentFiles")),
 });
 export const operation = v.union(
   planningOperation,
@@ -37,6 +41,15 @@ export const operation = v.union(
 );
 export type PlanningOperation = Infer<typeof planningOperation>;
 export type Operation = Infer<typeof operation>;
+
+// Approval replaces the draft with the retained commands. Keep the original
+// diagnosis and link only the corrections that survived the author's choices.
+export function retainedOperations(operations: Operation[] | undefined, indexes: number[]) {
+  const positions = new Map(indexes.map((original, position) => [original, position]));
+  return operations?.map(op => op.tool === "repairPlan" && op.correctedCommands
+    ? { ...op, correctedCommands: op.correctedCommands.flatMap(i => positions.get(i) ?? []) }
+    : op);
+}
 
 export const planningUsage = v.object({
   startedAt: v.number(), durationMs: v.optional(v.number()), calls: v.number(), tokens: v.number(),

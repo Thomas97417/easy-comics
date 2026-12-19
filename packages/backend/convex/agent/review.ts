@@ -1,14 +1,29 @@
 import { ConvexError } from "convex/values";
 import { isImageSource } from "../../agent/annotations";
-import { contextSchema, planSchema, type AgentContext } from "../../agent/commands";
-import { layerReferences } from "../../agent/references";
+import { contextSchema, planSchema, type AgentContext, type AgentPlan } from "../../agent/commands";
+import { layerReferences, resultLayers } from "../../agent/references";
 import { reviewPlan } from "../../agent/review";
 import { revisePlan, validatePlan, type Drawing } from "../../agent/validate";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { owned } from "./access";
+import { isUuid, owned } from "./access";
 
 type Turn = Doc<"agentTurns">;
+
+// The editor allocates UUIDs locally. Only accept navigation links for aliases
+// actually created in the retained plan, never remap an existing project ID.
+function checkLinks(plan: AgentPlan, context: AgentContext, links: NonNullable<Turn["links"]>) {
+  const pages = new Set(plan.commands.flatMap(c => c.tool === "createPage" ? [c.pageId] : []));
+  const layers = new Set(plan.commands.flatMap(resultLayers));
+  const used = new Set([...context.pages, ...context.layers].map(item => item.id));
+  for (const layer of context.layers) layers.delete(layer.id);
+  for (const [entries, allowed] of [[links.pages, pages], [links.layers, layers]] as const) {
+    for (const { alias, id } of entries) {
+      if (!allowed.delete(alias) || !isUuid(id) || used.has(id)) throw new ConvexError("Lien de canevas invalide.");
+      used.add(id);
+    }
+  }
+}
 
 export function messageImages(turn: Turn, context?: AgentContext) {
   const sources = turn.messageSources ?? turn.sources;
@@ -63,14 +78,17 @@ export function summarizeProposal(turn: Turn) {
   }
 }
 
-export function reviewedPlan(turn: Turn, excluded: string[], changes: { index: number; value: string }[] = []) {
+export function reviewedPlan(
+  turn: Turn, excluded: string[], changes: { index: number; value: string }[] = [], links?: Turn["links"],
+) {
   if (!turn.plan) throw new ConvexError("Proposition introuvable.");
   const context = contextSchema.parse(JSON.parse(turn.context));
   const original = context.pages.find((page) => page.id === context.active);
   const plan = revisePlan(planSchema.parse(JSON.parse(turn.plan)), changes);
   const review = reviewPlan(plan, original && { ...original, layers: context.layers }, excluded);
   if (!review.count) throw new ConvexError("Aucun changement retenu.");
-  return { ...validatePlan(review.plan, context), excluded: review.excluded };
+  if (links) checkLinks(review.plan, context, links);
+  return { ...validatePlan(review.plan, context), excluded: review.excluded, indexes: review.indexes };
 }
 
 // Only approved retouches need a source. The chat may already have supplied it.

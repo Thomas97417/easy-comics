@@ -1,5 +1,5 @@
-import { Fragment, useState } from "react";
-import { CircleAlert, ListChecks, LoaderCircle } from "lucide-react";
+import { Fragment, useContext, useState } from "react";
+import { CircleAlert, ListChecks, LoaderCircle, LocateFixed } from "lucide-react";
 import {
   Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceIcon, TraceLine, TraceTitle,
 } from "@/components/ui/trace";
@@ -7,6 +7,9 @@ import { activitySteps, renderSteps } from "@/lib/comic/agent/activity";
 import { OperationLine } from "./operation-line";
 import { ChatUsage, TraceCost } from "./trace-cost";
 import { TraceAttempts } from "./trace-attempts";
+import { TraceActions } from "./trace-action";
+import { TraceCanvas } from "./trace-canvas";
+import { TraceLinks } from "./trace-links";
 import type { Turn } from "./types";
 
 type Props = {
@@ -19,19 +22,30 @@ export function PlanningActivity({ turn, targets, preview }: Props) {
   const [open, setOpen] = useState<boolean>();
   const { calls, tokens } = turn;
   const planning = turn.status === "planning";
-  const steps = [...activitySteps(turn.operations, turn.activity, turn.costs?.images), ...renderSteps(preview)];
+  const steps = [
+    ...activitySteps(turn.operations, turn.activity, turn.costs?.images, turn.trace?.locations),
+    ...renderSteps(preview),
+  ];
   const count = steps.filter(step => step.status !== "running" && step.status !== "interrupted").length;
   const running = steps.find(step => step.status === "running");
   const busy = planning || !!running;
   const retries = turn.retries?.reduce((sum, n) => sum + n, 0) ?? 0;
   const legacyCosts = !turn.costs && turn.spent > 0 && turn.outputs.length > 0;
-  const details = !!(steps.length || calls || tokens || turn.costs || legacyCosts || retries);
+  const actions = useContext(TraceActions);
+  const canvas = useContext(TraceCanvas);
+  const canLocate = canvas && actions && (actions.changes.length > 0 || steps.some(step => actions.action(step)?.target));
+  const links = canLocate || (actions && turn.trace?.cards.length);
+  const details = !!(steps.length || calls || tokens || turn.costs || legacyCosts || retries || links);
   if (!planning && !details) return null;
 
-  const review = steps.filter((step) => step.status === "review").length;
+  const review = steps.filter(step => step.status === "review" && !step.repair).length;
   const interrupted = turn.status === "failed" || steps.some((step) => step.status === "interrupted");
-  const live = !planning && running ? running.label + "…" : turn.partial ? "Rédaction de la réponse…" : "Préparation de la proposition…";
-  const summary = interrupted ? "Activité interrompue" : !count ? turn.planningUsage?.detail ?? "Détails de l’activité"
+  const corrections = steps.filter(step => step.repair && step.status === "done").length;
+  const failedRepair = steps.find(step => step.repair && (step.status === "review" || step.status === "interrupted"));
+  const live = running?.repair ? "Correction automatique en cours…"
+    : !planning && running ? running.label + "…" : turn.partial ? "Rédaction de la réponse…" : "Préparation de la proposition…";
+  const summary = failedRepair ? (failedRepair.status === "review" ? "Échec de la correction automatique" : "Correction automatique interrompue")
+    : interrupted ? "Activité interrompue" : !count ? turn.planningUsage?.detail ?? "Détails de l’activité"
     : count === 1 ? "1 étape effectuée" : `${count} étapes effectuées`;
   const usage = turn.planningUsage;
   const firstOutput = !usage && turn.direction ? -1 : steps.findIndex(step =>
@@ -46,9 +60,13 @@ export function PlanningActivity({ turn, targets, preview }: Props) {
       </TraceIcon>
       <TraceTitle role={busy ? "status" : undefined} className="whitespace-normal">
         {busy ? live : summary}
-        {!busy && review > 0 && <span className="text-destructive"> · {review} à revoir</span>}
+        {!busy && corrections > 0 && ` · ${corrections} correction${corrections > 1 ? "s" : ""} automatique${corrections > 1 ? "s" : ""}`}
+        {!busy && !failedRepair && review > 0 && <span className="text-destructive"> · {review} à revoir</span>}
         {retries > 0 && ` · ${retries} reprise${retries > 1 ? "s" : ""}`}
       </TraceTitle>
+      {canLocate && (
+        <TraceIcon className="text-primary" title="Localiser les éléments sur le canevas"><LocateFixed /></TraceIcon>
+      )}
     </TraceLine>
   );
 
@@ -79,6 +97,7 @@ export function PlanningActivity({ turn, targets, preview }: Props) {
                 </div>
               )}
               {legacyCosts && <p className="text-[11px]">Seul le total a été enregistré pour cette demande.</p>}
+              <TraceLinks turn={turn} />
             </Trace>
           </TraceCollapsibleContent>
         </TraceCollapsible>

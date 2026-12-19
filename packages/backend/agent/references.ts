@@ -1,5 +1,12 @@
 import type { AgentCommand } from "./commands";
 
+// Unlike dependencies, these are the visible results of the command.
+export function resultLayers(command: AgentCommand): string[] {
+  if (command.tool === "createLayout") return command.frames.map(frame => frame.id);
+  if (command.tool === "cutPanel") return [command.id, command.secondId];
+  return "id" in command ? [command.id] : [];
+}
+
 // All aliases and existing layers that a command needs. New aliases are resolved
 // by reviewPlan; only existing IDs become protected while a proposal is pending.
 export function layerReferences(command: AgentCommand): string[] {

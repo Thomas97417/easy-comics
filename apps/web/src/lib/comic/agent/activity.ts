@@ -1,10 +1,14 @@
-import { planningLabels, planningTools, type Operation } from "@my-better-t-app/backend/agent/activity";
+import { planningLabels, planningTools, type Operation, type PlanningOperation } from "@my-better-t-app/backend/agent/activity";
 import type { Charge } from "@my-better-t-app/backend/agent/costs";
 import { chatModels, imageModels, providerNames } from "@my-better-t-app/backend/agent/models";
 import type { StoryboardPage } from "./storyboard";
 import type { RenderReview } from "./composition/render";
 
 export type ActivityStep = {
+  location?: { pageId: string; layerIds: string[] };
+  reference?: PlanningOperation["reference"];
+  repair?: PlanningOperation["repair"];
+  correctedCommands?: number[];
   label: string;
   tool?: Operation["tool"];
   status: Operation["status"];
@@ -43,6 +47,7 @@ export function renderSteps(preview?: { pages: { id: string; name: string }[]; c
     if (!report) return [];
     return [{
       label: "Contrôle du rendu", target: name,
+      location: { pageId: id, layerIds: report.layerIds ?? [] },
       status: report.warnings.length ? "review" : report.adjusted.length ? "corrected" : "done",
       detail: [
         report.checked && `${report.checked} élément${report.checked > 1 ? "s vérifiés" : " vérifié"}`,
@@ -62,7 +67,10 @@ function legacyStep(text: string): ActivityStep {
   };
 }
 
-export function activitySteps(operations: Operation[] = [], activity: string[] = [], imageCosts: Charge[] = []): ActivityStep[] {
+export function activitySteps(
+  operations: Operation[] = [], activity: string[] = [], imageCosts: Charge[] = [],
+  locations?: (ActivityStep["location"] | null)[],
+): ActivityStep[] {
   // The current illustration has its own progress bar next to the storyboard.
   const steps = operations.flatMap((op, index): ActivityStep[] => {
     if (op.tool === "illustration" && op.status === "running") return [];
@@ -72,8 +80,11 @@ export function activitySteps(operations: Operation[] = [], activity: string[] =
       next?.tool === "repairPlan" && next.status === "done";
     return [{
       ...op,
+      location: locations?.[index] ?? undefined,
       status: repaired ? "corrected" : op.status,
-      label: op.tool === "illustration" ? `Illustration ${op.image}` : planningLabels[op.tool],
+      label: op.tool === "illustration" ? `Illustration ${op.image}`
+        : op.repair === "local" ? "Correction automatique locale"
+        : op.repair === "model" ? "Correction par l’agent" : planningLabels[op.tool],
       cost: op.cost ?? (op.tool === "illustration" && !op.model ? imageCosts[op.image - 1] : undefined),
     }];
   });

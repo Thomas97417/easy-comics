@@ -112,6 +112,11 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
     { detail: "Plan final validé" },
   ]);
   expect(JSON.stringify(turn.operations)).not.toMatch(/Bonjour|Salut|speech|call_inspectPage/);
+  expect(turn.trace.locations).toEqual([
+    { pageId: "p1", layerIds: [] }, { pageId: "p1", layerIds: ["speech"] },
+    { pageId: "p1", layerIds: ["other"] }, { pageId: "p1", layerIds: ["speech", "other"] },
+    null, null,
+  ]);
   expect(JSON.parse(turn.plan).commands[0].patch).toEqual({ x: 280 });
   expect(requests).toHaveLength(3);
   const [first, second, final] = requests;
@@ -265,7 +270,7 @@ test("un zoom ne lit que les pages jointes et le modèle reçoit une vraie image
   const page = await sharp({ create: { width: 80, height: 100, channels: 3, background: "blue" } }).png().toBuffer();
   const references = [
     { label: "Pièce jointe", mimeType: "image/png", base64: "AAAA" },
-    { label: "Page de référence · Planche A", page: true, mimeType: "image/png", base64: page.toString("base64") },
+    { label: "Page de référence · Planche A", file: "local-reference", page: true, mimeType: "image/png", base64: page.toString("base64") },
   ];
   const requests = [];
   spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -276,7 +281,10 @@ test("un zoom ne lit que les pages jointes et le modèle reçoit une vraie image
     return routerStream({ content: JSON.stringify({ message: "Détail examiné.", commands: [] }) });
   });
   const turn = { settings: defaultOptions, _id: "test", spent: 0, costKnown: true, sources: [] };
-  await planRequest("test", turn, "{}", context, references, async () => true);
+  const updates = [];
+  await planRequest("test", turn, "{}", context, references, async progress => { updates.push(progress); return true; });
+  expect(updates.at(-1).operations[0].reference).toBe("local-reference");
+  expect(JSON.stringify(requests)).not.toContain("local-reference");
   expect(requests).toHaveLength(2);
   const last = requests[1].messages.at(-1);
   const url = last.content.find((part) => part.type === "image_url").image_url.url;

@@ -21,10 +21,12 @@ function HistoryList({ turn, image = 0 }: Props) {
     op.tool === "illustration" && op.image === image && op.cost) ? turn.costs?.images[image - 1] : undefined;
   return (
     <div className="space-y-2 text-[11px] leading-4 text-muted-foreground">
-      {results.map(({ number, model, error, planningUsage, operations, activity }) => (
+      {results.map(({ number, model, error, planningUsage, operations, activity, locations }) => (
         <div key={number} className="space-y-1.5">
           <div className="font-medium text-foreground">Tentative {number} · échec</div>
-          {activitySteps(operations, activity).map((step, index) => <OperationLine key={index} step={step} />)}
+          {activitySteps(operations, activity, [], locations).map((step, index) => (
+            <OperationLine key={index} step={{ ...step, correctedCommands: undefined }} />
+          ))}
           {planningUsage && <ChatUsage usage={planningUsage} model={model} />}
           {!planningUsage && !operations?.some(op => op.cost) && (
             <div>{traceModel(model)} · Coût non détaillé</div>
