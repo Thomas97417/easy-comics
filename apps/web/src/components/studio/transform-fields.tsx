@@ -15,6 +15,7 @@ import {
 import { alignToPage, clamp, normalizeAngle } from "@/lib/comic/geometry";
 import type { ComicPage, Layer, LayerUpdate } from "@/lib/comic/model";
 import { NumberField } from "./inspector-fields";
+import { useLayerNumber } from "./number-preview";
 import { IconButton } from "./studio-controls";
 
 type Props = {
@@ -42,23 +43,21 @@ export function TransformFields({
   onChange,
 }: Omit<Props, "page">) {
   const disabled = layer.locked;
+  const number = useLayerNumber(layer.id, onChange);
   const AspectIcon = keepAspect ? Link2 : Unlink2;
 
-  function resize(axis: "width" | "height", value: number) {
+  function resize(axis: "width" | "height", value: number): LayerUpdate {
     const other = axis === "width" ? "height" : "width";
-    if (!keepAspect) {
-      onChange({ [axis]: value });
-      return;
-    }
+    if (!keepAspect) return { [axis]: value };
     const scale = clamp(
       value / layer[axis],
       1 / Math.min(layer.width, layer.height),
       8000 / Math.max(layer.width, layer.height),
     );
-    onChange({
+    return {
       [axis]: Math.round(layer[axis] * scale),
       [other]: Math.round(layer[other] * scale),
-    });
+    };
   }
 
   return (
@@ -71,14 +70,14 @@ export function TransformFields({
             label="Position X"
             prefix="X"
             value={layer.x}
-            onCommit={(x) => onChange({ x })}
+            {...number((x) => ({ x }))}
             disabled={disabled}
           />
           <NumberField
             label="Position Y"
             prefix="Y"
             value={layer.y}
-            onCommit={(y) => onChange({ y })}
+            {...number((y) => ({ y }))}
             disabled={disabled}
           />
         </div>
@@ -102,7 +101,7 @@ export function TransformFields({
             value={layer.width}
             min={1}
             max={8000}
-            onCommit={(width) => resize("width", width)}
+            {...number((width) => resize("width", width))}
             disabled={disabled}
           />
           <NumberField
@@ -111,7 +110,7 @@ export function TransformFields({
             value={layer.height}
             min={1}
             max={8000}
-            onCommit={(height) => resize("height", height)}
+            {...number((height) => resize("height", height))}
             disabled={disabled}
           />
         </div>
@@ -123,7 +122,7 @@ export function TransformFields({
             label="Rotation en degrés"
             value={layer.rotation}
             suffix="°"
-            onCommit={(rotation) => onChange({ rotation: normalizeAngle(rotation) })}
+            {...number((rotation) => ({ rotation: normalizeAngle(rotation) }))}
             disabled={disabled}
           />
           <IconButton

@@ -11,6 +11,7 @@ import type { ComicFont } from "@/lib/comic/fonts";
 import type { LayerUpdate, TextLayer } from "@/lib/comic/model";
 import { shouldFitText } from "@/lib/comic/paint-text";
 import { ChoiceField, ColorField, NumberField, TextField, type TextFieldDraft } from "./inspector-fields";
+import { useLayerNumber } from "./number-preview";
 import { IconButton } from "./studio-controls";
 import { TextStrokeFields } from "./text-stroke-fields";
 
@@ -35,6 +36,7 @@ const verticalAlignments = [
 type Props = { layer: TextLayer; draft?: TextFieldDraft; onChange: (patch: LayerUpdate) => void };
 
 export function TextAppearance({ layer, draft, onChange }: Props) {
+  const number = useLayerNumber(layer.id, onChange);
   const verticalAlign = layer.verticalAlign ?? "center";
   return (
     <section className="space-y-2.5 border-b px-4 py-4">
@@ -61,7 +63,7 @@ export function TextAppearance({ layer, draft, onChange }: Props) {
           min={6}
           max={640}
           value={layer.fontSize}
-          onCommit={(fontSize) => onChange({ fontSize })}
+          {...number((fontSize) => ({ fontSize }))}
           disabled={layer.locked}
         />
         <ColorField
