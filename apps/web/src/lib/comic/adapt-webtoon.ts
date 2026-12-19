@@ -1,17 +1,10 @@
 import { maxComicPages, maxComicTitleLength, maxSequenceHeight, webtoonWidth } from "@my-better-t-app/backend/comic-file";
-import { rotatedBounds } from "./geometry";
+import { scaledFontSizes } from "./fonts";
+import { rotatedBounds, unionBounds } from "./geometry";
 import { layoutLayers } from "./layer-stack";
 import { newPage, type Comic, type ComicPage, type LayerEntry, type ImagePlacement } from "./model";
 
 type Block = { entry: LayerEntry; box: ImagePlacement; index: number };
-
-function bounds(boxes: ImagePlacement[]) {
-  const x = Math.min(...boxes.map((b) => b.x));
-  const y = Math.min(...boxes.map((b) => b.y));
-  const width = Math.max(...boxes.map((b) => b.x + b.width)) - x;
-  const height = Math.max(...boxes.map((b) => b.y + b.height)) - y;
-  return { x, y, width, height };
-}
 
 // Chercher les gouttières qui traversent la rangée entière. Une bulle à cheval
 // sur deux cases, ou un groupe commun, empêche de les séparer.
@@ -36,7 +29,7 @@ function transform(entry: LayerEntry, scale: number, x: number, y: number): Laye
     result.radius *= scale;
     if (result.kind === "image" && result.imagePlacement) result.imagePlacement = rect(result.imagePlacement);
   } else if (result.kind !== "effect") {
-    result.fontSize *= scale;
+    Object.assign(result, scaledFontSizes(result, scale));
     if (result.textStroke) result.textStroke = { ...result.textStroke, width: result.textStroke.width * scale };
   }
   return result;
@@ -58,7 +51,7 @@ function sequence(page: ComicPage, entries: LayerEntry[], crop?: ImagePlacement)
 
 function adaptPage(page: ComicPage, rtl: boolean, available: number) {
   const blocks = page.layers.map((entry, index) => ({
-    entry, index, box: bounds(layoutLayers([entry]).map(rotatedBounds)),
+    entry, index, box: unionBounds(layoutLayers([entry]).map(rotatedBounds)),
   }));
   const whole = () => [sequence(page, page.layers)];
   if (available < 2 || blocks.some(({ box }) => !Number.isFinite(box.width))) return whole();
@@ -68,7 +61,7 @@ function adaptPage(page: ComicPage, rtl: boolean, available: number) {
   });
   if (cases.length < 2 || cases.length > available) return whole();
   return cases.map((part, index) => {
-    const crop = bounds(part.map((item) => item.box));
+    const crop = unionBounds(part.map((item) => item.box));
     const layers = part.sort((a, b) => a.index - b.index).map((item) => item.entry);
     return { ...sequence(page, layers, crop), name: `${page.name} · ${index + 1}` };
   });

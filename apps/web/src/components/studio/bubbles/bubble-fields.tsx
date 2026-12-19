@@ -1,4 +1,5 @@
 import { Checkbox } from "@/components/ui/checkbox";
+import { moveBubbleTail } from "@/lib/comic/bubbles/tail-edit";
 import { bubbleStyleOf } from "@/lib/comic/bubbles/style";
 import type { BubbleStyle } from "@/lib/comic/bubbles/style";
 import type { BubbleLayer, LayerUpdate } from "@/lib/comic/model";
@@ -12,21 +13,31 @@ const shapes = [
   { value: "rectangle", name: "Rectangle" },
   { value: "cloud", name: "Nuage" },
   { value: "burst", name: "Éclat" },
+  { value: "manga", name: "Manga" },
+  { value: "double", name: "Double" },
 ] as const;
 
 const outlines = [
   { value: "solid", name: "Continu" },
   { value: "dashed", name: "Tirets" },
   { value: "dotted", name: "Pointillé" },
+  { value: "pencil", name: "Crayon" },
 ] as const;
+
+const reliefLabels: Partial<Record<BubbleStyle["shape"], string>> = {
+  cloud: "Profondeur des ondulations",
+  burst: "Profondeur des pointes",
+};
 
 export function BubbleFields({ layer, onChange }: { layer: BubbleLayer; onChange: (patch: LayerUpdate) => void }) {
   const style = bubbleStyleOf(layer);
   const number = useLayerNumber(layer.id, onChange);
   const styleNumber = (key: keyof BubbleStyle) =>
-    number((value) => ({ bubbleStyle: { ...style, [key]: value } }));
+    number((value) => ({
+      bubbleStyle: key === "tailPosition" ? moveBubbleTail(layer, { tailPosition: value }) : { ...style, [key]: value },
+    }));
   const hasFill = layer.fill !== "transparent";
-  const reliefLabel = style.shape === "cloud" ? "Profondeur des ondulations" : "Profondeur des pointes";
+  const reliefLabel = reliefLabels[style.shape];
 
   function changeStyle(patch: Partial<BubbleStyle>) {
     if (Object.entries(patch).some(([key, value]) => style[key as keyof BubbleStyle] !== value)) {
@@ -61,7 +72,7 @@ export function BubbleFields({ layer, onChange }: { layer: BubbleLayer; onChange
             </div>
           </div>
         )}
-        {(style.shape === "cloud" || style.shape === "burst") && (
+        {reliefLabel && (
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-medium text-muted-foreground">{reliefLabel}</p>
             <div className="w-22">

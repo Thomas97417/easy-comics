@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { fireEvent } from "@testing-library/react/pure";
+import { moveBubbleTail } from "@/lib/comic/bubbles/tail-edit";
+import { studio } from "./bubbles/bubble-test-utils";
 import { mount, setupProjectTabs } from "./projects/project-tabs-test-utils";
 
 setupProjectTabs();
@@ -14,6 +16,30 @@ function typeNumber(field, value) {
   fireEvent.input(field, { target: { value } });
   fireEvent.keyUp(field, { key: "End" });
 }
+
+test("glisser l’attache prévisualise la queue entière et chaque réplique garde sa taille", async () => {
+  window.PointerEvent ??= window.MouseEvent;
+  const { ui, button, painted } = await studio();
+  fireEvent.click(button("Ajouter une bulle"));
+  fireEvent.click(button("Double"));
+  fireEvent.click(ui.getByRole("checkbox", { name: "Tailles indépendantes" }));
+  const [original] = painted();
+  const anchor = ui.getByLabelText("Position de l’attache");
+  pointer(anchor, "pointerdown", 10);
+  pointer(anchor, "pointermove", 23);
+  const expected = moveBubbleTail(original, { tailPosition: original.bubbleStyle.tailPosition + 10 });
+  expect(painted()[0].bubbleStyle).toEqual(expected);
+  pointer(anchor, "pointerup", 23);
+  expect(painted()[0].bubbleStyle).toEqual(expected);
+  const size = ui.getByLabelText("Taille maximale du texte · Bulle de gauche");
+  pointer(size, "pointerdown", 10);
+  pointer(size, "pointermove", 18);
+  expect(painted()[0]).toMatchObject({ fontSize: original.fontSize, secondFontSize: original.secondFontSize + 5 });
+  pointer(size, "pointercancel", 18);
+  expect(painted()[0].secondFontSize).toBe(original.secondFontSize);
+  fireEvent.click(button("Annuler"));
+  expect(painted()).toEqual([original]);
+});
 
 test("glisser modifie la planche en direct et ne crée qu’une étape d’annulation", async () => {
   const { ui, button } = await mount();

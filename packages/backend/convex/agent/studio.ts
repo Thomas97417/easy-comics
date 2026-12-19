@@ -175,6 +175,7 @@ export const get = query({
     return {
       settings: optionsSchema.parse(thread?.settings ?? await initialOptions(ctx, scope.ownerId)),
       supportsPageSettings: true,
+      supportsBubbleSettings: true,
       cards,
       memory: memory?.pages ?? [],
       active: thread?.active,

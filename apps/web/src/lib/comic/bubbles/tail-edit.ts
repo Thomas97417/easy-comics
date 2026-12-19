@@ -1,86 +1,100 @@
-import { clamp, rotate } from "../geometry";
-import type { Point } from "../geometry";
+import { clamp, localOffset, pointInLayer, type Point } from "../geometry";
 import type { BubbleLayer } from "../model";
-import { bubbleLayout } from "./layout";
+import { hasSquareCorners } from "./body-outline";
+import { contourPosition } from "./contour";
+import { bubbleLayout, type BubbleLayout } from "./layout";
 import { bubbleStyleOf, type BubbleStyle } from "./style";
-import { bubbleTailBase } from "./tail-base";
+import { bubbleTailBase, tailCoordinates, tailPoint } from "./tail-base";
 
-export type BubbleTailControl = "base-start" | "base-end" | "tip";
+export type BubbleTailControl = "base-start" | "base-end" | "tip" | "move";
+type Attachment = Pick<BubbleStyle, "tailSide" | "tailPosition">;
 
-function localOffset(layer: BubbleLayer, offset: Point): Point {
-  const { x, y } = rotate(offset, -layer.rotation);
-  return { x: layer.flipX ? -x : x, y: layer.flipY ? -y : y };
+export function withTip({ transform, span, depth, bottom, style }: BubbleLayout, point: Point): BubbleStyle {
+  // The side transform is orthogonal, so its transpose is its inverse.
+  const { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 } = transform;
+  const x = point.x - e;
+  const y = point.y - f;
+  const tailTip = ((a * x + b * y) / span) * 100;
+  const tailReach = ((c * x + d * y - bottom) / depth) * 100;
+  if (!Number.isFinite(tailTip) || !Number.isFinite(tailReach))
+    throw new Error("Agrandissez la bulle pour positionner sa queue.");
+  return { ...style, tailTip, tailReach };
 }
 
-// The side transform is orthogonal, so its transpose maps motion back to tail coordinates.
-function tailOffset({ x, y }: Point, { a = 1, b = 0, c = 0, d = 1 }: DOMMatrix2DInit): Point {
-  return { x: a * x + b * y, y: c * x + d * y };
-}
-
-export function aimBubbleTail(
-  layer: BubbleLayer,
-  target: Point,
-  overrides: Partial<Pick<BubbleStyle, "tailSide" | "tailPosition">>,
-): BubbleStyle {
+export function aimBubbleTail(layer: BubbleLayer, target: Point, overrides: Partial<Attachment>): BubbleStyle {
   const { width, height } = layer;
-  const offset = localOffset(layer, {
-    x: target.x - layer.x - width / 2,
-    y: target.y - layer.y - height / 2,
-  });
-  const horizontal = offset.x < 0 ? "left" : "right";
-  const vertical = offset.y < 0 ? "top" : "bottom";
-  const facingSide = Math.abs(offset.x) * height > Math.abs(offset.y) * width ? horizontal : vertical;
+  const point = pointInLayer(layer, target);
+  const dx = point.x - width / 2;
+  const dy = point.y - height / 2;
+  const horizontal = dx < 0 ? "left" : "right";
+  const vertical = dy < 0 ? "top" : "bottom";
+  const facingSide = Math.abs(dx) * height > Math.abs(dy) * width ? horizontal : vertical;
   const current = bubbleStyleOf(layer);
   const style: BubbleStyle = {
     ...current,
+    ...(current.mangaPoints && { mangaTail: undefined }),
     tailSide: overrides.tailSide ?? facingSide,
     tailShape: current.tailShape === "none" ? "pointed" : current.tailShape,
   };
-  const { transform, span, depth, bottom } = bubbleLayout({ ...layer, bubbleStyle: style });
-  const tip = tailOffset({
-    x: offset.x + width / 2 - (transform.e ?? 0),
-    y: offset.y + height / 2 - (transform.f ?? 0),
-  }, transform);
-  const tailTip = (tip.x / span) * 100;
-  const tailReach = ((tip.y - bottom) / depth) * 100;
-  if (!Number.isFinite(tailTip) || !Number.isFinite(tailReach))
-    throw new Error("Agrandissez la bulle pour positionner sa queue.");
+  const aimed = withTip(bubbleLayout({ ...layer, bubbleStyle: style }), point);
+  return { ...aimed, tailPosition: overrides.tailPosition ?? clamp(aimed.tailTip, 0, 100) };
+}
+
+// Preserve both components of the tip in the moving frame of the contour.
+export function moveBubbleTail(layer: BubbleLayer, attachment: Partial<Attachment> & Pick<BubbleStyle, "mangaPoints" | "mangaTail">) {
+  const layout = bubbleLayout(layer);
+  const { style, tipOnLayer } = layout;
+  const { along, outward } = tailCoordinates(bubbleTailBase(layout), tipOnLayer);
+  const bubbleStyle = {
+    ...style, tailInsetSide: style.tailInsetSide ?? style.tailSide,
+    ...(style.mangaPoints && { mangaTail: undefined }), ...attachment,
+  };
+  const next = bubbleLayout({ ...layer, bubbleStyle });
+  return withTip(next, tailPoint(bubbleTailBase(next), along, outward));
+}
+
+export function tailAttachment(layout: BubbleLayout, base: ReturnType<typeof bubbleTailBase>, target: typeof base.center) {
+  const { style } = layout;
   return {
-    ...style,
-    tailPosition: overrides.tailPosition ?? clamp(tailTip, 0, 100),
-    tailTip,
-    tailReach,
+    ...contourPosition(base.attachmentBox, target),
+    ...(style.shape === "manga" && style.mangaPoints && { mangaTail: target.progress }),
   };
 }
 
 export function dragBubbleTail(layer: BubbleLayer, control: BubbleTailControl, delta: Point, snapDistance = 0) {
+  if (!delta.x && !delta.y) return;
   const layout = bubbleLayout(layer);
-  const { style, span, depth, tip, reach, transform } = layout;
-  const { x: along, y: outward } = tailOffset(localOffset(layer, delta), transform);
-  if (control === "tip") {
-    if (!along && !outward) return;
-    return {
-      ...style,
-      tailTip: ((tip.x + along) / span) * 100,
-      tailReach: ((reach + outward) / depth) * 100,
-    };
-  }
+  const { style, baseSpan, tipOnLayer } = layout;
+  const offset = localOffset(layer, delta);
+  const moved = (point: Point) => ({ x: point.x + offset.x, y: point.y + offset.y });
+  if (control === "tip") return withTip(layout, moved(tipOnLayer));
 
   const base = bubbleTailBase(layout);
-  const movingStart = control === "base-start";
-  const min = movingStart ? base.min : base.left + base.minWidth;
-  const max = movingStart ? base.right - base.minWidth : base.max;
-  const corner = movingStart ? min : max;
-  const movingTowardCorner = movingStart ? along < 0 : along > 0;
-  const proposed = clamp((movingStart ? base.left : base.right) + along, min, max);
-  const snapToCorner = base.reachesCorners && movingTowardCorner && Math.abs(corner - proposed) <= snapDistance;
-  const position = snapToCorner ? corner : proposed;
-  const left = movingStart ? position : base.left;
-  const right = movingStart ? base.right : position;
-  if (Math.abs(left - base.left) + Math.abs(right - base.right) < 1e-6) return;
-  return {
-    ...style,
-    tailPosition: ((left + right) / (2 * span)) * 100,
-    tailWidth: ((right - left) / span) * 100,
+  const { contour, center, width } = base;
+  if (control === "move") {
+    const target = contour.nearest(moved(center));
+    if (Math.hypot(target.x - center.x, target.y - center.y) < 1e-6) return;
+    return moveBubbleTail(layer, tailAttachment(layout, base, target));
+  }
+
+  // Keep the opposite endpoint and the tip stationary, including across the seam.
+  const start = control === "base-start";
+  const moving = start ? base.start : base.end;
+  const direction = start ? -1 : 1;
+  let target = contour.nearest(moved(moving));
+  if (snapDistance && hasSquareCorners(style.shape, layout.radius)) {
+    const corner = base.outline.find((p) => Math.hypot(p.x - target.x, p.y - target.y) <= snapDistance);
+    if (corner) target = contour.nearest(corner);
+  }
+  const shift = target.offset - moving.offset;
+  const travel = shift - Math.round(shift / contour.length) * contour.length;
+  const nextWidth = clamp(width + direction * travel, base.minWidth, base.maxWidth);
+  if (Math.abs(nextWidth - width) < 1e-6) return;
+  const nextCenter = contour.at(center.offset + direction * (nextWidth - width) / 2);
+  const bubbleStyle = {
+    ...style, ...tailAttachment(layout, base, nextCenter),
+    tailInsetSide: style.tailInsetSide ?? style.tailSide,
+    tailWidth: (nextWidth / baseSpan) * 100,
   };
+  return withTip(bubbleLayout({ ...layer, bubbleStyle }), tipOnLayer);
 }

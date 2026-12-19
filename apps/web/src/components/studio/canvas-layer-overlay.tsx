@@ -88,6 +88,7 @@ export function CanvasLayerOverlay({
               key={layer.id}
               layer={current}
               scale={scale}
+              single={targets.selection.length === 1}
               imageAdjustment={imageAdjustment}
               startGesture={startGesture}
             />

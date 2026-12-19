@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { StudioMenu } from "./studio-controls";
 import { useNumberField, type NumberFieldOptions } from "./use-number-field";
-import { useDraftText, type TextFieldDraft } from "./use-studio-text-draft";
+import { useDraftValue, type TextFieldDraft } from "./use-studio-text-draft";
 
 type NumberProps = {
   label: string;
@@ -57,6 +57,10 @@ export function NumberField({ label, prefix, suffix, className, ...props }: Numb
   );
 }
 
+export function FontSizeField(props: Pick<NumberProps, "label" | "value" | "onCommit" | "onPreview" | "disabled" | "className">) {
+  return <NumberField {...props} suffix="px" min={6} max={640} />;
+}
+
 export function ColorField({
   label,
   value,
@@ -104,16 +108,26 @@ export function ChoiceField<T extends string>({
   options,
   disabled,
   onSelect,
+  onPreview,
 }: {
   label: string;
   value?: T;
   options: readonly { value: T; name: string; style?: CSSProperties }[];
   disabled?: boolean;
   onSelect: (value: T) => void;
+  onPreview?: (value: T | null) => void;
 }) {
   const selected = options.find((item) => item.value === value);
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={(open) => { if (!open) onPreview?.(null); }}
+      onItemHighlighted={(element, { reason }) => {
+        // Opening the menu can focus the first item without any user navigation.
+        if (!onPreview || !element || reason === "none") return;
+        const option = options.find((item) => item.value === element.dataset.value);
+        if (option) onPreview(option.value);
+      }}
+    >
       <DropdownMenuTrigger
         aria-label={label}
         disabled={disabled}
@@ -132,7 +146,15 @@ export function ChoiceField<T extends string>({
       </DropdownMenuTrigger>
       <StudioMenu align="end">
         {options.map((item) => (
-          <DropdownMenuItem key={item.value} onClick={() => onSelect(item.value)}>
+          <DropdownMenuItem
+            key={item.value}
+            data-value={item.value}
+            onPointerEnter={(event) => {
+              if (event.pointerType !== "touch") onPreview?.(item.value);
+            }}
+            onPointerLeave={() => onPreview?.(null)}
+            onClick={() => onSelect(item.value)}
+          >
             <span className="flex-1" style={item.style}>{item.name}</span>{" "}
             {item.value === value && <Check className="size-3.5 text-primary" />}
           </DropdownMenuItem>
@@ -145,27 +167,36 @@ export function ChoiceField<T extends string>({
 export type { TextFieldDraft } from "./use-studio-text-draft";
 
 export function TextField({
+  id,
   label,
   value,
   editable = true,
   multiline,
   className,
   draft: controlledDraft,
+  onPreview,
   onCommit,
 }: {
+  id?: string;
   label: string;
   value: string;
   editable?: boolean;
   multiline?: boolean;
   className?: string;
   draft?: TextFieldDraft;
+  onPreview?: (value: string | null) => void;
   onCommit: (value: string) => void;
 }) {
   const [localDraft, setLocalDraft] = useState<string | null>(null);
-  const sharedDraft = useDraftText(controlledDraft);
+  const sharedDraft = useDraftValue(controlledDraft);
   const draft = controlledDraft ? sharedDraft : localDraft;
-  const setDraft = controlledDraft?.onChange ?? setLocalDraft;
+  function setDraft(value: string | null) {
+    if (controlledDraft) controlledDraft.onChange(value);
+    else setLocalDraft(value);
+    onPreview?.(value);
+  }
   const attributes = {
+    id,
     "aria-label": label,
     disabled: !editable,
     value: draft ?? value,

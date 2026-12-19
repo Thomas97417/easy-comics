@@ -1,10 +1,17 @@
-import type { Geometry } from "./model";
+import type { Geometry, Layer } from "./model";
 
 export type Point = { x: number; y: number };
 export type ResizeHandle = { x: -1 | 1; y: -1 | 0 | 1 } | { x: 0; y: -1 | 1 };
 
 export function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
+}
+
+export function distanceToSegmentSquared(point: Point, a: Point, b: Point) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const x = point.x - a.x, y = point.y - a.y;
+  const t = clamp((x * dx + y * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return (x - t * dx) ** 2 + (y - t * dy) ** 2;
 }
 
 export function normalizeAngle(value: number) {
@@ -96,4 +103,43 @@ export function alignToPage(
   if (axis === "x")
     return { x: Math.round((page.width - width) * fraction + (width - layer.width) / 2) };
   return { y: Math.round((page.height - height) * fraction + (height - layer.height) / 2) };
+}
+
+export function unionBounds(boxes: Omit<Geometry, "rotation">[]) {
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  const width = Math.max(...boxes.map((b) => b.x + b.width)) - x;
+  const height = Math.max(...boxes.map((b) => b.y + b.height)) - y;
+  return { x, y, width, height };
+}
+
+export function reflect(layer: Layer, point: Point): Point {
+  return { x: layer.flipX ? -point.x : point.x, y: layer.flipY ? -point.y : point.y };
+}
+
+export function selectionBounds(layer: Layer, box: Omit<Geometry, "rotation">): Geometry {
+  const center = { x: layer.width / 2, y: layer.height / 2 };
+  const offset = reflect(layer, {
+    x: box.x + box.width / 2 - center.x,
+    y: box.y + box.height / 2 - center.y,
+  });
+  const position = rotate(offset, layer.rotation);
+  return {
+    x: layer.x + center.x + position.x - box.width / 2,
+    y: layer.y + center.y + position.y - box.height / 2,
+    width: box.width,
+    height: box.height,
+    rotation: layer.rotation,
+  };
+}
+
+export function localOffset(layer: Layer, delta: Point) {
+  return reflect(layer, rotate(delta, -layer.rotation));
+}
+
+export function pointInLayer(layer: Layer, point: Point) {
+  const cx = layer.width / 2;
+  const cy = layer.height / 2;
+  const offset = localOffset(layer, { x: point.x - layer.x - cx, y: point.y - layer.y - cy });
+  return { x: cx + offset.x, y: cy + offset.y };
 }

@@ -6,7 +6,7 @@ import { newPage, newPanel, newText } from "@/lib/comic/model";
 import { preparePage } from "@/lib/comic/paint";
 import { CanvasArtwork } from "./canvas-artwork";
 import { PageListButton } from "./page-list-button";
-import { useDraftText, useStudioTextDraft } from "./use-studio-text-draft";
+import { useDraftValue, useStudioTextDraft } from "./use-studio-text-draft";
 
 let dom;
 let previous;
@@ -102,7 +102,7 @@ test("la saisie reste locale, se valide une seule fois et ne suit pas une autre 
   const editor = { draftKey: "a", page, layer, updateLayer };
   const studio = renderHook((editor) => useStudioTextDraft(editor, page, true), { initialProps: editor });
   const { field } = studio.result.current;
-  const preview = renderHook(() => useDraftText(field));
+  const preview = renderHook(() => useDraftValue(field));
   const initial = studio.result.current;
   act(() => field.onChange("Bonjour"));
   expect(preview.result.current).toBe("Bonjour");

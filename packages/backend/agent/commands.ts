@@ -2,7 +2,8 @@ import { maxSeriesNotes } from "../series-tags";
 import { maxWebtoonGap, maxSequenceHeight, webtoonWidth } from "../comic-file";
 import { maximumPageMargin, maximumCoverOffset } from "../page-settings";
 import { z } from "zod";
-import { color, effect, graphicOptions, outline, percent, point, sound, soundPreset, textStroke, verticalAlign } from "./graphics";
+import { bubbleOptions, bubbleSnapshot, font, preset } from "./bubbles";
+import { color, effect, graphicOptions, outline, point, sound, soundPreset, textStroke, verticalAlign } from "./graphics";
 
 export { defaultOptions, optionsSchema, type AgentOptions } from "./models";
 
@@ -22,38 +23,12 @@ const pageFields = {
 };
 const pageSettings = z.strictObject({ ...pageFields, cover: z.boolean().optional() });
 export const bounds = z.strictObject({ x: coordinate, y: coordinate, width: dimension, height: dimension });
-const preset = z.enum(["dialogue", "thought", "shout", "whisper", "radio", "narration"]);
-const bubbleTail = z.strictObject({
-  tailShape: z.enum(["pointed", "curved", "lightning", "dots", "none"]),
-  tailSide: z.enum(["bottom", "left", "top", "right"]),
-  tailPosition: percent,
-  tailWidth: percent.min(4),
-  tailTip: z.number(),
-  tailReach: z.number(),
-});
-const bubbleTailPatch = bubbleTail.partial().extend({
-  target: z.strictObject({ x: percent, y: percent }).optional(),
-});
 const text = z.string().trim().min(1).max(1200);
 const lettering = {
   fontSize: z.number().min(6).max(640).optional(),
   textStroke: textStroke.partial().optional(),
   verticalAlign: verticalAlign.optional(),
-  font: z
-    .enum([
-      "display",
-      "body",
-      "caption",
-      "comic-neue",
-      "patrick-hand",
-      "kalam",
-      "bangers",
-      "lilita-one",
-      "anton",
-      "dm-serif-text",
-      "space-mono",
-    ])
-    .optional(),
+  font: font.optional(),
   color: color.optional(),
   align: z.enum(["left", "center", "right"]).optional(),
 };
@@ -63,7 +38,7 @@ const patch = z.strictObject({
   name: name.optional(),
   text: text.optional(),
   preset: preset.optional(),
-  bubbleTail: bubbleTailPatch.optional(),
+  ...bubbleOptions,
   fill: z.union([color, z.literal("transparent")]).optional(),
   border: z.number().min(0).max(100).optional(),
   borderColor: color.optional(),
@@ -102,7 +77,7 @@ const command = z.discriminatedUnion("tool", [
   }),
   z.strictObject({ tool: z.literal("generateImage"), ...picture, panelId: id.optional(), bounds: bounds.optional() }),
   z.strictObject({ tool: z.literal("editImage"), ...picture }),
-  z.strictObject({ tool: z.literal("addBubble"), ...label, preset }),
+  z.strictObject({ tool: z.literal("addBubble"), ...label, preset, ...bubbleOptions }),
   z.strictObject({ tool: z.literal("addText"), ...label }),
   z.strictObject({
     tool: z.literal("addSound"), ...graphic, ...lettering, text: text.max(120),
@@ -181,7 +156,7 @@ export const contextSchema = z.strictObject({
         borderColor: z.string().max(40).optional(),
         fit: z.enum(["contain", "cover"]).optional(),
         radius: z.number().optional(),
-        bubbleTail: bubbleTail.optional(),
+        ...bubbleSnapshot,
       }),
     )
     .max(600),

@@ -66,7 +66,14 @@ export type TextOptions = {
   verticalAlign?: "top" | "center" | "bottom";
 };
 
-export type BubbleLayer = LayerBase & TextOptions & { kind: "bubble"; bubbleStyle?: BubbleStyle };
+export type BubbleLayer = LayerBase & TextOptions & {
+  kind: "bubble";
+  bubbleStyle?: BubbleStyle;
+  // The blank line between replies, even if a reply contains its own paragraphs.
+  dialogueBreak?: number;
+  // When set, fit the replies separately in reading order. The first uses fontSize.
+  secondFontSize?: number;
+};
 export type TextLayer = (LayerBase & TextOptions & { kind: "text"; sound?: SoundStyle }) | BubbleLayer;
 export type Layer = FrameLayer | TextLayer | EffectLayer;
 export type LayerKind = Layer["kind"];
@@ -74,7 +81,7 @@ export type LayerUpdate = Partial<
   Omit<LayerBase, "id" | "locked"> &
     Pick<ImageLayer, "fit" | "radius" | "imagePlacement" | "polygon"> &
     { effect: EffectStyle; sound: SoundStyle } &
-    Pick<BubbleLayer, "bubbleStyle"> &
+    Pick<BubbleLayer, "bubbleStyle" | "dialogueBreak" | "secondFontSize"> &
     TextOptions
 >;
 export type LayerEdit = { id: string; patch: LayerUpdate };
@@ -181,7 +188,7 @@ export function newText(page: ComicPage, kind: TextLayer["kind"]): TextLayer {
     ...layerBase(layerLabels[kind], centeredBounds(page, 330, bubble ? 140 : 100)),
     kind,
     text: bubble ? "Écris ton dialogue…" : "Ton texte",
-    font: "body",
+    font: bubble ? "comic-neue" : "body",
     fontSize: bubble ? 30 : 52,
     color: "#191820",
     align: "center",

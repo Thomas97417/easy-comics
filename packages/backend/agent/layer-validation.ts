@@ -1,4 +1,6 @@
 import { cropOutline, cutPolygons, shapePoints } from "../panel-shapes";
+import { bubbleOptions, checkBubble } from "./bubbles";
+import type { BubbleShape } from "../bubble-style";
 import type { AgentCommand, AgentContext } from "./commands";
 
 type Snapshot = AgentContext["layers"][number];
@@ -8,6 +10,7 @@ type Target = Size &
     pageId: string;
     editable: boolean;
     sound?: boolean;
+    bubbleShape?: BubbleShape;
     copied?: boolean;
   };
 
@@ -56,6 +59,7 @@ export function planLayers(context: AgentContext) {
       polygon: layer.polygon,
       text: layer.text,
       sound: !!layer.sound,
+      bubbleShape: layer.bubbleStyle?.shape,
     });
   }
 
@@ -157,6 +161,7 @@ export function planLayers(context: AgentContext) {
     function update(id: string, patch: Extract<AgentCommand, { tool: "updateLayer" }>["patch"]) {
       const t = edit(id);
       validatePatch(t, patch);
+      if (t.kind === "bubble") t.bubbleShape = checkBubble(t.bubbleShape, patch);
       if (patch.overflow !== undefined) {
         ensure(owner(t) && owner(t) !== id, "Le débordement concerne un calque dans une case.");
         t.overflow = patch.overflow;
@@ -189,15 +194,13 @@ function validatePatch(t: Target, patch: Extract<AgentCommand, { tool: "updateLa
   for (const key of Object.keys(patch)) {
     if (["text", "font", "fontSize", "align", "verticalAlign", "color", "textStroke"].includes(key))
       ensure(t.kind === "text" || t.kind === "bubble");
-    if (key === "preset" || key === "bubbleTail") ensure(t.kind === "bubble");
+    if (key === "preset" || key in bubbleOptions) ensure(t.kind === "bubble");
     if (key === "fit" || key === "imagePlacement") ensure(t.kind === "image");
     if (key === "radius" || key === "polygon" || key === "shape") ensure(t.kind === "panel" || t.kind === "image");
     if (key === "effect") ensure(t.kind === "effect");
     if (key === "sound" || key === "soundPreset") ensure(t.kind === "text");
   }
-  for (const value of [patch.effect, patch.sound, patch.textStroke, patch.bubbleTail]) {
+  for (const value of [patch.effect, patch.sound, patch.textStroke]) {
     if (value) ensure(Object.keys(value).length);
   }
-  const tail = patch.bubbleTail;
-  ensure(!tail?.target || tail.tailShape !== "none", "Choisissez une queue visible pour désigner une cible.");
 }

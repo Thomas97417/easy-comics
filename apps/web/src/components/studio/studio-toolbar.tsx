@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, type RefObject } from "react";
 import { CreationContext } from "./creation/creation-dialog";
 import {
   Pentagon, Scissors, Zap, Sparkles,
@@ -25,13 +25,16 @@ import {
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { sequenceTemplates } from "@/lib/comic/webtoon";
-import { layouts } from "@/lib/comic/model";
+import { layouts, type BubbleLayer } from "@/lib/comic/model";
+import { MangaTools } from "./bubbles/manga-controls";
+import { MangaEditorContext } from "./bubbles/use-manga-editor";
 import { BubbleToolbar } from "./bubbles/bubble-toolbar";
 import type { CanvasTool } from "./comic-canvas";
 import { IconButton, StudioMenu } from "./studio-controls";
 
 type Props = {
   editor: ComicEditor;
+  viewport: RefObject<HTMLDivElement | null>;
   tool: CanvasTool;
   readOnly?: boolean;
   setTool: (tool: CanvasTool) => void;
@@ -40,15 +43,17 @@ type Props = {
   scale: number;
   onZoom: (scale: number | null) => void;
   onImport: () => void;
+  onPreviewBubble: (layer: BubbleLayer | null) => void;
 };
 
 const divider = <span aria-hidden="true" className="hidden @[455px]:block mx-0.5 h-5 w-px shrink-0 bg-border sm:mx-1" />;
 const toolSize = "size-7 sm:size-8";
 
 export function StudioToolbar({
-  editor, tool, readOnly, setTool, showMeasurements, toggleMeasurements, scale, onZoom, onImport,
+  editor, viewport, tool, readOnly, setTool, showMeasurements, toggleMeasurements, scale, onZoom, onImport, onPreviewBubble,
 }: Props) {
   const create = useContext(CreationContext);
+  const manga = useContext(MangaEditorContext);
   const percent = Math.round(scale * 100);
   function addToPage(add: () => void) {
     if (readOnly) return;
@@ -80,88 +85,98 @@ export function StudioToolbar({
           <Redo2 />
         </IconButton>
         {divider}
-        <IconButton
-          label="Sélection (V)"
-          className={toolSize}
-          disabled={readOnly}
-          aria-pressed={tool === "select"}
-          onClick={() => setTool("select")}
-        >
-          <MousePointer2 />
-        </IconButton>
-        <IconButton
-          label="Déplacer la vue (H)"
-          className={toolSize}
-          disabled={readOnly}
-          aria-pressed={tool === "pan"}
-          onClick={() => setTool("pan")}
-        >
-          <Hand />
-        </IconButton>
-        <IconButton
-          label="Afficher les cotes (M)"
-          aria-keyshortcuts="M"
-          aria-pressed={!readOnly && showMeasurements}
-          className="hidden size-8 @[455px]:inline-flex"
-          disabled={readOnly}
-          onClick={toggleMeasurements}
-        >
-          <Ruler />
-        </IconButton>
-        {divider}
-        <IconButton label="Ajouter une image" className={toolSize} disabled={readOnly} onClick={onImport}>
-          <ImagePlus />
-        </IconButton>
-        <IconButton
-          label="Ajouter un texte"
-          className={toolSize}
-          disabled={readOnly}
-          onClick={() => addToPage(editor.addText)}
-        >
-          <Type />
-        </IconButton>
-        <BubbleToolbar disabled={readOnly} onAdd={(preset) => addToPage(() => editor.addBubble(preset))} />
-        <DropdownMenu disabled={readOnly}>
-          <DropdownMenuTrigger
-            render={
-              <IconButton label="Ajouter des cases" className={toolSize}>
-                <LayoutGrid />
-              </IconButton>
-            }
-          />
-          <StudioMenu side="top">
-            <DropdownMenuItem onClick={() => addToPage(editor.addPanel)}>
-              <Square /> Ajouter une case
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => create("newShape")}>
-              <Pentagon /> Case personnalisée
-            </DropdownMenuItem>
-            {editor.canEditFrame && (
-              <>
-                <DropdownMenuItem onClick={() => create("shape")}><Pentagon /> Modifier la forme</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => create("cut")}><Scissors /> Découper la case</DropdownMenuItem>
-              </>
-            )}
-            <DropdownMenuSeparator />
-            {editor.comic.webtoon ? sequenceTemplates.map(({ id, name }) => (
-              <DropdownMenuItem key={id} onClick={() => addToPage(() => editor.addSequenceLayout(id))}>
-                <LayoutGrid /> {name}
-              </DropdownMenuItem>
-            )) : layouts.map(({ id, name }) => (
-              <DropdownMenuItem key={id} onClick={() => addToPage(() => editor.addLayout(id))}>
-                <LayoutGrid /> {name}
-              </DropdownMenuItem>
-            ))}
-          </StudioMenu>
-        </DropdownMenu>
-        <IconButton label="Ajouter une onomatopée" className="h-7 w-auto gap-1 px-2 sm:h-8" disabled={readOnly}
-          onClick={() => create("sound")}>
-          <Zap /><span className="hidden text-[11px] font-semibold @[615px]:inline">Onomatopées</span>
-        </IconButton>
-        <IconButton label="Effets et trames" className="h-7 w-auto gap-1 px-2 sm:h-8" disabled={readOnly}
-          onClick={() => create("effect")}>
-          <Sparkles /><span className="hidden text-[11px] font-semibold @[615px]:inline">Effets</span>
-        </IconButton>
+        {manga?.mode ? <MangaTools /> : (
+          <>
+            <IconButton
+              label="Sélection (V)"
+              className={toolSize}
+              disabled={readOnly}
+              aria-pressed={tool === "select"}
+              onClick={() => setTool("select")}
+            >
+              <MousePointer2 />
+            </IconButton>
+            <IconButton
+              label="Déplacer la vue (H)"
+              className={toolSize}
+              disabled={readOnly}
+              aria-pressed={tool === "pan"}
+              onClick={() => setTool("pan")}
+            >
+              <Hand />
+            </IconButton>
+            <IconButton
+              label="Afficher les cotes (M)"
+              aria-keyshortcuts="M"
+              aria-pressed={!readOnly && showMeasurements}
+              className="hidden size-8 @[455px]:inline-flex"
+              disabled={readOnly}
+              onClick={toggleMeasurements}
+            >
+              <Ruler />
+            </IconButton>
+            {divider}
+            <IconButton label="Ajouter une image" className={toolSize} disabled={readOnly} onClick={onImport}>
+              <ImagePlus />
+            </IconButton>
+            <IconButton
+              label="Ajouter un texte"
+              className={toolSize}
+              disabled={readOnly}
+              onClick={() => addToPage(editor.addText)}
+            >
+              <Type />
+            </IconButton>
+            <BubbleToolbar
+              page={editor.page}
+              viewport={viewport}
+              disabled={readOnly}
+              onPreview={onPreviewBubble}
+              onAdd={(preset, visible) => addToPage(() => editor.addBubble(preset, visible))}
+            />
+            <DropdownMenu disabled={readOnly}>
+              <DropdownMenuTrigger
+                render={
+                  <IconButton label="Ajouter des cases" className={toolSize}>
+                    <LayoutGrid />
+                  </IconButton>
+                }
+              />
+              <StudioMenu side="top">
+                <DropdownMenuItem onClick={() => addToPage(editor.addPanel)}>
+                  <Square /> Ajouter une case
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => create("newShape")}>
+                  <Pentagon /> Case personnalisée
+                </DropdownMenuItem>
+                {editor.canEditFrame && (
+                  <>
+                    <DropdownMenuItem onClick={() => create("shape")}><Pentagon /> Modifier la forme</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => create("cut")}><Scissors /> Découper la case</DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuSeparator />
+                {editor.comic.webtoon ? sequenceTemplates.map(({ id, name }) => (
+                  <DropdownMenuItem key={id} onClick={() => addToPage(() => editor.addSequenceLayout(id))}>
+                    <LayoutGrid /> {name}
+                  </DropdownMenuItem>
+                )) : layouts.map(({ id, name }) => (
+                  <DropdownMenuItem key={id} onClick={() => addToPage(() => editor.addLayout(id))}>
+                    <LayoutGrid /> {name}
+                  </DropdownMenuItem>
+                ))}
+              </StudioMenu>
+            </DropdownMenu>
+            <IconButton label="Ajouter une onomatopée" className="h-7 w-auto gap-1 px-2 sm:h-8" disabled={readOnly}
+              onClick={() => create("sound")}>
+              <Zap /><span className="hidden text-[11px] font-semibold @[615px]:inline">Onomatopées</span>
+            </IconButton>
+            <IconButton label="Effets et trames" className="h-7 w-auto gap-1 px-2 sm:h-8" disabled={readOnly}
+              onClick={() => create("effect")}>
+              <Sparkles /><span className="hidden text-[11px] font-semibold @[615px]:inline">Effets</span>
+            </IconButton>
+          </>
+        )}
         {divider}
         <IconButton
           label="Zoom arrière"

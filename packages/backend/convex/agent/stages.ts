@@ -2,6 +2,7 @@
 import type { PlanningOperation } from "../../agent/activity";
 import type { AgentContext, AgentPlan } from "../../agent/commands";
 import { construction, frameGuide } from "../../agent/composition";
+import { bubbles, fonts } from "../../agent/bubbles";
 import { pagePresets } from "../../agent/pages";
 import { maxPlanningCalls } from "../../agent/models";
 import { effects, effectOpacity, soundPresets } from "../../graphic-presets";
@@ -80,7 +81,7 @@ export async function planInStages(
     return { ...first.meta, ...first.plan };
   }
   const second = await stage("lettering", lettering, {
-    structure: first.plan, cadres: frameGuide(first.plan, context), sounds: soundPresets,
+    structure: first.plan, cadres: frameGuide(first.plan, context), sounds: soundPresets, bubbles, fonts,
     effects: effects.map(({ name, style }) => ({ name, effect: style, opacity: effectOpacity(style.pattern) })),
   }, first.plan);
   operations.push({ tool: "proposeChanges", status: "done", startedAt: Date.now(), durationMs: 0 });

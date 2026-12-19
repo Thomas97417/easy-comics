@@ -1,8 +1,8 @@
 import { maxComicPages } from "@my-better-t-app/backend/comic-file";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
-import { bubblePresets } from "@/lib/comic/bubbles/presets";
-import type { BubblePresetId } from "@/lib/comic/bubbles/presets";
+import type { BubbleBounds } from "@/lib/comic/bubbles/layout";
+import { newBubble, type BubblePresetId } from "@/lib/comic/bubbles/presets";
 import { loadImage } from "@/lib/comic/images";
 import { copyLayerEntry, mapLayers } from "@/lib/comic/layer-stack";
 import { panelTarget, insertInPanel } from "@/lib/comic/panels/contents";
@@ -188,9 +188,8 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     }
   }
 
-  function addBubble(presetId?: BubblePresetId) {
-    const preset = bubblePresets.find(({ id }) => id === presetId) ?? bubblePresets[0];
-    layers.appendLayers([{ ...newText(page, "bubble"), ...preset.appearance, text: preset.text }]);
+  function addBubble(presetId?: BubblePresetId, visible?: BubbleBounds) {
+    layers.appendLayers([newBubble(page, presetId, visible)]);
   }
 
   return {

@@ -5,14 +5,18 @@ import { JSDOM } from "jsdom";
 import { createElement, useLayoutEffect, useRef, useState } from "react";
 import { useComicLayers } from "@/hooks/use-comic-layers";
 import { newEffect, tones } from "@/lib/comic/graphics/styles";
-import { fillFrame, newPage, newPanel } from "@/lib/comic/model";
+import { doubleLobes, lobeCenter, lobeJunction } from "@/lib/comic/bubbles/double-geometry";
+import { bubbleLayout } from "@/lib/comic/bubbles/layout";
+import { newBubble } from "@/lib/comic/bubbles/presets";
+import { selectionBounds } from "@/lib/comic/geometry";
+import { fillFrame, newPage, newPanel, newText } from "@/lib/comic/model";
 import { insertInPanel } from "@/lib/comic/panels/contents";
 import { smartGuideTargets } from "@/lib/comic/smart-guides";
 import { CanvasLayerOverlay } from "./canvas-layer-overlay";
 import { CreationContext } from "./creation/creation-dialog";
 import { useCanvasGesture } from "./use-canvas-gesture";
 
-function mountBoard() {
+function mountBoard(scale = 1) {
   const dom = new JSDOM("<!doctype html>", { pretendToBeVisual: true });
   const { window } = dom;
   const globals = {
@@ -27,7 +31,7 @@ function mountBoard() {
   Object.defineProperties(window.HTMLElement.prototype, {
     clientWidth: { value: 800 }, clientHeight: { value: 600 },
   });
-  dom.window.HTMLElement.prototype.setPointerCapture = () => {};
+  dom.window.Element.prototype.setPointerCapture = () => {};
   const initial = newPage("Cases");
   const frame = newPanel(initial, { x: 20, y: 30, width: 200, height: 100 });
   const image = { ...fillFrame(newPanel(initial, frame), new Blob()), name: "Décor" };
@@ -41,7 +45,7 @@ function mountBoard() {
     const ref = useRef(null);
     editor = { ...useComicLayers(page, change, protectedIds), protectedLayerIds: protectedIds, page };
     const gesture = useCanvasGesture(ref, {
-      targets: smartGuideTargets(page, editor.selectedLayers), scale: 1, selection: editor.selectedLayers,
+      targets: smartGuideTargets(page, editor.selectedLayers), scale, selection: editor.selectedLayers,
       keepAspect: false, adjustingImage: false, onCommit: editor.updateLayers,
     });
     return createElement(CreationContext, { value: (tool) => actions.push(tool) },
@@ -50,7 +54,7 @@ function mountBoard() {
           editor, viewport: ref, onDim() {}, onProperties() {}, dragging: !!gesture.draft,
           entries: page.layers, layers: editor.layers, protectedLayerIds: protectedIds,
           selection: editor.selectedLayers, selected: editor.selectedLayers, primaryId: editor.layer?.id,
-          scale: 1, startGesture: gesture.start, onSelect: editor.selectEntry,
+          scale, startGesture: gesture.start, onSelect: editor.selectEntry,
           onEditImage: (id) => actions.push(id), onImport: () => actions.push("import"),
         })));
   }
@@ -82,6 +86,80 @@ function mountBoard() {
   }
   return { ui, frame, image, effect, drag, tap, target, actions, getEditor: () => editor, close };
 }
+
+test("saisir une réplique, un rond ou la jonction d’une double bulle au zoom de la planche", async () => {
+  for (const scale of [0.5, 1.5]) {
+    const { ui, target, getEditor, close } = mountBoard(scale);
+    try {
+      act(() => getEditor().appendLayers([newBubble(getEditor().page, "double")]));
+      function parts() {
+        const layer = getEditor().layer;
+        const { box, style } = bubbleLayout(layer);
+        return doubleLobes(box, style).map(part => selectionBounds(layer, part));
+      }
+      function pull(node, { x, y }, dx, dy) {
+        const before = getEditor().layer;
+        for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+          const event = new window.MouseEvent(type, {
+            bubbles: true, altKey: true,
+            clientX: scale * (type === "pointerdown" ? x : x + dx),
+            clientY: scale * (type === "pointerdown" ? y : y + dy),
+          });
+          fireEvent(node, Object.assign(event, { pointerId: 1, isPrimary: true }));
+          if (type !== "pointerup") expect(getEditor().layer).toEqual(before);
+        }
+      }
+      const layer = getEditor().layer;
+      const [first, second] = parts();
+      pull(target(layer), lobeCenter(first), -12, 16);
+      const [moved, fixed] = parts();
+      expect(moved.x).toBeCloseTo(first.x - 12);
+      expect(moved.y).toBeCloseTo(first.y + 16);
+      expect(fixed.x).toBeCloseTo(second.x);
+      expect(fixed.y).toBeCloseTo(second.y);
+      const grip = ui.container.querySelector('[data-lobe-handle="1"]:not(.invisible)');
+      pull(grip, { x: 200, y: 200 }, -20, -14);
+      const [same, resized] = parts();
+      for (const key of ["x", "y", "width", "height"]) expect(same[key]).toBeCloseTo(moved[key]);
+      expect(resized.width).not.toBeCloseTo(second.width);
+      expect(resized.height).not.toBeCloseTo(second.height);
+      const custom = getEditor().layer.bubbleStyle;
+      pull(target(layer), lobeJunction(parts()), 40, 20);
+      expect(getEditor().layer.bubbleStyle).toEqual(custom);
+      expect(parts()[0].x - same.x).toBeCloseTo(40, 0);
+      expect(parts()[1].y - resized.y).toBeCloseTo(20, 0);
+    } finally {
+      await close();
+    }
+  }
+});
+
+test("la poignée et la queue elle-même font le tour de la bulle au zoom de la planche", async () => {
+  for (const scale of [0.5, 1, 2]) {
+    const { ui, getEditor, close } = mountBoard(scale);
+    try {
+      const layer = newText(getEditor().page, "bubble");
+      act(() => getEditor().appendLayers([layer]));
+      for (const [selector, side] of [["[data-tail-handle=move]", "right"], ["[data-tail-area]", "top"]]) {
+        const node = ui.container.querySelector(selector);
+        const grip = ui.container.querySelector("[data-tail-handle=move]");
+        const x = parseFloat(grip.style.left), y = parseFloat(grip.style.top);
+        const to = side === "right" ? [layer.width * scale, 55 * scale] : [165 * scale, 0];
+        for (const [type, [clientX, clientY]] of [["pointerdown", [x, y]], ["pointermove", to], ["pointerup", to]]) {
+          const event = new window.MouseEvent(type, { bubbles: true, clientX, clientY });
+          fireEvent(node, Object.assign(event, { pointerId: 1, isPrimary: true }));
+        }
+        const result = getEditor().layer;
+        expect(result.bubbleStyle.tailSide).toBe(side);
+        expect(bubbleLayout(result).body).toEqual(bubbleLayout(layer).body);
+        expect(result.x).toBe(layer.x);
+        expect(result.y).toBe(layer.y);
+      }
+    } finally {
+      await close();
+    }
+  }
+});
 
 test("le sélecteur permet de saisir un calque recouvert puis de revenir à la case", async () => {
   const { ui, frame, image, effect, drag, tap, target, actions, getEditor, close } = mountBoard();
