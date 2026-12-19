@@ -2,7 +2,6 @@ import type { Ref } from "react";
 import { BookOpen, BookOpenCheck } from "lucide-react";
 import type { AgentOptions, ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { comicPages } from "@/lib/comic/format";
-import { cn } from "@/lib/utils";
 import { IconButton } from "../studio-controls";
 import { ModelMenu } from "./model-menu";
 import { ActionTooltip } from "./action-tooltip";
@@ -37,9 +36,9 @@ export function Options({
   memoryPages?: number;
   disabled: boolean;
 }) {
-  const active = memoryPages !== undefined;
-  const Book = active ? BookOpenCheck : BookOpen;
-  const memory = active
+  const memoryEnabled = memoryPages !== undefined;
+  const Book = memoryEnabled || activeCount ? BookOpenCheck : BookOpen;
+  const memory = memoryEnabled
     ? "Mémoire narrative activée · " + (memoryPages ? comicPages(memoryPages) : "Aucune page à inclure")
     : "Mémoire narrative désactivée";
   const title = activeCount === undefined ? "Références"
@@ -60,16 +59,9 @@ export function Options({
           title={undefined}
           aria-expanded={referencesOpen}
           aria-controls={referencesOpen ? referencesId : undefined}
-          className={cn("relative", active && "bg-accent text-primary hover:bg-primary/20 aria-expanded:bg-accent aria-expanded:text-primary")}
           onClick={toggleReferences}
         >
           <Book aria-hidden="true" className="size-[18px]" />
-          {!!activeCount && (
-            <span
-              aria-hidden="true"
-              className="absolute -top-0.5 -right-0.5 grid size-3 place-items-center rounded-full bg-secondary text-[9px] leading-none font-semibold text-secondary-foreground ring-1 ring-background"
-            >{activeCount}</span>
-          )}
         </IconButton>
       </ActionTooltip>
       {connected && (
