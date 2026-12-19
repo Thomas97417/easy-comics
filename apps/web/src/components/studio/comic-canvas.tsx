@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
 import type { DragEvent, PointerEvent, RefObject } from "react";
 import { ImagePlus } from "lucide-react";
 import type { BubbleLayer, ComicPage, Layer, LayerEdit } from "@/lib/comic/model";
@@ -11,6 +11,8 @@ import { SequenceStrip, type StripProps } from "./sequence-strip";
 import { CanvasArtwork } from "./canvas-artwork";
 import { CanvasGuides } from "./canvas-guides";
 import { CanvasLayerOverlay } from "./canvas-layer-overlay";
+import { MangaOverlay } from "./bubbles/manga-overlay";
+import { MangaEditorContext } from "./bubbles/use-manga-editor";
 import { useCanvasGesture } from "./use-canvas-gesture";
 import type { ImageAdjustment } from "./use-image-placement";
 import { useDraftValue, type TextFieldDraft } from "./use-studio-text-draft";
@@ -74,18 +76,21 @@ export function ComicCanvas({
   const parentId = editor.frame && primaryId && editor.frame.id !== primaryId ? editor.frame.id : null;
   const targets = useMemo(() => smartGuideTargets(page, selectedLayers), [page, selectedLayers]);
   const canSelect = !readOnly && tool === "select";
+  const manga = useContext(MangaEditorContext);
   const gesture = useCanvasGesture(artboard, {
     targets,
     scale,
     selection: canSelect ? selectedLayers : undefined,
     keepAspect,
     adjustingImage: !!imageAdjustment,
+    editingPoints: manga?.mode === "points",
     onCommit,
   });
 
   const draft = readOnly ? undefined : gesture.draft;
   const appearance = useDraftValue(textDraft?.bubble);
   const previewingBubble = !!(appearance || bubbleToAdd);
+  const drawingId = manga?.mode === "draw" ? manga.layer.id : undefined;
   const paintedLayers = useMemo(() => {
     if (appearance && !draft) {
       return layers.map((item) =>
@@ -94,15 +99,17 @@ export function ComicCanvas({
           : item,
       );
     }
+    if (drawingId) return layers.map(item => item.id === drawingId ? { ...item, opacity: item.opacity * 0.22 } : item);
     if (!draft) return layers;
     const patches = new Map(panelEdits(page.layers, draft.edits).map(({ id, patch }) => [id, patch]));
     return layers.map((item) => {
       const patch = patches.get(item.id);
       return patch ? { ...item, ...patch } : item;
     });
-  }, [draft, layers, page.layers, appearance, textDraft]);
+  }, [draft, layers, page.layers, appearance, textDraft, drawingId]);
   const selectedIds = new Set(selectedLayers.map((item) => item.id));
   const selected = previewingBubble ? [] : paintedLayers.filter((item) => selectedIds.has(item.id) && !item.hidden);
+  const editing = manga?.mode && selected.length === 1 && selected[0].kind === "bubble" ? selected[0] : null;
   const snapGuides = draft?.guides ?? [];
   const measurements = showMeasurements && canSelect && !imageAdjustment
     ? measureSelection(selected, targets).filter(({ axis }) =>
@@ -181,7 +188,11 @@ export function ComicCanvas({
         bubbleToAdd={bubbleToAdd}
         dimmed={canSelect ? dimmed : undefined}
       />
-      {canSelect && (
+      {canSelect && editing && (
+        <MangaOverlay layer={editing} scale={scale} startGesture={gesture.start}
+          commit={patch => editor.updateLayer(editing.id, patch)} />
+      )}
+      {canSelect && !editing && (
         <CanvasLayerOverlay
           editor={editor}
           viewport={viewport}

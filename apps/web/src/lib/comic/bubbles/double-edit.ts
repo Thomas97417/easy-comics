@@ -2,8 +2,8 @@ import { clamp, localOffset, resizeFromHandle, selectionBounds, unionBounds, typ
 import type { BubbleLayer, LayerUpdate } from "../model";
 import { contourPosition } from "./contour";
 import { doubleLobes, lobeCenter, lobeDistance, lobeRadius, type LobeIndex, type Lobes } from "./double-geometry";
-import { bubbleLayout, type BubbleBounds, type BubbleLayout } from "./layout";
-import { depthWithTail, tailIsHorizontal, type BubbleStyle } from "./style";
+import { bubbleLayout, frameForBody, type BubbleBounds, type BubbleLayout } from "./layout";
+import type { BubbleStyle } from "./style";
 import { bubbleTailBase, tailCoordinates, tailPoint } from "./tail-base";
 import { withTip } from "./tail-edit";
 
@@ -29,15 +29,6 @@ function joined(part: BubbleBounds, fixed: BubbleBounds, original: BubbleBounds)
     x: anchor.x + x * factor - part.width / 2,
     y: anchor.y + y * factor - part.height / 2,
   };
-}
-
-// Invert the strip reserved by bubbleLayout, keeping the stroke and the
-// untouched ellipse in the same position in page coordinates.
-function frameFor(box: BubbleBounds, { style, border }: BubbleLayout) {
-  const horizontal = tailIsHorizontal(style.tailInsetSide ?? style.tailSide);
-  const width = box.width + border;
-  const height = box.height + border;
-  return horizontal ? { width, height: depthWithTail(style, height) } : { width: depthWithTail(style, width), height };
 }
 
 function anchorTail(before: BubbleLayout, after: BubbleLayout, original: Lobes) {
@@ -86,7 +77,7 @@ export function editDoubleBubble(
     ...layout.style, lobes: [relative(lobes[0]), relative(lobes[1])],
     firstLobe: lobeCenter(lobes[0]).x < lobeCenter(lobes[1]).x ? "left" : "right",
   };
-  const size = frameFor(box, layout);
+  const size = frameForBody(box, layout);
   const after = bubbleLayout({ ...size, border: layer.border, bubbleStyle: style });
   const frame = selectionBounds(layer, { ...size, x: box.x - after.box.x, y: box.y - after.box.y });
   const bubbleStyle = style.tailShape === "none" ? style : anchorTail(layout, after, original);

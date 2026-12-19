@@ -128,6 +128,13 @@ export function newBubble(page: ComicPage, presetId?: BubblePresetId, visible?: 
   return layer;
 }
 
+// Switching ink on a freehand bubble must not replace the authored path.
+export function presetAppearance(layer: BubbleLayer, appearance: BubbleAppearance): BubbleAppearance {
+  const style = layer.bubbleStyle;
+  if (style?.shape !== "manga" || !style.mangaPoints || appearance.bubbleStyle.shape !== "manga") return appearance;
+  return { ...appearance, bubbleStyle: { ...style, outline: appearance.bubbleStyle.outline } };
+}
+
 export function matchesBubblePreset(layer: BubbleLayer, appearance: BubbleAppearance) {
   const { fill, border, borderColor, bubbleStyle } = appearance;
   if (layer.fill !== fill || layer.border !== border || layer.borderColor !== borderColor) return false;

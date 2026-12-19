@@ -7,6 +7,13 @@ export function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+export function distanceToSegmentSquared(point: Point, a: Point, b: Point) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const x = point.x - a.x, y = point.y - a.y;
+  const t = clamp((x * dx + y * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return (x - t * dx) ** 2 + (y - t * dy) ** 2;
+}
+
 export function normalizeAngle(value: number) {
   return (((value % 360) + 540) % 360) - 180;
 }

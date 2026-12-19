@@ -1,20 +1,9 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { fireEvent, waitFor } from "@testing-library/react/pure";
-import * as paint from "@/lib/comic/paint";
-import { mount, setupProjectTabs } from "../projects/project-tabs-test-utils";
+import { setupProjectTabs } from "../projects/project-tabs-test-utils";
+import { studio } from "./bubble-test-utils";
 
 setupProjectTabs();
-
-async function studio() {
-  let layers;
-  spyOn(paint, "paintPage").mockImplementation((canvas, page) => {
-    if (canvas.getAttribute("aria-label") === "Planche Ouverture") layers = page.layers;
-    return true;
-  });
-  const { ui, button } = await mount();
-  const canvas = ui.getByRole("img", { name: "Planche Ouverture" });
-  return { ui, button, canvas, painted: () => layers };
-}
 
 test("les modèles habillent la bulle sélectionnée sans toucher au dialogue ni à l’historique", async () => {
   const { button, canvas, painted } = await studio();

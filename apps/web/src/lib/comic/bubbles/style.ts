@@ -1,4 +1,7 @@
 import type { Lobes } from "./double-geometry";
+import type { Point } from "../geometry";
+
+export type MangaPoint = Point & { corner?: boolean };
 
 export type BubbleShape = "rounded" | "oval" | "rectangle" | "cloud" | "burst" | "manga" | "double";
 export type BubbleOutline = "solid" | "dashed" | "dotted" | "pencil";
@@ -10,6 +13,10 @@ export type BubbleStyle = {
   outline: BubbleOutline;
   cornerRadius: number;
   relief: number;
+  // Clockwise control points relative to the body, excluding the tail.
+  mangaPoints?: MangaPoint[];
+  // Fractional curve index, so even a recessed edge can hold the tail.
+  mangaTail?: number;
   firstLobe?: "right" | "left";
   // In dialogue order, as fractions of the body (excluding the tail).
   lobes?: Lobes;

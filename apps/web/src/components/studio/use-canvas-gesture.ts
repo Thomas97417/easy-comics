@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent, RefObject } from "react";
 import { editDoubleBubble } from "@/lib/comic/bubbles/double-edit";
 import type { LobeIndex } from "@/lib/comic/bubbles/double-geometry";
+import { dragMangaPoint } from "@/lib/comic/bubbles/manga-edit";
 import { dragBubbleTail } from "@/lib/comic/bubbles/tail-edit";
 import type { BubbleTailControl } from "@/lib/comic/bubbles/tail-edit";
 import { normalizeAngle, resizeFromHandle } from "@/lib/comic/geometry";
@@ -15,6 +16,7 @@ type GestureAction =
   | { kind: "move" | "rotate" }
   | { kind: "bubble-tail"; control: BubbleTailControl }
   | { kind: "bubble-lobe"; index: LobeIndex; handle?: ResizeHandle }
+  | { kind: "manga-point"; index: number }
   | { kind: "resize"; handle: ResizeHandle }
   | { kind: "move-image"; placement: ImagePlacement }
   | { kind: "resize-image"; placement: ImagePlacement; handle: ResizeHandle };
@@ -37,6 +39,7 @@ type Options = {
   selection?: Layer[];
   keepAspect: boolean;
   adjustingImage: boolean;
+  editingPoints?: boolean;
   onCommit: (edits: LayerEdit[]) => void;
 };
 
@@ -48,7 +51,7 @@ function angle(origin: Point, point: Point) {
 
 export function useCanvasGesture(
   artboard: RefObject<HTMLDivElement | null>,
-  { targets, scale, selection, keepAspect, adjustingImage, onCommit }: Options,
+  { targets, scale, selection, keepAspect, adjustingImage, editingPoints, onCommit }: Options,
 ) {
   const active = useRef<Gesture>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -61,13 +64,14 @@ export function useCanvasGesture(
     const sameSelection =
       selection?.length === gesture.layers.length &&
       gesture.layers.every((layer, index) => selection[index] === layer);
-    if (sameSelection && gesture.scale === scale && imageGesture === adjustingImage)
+    if (sameSelection && gesture.scale === scale && imageGesture === adjustingImage &&
+        (action.kind !== "manga-point" || editingPoints))
       return;
 
     active.current = null;
     if (target.hasPointerCapture(pointer)) target.releasePointerCapture(pointer);
     setDraft(null);
-  }, [selection, scale, adjustingImage]);
+  }, [selection, scale, adjustingImage, editingPoints]);
 
   const start = useCallback((event: PointerEvent, layer: Layer, action: GestureAction, layers = [layer]) => {
     const paper = artboard.current;
@@ -147,6 +151,11 @@ export function useCanvasGesture(
           Math.round((layer.rotation + current - angle(center, start)) / step) * step,
         ),
       };
+    } else if (action.kind === "manga-point" && layer.kind === "bubble") {
+      if (Math.hypot(delta.x, delta.y) * gesture.scale > 1) {
+        patch = dragMangaPoint(layer, action.index, delta);
+        if (!patch) return; // Hold the last simple outline if two edges cross.
+      }
     } else if (action.kind === "bubble-lobe" && layer.kind === "bubble") {
       patch = editDoubleBubble(layer, action.index, delta, action.handle, event.shiftKey);
     } else if (action.kind === "bubble-tail" && layer.kind === "bubble") {

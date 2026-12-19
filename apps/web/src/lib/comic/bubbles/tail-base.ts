@@ -24,7 +24,9 @@ export function bubbleTailBase(layout: BubbleLayout) {
   const contour = bubbleContour(outline, lobed ? bubbleBodyOutline(box, style, radius, 0) : outline);
   const origin = style.shape === "double" && style.lobes ? lobeJunction(doubleLobes(box, style)) : null;
   const attachmentBox = origin ? { ...box, x: origin.x - box.width / 2, y: origin.y - box.height / 2 } : box;
-  const center = contour.attachment(attachmentBox, style.tailSide, style.tailPosition);
+  const center = style.shape === "manga" && style.mangaPoints && style.mangaTail !== undefined
+    ? contour.atProgress(style.mangaTail)
+    : contour.attachment(attachmentBox, style.tailSide, style.tailPosition);
   const minWidth = baseSpan * 0.04;
   const maxWidth = Math.min(baseSpan, contour.length / 3);
   const width = clamp(baseSpan * (style.tailWidth / 100), minWidth, maxWidth);

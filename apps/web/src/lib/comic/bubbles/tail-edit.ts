@@ -32,6 +32,7 @@ export function aimBubbleTail(layer: BubbleLayer, target: Point, overrides: Part
   const current = bubbleStyleOf(layer);
   const style: BubbleStyle = {
     ...current,
+    ...(current.mangaPoints && { mangaTail: undefined }),
     tailSide: overrides.tailSide ?? facingSide,
     tailShape: current.tailShape === "none" ? "pointed" : current.tailShape,
   };
@@ -40,11 +41,14 @@ export function aimBubbleTail(layer: BubbleLayer, target: Point, overrides: Part
 }
 
 // Preserve both components of the tip in the moving frame of the contour.
-export function moveBubbleTail(layer: BubbleLayer, attachment: Partial<Attachment>) {
+export function moveBubbleTail(layer: BubbleLayer, attachment: Partial<Attachment> & Pick<BubbleStyle, "mangaPoints" | "mangaTail">) {
   const layout = bubbleLayout(layer);
   const { style, tipOnLayer } = layout;
   const { along, outward } = tailCoordinates(bubbleTailBase(layout), tipOnLayer);
-  const bubbleStyle = { ...style, tailInsetSide: style.tailInsetSide ?? style.tailSide, ...attachment };
+  const bubbleStyle = {
+    ...style, tailInsetSide: style.tailInsetSide ?? style.tailSide,
+    ...(style.mangaPoints && { mangaTail: undefined }), ...attachment,
+  };
   const next = bubbleLayout({ ...layer, bubbleStyle });
   return withTip(next, tailPoint(bubbleTailBase(next), along, outward));
 }
@@ -59,10 +63,14 @@ export function dragBubbleTail(layer: BubbleLayer, control: BubbleTailControl, d
 
   const base = bubbleTailBase(layout);
   const { contour, center, width, attachmentBox: box } = base;
+  const attach = (target: typeof center) => ({
+    ...contourPosition(box, target),
+    ...(style.shape === "manga" && style.mangaPoints && { mangaTail: target.progress }),
+  });
   if (control === "move") {
     const target = contour.nearest(moved(center));
     if (Math.hypot(target.x - center.x, target.y - center.y) < 1e-6) return;
-    return moveBubbleTail(layer, contourPosition(box, target));
+    return moveBubbleTail(layer, attach(target));
   }
 
   // Keep the opposite endpoint and the tip stationary, including across the seam.
@@ -80,7 +88,7 @@ export function dragBubbleTail(layer: BubbleLayer, control: BubbleTailControl, d
   if (Math.abs(nextWidth - width) < 1e-6) return;
   const nextCenter = contour.at(center.offset + direction * (nextWidth - width) / 2);
   const bubbleStyle = {
-    ...style, ...contourPosition(box, nextCenter),
+    ...style, ...attach(nextCenter),
     tailInsetSide: style.tailInsetSide ?? style.tailSide,
     tailWidth: (nextWidth / baseSpan) * 100,
   };

@@ -1,7 +1,7 @@
 import { clamp } from "../geometry";
 import type { Point } from "../geometry";
 import type { BubbleLayer } from "../model";
-import { bubbleStyleOf, bubbleTailInset, tailIsHorizontal } from "./style";
+import { bubbleStyleOf, bubbleTailInset, depthWithTail, tailIsHorizontal } from "./style";
 
 export type BubbleBounds = Point & { width: number; height: number };
 
@@ -49,6 +49,14 @@ export function bubbleLayout(layer: Pick<BubbleLayer, "width" | "height" | "bord
 }
 
 export type BubbleLayout = ReturnType<typeof bubbleLayout>;
+
+// Invert the strip reserved by bubbleLayout when editing the body itself.
+export function frameForBody(box: BubbleBounds, { style, border }: BubbleLayout) {
+  const horizontal = tailIsHorizontal(style.tailInsetSide ?? style.tailSide);
+  const width = box.width + border;
+  const height = box.height + border;
+  return horizontal ? { width, height: depthWithTail(style, height) } : { width: depthWithTail(style, width), height };
+}
 
 export function bubblePointOnLayer(point: Point, transform: DOMMatrix2DInit) {
   return {

@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { bubblePresets, matchesBubblePreset, type BubbleAppearance } from "@/lib/comic/bubbles/presets";
+import { bubblePresets, matchesBubblePreset, presetAppearance, type BubbleAppearance } from "@/lib/comic/bubbles/presets";
 import type { BubbleLayer, LayerUpdate } from "@/lib/comic/model";
 import { BubblePreview } from "./bubble-preview";
+import { MangaControls } from "./manga-controls";
 
 type Props = {
   layer: BubbleLayer;
@@ -18,7 +19,8 @@ export function BubblePresetGallery({ layer, onChange, onPreview }: Props) {
       <h3 className="text-[13px] font-semibold">Modèles de bulles</h3>
       <div className="grid grid-cols-3 gap-1.5">
         {bubblePresets.map((preset, index) => {
-          const { id, name, appearance } = preset;
+          const { id, name } = preset;
+          const appearance = presetAppearance(layer, preset.appearance);
           const current = matchesBubblePreset(layer, appearance);
           const preview = () => {
             if (!layer.locked) onPreview?.(current ? null : appearance);
@@ -53,6 +55,7 @@ export function BubblePresetGallery({ layer, onChange, onPreview }: Props) {
           );
         })}
       </div>
+      {layer.bubbleStyle?.shape === "manga" && <MangaControls layer={layer} onChange={onChange} onPreview={onPreview} />}
     </section>
   );
 }

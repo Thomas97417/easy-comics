@@ -25,7 +25,6 @@ const outlines = [
 const reliefLabels: Partial<Record<BubbleStyle["shape"], string>> = {
   cloud: "Profondeur des ondulations",
   burst: "Profondeur des pointes",
-  manga: "Irrégularité du tracé",
 };
 
 export function BubbleFields({ layer, onChange }: { layer: BubbleLayer; onChange: (patch: LayerUpdate) => void }) {

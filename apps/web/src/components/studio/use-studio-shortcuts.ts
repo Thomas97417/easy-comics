@@ -18,6 +18,7 @@ type Options = {
   blocked: boolean;
   readOnly: boolean;
   layerActions: LayerActions;
+  removePoint?: () => void;
   imageAdjustment?: ImageAdjustment;
   toggleMeasurements: () => void;
 };
@@ -25,7 +26,7 @@ type Options = {
 export function useStudioShortcuts(
   editor: ComicEditor,
   setTool: (tool: CanvasTool) => void,
-  { dismiss, blocked, readOnly, imageAdjustment, layerActions, toggleMeasurements }: Options,
+  { dismiss, blocked, readOnly, imageAdjustment, layerActions, removePoint, toggleMeasurements }: Options,
 ) {
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
     if (
@@ -44,6 +45,10 @@ export function useStudioShortcuts(
     const layerShortcut = matchLayerShortcut(event);
     if (layerShortcut) {
       event.preventDefault();
+      if (layerShortcut === "remove" && removePoint) {
+        if (!event.repeat) removePoint();
+        return;
+      }
       const action = layerActions[layerShortcut];
       if (!event.repeat && !action.disabled) action.run();
       return;

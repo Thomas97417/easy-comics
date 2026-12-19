@@ -24,8 +24,16 @@ export function bubbleContour(points: Point[], guide = points) {
     return {
       x: edge.start.x + edge.x * fraction,
       y: edge.start.y + edge.y * fraction,
-      segment: edge.segment, offset,
+      segment: edge.segment, offset, progress: (edge.segment + fraction) / points.length,
     };
+  }
+
+  // A point on a free contour may be hidden behind another edge on the
+  // same ray. Store its segment and fraction independently of aspect ratio.
+  function atProgress(progress: number) {
+    const position = progress * points.length;
+    const edge = edges.find(e => e.segment === Math.floor(position)) ?? edges[0];
+    return at(edge.offset + (position % 1) * edge.size);
   }
 
   function nearest(point: Point) {
@@ -44,8 +52,7 @@ export function bubbleContour(points: Point[], guide = points) {
     return at(offset);
   }
 
-  // All bodies are star-shaped about the attachment origin. A ray through the box
-  // gives every contour point a unique, resize-independent side and percentage.
+  // Project a side and percentage onto the outline from the attachment origin.
   function attachment(box: BubbleBounds, side: BubbleTailSide, position: number) {
     const t = clamp(position / 100, 0, 1) - 0.5;
     const x = (side === "left" ? -0.5 : side === "right" ? 0.5 : t) * box.width;
@@ -64,7 +71,7 @@ export function bubbleContour(points: Point[], guide = points) {
     return nearest({ x: cx + x, y: cy + y });
   }
 
-  return { length, at, nearest, attachment };
+  return { length, at, atProgress, nearest, attachment };
 }
 
 export function contourPosition(box: BubbleBounds, point: Point) {
@@ -72,6 +79,6 @@ export function contourPosition(box: BubbleBounds, point: Point) {
   const y = (point.y - box.y) / box.height - 0.5;
   const horizontal = Math.abs(x) <= Math.abs(y);
   const tailSide: BubbleTailSide = horizontal ? (y < 0 ? "top" : "bottom") : (x < 0 ? "left" : "right");
-  const fraction = horizontal ? x / Math.abs(y) : y / Math.abs(x);
+  const fraction = !x && !y ? 0 : horizontal ? x / Math.abs(y) : y / Math.abs(x);
   return { tailSide, tailPosition: clamp(50 + 50 * fraction, 0, 100) };
 }

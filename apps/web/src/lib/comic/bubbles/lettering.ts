@@ -6,6 +6,7 @@ import { splitDialogue } from "./double";
 import { doubleLobes, lobeJunction, lobeOrder } from "./double-geometry";
 import type { BubbleBounds, BubbleLayout } from "./layout";
 import { balanceLines, dialogueWords, measureWords } from "./line-breaks";
+import { mangaTextArea } from "./manga-lettering";
 
 function textArea({ style, box, radius, border }: BubbleLayout, stroke: number, lobe?: BubbleBounds) {
   // For clouds and bursts the safe ellipse touches the valleys between lobes.
@@ -37,6 +38,9 @@ export function bubbleLettering(
   stroke: number,
 ) {
   context.textAlign = "left";
+  if (layout.style.shape === "manga" && layout.style.mangaPoints) {
+    return [fitBlock(context, layer, mangaTextArea(layout, stroke), stroke)];
+  }
   if (layout.style.shape !== "double") return [fitBlock(context, layer, textArea(layout, stroke), stroke)];
 
   const lobes = doubleLobes(layout.box, layout.style);
