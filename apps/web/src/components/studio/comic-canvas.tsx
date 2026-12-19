@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
 import type { DragEvent, PointerEvent, RefObject } from "react";
 import { ImagePlus } from "lucide-react";
 import type { ComicPage, Layer, LayerEdit } from "@/lib/comic/model";
@@ -7,6 +7,7 @@ import { panelEdits } from "@/lib/comic/panels/transform";
 import { measureSelection, smartGuideTargets } from "@/lib/comic/smart-guides";
 import { cn } from "@/lib/utils";
 import { GapHandle } from "./gap-handle";
+import { LayerPreview } from "./number-preview";
 import { SequenceStrip, type StripProps } from "./sequence-strip";
 import { CanvasArtwork } from "./canvas-artwork";
 import { CanvasGuides } from "./canvas-guides";
@@ -82,14 +83,16 @@ export function ComicCanvas({
   });
 
   const draft = readOnly ? undefined : gesture.draft;
+  const preview = useContext(LayerPreview);
+  const edits = readOnly ? undefined : draft?.edits ?? preview;
   const paintedLayers = useMemo(() => {
-    if (!draft) return layers;
-    const patches = new Map(panelEdits(page.layers, draft.edits).map(({ id, patch }) => [id, patch]));
+    if (!edits) return layers;
+    const patches = new Map(panelEdits(page.layers, edits).map(({ id, patch }) => [id, patch]));
     return layers.map((item) => {
       const patch = patches.get(item.id);
       return patch ? { ...item, ...patch } : item;
     });
-  }, [draft, layers, page.layers]);
+  }, [edits, layers, page.layers]);
   const selectedIds = new Set(selectedLayers.map((item) => item.id));
   const selected = paintedLayers.filter((item) => selectedIds.has(item.id) && !item.hidden);
   const snapGuides = draft?.guides ?? [];
@@ -173,7 +176,7 @@ export function ComicCanvas({
           editor={editor}
           viewport={viewport}
           onProperties={onProperties}
-          dragging={!!draft}
+          dragging={!!edits}
           onDim={setDimmed}
           entries={page.layers}
           layers={layers}

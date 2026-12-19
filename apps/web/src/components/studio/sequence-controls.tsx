@@ -7,9 +7,11 @@ import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { coverPage } from "@/lib/comic/webtoon";
 import { ComicSurface } from "./comic-surface";
 import { NumberField } from "./inspector-fields";
+import { usePagePreview } from "./number-preview";
 
 export function SequenceControls({ editor, compact }: { editor: ComicEditor; compact?: boolean }) {
   const { page, updatePage } = editor;
+  const preview = usePagePreview();
   const gap = page.gapAfter ?? 0;
   const disabled = editor.isPageProtected(page.id);
   const title = "Couverture du chapitre";
@@ -25,7 +27,7 @@ export function SequenceControls({ editor, compact }: { editor: ComicEditor; com
           ))}
         </div>
         <NumberField label="Espace après la séquence" min={0} max={maxWebtoonGap} value={gap} suffix="px"
-          disabled={disabled} onCommit={(gapAfter) => updatePage({ gapAfter })} />
+          disabled={disabled} onPreview={preview("gapAfter")} onCommit={(gapAfter) => updatePage({ gapAfter })} />
       </section>
       {compact ? (
         <details className="group space-y-3 px-4 py-3">
@@ -46,8 +48,12 @@ export function SequenceControls({ editor, compact }: { editor: ComicEditor; com
 
 function CoverControls({ editor }: { editor: ComicEditor }) {
   const { comic, page, updatePage } = editor;
+  const [offset, setOffset] = useState<number | null>(null);
   const cover = comic.pages.find((p) => p.id === comic.coverPageId) ?? comic.pages[0];
-  const crop = coverPage(comic);
+  const crop = coverPage(offset === null ? comic : {
+    ...comic,
+    pages: comic.pages.map((item) => item === cover ? { ...item, coverOffset: offset } : item),
+  });
   return (
     <>
       <div className="flex items-center gap-3">
@@ -62,7 +68,7 @@ function CoverControls({ editor }: { editor: ComicEditor }) {
           )}
           {page.height > crop.height && <NumberField label="Décalage vertical de la couverture" prefix="Y" suffix="px"
             value={Math.min(page.coverOffset ?? 0, page.height - crop.height)} min={0} max={page.height - crop.height}
-            onCommit={(coverOffset) => updatePage({ coverOffset })} />}
+            onPreview={setOffset} onCommit={(coverOffset) => updatePage({ coverOffset })} />}
         </div>
       ) : (
         <Button className="w-full text-xs" variant="outline" onClick={editor.setCover}><ImageIcon /> Utiliser cette séquence</Button>

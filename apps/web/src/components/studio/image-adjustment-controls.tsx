@@ -4,6 +4,7 @@ import { scaleImage } from "@/lib/comic/image-placement";
 import type { ImageLayer, ImagePlacement, LayerUpdate } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import { NumberField } from "./inspector-fields";
+import { useLayerNumber } from "./number-preview";
 import { IconButton } from "./studio-controls";
 
 type Props = {
@@ -15,6 +16,7 @@ type Props = {
 };
 
 export function ImageAdjustmentControls({ layer, adjusting, placement, onToggle, onChange }: Props) {
+  const number = useLayerNumber(layer.id, onChange);
   return (
     <div role="group" aria-label="Cadrage de l’image" className="flex shrink-0 items-center gap-1">
       {adjusting && (
@@ -27,11 +29,11 @@ export function ImageAdjustmentControls({ layer, adjusting, placement, onToggle,
               min={1}
               value={placement ? Math.max(1, Math.round(placement.width)) : 0}
               disabled={!placement}
-              onCommit={(width) => {
-                if (!placement) return;
+              {...number((width) => {
+                if (!placement) return {};
                 const resized = scaleImage(placement, width / placement.width);
-                if (resized !== placement) onChange({ imagePlacement: resized });
-              }}
+                return resized === placement ? {} : { imagePlacement: resized };
+              })}
             />
           </div>
           <IconButton
