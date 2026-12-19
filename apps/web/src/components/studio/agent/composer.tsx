@@ -3,11 +3,10 @@ import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
 import { maxDictationSeconds } from "@my-better-t-app/backend/agent/dictation";
 import { annotationError } from "@/lib/comic/agent/annotations";
 import type { studioRequest } from "@/lib/comic/agent/studio-annotations";
-import { providerNames, type AgentProvider, type AgentRole } from "@my-better-t-app/backend/agent/models";
+import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/components/ui/toast";
-import type { ComicPage } from "@/lib/comic/model";
-import type { Memory, Story } from "@/lib/comic/agent/narrative";
+import type { ComicPage, LayerEntry } from "@/lib/comic/model";
 import { ChatCosts, SendButton } from "./composer-actions";
 import { ComposerContext } from "./composer-context";
 import { DictationBar, DictationButton } from "./dictation/controls";
@@ -16,8 +15,8 @@ import { AttachmentList, AttachmentMenu } from "./attachments";
 import { MessageField } from "./message-field";
 import { MessageAnnotations } from "./message-annotations";
 import type { StoryboardDraft } from "./use-storyboard-draft";
-import { NarrativeMemory } from "./narrative-memory";
-import { RolePicker } from "./role-picker";
+import type { DraftGallery } from "./use-draft-images";
+import { promptExamples } from "./prompt-examples";
 import { PromptMenu, PromptStarters } from "./prompt-starters";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
@@ -27,22 +26,19 @@ type Props = Pick<AgentProps, "editor"> & {
   previous?: FunctionReturnType<typeof api.comicSeries.previousEpisodes>;
   connected: boolean;
   dictation: Dictation;
-  story: Story;
-  memory: Memory;
+  hasStory: boolean;
   includeMemory?: boolean;
-  onMemoryChange: (enabled: boolean) => void;
   empty: boolean;
   referencesOpen: boolean;
-  selectedImageCount: number;
   active?: boolean;
   chatProvider: AgentProvider;
   director?: boolean;
-  role: AgentRole;
-  chooseRole: (role: AgentRole) => void;
   needsConnection: boolean;
   exhausted?: boolean;
   draft?: StoryboardDraft;
   studio?: ReturnType<typeof studioRequest>;
+  gallery: DraftGallery;
+  attachSelection: (page: ComicPage, entries: LayerEntry[]) => void;
   reuseAttachments?: boolean;
   busy?: boolean;
   stop?: () => void;
@@ -54,22 +50,19 @@ export function Composer({
   editor, previous,
   connected,
   dictation,
-  story,
-  memory,
+  hasStory,
   includeMemory = true,
-  onMemoryChange,
   empty,
   referencesOpen,
-  selectedImageCount,
   active,
   chatProvider,
   director,
-  role,
-  chooseRole,
   needsConnection,
   exhausted,
   draft,
   studio,
+  gallery,
+  attachSelection,
   reuseAttachments,
   busy,
   stop,
@@ -83,10 +76,9 @@ export function Composer({
   const field = draft?.field ?? defaultField;
   const revising = !!draft?.revisionOf;
   const contextId = useId();
-  const referenceId = contextId + "-reference";
   const page = studio?.page ?? editor.page;
   const selectedEntries = page === editor.page ? editor.selectedEntries : [];
-  const hasSelection = selectedEntries.length > 0;
+  const examples = promptExamples(selectedEntries, editor.canEditSelection, !!draft?.notes.length);
   const canShare = previous && !revising && (!previous.image || attachments.length < maxAgentAttachments);
   const reusing = reuseAttachments && attachments.length === 0;
   const issue = studio?.issue ?? annotationError(text, draft?.notes, draft?.invalid);
@@ -96,6 +88,7 @@ export function Composer({
   const disabled = stop ? busy : !canSend;
 
   function choose(prompt: string) {
+    if (!draft?.notes.length && selectedEntries.length) attachSelection(page, selectedEntries);
     setText((current) => (current ? current + "\n" + prompt : prompt));
   }
 
@@ -124,8 +117,7 @@ export function Composer({
     <>
       {connected && empty && !referencesOpen && (
         <PromptStarters
-          role={role}
-          hasSelection={hasSelection}
+          examples={examples}
           busy={busy}
           choose={(prompt) => {
             choose(prompt);
@@ -151,23 +143,13 @@ export function Composer({
           }
         }}
       >
-        <ComposerContext
-          editor={{ page, selectedEntries }}
-          id={contextId}
-          referenceId={referenceId}
-          selectedImageCount={selectedImageCount}
-          rolePicker={connected && <RolePicker role={role} disabled={!!active || !!busy} choose={chooseRole} />}
-          removeReference={() => {
-            editor.selectLayer(null);
-            field.current?.focus({ preventScroll: true });
-          }}
-        >
+        <ComposerContext id={contextId} pageName={page.name}>
           {previous && !revising && (
             <label className="flex items-center">
               <span className="min-w-0 flex-1 border-r px-2.5 py-1.5">
-                <span className="block truncate font-medium" title={previous.series}>Joindre à l’agent · {previous.series}</span>
+                <span className="block truncate font-medium" title={previous.series}>Joindre le récapitulatif</span>
                 <span className="block text-[11px] text-muted-foreground">
-                  {[previous.notes && "Fiche privée", previous.episodes.length > 0 && "Résumés (" + previous.episodes.length + ")",
+                  {[previous.episodes.length > 0 && "Résumés (" + previous.episodes.length + ")",
                     previous.image && "Dernière image"].filter(Boolean).join(" · ")}
                 </span>
               </span>
@@ -176,17 +158,6 @@ export function Composer({
                   disabled={!canShare || busy} onCheckedChange={setShareSeries} />
               </span>
             </label>
-          )}
-          {memory && (
-            <NarrativeMemory
-              key={page.id}
-              draftKey={editor.draftKey}
-              story={story}
-              memory={memory}
-              enabled={includeMemory}
-              onEnabledChange={onMemoryChange}
-              busy={busy}
-            />
           )}
         </ComposerContext>
         <div className="flex min-h-20 flex-col overflow-y-auto rounded-xl border border-input bg-background transition-colors focus-within:border-foreground/50 [scrollbar-width:thin]">
@@ -204,7 +175,8 @@ export function Composer({
               </p>
             )}
             {issue && <p role="alert" className="px-3 pt-2 text-xs text-destructive">{issue}</p>}
-            <AttachmentList attachments={attachments} busy={busy} remove={removeAttachment} />
+            {gallery?.notice && <p role="status" className="px-3 pt-2 text-[11px] text-muted-foreground">{gallery.notice}</p>}
+            <AttachmentList attachments={attachments} gallery={gallery} busy={busy} remove={removeAttachment} />
             {reusing && (
               <p className="px-3 pt-2 text-[11px] leading-4 text-muted-foreground">
                 Les pièces jointes du découpage précédent seront réutilisées.
@@ -213,7 +185,7 @@ export function Composer({
           </div>
           <MessageField
             ref={field}
-            contextId={hasSelection ? `${contextId} ${referenceId}` : contextId}
+            contextId={contextId}
             revising={revising}
             canSend={canSend}
             text={text}
@@ -224,7 +196,7 @@ export function Composer({
               <DictationBar state={voice.state} cancel={voice.cancel} />
             ) : (
               <>
-                {connected ? (
+                {connected && (
                   <>
                     <AttachmentMenu
                       pages={editor.comic.pages}
@@ -234,11 +206,12 @@ export function Composer({
                       addPage={addPage}
                     />
                     {!empty && !revising && (
-                      <PromptMenu role={role} hasSelection={hasSelection} busy={busy} choose={choose} field={field} />
+                      <PromptMenu examples={examples} busy={busy} choose={choose} field={field} />
                     )}
-                    {options}
                   </>
-                ) : (
+                )}
+                {options}
+                {!connected && (
                   <span className="mr-auto pl-1.5 text-xs text-muted-foreground">Dictée du navigateur</span>
                 )}
                 <DictationButton
@@ -267,8 +240,7 @@ export function Composer({
             director={director}
             provider={chatProvider}
             dictationProvider={dictation.provider}
-            includesMemory={!!memory && includeMemory && story.length > 0}
-            selectedImages={selectedImageCount}
+            includesMemory={includeMemory && hasStory}
           />
         )}
       </form>

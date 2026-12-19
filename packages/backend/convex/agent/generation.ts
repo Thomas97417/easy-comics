@@ -1,16 +1,22 @@
 "use node";
+import sharp from "sharp";
 import { z } from "zod";
 import { contextSchema, type AgentContext } from "../../agent/commands";
 import { maxNarrativePreviews, narrativeTargets } from "../../agent/narrative";
 import { validatePlan, type Drawing } from "../../agent/validate";
 import type { Doc } from "../_generated/dataModel";
-import { allowsImages } from "./planSchema";
 
 export const providerTimeout = 220_000;
 export const planTokenLimit = 16_000;
 export const imageRatios = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"] as const;
 
 export type Reference = { page?: boolean; label: string; mimeType: string; base64: string };
+export async function previewReference(blob: Blob, label: string, size: number): Promise<Reference> {
+  const jpeg = await sharp(Buffer.from(await blob.arrayBuffer()), { limitInputPixels: 40000000 })
+    .rotate().resize(size, size, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer();
+  return { label, mimeType: "image/jpeg", base64: jpeg.toString("base64") };
+}
+
 export function inlineImage(reference: Reference) {
   return {
     type: "image",
@@ -32,12 +38,15 @@ export class PlanFormatError extends ProviderError {}
 
 export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
   const context = contextSchema.parse(JSON.parse(turn.context));
+  const annotated = new Set(turn.annotations?.flatMap(({ studio }) =>
+    studio?.layerId && !studio.ui ? [studio.layerId] : []));
+  for (const source of turn.sources) annotated.add(source.layerId);
   const text = JSON.stringify({
     history,
     readProject: {
       ...context,
       layers: context.layers.map((layer) => {
-        if (context.selection.includes(layer.id)) return layer;
+        if (context.selection.includes(layer.id) || (!layer.locked && annotated.has(layer.id))) return layer;
         const { id, kind, name, locked, parent, frameId, hidden, bounds, overflow } = layer;
         return { id, kind, name, locked, parent, frameId, hidden, bounds, overflow,
           pattern: layer.effect?.pattern, onomatopoeia: layer.sound ? true : undefined,
@@ -45,7 +54,8 @@ export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
           polygon: layer.polygon, text: locked ? undefined : layer.text };
       }),
     },
-    cards: turn.cards.map(({ image, ...card }) => card),
+    cards: turn.cards.map(({ kind, name, description }) => ({ kind, name, description })),
+    storyGuide: turn.storyGuide,
     narrativeMemory: turn.narrative?.length ? {
       pages: turn.narrative.map(({ page, pageId, excerpt, illustrated, summary, corrected, preview }, index, pages) => ({
         page, pageId, illustrated, summary, corrected, hasPreview: !!preview,
@@ -72,15 +82,10 @@ export function omitNullFields(value: unknown): unknown {
 export function checkPlan(
   content: unknown,
   context: AgentContext,
-  turn: Pick<Doc<"agentTurns">, "settings">,
   mode: "final" | "simulation" = "final",
 ) {
   try {
-    const checked = validatePlan(omitNullFields(content), context);
-    if (checked.drawings.length && !allowsImages(turn.settings.role)) {
-      throw new ProviderError("Choisissez Généraliste ou Illustrateur pour demander des images.");
-    }
-    return checked;
+    return validatePlan(omitNullFields(content), context);
   } catch (error) {
     if (error instanceof ProviderError) throw error;
     if (mode === "simulation" && error instanceof z.ZodError) {

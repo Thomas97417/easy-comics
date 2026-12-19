@@ -4,6 +4,7 @@ import { annotationIndex } from "@/lib/comic/agent/annotations";
 import type { StoryboardPage } from "@/lib/comic/agent/storyboard";
 import type { Dictation } from "./dictation/use-dictation";
 import type { Turn } from "./types";
+import type { DraftGallery } from "./use-draft-images";
 
 type DraftState = {
   id?: Turn["_id"];
@@ -70,6 +71,7 @@ export type StoryboardDraft = ReturnType<typeof useStoryboardDraft> & {
   sourceTurnId?: Turn["_id"];
   batch?: {
     notes: Annotation[];
+    gallery?: DraftGallery;
     issue?: string;
     notice?: string;
     send: () => Promise<boolean>;

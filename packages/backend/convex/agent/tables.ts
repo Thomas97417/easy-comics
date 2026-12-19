@@ -1,5 +1,5 @@
 import { defineTable } from "convex/server";
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import { operation } from "../../agent/activity";
 import { annotation } from "../../agent/annotations";
 import { turnCosts } from "../../agent/costs";
@@ -10,7 +10,6 @@ export const conversationKey = v.optional(v.string());
 export const conversationArgs = { draftKey: v.string(), conversationKey };
 export const directProvider = v.union(v.literal("gemini"), v.literal("openai"));
 export const agentProvider = v.union(v.literal("openrouter"), directProvider);
-export const agentRole = v.union(v.literal("general"), v.literal("writer"), v.literal("illustrator"), v.literal("lettering"));
 export const directKeyPreview = v.union(
   v.object({ prefix: v.string(), suffix: v.string(), maskedLength: v.optional(v.number()) }),
   v.null(),
@@ -19,21 +18,33 @@ export const settings = v.object({
   direct: v.boolean(),
   director: v.optional(v.boolean()),
   includeMemory: v.optional(v.boolean()),
-  role: v.optional(agentRole),
   chatModel: v.string(),
   imageModel: v.string(),
   dictation: v.optional(v.union(v.literal("auto"), v.literal("browser"), agentProvider)),
 });
-export const card = {
+// Historical threads and turns can still contain a role. Keep it out of the API and new turns.
+const storedSettings = settings.extend({
+  role: v.optional(v.union(v.literal("general"), v.literal("writer"), v.literal("illustrator"), v.literal("lettering"))),
+});
+export function currentSettings({ role: _legacy, ...options }: Infer<typeof storedSettings>) {
+  return options;
+}
+
+const visualCard = {
   kind: v.union(v.literal("style"), v.literal("character")),
   name: v.string(),
   description: v.string(),
   image: v.optional(v.id("agentFiles")),
 };
+export const card = { ...visualCard, kind: v.union(visualCard.kind, v.literal("story")) };
+export const cardId = v.union(v.id("agentCards"), v.id("seriesNotes"));
+export const cardScope = { draftKey: v.string(), seriesId: v.optional(v.string()) };
 export const references = {
   attachments: v.array(v.id("agentFiles")),
   referencePages: v.optional(v.array(v.object({ file: v.id("agentFiles"), name: v.string() }))),
   sources: v.array(v.object({ layerId: v.string(), file: v.id("agentFiles") })),
+  // Read-only illustrations on other pages or in earlier proposals, indexed by annotation.
+  annotationImages: v.optional(v.array(v.object({ index: v.number(), file: v.id("agentFiles") }))),
 };
 const narrativePage = {
   pageId: v.string(),
@@ -78,7 +89,8 @@ export const agentTables = {
     // null keeps a project-wide conversation out of individual page groups.
     pageId: v.optional(v.union(v.string(), v.null())),
     lastMessageAt: v.optional(v.number()),
-    settings,
+    settings: storedSettings,
+    disabledCardIds: v.optional(v.array(cardId)),
     active: v.optional(v.id("agentTurns")),
     working: v.optional(v.boolean()),
     completion: v.optional(v.object({
@@ -93,7 +105,14 @@ export const agentTables = {
     .index("by_conversation", ["ownerId", "draftKey", "conversationKey"])
     .index("by_selection", ["ownerId", "draftKey", "lastSelected"])
     .index("by_owner_and_completion", ["ownerId", "completion.at"]),
-  agentCards: defineTable({ ...scope, ...card }).index("by_draft", ["ownerId", "draftKey"]),
+  agentCards: defineTable({
+    ...scope,
+    ...card,
+    // Absent on pre-sharing cards. null denotes a standalone project.
+    seriesId: v.optional(v.union(v.id("series"), v.null())),
+    enabled: v.optional(v.boolean()), // Legacy project preference for threads without their own selection.
+  }).index("by_draft", ["ownerId", "draftKey"])
+    .index("by_series", ["ownerId", "seriesId", "kind"]),
   agentMemories: defineTable({ ...scope, pages: v.array(memoryPage) }).index("by_draft", ["ownerId", "draftKey"]),
   agentFiles: defineTable({ ...scope, storage: v.id("_storage"), pending: v.optional(v.boolean()) }).index(
     "by_owner",
@@ -104,9 +123,11 @@ export const agentTables = {
     ...scope,
     conversationKey,
     ...references,
+    // Approval replaces sources with the inputs needed by the image model.
+    messageSources: v.optional(references.sources),
     narrative: v.optional(v.array(memoryPage.extend({ page: v.number(), ...narration }))),
     requestId: v.string(),
-    settings,
+    settings: storedSettings,
     text: v.string(),
     annotations: v.optional(v.array(annotation)),
     revisionOf: v.optional(v.id("agentTurns")),
@@ -123,7 +144,8 @@ export const agentTables = {
       error: v.optional(v.string()),
     })),
     context: v.string(),
-    cards: v.array(v.object(card)),
+    cards: v.array(v.object({ ...visualCard, imageDraftKey: v.optional(v.string()) })),
+    storyGuide: v.optional(v.string()),
     status,
     plan: v.optional(v.string()),
     excluded: v.optional(v.array(v.string())),

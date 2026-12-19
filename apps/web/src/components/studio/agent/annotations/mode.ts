@@ -21,7 +21,7 @@ export function useStudioAnnotationMode(page: ComicPage, pages: ComicPage[], ope
   }
   const intercept = useEffectEvent((event: Event) => {
     const element = event.target;
-    if (!(element instanceof Element) || element.closest("[data-annotation-toggle]")) return;
+    if (!(element instanceof Element) || element.closest("[data-annotation-toggle], [data-draft-images]")) return;
     if (event instanceof window.KeyboardEvent &&
       (event.key === "Tab" || event.key === "Escape" || event.ctrlKey || event.metaKey)) return;
     event.stopPropagation();
@@ -36,7 +36,7 @@ export function useStudioAnnotationMode(page: ComicPage, pages: ComicPage[], ope
   });
   const escape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
-      (event.target instanceof Element && event.target.closest("[data-slot=popover-content]"))) return;
+      (event.target instanceof Element && event.target.closest("[data-slot=popover-content], [data-slot=dialog-content]"))) return;
     event.preventDefault();
     if (pick) setPick(undefined);
     else finish();

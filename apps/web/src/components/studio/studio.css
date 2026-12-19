@@ -20,12 +20,16 @@
 }
 
 .storyboard-dialog:has(.storyboard-tools) {
-  --clearance: calc(3.25rem + var(--tools-bottom));
+  --clearance: calc(3.25rem + var(--tools-bottom) + var(--tools-notice, 0rem) + var(--tools-images, 0rem));
   max-height: min(90dvh, calc(100dvh - 2 * var(--clearance)));
 }
 
 .storyboard-dialog:has(.storyboard-tools > p) {
-  --clearance: calc(7rem + var(--tools-bottom));
+  --tools-notice: 3.75rem;
+}
+
+.storyboard-dialog:has(.storyboard-tools > ul) {
+  --tools-images: 4.75rem;
 }
 
 @media (height < 42rem) {
@@ -40,7 +44,7 @@
 }
 
 .storyboard-target,
-[data-annotating] :not([data-annotation-toggle], [data-annotation-toggle] *) {
+[data-annotating] :not([data-annotation-toggle], [data-annotation-toggle] *, [data-draft-images], [data-draft-images] *) {
   touch-action: auto !important;
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff4b23' stroke='white' stroke-width='1.8' d='M2 22V12a10 10 0 1 1 10 10Z'/%3E%3C/svg%3E") 2 22, crosshair !important;
 }
@@ -70,7 +74,7 @@ body > .storyboard-tools {
   pointer-events: none;
 }
 
-[data-annotating] :is(button, input, textarea, [data-sortable-id], [data-annotation-page] [data-layer-id]):hover:not([data-annotation-toggle], [data-sortable-id] *) {
+[data-annotating] :is(button, input, textarea, [data-sortable-id], [data-annotation-page] [data-layer-id]):hover:not([data-annotation-toggle], [data-sortable-id] *, [data-draft-images] *) {
   outline: 2px solid var(--brand);
   outline-offset: -2px;
 }

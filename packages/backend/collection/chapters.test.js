@@ -383,7 +383,8 @@ test("rythme de série et suggestions de webtoons à partir du dernier genre lu"
   expect(publicCard.releaseInfo).toEqual(releaseInfo);
   expect(publicCard.notes).toBeUndefined();
   const context = () => t.query(api.comicSeries.previousEpisodes, { seriesId, draftKey: "suite" });
-  expect((await context()).notes).toBe(notes);
+  expect((await t.query(api.comicSeries.getMine, { seriesId })).notes).toBe(notes);
+  expect((await context()).notes).toBeUndefined();
   auth.mockResolvedValue({ _id: "other" });
   expect(await context()).toBeNull();
   expect(await t.query(api.comicSeries.getMine, { seriesId })).toBeNull();
@@ -391,7 +392,7 @@ test("rythme de série et suggestions de webtoons à partir du dernier genre lu"
   const mine = await t.query(api.comicSeries.listMine, { webtoon: false, paginationOpts: { cursor: null, numItems: 10 } });
   expect(mine.page).toHaveLength(0);
   await t.mutation(internal.comics.publishing.removeUser, { ownerId: author.ownerId });
-  expect((await context()).notes).toBeUndefined();
+  expect((await t.query(api.comicSeries.getMine, { seriesId })).notes).toBeUndefined();
   const suggestions = () => t.query(api.comicSeries.suggestions, {});
   expect(await suggestions()).toBeNull();
   await t.mutation(api.comicReading.save, {

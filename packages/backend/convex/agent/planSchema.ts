@@ -3,7 +3,7 @@ import { z } from "zod";
 import { planSchema } from "../../agent/commands";
 import { webtoonWidth } from "../../comic-file";
 import { construction } from "../../agent/composition";
-import { maxConversationTitle, type AgentRole } from "../../agent/models";
+import { maxConversationTitle } from "../../agent/models";
 import { maxNarrativePreviews, maxNarrativeSummary } from "../../agent/narrative";
 
 const noteSchema = z.strictObject({
@@ -24,17 +24,15 @@ export function separateMetadata(response: unknown) {
   return { content, notes, title: title && title.length <= maxConversationTitle ? title : undefined };
 }
 
-export function allowsImages(role: AgentRole = "general") {
-  return role === "general" || role === "illustrator";
-}
-
 // A single source for the native response format and the optional dry run.
 // Strict providers don't accept oneOf. The literal tool names keep branches disjoint.
 export type Phase = "artwork" | "lettering";
-export function providerSchema(
-  role?: AgentRole, remember = false, suggestTitle = false,
-  { phase, webtoon = false }: { phase?: Phase; webtoon?: boolean } = {},
-) {
+export function providerSchema({ remember, suggestTitle, phase, webtoon }: {
+  remember?: boolean;
+  suggestTitle?: boolean;
+  phase?: Phase;
+  webtoon?: boolean;
+}) {
   const base = remember ? withMemory : planSchema;
   const output = suggestTitle ? base.extend({ conversationTitle: z.string().max(maxConversationTitle) }) : base;
   const { $schema, ...schema } = z.toJSONSchema(output, {
@@ -55,8 +53,7 @@ export function providerSchema(
             } else if (fields && tool === "updatePage") delete fields.width;
             else if (fields) fields.width = { type: "integer", enum: [webtoonWidth] };
           }
-          if (phase && typeof tool === "string" && (phase === "artwork") !== construction.has(tool)) return false;
-          return allowsImages(role) || (tool !== "generateImage" && tool !== "editImage");
+          return !phase || typeof tool !== "string" || (phase === "artwork") === construction.has(tool);
         });
         delete node.oneOf;
       }

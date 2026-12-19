@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Check, ChevronUp, LoaderCircle, Sparkles, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
-import { agentRoles, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { money } from "@/lib/comic/agent/costs";
 import type { ComicPage } from "@/lib/comic/model";
@@ -143,7 +143,7 @@ export function Messages({
               <article aria-label="Réponse de l’agent" className="space-y-2.5">
                 <h3 className="flex items-center gap-1.5 text-xs font-semibold">
                   <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
-                  {turn.settings.role ? agentRoles[turn.settings.role] : "Agent IA"}
+                  Agent IA
                 </h3>
                 <PlanningActivity turn={turn} />
                 {current && turn.status === "planning" && turn.partial && (

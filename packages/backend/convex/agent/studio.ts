@@ -8,14 +8,17 @@ import { rateLimiter } from "../rateLimits";
 import { activityLabels } from "../../agent/activity";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { layerReferences } from "../../agent/references";
+import { maxStoryGuideLength, maxVisualCards, storyGuideName } from "../../agent/cards";
 import { checkModelSelection, imageEstimate } from "../billing/quota";
 import { maxConversationTitle, optionsSchema, providerForModel } from "../../agent/models";
 import { storyboardLayers } from "../../agent/storyboard";
-import { cardsFor, findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
+import { findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
+import { cardLibrary, conversationCards, writableLibrary } from "./cardLibrary";
+import { saveGuide } from "./seriesGuide";
 import { initialOptions } from "./credentials";
 import { memoryFor } from "./memory";
-import { summarizeProposal } from "./review";
-import { agentRole, card, conversationArgs, settings } from "./tables";
+import { messageImages, summarizeProposal } from "./review";
+import { card, cardId, cardScope, conversationArgs, currentSettings, settings } from "./tables";
 
 export const recentCompletions = query({
   args: {},
@@ -70,7 +73,6 @@ export const conversations = query({
         lastSelected: !archived && entry === selected,
         archivedAt: thread?.archivedAt,
         title: thread?.title ?? `Conversation ${index + 1}`,
-        role: thread?.settings.role ?? "general" as const,
         pageId: legacy ? legacyPageId(legacy.context) : thread?.pageId,
         updatedAt: Math.max(thread?.lastMessageAt ?? legacy?._creationTime ?? thread?._creationTime ?? 0,
           thread?.completion?.at ?? 0),
@@ -136,18 +138,17 @@ export const renameConversation = mutation({
 export const createConversation = mutation({
   args: {
     draftKey: v.string(), conversationKey: v.string(), title: v.optional(v.string()),
-    pageId: v.optional(v.union(v.string(), v.null())), role: v.optional(agentRole),
+    pageId: v.optional(v.union(v.string(), v.null())),
   },
-  handler: async (ctx, { draftKey, conversationKey, title, pageId, role }) => {
+  handler: async (ctx, { draftKey, conversationKey, title, pageId }) => {
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
     if (!isUuid(conversationKey)) throw new ConvexError("Conversation invalide.");
     if (await findThread(ctx, scope)) return;
     if (pageId != null && !contextSchema.shape.active.safeParse(pageId).success) throw new ConvexError("Page invalide.");
     await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
-    const options = await initialOptions(ctx, scope.ownerId);
     await ctx.db.insert("agentThreads", {
       ...scope, pageId, title: title === undefined ? undefined : conversationTitle(title),
-      settings: role ? { ...options, role } : options,
+      settings: await initialOptions(ctx, scope.ownerId), disabledCardIds: [],
     });
   },
 });
@@ -164,19 +165,21 @@ export const markCompletionRead = mutation({
 });
 
 export const get = query({
-  args: conversationArgs,
-  handler: async (ctx, { draftKey, conversationKey }) => {
+  args: { ...conversationArgs, ...cardScope },
+  handler: async (ctx, { draftKey, conversationKey, seriesId }) => {
     const scope = await identity(ctx, draftKey);
-    const [thread, cards, memory] = await Promise.all([
+    const [thread, { cards, series, pending, incoming }, memory] = await Promise.all([
       findThread(ctx, { ...scope, conversationKey }),
-      cardsFor(ctx, scope),
+      cardLibrary(ctx, scope, seriesId),
       memoryFor(ctx, scope),
     ]);
     return {
-      settings: optionsSchema.parse(thread?.settings ?? await initialOptions(ctx, scope.ownerId)),
+      settings: thread ? optionsSchema.parse(currentSettings(thread.settings)) : await initialOptions(ctx, scope.ownerId),
       supportsPageSettings: true,
       supportsBubbleSettings: true,
-      cards,
+      cards: conversationCards(cards, thread),
+      series: series ? { id: series._id, title: series.title } : undefined,
+      pendingCard: incoming[0]?._id ?? pending[0]?._id,
       memory: memory?.pages ?? [],
       active: thread?.active,
       archived: thread?.archivedAt !== undefined,
@@ -227,10 +230,11 @@ export const messages = query({
           _id,
           requestId,
           status,
-          settings,
+          settings: currentSettings(settings),
           text,
           annotations,
           attachments,
+          messageImages: messageImages(turn, context),
           referencePages,
           outputs,
           plan,
@@ -239,7 +243,9 @@ export const messages = query({
           operations,
           calls,
           tokens,
-          error,
+          // A saved failure may still point the user to the retired picker.
+          error: error === "Choisissez Généraliste ou Illustrateur pour demander des images."
+            ? "La proposition d’illustration a été interrompue. Réessayez la demande." : error,
           spent,
           costs: turn.costs,
           direction: turn.direction,
@@ -275,34 +281,81 @@ export const configure = mutation({
   },
 });
 
-export const saveCard = mutation({
-  args: { draftKey: v.string(), id: v.optional(v.id("agentCards")), ...card },
-  handler: async (ctx, { draftKey, id, name, description, kind, image }) => {
+// Older local chapters have no server-side project until their first save.
+export const syncSeriesCards = mutation({
+  args: { draftKey: v.string(), seriesId: v.string() },
+  handler: async (ctx, { draftKey, seriesId }) => {
     const scope = await identity(ctx, draftKey);
     await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
-    if (image) await owned(ctx, scope, image);
+    await writableLibrary(ctx, scope, seriesId);
+  },
+});
+
+export const saveCard = mutation({
+  args: { ...cardScope, id: v.optional(cardId), ...card, previousText: v.optional(v.string()) },
+  handler: async (ctx, { draftKey, seriesId, id, name, description, kind, image, previousText }) => {
+    const scope = await identity(ctx, draftKey);
+    await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
+    const story = kind === "story";
+    if (story && image) throw new ConvexError("La fiche Histoire et univers accepte uniquement du texte.");
+    const { cards, series, guide } = await writableLibrary(ctx, scope, seriesId);
+    const current = cards.find((item) => item._id === id);
+    if (id) {
+      if (!current) throw new ConvexError("Référence introuvable.");
+      if ((current.kind === "story") !== story) throw new ConvexError("Type de fiche incompatible.");
+    } else if (story) {
+      if (cards.some((item) => item.kind === "story"))
+        throw new ConvexError("La fiche Histoire et univers existe déjà.");
+    } else if (cards.filter((item) => item.kind !== "story").length >= maxVisualCards) {
+      throw new ConvexError("Limite de huit fiches de personnages et de styles.");
+    }
+    if (story && series) {
+      if (!description.trim()) throw new ConvexError("Renseignez le texte de la fiche.");
+      return saveGuide(ctx, series, guide, description, previousText);
+    }
+    const keepImage = image && current?.image === image;
+    if (image && !keepImage) await owned(ctx, scope, image);
     const data = {
-      ...scope,
+      ownerId: scope.ownerId, seriesId: series?._id ?? null,
+      draftKey: current && (!image || keepImage) ? current.draftKey : draftKey,
       kind,
-      name: comicText(name, 80, "Le nom", true),
-      description: comicText(description, 1500, "La description"),
+      name: story ? storyGuideName : comicText(name, 80, "Le nom", true),
+      description: story ? comicText(description, maxStoryGuideLength, "Le texte", true)
+        : comicText(description, 1500, "La description"),
       image,
     };
-    if (id) {
-      await owned(ctx, scope, id);
-      await ctx.db.replace(id, data);
-    } else {
-      if ((await cardsFor(ctx, scope)).length >= 8)
-        throw new ConvexError("Limite de huit fiches par projet.");
-      await ctx.db.insert("agentCards", data);
+    if (!id) await ctx.db.insert("agentCards", data);
+    else {
+      const cardId = ctx.db.normalizeId("agentCards", id);
+      if (!cardId) throw new ConvexError("Référence introuvable.");
+      await ctx.db.patch(cardId, data);
     }
   },
 });
 
+export const setCardEnabled = mutation({
+  args: { ...conversationArgs, ...cardScope, id: cardId, enabled: v.boolean() },
+  handler: async (ctx, { draftKey, conversationKey, seriesId, id, enabled }) => {
+    const scope = { ...(await identity(ctx, draftKey)), conversationKey };
+    const { cards } = await writableLibrary(ctx, scope, seriesId);
+    if (!cards.some((card) => card._id === id)) throw new ConvexError("Référence introuvable.");
+    const thread = await threadFor(ctx, scope);
+    if (thread.archivedAt !== undefined) throw new ConvexError("Cette conversation est archivée.");
+    await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
+    const disabledCardIds = conversationCards(cards, thread)
+      .filter((card) => card._id === id ? !enabled : !card.enabled)
+      .map((card) => card._id);
+    await ctx.db.patch(thread._id, { disabledCardIds });
+  },
+});
+
 export const removeCard = mutation({
-  args: { draftKey: v.string(), id: v.id("agentCards") },
-  handler: async (ctx, { draftKey, id }) => {
-    await owned(ctx, await identity(ctx, draftKey), id);
+  args: { ...cardScope, id: cardId, previousText: v.optional(v.string()) },
+  handler: async (ctx, { draftKey, seriesId, id, previousText }) => {
+    const { cards, series, guide } = await writableLibrary(ctx, await identity(ctx, draftKey), seriesId);
+    const current = cards.find((item) => item._id === id);
+    if (!current) throw new ConvexError("Référence introuvable.");
+    if (series && current.kind === "story") return saveGuide(ctx, series, guide, "", previousText);
     await ctx.db.delete(id);
   },
 });

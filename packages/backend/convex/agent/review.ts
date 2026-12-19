@@ -1,13 +1,36 @@
 import { ConvexError } from "convex/values";
-import { contextSchema, planSchema } from "../../agent/commands";
+import { isImageSource } from "../../agent/annotations";
+import { contextSchema, planSchema, type AgentContext } from "../../agent/commands";
 import { layerReferences } from "../../agent/references";
 import { reviewPlan } from "../../agent/review";
 import { revisePlan, validatePlan, type Drawing } from "../../agent/validate";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { owned } from "./access";
 
 type Turn = Doc<"agentTurns">;
+
+export function messageImages(turn: Turn, context?: AgentContext) {
+  const sources = turn.messageSources ?? turn.sources;
+  const original = context ?? (sources.length ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined);
+  const seen = new Set(turn.attachments);
+  const images: { file: Id<"agentFiles">; name: string }[] = [];
+  function add(file: Id<"agentFiles">, name?: string) {
+    if (seen.has(file)) return;
+    seen.add(file);
+    images.push({ file, name: name?.trim() || "Image" });
+  }
+
+  for (const { layerId, file } of sources) {
+    // Older turns may only retain retouch inputs. Only show those tied to the original request.
+    if (!turn.messageSources && original && !isImageSource(original, turn.annotations ?? [], layerId)) continue;
+    add(file, original?.layers.find((layer) => layer.id === layerId)?.name);
+  }
+  for (const { file, index } of turn.annotationImages ?? []) {
+    add(file, turn.annotations?.[index]?.label);
+  }
+  return images;
+}
 
 export function summarizeProposal(turn: Turn) {
   if (turn.status !== "ready" || !turn.plan) return;

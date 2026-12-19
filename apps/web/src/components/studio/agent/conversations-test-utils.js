@@ -14,12 +14,14 @@ import { notificationLink } from "@/lib/comic/notifications";
 import { AgentNotifications } from "./agent-notifications";
 import { useAgentConversations } from "./use-agent-conversations";
 
-function mockConversations(draftKey, implicit) {
+function mockConversations(draftKey, implicit, cards, series) {
   const listeners = new Set();
   const turns = new Map();
   const settingsByConversation = new Map();
+  const disabledByConversation = new Map();
   const read = [];
   const memories = [];
+  const sent = [];
   const mutations = [];
   let memory = [];
   let summaries = [{ title: "Conversation 1", working: false, implicit }];
@@ -36,10 +38,12 @@ function mockConversations(draftKey, implicit) {
   const client = {
     setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
     clearAuth: () => {},
-    watchQuery: (query, { conversationKey, archived }) => ({
+    watchQuery: (query, { conversationKey, archived, seriesId }) => ({
       localQueryResult: () => {
         const turn = turns.get(conversationKey);
         switch (getFunctionName(query)) {
+          case "comicSeries:previousEpisodes": return series && seriesId === series.id
+            ? { series: series.title, episodes: [{ chapter: 1, title: "L’arrivée", description: "Le quai" }] } : null;
           case "auth:getCurrentUser": return { _id: "creator" };
           case "agent/keys:connection": return { connected: true };
           case "agent/studio:conversations": return archived ? archives : recent;
@@ -50,9 +54,11 @@ function mockConversations(draftKey, implicit) {
             }] : []),
           };
           case "agent/studio:get": return {
+            series: seriesId === series?.id ? series : undefined,
             archived: archives.some((item) => item.conversationKey === conversationKey),
             settings: settingsByConversation.get(conversationKey) ?? defaultOptions,
-            cards: [], memory, active: turn?.status === "planning" ? turn._id : undefined,
+            cards: cards.map((card) => ({ ...card, enabled: !disabledByConversation.get(conversationKey)?.has(card._id) })),
+            memory, active: turn?.status === "planning" ? turn._id : undefined,
           };
           case "agent/studio:messages": return { page: turn ? [turn] : [], isDone: true, continueCursor: "" };
         }
@@ -62,12 +68,30 @@ function mockConversations(draftKey, implicit) {
         return () => listeners.delete(listener);
       },
     }),
-    mutation: async (mutation, { conversationKey, requestId, text, completionId, narrative, summary, settings, title, initialSettings, context, archived }) => {
+    mutation: async (mutation, args) => {
+      const { conversationKey, requestId, text, completionId, narrative, summary, settings, title, initialSettings, context, archived } = args;
       mutations.push(getFunctionName(mutation));
+      if (series && /:(saveCard|setCardEnabled|removeCard|send)$/.test(getFunctionName(mutation)))
+        expect(args.seriesId).toBe(series.id);
       switch (getFunctionName(mutation)) {
+        case "agent/studio:saveCard": {
+          const { id, kind, name, description, image } = args;
+          const card = { _id: id ?? crypto.randomUUID(), kind, name, description, image };
+          cards = id ? cards.map((item) => item._id === id ? card : item) : [...cards, card];
+          break;
+        }
+        case "agent/studio:setCardEnabled": {
+          const disabled = disabledByConversation.get(conversationKey) ?? new Set();
+          if (args.enabled) disabled.delete(args.id);
+          else disabled.add(args.id);
+          disabledByConversation.set(conversationKey, disabled);
+          break;
+        }
+        case "agent/studio:removeCard":
+          cards = cards.filter((item) => item._id !== args.id);
+          break;
         case "agent/studio:configure":
           settingsByConversation.set(conversationKey, settings);
-          update(conversationKey, { role: settings.role });
           break;
         case "agent/memory:correct":
           memory = [{ ...memory[0], summary, corrected: true }];
@@ -82,9 +106,11 @@ function mockConversations(draftKey, implicit) {
           summaries = summaries.map((item) => ({ ...item, lastSelected: item.conversationKey === conversationKey }));
           break;
         case "agent/turns:send": {
+          sent.push(args);
           if (initialSettings) {
-            summaries = [...summaries, { conversationKey, role: initialSettings.role ?? "general", pageId: null }];
+            summaries = [...summaries, { conversationKey, pageId: null }];
             settingsByConversation.set(conversationKey, initialSettings);
+            disabledByConversation.set(conversationKey, new Set(args.initialDisabledCardIds));
           }
           memories.push(narrative);
           turns.set(conversationKey, {
@@ -108,6 +134,7 @@ function mockConversations(draftKey, implicit) {
   };
   return {
     client,
+    sent,
     memories,
     mutations,
     read,
@@ -126,7 +153,7 @@ function mockConversations(draftKey, implicit) {
   };
 }
 
-export async function withStudio(run, { implicit = false } = {}) {
+export async function withStudio(run, { implicit = false, cards = [], series } = {}) {
   const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
   const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   Object.assign(process.env, env);
@@ -154,13 +181,13 @@ export async function withStudio(run, { implicit = false } = {}) {
   const layoutEffect = spyOn(effects, "useIsoLayoutEffect").mockImplementation(useLayoutEffect);
   const notifications = spyOn(toast, "add").mockImplementation(() => "toast");
   const draftKey = crypto.randomUUID();
-  const agent = mockConversations(draftKey, implicit);
+  const agent = mockConversations(draftKey, implicit, cards, series);
   const page = newPage("Page 1");
   page.layers.push({ ...newText(page, "bubble"), text: "Direction le port !" });
   const editor = {
     ready: true, draftKey, selectedEntries: [], selectedEntryIds: new Set(), selectedLayers: [],
     isPageProtected: () => false,
-    page, comic: { title: "Test", pages: [page] },
+    page, comic: { title: "Test", targetSeries: series?.id, pages: [page] },
   };
   const root = createRootRoute();
   const routeTree = root.addChildren(["/atelier", "/decouvrir"].map((path) => createRoute({
@@ -208,7 +235,7 @@ export async function withStudio(run, { implicit = false } = {}) {
     const field = () => ui.getByRole("textbox", { name: "Message à l’agent" });
     const picker = () => ui.getByRole("button", { name: /Changer de conversation/ });
     const modes = () => within(ui.getByRole("group", { name: "Panneau de droite" }));
-    const agents = () => modes().getByRole("button", { name: /^Agents IA/ });
+    const agents = () => modes().getByRole("button", { name: /^Agent IA/ });
     const properties = () => modes().getByRole("button", { name: "Propriétés" });
     async function menu() {
       fireEvent.click(picker());
@@ -239,7 +266,7 @@ export async function withStudio(run, { implicit = false } = {}) {
     async function reopen() {
       await act(async () => router.navigate({ to: "/decouvrir" }));
       await act(async () => router.navigate({ to: "/atelier" }));
-      fireEvent.click(ui.getByRole("button", { name: "Agents IA" }));
+      fireEvent.click(ui.getByRole("button", { name: "Agent IA" }));
       return within(await ui.findByRole("article", { name: "Réponse de l’agent" }));
     }
 

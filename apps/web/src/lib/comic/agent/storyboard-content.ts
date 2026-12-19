@@ -53,7 +53,7 @@ export function describeLettering(patch: Extract<AgentCommand, { tool: "updateLa
   ].filter(Boolean).join(" · ");
 }
 
-function sectionId(section: StoryboardSection) {
+export function sectionId(section: StoryboardSection) {
   return section.existingFrame ? section.group?.id : section.frameId ?? section.group?.id;
 }
 

@@ -7,17 +7,20 @@ import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { closeOperations } from "../../agent/activity";
 import {
-  annotation, annotationSources, maxAnnotatedPlans, maxRequestLength, requestLength, validateAnnotations, validateStudioAnnotations,
+  annotation, annotationSources, isImageSource, matchesIllustration, maxAnnotatedPlans, maxAnnotationImages,
+  maxRequestLength, requestLength, validateAnnotations, validateStudioAnnotations,
 } from "../../agent/annotations";
-import { contextSchema, maxAgentAttachments, planSchema } from "../../agent/commands";
+import { contextSchema, maxAgentAttachments, planSchema, type AgentPlan } from "../../agent/commands";
 import { chatCosts } from "../../agent/costs";
 import { maxConversationTitle, optionsSchema } from "../../agent/models";
 import { revisePlan, validatePlan } from "../../agent/validate";
-import { activeFor, annotatedTurn, cardsFor, identity, owned, threadFor } from "./access";
+import { activeFor, annotatedTurn, identity, owned, threadFor } from "./access";
+import { conversationCards, writableLibrary } from "./cardLibrary";
+import { maxVisualCards } from "../../agent/cards";
 import { requireProvider } from "./credentials";
 import { snapshotNarrative } from "./memory";
 import { retouchSources, reviewedPlan } from "./review";
-import { conversationArgs, narrativeInput, references, settings } from "./tables";
+import { cardId, cardScope, conversationArgs, currentSettings, narrativeInput, references, settings } from "./tables";
 
 const planChanges = v.array(v.object({ index: v.number(), value: v.string() }));
 
@@ -34,10 +37,13 @@ export async function schedule(ctx: MutationCtx, id: Id<"agentTurns">, step: num
 export const send = mutation({
   args: {
     ...conversationArgs,
+    ...cardScope,
     requestId: v.string(),
     text: v.string(),
     initialSettings: v.optional(settings),
+    initialDisabledCardIds: v.optional(v.array(cardId)),
     expectedModels: v.optional(v.object({ chatModel: v.string(), imageModel: v.string(), director: v.optional(v.boolean()) })),
+    expectedCardIds: v.optional(v.array(cardId)),
     context: v.string(),
     narrative: v.optional(v.array(narrativeInput)),
     revisionOf: v.optional(v.id("agentTurns")),
@@ -48,8 +54,8 @@ export const send = mutation({
   handler: async (
     ctx,
     {
-      draftKey, conversationKey, requestId, text, context, narrative, attachments, referencePages, sources,
-      revisionOf, annotations, changes, expectedModels, initialSettings,
+      draftKey, seriesId, conversationKey, requestId, text, context, narrative, attachments, referencePages, sources,
+      revisionOf, annotations, annotationImages, changes, expectedModels, expectedCardIds, initialSettings, initialDisabledCardIds,
     },
   ): Promise<Id<"agentTurns">> => {
     const scope = { ...(await identity(ctx, draftKey)), conversationKey };
@@ -63,7 +69,13 @@ export const send = mutation({
     if (prior) return prior._id;
     await rateLimiter.limit(ctx, "agentRequest", { key: scope.ownerId, throws: true });
     // The first message and its thread commit together, including any settings chosen in the composer.
-    const thread = await threadFor(ctx, scope, initialSettings);
+    const { cards: projectCards } = await writableLibrary(ctx, scope, seriesId);
+    if (initialDisabledCardIds && (!initialSettings || initialDisabledCardIds.length > projectCards.length ||
+        new Set(initialDisabledCardIds).size !== initialDisabledCardIds.length ||
+        initialDisabledCardIds.some((id) => !projectCards.some((card) => card._id === id)))) {
+      throw new ConvexError("Sélection de fiches invalide.");
+    }
+    const thread = await threadFor(ctx, scope, initialSettings, initialDisabledCardIds);
     if (thread.archivedAt !== undefined) throw new ConvexError("Restaurez la conversation avant d’envoyer un message.");
     if (thread.active !== revisionOf) throw new ConvexError("La demande en cours a changé.");
     if (requestLength(text, annotations) > maxRequestLength)
@@ -78,11 +90,14 @@ export const send = mutation({
     const sourcesOfNotes = annotationSources(notes);
     if (sourcesOfNotes.size > maxAnnotatedPlans)
       throw new ConvexError("Limitez les annotations à quatre découpages par message.");
+    const storyboards = new Map<Id<"agentTurns">, { plan: AgentPlan; outputs: Id<"agentFiles">[] }>();
     for (const sourceId of sourcesOfNotes) {
       if (sourceId === revisionOf) continue;
       const source = await annotatedTurn(ctx, scope, sourceId);
       if (!source?.plan) throw new ConvexError("Découpage de référence introuvable.");
-      validateAnnotations(planSchema.parse(JSON.parse(source.plan)), notes.filter((note) => note.sourceTurnId === sourceId));
+      const plan = planSchema.parse(JSON.parse(source.plan));
+      validateAnnotations(plan, notes.filter((note) => note.sourceTurnId === sourceId));
+      storyboards.set(sourceId, { plan, outputs: source.outputs });
     }
     if (revisionOf) {
       const previous = await ctx.db.get(revisionOf);
@@ -91,6 +106,7 @@ export const send = mutation({
         throw new ConvexError("Découpage déjà validé.");
       const plan = planSchema.parse(JSON.parse(previous.plan));
       validateAnnotations(plan, revisionNotes);
+      storyboards.set(revisionOf, { plan, outputs: previous.outputs });
       const revised = changes?.length
         ? validatePlan(revisePlan(plan, changes), contextSchema.parse(JSON.parse(previous.context)))
         : undefined;
@@ -115,30 +131,47 @@ export const send = mutation({
       !requestId ||
       attachments.length > maxAgentAttachments ||
       (referencePages?.length ?? 0) > attachments.length ||
-      sources.length > 4
+      sources.length + (annotationImages?.length ?? 0) > maxAnnotationImages
     )
       throw new ConvexError("Demande trop volumineuse.");
     const pageFiles = referencePages?.map(({ file }) => file) ?? [];
     if (new Set(pageFiles).size !== pageFiles.length || pageFiles.some((file) => !attachments.includes(file)))
       throw new ConvexError("Les pages de référence doivent être jointes à la demande.");
     const data = contextSchema.parse(JSON.parse(context));
+    // Older clients could attach private series notes along with the recap.
+    // The conversation switch is now the sole source of this context.
+    delete data.seriesNotes;
     validateStudioAnnotations(data, studioNotes);
-    if (
-      sources.some(
-        (s) =>
-          !data.selection.includes(s.layerId) ||
-          !data.layers.some((l) => l.id === s.layerId && l.kind === "image"),
-      )
-    ) {
-      throw new ConvexError("Source non sélectionnée.");
+    if (sources.some(({ layerId }) => !isImageSource(data, studioNotes, layerId))) {
+      throw new ConvexError("Cette image ne correspond pas à un calque annoté.");
     }
-    await Promise.all([...attachments, ...sources.map((s) => s.file)].map((file) => owned(ctx, scope, file)));
-    const cards = (await cardsFor(ctx, scope)).map(({ kind, name, description, image }) => ({
-      kind,
-      name,
-      description,
-      image,
-    }));
+    for (const { index, file } of annotationImages ?? []) {
+      const note = annotations?.[index];
+      if (!note || !Number.isInteger(index)) throw new ConvexError("Annotation introuvable.");
+      if (note.studio) {
+        if (note.pageId === data.active) throw new ConvexError("Utilisez le calque annoté de la planche active.");
+      } else {
+        const source = note.sourceTurnId && storyboards.get(note.sourceTurnId);
+        if (!source || !matchesIllustration(source.plan, note, source.outputs.indexOf(file)))
+          throw new ConvexError("Illustration du découpage introuvable.");
+      }
+    }
+    const files = [...attachments, ...sources.map((s) => s.file), ...(annotationImages ?? []).map((s) => s.file)];
+    await Promise.all(files.map((file) => owned(ctx, scope, file)));
+    // Both planning and illustration must use the same selection, even after a later toggle.
+    const activeCards = conversationCards(projectCards, thread).filter((card) => card.enabled);
+    if (expectedCardIds && (activeCards.length !== expectedCardIds.length ||
+        activeCards.some((card) => !expectedCardIds.includes(card._id)))) {
+      throw new ConvexError("Les fiches actives ont changé. Vérifiez les références avant de renvoyer.");
+    }
+    // Future plot points guide the planner only. Never append them to every drawing prompt.
+    const storyGuide = activeCards.find((card) => card.kind === "story")?.description;
+    const cards = activeCards.flatMap(({ kind, name, description, image, draftKey: origin }) =>
+      kind === "story" ? [] : [{
+        kind, name, description, image, imageDraftKey: image && origin !== draftKey ? origin : undefined,
+      }]);
+    if (cards.length > maxVisualCards)
+      throw new ConvexError("Choisissez au maximum huit fiches de personnages et de styles dans Références.");
     const request = comicText(text, maxRequestLength, "La demande", !annotations?.length)
       || (studioNotes.length && !revisionOf
         ? "Tiens compte de mes annotations dans l’atelier."
@@ -146,9 +179,10 @@ export const send = mutation({
     const id = await ctx.db.insert("agentTurns", {
       ...scope,
       requestId,
-      settings: thread.settings,
+      settings: currentSettings(thread.settings),
       text: request,
       annotations,
+      annotationImages,
       revisionOf,
       context: JSON.stringify(data),
       narrative: narrative && thread.settings.includeMemory !== false
@@ -161,6 +195,7 @@ export const send = mutation({
       })),
       sources,
       cards,
+      storyGuide,
       status: "planning",
       outputs: [],
       step: 0,
@@ -194,18 +229,20 @@ export const approve = mutation({
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
     const checked = reviewedPlan(turn, excluded, changes);
     const inputs = await retouchSources(ctx, turn, checked.drawings, sources);
+    // An empty snapshot also matters: a file supplied only at approval wasn't in the message.
+    const images = { messageSources: turn.messageSources ?? turn.sources, sources: inputs };
     const plan = JSON.stringify(checked.plan);
     await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
     if (!checked.drawings.length) {
-      await ctx.db.patch(id, { plan, status: "ready", sources: inputs, imagePrice: undefined });
+      await ctx.db.patch(id, { plan, status: "ready", ...images, imagePrice: undefined });
       await ctx.db.patch(thread._id, { working: false, completion: undefined });
       return;
     }
-    const settings = optionsSchema.parse({ ...turn.settings, imageModel: imageModel ?? turn.settings.imageModel });
+    const settings = optionsSchema.parse({ ...currentSettings(turn.settings), imageModel: imageModel ?? turn.settings.imageModel });
     const imagePrice = settings.imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
     await requireProvider(ctx, turn.ownerId, settings.imageModel, "images", imagePrice, checked.drawings.length);
     await ctx.db.patch(id, {
-      settings, imagePrice, plan, sources: inputs, status: "drawing", step: turn.step + 1,
+      settings, imagePrice, plan, ...images, status: "drawing", step: turn.step + 1,
       costs: turn.costs ?? chatCosts(settings.chatModel, turn),
     });
     await ctx.db.patch(thread._id, { working: true });
@@ -219,7 +256,7 @@ export const resume = mutation({
     const { thread, turn } = await activeFor(ctx, id);
     if (turn.status !== "failed") throw new ConvexError("Demande déjà en cours.");
     const field = turn.plan ? "imageModel" : "chatModel";
-    const settings = optionsSchema.parse({ ...turn.settings, [field]: model ?? turn.settings[field] });
+    const settings = optionsSchema.parse({ ...currentSettings(turn.settings), [field]: model ?? turn.settings[field] });
     const imagePrice = settings.imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
     await requireProvider(ctx, turn.ownerId, settings[field], turn.plan ? "images" : "chat", imagePrice);
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });

@@ -65,7 +65,7 @@ export function CorrectSummary({ draftKey, entry, saving, setSaving, close }: Pr
             disabled={saving}
             aria-invalid={over}
             aria-describedby={fieldId + "-count " + fieldId + "-hint"}
-            placeholder="Que doivent retenir les agents de cette page ?"
+            placeholder="Que doit retenir l’agent de cette page ?"
             onChange={(event) => setSummary(event.target.value)}
             onKeyDown={(event) => {
               if (!event.nativeEvent.isComposing && event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
@@ -76,7 +76,7 @@ export function CorrectSummary({ draftKey, entry, saving, setSaving, close }: Pr
           />
           <p id={fieldId + "-hint"} className={cn("mt-2 text-pretty text-muted-foreground", over && "text-destructive")}>
             {over ? `Raccourcissez le texte à ${maxNarrativeSummary} caractères maximum.`
-              : "Les agents de cette BD conserveront votre résumé même si vous modifiez la planche."}
+              : "L’agent conservera votre résumé même si vous modifiez la planche."}
           </p>
           {error && <p role="alert" className="mt-2 text-destructive">{error}</p>}
           {cached?.summary && excerpt && (

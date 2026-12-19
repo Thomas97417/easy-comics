@@ -1,108 +1,42 @@
-import { useEffect, useRef, useState } from "react";
-import { useMutation } from "convex/react";
-import { ArrowLeft, ChevronRight, Palette, Plus, Trash2, UserRound } from "lucide-react";
-import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { Button } from "@/components/ui/button";
-import { toast } from "@/components/ui/toast";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, Palette, Plus, ScrollText, UserRound } from "lucide-react";
+import { maxVisualCards, storyGuideName } from "@my-better-t-app/backend/agent/cards";
 import { IconButton } from "../studio-controls";
 import { ReferenceForm } from "./reference-form";
-import { SavedImage } from "./thumbnail";
-import type { Card } from "./types";
+import { ReferenceItem } from "./reference-item";
+import type { Card, Conversation } from "./types";
 
-type Props = { id: string; draftKey: string; cards: Card[]; selection?: Blob | string; close: () => void };
+type Props = {
+  id: string;
+  draftKey: string;
+  series?: Conversation["series"];
+  cards: Card[];
+  onCardChange?: (card: Card, enabled: boolean) => void;
+  selection?: Blob | string;
+  memory: ReactNode;
+  close: () => void;
+};
 
-function ReferenceItem({ card, draftKey, edit }: { card: Card; draftKey: string; edit: () => void }) {
-  const remove = useMutation(api.agent.studio.removeCard);
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const Icon = card.kind === "style" ? Palette : UserRound;
+const menus = [
+  { kind: "story", title: storyGuideName, add: "Ajouter la fiche Histoire et univers", hint: "Fil conducteur et règles du monde", icon: ScrollText },
+  { kind: "character", title: "Personnages", add: "Ajouter un personnage", hint: "Visage, tenue, signes distinctifs…", icon: UserRound },
+  { kind: "style", title: "Styles", add: "Ajouter un style", hint: "Trait, couleurs, ambiance…", icon: Palette },
+] as const;
 
-  return (
-    <li className="py-1.5">
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          disabled={busy}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md p-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-          onClick={edit}
-        >
-          {card.image ? (
-            <SavedImage draftKey={draftKey} file={card.image} alt="" className="size-10" />
-          ) : (
-            <span className="grid size-10 shrink-0 place-items-center rounded-md border bg-muted text-muted-foreground">
-              <Icon aria-hidden="true" className="size-4" />
-            </span>
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] leading-5 font-semibold">{card.name}</p>
-            <p className="text-[11px] leading-4 text-muted-foreground">
-              {card.kind === "style" ? "Style" : "Personnage"}
-            </p>
-          </div>
-          <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-        </button>
-        <IconButton
-          label={`Supprimer ${card.name}`}
-          aria-expanded={confirming}
-          disabled={busy}
-          className="hover:bg-destructive/5 hover:text-destructive"
-          onClick={() => setConfirming(!confirming)}
-        >
-          <Trash2 aria-hidden="true" />
-        </IconButton>
-      </div>
-      {confirming && (
-        <div className="mx-2 mb-1 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2">
-          <p className="text-xs font-medium">Supprimer cette fiche ?</p>
-          <div className="ml-auto flex items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="rounded-md"
-              disabled={busy}
-              onClick={() => setConfirming(false)}
-            >
-              Annuler
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="xs"
-              className="rounded-md"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  await remove({ draftKey, id: card._id });
-                  setConfirming(false);
-                } catch {
-                  toast.error("Suppression impossible.");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {busy ? "Suppression…" : "Supprimer"}
-            </Button>
-          </div>
-        </div>
-      )}
-    </li>
-  );
-}
-
-export function References({ id, draftKey, cards, selection, close }: Props) {
-  const [editing, setEditing] = useState<Card | "new" | null>(null);
+export function References({ id, draftKey, series, cards, onCardChange, memory, selection, close }: Props) {
+  const [editing, setEditing] = useState<{ menu: (typeof menus)[number]; card?: Card }>();
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = `${id}-title`;
+  const visualCount = cards.filter((card) => card.kind !== "story").length;
+  const activeVisuals = cards.filter((card) => card.kind !== "story" && card.enabled).length;
+  const full = visualCount >= maxVisualCards;
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [editing]);
 
   function back() {
-    if (editing) setEditing(null);
+    if (editing) setEditing(undefined);
     else close();
   }
 
@@ -110,9 +44,9 @@ export function References({ id, draftKey, cards, selection, close }: Props) {
     <section
       id={id}
       aria-labelledby={titleId}
-      className="flex min-h-0 flex-1 flex-col"
+      className="flex min-h-0 flex-1 flex-col text-xs leading-4"
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (event.key !== "Escape" || event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
         event.stopPropagation();
         back();
       }}
@@ -122,44 +56,76 @@ export function References({ id, draftKey, cards, selection, close }: Props) {
           <ArrowLeft aria-hidden="true" />
         </IconButton>
         <h2 id={titleId} ref={heading} tabIndex={-1} className="comic-type section-title text-lg outline-none">
-          {editing === "new" ? "Nouvelle fiche" : editing ? "Modifier la fiche" : "Personnages et style"}
+          {editing?.menu.title ?? "Références"}
         </h2>
       </header>
       {editing ? (
         <ReferenceForm
-          initial={editing === "new" ? undefined : editing}
+          initial={editing.card}
+          kind={editing.menu.kind}
           draftKey={draftKey}
+          series={series}
           selection={selection}
           back={back}
         />
       ) : (
-        <>
-          <div className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
-            {cards.length > 0 ? (
-              <ul className="divide-y">
-                {cards.map((card) => (
-                  <ReferenceItem key={card._id} card={card} draftKey={draftKey} edit={() => setEditing(card)} />
-                ))}
-              </ul>
-            ) : (
-              <p className="py-4 text-[13px] leading-5 text-pretty text-muted-foreground">
-                Ajoutez une fiche pour guider l’agent sur l’apparence d’un personnage ou le style des illustrations.
-              </p>
-            )}
+        <div className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+          {memory}
+          <h3 className="mt-5 text-sm font-semibold">{series ? "Fiches de la série" : "Fiches du projet"}</h3>
+          <p className="mt-1 text-xs leading-4 wrap-anywhere text-pretty text-muted-foreground">
+            {series ? <>Tous les chapitres de <strong className="font-medium text-foreground">« {series.title} »</strong> partagent ces fiches. </> : null}
+            Choisissez les fiches à envoyer dans cette conversation.
+          </p>
+          {activeVisuals > maxVisualCards && (
+            <p role="alert" className="mt-2 text-xs text-primary">
+              Pour envoyer un message, gardez au maximum huit fiches de personnages et de styles actives.
+            </p>
+          )}
+          <div className="mt-2 divide-y">
+            {menus.map((menu) => {
+              const { kind, title, add, hint, icon: Icon } = menu;
+              const items = cards.filter((card) => card.kind === kind);
+              const story = kind === "story";
+              return (
+                <section key={kind} aria-label={title} className="py-2">
+                  {(!story || !items.length) && (
+                    <button
+                      type="button" aria-label={add} title={add} disabled={!story && full}
+                      onClick={() => setEditing({ menu })}
+                      className="group flex w-full items-center gap-3 rounded-lg py-1.5 text-left enabled:hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg border bg-card text-muted-foreground group-enabled:group-hover:text-primary">
+                        <Icon aria-hidden="true" className="size-[18px]" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-semibold">{title}</span>
+                        {!items.length && <span className="block text-[11px] text-muted-foreground">{hint}</span>}
+                      </span>
+                      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted group-enabled:group-hover:bg-accent group-enabled:group-hover:text-primary group-disabled:opacity-40">
+                        <Plus aria-hidden="true" className="size-4" />
+                      </span>
+                    </button>
+                  )}
+                  {!!items.length && (
+                    <ul className="mt-1 space-y-1">
+                      {items.map((card) => (
+                        <ReferenceItem key={card._id} card={card} draftKey={draftKey} seriesId={series?.id} icon={Icon}
+                          onCardChange={onCardChange} edit={() => setEditing({ menu, card })} />
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
           </div>
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t px-4 py-2.5">
-            <span className="text-xs text-muted-foreground tabular-nums">{cards.length} / 8 fiches</span>
-            <Button
-              type="button"
-              variant="secondary"
-              className="rounded-md font-semibold"
-              disabled={cards.length >= 8}
-              onClick={() => setEditing("new")}
-            >
-              <Plus aria-hidden="true" /> Ajouter une fiche
-            </Button>
+          <div className="flex items-center justify-between gap-2 border-t pt-3 text-[11px] text-muted-foreground">
+            <span>Personnages et styles</span>
+            <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium tabular-nums">
+              {visualCount > maxVisualCards ? `${activeVisuals} actives sur ${visualCount}`
+                : `${full ? "Limite atteinte · " : ""}${visualCount} / ${maxVisualCards}`}
+            </span>
           </div>
-        </>
+        </div>
       )}
     </section>
   );

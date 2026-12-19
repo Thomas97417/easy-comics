@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useMutation } from "convex/react";
-import { ImagePlus, LoaderCircle, X } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
+import { maxStoryGuideLength, storyGuideName } from "@my-better-t-app/backend/agent/cards";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,29 +9,31 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { uploadReference } from "@/lib/comic/agent/files";
 import { comicActionMessage } from "@/lib/comic/cloud";
-import { IconButton } from "../studio-controls";
-import { ChoiceField } from "../inspector-fields";
-import { SavedImage, Thumbnail } from "./thumbnail";
-import type { Card } from "./types";
+import { ReferenceImage } from "./reference-image";
+import type { Card, Conversation } from "./types";
 
 export function ReferenceForm({
   initial,
+  kind,
   draftKey,
+  series,
   selection,
   back,
 }: {
   initial?: Card;
+  kind: Card["kind"];
   draftKey: string;
+  series?: Conversation["series"];
   selection?: Blob | string;
   back: () => void;
 }) {
-  const [kind, setKind] = useState<Card["kind"]>(initial?.kind ?? "character");
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [image, setImage] = useState(initial?.image);
   const [source, setSource] = useState<Blob | string>();
   const [busy, setBusy] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const story = kind === "story";
+  const limit = Math.max(maxStoryGuideLength, initial?.description.length ?? 0);
   const save = useMutation(api.agent.studio.saveCard);
 
   return (
@@ -43,112 +46,92 @@ export function ReferenceForm({
         try {
           await save({
             draftKey,
+            seriesId: series?.id,
+            previousText: story && series ? initial?.description : undefined,
             id: initial?._id,
             kind,
-            name,
+            name: story ? storyGuideName : name,
             description,
             image: source ? await uploadReference(draftKey, source) : image,
           });
           back();
         } catch (error) {
-          toast.error(comicActionMessage(error, "Impossible d’enregistrer la fiche. Vérifiez l’image."));
+          toast.error(comicActionMessage(error, "Impossible d’enregistrer la fiche."));
         } finally {
           setBusy(false);
         }
       }}
     >
-      <div className="studio-scroll-area grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 py-4">
-        <div className="grid gap-1 font-medium">
-          <span>Type de fiche</span>
-          <ChoiceField
-            label="Type de fiche"
-            disabled={busy}
-            value={kind}
-            onSelect={setKind}
-            options={[
-              { value: "character", name: "Personnage" },
-              { value: "style", name: "Style" },
-            ]}
-          />
-        </div>
-        <label className="grid gap-1 font-medium">
-          Nom
-          <Input
-            className="rounded-md"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={80}
-            required
-          />
-        </label>
-        <label className="grid gap-1 font-medium">
-          Description
-          <Textarea
-            className="rounded-md text-[13px]"
-            rows={3}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            maxLength={1500}
-            placeholder="Silhouette, couleurs, vêtements, trait…"
-          />
-        </label>
-        <div className="grid gap-2 border-t pt-3">
-          <p className="font-medium">
-            Image de référence <span className="font-normal text-muted-foreground">· facultative</span>
+      {series && (
+        <p className="shrink-0 border-b bg-muted/40 px-4 py-2 text-xs text-pretty wrap-anywhere text-muted-foreground">
+          Cette fiche s’applique à tous les chapitres de « {series.title} ».
+        </p>
+      )}
+      {story ? (
+        <div className="studio-scroll-area flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4">
+          <p className="text-pretty text-muted-foreground">
+            Décrivez le fil conducteur, les règles de votre univers et les évolutions à venir.
+            L’agent s’en inspire. Vous décidez quand les événements se produisent.
           </p>
-          {(source || image) && (
-            <div className="flex w-fit items-center gap-2 rounded-md border bg-muted/45 p-1.5">
-              {source ? (
-                <Thumbnail source={source} alt="Référence" />
-              ) : (
-                image && <SavedImage draftKey={draftKey} file={image} alt="Référence" />
-              )}
-              <IconButton
-                label="Retirer l’image"
-                disabled={busy}
-                onClick={() => {
-                  setImage(undefined);
-                  setSource(undefined);
-                }}
-              >
-                <X aria-hidden="true" />
-              </IconButton>
-            </div>
-          )}
-          <input
-            ref={input}
-            type="file"
-            hidden
-            accept="image/png,image/jpeg,image/webp"
-            onChange={(event) => {
-              if (event.target.files?.[0]) setSource(event.target.files[0]);
-              event.target.value = "";
-            }}
-          />
-          <div className="flex flex-wrap gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              className="cursor-pointer rounded-md"
+          <label className="flex min-h-48 flex-1 flex-col gap-2 text-[13px] font-medium">
+            Grandes lignes du scénario
+            <Textarea
+              className="studio-scroll-area flex-1 resize-none rounded-md text-[13px] leading-5 font-normal"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Dans cette ville, chaque mensonge efface un souvenir. Iris cherche son frère. Elle découvrira bien plus tard qu’il a choisi de disparaître."
+              maxLength={limit}
               disabled={busy}
-              onClick={() => input.current?.click()}
-            >
-              <ImagePlus aria-hidden="true" /> {source || image ? "Changer l’image" : "Choisir une image"}
-            </Button>
-            {selection && (
-              <Button
-                variant="ghost"
-                type="button"
-                disabled={busy}
-                className="cursor-pointer rounded-md"
-                onClick={() => setSource(selection)}
-              >
-                Utiliser la sélection
-              </Button>
-            )}
+              required
+            />
+          </label>
+          <div className="flex flex-wrap justify-between gap-1 text-[11px] text-muted-foreground">
+            <span>{series ? "Privée · Toute la série" : "Partagée dans tout le projet"}</span>
+            <span className="tabular-nums">{description.length} / {limit}</span>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="studio-scroll-area grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 py-4">
+          <label className="grid gap-1.5 text-[13px] font-medium">
+            {kind === "character" ? "Nom du personnage" : "Nom du style"}
+            <Input
+              className="rounded-md"
+              value={name}
+              disabled={busy}
+              placeholder={kind === "character" ? "Ex. Iris" : "Ex. Encre et aquarelle"}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={80}
+              required
+            />
+          </label>
+          <label className="grid gap-1.5 text-[13px] font-medium">
+            {kind === "character" ? "Description du personnage" : "Description du style"}
+            <Textarea
+              className="rounded-md text-[13px] leading-5 font-normal"
+              rows={3}
+              value={description}
+              disabled={busy}
+              onChange={(event) => setDescription(event.target.value)}
+              maxLength={1500}
+              placeholder={kind === "character"
+                ? "Décrivez son visage, sa silhouette, sa tenue et ses signes distinctifs…"
+                : "Précisez le trait, la palette, les textures et la lumière…"}
+            />
+          </label>
+          <ReferenceImage
+            draftKey={initial?.draftKey ?? draftKey}
+            busy={busy}
+            image={image}
+            source={source}
+            selection={selection}
+            setSource={setSource}
+            clear={() => {
+              setImage(undefined);
+              setSource(undefined);
+            }}
+          />
+        </div>
+      )}
       <div className="flex shrink-0 justify-end gap-2 border-t px-4 py-2.5">
         <Button
           type="button"
@@ -163,7 +146,7 @@ export function ReferenceForm({
           type="submit"
           variant="secondary"
           className="rounded-md font-semibold"
-          disabled={!name.trim() || busy}
+          disabled={busy || !(story ? description : name).trim()}
           aria-busy={busy}
         >
           {busy && <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />}

@@ -14,6 +14,7 @@ import { IconButton, StudioMenu } from "../studio-controls";
 import { ActionTooltip } from "./action-tooltip";
 import { ImageGallery, type ImageGalleryItem } from "./image-gallery";
 import type { ComposerAttachment } from "./types";
+import type { DraftGallery } from "./use-draft-images";
 
 export function AttachmentMenu({
   pages,
@@ -86,10 +87,12 @@ export function AttachmentMenu({
 
 export function AttachmentList({
   attachments,
+  gallery,
   busy,
   remove,
 }: {
   attachments: ComposerAttachment[];
+  gallery?: DraftGallery;
   busy?: boolean;
   remove: (index: number) => void;
 }) {
@@ -101,10 +104,10 @@ export function AttachmentList({
   }));
   return (
     <ImageGallery
-      images={images}
+      images={images.concat(gallery?.items ?? [])}
       kind="attachments"
       className="items-center gap-2 border-b px-2.5 py-2"
-      remove={remove}
+      remove={(index) => index < images.length ? remove(index) : gallery?.remove(index - images.length)}
       busy={busy}
     />
   );

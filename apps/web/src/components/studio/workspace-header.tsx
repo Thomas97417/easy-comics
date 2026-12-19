@@ -48,7 +48,7 @@ export function WorkspaceHeader({
     </IconButton>
   );
   const propertiesButton = (
-    <IconButton label={agent ? "Agents IA" : "Propriétés"} aria-controls={ids.right} aria-expanded={panel === "properties"} className="lg:hidden" onClick={() => togglePanel("properties")}>
+    <IconButton label={agent ? "Agent IA" : "Propriétés"} aria-controls={ids.right} aria-expanded={panel === "properties"} className="lg:hidden" onClick={() => togglePanel("properties")}>
       {agent ? <BotMessageSquare aria-hidden="true" /> : <SlidersHorizontal aria-hidden="true" />}
     </IconButton>
   );

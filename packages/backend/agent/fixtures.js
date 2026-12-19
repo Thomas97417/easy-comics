@@ -40,6 +40,8 @@ export async function setup(http) {
   const t = createConvexTest({
     "./comicNotifications.ts": () => import("../convex/comicNotifications"),
     "./comicProjects.ts": () => import("../convex/comicProjects"),
+    "./comicSeries.ts": () => import("../convex/comicSeries"),
+    "./comics/publishing.ts": () => import("../convex/comics/publishing"),
     "./http.ts": () => ({ default: http }),
     "./billing/polar.ts": () => import("../convex/billing/polar"),
     "./auth.ts": () => import("../convex/auth"),
@@ -93,6 +95,13 @@ export function routerStream(delta, cost = 0.01) {
 // Anthropic sends cached messages as content blocks.
 export function routerText({ content }) {
   return Array.isArray(content) ? content.map((part) => part.text).join("\n") : content;
+}
+
+export function requestsTo(path) {
+  return Promise.all(globalThis.fetch.mock.calls
+    .map(([input, init]) => new Request(input instanceof Request ? input.clone() : input, init))
+    .filter((request) => request.url.endsWith(path))
+    .map((request) => request.json()));
 }
 
 export function routerPlanSchema(request) {

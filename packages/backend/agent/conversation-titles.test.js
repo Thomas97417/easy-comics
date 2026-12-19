@@ -27,7 +27,8 @@ test("un titre court accompagne la première réponse, sans appel dédié ni mod
   expect((await alice.query(agent.studio.recentCompletions, {})).items[0].title).toBe(title);
   const list = () => alice.query(agent.studio.conversations, { draftKey });
   const [first] = await list();
-  expect(first).toMatchObject({ title, role: "general", pageId: "p1" });
+  expect(first).toMatchObject({ title, pageId: "p1" });
+  expect(first).not.toHaveProperty("role");
   const context = JSON.parse(sendArgs.context);
   context.pages.push({ ...context.pages[0], id: "p2", name: "Suite" });
   context.active = "p2";
@@ -55,11 +56,11 @@ test("le premier envoi crée le fil pour tout le projet et la première réponse
   const id = await alice.mutation(agent.turns.send, request);
   expect(await alice.mutation(agent.turns.send, request)).toBe(id);
   expect(queued).toHaveLength(1);
-  expect(await thread()).toMatchObject({ active: id, title: request.text, pageId: null, settings: { role: "general" } });
+  expect(await thread()).toMatchObject({ active: id, title: request.text, pageId: null, settings });
   await queued.shift()();
   expect(requests).toHaveLength(1);
   expect(requests[0].required).toContain("conversationTitle");
-  expect(await thread()).toMatchObject({ title: "La course sur les toits", pageId: null, settings: { role: "general" } });
+  expect(await thread()).toMatchObject({ title: "La course sur les toits", pageId: null, settings });
 });
 
 test("un renommage en cours de génération prime sur le titre proposé", async () => {
@@ -71,10 +72,10 @@ test("un renommage en cours de génération prime sur le titre proposé", async 
   expect((await alice.query(agent.studio.recentCompletions, {})).items[0]).toMatchObject({ title, status: "answered" });
 });
 
-test("le titre, le classement projet et le rôle sont propres au compte et au brouillon", async () => {
+test("le titre et le classement projet sont propres au compte et au brouillon", async () => {
   const { alice, bob, queued } = await setup();
   const scope = { draftKey, conversationKey: crypto.randomUUID() };
-  await alice.mutation(agent.studio.createConversation, { ...scope, title: "  Iris  ", role: "writer", pageId: null });
+  await alice.mutation(agent.studio.createConversation, { ...scope, title: "  Iris  ", pageId: null });
   const rename = { ...scope, title: "Répliques   d’Iris" };
   await expect(bob.mutation(agent.studio.renameConversation, rename)).rejects.toThrow("introuvable");
   await expect(alice.mutation(agent.studio.renameConversation, { ...rename, draftKey: crypto.randomUUID() }))
@@ -87,7 +88,7 @@ test("le titre, le classement projet et le rôle sont propres au compte et au br
   await queued.shift()();
   expect(requests[0].required).not.toContain("conversationTitle");
   const list = async () => (await alice.query(agent.studio.conversations, { draftKey }))[1];
-  expect(await list()).toMatchObject({ title: "Iris", pageId: null, role: "writer" });
+  expect(await list()).toMatchObject({ title: "Iris", pageId: null });
   await alice.mutation(agent.studio.renameConversation, rename);
   expect((await list()).title).toBe("Répliques d’Iris");
 });

@@ -10,7 +10,7 @@ import { reserve, settle } from "../billing/quota";
 import { rateLimiter } from "../rateLimits";
 import { activeFor, annotatedTurn, identity, threadFor } from "./access";
 import { requireProvider, sealedProviderKey } from "./credentials";
-import { conversationArgs } from "./tables";
+import { conversationArgs, currentSettings } from "./tables";
 
 // Reopen a self-contained creation on a fresh page. The source and its files stay intact.
 export const replay = mutation({
@@ -41,9 +41,10 @@ export const replay = mutation({
     }, context);
     const id = await ctx.db.insert("agentTurns", {
       ...scope, replayedFrom: source, requestId: crypto.randomUUID(),
-      context: previous.context, text: previous.text, plan: JSON.stringify(plan), outputs: previous.outputs,
+      context: previous.context, text: previous.text, annotations: previous.annotations,
+      plan: JSON.stringify(plan), outputs: previous.outputs,
       attachments: [], sources: [], cards: [], step: 0, spent: 0, costKnown: true, running: false,
-      status: "ready", settings: { ...thread.settings, direct: false },
+      status: "ready", settings: { ...currentSettings(thread.settings), direct: false },
     });
     await ctx.db.patch(thread._id, { active: id, working: false, completion: undefined });
     return id;

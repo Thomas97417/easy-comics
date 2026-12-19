@@ -47,7 +47,7 @@ function previewTool(pages: Reference[]) {
 
 export function studioTools(
   context: AgentContext,
-  turn: Pick<Doc<"agentTurns">, "settings" | "narrative">,
+  turn: Pick<Doc<"agentTurns">, "narrative">,
   references: Reference[],
   schema?: ReturnType<typeof providerSchema>,
 ) {
@@ -127,7 +127,7 @@ export function studioTools(
     }).server((candidate) => {
       try {
         const content = !schema && "plan" in candidate ? JSON.parse(candidate.plan) : candidate;
-        const { plan, drawings } = checkPlan(content, context, turn, "simulation");
+        const { plan, drawings } = checkPlan(content, context, "simulation");
         return { valid: true, commands: plan.commands.length, images: drawings.length };
       } catch (error) {
         return { valid: false, error: error instanceof ProviderError ? error.message : "Plan invalide." };

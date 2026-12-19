@@ -9,6 +9,8 @@
  */
 
 import type * as agent_access from "../agent/access.js";
+import type * as agent_cardLibrary from "../agent/cardLibrary.js";
+import type * as agent_cardSeries from "../agent/cardSeries.js";
 import type * as agent_credentials from "../agent/credentials.js";
 import type * as agent_dictation from "../agent/dictation.js";
 import type * as agent_direct from "../agent/direct.js";
@@ -28,6 +30,7 @@ import type * as agent_prompt from "../agent/prompt.js";
 import type * as agent_providerKeys from "../agent/providerKeys.js";
 import type * as agent_review from "../agent/review.js";
 import type * as agent_routerErrors from "../agent/routerErrors.js";
+import type * as agent_seriesGuide from "../agent/seriesGuide.js";
 import type * as agent_stages from "../agent/stages.js";
 import type * as agent_steps from "../agent/steps.js";
 import type * as agent_studio from "../agent/studio.js";
@@ -89,6 +92,8 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   "agent/access": typeof agent_access;
+  "agent/cardLibrary": typeof agent_cardLibrary;
+  "agent/cardSeries": typeof agent_cardSeries;
   "agent/credentials": typeof agent_credentials;
   "agent/dictation": typeof agent_dictation;
   "agent/direct": typeof agent_direct;
@@ -108,6 +113,7 @@ declare const fullApi: ApiFromModules<{
   "agent/providerKeys": typeof agent_providerKeys;
   "agent/review": typeof agent_review;
   "agent/routerErrors": typeof agent_routerErrors;
+  "agent/seriesGuide": typeof agent_seriesGuide;
   "agent/stages": typeof agent_stages;
   "agent/steps": typeof agent_steps;
   "agent/studio": typeof agent_studio;

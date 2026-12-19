@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import { seal, unseal } from "../convex/agent/vault";
 import { defaultOptions } from "./commands";
-import { agent, draftKey, messageArgs, sendArgs, restoreMocks, routerText, setup, provider } from "./fixtures";
+import { agent, draftKey, messageArgs, sendArgs, restoreMocks, routerText, setup, provider, requestsTo } from "./fixtures";
 
 afterEach(restoreMocks);
 
@@ -262,10 +262,6 @@ test("une page jointe reste nommée dans le scénario et la génération après 
   expect((await state()).turns[1]).toMatchObject({ status: "approval", attachments: [file], referencePages });
   expect(draws).toHaveLength(0);
 
-  const requestsTo = (path) => Promise.all(globalThis.fetch.mock.calls
-    .map(([input, init]) => new Request(input instanceof Request ? input.clone() : input, init))
-    .filter((request) => request.url.endsWith(path))
-    .map((request) => request.json()));
   const plans = await requestsTo("/chat/completions");
   expect(plans).toHaveLength(2);
   for (const plan of plans) {

@@ -37,12 +37,6 @@ export function findThread(ctx: QueryCtx, { ownerId, draftKey, conversationKey }
     )
     .unique();
 }
-export function cardsFor(ctx: QueryCtx, { ownerId, draftKey }: Scope) {
-  return ctx.db
-    .query("agentCards")
-    .withIndex("by_draft", (q) => q.eq("ownerId", ownerId).eq("draftKey", draftKey))
-    .collect();
-}
 export function historyFor(ctx: QueryCtx, { ownerId, draftKey, conversationKey }: ConversationScope) {
   return ctx.db
     .query("agentTurns")
@@ -59,7 +53,10 @@ export async function annotatedTurn(ctx: QueryCtx, scope: ConversationScope, id:
     (turn.status === "applied" || (turn.status === "dismissed" && turn.outputs.length > 0))
   ) return turn;
 }
-export async function threadFor(ctx: MutationCtx, scope: ConversationScope, initialSettings?: Doc<"agentThreads">["settings"]) {
+export async function threadFor(
+  ctx: MutationCtx, scope: ConversationScope, initialSettings?: Doc<"agentThreads">["settings"],
+  disabledCardIds: NonNullable<Doc<"agentThreads">["disabledCardIds"]> = [],
+) {
   const thread = await findThread(ctx, scope);
   if (thread) {
     if (initialSettings) throw new ConvexError("Cette conversation existe déjà.");
@@ -68,17 +65,17 @@ export async function threadFor(ctx: MutationCtx, scope: ConversationScope, init
   if (initialSettings && (!scope.conversationKey || !isUuid(scope.conversationKey))) throw new ConvexError("Conversation invalide.");
   if (!initialSettings && scope.conversationKey !== undefined) throw new ConvexError("Conversation introuvable.");
   const defaults = await initialOptions(ctx, scope.ownerId);
-  const settings = initialSettings ? optionsSchema.parse({ role: "general", ...initialSettings }) : defaults;
+  const settings = initialSettings ? optionsSchema.parse(initialSettings) : defaults;
   if (initialSettings) await checkModelSelection(ctx, scope.ownerId, defaults, settings);
-  const id = await ctx.db.insert("agentThreads", { ...scope, settings, pageId: initialSettings ? null : undefined });
+  const id = await ctx.db.insert("agentThreads", { ...scope, settings, disabledCardIds, pageId: initialSettings ? null : undefined });
   return (await ctx.db.get(id))!;
 }
-export async function owned(ctx: MutationCtx, scope: Scope, id: Id<"agentFiles"> | Id<"agentCards">) {
+export async function owned(ctx: MutationCtx, scope: Scope, id: Id<"agentFiles">) {
   const data = await ctx.db.get(id);
   if (!data || data.ownerId !== scope.ownerId || data.draftKey !== scope.draftKey) {
     throw new ConvexError("Référence introuvable.");
   }
-  if ("pending" in data && data.pending) await ctx.db.patch(data._id, { pending: undefined });
+  if (data.pending) await ctx.db.patch(data._id, { pending: undefined });
 }
 export async function activeFor(ctx: MutationCtx, id: Id<"agentTurns">) {
   const user = await requireComicUser(ctx);

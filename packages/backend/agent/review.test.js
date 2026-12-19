@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
+import { messageImages } from "../convex/agent/review";
 import { agent, draftKey, provider, restoreMocks, sendArgs, setup } from "./fixtures";
 import { layoutBounds } from "./layout";
 import { frameKey, reviewPlan } from "./review";
@@ -18,6 +19,18 @@ const input = {
   layers: [layer("a", "image"), layer("b", "image"), layer("line", "bubble")],
 };
 const dialogue = update("line", { text: "Plus vite !" });
+
+test("l’historique retrouve les anciens dessins joints sans dupliquer les fichiers ni ajouter les sources de confirmation", () => {
+  const legacy = {
+    context: JSON.stringify({ ...input, selection: ["a"] }),
+    sources: [{ layerId: "a", file: "original" }, { layerId: "b", file: "confirmation" }],
+    attachments: ["manuel"],
+    annotations: [{ label: "Découpage" }, { label: "Planche" }],
+    annotationImages: [{ index: 0, file: "illustration" }, { index: 1, file: "manuel" }],
+  };
+  expect(messageImages(legacy)).toEqual([{ file: "original", name: "a" }, { file: "illustration", name: "Découpage" }]);
+  expect(messageImages({ ...legacy, messageSources: [] })).toEqual([{ file: "illustration", name: "Découpage" }]);
+});
 
 test("le résumé appartient au découpage et disparaît si son prompt change", () => {
   const scene = "Le train entre en gare.";
@@ -80,7 +93,14 @@ test("une case retirée conserve les coordonnées des autres et les dépendances
 test("la validation partielle ne transmet que la retouche acceptée avec sa source fournie à la confirmation", async () => {
   const { alice, state, queued, t } = await setup();
   const calls = provider(plan(retouch("a"), { ...retouch("b"), scene: "La lumière du quai change." }, dialogue));
-  const id = await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify(input) });
+  const original = await t.run(async (ctx) => ctx.db.insert("agentFiles", {
+    draftKey, ownerId: "alice", storage: await ctx.storage.store(new Blob(["original"], { type: "image/jpeg" })),
+  }));
+  const id = await alice.mutation(agent.turns.send, {
+    ...sendArgs, context: JSON.stringify({ ...input, selection: ["a"] }), sources: [{ layerId: "a", file: original }],
+  });
+  const messageImages = [{ file: original, name: "a" }];
+  expect((await state()).turns[0].messageImages).toEqual(messageImages);
   await queued.shift()();
   const [approval] = (await state()).turns;
   expect(approval.status).toBe("approval");
@@ -101,22 +121,30 @@ test("la validation partielle ne transmet que la retouche acceptée avec sa sour
   expect(calls[0]).toContain("Fond plus sombre");
   const [ready] = (await state()).turns;
   expect(ready.status).toBe("ready");
+  expect(ready.messageImages).toEqual(messageImages);
+  expect(ready.attachments).toEqual([]);
   expect(JSON.parse(ready.plan).commands[0]).not.toHaveProperty("scene");
   expect(JSON.parse(ready.plan).commands.map((c) => c.id)).toEqual(["b", "line"]);
   expect(ready.outputs).toHaveLength(1);
   await expect(alice.mutation(agent.turns.finish, { id, applied: true, excluded: ["0", "1"] }))
     .rejects.toThrow("Aucun changement");
   await alice.mutation(agent.turns.finish, { id, applied: true, excluded: ["0"] });
-  expect((await state()).turns[0]).toMatchObject({ status: "applied", excluded: ["0"], outputs: ready.outputs });
+  expect((await state()).turns[0]).toMatchObject({ status: "applied", excluded: ["0"], outputs: ready.outputs, messageImages });
   const next = await alice.mutation(agent.turns.send, { ...sendArgs, requestId: "later" });
   const job = await t.mutation(internal.agent.steps.take, { id: next, step: 0 });
   expect(JSON.parse(job.history[0].response).commands).toEqual([dialogue]);
 });
 
 test("retirer la dernière image valide le dialogue seul sans démarrer de génération", async () => {
-  const { alice, queued, state } = await setup();
+  const { alice, queued, state, t } = await setup();
   const calls = provider(plan(retouch("a"), dialogue));
-  const id = await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify(input) });
+  const file = await t.run(async (ctx) => ctx.db.insert("agentFiles", {
+    draftKey, ownerId: "alice", storage: await ctx.storage.store(new Blob(["source"], { type: "image/jpeg" })),
+  }));
+  const id = await alice.mutation(agent.turns.send, {
+    ...sendArgs, context: JSON.stringify(input), sources: [{ layerId: "a", file }],
+    annotations: [{ pageId: "p1", label: "Case", text: "Plus clair", studio: { layerId: "a" } }],
+  });
   await queued.shift()();
   await expect(alice.mutation(agent.turns.approve, { id, changes: [], excluded: ["0", "1"] }))
     .rejects.toThrow("Aucun changement");
@@ -125,5 +153,6 @@ test("retirer la dernière image valide le dialogue seul sans démarrer de gén�
   expect(calls).toHaveLength(0);
   const [turn] = (await state()).turns;
   expect(turn).toMatchObject({ status: "ready", outputs: [] });
+  expect(turn.messageImages).toEqual([{ file, name: "a" }]);
   expect(JSON.parse(turn.plan)).toEqual(plan(dialogue));
 });

@@ -21,7 +21,7 @@ Vérifie chaque détail demandé. Ton message résume la proposition entière à
 
 type StageRequest = (phase: Phase, instruction: string, data: object, tracker: ReturnType<typeof trackPlanning>) => Promise<unknown>;
 
-function combine(response: unknown, base: AgentPlan | undefined, turn: Doc<"agentTurns">, context: AgentContext) {
+function combine(response: unknown, base: AgentPlan | undefined, context: AgentContext) {
   if (!response || typeof response !== "object" || !("commands" in response) ||
     !Array.isArray(response.commands) || !("message" in response)) throw new PlanFormatError("Plan JSON incomplet.");
   const { commands, message, ...meta } = response;
@@ -29,7 +29,7 @@ function combine(response: unknown, base: AgentPlan | undefined, turn: Doc<"agen
     throw new PlanFormatError("Respecte uniquement les commandes de cette étape, sans répéter la précédente.");
   }
   try {
-    const { plan } = checkPlan({ message, commands: [...(base?.commands ?? []), ...commands] }, context, turn, "simulation");
+    const { plan } = checkPlan({ message, commands: [...(base?.commands ?? []), ...commands] }, context, "simulation");
     return { plan, meta };
   } catch (error) {
     if (error instanceof ProviderError) throw new PlanFormatError(error.message);
@@ -60,7 +60,7 @@ export async function planInStages(
       attempts++;
       try {
         const response = await request(phase, instruction + correction, data, tracker);
-        const result = combine(response, base, turn, context);
+        const result = combine(response, base, context);
         op.status = "done";
         return result;
       } catch (error) {

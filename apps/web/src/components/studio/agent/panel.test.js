@@ -132,8 +132,7 @@ test("les annotations seules activent l’envoi et restent liées à leur versio
   function Review({ id }) {
     draft = useStoryboardDraft({ _id: id, status: "approval" }, false);
     return createElement(Composer, {
-      editor, draft, active: true, role: "general", chatProvider: "openrouter",
-      selectedImageCount: 0,
+      editor, draft, active: true, chatProvider: "openrouter",
       dictation: { provider: "openrouter", visible: true }, connected: true,
       submit: async (text) => {
         sent.push({ text, notes: draft.notes, edits: draft.edits });
@@ -278,7 +277,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const responses = {
       "auth:getCurrentUser": { _id: "creator" },
       "agent/keys:connection": { connected: false },
-      "agent/studio:get": { settings: defaultOptions, cards: [] },
+      "agent/studio:get": { settings: defaultOptions, cards: [], memory: [] },
       "agent/studio:messages": { page: [], isDone: true, continueCursor: "" },
     };
     const listeners = new Set();
@@ -375,6 +374,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(prepared.value).toBe("Une page de nuit.");
     expect(getByRole("button", { name: "Envoyer" }).disabled).toBe(true);
     expect(queryByRole("button", { name: "Modèles et réglages" })).toBeNull();
+    fireEvent.click(getByRole("button", { name: /^Références · Mémoire narrative/ }));
+    expect(getByRole("switch", { name: /Inclure la mémoire narrative/ })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Retour à la conversation" }));
+    expect(prepared.value).toBe("Une page de nuit.");
     const configureKeys = getByRole("button", { name: "Google Gemini" });
     expect(getByRole("button", { name: "OpenAI" })).toBeTruthy();
     configureKeys.focus();
@@ -420,19 +423,13 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     typeText(prepared, "");
     expect(getByRole("textbox", message).disabled).toBe(false);
     expect(queryByRole("button", connect)).toBeNull();
-    const rolePicker = getByRole("button", { name: "Rôle de l’agent · Généraliste" });
-    expect(rolePicker.disabled).toBe(false);
-    responses["agent/studio:get"].settings = { ...defaultOptions, role: "writer" };
-    updateConversation(true);
-    expect(getByRole("button", { name: "Rôle de l’agent · Scénariste" })).toBe(rolePicker);
+    expect(queryByRole("button", { name: /Rôle de l’agent/ })).toBeNull();
     expect(getByRole("button", { name: "Écrire un dialogue" })).toBeTruthy();
-    expect(queryByRole("button", { name: "Générer une image" })).toBeNull();
-    responses["agent/studio:get"].settings = defaultOptions;
-    updateConversation(true);
+    expect(getByRole("button", { name: "Générer une image" })).toBeTruthy();
     const composer = getByRole("form", { name: "Écrire à l’agent" });
     const attachments = getByRole("button", { name: "Ajouter une pièce jointe" });
     const mode = getByRole("button", { name: "Mode d’application · Aperçu" });
-    const references = getByRole("button", { name: "Références (personnages et style)" });
+    const references = getByRole("button", { name: "Références · Mémoire narrative activée · Aucune page à inclure" });
     const models = getByRole("button", { name: "Modèles et réglages" });
     for (const action of [attachments, references, models]) {
       expect(composer.contains(action)).toBe(true);
@@ -467,11 +464,21 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
 
     fireEvent.click(references);
     expect(references.getAttribute("aria-expanded")).toBe("true");
-    expect(getByRole("region", { name: "Personnages et style" }).id).toBe(references.getAttribute("aria-controls"));
+    expect(getByRole("region", { name: "Références" }).id).toBe(references.getAttribute("aria-controls"));
     expect(queryByRole("dialog")).toBeNull();
-    fireEvent.click(getByRole("button", { name: "Ajouter une fiche" }));
-    expect(getByRole("region", { name: "Nouvelle fiche" })).toBeTruthy();
-    fireEvent.click(getByRole("button", { name: "Annuler" }));
+    expect(getByRole("switch", { name: /Inclure la mémoire narrative/ }).getAttribute("aria-checked")).toBe("true");
+    expect(queryByRole("button", { name: /Consulter le récit/ })).toBeNull();
+    expect(getByText(/Ajoutez du texte ou un dessin/)).toBeTruthy();
+    for (const [title, kind] of [["Styles", "style"], ["Personnages", "personnage"]]) {
+      fireEvent.click(getByRole("button", { name: `Ajouter un ${kind}` }));
+      const menu = within(getByRole("region", { name: title }));
+      expect(menu.getByRole("heading", { name: title })).toBeTruthy();
+      expect(menu.getByRole("textbox", { name: `Nom du ${kind}` })).toBeTruthy();
+      expect(menu.getByRole("textbox", { name: `Description du ${kind}` })).toBeTruthy();
+      expect(menu.getByRole("button", { name: "Choisir une image" })).toBeTruthy();
+      expect(menu.queryByRole("button", { name: /^(Personnage|Style)$/ })).toBeNull();
+      fireEvent.click(menu.getByRole("button", { name: "Annuler" }));
+    }
     fireEvent.click(getByRole("button", { name: "Retour à la conversation" }));
     expect(references.getAttribute("aria-expanded")).toBe("false");
     expect(dom.window.document.activeElement).toBe(references);
@@ -514,7 +521,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       ...active, status: "planning", plan: undefined, partial: "J’ai repéré deux cases",
       calls: 2, activity: ["Lecture de la planche"], tokens: 320,
     }], active._id);
-    expect(rolePicker.disabled).toBe(true);
+    expect(within(getByRole("article", { name: "Réponse de l’agent" })).getByText("Agent IA")).toBeTruthy();
     expect(getByText("J’ai repéré deux cases").getAttribute("aria-busy")).toBe("true");
     expect(getByText("Lecture de la planche")).toBeTruthy();
     expect(getByText("2 appels de chat")).toBeTruthy();
@@ -556,7 +563,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(gallery.queryByRole("button", second)).toBeNull();
     expect(getByText("Génération de l’image 2 sur 2…")).toBeTruthy();
     expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("2");
-    expect(getByRole("button", { name: "Références (personnages et style)" })).toBeTruthy();
+    expect(getByRole("button", { name: /^Références · Mémoire narrative/ })).toBeTruthy();
     expect(mode.disabled).toBe(true);
     await act(async () => fireEvent.click(stopButton()));
     expect(finished).toHaveLength(2);
@@ -617,6 +624,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
           text: "Mon échange précédent",
           plan: JSON.stringify({ message: "Voici la suite.", commands: [] }),
           attachments: ["reference-page", "reference-photo", "other-page"],
+          messageImages: [{ file: "layer-image", name: "La sentinelle" }, { file: "note-image", name: "Case 3" }],
           referencePages: [{ file: "other-page", name: "Page 2" }, { file: "reference-page", name: "Page 1" }],
           outputs: [],
           spent: 0,
@@ -637,11 +645,14 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       "Agrandir « Page 1 »",
       "Agrandir « Image jointe 2 »",
       "Agrandir « Page 2 »",
+      "Agrandir « La sentinelle »",
+      "Agrandir « Case 3 »",
     ]);
     for (const attachment of attachmentButtons) {
       await waitFor(() => expect(attachment.querySelector("img")?.src).toStartWith("blob:"));
     }
-    expect(fetchImage).toHaveBeenCalledTimes(5);
+    expect(fetchImage).toHaveBeenCalledTimes(7);
+    expect(within(userMessage).queryByRole("button", { name: /Retirer/ })).toBeNull();
 
     const settings = { ...defaultOptionsByProvider.gemini, imageModel: defaultOptionsByProvider.openai.imageModel };
     responses["agent/studio:get"].settings = settings;

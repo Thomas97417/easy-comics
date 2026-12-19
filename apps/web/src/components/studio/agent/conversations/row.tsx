@@ -1,35 +1,32 @@
 import type { RefObject } from "react";
-import { Check, Pencil } from "lucide-react";
-import { agentRoles } from "@my-better-t-app/backend/agent/models";
+import { Check, MessageSquare, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../../studio-controls";
-import { roles } from "../role-picker";
 import type { ConversationKey, ConversationSummary } from "../types";
 import { ActivityIcon, ActivityLabel, conversationActivity, type Activity } from "./activity";
 import { ArchiveButton } from "./archive-button";
 import { RenameConversation } from "./rename";
 
-export function ConversationLabel({ item, pageName, compact, activity, unread }: {
-  item: Pick<ConversationSummary, "role" | "title">;
+export function ConversationLabel({ title, pageName, compact, activity, unread }: {
+  title: string;
   pageName?: string;
   compact?: boolean;
   activity?: Activity;
   unread?: boolean;
 }) {
-  const role = agentRoles[item.role ?? "general"];
   return (
-    <span className="@container grid min-w-0 flex-1 gap-0.5 text-left">
+    <span className="grid min-w-0 flex-1 gap-0.5 text-left">
       <span className={cn("text-[13px] leading-4 font-semibold", compact ? "truncate" : "whitespace-normal wrap-anywhere")}>
-        {item.title}
+        {title}
       </span>
-      <span className="flex min-w-0 gap-1 text-[11.5px] leading-4 font-normal text-muted-foreground" title={role}>
-        {pageName && <span className="truncate" title={pageName}>{pageName}</span>}
-        <span className={cn("inline-flex shrink-0 gap-1", activity && pageName && "@max-[205px]:sr-only")}>
-          {pageName && <span>·</span>}{role}
+      {(pageName || activity) && (
+        <span className="flex min-w-0 gap-1 text-[11.5px] leading-4 font-normal text-muted-foreground">
+          {pageName && <span className="truncate" title={pageName}>{pageName}</span>}
+          {pageName && activity && <span>·</span>}
+          {activity && <ActivityLabel activity={activity} unread={unread} />}
         </span>
-        {activity && <> · <ActivityLabel activity={activity} unread={unread} /></>}
-      </span>
+      )}
     </span>
   );
 }
@@ -58,7 +55,7 @@ type Props = {
 };
 
 export function ConversationRow({ draftKey, item, selected, editing, rename, currentButton, pageName, choose }: Props) {
-  const Icon = selected ? Check : roles[item.role ?? "general"].icon;
+  const Icon = selected ? Check : MessageSquare;
   const activity = conversationActivity(item);
   return (
     <div className={cn("flex items-center rounded-md pr-1", selected && "bg-accent text-accent-foreground")}>
@@ -76,7 +73,7 @@ export function ConversationRow({ draftKey, item, selected, editing, rename, cur
           >
             {activity ? <ActivityIcon activity={activity} /> :
               <Icon aria-hidden="true" className={selected ? "text-primary" : "text-muted-foreground"} />}
-            <ConversationLabel item={item} pageName={pageName} activity={activity} unread={item.completion?.unread} />
+            <ConversationLabel title={item.title} pageName={pageName} activity={activity} unread={item.completion?.unread} />
             {!selected && !activity && <ConversationTime updatedAt={item.updatedAt} />}
           </Button>
           {selected && (

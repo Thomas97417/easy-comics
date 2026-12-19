@@ -33,7 +33,7 @@ export function StudioSidebar({
   return (
     <aside
       id={ids.right}
-      aria-label={agent ? "Agents IA" : "Propriétés de la sélection"}
+      aria-label={agent ? "Agent IA" : "Propriétés de la sélection"}
       className={cn(
         "absolute inset-y-0 right-0 z-30 min-h-0 w-80 min-w-0 max-w-full flex-col border-l bg-background shadow-lg lg:static lg:z-auto lg:flex lg:w-auto lg:shadow-none",
         open ? "flex" : "hidden",

@@ -115,7 +115,8 @@ const sections = [
           Si vous utilisez l’assistant de l’atelier, Trame transmet votre demande au fournisseur choisi
           (Google Gemini, OpenAI ou OpenRouter). Les modèles inclus dans l’abonnement passent par OpenRouter.
           Le contexte peut inclure vos échanges récents, vos calques,
-          les images sélectionnées, les fiches de personnages et les pièces jointes, même pour un projet privé.
+          vos annotations, les images jointes aux suggestions et aux annotations, les aperçus de la mémoire narrative,
+          les fiches de personnages et les autres pièces jointes, même pour un projet privé.
         </p>
         <p>
           Si vous dictez via un fournisseur IA, Trame lui transmet l’enregistrement pour obtenir le texte et ne

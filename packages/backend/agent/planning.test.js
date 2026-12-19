@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { internal } from "../convex/_generated/api";
 import { planRequest } from "../convex/agent/planner";
 import { readRouterPlan } from "../convex/agent/openrouter";
-import { agent, draftKey, restoreMocks, routerChunk, routerPlanSchema, routerStream, routerText, sendArgs, setup } from "./fixtures";
+import { agent, draftKey, provider, restoreMocks, routerChunk, routerPlanSchema, routerStream, routerText, sendArgs, setup } from "./fixtures";
 import { defaultOptions, maxPlanningCalls } from "./models";
 
 afterEach(restoreMocks);
@@ -74,8 +74,6 @@ for (const webtoon of [false, true]) {
 
 test("les outils examinent le brouillon, simulent une correction et additionnent les appels avant application", async () => {
   const { alice, state, queued } = await setup();
-  const settings = { ...defaultOptions, role: "lettering" };
-  await alice.mutation(agent.studio.configure, { draftKey, settings });
   const requests = [];
   spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const body = await new Request(input, init).json();
@@ -95,7 +93,7 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
   await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify(context) });
   await queued.shift()();
   const turn = (await state()).turns[0];
-  expect(turn).toMatchObject({ status: "ready", calls: maxPlanningCalls, tokens: 450, costKnown: true, settings });
+  expect(turn).toMatchObject({ status: "ready", calls: maxPlanningCalls, tokens: 450, costKnown: true, settings: defaultOptions });
   expect(turn.spent).toBeCloseTo(0.06);
   expect(turn.costs).toEqual({ chat: { amount: turn.spent, known: true }, images: [] });
   expect(turn.partial).toBeUndefined();
@@ -108,7 +106,7 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
   expect(JSON.parse(turn.plan).commands[0].patch).toEqual({ x: 280 });
   expect(requests).toHaveLength(3);
   const [first, second, final] = requests;
-  expect(routerText(first.messages[0])).toContain("spécialiste du lettrage");
+  expect(routerText(first.messages[0])).toContain("la place des bulles");
   expect(routerText(first.messages[1])).not.toContain("Salut");
   expect(first.tools.map((t) => t.function.name)).not.toContain("getPagePreview");
   const schema = JSON.stringify(routerPlanSchema(first));
@@ -119,7 +117,7 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
     .toEqual({ plan: { type: "string" } });
   expect(schema).toContain("anyOf");
   expect(schema).not.toContain("oneOf");
-  expect(schema).not.toContain("generateImage");
+  expect(schema).toContain("generateImage");
   expect(final.tool_choice).toBe("none");
   const result = (body, name) =>
     JSON.parse(routerText(body.messages.find((m) => m.tool_call_id === "call_" + name)));
@@ -273,44 +271,80 @@ test("un zoom ne lit que les pages jointes et le modèle reçoit une vraie image
   expect(metadata.width).toBe(metadata.height);
 });
 
-test("le scénariste ne peut pas déclencher une illustration même si le modèle ignore son schéma", async () => {
-  const { alice, queued, state } = await setup();
-  await alice.mutation(agent.studio.configure, { draftKey, settings: { ...defaultOptions, role: "writer" } });
-  const response = spyOn(globalThis, "fetch").mockImplementation(async () => routerStream({ content: JSON.stringify({
-    message: "Voici une illustration.",
-    commands: [{ tool: "generateImage", pageId: "p1", id: "image", prompt: "Portrait", bounds }],
-  }) }));
-  await alice.mutation(agent.turns.send, sendArgs);
+test("un ancien fil peut combiner dialogue et retouche sans générer avant validation, même en mode auto", async () => {
+  const { t, alice, queued, state } = await setup();
+  const settings = { ...defaultOptions, direct: true, includeMemory: false };
+  await t.run((ctx) => ctx.db.insert("agentThreads", {
+    ownerId: "alice", draftKey, settings: { ...settings, role: "writer" },
+  }));
+  expect((await state()).settings).toEqual(settings);
+  const commands = [
+    { tool: "editImage", pageId: "p1", id: "portrait", prompt: "Un regard inquiet" },
+    { tool: "updateLayer", pageId: "p1", id: "speech", patch: { text: "Salut !" } },
+  ];
+  const images = provider({ message: "Deux modifications.", commands });
+  const annotations = [
+    { pageId: "p1", studio: { layerId: "portrait" }, label: "Portrait", text: "Donne-lui un regard inquiet." },
+    { pageId: "p1", studio: { layerId: "speech" }, label: "Dialogue", text: "Rends la réplique plus familière." },
+  ];
+  const layers = [
+    { id: "portrait", name: "Portrait", kind: "image", locked: false, bounds, fit: "cover" },
+    { ...context.layers[0], fontSize: 24 },
+    context.layers[1],
+  ];
+  const id = await alice.mutation(agent.turns.send, {
+    ...sendArgs, text: "", annotations, context: JSON.stringify({ ...context, layers, selection: [] }),
+  });
+  expect((await t.run((ctx) => ctx.db.get(id))).settings).toEqual(settings);
   await queued.shift()();
-  expect((await state()).turns[0]).toMatchObject({ status: "failed", error: expect.stringContaining("Illustrateur") });
-  expect(response).toHaveBeenCalledTimes(1);
+  const request = await new Request(...globalThis.fetch.mock.calls[0]).json();
+  const input = JSON.parse(routerText(request.messages[1]));
+  expect(input.annotations).toEqual(annotations);
+  expect(input.readProject.selection).toEqual([]);
+  expect(input.readProject.layers[0].fit).toBe("cover");
+  expect(input.readProject.layers[1].fontSize).toBe(24);
+  expect(input.readProject.layers[2].text).toBeUndefined();
+  expect(routerText(request.messages[0])).toContain("chaque note selon sa propre cible");
+  const [turn] = (await state()).turns;
+  expect(turn).toMatchObject({ status: "approval", calls: 1, outputs: [] });
+  expect(JSON.parse(turn.plan).commands).toEqual(commands);
+  expect(images).toHaveLength(0);
+  expect(queued).toHaveLength(0);
 });
 
-test("après un refus, la reprise avec outils respecte le rôle, comptabilise le coût et reste manuelle", async () => {
-  const { alice, queued, state } = await setup();
-  await alice.mutation(agent.studio.configure, { draftKey, settings: { ...defaultOptions, role: "writer" } });
+test("la reprise d’une ancienne demande garde les outils, le coût et la validation manuelle", async () => {
+  const { t, alice, queued, state } = await setup();
   const calls = spyOn(globalThis, "fetch")
     .mockResolvedValueOnce(Response.json({
       error: { code: 400, metadata: { provider_code: "INVALID_ARGUMENT", raw: "SECRET" } },
     }, { status: 400 }))
     .mockResolvedValueOnce(routerStream({ content: JSON.stringify({
-      message: "Image interdite", commands: [{ tool: "generateImage", pageId: "p1", id: "image", prompt: "Portrait", bounds }],
-    }) }, 0.02));
-  const id = await alice.mutation(agent.turns.send, sendArgs);
+      message: "Portrait proposé", commands: [{ tool: "generateImage", pageId: "p1", id: "image", prompt: "Portrait", bounds }],
+    }) }, 0.02))
+    .mockResolvedValueOnce(Response.json({ endpoints: [] }));
+  const id = await alice.mutation(agent.turns.send, { ...sendArgs, text: "Dessine un portrait." });
   await queued.shift()();
   const [failed] = (await state()).turns;
   expect(failed.error).toContain("paramètre de requête invalide");
   expect(failed.error).not.toContain("SECRET");
+  await t.run((ctx) => ctx.db.patch(id, {
+    settings: { ...defaultOptions, role: "lettering" },
+    error: "Choisissez Généraliste ou Illustrateur pour demander des images.",
+  }));
+  const [legacy] = (await state()).turns;
+  expect(legacy.settings).toEqual(defaultOptions);
+  expect(legacy.error).toContain("Réessayez la demande");
   expect(queued).toHaveLength(0);
   await alice.mutation(agent.turns.resume, { id });
   await queued.shift()();
   const request = await new Request(...calls.mock.calls[1]).json();
   expect(request.tools.map(t => t.function.name)).toContain("proposeChanges");
-  expect(JSON.stringify(routerPlanSchema(request))).not.toContain("generateImage");
+  expect(JSON.stringify(routerPlanSchema(request))).toContain("generateImage");
   expect((await state()).turns[0]).toMatchObject({
-    status: "failed", error: expect.stringContaining("Illustrateur"), calls: 2, spent: 0.02, tokens: 150,
+    status: "approval", calls: 2, spent: 0.02, tokens: 150, outputs: [],
   });
-  expect(calls).toHaveBeenCalledTimes(2);
+  expect(calls).toHaveBeenCalledTimes(3);
+  expect((await t.run((ctx) => ctx.db.get(id))).settings).toEqual(defaultOptions);
   expect(queued).toHaveLength(0);
 });
 

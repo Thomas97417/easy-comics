@@ -59,7 +59,7 @@ export function SidebarModes({ agent, activity, onMode, onClose }: Props) {
               )}
             >
               <Icon aria-hidden="true" className={cn("size-4 @max-[215px]:hidden", active && "text-primary")} />
-              {mode ? "Agents IA" : "Propriétés"}
+              {mode ? "Agent IA" : "Propriétés"}
               {mode && activity && <AgentSignal activity={activity} />}
             </Button>
           );

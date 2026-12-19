@@ -1,7 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
-import { maxSeriesNotes, invalidSeriesTags, tagsForSeries, validSeriesTags } from "../series-tags";
+import { invalidSeriesTags, tagsForSeries, validSeriesTags } from "../series-tags";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -9,10 +9,12 @@ import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
 import { rankedSeries, seriesSort, syncSeriesCatalog } from "./comics/seriesCatalog";
 import {
-  chapterSeries, comicText, creatorRelationship, normalizeSearchText, publicationCard,
+  chapterSeries, comicText, creatorRelationship, findProjectByDraft, normalizeSearchText, publicationCard,
   publicCreatorSeries, requireComicUser, seriesCard, seriesLike,
 } from "./comics/shared";
-import { findNotes, releaseInfo, saveNotes } from "./comics/seriesInfo";
+import { releaseInfo } from "./comics/seriesInfo";
+import { legacyCards } from "./agent/cardSeries";
+import { mergedGuide, saveGuide, seriesGuide } from "./agent/seriesGuide";
 import { getViewCounter } from "./comics/views";
 import { latestChapterNumber, publicChapterCount, publicSeriesChapters } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
@@ -46,7 +48,10 @@ export const create = mutation({
       chapterCount: 0,
       likeCount: 0,
     });
-    if (notes) await saveNotes(ctx, id, user._id, comicText(notes, maxSeriesNotes, "La fiche de série"));
+    if (notes) {
+      const series = { _id: id, title: entry.title, ownerId: user._id };
+      await saveGuide(ctx, series, await mergedGuide(ctx, series, []), notes);
+    }
     await recordCreations(ctx, user._id);
     return { _id: id, ...entry, chapterCount: 0 };
   },
@@ -58,15 +63,16 @@ type SeriesChanges = {
   tags?: string[];
   releaseInfo?: Infer<typeof releaseInfo>;
   notes?: string;
+  previousNotes?: string;
 };
 
-async function updateSeries(ctx: MutationCtx, { seriesId, tags, title, releaseInfo, notes }: SeriesChanges) {
+async function updateSeries(ctx: MutationCtx, { seriesId, tags, title, releaseInfo, notes, previousNotes }: SeriesChanges) {
   const user = await requireComicUser(ctx);
   if (tags !== undefined && !validSeriesTags(tags)) throw new ConvexError(invalidSeriesTags);
   const series = await chapterSeries(ctx, seriesId, user._id);
   if (!series) throw new ConvexError("Série introuvable.");
   await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
-  if (notes !== undefined) await saveNotes(ctx, seriesId, user._id, comicText(notes, maxSeriesNotes, "La fiche de série"));
+  if (notes !== undefined) await saveGuide(ctx, series, await seriesGuide(ctx, series), notes, previousNotes);
   const name = title === undefined ? undefined : comicText(title, maxComicTitleLength, "Le titre", true);
   await ctx.db.patch(seriesId, {
     ...(tags !== undefined && { tags }),
@@ -79,7 +85,7 @@ async function updateSeries(ctx: MutationCtx, { seriesId, tags, title, releaseIn
 export const setTags = mutation({
   args: {
     seriesId: v.id("series"), tags: v.array(v.string()), title: v.optional(v.string()),
-    releaseInfo: v.optional(releaseInfo), notes: v.optional(v.string()),
+    releaseInfo: v.optional(releaseInfo), notes: v.optional(v.string()), previousNotes: v.optional(v.string()),
   },
   handler: (ctx, args) => updateSeries(ctx, args),
 });
@@ -89,11 +95,11 @@ export const rename = mutation({
   handler: (ctx, args) => updateSeries(ctx, args),
 });
 
-async function ownedSeries(ctx: QueryCtx, entry: Doc<"series">) {
+async function ownedSeries(ctx: QueryCtx, entry: Doc<"series">, pending?: Awaited<ReturnType<typeof legacyCards>>) {
   return {
     _id: entry._id, title: entry.title, description: entry.description, chapterCount: entry.chapterCount,
     webtoon: entry.webtoon, releaseInfo: entry.releaseInfo, tags: tagsForSeries(entry),
-    notes: (await findNotes(ctx, entry._id))?.text,
+    notes: (await seriesGuide(ctx, entry, pending)).text || undefined,
     publishedChapterCount: publicChapterCount(entry),
     cover: entry.cover ? await ctx.storage.getUrl(entry.cover) : null,
   };
@@ -107,18 +113,16 @@ export const previousEpisodes = query({
     const user = await authComponent.safeGetAuthUser(ctx);
     const series = user && await chapterSeries(ctx, seriesId, user._id);
     if (!series) return null;
-    const project = await ctx.db.query("comicProjects").withIndex("by_owner_and_draft", (q) =>
-      q.eq("ownerId", series.ownerId).eq("draftKey", draftKey)).unique();
+    const project = await findProjectByDraft(ctx, series.ownerId, draftKey);
     const current = project?.publicationId && await ctx.db.get(project.publicationId);
     if (current && current.seriesId !== series._id) return null;
     const before = current?.chapter ?? series.chapterCount + 1;
     const recent = await ctx.db.query("publications").withIndex("by_series_and_visibility_and_chapter", (q) =>
       q.eq("seriesId", series._id).eq("isPrivate", undefined).lt("chapter", before)).order("desc").take(5);
-    const notes = (await findNotes(ctx, series._id))?.text;
-    if (!recent.length && !notes) return null;
+    if (!recent.length) return null;
     const lastImage = recent[0]?.pages[recent[0].pages.length - 1];
     return {
-      notes, series: series.title, webtoon: series.webtoon,
+      series: series.title, webtoon: series.webtoon,
       episodes: recent.reverse().map(({ title, description, chapter }) => ({ title, description, chapter })),
       image: lastImage ? await ctx.storage.getUrl(lastImage) : null,
     };
@@ -144,9 +148,10 @@ export const listMine = query({
       ? series.withIndex("by_owner", (q) => q.eq("ownerId", user._id))
       : series.withIndex("by_owner_and_format", (q) => q.eq("ownerId", user._id).eq("webtoon", webtoon || undefined));
     const result = await mine.order("desc").paginate(paginationOpts);
+    const pending = await legacyCards(ctx, user._id, true);
     return {
       ...result,
-      page: await Promise.all(result.page.map((entry) => ownedSeries(ctx, entry))),
+      page: await Promise.all(result.page.map((entry) => ownedSeries(ctx, entry, pending))),
     };
   },
 });
