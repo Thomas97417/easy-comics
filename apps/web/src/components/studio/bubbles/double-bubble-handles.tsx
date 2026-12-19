@@ -3,8 +3,8 @@ import { doubleLobes, lobeCenter, lobeDistance } from "@/lib/comic/bubbles/doubl
 import type { BubbleLayout } from "@/lib/comic/bubbles/layout";
 import { reflect, type Point } from "@/lib/comic/geometry";
 import type { BubbleLayer } from "@/lib/comic/model";
+import { resizeCursor } from "@/lib/comic/selection-cursors";
 import { cn } from "@/lib/utils";
-import { resizeCursor } from "../selection";
 import type { useCanvasGesture } from "../use-canvas-gesture";
 
 const corners = [
