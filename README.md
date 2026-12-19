@@ -183,7 +183,11 @@ L’agent peut découper une case, dessiner son contour, y placer des calques so
 
 > Dans la deuxième case, dirige les rayons vers le poing et ajoute un « CRAC ! » rouge à contour noir qui dépasse du cadre. Garde le visage et le dialogue bien dégagés.
 
-L’agent dispose des polices et des modèles de bulles de l’atelier. Il peut retoucher les points et les angles du tracé manga, régler l’irrégularité, passer au crayon ou déplacer la queue le long du contour. Pour les doubles bulles, il peut déplacer et redimensionner chaque moitié, inverser le sens de lecture et régler les tailles de texte séparément. Le mode **Aperçu** montre ces changements sur la planche avant validation.
+L’agent peut choisir parmi les 11 polices de l’atelier selon le style de la BD, l’ambiance de la scène, la voix du personnage et l’émotion de la réplique. Il peut s’appuyer sur les fiches de personnages et de styles ainsi que sur les polices déjà utilisées dans la planche active. Vous pouvez aussi lui indiquer une police par son nom.
+
+> Dans ce webtoon de science-fiction, donne une voix mécanique à l’ordinateur de bord et une écriture plus intime aux pensées de Léa. Garde sa police de dialogue habituelle, même quand elle panique.
+
+L’agent peut retoucher les points et les angles du tracé manga, régler l’irrégularité, passer au crayon ou déplacer la queue le long du contour. Les deux répliques d’une double bulle partagent la même police. L’agent peut déplacer et redimensionner chaque moitié, inverser le sens de lecture et régler les tailles de texte séparément. Le mode **Aperçu** montre ces changements sur la planche avant validation.
 
 > Dans la double bulle, agrandis celle du bas et passe sa réplique à 28 px. Garde la bulle du haut telle quelle. Déplace la queue vers la droite en conservant sa forme.
 

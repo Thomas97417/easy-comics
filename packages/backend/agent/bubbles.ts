@@ -6,7 +6,6 @@ import { validPolygon } from "../panel-shapes";
 import { percent, point } from "./graphics";
 
 export const font = z.enum(Object.keys(comicFonts) as ComicFont[]);
-export const fonts = Object.entries(comicFonts).map(([id, { name }]) => ({ id, name }));
 export const preset = z.enum(bubblePresets.map(item => item.id));
 export const bubbles = bubblePresets.map(({ id, name, appearance, ...options }) => {
   const { shape, outline, relief, cornerRadius, tailShape, tailSide, tailPosition, tailWidth, tailTip } = appearance.bubbleStyle;
