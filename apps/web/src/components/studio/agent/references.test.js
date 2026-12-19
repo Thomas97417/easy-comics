@@ -54,7 +54,7 @@ test("Histoire et univers offre un seul champ texte, même avec huit fiches visu
     expect(button("Ajouter un style").disabled).toBe(true);
     await click(add);
     expect(ui.queryByRole("button", { name: "Choisir une image" })).toBeNull();
-    expect(ui.queryByRole("textbox", { name: "Nom" })).toBeNull();
+    expect(ui.queryByRole("textbox", { name: /^Nom/ })).toBeNull();
     expect(button("Enregistrer").disabled).toBe(true);
     expect(story().maxLength).toBe(6000);
     write(text);
@@ -95,7 +95,7 @@ test("les fiches de référence restent disponibles sans mémoire et partagent l
     expect(references.getAttribute("aria-label")).toContain("Mémoire narrative désactivée");
 
     await click("Ajouter un style");
-    const name = ui.getByRole("textbox", { name: "Nom" });
+    const name = ui.getByRole("textbox", { name: "Nom du style" });
     expect(button("Enregistrer").disabled).toBe(true);
     fireEvent.focusIn(name);
     fireEvent.change(name, { target: { value: "Encre bleue" } });
@@ -109,10 +109,18 @@ test("les fiches de référence restent disponibles sans mémoire et partagent l
     expect(button("Ajouter un style").disabled).toBe(true);
 
     await click("Modifier Iris 1");
-    expect(ui.getByRole("textbox", { name: "Nom" }).value).toBe("Iris 1");
-    await click("Style");
+    expect(ui.getByRole("heading", { name: "Personnages" })).toBeTruthy();
+    expect(ui.getByRole("textbox", { name: "Nom du personnage" }).value).toBe("Iris 1");
+    expect(ui.queryByRole("group", { name: "Type de fiche" })).toBeNull();
     await click("Enregistrer");
-    expect(group("Styles").getByText("Iris 1")).toBeTruthy();
+    expect(group("Personnages").getByText("Iris 1")).toBeTruthy();
+    expect(group("Styles").queryByText("Iris 1")).toBeNull();
+    await click("Modifier Encre bleue");
+    expect(ui.getByRole("heading", { name: "Styles" })).toBeTruthy();
+    expect(ui.getByRole("textbox", { name: "Nom du style" }).value).toBe("Encre bleue");
+    expect(ui.queryByRole("group", { name: "Type de fiche" })).toBeNull();
+    await click("Enregistrer");
+    expect(group("Styles").getByText("Encre bleue")).toBeTruthy();
     await click("Supprimer Encre bleue");
     await click("Annuler");
     expect(button("Ajouter un style").disabled).toBe(true);

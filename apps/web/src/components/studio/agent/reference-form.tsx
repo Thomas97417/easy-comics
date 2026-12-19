@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "convex/react";
-import { LoaderCircle, Palette, UserRound } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { maxStoryGuideLength, storyGuideName } from "@my-better-t-app/backend/agent/cards";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Input } from "@/components/ui/input";
@@ -14,20 +14,19 @@ import type { Card, Conversation } from "./types";
 
 export function ReferenceForm({
   initial,
-  initialKind,
+  kind,
   draftKey,
   series,
   selection,
   back,
 }: {
   initial?: Card;
-  initialKind: Card["kind"];
+  kind: Card["kind"];
   draftKey: string;
   series?: Conversation["series"];
   selection?: Blob | string;
   back: () => void;
 }) {
-  const [kind, setKind] = useState(initialKind);
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [image, setImage] = useState(initial?.image);
@@ -93,22 +92,8 @@ export function ReferenceForm({
         </div>
       ) : (
         <div className="studio-scroll-area grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 py-4">
-          <div role="group" aria-label="Type de fiche" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
-            {([
-              { value: "character", name: "Personnage", icon: UserRound },
-              { value: "style", name: "Style", icon: Palette },
-            ] as const).map(({ value, name, icon: Icon }) => (
-              <Button
-                key={value} type="button" variant="ghost" disabled={busy}
-                aria-pressed={kind === value} onClick={() => setKind(value)}
-                className="rounded-md text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs aria-pressed:[&_svg]:text-primary"
-              >
-                <Icon aria-hidden="true" /> {name}
-              </Button>
-            ))}
-          </div>
           <label className="grid gap-1.5 text-[13px] font-medium">
-            Nom
+            {kind === "character" ? "Nom du personnage" : "Nom du style"}
             <Input
               className="rounded-md"
               value={name}
@@ -120,7 +105,7 @@ export function ReferenceForm({
             />
           </label>
           <label className="grid gap-1.5 text-[13px] font-medium">
-            Description
+            {kind === "character" ? "Description du personnage" : "Description du style"}
             <Textarea
               className="rounded-md text-[13px] leading-5 font-normal"
               rows={3}

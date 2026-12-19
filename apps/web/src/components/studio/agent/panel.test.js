@@ -469,13 +469,16 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(getByRole("switch", { name: /Inclure la mémoire narrative/ }).getAttribute("aria-checked")).toBe("true");
     expect(queryByRole("button", { name: /Consulter le récit/ })).toBeNull();
     expect(getByText(/Ajoutez du texte ou un dessin/)).toBeTruthy();
-    fireEvent.click(getByRole("button", { name: "Ajouter un style" }));
-    expect(getByRole("region", { name: "Nouvelle fiche" })).toBeTruthy();
-    expect(getByRole("button", { name: "Style" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(getByRole("button", { name: "Annuler" }));
-    fireEvent.click(getByRole("button", { name: "Ajouter un personnage" }));
-    expect(getByRole("button", { name: "Personnage" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(getByRole("button", { name: "Annuler" }));
+    for (const [title, kind] of [["Styles", "style"], ["Personnages", "personnage"]]) {
+      fireEvent.click(getByRole("button", { name: `Ajouter un ${kind}` }));
+      const menu = within(getByRole("region", { name: title }));
+      expect(menu.getByRole("heading", { name: title })).toBeTruthy();
+      expect(menu.getByRole("textbox", { name: `Nom du ${kind}` })).toBeTruthy();
+      expect(menu.getByRole("textbox", { name: `Description du ${kind}` })).toBeTruthy();
+      expect(menu.getByRole("button", { name: "Choisir une image" })).toBeTruthy();
+      expect(menu.queryByRole("button", { name: /^(Personnage|Style)$/ })).toBeNull();
+      fireEvent.click(menu.getByRole("button", { name: "Annuler" }));
+    }
     fireEvent.click(getByRole("button", { name: "Retour à la conversation" }));
     expect(references.getAttribute("aria-expanded")).toBe("false");
     expect(dom.window.document.activeElement).toBe(references);

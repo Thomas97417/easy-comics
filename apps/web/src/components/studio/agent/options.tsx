@@ -51,7 +51,7 @@ export function Options({
         <span className="grid gap-0.5">
           <strong>{title}</strong>
           <span>{memory}</span>
-          <span>Personnages et styles du projet</span>
+          <span>Histoire et univers, personnages et styles</span>
         </span>
       }>
         <IconButton

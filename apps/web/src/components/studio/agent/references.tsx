@@ -17,20 +17,19 @@ type Props = {
   close: () => void;
 };
 
-const groups = [
+const menus = [
   { kind: "story", title: storyGuideName, add: "Ajouter la fiche Histoire et univers", hint: "Fil conducteur et règles du monde", icon: ScrollText },
   { kind: "character", title: "Personnages", add: "Ajouter un personnage", hint: "Visage, tenue, signes distinctifs…", icon: UserRound },
   { kind: "style", title: "Styles", add: "Ajouter un style", hint: "Trait, couleurs, ambiance…", icon: Palette },
 ] as const;
 
 export function References({ id, draftKey, series, cards, onCardChange, memory, selection, close }: Props) {
-  const [editing, setEditing] = useState<{ kind: Card["kind"]; card?: Card }>();
+  const [editing, setEditing] = useState<{ menu: (typeof menus)[number]; card?: Card }>();
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = `${id}-title`;
   const visualCount = cards.filter((card) => card.kind !== "story").length;
   const activeVisuals = cards.filter((card) => card.kind !== "story" && card.enabled).length;
   const full = visualCount >= maxVisualCards;
-  const editorTitle = editing?.kind === "story" ? storyGuideName : editing?.card ? "Modifier la fiche" : "Nouvelle fiche";
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -57,13 +56,13 @@ export function References({ id, draftKey, series, cards, onCardChange, memory, 
           <ArrowLeft aria-hidden="true" />
         </IconButton>
         <h2 id={titleId} ref={heading} tabIndex={-1} className="comic-type section-title text-lg outline-none">
-          {editing ? editorTitle : "Références"}
+          {editing?.menu.title ?? "Références"}
         </h2>
       </header>
       {editing ? (
         <ReferenceForm
           initial={editing.card}
-          initialKind={editing.kind}
+          kind={editing.menu.kind}
           draftKey={draftKey}
           series={series}
           selection={selection}
@@ -83,7 +82,8 @@ export function References({ id, draftKey, series, cards, onCardChange, memory, 
             </p>
           )}
           <div className="mt-2 divide-y">
-            {groups.map(({ kind, title, add, hint, icon: Icon }) => {
+            {menus.map((menu) => {
+              const { kind, title, add, hint, icon: Icon } = menu;
               const items = cards.filter((card) => card.kind === kind);
               const story = kind === "story";
               return (
@@ -91,7 +91,7 @@ export function References({ id, draftKey, series, cards, onCardChange, memory, 
                   {(!story || !items.length) && (
                     <button
                       type="button" aria-label={add} title={add} disabled={!story && full}
-                      onClick={() => setEditing({ kind })}
+                      onClick={() => setEditing({ menu })}
                       className="group flex w-full items-center gap-3 rounded-lg py-1.5 text-left enabled:hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <span className="grid size-9 shrink-0 place-items-center rounded-lg border bg-card text-muted-foreground group-enabled:group-hover:text-primary">
@@ -110,7 +110,7 @@ export function References({ id, draftKey, series, cards, onCardChange, memory, 
                     <ul className="mt-1 space-y-1">
                       {items.map((card) => (
                         <ReferenceItem key={card._id} card={card} draftKey={draftKey} seriesId={series?.id} icon={Icon}
-                          onCardChange={onCardChange} edit={() => setEditing({ kind, card })} />
+                          onCardChange={onCardChange} edit={() => setEditing({ menu, card })} />
                       ))}
                     </ul>
                   )}
