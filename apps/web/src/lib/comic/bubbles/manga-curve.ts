@@ -1,17 +1,15 @@
 import { validPolygon } from "@my-better-t-app/backend/panel-shapes";
 import type { Point } from "../geometry";
 import type { BubbleBounds } from "./layout";
-import { mangaOutline } from "./manga";
+import { originalIndices, templateHandles } from "./manga";
 import type { MangaPoint } from "./style";
 
-export const maxMangaPoints = 48;
+export { maxMangaPoints } from "./style";
 const samples = 16;
-const originalIndices = [0, 20, 40, 60, 80, 100, 110, 120, 130, 140, 150, 160, 180];
 
 export function mangaHandles(box: BubbleBounds, points: MangaPoint[] | undefined, relief: number): MangaPoint[] {
   if (points) return points.map(p => ({ ...p, x: box.x + p.x * box.width, y: box.y + p.y * box.height }));
-  const outline = mangaOutline(box, relief);
-  return originalIndices.map(i => outline[i]);
+  return templateHandles(box, relief);
 }
 
 export function insertionIndex(points: MangaPoint[] | undefined, segment: number) {

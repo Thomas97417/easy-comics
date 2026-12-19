@@ -6,13 +6,25 @@ import { bubbleLayout, frameForBody } from "./layout";
 import { mangaHandles, maxMangaPoints } from "./manga-curve";
 import type { MangaPoint } from "./style";
 import { bubbleTailBase, tailCoordinates, tailPoint } from "./tail-base";
-import { withTip } from "./tail-edit";
+import { moveBubbleTail, withTip } from "./tail-edit";
+
+export function resetManga(layer: BubbleLayer) {
+  const { style } = bubbleLayout(layer);
+  if (!style.mangaPoints) return style;
+  return style.tailShape === "none"
+    ? { ...style, mangaPoints: undefined, mangaTail: undefined }
+    : moveBubbleTail(layer, { mangaPoints: undefined });
+}
 
 function winding(points: Point[]) {
   return points.reduce((sum, p, i) => {
     const next = points[(i + 1) % points.length];
     return sum + p.x * next.y - p.y * next.x;
   }, 0);
+}
+
+export function clockwise(points: MangaPoint[]) {
+  return winding(points) < 0 ? [...points].reverse() : points;
 }
 
 // Points in the old layer's local coordinates may extend beyond its frame.
@@ -102,5 +114,5 @@ export function drawManga(layer: BubbleLayer, pagePoints: Point[], scale: number
     const lengths = Math.hypot(p.x - a.x, p.y - a.y) * Math.hypot(b.x - p.x, b.y - p.y);
     return dot < 0.25 * lengths ? { ...p, corner: true } : p;
   });
-  return reshapeManga(layer, winding(points) < 0 ? points.reverse() : points, true);
+  return reshapeManga(layer, clockwise(points), true);
 }

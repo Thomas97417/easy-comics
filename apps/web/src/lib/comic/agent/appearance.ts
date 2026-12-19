@@ -1,9 +1,8 @@
 import type { AgentCommand } from "@my-better-t-app/backend/agent/commands";
 import { soundPresets } from "@my-better-t-app/backend/graphic-presets";
 import { shapePoints } from "@my-better-t-app/backend/panel-shapes";
-import { bubblePresets } from "../bubbles/presets";
-import { bubbleStyleOf } from "../bubbles/style";
-import { aimBubbleTail } from "../bubbles/tail-edit";
+import { bubblePresets, presetAppearance } from "../bubbles/presets";
+import { editBubble } from "./bubbles";
 import { effects, effectOpacity, newEffect, newSound } from "../graphics/styles";
 import { newText, type ComicPage, type FrameLayer, type Layer } from "../model";
 import { isFrame } from "../panels/contents";
@@ -12,9 +11,13 @@ type Patch = Extract<AgentCommand, { tool: "updateLayer" }>["patch"];
 type Addition = Extract<AgentCommand, { tool: "addText" | "addBubble" | "addEffect" | "addSound" }>;
 
 export function applyAppearance(page: ComicPage, layer: Layer, changes: Patch): Layer {
-  const { preset, bubbleTail, effect, sound, soundPreset, textStroke, shape, polygon, ...patch } = changes;
-  const appearance = preset && bubblePresets.find((item) => item.id === preset)?.appearance;
+  const {
+    preset, bubbleTail, bubbleStyle, secondFontSize, locked, effect, sound, soundPreset, textStroke, shape, polygon, ...patch
+  } = changes;
+  const model = preset && bubblePresets.find((item) => item.id === preset);
+  const appearance = model && layer.kind === "bubble" ? presetAppearance(layer, model.appearance) : undefined;
   const updated = { ...layer, ...appearance, ...patch };
+  if (layer.kind === "bubble" && updated.kind === "bubble" && layer.text !== updated.text) delete updated.dialogueBreak;
   if (layer.kind === "text" && layer.sound && patch.text && !patch.name && layer.name === layer.text.slice(0, 60)) {
     updated.name = patch.text.slice(0, 60);
   }
@@ -47,12 +50,9 @@ export function applyAppearance(page: ComicPage, layer: Layer, changes: Patch): 
     if (textStroke.width !== undefined && textStroke.enabled === undefined)
       updated.textStroke.enabled = textStroke.width > 0;
   }
-  if (!bubbleTail || updated.kind !== "bubble") return updated;
-  const { target, ...settings } = bubbleTail;
-  const bubble = { ...updated, bubbleStyle: { ...bubbleStyleOf(updated), ...settings } };
-  if (!target) return bubble;
-  const point = { x: page.width * (target.x / 100), y: page.height * (target.y / 100) };
-  return { ...bubble, bubbleStyle: aimBubbleTail(bubble, point, settings) };
+  const result = updated.kind === "bubble" ? editBubble(page, updated, changes) : updated;
+  if (locked !== undefined) result.locked = locked;
+  return result;
 }
 
 export function createArtwork(page: ComicPage, command: Addition, frame?: FrameLayer): Layer {

@@ -1,11 +1,23 @@
 import { clamp, localOffset, resizeFromHandle, selectionBounds, unionBounds, type Point, type ResizeHandle } from "../geometry";
 import type { BubbleLayer, LayerUpdate } from "../model";
 import { contourPosition } from "./contour";
-import { doubleLobes, lobeCenter, lobeDistance, lobeRadius, type LobeIndex, type Lobes } from "./double-geometry";
+import { doubleLobes, lobeCenter, lobeDistance, lobeOrder, lobeRadius, type LobeIndex, type Lobes } from "./double-geometry";
 import { bubbleLayout, frameForBody, type BubbleBounds, type BubbleLayout } from "./layout";
 import type { BubbleStyle } from "./style";
 import { bubbleTailBase, tailCoordinates, tailPoint } from "./tail-base";
 import { withTip } from "./tail-edit";
+
+export function readingOrder(layer: BubbleLayer) {
+  const { box, style } = bubbleLayout(layer);
+  const { vertical, reversed } = lobeOrder(doubleLobes(box, style));
+  return { vertical, reverse: reversed !== (vertical ? layer.flipY : layer.flipX) };
+}
+
+export function swapReplies(style: BubbleStyle): BubbleStyle {
+  const { lobes } = style;
+  const firstLobe = style.firstLobe === "left" ? "right" : "left";
+  return { ...style, firstLobe, lobes: lobes && [lobes[1], lobes[0]] };
+}
 
 // Only slide the edited ellipse. The centres stay outside each other and
 // the two rims overlap by at least a fraction of the smaller radius.
@@ -18,6 +30,7 @@ function joined(part: BubbleBounds, fixed: BubbleBounds, original: BubbleBounds)
     const start = lobeCenter(original);
     x = start.x - anchor.x;
     y = start.y - anchor.y;
+    if (Math.hypot(x, y) < 1e-6) x = 1;
   }
   const direction = { x, y };
   const a = lobeRadius(part, direction);
@@ -65,9 +78,17 @@ export function editDoubleBubble(
   const target = handle
     ? resizeFromHandle({ ...part, rotation: 0 }, { x: offset.x * ratio, y: offset.y * ratio }, handle, keepAspect, "fractional")
     : { ...part, x: part.x + offset.x, y: part.y + offset.y };
-  const changed = joined(target, original[1 - index], part);
-  const lobes: Lobes = [...original];
-  lobes[index] = changed;
+  return reshapeDoubleBubble(layer, index === 0 ? target : undefined, index === 1 ? target : undefined);
+}
+
+// Both targets are in the same original coordinate system. Adjust only
+// the moving lobe when one is specified, or the second when both are.
+export function reshapeDoubleBubble(layer: BubbleLayer, first?: BubbleBounds, second?: BubbleBounds) {
+  const layout = bubbleLayout(layer);
+  const original = doubleLobes(layout.box, layout.style);
+  const lobes: Lobes = [first ?? original[0], second ?? original[1]];
+  const index = second ? 1 : 0;
+  lobes[index] = joined(lobes[index], lobes[1 - index], original[index]);
   const box = unionBounds(lobes);
   const relative = (b: BubbleBounds) => ({
     x: (b.x - box.x) / box.width, y: (b.y - box.y) / box.height,

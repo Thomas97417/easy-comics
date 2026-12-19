@@ -3,7 +3,7 @@ import { useContext, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import type { BubbleAppearance } from "@/lib/comic/bubbles/presets";
-import { moveBubbleTail } from "@/lib/comic/bubbles/tail-edit";
+import { resetManga } from "@/lib/comic/bubbles/manga-edit";
 import type { BubbleLayer, LayerUpdate } from "@/lib/comic/model";
 import { NumberField } from "../inspector-fields";
 import { IconButton } from "../studio-controls";
@@ -35,10 +35,7 @@ export function MangaControls({ layer, onChange, onPreview }: Props) {
           disabled={!style.mangaPoints || layer.locked}
           onClick={() => {
             editor?.choose();
-            const bubbleStyle = style.tailShape === "none"
-              ? { ...style, mangaPoints: undefined, mangaTail: undefined }
-              : moveBubbleTail(layer, { mangaPoints: undefined });
-            onChange({ bubbleStyle });
+            onChange({ bubbleStyle: resetManga(layer) });
           }}
         >
           <RotateCcw className="size-3.5" />

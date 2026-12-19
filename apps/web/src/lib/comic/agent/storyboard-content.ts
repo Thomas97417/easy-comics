@@ -3,6 +3,7 @@ import { isImageCommand, toolLabels, type AgentCommand } from "@my-better-t-app/
 import { frameKey } from "@my-better-t-app/backend/agent/review";
 import { sequenceRhythms } from "@my-better-t-app/backend/page-settings";
 import { bubblePresets } from "../bubbles/presets";
+import { comicFonts } from "../fonts";
 import type { StoryboardPage, StoryboardSection, StoryboardStep } from "./storyboard";
 
 export function sectionKeys(section: StoryboardSection, keys: string[]) {
@@ -29,6 +30,26 @@ export function describePageSettings(settings: Extract<AgentCommand, { tool: "up
     gapAfter !== undefined && "Espace après la séquence " + gapAfter + " px" + (rhythm ? " (" + rhythm + ")" : ""),
     (cover || coverOffset !== undefined) && "Couverture du chapitre",
     coverOffset !== undefined && "Décalage vertical " + coverOffset + " px",
+  ].filter(Boolean).join(" · ");
+}
+
+export function describeLettering(patch: Extract<AgentCommand, { tool: "updateLayer" }>["patch"]) {
+  const { font, fontSize, secondFontSize, bubbleStyle: style, bubbleTail } = patch;
+  return [
+    font && comicFonts[font].name,
+    fontSize && fontSize + " px",
+    secondFontSize === "shared" ? "Taille commune" : secondFontSize && "2ᵉ réplique à " + secondFontSize + " px",
+    patch.align && "Alignement horizontal",
+    style?.shape && "Forme de la bulle",
+    style?.mangaPoints && "Tracé manga de " + style.mangaPoints.length + " points",
+    style?.resetManga && "Tracé manga d’origine",
+    style?.outline && ({ solid: "Trait continu", dotted: "Pointillé", dashed: "Tirets", pencil: "Crayon" })[style.outline],
+    style?.relief !== undefined && "Relief du tracé " + style.relief + " %",
+    style?.cornerRadius !== undefined && "Rayon des coins " + style.cornerRadius + " px",
+    style?.firstBounds && "Géométrie de la première bulle",
+    style?.secondBounds && "Géométrie de la seconde bulle",
+    style?.readingOrder && "Sens de lecture",
+    bubbleTail && (bubbleTail.anchor ? "Attache de la queue déplacée" : "Queue de bulle"),
   ].filter(Boolean).join(" · ");
 }
 

@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { joinDialogue, splitDialogue } from "@/lib/comic/bubbles/double";
-import { doubleLobes, lobeOrder } from "@/lib/comic/bubbles/double-geometry";
+import { readingOrder, swapReplies } from "@/lib/comic/bubbles/double-edit";
 import { bubbleLayout } from "@/lib/comic/bubbles/layout";
 import type { BubbleLayer, LayerUpdate } from "@/lib/comic/model";
 import { ChoiceField, FontSizeField, TextField, type TextFieldDraft } from "../inspector-fields";
@@ -14,9 +14,8 @@ type Props = {
 
 export function DoubleDialogue({ layer, draft, onChange }: Props) {
   const fieldId = useId();
-  const { box, style } = bubbleLayout(layer);
-  const { vertical, reversed } = lobeOrder(doubleLobes(box, style));
-  const reverse = reversed !== (vertical ? layer.flipY : layer.flipX);
+  const { style } = bubbleLayout(layer);
+  const { vertical, reverse } = readingOrder(layer);
   const replies = splitDialogue(layer.text, layer.dialogueBreak);
   return (
     <>
@@ -36,9 +35,7 @@ export function DoubleDialogue({ layer, draft, onChange }: Props) {
         disabled={layer.locked}
         onSelect={(order) => {
           if ((order === "reverse") === reverse) return;
-          const firstLobe = style.firstLobe === "left" ? "right" : "left";
-          const lobes = style.lobes;
-          onChange({ bubbleStyle: { ...style, firstLobe, lobes: lobes && [lobes[1], lobes[0]] } });
+          onChange({ bubbleStyle: swapReplies(style) });
         }}
       />
       <label className="flex min-h-6 items-center gap-2 text-[11px] font-medium text-muted-foreground">

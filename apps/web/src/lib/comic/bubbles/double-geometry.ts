@@ -1,8 +1,8 @@
 import type { Point } from "../geometry";
 import type { BubbleBounds } from "./layout";
-import type { BubbleStyle } from "./style";
+import type { BubbleStyle, Lobes } from "./style";
 
-export type Lobes = [BubbleBounds, BubbleBounds];
+export type { Lobes } from "./style";
 export type LobeIndex = 0 | 1;
 
 export function doubleLobes(box: BubbleBounds, style: BubbleStyle): Lobes {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bubbleOptions, font, preset } from "./bubbles";
 import { bounds, type AgentContext, type AgentPlan } from "./commands";
 import { color, effect, percent, point, sound, textStroke } from "./graphics";
 import { validatePlan } from "./validate";
@@ -12,6 +13,9 @@ const change = z.strictObject({
   rotation: z.number().min(-360).max(360).optional(),
   opacity: percent.min(5).optional(),
   color: color.optional(),
+  font: font.optional(),
+  preset: preset.optional(),
+  ...bubbleOptions,
   fontSize: z.number().min(6).max(640).optional(),
   textStroke: textStroke.partial().optional(),
   sound: sound.partial().optional(),
@@ -21,6 +25,32 @@ const change = z.strictObject({
 const message = z.string().trim().min(1).max(1200);
 export const critique = z.strictObject({ message, changes: z.array(change).max(48) });
 export const comparison = z.strictObject({ message, preferAfter: z.boolean() });
+
+function refineBubble(
+  command: Extract<AgentPlan["commands"][number], { tool: "addBubble" }>,
+  changes: Omit<z.infer<typeof change>, "id">,
+) {
+  const { preset, bubbleStyle, secondFontSize, bubbleTail } = changes;
+  const style = { ...command.bubbleStyle, ...bubbleStyle };
+  if (bubbleStyle?.resetManga) delete style.mangaPoints;
+  if (bubbleStyle?.mangaPoints) delete style.resetManga;
+  for (const key of ["firstBounds", "secondBounds"] as const) {
+    if (bubbleStyle?.[key]) style[key] = { ...command.bubbleStyle?.[key], ...bubbleStyle[key] };
+  }
+  const tail = { ...command.bubbleTail, ...bubbleTail };
+  if (bubbleTail?.anchor) {
+    delete tail.tailSide;
+    delete tail.tailPosition;
+  } else if (bubbleTail?.tailSide || bubbleTail?.tailPosition !== undefined) delete tail.anchor;
+  if (bubbleTail?.tailShape === "none" || bubbleTail?.tailTip !== undefined || bubbleTail?.tailReach !== undefined)
+    delete tail.target;
+  return {
+    ...(preset && { preset }),
+    ...(bubbleStyle && { bubbleStyle: style }),
+    ...(secondFontSize !== undefined && { secondFontSize }),
+    ...(bubbleTail && { bubbleTail: tail }),
+  };
+}
 
 export function flexibleCut(text: string) {
   // Don't reinterpret an explicit cut position, angle or a request for equal parts.
@@ -99,6 +129,8 @@ export function refine(original: AgentPlan, context: AgentContext, response: unk
       ? { ...common, effect: { ...command.effect, ...effect, ...(color && { color }) } }
       : {
           ...common, ...(color && { color }), ...(fontSize && { fontSize }),
+          ...(fields.font && { font: fields.font }),
+          ...(command.tool === "addBubble" && refineBubble(command, fields)),
           ...("text" in command && textStroke && { textStroke: { ...command.textStroke, ...textStroke } }),
           ...(command.tool === "addSound" && sound && { sound: { ...command.sound, ...sound } }),
         };

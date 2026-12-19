@@ -1,6 +1,7 @@
 import { maxComicPages } from "../comic-file";
 import { fitPageSettings } from "../page-settings";
 import { shapePoints } from "../panel-shapes";
+import { checkBubble } from "./bubbles";
 import { planSchema, isImageCommand, type AgentContext, type AgentPlan } from "./commands";
 import { ensure, planLayers } from "./layer-validation";
 import { layoutBounds } from "./layout";
@@ -78,6 +79,7 @@ export function validatePlan(value: unknown, context: AgentContext) {
     } else {
       const kind = c.tool === "addBubble" ? "bubble" : c.tool === "addEffect" ? "effect" : "text";
       const t = layers.insert(c.id, kind, c.bounds ?? page);
+      if (c.tool === "addBubble") t.bubbleShape = checkBubble(undefined, c);
       t.sound = c.tool === "addSound";
       if ("text" in c) t.text = c.text;
       const overflow = "overflow" in c && c.overflow;

@@ -122,7 +122,8 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       const requestId = crypto.randomUUID();
       const recap = includeSeries && previous;
       const context = contextSchema.parse({
-        ...readProject(comic, studio.page, studio.page === page ? editor.selectedEntryIds : new Set(), !!thread.supportsPageSettings),
+        ...readProject(comic, studio.page, studio.page === page ? editor.selectedEntryIds : new Set(),
+          !!thread.supportsPageSettings, !!thread.supportsBubbleSettings),
         ...(recap && { previousEpisodes: recap.episodes, seriesNotes: recap.notes }),
       });
       proposal.origin.current = { requestId, comic, revision: editor.cloud?.revision };

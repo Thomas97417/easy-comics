@@ -4,6 +4,8 @@ import sharp from "sharp";
 import { z } from "zod";
 import { effects, effectOpacity, soundPresets } from "../../graphic-presets";
 import { cuts, shapes } from "../../panel-shapes";
+import { bubbles, fonts } from "../../agent/bubbles";
+import { templateHandles } from "../../manga-outline";
 import type { AgentContext } from "../../agent/commands";
 import { pagePresets } from "../../agent/pages";
 import { lockedLayerIds } from "../../agent/validate";
@@ -57,10 +59,12 @@ export function studioTools(
   return [
     toolDefinition({
       name: "getStudioPresets",
-      description: "Consulte les formats de planche ou les rythmes webtoon (pages), les formes, coupes, effets et trames ou onomatopées.",
-      inputSchema: z.strictObject({ category: z.enum(["pages", "shapes", "cuts", "effects", "sounds"]) }),
+      description: "Consulte les modèles de bulles, polices, formats de planche, rythmes webtoon, formes, coupes, effets et onomatopées de l’atelier.",
+      inputSchema: z.strictObject({ category: z.enum(["pages", "bubbles", "fonts", "shapes", "cuts", "effects", "sounds"]) }),
     }).server(({ category }) => {
       if (category === "pages") return pagePresets(context.webtoon);
+      if (category === "bubbles") return { bubbles };
+      if (category === "fonts") return { fonts };
       if (category === "shapes") return { shapes };
       if (category === "cuts") return { cuts };
       if (category === "sounds") return { presets: soundPresets };
@@ -95,7 +99,12 @@ export function studioTools(
         frontToBack: [...children.filter((item) => item.overflow), ...children.filter((item) => !item.overflow)]
           .map((item) => item.id),
       };
-      return { layer, editable: !protectedIds.has(id), panel };
+      const style = layer.bubbleStyle;
+      const mangaPoints = style?.shape === "manga" && !style.mangaPoints
+        ? templateHandles({ x: 0, y: 0, width: 1, height: 1 }, style.relief)
+          .map(({ x, y }) => ({ x: Number(x.toFixed(5)), y: Number(y.toFixed(5)) }))
+        : undefined;
+      return { layer, editable: !protectedIds.has(id), panel, templatePoints: mangaPoints };
     }),
     toolDefinition({
       name: "inspectSelection",

@@ -1,12 +1,13 @@
 import type { AgentContext } from "@my-better-t-app/backend/agent/commands";
 import { fitPageSettings } from "@my-better-t-app/backend/page-settings";
-import { bubbleLayout } from "../bubbles/layout";
-import { bubbleTailSettings } from "../bubbles/tail-base";
+import { bubbleSettings } from "./bubbles";
 import { layerLocations, panelFrame, selectedLayerEntries } from "../layer-stack";
 import type { Comic, ComicPage } from "../model";
 
-// A server still running the previous strict context schema rejects unknown page properties.
-export function readProject(comic: Comic, page: ComicPage, selected: ReadonlySet<string>, includePageSettings = true): AgentContext {
+// Older servers with strict context schemas reject fields they do not yet support.
+export function readProject(
+  comic: Comic, page: ComicPage, selected: ReadonlySet<string>, includePageSettings = true, includeBubbleSettings = true,
+): AgentContext {
   const selection = new Set(
     layerLocations(selectedLayerEntries(page.layers, selected)).map(({ entry }) => entry.id),
   );
@@ -51,9 +52,7 @@ export function readProject(comic: Comic, page: ComicPage, selected: ReadonlySet
           text: entry.text.slice(0, 1200), fontSize: entry.fontSize, font: entry.font, align: entry.align,
           color: entry.color, textStroke: entry.textStroke, verticalAlign: entry.verticalAlign,
         }),
-        ...(entry.kind === "bubble" && {
-          bubbleTail: bubbleTailSettings(bubbleLayout(entry)),
-        }),
+        ...(entry.kind === "bubble" && bubbleSettings(entry, includeBubbleSettings)),
       };
     }),
   };
