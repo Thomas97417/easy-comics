@@ -183,7 +183,9 @@ L’agent peut découper une case, dessiner son contour, y placer des calques so
 
 > Dans la deuxième case, dirige les rayons vers le poing et ajoute un « CRAC ! » rouge à contour noir qui dépasse du cadre. Garde le visage et le dialogue bien dégagés.
 
-L’agent peut choisir parmi les 11 polices de l’atelier selon le style de la BD, l’ambiance de la scène, la voix du personnage et l’émotion de la réplique. Il peut s’appuyer sur les fiches de personnages et de styles ainsi que sur les polices déjà utilisées dans la planche active. Vous pouvez aussi lui indiquer une police par son nom.
+Le menu **Police** propose 50 polices réparties en 10 groupes. Les aperçus se chargent à mesure qu’ils apparaissent dans le menu. Survolez un nom ou utilisez les flèches du clavier pour essayer une police sur la planche. Appuyez sur Échap pour conserver la police d’origine.
+
+L’agent dispose du même catalogue. Il peut choisir selon le style de la BD, l’ambiance de la scène, la voix du personnage et l’émotion de la réplique. Il peut s’appuyer sur les fiches de personnages et de styles ainsi que sur les polices déjà utilisées dans la planche active. Vous pouvez aussi lui indiquer une police par son nom.
 
 > Dans ce webtoon de science-fiction, donne une voix mécanique à l’ordinateur de bord et une écriture plus intime aux pensées de Léa. Garde sa police de dialogue habituelle, même quand elle panique.
 

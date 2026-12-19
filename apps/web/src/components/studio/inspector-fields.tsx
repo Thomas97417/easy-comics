@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ChangeEvent, CSSProperties, KeyboardEvent } from "react";
+import type { ChangeEvent, KeyboardEvent, ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -102,60 +102,46 @@ export function ColorField({
   );
 }
 
+export function ChoiceTrigger({ label, disabled, children }: { label: string; disabled?: boolean; children: ReactNode }) {
+  return (
+    <DropdownMenuTrigger
+      aria-label={label}
+      disabled={disabled}
+      render={
+        <Button
+          type="button"
+          variant="ghost"
+          className={cn(fieldClass, "w-full cursor-pointer justify-between hover:bg-muted")}
+        />
+      }
+    >
+      <span className="truncate">{children}</span>
+      <ChevronDown className="size-3.5 text-muted-foreground" />
+    </DropdownMenuTrigger>
+  );
+}
+
 export function ChoiceField<T extends string>({
   label,
   value,
   options,
   disabled,
   onSelect,
-  onPreview,
 }: {
   label: string;
   value?: T;
-  options: readonly { value: T; name: string; style?: CSSProperties }[];
+  options: readonly { value: T; name: string }[];
   disabled?: boolean;
   onSelect: (value: T) => void;
-  onPreview?: (value: T | null) => void;
 }) {
   const selected = options.find((item) => item.value === value);
   return (
-    <DropdownMenu
-      onOpenChange={(open) => { if (!open) onPreview?.(null); }}
-      onItemHighlighted={(element, { reason }) => {
-        // Opening the menu can focus the first item without any user navigation.
-        if (!onPreview || !element || reason === "none") return;
-        const option = options.find((item) => item.value === element.dataset.value);
-        if (option) onPreview(option.value);
-      }}
-    >
-      <DropdownMenuTrigger
-        aria-label={label}
-        disabled={disabled}
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            className={cn(fieldClass, "w-full cursor-pointer justify-between hover:bg-muted")}
-          />
-        }
-      >
-        <span className="truncate" style={selected?.style}>
-          {selected?.name ?? "Personnalisé"}
-        </span>
-        <ChevronDown className="size-3.5 text-muted-foreground" />
-      </DropdownMenuTrigger>
+    <DropdownMenu>
+      <ChoiceTrigger label={label} disabled={disabled}>{selected?.name ?? "Personnalisé"}</ChoiceTrigger>
       <StudioMenu align="end">
         {options.map((item) => (
-          <DropdownMenuItem
-            key={item.value}
-            data-value={item.value}
-            onPointerEnter={(event) => {
-              if (event.pointerType !== "touch") onPreview?.(item.value);
-            }}
-            onPointerLeave={() => onPreview?.(null)}
-            onClick={() => onSelect(item.value)}
-          >
-            <span className="flex-1" style={item.style}>{item.name}</span>{" "}
+          <DropdownMenuItem key={item.value} data-value={item.value} onClick={() => onSelect(item.value)}>
+            <span className="flex-1">{item.name}</span>
             {item.value === value && <Check className="size-3.5 text-primary" />}
           </DropdownMenuItem>
         ))}

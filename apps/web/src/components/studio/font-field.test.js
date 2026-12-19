@@ -3,7 +3,7 @@ import * as effects from "@base-ui/utils/useIsoLayoutEffect";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react/pure";
 import { JSDOM } from "jsdom";
 import { createElement, useLayoutEffect, useState } from "react";
-import { textFont } from "@/lib/comic/fonts";
+import { comicFonts, textFont } from "@/lib/comic/fonts";
 import { newPage, newText } from "@/lib/comic/model";
 import { CanvasArtwork } from "./canvas-artwork";
 import { TextAppearance } from "./text-appearance";
@@ -19,6 +19,7 @@ beforeEach(() => {
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     ResizeObserver: class { observe() {} disconnect() {} },
+    IntersectionObserver: undefined,
     Path2D: class { roundRect() {} moveTo() {} lineTo() {} closePath() {} },
   };
   previous = Object.fromEntries(Object.keys(globals).map(key => [key, globalThis[key]]));
@@ -71,6 +72,42 @@ function studio(kind) {
   }
   return { change, check, item, open, ui, layer };
 }
+
+test("les 50 choix restent accessibles et seuls les aperçus visibles demandent leur police", async () => {
+  const observed = new Set();
+  const disconnect = mock();
+  let notify;
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { notify = callback; }
+    observe(target) { observed.add(target); }
+    unobserve(target) { observed.delete(target); }
+    disconnect = disconnect;
+  };
+  const { open, ui, change, check } = studio("bubble");
+  await open();
+  const items = ui.getAllByRole("menuitem");
+  expect(items).toHaveLength(50);
+  expect(items.map(item => item.dataset.value).sort()).toEqual(Object.keys(comicFonts).sort());
+  expect(observed.size).toBe(50);
+  expect([...observed].every(label => !label.style.fontFamily)).toBe(true);
+  const first = ui.getByText("Comic Relief");
+  const last = ui.getByText("Playfair Display");
+  notify([
+    { target: first, isIntersecting: true, intersectionRatio: 0.4 },
+    { target: last, isIntersecting: false, intersectionRatio: 0 },
+  ]);
+  expect(first.style.fontFamily).toContain("Comic Relief");
+  expect(observed.has(first)).toBe(false);
+  expect(last.style.fontFamily).toBe("");
+  expect(change).not.toHaveBeenCalled();
+  notify([{ target: last, isIntersecting: true, intersectionRatio: 1 }]);
+  expect(last.style.fontFamily).toContain("Playfair Display");
+  fireEvent.click(last);
+  await waitFor(() => expect(ui.queryByRole("menu")).toBeNull());
+  expect(disconnect).toHaveBeenCalled();
+  expect(change).toHaveBeenCalledWith({ font: "playfair-display" });
+  check("playfair-display");
+});
 
 for (const kind of ["text", "bubble"]) {
   test(`la police survolée est temporaire sur le canevas (${kind}), le clic valide une fois`, async () => {

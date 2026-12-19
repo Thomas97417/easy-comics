@@ -440,6 +440,7 @@ test("l’agent lit le tracé et les catalogues, puis vérifie des retouches de 
   expect(output(1, "getStudioPresets").bubbles.map(item => item.id)).toContain("double");
   expect(JSON.parse(routerText(requests[0].messages[1])).readProject.layers[0].font).toBe("comic-neue");
   const { fonts } = output(2, "getStudioPresets");
+  expect(fonts).toHaveLength(50);
   expect(fonts.map(({ id }) => id)).toEqual(Object.keys(comicFonts));
   for (const profile of fonts) {
     expect(profile.name).toBe(comicFonts[profile.id].name);
@@ -450,9 +451,15 @@ test("l’agent lit le tracé et les catalogues, puis vérifie des retouches de 
   expect(fonts.find(f => f.id === "kalam").emotions).toContain("nostalgie");
   expect(fonts.find(f => f.id === "space-mono").voice).toContain("robot");
   expect(fonts.find(f => f.id === "bangers").usage).toContain("cri bref");
+  expect(fonts.find(f => f.id === "nosifer").style).toContain("horreur");
+  expect(fonts.find(f => f.id === "uncial-antiqua").usage).toContain("grimoire");
   expect(output(2, "proposeChanges")).toMatchObject({ valid: true, images: 0 });
   const commands = routerPlanSchema(requests[0]).properties.commands.items.anyOf;
   const shape = tool => commands.find(c => c.properties.tool.enum[0] === tool).properties;
+  for (const fields of [shape("addBubble"), shape("addText"), shape("addSound"), shape("updateLayer").patch.properties]) {
+    const choices = fields.font.enum ?? fields.font.anyOf[0].enum;
+    expect(choices).toEqual(fonts.map(({ id }) => id));
+  }
   for (const fields of [shape("addBubble"), shape("updateLayer").patch.properties]) {
     expect(fields.bubbleStyle.properties.mangaPoints.maxItems).toBe(48);
     expect(fields.bubbleStyle.properties.firstBounds).toBeDefined();
