@@ -13,13 +13,14 @@ export type NumberFieldOptions = {
 type Drag = {
   pointerId: number;
   x: number;
+  offset: number;
   original: number;
-  start: number;
+  current: number;
   next?: number;
   preview?: NumberFieldOptions["onPreview"];
 };
 
-// Tolérer un léger mouvement au clic, puis avancer d’une unité par pixel.
+// Tolérer un léger mouvement au clic, quel que soit le pas.
 const threshold = 3;
 
 export function useNumberField({ value, min = -Infinity, max = Infinity, disabled, onCommit, onPreview }: NumberFieldOptions) {
@@ -45,8 +46,9 @@ export function useNumberField({ value, min = -Infinity, max = Infinity, disable
     drag.current = {
       pointerId: event.pointerId,
       x: event.clientX,
+      offset: 0,
       original: value,
-      start: draft !== null && Number.isFinite(input.valueAsNumber) ? normalize(input.valueAsNumber) : value,
+      current: draft !== null && Number.isFinite(input.valueAsNumber) ? normalize(input.valueAsNumber) : value,
       preview: onPreview,
     };
     input.setPointerCapture(event.pointerId);
@@ -61,12 +63,13 @@ export function useNumberField({ value, min = -Infinity, max = Infinity, disable
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
     const dx = Math.round(event.clientX - active.x);
-    if (active.next === undefined && Math.abs(dx) <= threshold) return;
-    const delta = Math.sign(dx) * Math.max(0, Math.abs(dx) - threshold);
-    const raw = active.start + delta;
-    const next = delta === 0 ? active.start : normalize(raw);
-    // Au-delà d’une limite, décaler le point de départ pour faciliter le retour.
-    if (raw > max || raw < min) active.x += Math.round(raw) - next;
+    const offset = Math.sign(dx) * Math.max(0, Math.abs(dx) - threshold);
+    // Maj ne modifie que le déplacement depuis le dernier événement.
+    const delta = (offset - active.offset) * (event.shiftKey ? 10 : 1);
+    if (!delta) return;
+    active.offset = offset;
+    active.current = clamp(active.current + delta, min, max);
+    const next = active.current === active.original ? active.original : normalize(active.current);
     if (next === active.next) return;
     active.next = next;
     setPreview(next);

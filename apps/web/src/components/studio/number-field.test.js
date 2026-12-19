@@ -4,9 +4,9 @@ import { mount, setupProjectTabs } from "./projects/project-tabs-test-utils";
 
 setupProjectTabs();
 
-function pointer(field, type, clientX, overrides = {}) {
+function pointer(field, type, clientX, { shiftKey = false, ...overrides } = {}) {
   field.setPointerCapture ??= () => {};
-  const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, clientX });
+  const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, clientX, shiftKey });
   fireEvent(field, Object.assign(event, { pointerId: 1, pointerType: "mouse", isPrimary: true, ...overrides }));
 }
 
@@ -56,6 +56,44 @@ test("un clic avec un léger mouvement conserve la saisie au clavier et ses limi
   expect(field.value).toBe(field.max);
   fireEvent.click(button("Annuler"));
   expect(field.value).toBe(height);
+});
+
+test("Maj change le pas en plein glissement sans recalculer la distance déjà parcourue", async () => {
+  const { ui, button } = await mount();
+  const field = ui.getByLabelText("Largeur de la page");
+  const width = field.valueAsNumber;
+  pointer(field, "pointerdown", 100);
+  pointer(field, "pointermove", 108);
+  expect(field.valueAsNumber).toBe(width + 5);
+  pointer(field, "pointermove", 108, { shiftKey: true });
+  expect(field.valueAsNumber).toBe(width + 5);
+  pointer(field, "pointermove", 109, { shiftKey: true });
+  expect(field.valueAsNumber).toBe(width + 15);
+  pointer(field, "pointermove", 107, { shiftKey: true });
+  expect(field.valueAsNumber).toBe(width - 5);
+  pointer(field, "pointermove", 106);
+  pointer(field, "pointerup", 106);
+  expect(field.valueAsNumber).toBe(width - 6);
+  fireEvent.click(button("Annuler"));
+  expect(field.valueAsNumber).toBe(width);
+  expect(button("Annuler").disabled).toBe(true);
+});
+
+test("Maj dès le clic conserve le seuil et les limites des pourcentages", async () => {
+  const { ui, button } = await mount();
+  fireEvent.click(button("Ajouter un texte"));
+  const field = ui.getByLabelText("Opacité en pourcentage");
+  const shift = { shiftKey: true };
+  pointer(field, "pointerdown", 100, shift);
+  pointer(field, "pointermove", 98, shift);
+  expect(field.value).toBe("100");
+  pointer(field, "pointermove", 96, shift);
+  expect(field.value).toBe("90");
+  pointer(field, "pointermove", 70, shift);
+  expect(field.value).toBe("0");
+  pointer(field, "pointermove", 71, shift);
+  pointer(field, "pointerup", 71, shift);
+  expect(field.value).toBe("10");
 });
 
 test("les pourcentages respectent les bornes et le curseur suit le glissement", async () => {

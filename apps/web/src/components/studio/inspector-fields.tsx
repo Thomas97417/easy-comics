@@ -35,7 +35,7 @@ export function NumberField({ label, prefix, suffix, className, ...props }: Numb
       <Input
         {...field}
         aria-label={label}
-        title={disabled ? undefined : "Glissez vers la gauche ou la droite pour ajuster, ou cliquez pour saisir une valeur."}
+        title={disabled ? undefined : "Glissez horizontalement pour ajuster, avec Maj pour un pas de 10. Cliquez pour saisir une valeur."}
         type="number"
         min={min}
         max={max}
