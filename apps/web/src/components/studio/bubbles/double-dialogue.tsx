@@ -4,6 +4,7 @@ import { joinDialogue, splitDialogue } from "@/lib/comic/bubbles/double";
 import { readingOrder, swapReplies } from "@/lib/comic/bubbles/double-edit";
 import { bubbleLayout } from "@/lib/comic/bubbles/layout";
 import type { BubbleLayer, LayerUpdate } from "@/lib/comic/model";
+import { useLayerNumber } from "../number-preview";
 import { ChoiceField, FontSizeField, TextField, type TextFieldDraft } from "../inspector-fields";
 
 type Props = {
@@ -14,6 +15,7 @@ type Props = {
 
 export function DoubleDialogue({ layer, draft, onChange }: Props) {
   const fieldId = useId();
+  const number = useLayerNumber(layer.id, onChange);
   const { style } = bubbleLayout(layer);
   const { vertical, reverse } = readingOrder(layer);
   const replies = splitDialogue(layer.text, layer.dialogueBreak);
@@ -62,7 +64,7 @@ export function DoubleDialogue({ layer, draft, onChange }: Props) {
                     label={`Taille maximale du texte · ${label}`}
                     className="h-7 w-20 text-foreground"
                     value={index === 0 ? layer.fontSize : layer.secondFontSize}
-                    onCommit={(size) => onChange(index === 0 ? { fontSize: size } : { secondFontSize: size })}
+                    {...number((size) => index === 0 ? { fontSize: size } : { secondFontSize: size })}
                     disabled={layer.locked}
                   />
                 </div>

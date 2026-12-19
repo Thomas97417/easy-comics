@@ -5,47 +5,23 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { clamp } from "@/lib/comic/geometry";
 import { StudioMenu } from "./studio-controls";
+import { useNumberField, type NumberFieldOptions } from "./use-number-field";
 import { useDraftValue, type TextFieldDraft } from "./use-studio-text-draft";
 
 type NumberProps = {
   label: string;
-  value: number;
   prefix?: string;
   suffix?: string;
-  min?: number;
-  max?: number;
-  disabled?: boolean;
   className?: string;
-  onCommit: (value: number) => void;
-};
+} & NumberFieldOptions;
 
 const fieldClass =
   "h-8 rounded-[7px] border-transparent bg-muted px-2.5 text-xs font-medium tabular-nums hover:border-input focus-visible:bg-background";
 
-export function NumberField({
-  label,
-  value,
-  prefix,
-  suffix,
-  min,
-  max,
-  disabled,
-  className,
-  onCommit,
-}: NumberProps) {
-  const [draft, setDraft] = useState<string | null>(null);
-
-  function commit() {
-    if (draft?.trim()) {
-      const number = Number(draft);
-      if (Number.isFinite(number))
-        onCommit(clamp(Math.round(number), min ?? -Infinity, max ?? Infinity));
-    }
-    setDraft(null);
-  }
-
+export function NumberField({ label, prefix, suffix, className, ...props }: NumberProps) {
+  const field = useNumberField(props);
+  const { min, max, disabled } = props;
   return (
     <label className="relative block min-w-0">
       {prefix && (
@@ -57,19 +33,17 @@ export function NumberField({
         </span>
       )}
       <Input
+        {...field}
         aria-label={label}
+        title={disabled ? undefined : "Glissez horizontalement pour ajuster, avec Maj pour un pas de 10. Cliquez pour saisir une valeur."}
         type="number"
         min={min}
         max={max}
         disabled={disabled}
-        value={draft ?? Number(value.toFixed(2))}
-        className={cn("studio-number", fieldClass, prefix && "pl-7", suffix && "pr-7", className)}
-        onChange={(event) => setDraft(event.currentTarget.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-          if (event.key === "Escape") setDraft(null);
-        }}
+        className={cn(
+          "studio-number cursor-ew-resize focus:cursor-text data-dragging:cursor-ew-resize data-dragging:caret-transparent data-dragging:ring-1 data-dragging:ring-primary",
+          fieldClass, prefix && "pl-7", suffix && "pr-7", className,
+        )}
       />
       {suffix && (
         <span
@@ -83,7 +57,7 @@ export function NumberField({
   );
 }
 
-export function FontSizeField(props: Pick<NumberProps, "label" | "value" | "onCommit" | "disabled" | "className">) {
+export function FontSizeField(props: Pick<NumberProps, "label" | "value" | "onCommit" | "onPreview" | "disabled" | "className">) {
   return <NumberField {...props} suffix="px" min={6} max={640} />;
 }
 

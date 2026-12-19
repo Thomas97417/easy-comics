@@ -20,9 +20,13 @@ export function MangaControls({ layer, onChange, onPreview }: Props) {
   const [relief, setRelief] = useState<number>();
   const style = layer.bubbleStyle!;
   const mode = editor?.mode;
+  function preview(value: number | null) {
+    setRelief(value ?? undefined);
+    const { fill, border, borderColor } = layer;
+    onPreview?.(value === null ? null : { fill, border, borderColor, bubbleStyle: { ...style, relief: value } });
+  }
   function commit(value: number) {
-    setRelief(undefined);
-    onPreview?.(null);
+    preview(null);
     if (style.relief !== value) onChange({ bubbleStyle: { ...style, relief: value } });
   }
   return (
@@ -67,16 +71,12 @@ export function MangaControls({ layer, onChange, onPreview }: Props) {
         <span className="text-[11px] font-medium text-muted-foreground">Irrégularité</span>
         <Slider
           label="Irrégularité du tracé" value={relief ?? style.relief} disabled={layer.locked}
-          onValueChange={(n) => {
-            setRelief(Number(n));
-            const { fill, border, borderColor } = layer;
-            onPreview?.({ fill, border, borderColor, bubbleStyle: { ...style, relief: Number(n) } });
-          }}
+          onValueChange={n => preview(Number(n))}
           onValueCommitted={n => commit(Number(n))}
         />
         <div className="w-18 shrink-0">
           <NumberField label="Irrégularité du tracé" className="h-7" suffix="%" min={0} max={100}
-            value={relief ?? style.relief} disabled={layer.locked} onCommit={commit} />
+            value={relief ?? style.relief} disabled={layer.locked} onPreview={preview} onCommit={commit} />
         </div>
       </div>
     </div>

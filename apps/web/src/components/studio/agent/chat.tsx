@@ -22,7 +22,6 @@ import { Composer } from "./composer";
 import { Messages } from "./messages";
 import { Options } from "./options";
 import { useAgentSettings } from "./use-agent-settings";
-import { useSelectedRequest } from "./studio-agent";
 import { References } from "./references";
 import { AgentSetup } from "./setup";
 import { useProposal } from "./use-proposal";
@@ -68,7 +67,6 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   });
   const studio = useMemo(() => studioRequest(comic, page, draft.notes), [comic, page, draft.notes]);
   const story = useMemo(() => storyPages(comic, studio.page.id), [comic, studio.page.id]);
-  useSelectedRequest(props.selected && (busy || proposal.working));
   const change = useAgentSettings(draftKey, conversationKey, thread.settings, onDraftSettings);
   const previous = useQuery(api.comicSeries.previousEpisodes, connected && visible && comic.targetSeries
     ? { seriesId: comic.targetSeries, draftKey } : "skip");

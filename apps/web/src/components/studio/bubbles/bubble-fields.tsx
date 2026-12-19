@@ -1,8 +1,10 @@
 import { Checkbox } from "@/components/ui/checkbox";
+import { moveBubbleTail } from "@/lib/comic/bubbles/tail-edit";
 import { bubbleStyleOf } from "@/lib/comic/bubbles/style";
 import type { BubbleStyle } from "@/lib/comic/bubbles/style";
 import type { BubbleLayer, LayerUpdate } from "@/lib/comic/model";
 import { ChoiceField, ColorField, NumberField } from "../inspector-fields";
+import { useLayerNumber } from "../number-preview";
 import { BubbleTailFields } from "./bubble-tail-fields";
 
 const shapes = [
@@ -29,6 +31,11 @@ const reliefLabels: Partial<Record<BubbleStyle["shape"], string>> = {
 
 export function BubbleFields({ layer, onChange }: { layer: BubbleLayer; onChange: (patch: LayerUpdate) => void }) {
   const style = bubbleStyleOf(layer);
+  const number = useLayerNumber(layer.id, onChange);
+  const styleNumber = (key: keyof BubbleStyle) =>
+    number((value) => ({
+      bubbleStyle: key === "tailPosition" ? moveBubbleTail(layer, { tailPosition: value }) : { ...style, [key]: value },
+    }));
   const hasFill = layer.fill !== "transparent";
   const reliefLabel = reliefLabels[style.shape];
 
@@ -59,7 +66,7 @@ export function BubbleFields({ layer, onChange }: { layer: BubbleLayer; onChange
                 suffix="px"
                 min={0}
                 max={4000}
-                onCommit={(cornerRadius) => changeStyle({ cornerRadius })}
+                {...styleNumber("cornerRadius")}
                 disabled={layer.locked}
               />
             </div>
@@ -75,7 +82,7 @@ export function BubbleFields({ layer, onChange }: { layer: BubbleLayer; onChange
                 suffix="%"
                 min={0}
                 max={100}
-                onCommit={(relief) => changeStyle({ relief })}
+                {...styleNumber("relief")}
                 disabled={layer.locked}
               />
             </div>
@@ -103,7 +110,7 @@ export function BubbleFields({ layer, onChange }: { layer: BubbleLayer; onChange
               suffix="px"
               min={0}
               max={200}
-              onCommit={(border) => onChange({ border })}
+              {...number((border) => ({ border }))}
               disabled={layer.locked}
             />
           </div>
@@ -129,7 +136,7 @@ export function BubbleFields({ layer, onChange }: { layer: BubbleLayer; onChange
           )}
         </div>
       </section>
-      <BubbleTailFields layer={layer} onChange={changeStyle} />
+      <BubbleTailFields layer={layer} onChange={changeStyle} styleNumber={styleNumber} />
     </>
   );
 }

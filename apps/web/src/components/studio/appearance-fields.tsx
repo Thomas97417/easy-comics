@@ -6,6 +6,7 @@ import { Slider } from "@/components/ui/slider";
 import type { Layer, LayerUpdate } from "@/lib/comic/model";
 import { ImageAdjustmentButton } from "./image-adjustment-controls";
 import { ChoiceField, ColorField, NumberField } from "./inspector-fields";
+import { useLayerNumber } from "./number-preview";
 
 type Props = {
   layer: Layer;
@@ -27,6 +28,8 @@ export function AppearanceFields({
   onImport,
 }: Props) {
   const [opacity, setOpacity] = useState<number>();
+  const number = useLayerNumber(layer.id, onChange);
+  const opacityField = number((opacity) => ({ opacity }));
   const currentOpacity = opacity ?? layer.opacity;
   const isText = layer.kind === "text";
   const hasFill = layer.fill !== "transparent";
@@ -36,7 +39,20 @@ export function AppearanceFields({
       <div className="space-y-2">
         <div className="flex items-center justify-between text-[11px] font-medium">
           <span className="text-muted-foreground">Opacité</span>
-          <span className="rounded-md bg-muted px-1.5 py-0.5 tabular-nums">{currentOpacity} %</span>
+          <NumberField
+            label="Opacité en pourcentage"
+            className="h-6 w-16 pr-5 pl-1 text-right"
+            value={currentOpacity}
+            suffix="%"
+            min={0}
+            max={100}
+            disabled={layer.locked}
+            onPreview={(value) => {
+              setOpacity(value ?? undefined);
+              opacityField.onPreview(value);
+            }}
+            onCommit={opacityField.onCommit}
+          />
         </div>
         <Slider
           label="Opacité"
@@ -65,7 +81,7 @@ export function AppearanceFields({
               value={layer.border}
               min={0}
               max={200}
-              onCommit={(border) => onChange({ border })}
+              {...number((border) => ({ border }))}
               disabled={layer.locked}
             />
           </div>
@@ -108,7 +124,7 @@ export function AppearanceFields({
                 value={layer.radius}
                 min={0}
                 max={800}
-                onCommit={(radius) => onChange({ radius })}
+                {...number((radius) => ({ radius }))}
                 disabled={layer.locked}
               />
             </div>

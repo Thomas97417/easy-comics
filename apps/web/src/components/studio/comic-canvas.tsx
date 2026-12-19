@@ -7,6 +7,7 @@ import { panelEdits } from "@/lib/comic/panels/transform";
 import { measureSelection, smartGuideTargets } from "@/lib/comic/smart-guides";
 import { cn } from "@/lib/utils";
 import { GapHandle } from "./gap-handle";
+import { LayerPreview } from "./number-preview";
 import { SequenceStrip, type StripProps } from "./sequence-strip";
 import { CanvasArtwork } from "./canvas-artwork";
 import { CanvasGuides } from "./canvas-guides";
@@ -88,11 +89,13 @@ export function ComicCanvas({
   });
 
   const draft = readOnly ? undefined : gesture.draft;
+  const preview = useContext(LayerPreview);
+  const edits = readOnly ? undefined : draft?.edits ?? preview;
   const appearance = useDraftValue(textDraft?.bubble);
   const previewingBubble = !!(appearance || bubbleToAdd);
   const drawingId = manga?.mode === "draw" ? manga.layer.id : undefined;
   const paintedLayers = useMemo(() => {
-    if (appearance && !draft) {
+    if (appearance && !edits) {
       return layers.map((item) =>
         item.kind === "bubble" && item.id === textDraft?.layerId && !item.locked
           ? { ...item, ...appearance }
@@ -100,13 +103,13 @@ export function ComicCanvas({
       );
     }
     if (drawingId) return layers.map(item => item.id === drawingId ? { ...item, opacity: item.opacity * 0.22 } : item);
-    if (!draft) return layers;
-    const patches = new Map(panelEdits(page.layers, draft.edits).map(({ id, patch }) => [id, patch]));
+    if (!edits) return layers;
+    const patches = new Map(panelEdits(page.layers, edits).map(({ id, patch }) => [id, patch]));
     return layers.map((item) => {
       const patch = patches.get(item.id);
       return patch ? { ...item, ...patch } : item;
     });
-  }, [draft, layers, page.layers, appearance, textDraft, drawingId]);
+  }, [edits, layers, page.layers, appearance, textDraft, drawingId]);
   const selectedIds = new Set(selectedLayers.map((item) => item.id));
   const selected = previewingBubble ? [] : paintedLayers.filter((item) => selectedIds.has(item.id) && !item.hidden);
   const editing = manga?.mode && selected.length === 1 && selected[0].kind === "bubble" ? selected[0] : null;
@@ -197,7 +200,7 @@ export function ComicCanvas({
           editor={editor}
           viewport={viewport}
           onProperties={onProperties}
-          dragging={!!draft}
+          dragging={!!edits}
           onDim={setDimmed}
           entries={page.layers}
           layers={layers}

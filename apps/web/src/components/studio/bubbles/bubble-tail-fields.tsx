@@ -3,6 +3,7 @@ import type { BubbleStyle } from "@/lib/comic/bubbles/style";
 import { bubbleTailSettings } from "@/lib/comic/bubbles/tail-base";
 import { moveBubbleTail } from "@/lib/comic/bubbles/tail-edit";
 import type { BubbleLayer } from "@/lib/comic/model";
+import type { NumberFieldOptions } from "../use-number-field";
 import { ChoiceField, NumberField } from "../inspector-fields";
 
 const tailShapes = [
@@ -38,9 +39,10 @@ const tailDimensions: TailDimension[] = [
 type Props = {
   layer: BubbleLayer;
   onChange: (patch: Partial<BubbleStyle>) => void;
+  styleNumber: (key: TailDimension["key"]) => Pick<NumberFieldOptions, "onPreview" | "onCommit">;
 };
 
-export function BubbleTailFields({ layer, onChange }: Props) {
+export function BubbleTailFields({ layer, onChange, styleNumber }: Props) {
   const values = bubbleTailSettings(bubbleLayout(layer));
   const hasTail = values.tailShape !== "none";
   return (
@@ -76,9 +78,7 @@ export function BubbleTailFields({ layer, onChange }: Props) {
                   min={min}
                   max={max}
                   value={values[key]}
-                  onCommit={(value) => onChange(key === "tailPosition"
-                    ? moveBubbleTail(layer, { tailPosition: value })
-                    : { [key]: value })}
+                  {...styleNumber(key)}
                   disabled={layer.locked}
                 />
               </div>

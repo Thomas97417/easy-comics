@@ -10,6 +10,7 @@ import type { LayerUpdate, TextLayer } from "@/lib/comic/model";
 import { DoubleDialogue } from "./bubbles/double-dialogue";
 import { FontField } from "./font-field";
 import { ColorField, FontSizeField, TextField, type TextFieldDraft } from "./inspector-fields";
+import { useLayerNumber } from "./number-preview";
 import { IconButton } from "./studio-controls";
 import { TextStrokeFields } from "./text-stroke-fields";
 
@@ -28,6 +29,7 @@ const verticalAlignments = [
 type Props = { layer: TextLayer; draft?: TextFieldDraft; onChange: (patch: LayerUpdate) => void };
 
 export function TextAppearance({ layer, draft, onChange }: Props) {
+  const number = useLayerNumber(layer.id, onChange);
   const verticalAlign = layer.verticalAlign ?? "center";
   const double = layer.kind === "bubble" && layer.bubbleStyle?.shape === "double";
   const independent = double && layer.secondFontSize !== undefined;
@@ -59,7 +61,7 @@ export function TextAppearance({ layer, draft, onChange }: Props) {
           <FontSizeField
             label={layer.kind === "bubble" ? "Taille maximale du texte" : "Taille du texte"}
             value={layer.fontSize}
-            onCommit={(fontSize) => onChange({ fontSize })}
+            {...number((fontSize) => ({ fontSize }))}
             disabled={layer.locked}
           />
         )}
