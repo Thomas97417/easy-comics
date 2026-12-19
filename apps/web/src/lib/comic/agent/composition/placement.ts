@@ -1,3 +1,4 @@
+import { scaledFontSizes } from "../../fonts";
 import { rotatedBounds, type Point } from "../../geometry";
 import type { FrameLayer, TextLayer } from "../../model";
 import { panelCenter } from "../../panels/geometry";
@@ -71,7 +72,7 @@ export function fitLettering(
   for (const scale of scales) {
     if (scale < 1 && (Math.min(original.height, original.width) * scale < 20 || best.score < (1 - scale) * 3)) break;
     const label = scale === 1 ? original : {
-      ...original, width: original.width * scale, height: original.height * scale, fontSize: original.fontSize * scale,
+      ...original, width: original.width * scale, height: original.height * scale, ...scaledFontSizes(original, scale),
     };
     const ink = scale === 1 ? first : render(label);
     if (!ink.length) continue;

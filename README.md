@@ -183,6 +183,10 @@ L’agent peut découper une case, dessiner son contour, y placer des calques so
 
 > Dans la deuxième case, dirige les rayons vers le poing et ajoute un « CRAC ! » rouge à contour noir qui dépasse du cadre. Garde le visage et le dialogue bien dégagés.
 
+L’agent dispose des polices et des modèles de bulles de l’atelier. Il peut retoucher les points et les angles du tracé manga, régler l’irrégularité, passer au crayon ou déplacer la queue le long du contour. Pour les doubles bulles, il peut déplacer et redimensionner chaque moitié, inverser le sens de lecture et régler les tailles de texte séparément. Le mode **Aperçu** montre ces changements sur la planche avant validation.
+
+> Dans la double bulle, agrandis celle du bas et passe sa réplique à 28 px. Garde la bulle du haut telle quelle. Déplace la queue vers la droite en conservant sa forme.
+
 Ouvrir le découpage depuis le chat ou, en mode **Aperçu**, cliquer sur **Examiner** au-dessus du canevas. La fenêtre affiche une case à la fois. Sur une planche à plusieurs cases, choisir une case dans la miniature ou dans la barre de navigation sur mobile. Pour les nouvelles illustrations, l’agent fournit un résumé en français avec le prompt. **Prompt complet** permet de consulter les consignes de génération. Si le résumé manque ou si le prompt a été modifié, le découpage affiche directement le prompt ou un extrait.
 
 Tout est inclus par défaut. **Modifier** permet de décocher des éléments et, avant la génération, de corriger les prompts et les textes. Les cadres et le regroupement des calques se règlent dans **Options de la planche**. L’estimation suit les illustrations sélectionnées. **Enregistrer** conserve les choix pour la proposition en cours. **Annuler** restaure les choix précédents. Retirer une case conserve la position des autres cases. Rétablir un élément réactive les créations dont il dépend.

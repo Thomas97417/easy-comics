@@ -1,4 +1,4 @@
-import { clamp, type Point } from "../geometry";
+import { distanceToSegmentSquared, type Point } from "../geometry";
 import { layerLocations, panelFrame } from "../layer-stack";
 import type { FrameLayer, Layer, LayerEntry } from "../model";
 import { isFrame } from "./contents";
@@ -72,8 +72,7 @@ export function panelHit(points: Point[], point: Point, grip: number) {
     const a = points[i], b = points[(i + 1) % points.length];
     const dx = b.x - a.x, dy = b.y - a.y;
     const x = point.x - a.x, y = point.y - a.y;
-    const t = clamp((x * dx + y * dy) / (dx * dx + dy * dy || 1), 0, 1);
-    if (Math.hypot(x - t * dx, y - t * dy) <= grip) return "edge";
+    if (distanceToSegmentSquared(point, a, b) <= grip ** 2) return "edge";
     if ((a.y > point.y) !== (b.y > point.y) && x < (y * dx) / dy) inside = !inside;
   }
   return inside ? "inside" : "outside";

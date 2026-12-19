@@ -25,7 +25,6 @@ import { Messages } from "./messages";
 import { Options } from "./options";
 import { useAgentSettings } from "./use-agent-settings";
 import { useConversationCards } from "./use-conversation-cards";
-import { useSelectedRequest } from "./studio-agent";
 import { References } from "./references";
 import { NarrativeMemory } from "./narrative-memory";
 import { AgentSetup } from "./setup";
@@ -73,7 +72,6 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   const studio = useMemo(() => studioRequest(comic, page, draft.notes, thread.turns), [comic, page, draft.notes, thread.turns]);
   const pictures = useDraftImages(draftKey, studio.images);
   const story = useMemo(() => storyPages(comic, studio.page.id), [comic, studio.page.id]);
-  useSelectedRequest(props.selected && (busy || proposal.working));
   const change = useAgentSettings(draftKey, conversationKey, thread.settings, onDraftSettings);
   const seriesId = thread.series?.id;
   const previous = useQuery(api.comicSeries.previousEpisodes, connected && visible && seriesId
@@ -136,7 +134,8 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       if (attachments.length + inputs.attachments.length + Number(!!(recap && recap.image)) > maxAgentAttachments)
         throw new Error("Quatre pièces jointes maximum, y compris les images d’une autre page.");
       const context = contextSchema.parse({
-        ...readProject(comic, studio.page, inputs.selected, !!thread.supportsPageSettings),
+        ...readProject(comic, studio.page, inputs.selected,
+          !!thread.supportsPageSettings, !!thread.supportsBubbleSettings),
         ...(recap && { previousEpisodes: recap.episodes }),
       });
       proposal.origin.current = { requestId, comic, revision: editor.cloud?.revision };

@@ -1,26 +1,23 @@
 import { Input } from "@/components/ui/input";
-import { comicFonts, textFont, type ComicFont } from "@/lib/comic/fonts";
+import type { ComicFont } from "@/lib/comic/fonts";
 import type { SoundLayer, SoundStyle } from "@/lib/comic/graphics/styles";
-import { ChoiceField, ColorField } from "../inspector-fields";
+import { FontField } from "../font-field";
+import { ColorField } from "../inspector-fields";
 import { Control } from "./designer-controls";
 import { SoundPresets } from "./graphic-presets";
-
-const fonts = (Object.keys(comicFonts) as ComicFont[]).map((value) => ({
-  value,
-  name: comicFonts[value].name,
-  style: { font: textFont(value, 14) },
-}));
 
 export function SoundControls({
   layer,
   change,
   custom,
   onText,
+  onPreviewFont,
 }: {
   layer: SoundLayer;
   change: (layer: SoundLayer) => void;
   custom: boolean;
   onText: () => void;
+  onPreviewFont: (font: ComicFont | null) => void;
 }) {
   const { sound, text } = layer;
   const stroke = layer.textStroke ?? { enabled: true, width: 4, color: "#17131d" };
@@ -77,10 +74,9 @@ export function SoundControls({
       <details>
         <summary className="cursor-pointer font-semibold">Police et déformation</summary>
         <div className="mt-3 grid grid-cols-2 gap-4">
-          <ChoiceField
-            label="Police"
+          <FontField
             value={layer.font}
-            options={fonts}
+            onPreview={onPreviewFont}
             onSelect={(font) => change({ ...layer, font })}
           />
           <Control

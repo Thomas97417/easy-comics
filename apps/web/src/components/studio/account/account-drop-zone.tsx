@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { ImagePlus } from "lucide-react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 
-export function AccountDropZone({ children, readOnly, importImages }: {
+export function AccountDropZone({ ref, children, readOnly, importImages }: {
+  ref?: Ref<HTMLDivElement>;
   children: ReactNode;
   readOnly: boolean;
   importImages: ComicEditor["importImages"];
@@ -10,7 +11,8 @@ export function AccountDropZone({ children, readOnly, importImages }: {
   const [dropping, setDropping] = useState(false);
   return (
     <div
-      className="relative shrink-0 border-t p-2"
+      ref={ref}
+      className="relative -mr-px shrink-0 border-t p-2"
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();

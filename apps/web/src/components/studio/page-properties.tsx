@@ -2,6 +2,7 @@ import { FileText } from "lucide-react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { pageFormats } from "@/lib/comic/model";
 import { ChoiceField, ColorField, NumberField, TextField } from "./inspector-fields";
+import { usePagePreview } from "./number-preview";
 import { SequenceControls } from "./sequence-controls";
 import { PageMarginField } from "./page-margin-field";
 
@@ -9,6 +10,7 @@ const formats = pageFormats.map(({ name }) => ({ value: name, name }));
 
 export function PageProperties({ editor, compact = false }: { editor: ComicEditor; compact?: boolean }) {
   const { page, updatePage } = editor;
+  const preview = usePagePreview();
   const vertical = editor.comic.webtoon;
   const dimensionsProtected = editor.isPageProtected(page.id);
   const selectedFormat = pageFormats.find(
@@ -57,6 +59,7 @@ export function PageProperties({ editor, compact = false }: { editor: ComicEdito
               min={200}
               max={4000}
               disabled={vertical || dimensionsProtected}
+              onPreview={preview("width")}
               onCommit={(width) => {
                 if (page.width !== width) updatePage({ width });
               }}
@@ -71,6 +74,7 @@ export function PageProperties({ editor, compact = false }: { editor: ComicEdito
               min={vertical ? 1 : 200}
               max={4000}
               disabled={dimensionsProtected}
+              onPreview={preview("height")}
               onCommit={(height) => {
                 if (page.height !== height) updatePage({ height });
               }}

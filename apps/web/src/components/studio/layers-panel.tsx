@@ -5,7 +5,6 @@ import type { ComicPage } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import type { LayerChange } from "./agent/proposal-layers";
 import type { PendingPages, ProposalReview } from "./agent/types";
-import { AccountDropZone } from "./account/account-drop-zone";
 import { LayerListSection } from "./layer-list-section";
 import { PagesPanel } from "./pages-panel";
 import { IconButton } from "./studio-controls";
@@ -71,9 +70,7 @@ export function LayersPanel({
           onSelectionChange={onSelectionChange}
         />
       </StudioSectionSplit>
-      <AccountDropZone readOnly={readOnly} importImages={editor.importImages}>
-        {account}
-      </AccountDropZone>
+      {account}
     </aside>
   );
 }

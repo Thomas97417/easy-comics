@@ -1,11 +1,13 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { fitPageSettings } from "@my-better-t-app/backend/page-settings";
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { clamp } from "@/lib/comic/geometry";
 import { flattenLayers } from "@/lib/comic/layer-stack";
-import type { ComicPage } from "@/lib/comic/model";
+import type { BubbleLayer, ComicPage } from "@/lib/comic/model";
 import type { ProposalReview } from "./agent/types";
 import { ComicCanvas } from "./comic-canvas";
 import type { CanvasTool } from "./comic-canvas";
+import { PagePreview } from "./number-preview";
 import { StudioToolbar } from "./studio-toolbar";
 import type { ImageAdjustment } from "./use-image-placement";
 import type { TextFieldDraft } from "./use-studio-text-draft";
@@ -40,7 +42,7 @@ export function Workspace({
   agent,
   showProperties,
   editor,
-  page,
+  page: original,
   textDraft,
   readOnly,
   review,
@@ -59,6 +61,9 @@ export function Workspace({
   onImport,
 }: Props) {
   const { layer } = editor;
+  const preview = useContext(PagePreview);
+  const page = useMemo(() => preview && original === editor.page
+    ? fitPageSettings({ ...original, ...preview }) : original, [preview, original, editor.page]);
   // A case chosen by its folder in the layer list has one set of canvas handles.
   const canvasSelection = useMemo(() =>
     editor.group?.panel && editor.frame ? [editor.frame] : editor.selectedLayers,
@@ -72,8 +77,12 @@ export function Workspace({
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 520, height: 610 });
   const [guide, setGuide] = useState(false);
+  const [bubbleToAdd, setBubbleToAdd] = useState<BubbleLayer | null>(null);
   const strip = editor.comic.webtoon;
   const sequences = review?.visible ? review.sequences : undefined;
+  const pages = useMemo(() => strip && page !== original
+    ? editor.comic.pages.map((item) => item === original ? page : item)
+    : editor.comic.pages, [strip, original, page, editor.comic.pages]);
   const keepScroll = useRef(false);
   const lastView = useRef<{ pageId: string; scale: number; guide: boolean; strip: boolean | undefined }>(null);
   const [zoom, setZoom] = useState<number | null>(null);
@@ -83,7 +92,7 @@ export function Workspace({
   );
   const scale = strip && guide ? fit : zoom ?? fit;
   const canvasTool = readOnly ? "pan" : tool;
-  const layers = useMemo(() => page === editor.page ? editor.layers : flattenLayers(page.layers), [page, editor.page, editor.layers]);
+  const layers = useMemo(() => original === editor.page ? editor.layers : flattenLayers(original.layers), [original, editor.page, editor.layers]);
   const protectedLayerIds = useMemo(() => {
     if (layers === editor.layers) return editor.protectedLayerIds;
     const originals = new Set(editor.layers.map(({ id }) => id));
@@ -147,7 +156,7 @@ export function Workspace({
         onProperties={showInspector}
         key={strip ? editor.draftKey : page.id}
         strip={strip ? {
-          pages: sequences ?? editor.comic.pages, active: page.id, guide,
+          pages: sequences ?? pages, active: page.id, guide,
           select: canvasTool === "select" ? (id) => {
             keepScroll.current = true;
             selectPage(id);
@@ -157,6 +166,7 @@ export function Workspace({
         onImportEpisode={strip && !sequences ? editor.importEpisode : undefined}
         page={page}
         textDraft={textDraft}
+        bubbleToAdd={readOnly ? null : bubbleToAdd}
         layers={layers}
         protectedLayerIds={protectedLayerIds}
         selectedLayers={canvasSelection}
@@ -176,6 +186,8 @@ export function Workspace({
       />
       <StudioToolbar
         editor={editor}
+        viewport={viewport}
+        onPreviewBubble={setBubbleToAdd}
         tool={canvasTool}
         readOnly={readOnly}
         setTool={setTool}

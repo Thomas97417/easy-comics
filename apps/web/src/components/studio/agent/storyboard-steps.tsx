@@ -20,7 +20,7 @@ import { isImageCommand, type AgentCommand } from "@my-better-t-app/backend/agen
 import { effects } from "@my-better-t-app/backend/graphic-presets";
 import { shapes } from "@my-better-t-app/backend/panel-shapes";
 import type { StoryboardStep } from "@/lib/comic/agent/storyboard";
-import { describePageSettings, storyboardItems } from "@/lib/comic/agent/storyboard-content";
+import { describeLettering, describePageSettings, storyboardItems } from "@/lib/comic/agent/storyboard-content";
 import { toast } from "@/components/ui/toast";
 import { fetchImage, type FileId } from "@/lib/comic/agent/files";
 import { bubblePresets } from "@/lib/comic/bubbles/presets";
@@ -53,6 +53,7 @@ const stepIcons = {
 
 function description(command: AgentCommand) {
   if (command.tool === "updatePage") return describePageSettings(command.patch);
+  if (command.tool === "addBubble" || command.tool === "addText") return describeLettering(command);
   if (command.tool === "cutPanel") return `Deux cases séparées de ${command.gap} px`;
   if (command.tool === "placeInPanel") return command.overflow ? "Débordement autorisé" : "Limité à la case";
   if (command.tool === "removeFromPanel") return "Placer au-dessus de la case";
@@ -66,13 +67,12 @@ function description(command: AgentCommand) {
     return (
       [
         patch.name && "Renommer en " + patch.name,
-        (patch.font || patch.fontSize || patch.align) && "Typographie",
+        describeLettering(patch),
         (patch.color || patch.fill) && "Couleurs",
         (patch.border !== undefined || patch.borderColor || patch.radius !== undefined) && "Contour",
         patch.opacity !== undefined && "Opacité " + patch.opacity + " %",
         (patch.flipX !== undefined || patch.flipY !== undefined) && "Retournement",
         patch.preset && bubblePresets.find((item) => item.id === patch.preset)?.name,
-        patch.bubbleTail && "Queue de bulle",
         patch.polygon && "Forme personnalisée",
         patch.shape && shapes.find((item) => item.id === patch.shape)?.name,
         patch.effect && (effects.find((item) => item.style.pattern === patch.effect?.pattern)?.name ?? "Réglages de l’effet"),

@@ -1,4 +1,7 @@
 import type { Point } from "../geometry";
+import { doubleOutline } from "./double-geometry";
+import { mangaOutline } from "./manga";
+import { mangaCurve } from "./manga-curve";
 import type { BubbleBounds } from "./layout";
 import type { BubbleShape, BubbleStyle } from "./style";
 
@@ -14,7 +17,10 @@ export function hasSquareCorners(shape: BubbleShape, radius: number) {
   return shape === "rectangle" || (shape === "rounded" && radius === 0);
 }
 
-export function bubbleBodyOutline(box: BubbleBounds, style: BubbleStyle, radius: number) {
+export function bubbleBodyOutline(box: BubbleBounds, style: BubbleStyle, radius: number, relief = outlineRelief(style)) {
+  if (style.shape === "double") return doubleOutline(box, style);
+  if (style.shape === "manga") return style.mangaPoints
+    ? mangaCurve(box, style.mangaPoints, style.relief) : mangaOutline(box, style.relief);
   const right = box.x + box.width;
   const bottom = box.y + box.height;
   if (hasSquareCorners(style.shape, radius)) {
@@ -40,7 +46,6 @@ export function bubbleBodyOutline(box: BubbleBounds, style: BubbleStyle, radius:
     );
   }
 
-  const relief = outlineRelief(style);
   const vertices = style.shape === "burst" ? 32 : 144;
   return Array.from({ length: vertices }, (_, index) => {
     const angle = (turn * index) / vertices;
@@ -57,16 +62,4 @@ export function traceOutline(path: Path2D, points: Point[]) {
   path.moveTo(points[0].x, points[0].y);
   for (const point of points.slice(1)) path.lineTo(point.x, point.y);
   path.closePath();
-}
-
-export function bottomIntersection(points: Point[], x: number) {
-  let result: (Point & { segment: number }) | undefined;
-  for (const [segment, start] of points.entries()) {
-    const end = points[(segment + 1) % points.length];
-    if (start.x === end.x || x < Math.min(start.x, end.x) || x > Math.max(start.x, end.x)) continue;
-    const fraction = (x - start.x) / (end.x - start.x);
-    const y = start.y + (end.y - start.y) * fraction;
-    if (!result || y > result.y) result = { x, y, segment };
-  }
-  return result;
 }

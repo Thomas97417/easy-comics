@@ -393,3 +393,55 @@ test("l’agent consulte les modèles, retrouve un effet écrêté et valide un 
   expect(JSON.parse(turn.plan).commands[0].patch.effect).toEqual({ density: 34 });
   expect(turn.storyboardSource.layers.find(layer => layer.id === "tone").frameId).toBe("frame");
 });
+
+test("l’agent lit le tracé et les catalogues, puis vérifie des retouches de lettrage sans générer d’image", async () => {
+  const { alice, state, queued } = await setup();
+  const mangaPoints = [{ x: 0, y: 0 }, { x: 1, y: .1, corner: true }, { x: .6, y: 1 }, { x: 0, y: .8 }];
+  const bubbleStyle = { shape: "manga", outline: "solid", relief: 80, cornerRadius: 30, mangaPoints };
+  const page = { ...context, selection: [], layers: [
+    { ...context.layers[0], bubbleStyle }, { ...context.layers[1], bubbleStyle: { ...bubbleStyle, mangaPoints: undefined } },
+  ] };
+  const result = {
+    message: "Lettrage proposé.",
+    commands: [
+      { tool: "updateLayer", pageId: "p1", id: "speech", patch: {
+        font: "kalam", bubbleStyle: { outline: "pencil", relief: 60, mangaPoints },
+        bubbleTail: { anchor: { x: .3, y: .9 } },
+      } },
+      { tool: "addBubble", pageId: "p1", id: "response", bounds, text: "A\n\nB", preset: "double",
+        fontSize: 24, secondFontSize: 20, bubbleStyle: { firstBounds: { width: .55 }, readingOrder: "reverse" } },
+    ],
+  };
+  const requests = [];
+  spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    requests.push(await new Request(input, init).json());
+    if (requests.length === 1) return routerStream(toolCalls(
+      ["getStudioPresets", { category: "bubbles" }], ["inspectLayer", { id: "speech" }],
+    ));
+    if (requests.length === 2) return routerStream(toolCalls(
+      ["getStudioPresets", { category: "fonts" }], ["inspectLayer", { id: "other" }],
+      ["proposeChanges", { plan: JSON.stringify(result) }],
+    ));
+    return routerStream({ content: JSON.stringify(result) });
+  });
+  await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify(page), text: "Retravaille les bulles." });
+  await queued.shift()();
+  const { turns, supportsBubbleSettings } = await state();
+  expect(supportsBubbleSettings).toBe(true);
+  expect(turns[0]).toMatchObject({ status: "ready", outputs: [] });
+  expect(JSON.parse(turns[0].plan)).toEqual(result);
+  const output = (i, name) => JSON.parse(routerText(requests[i].messages.findLast(m => m.tool_call_id === "call_" + name)));
+  expect(output(1, "inspectLayer").layer.bubbleStyle).toEqual(bubbleStyle);
+  expect(output(2, "inspectLayer").templatePoints).toHaveLength(13);
+  expect(output(1, "getStudioPresets").bubbles.map(item => item.id)).toContain("double");
+  expect(output(2, "getStudioPresets").fonts).toContainEqual({ id: "kalam", name: "Kalam" });
+  expect(output(2, "proposeChanges")).toMatchObject({ valid: true, images: 0 });
+  const commands = routerPlanSchema(requests[0]).properties.commands.items.anyOf;
+  const shape = tool => commands.find(c => c.properties.tool.enum[0] === tool).properties;
+  for (const fields of [shape("addBubble"), shape("updateLayer").patch.properties]) {
+    expect(fields.bubbleStyle.properties.mangaPoints.maxItems).toBe(48);
+    expect(fields.bubbleStyle.properties.firstBounds).toBeDefined();
+    expect(fields.secondFontSize).toBeDefined();
+    expect(fields.bubbleTail.properties.anchor).toBeDefined();
+  }
+});

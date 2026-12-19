@@ -1,6 +1,7 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import type { LayerUpdate, TextLayer, TextStroke } from "@/lib/comic/model";
 import { ColorField, NumberField } from "./inspector-fields";
+import { useLayerNumber } from "./number-preview";
 
 const defaultStroke: TextStroke = { enabled: false, color: "#ffffff", width: 3 };
 
@@ -9,6 +10,7 @@ export function TextStrokeFields({ layer, onChange }: {
   onChange: (patch: LayerUpdate) => void;
 }) {
   const stroke = layer.textStroke ?? defaultStroke;
+  const number = useLayerNumber(layer.id, onChange);
 
   function changeStroke<K extends keyof TextStroke>(key: K, value: TextStroke[K]) {
     if (stroke[key] !== value) onChange({ textStroke: { ...stroke, [key]: value } });
@@ -45,7 +47,7 @@ export function TextStrokeFields({ layer, onChange }: {
               min={1}
               max={100}
               value={stroke.width}
-              onCommit={(width) => changeStroke("width", width)}
+              {...number((width) => ({ textStroke: { ...stroke, width } }))}
               disabled={layer.locked}
             />
           </div>

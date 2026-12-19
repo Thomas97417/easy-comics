@@ -123,3 +123,18 @@ test("un échec de vision conserve la version initiale et ses coûts, sans nouve
   await alice.mutation(agent.turns.finish, { id: args.id, applied: true });
   expect((await state()).turns.at(-1).plan).toBe(turn.plan);
 });
+
+test("le directeur affine les deux répliques et le trait sans remplacer la composition approuvée", () => {
+  const bubble = { tool: "addBubble", id: "b", pageId: "p1", preset: "double", text: "Oh !\n\nToi ?",
+    bounds: { x: 20, y: 30, width: 400, height: 300 }, fontSize: 32, secondFontSize: 28,
+    bubbleStyle: { firstBounds: { x: .45, width: .55 } }, bubbleTail: { tailWidth: 7, tailSide: "bottom" } };
+  const before = { message: "Bulles", commands: [bubble] };
+  const changes = [{ id: "b", font: "kalam", secondFontSize: 24, bubbleStyle: {
+    outline: "pencil", firstBounds: { height: .7 },
+  }, bubbleTail: { anchor: { x: 1, y: .4 } } }];
+  const next = refine(before, context, { message: "Lisibilité", changes }).plan.commands[0];
+  expect(next).toEqual({ ...bubble, font: "kalam", secondFontSize: 24,
+    bubbleStyle: { outline: "pencil", firstBounds: { x: .45, width: .55, height: .7 } },
+    bubbleTail: { tailWidth: 7, anchor: { x: 1, y: .4 } } });
+  expect(bubble.secondFontSize).toBe(28);
+});

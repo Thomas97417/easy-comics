@@ -1,6 +1,7 @@
 import type { CSSProperties, PointerEvent, ReactNode } from "react";
 import type { ResizeHandle } from "@/lib/comic/geometry";
 import type { Geometry } from "@/lib/comic/model";
+import { resizeCursor, rotationCursor } from "@/lib/comic/selection-cursors";
 import { cn } from "@/lib/utils";
 
 export function layerPosition(layer: Geometry, scale: number): CSSProperties {
@@ -26,14 +27,6 @@ const edges = [
   { x: 0, y: -1, position: "top-0 left-1/2 h-2 w-3.5", label: "Bord supérieur" },
   { x: 0, y: 1, position: "top-full left-1/2 h-2 w-3.5", label: "Bord inférieur" },
 ] as const;
-
-const resizeCursors = ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"] as const;
-
-function resizeCursor(handle: ResizeHandle, rotation: number) {
-  const angle = (Math.atan2(handle.y, handle.x) * 180) / Math.PI + rotation;
-  const direction = Math.round(angle / 45);
-  return resizeCursors[((direction % 4) + 4) % 4];
-}
 
 const handleClass =
   "pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 touch-none border-[1.5px] border-primary bg-background after:absolute after:-inset-2 hover:ring-2 hover:ring-primary/25";
@@ -68,10 +61,28 @@ export function Selection({
     >
       {onRotate && (
         <>
+          {/* Place the outer targets behind the visible handles so resizing takes priority. */}
+          {corners.map((corner) => (
+            <div
+              key={corner.label}
+              title={`Faire pivoter · ${corner.label}`}
+              className={cn(
+                "absolute size-7 -translate-1/2 touch-none rounded-full pointer-fine:pointer-events-auto",
+                corner.position,
+              )}
+              style={{
+                marginLeft: corner.x * 8,
+                marginTop: corner.y * 8,
+                cursor: rotationCursor(corner, layer.rotation),
+              }}
+              onPointerDown={onRotate}
+            />
+          ))}
           <div className="absolute -top-4 left-1/2 h-4 w-px bg-primary" />
           <div
             title="Faire pivoter le calque"
-            className={cn(handleClass, "-top-4 left-1/2 size-2.5 cursor-crosshair rounded-full")}
+            className={cn(handleClass, "-top-4 left-1/2 size-2.5 rounded-full")}
+            style={{ cursor: rotationCursor({ x: 0, y: -1 }, layer.rotation) }}
             onPointerDown={onRotate}
           />
         </>
@@ -81,7 +92,12 @@ export function Selection({
           <div
             key={handle.label}
             title={`${resizeLabel} · ${handle.label}`}
-            className={cn(handleClass, "size-2 rounded-[1px]", handle.position)}
+            className={cn(
+              handleClass,
+              "size-2 rounded-[1px]",
+              handle.position,
+              onRotate && handle.x !== 0 && handle.y !== 0 && "pointer-fine:after:-inset-1",
+            )}
             style={{ cursor: resizeCursor(handle, layer.rotation) }}
             onPointerDown={(event) => onResize(event, handle)}
           />

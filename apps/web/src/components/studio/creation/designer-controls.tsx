@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
+import { NumberField } from "../inspector-fields";
 
 export function Designer({
   title,
@@ -55,12 +56,18 @@ export function Control({
 }) {
   return (
     <div className="min-w-0 space-y-1">
-      <div className="flex justify-between gap-1 font-medium">
+      <div className="flex items-center justify-between gap-1 font-medium">
         <span>{label}</span>
-        <span className="text-muted-foreground tabular-nums">
-          {Math.round(value)}
-          {unit}
-        </span>
+        <NumberField
+          label={`Valeur · ${label}`}
+          className="h-6 w-16 pr-5 pl-1 text-right"
+          value={Math.round(value)}
+          suffix={unit.trim()}
+          min={min}
+          max={max}
+          onPreview={(next) => set(next ?? value)}
+          onCommit={set}
+        />
       </div>
       <Slider label={label} min={min} max={max} value={value} onValueChange={(n) => set(Number(n))} />
     </div>
