@@ -1,6 +1,7 @@
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
-import { maxSeriesNotes, seriesStatuses, type SeriesTag } from "@my-better-t-app/backend/series-tags";
+import { seriesStatuses, type SeriesTag } from "@my-better-t-app/backend/series-tags";
+import { maxStoryGuideLength, storyGuideName } from "@my-better-t-app/backend/agent/cards";
 import { useMutation } from "convex/react";
 import { Plus } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
@@ -26,7 +27,8 @@ export function SeriesForm({ series, onSaved, onCancel }: Props) {
   const [webtoon, setWebtoon] = useState(false);
   const [status, setStatus] = useState<typeof seriesStatuses[number]>(series?.releaseInfo?.status ?? "En cours");
   const [frequency, setFrequency] = useState(series?.releaseInfo?.frequency ?? "");
-  const [notes, setNotes] = useState(series?.notes ?? "");
+  const [originalNotes] = useState(series?.notes ?? "");
+  const [notes, setNotes] = useState(originalNotes);
   const [title, setTitle] = useState(series?.title ?? "");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState<SeriesTag[]>(series?.tags ?? []);
@@ -42,7 +44,8 @@ export function SeriesForm({ series, onSaved, onCancel }: Props) {
     try {
       const releaseInfo = { status, frequency };
       if (series) await updateSeries({
-        seriesId: series._id, tags, releaseInfo, notes, ...(title.trim() !== series.title && { title }),
+        seriesId: series._id, tags, releaseInfo, ...(title.trim() !== series.title && { title }),
+        ...(notes !== originalNotes && { notes, previousNotes: originalNotes }),
       });
       else await createSeries({ title, description, tags, releaseInfo, notes, webtoon: webtoon || undefined });
       onSaved();
@@ -88,13 +91,18 @@ export function SeriesForm({ series, onSaved, onCancel }: Props) {
           </fieldset>
           <SeriesTagPicker value={tags} onChange={setTags} disabled={busy} />
           <details className="space-y-2">
-            <summary className="cursor-pointer text-sm font-bold">Fiche privée de la série</summary>
+            <summary className="cursor-pointer text-sm font-bold">{storyGuideName}</summary>
             <p className="text-xs text-muted-foreground">
-              Ces notes restent privées. Vous pourrez choisir de les joindre à un message de l’agent dans chaque nouveau projet de cette série.
+              Cette fiche reste privée. L’agent IA la reçoit par défaut dans tous les chapitres.
+              Vous pouvez la désactiver dans les références de chaque conversation.
             </p>
-            <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={maxSeriesNotes}
-              aria-label="Fiche privée de la série" disabled={busy} className={cn(creationInput, "min-h-28")}
-              placeholder="Personnages, lieux récurrents, style graphique, chronologie…" />
+            <Textarea value={notes} onChange={(event) => setNotes(event.target.value)}
+              maxLength={Math.max(maxStoryGuideLength, originalNotes.length)}
+              aria-label={storyGuideName} disabled={busy} className={cn(creationInput, "min-h-36")}
+              placeholder="Fil conducteur, règles du monde, évolutions prévues à long terme…" />
+            {originalNotes && !notes.trim() && (
+              <p className="text-xs text-destructive">Enregistrer supprimera cette fiche pour toute la série.</p>
+            )}
           </details>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter className="gap-3">

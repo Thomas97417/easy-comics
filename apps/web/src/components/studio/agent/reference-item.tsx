@@ -14,11 +14,12 @@ type Props = {
   card: Card;
   icon: LucideIcon;
   draftKey: string;
+  seriesId?: string;
   edit: () => void;
   onCardChange?: (card: Card, enabled: boolean) => void;
 };
 
-export function ReferenceItem({ card, icon: Icon, draftKey, edit, onCardChange }: Props) {
+export function ReferenceItem({ card, icon: Icon, draftKey, seriesId, edit, onCardChange }: Props) {
   const remove = useMutation(api.agent.studio.removeCard);
   const enabled = card.enabled !== false;
   const [confirming, setConfirming] = useState(false);
@@ -37,7 +38,7 @@ export function ReferenceItem({ card, icon: Icon, draftKey, edit, onCardChange }
         >
           <span className="relative shrink-0">
             {card.image ? (
-              <SavedImage draftKey={draftKey} file={card.image} alt="" className={cn("size-10", !enabled && "opacity-60 grayscale")} />
+              <SavedImage draftKey={card.draftKey ?? draftKey} file={card.image} alt="" className={cn("size-10", !enabled && "opacity-60 grayscale")} />
             ) : (
               <span className="grid size-10 place-items-center rounded-md border bg-muted text-muted-foreground">
                 <Icon aria-hidden="true" className="size-4" />
@@ -73,7 +74,9 @@ export function ReferenceItem({ card, icon: Icon, draftKey, edit, onCardChange }
       </div>
       {confirming && (
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2">
-          <p className="text-xs font-medium wrap-anywhere">Supprimer « {card.name} » du projet ?</p>
+          <p className="text-xs font-medium wrap-anywhere">
+            Supprimer « {card.name} » {seriesId ? "de tous les chapitres de la série" : "du projet"} ?
+          </p>
           <div className="ml-auto flex items-center gap-1">
             <Button
               type="button"
@@ -94,7 +97,8 @@ export function ReferenceItem({ card, icon: Icon, draftKey, edit, onCardChange }
               onClick={async () => {
                 setBusy(true);
                 try {
-                  await remove({ draftKey, id: card._id });
+                  await remove({ draftKey, seriesId, id: card._id,
+                    previousText: seriesId && card.kind === "story" ? card.description : undefined });
                   setConfirming(false);
                 } catch {
                   toast.error("Suppression impossible.");

@@ -147,9 +147,9 @@ export function Composer({
           {previous && !revising && (
             <label className="flex items-center">
               <span className="min-w-0 flex-1 border-r px-2.5 py-1.5">
-                <span className="block truncate font-medium" title={previous.series}>Joindre à l’agent · {previous.series}</span>
+                <span className="block truncate font-medium" title={previous.series}>Joindre le récapitulatif</span>
                 <span className="block text-[11px] text-muted-foreground">
-                  {[previous.notes && "Fiche privée", previous.episodes.length > 0 && "Résumés (" + previous.episodes.length + ")",
+                  {[previous.episodes.length > 0 && "Résumés (" + previous.episodes.length + ")",
                     previous.image && "Dernière image"].filter(Boolean).join(" · ")}
                 </span>
               </span>

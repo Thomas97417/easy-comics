@@ -37,6 +37,8 @@ const visualCard = {
   image: v.optional(v.id("agentFiles")),
 };
 export const card = { ...visualCard, kind: v.union(visualCard.kind, v.literal("story")) };
+export const cardId = v.union(v.id("agentCards"), v.id("seriesNotes"));
+export const cardScope = { draftKey: v.string(), seriesId: v.optional(v.string()) };
 export const references = {
   attachments: v.array(v.id("agentFiles")),
   referencePages: v.optional(v.array(v.object({ file: v.id("agentFiles"), name: v.string() }))),
@@ -88,7 +90,7 @@ export const agentTables = {
     pageId: v.optional(v.union(v.string(), v.null())),
     lastMessageAt: v.optional(v.number()),
     settings: storedSettings,
-    disabledCardIds: v.optional(v.array(v.id("agentCards"))),
+    disabledCardIds: v.optional(v.array(cardId)),
     active: v.optional(v.id("agentTurns")),
     working: v.optional(v.boolean()),
     completion: v.optional(v.object({
@@ -106,8 +108,11 @@ export const agentTables = {
   agentCards: defineTable({
     ...scope,
     ...card,
+    // Absent on pre-sharing cards. null denotes a standalone project.
+    seriesId: v.optional(v.union(v.id("series"), v.null())),
     enabled: v.optional(v.boolean()), // Legacy project preference for threads without their own selection.
-  }).index("by_draft", ["ownerId", "draftKey"]),
+  }).index("by_draft", ["ownerId", "draftKey"])
+    .index("by_series", ["ownerId", "seriesId", "kind"]),
   agentMemories: defineTable({ ...scope, pages: v.array(memoryPage) }).index("by_draft", ["ownerId", "draftKey"]),
   agentFiles: defineTable({ ...scope, storage: v.id("_storage"), pending: v.optional(v.boolean()) }).index(
     "by_owner",
@@ -139,7 +144,7 @@ export const agentTables = {
       error: v.optional(v.string()),
     })),
     context: v.string(),
-    cards: v.array(v.object(visualCard)),
+    cards: v.array(v.object({ ...visualCard, imageDraftKey: v.optional(v.string()) })),
     storyGuide: v.optional(v.string()),
     status,
     plan: v.optional(v.string()),

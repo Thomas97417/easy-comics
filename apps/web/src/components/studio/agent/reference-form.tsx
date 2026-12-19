@@ -10,18 +10,20 @@ import { toast } from "@/components/ui/toast";
 import { uploadReference } from "@/lib/comic/agent/files";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { ReferenceImage } from "./reference-image";
-import type { Card } from "./types";
+import type { Card, Conversation } from "./types";
 
 export function ReferenceForm({
   initial,
   initialKind,
   draftKey,
+  series,
   selection,
   back,
 }: {
   initial?: Card;
   initialKind: Card["kind"];
   draftKey: string;
+  series?: Conversation["series"];
   selection?: Blob | string;
   back: () => void;
 }) {
@@ -32,6 +34,7 @@ export function ReferenceForm({
   const [source, setSource] = useState<Blob | string>();
   const [busy, setBusy] = useState(false);
   const story = kind === "story";
+  const limit = Math.max(maxStoryGuideLength, initial?.description.length ?? 0);
   const save = useMutation(api.agent.studio.saveCard);
 
   return (
@@ -44,6 +47,8 @@ export function ReferenceForm({
         try {
           await save({
             draftKey,
+            seriesId: series?.id,
+            previousText: story && series ? initial?.description : undefined,
             id: initial?._id,
             kind,
             name: story ? storyGuideName : name,
@@ -58,6 +63,11 @@ export function ReferenceForm({
         }
       }}
     >
+      {series && (
+        <p className="shrink-0 border-b bg-muted/40 px-4 py-2 text-xs text-pretty wrap-anywhere text-muted-foreground">
+          Cette fiche s’applique à tous les chapitres de « {series.title} ».
+        </p>
+      )}
       {story ? (
         <div className="studio-scroll-area flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4">
           <p className="text-pretty text-muted-foreground">
@@ -71,14 +81,14 @@ export function ReferenceForm({
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="Dans cette ville, chaque mensonge efface un souvenir. Iris cherche son frère. Elle découvrira bien plus tard qu’il a choisi de disparaître."
-              maxLength={maxStoryGuideLength}
+              maxLength={limit}
               disabled={busy}
               required
             />
           </label>
           <div className="flex flex-wrap justify-between gap-1 text-[11px] text-muted-foreground">
-            <span>Partagée dans tout le projet</span>
-            <span className="tabular-nums">{description.length} / {maxStoryGuideLength}</span>
+            <span>{series ? "Privée · Toute la série" : "Partagée dans tout le projet"}</span>
+            <span className="tabular-nums">{description.length} / {limit}</span>
           </div>
         </div>
       ) : (
@@ -124,7 +134,7 @@ export function ReferenceForm({
             />
           </label>
           <ReferenceImage
-            draftKey={draftKey}
+            draftKey={initial?.draftKey ?? draftKey}
             busy={busy}
             image={image}
             source={source}

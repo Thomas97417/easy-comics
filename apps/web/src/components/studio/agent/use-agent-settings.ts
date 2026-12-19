@@ -10,9 +10,10 @@ export function useAgentSettings(
   onDraftSettings?: (settings: AgentOptions) => void,
 ) {
   const configure = useMutation(api.agent.studio.configure).withOptimisticUpdate((store, args) => {
-    const query = { draftKey: args.draftKey, conversationKey: args.conversationKey };
-    const studio = store.getQuery(api.agent.studio.get, query);
-    if (studio) store.setQuery(api.agent.studio.get, query, { ...studio, settings: optionsSchema.parse(args.settings) });
+    for (const { args: query, value } of store.getAllQueries(api.agent.studio.get)) {
+      if (!value || query.draftKey !== args.draftKey || query.conversationKey !== args.conversationKey) continue;
+      store.setQuery(api.agent.studio.get, query, { ...value, settings: optionsSchema.parse(args.settings) });
+    }
   });
 
   function change(patch: Partial<AgentOptions>) {

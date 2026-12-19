@@ -4,11 +4,12 @@ import { maxVisualCards, storyGuideName } from "@my-better-t-app/backend/agent/c
 import { IconButton } from "../studio-controls";
 import { ReferenceForm } from "./reference-form";
 import { ReferenceItem } from "./reference-item";
-import type { Card } from "./types";
+import type { Card, Conversation } from "./types";
 
 type Props = {
   id: string;
   draftKey: string;
+  series?: Conversation["series"];
   cards: Card[];
   onCardChange?: (card: Card, enabled: boolean) => void;
   selection?: Blob | string;
@@ -22,11 +23,12 @@ const groups = [
   { kind: "style", title: "Styles", add: "Ajouter un style", hint: "Trait, couleurs, ambiance…", icon: Palette },
 ] as const;
 
-export function References({ id, draftKey, cards, onCardChange, memory, selection, close }: Props) {
+export function References({ id, draftKey, series, cards, onCardChange, memory, selection, close }: Props) {
   const [editing, setEditing] = useState<{ kind: Card["kind"]; card?: Card }>();
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = `${id}-title`;
   const visualCount = cards.filter((card) => card.kind !== "story").length;
+  const activeVisuals = cards.filter((card) => card.kind !== "story" && card.enabled).length;
   const full = visualCount >= maxVisualCards;
   const editorTitle = editing?.kind === "story" ? storyGuideName : editing?.card ? "Modifier la fiche" : "Nouvelle fiche";
 
@@ -63,16 +65,23 @@ export function References({ id, draftKey, cards, onCardChange, memory, selectio
           initial={editing.card}
           initialKind={editing.kind}
           draftKey={draftKey}
+          series={series}
           selection={selection}
           back={back}
         />
       ) : (
         <div className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
           {memory}
-          <h3 className="mt-5 text-sm font-semibold">Fiches du projet</h3>
-          <p className="mt-1 text-xs leading-4 text-pretty text-muted-foreground">
-            Les fiches sont partagées dans le projet. Choisissez celles à envoyer dans cette conversation.
+          <h3 className="mt-5 text-sm font-semibold">{series ? "Fiches de la série" : "Fiches du projet"}</h3>
+          <p className="mt-1 text-xs leading-4 wrap-anywhere text-pretty text-muted-foreground">
+            {series ? <>Tous les chapitres de <strong className="font-medium text-foreground">« {series.title} »</strong> partagent ces fiches. </> : null}
+            Choisissez les fiches à envoyer dans cette conversation.
           </p>
+          {activeVisuals > maxVisualCards && (
+            <p role="alert" className="mt-2 text-xs text-primary">
+              Pour envoyer un message, gardez au maximum huit fiches de personnages et de styles actives.
+            </p>
+          )}
           <div className="mt-2 divide-y">
             {groups.map(({ kind, title, add, hint, icon: Icon }) => {
               const items = cards.filter((card) => card.kind === kind);
@@ -100,7 +109,7 @@ export function References({ id, draftKey, cards, onCardChange, memory, selectio
                   {!!items.length && (
                     <ul className="mt-1 space-y-1">
                       {items.map((card) => (
-                        <ReferenceItem key={card._id} card={card} draftKey={draftKey} icon={Icon}
+                        <ReferenceItem key={card._id} card={card} draftKey={draftKey} seriesId={series?.id} icon={Icon}
                           onCardChange={onCardChange} edit={() => setEditing({ kind, card })} />
                       ))}
                     </ul>
@@ -112,7 +121,8 @@ export function References({ id, draftKey, cards, onCardChange, memory, selectio
           <div className="flex items-center justify-between gap-2 border-t pt-3 text-[11px] text-muted-foreground">
             <span>Personnages et styles</span>
             <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium tabular-nums">
-              {full && "Limite atteinte · "}{visualCount} / {maxVisualCards}
+              {visualCount > maxVisualCards ? `${activeVisuals} actives sur ${visualCount}`
+                : `${full ? "Limite atteinte · " : ""}${visualCount} / ${maxVisualCards}`}
             </span>
           </div>
         </div>

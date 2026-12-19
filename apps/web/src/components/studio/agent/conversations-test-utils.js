@@ -14,7 +14,7 @@ import { notificationLink } from "@/lib/comic/notifications";
 import { AgentNotifications } from "./agent-notifications";
 import { useAgentConversations } from "./use-agent-conversations";
 
-function mockConversations(draftKey, implicit, cards) {
+function mockConversations(draftKey, implicit, cards, series) {
   const listeners = new Set();
   const turns = new Map();
   const settingsByConversation = new Map();
@@ -38,10 +38,12 @@ function mockConversations(draftKey, implicit, cards) {
   const client = {
     setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
     clearAuth: () => {},
-    watchQuery: (query, { conversationKey, archived }) => ({
+    watchQuery: (query, { conversationKey, archived, seriesId }) => ({
       localQueryResult: () => {
         const turn = turns.get(conversationKey);
         switch (getFunctionName(query)) {
+          case "comicSeries:previousEpisodes": return series && seriesId === series.id
+            ? { series: series.title, episodes: [{ chapter: 1, title: "L’arrivée", description: "Le quai" }] } : null;
           case "auth:getCurrentUser": return { _id: "creator" };
           case "agent/keys:connection": return { connected: true };
           case "agent/studio:conversations": return archived ? archives : recent;
@@ -52,6 +54,7 @@ function mockConversations(draftKey, implicit, cards) {
             }] : []),
           };
           case "agent/studio:get": return {
+            series: seriesId === series?.id ? series : undefined,
             archived: archives.some((item) => item.conversationKey === conversationKey),
             settings: settingsByConversation.get(conversationKey) ?? defaultOptions,
             cards: cards.map((card) => ({ ...card, enabled: !disabledByConversation.get(conversationKey)?.has(card._id) })),
@@ -68,6 +71,8 @@ function mockConversations(draftKey, implicit, cards) {
     mutation: async (mutation, args) => {
       const { conversationKey, requestId, text, completionId, narrative, summary, settings, title, initialSettings, context, archived } = args;
       mutations.push(getFunctionName(mutation));
+      if (series && /:(saveCard|setCardEnabled|removeCard|send)$/.test(getFunctionName(mutation)))
+        expect(args.seriesId).toBe(series.id);
       switch (getFunctionName(mutation)) {
         case "agent/studio:saveCard": {
           const { id, kind, name, description, image } = args;
@@ -148,7 +153,7 @@ function mockConversations(draftKey, implicit, cards) {
   };
 }
 
-export async function withStudio(run, { implicit = false, cards = [] } = {}) {
+export async function withStudio(run, { implicit = false, cards = [], series } = {}) {
   const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
   const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   Object.assign(process.env, env);
@@ -176,13 +181,13 @@ export async function withStudio(run, { implicit = false, cards = [] } = {}) {
   const layoutEffect = spyOn(effects, "useIsoLayoutEffect").mockImplementation(useLayoutEffect);
   const notifications = spyOn(toast, "add").mockImplementation(() => "toast");
   const draftKey = crypto.randomUUID();
-  const agent = mockConversations(draftKey, implicit, cards);
+  const agent = mockConversations(draftKey, implicit, cards, series);
   const page = newPage("Page 1");
   page.layers.push({ ...newText(page, "bubble"), text: "Direction le port !" });
   const editor = {
     ready: true, draftKey, selectedEntries: [], selectedEntryIds: new Set(), selectedLayers: [],
     isPageProtected: () => false,
-    page, comic: { title: "Test", pages: [page] },
+    page, comic: { title: "Test", targetSeries: series?.id, pages: [page] },
   };
   const root = createRootRoute();
   const routeTree = root.addChildren(["/atelier", "/decouvrir"].map((path) => createRoute({

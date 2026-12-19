@@ -82,6 +82,7 @@ export default defineSchema({
     seriesId: v.id("series"),
     ownerId: v.string(),
     text: v.string(),
+    mergedCardIds: v.optional(v.array(v.id("agentCards"))),
   }).index("by_series", ["seriesId"]).index("by_owner", ["ownerId"]),
   series: defineTable({
     releaseInfo: v.optional(releaseInfo),

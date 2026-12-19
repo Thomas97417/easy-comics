@@ -1,6 +1,38 @@
 import { expect, test } from "bun:test";
-import { act, fireEvent, within } from "@testing-library/react/pure";
+import { act, fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { withStudio } from "./conversations-test-utils";
+
+test("le chapitre local partage ses fiches, tandis que le récapitulatif respecte la désactivation du scénario", () =>
+  withStudio(async ({ agents, ui, agent, send }) => {
+    const button = (name) => ui.getByRole("button", { name });
+    const click = (element) => act(async () => fireEvent.click(element));
+    await click(agents());
+    await ui.findByRole("textbox", { name: "Message à l’agent" });
+    await click(button(/^Références · 2 fiches actives/));
+    expect(ui.getByRole("heading", { name: "Fiches de la série" })).toBeTruthy();
+    expect(ui.getByText("« Le phare »")).toBeTruthy();
+    await click(button("Modifier Histoire et univers"));
+    expect(ui.getByText(/tous les chapitres de « Le phare »/)).toBeTruthy();
+    await click(button("Enregistrer"));
+    await click(ui.getByRole("switch", { name: /Utiliser la fiche « Histoire et univers »/ }));
+    await click(button("Supprimer Iris"));
+    expect(ui.getByText(/Supprimer « Iris » de tous les chapitres/)).toBeTruthy();
+    await click(button("Supprimer"));
+    await click(button("Retour à la conversation"));
+    await click(ui.getByRole("checkbox", { name: /Joindre le récapitulatif/ }));
+    await send("Prépare la suite.");
+    await waitFor(() => expect(agent.sent).toHaveLength(1));
+    expect(agent.sent[0]).toMatchObject({ seriesId: "phare", expectedCardIds: [] });
+    const context = JSON.parse(agent.sent[0].context);
+    expect(context.previousEpisodes[0].title).toBe("L’arrivée");
+    expect(context.seriesNotes).toBeUndefined();
+  }, {
+    series: { id: "phare", title: "Le phare" },
+    cards: [
+      { _id: "guide", kind: "story", name: "Histoire et univers", description: "La fin secrète" },
+      { _id: "iris", kind: "character", name: "Iris", description: "Casquette vermillon" },
+    ],
+  }));
 
 test("Histoire et univers offre un seul champ texte, même avec huit fiches visuelles", () =>
   withStudio(async ({ agents, ui }) => {

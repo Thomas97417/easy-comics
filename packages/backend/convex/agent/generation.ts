@@ -53,7 +53,7 @@ export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
           polygon: layer.polygon, text: locked ? undefined : layer.text };
       }),
     },
-    cards: turn.cards.map(({ image, ...card }) => card),
+    cards: turn.cards.map(({ kind, name, description }) => ({ kind, name, description })),
     storyGuide: turn.storyGuide,
     narrativeMemory: turn.narrative?.length ? {
       pages: turn.narrative.map(({ page, pageId, excerpt, illustrated, summary, corrected, preview }, index, pages) => ({

@@ -75,14 +75,15 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   const story = useMemo(() => storyPages(comic, studio.page.id), [comic, studio.page.id]);
   useSelectedRequest(props.selected && (busy || proposal.working));
   const change = useAgentSettings(draftKey, conversationKey, thread.settings, onDraftSettings);
-  const previous = useQuery(api.comicSeries.previousEpisodes, connected && visible && comic.targetSeries
-    ? { seriesId: comic.targetSeries, draftKey } : "skip");
+  const seriesId = thread.series?.id;
+  const previous = useQuery(api.comicSeries.previousEpisodes, connected && visible && seriesId
+    ? { seriesId, draftKey } : "skip");
   const chatConnected = connections[chatProvider];
   const subscription = useContext(BillingContext)?.subscription;
   const exhausted = insufficientQuota(subscription, thread.settings.chatModel) ||
     (subscription?.tier === "pro" && studioOnly(thread.settings.chatModel));
   const includeMemory = thread.settings.includeMemory ?? true;
-  const references = useConversationCards(draftKey, conversationKey, thread.cards, !!onDraftSettings);
+  const references = useConversationCards(draftKey, conversationKey, thread.cards, !!onDraftSettings, seriesId);
   const batch = {
     notes: draft.notes,
     gallery: pictures.batch,
@@ -136,7 +137,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         throw new Error("Quatre pièces jointes maximum, y compris les images d’une autre page.");
       const context = contextSchema.parse({
         ...readProject(comic, studio.page, inputs.selected, !!thread.supportsPageSettings),
-        ...(recap && { previousEpisodes: recap.episodes, seriesNotes: recap.notes }),
+        ...(recap && { previousEpisodes: recap.episodes }),
       });
       proposal.origin.current = { requestId, comic, revision: editor.cloud?.revision };
       const uploaded: { file: FileId; page?: ComicPage; pageName?: string }[] = await Promise.all(
@@ -176,6 +177,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       ]);
       await send({
         draftKey,
+        seriesId,
         conversationKey,
         requestId,
         initialSettings: onDraftSettings ? thread.settings : undefined,
@@ -244,8 +246,10 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       )}
       {referencesOpen && (
         <References
+          key={seriesId ?? draftKey}
           id={referencesId}
           draftKey={draftKey}
+          series={thread.series}
           cards={references.cards}
           onCardChange={busy ? undefined : references.setEnabled}
           selection={selectedLayers.find((layer) => layer.kind === "image")?.source}

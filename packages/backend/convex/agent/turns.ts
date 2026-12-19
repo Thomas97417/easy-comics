@@ -14,11 +14,13 @@ import { contextSchema, maxAgentAttachments, planSchema, type AgentPlan } from "
 import { chatCosts } from "../../agent/costs";
 import { maxConversationTitle, optionsSchema } from "../../agent/models";
 import { revisePlan, validatePlan } from "../../agent/validate";
-import { activeFor, annotatedTurn, cardsFor, conversationCards, identity, owned, threadFor } from "./access";
+import { activeFor, annotatedTurn, identity, owned, threadFor } from "./access";
+import { conversationCards, writableLibrary } from "./card-library";
+import { maxVisualCards } from "../../agent/cards";
 import { requireProvider } from "./credentials";
 import { snapshotNarrative } from "./memory";
 import { retouchSources, reviewedPlan } from "./review";
-import { conversationArgs, currentSettings, narrativeInput, references, settings } from "./tables";
+import { cardId, cardScope, conversationArgs, currentSettings, narrativeInput, references, settings } from "./tables";
 
 const planChanges = v.array(v.object({ index: v.number(), value: v.string() }));
 
@@ -35,12 +37,13 @@ export async function schedule(ctx: MutationCtx, id: Id<"agentTurns">, step: num
 export const send = mutation({
   args: {
     ...conversationArgs,
+    ...cardScope,
     requestId: v.string(),
     text: v.string(),
     initialSettings: v.optional(settings),
-    initialDisabledCardIds: v.optional(v.array(v.id("agentCards"))),
+    initialDisabledCardIds: v.optional(v.array(cardId)),
     expectedModels: v.optional(v.object({ chatModel: v.string(), imageModel: v.string(), director: v.optional(v.boolean()) })),
-    expectedCardIds: v.optional(v.array(v.id("agentCards"))),
+    expectedCardIds: v.optional(v.array(cardId)),
     context: v.string(),
     narrative: v.optional(v.array(narrativeInput)),
     revisionOf: v.optional(v.id("agentTurns")),
@@ -51,7 +54,7 @@ export const send = mutation({
   handler: async (
     ctx,
     {
-      draftKey, conversationKey, requestId, text, context, narrative, attachments, referencePages, sources,
+      draftKey, seriesId, conversationKey, requestId, text, context, narrative, attachments, referencePages, sources,
       revisionOf, annotations, annotationImages, changes, expectedModels, expectedCardIds, initialSettings, initialDisabledCardIds,
     },
   ): Promise<Id<"agentTurns">> => {
@@ -66,7 +69,7 @@ export const send = mutation({
     if (prior) return prior._id;
     await rateLimiter.limit(ctx, "agentRequest", { key: scope.ownerId, throws: true });
     // The first message and its thread commit together, including any settings chosen in the composer.
-    const projectCards = await cardsFor(ctx, scope);
+    const { cards: projectCards } = await writableLibrary(ctx, scope, seriesId);
     if (initialDisabledCardIds && (!initialSettings || initialDisabledCardIds.length > projectCards.length ||
         new Set(initialDisabledCardIds).size !== initialDisabledCardIds.length ||
         initialDisabledCardIds.some((id) => !projectCards.some((card) => card._id === id)))) {
@@ -135,6 +138,9 @@ export const send = mutation({
     if (new Set(pageFiles).size !== pageFiles.length || pageFiles.some((file) => !attachments.includes(file)))
       throw new ConvexError("Les pages de référence doivent être jointes à la demande.");
     const data = contextSchema.parse(JSON.parse(context));
+    // Older clients could attach private series notes along with the recap.
+    // The conversation switch is now the sole source of this context.
+    delete data.seriesNotes;
     validateStudioAnnotations(data, studioNotes);
     if (sources.some(({ layerId }) => !isImageSource(data, studioNotes, layerId))) {
       throw new ConvexError("Cette image ne correspond pas à un calque annoté.");
@@ -160,8 +166,12 @@ export const send = mutation({
     }
     // Future plot points guide the planner only. Never append them to every drawing prompt.
     const storyGuide = activeCards.find((card) => card.kind === "story")?.description;
-    const cards = activeCards.flatMap(({ kind, name, description, image }) =>
-      kind === "story" ? [] : [{ kind, name, description, image }]);
+    const cards = activeCards.flatMap(({ kind, name, description, image, draftKey: origin }) =>
+      kind === "story" ? [] : [{
+        kind, name, description, image, imageDraftKey: image && origin !== draftKey ? origin : undefined,
+      }]);
+    if (cards.length > maxVisualCards)
+      throw new ConvexError("Choisissez au maximum huit fiches de personnages et de styles dans Références.");
     const request = comicText(text, maxRequestLength, "La demande", !annotations?.length)
       || (studioNotes.length && !revisionOf
         ? "Tiens compte de mes annotations dans l’atelier."

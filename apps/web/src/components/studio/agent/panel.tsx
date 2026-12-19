@@ -1,5 +1,6 @@
-import { useContext, useLayoutEffect, useRef, useState } from "react";
-import { usePaginatedQuery, useQuery } from "convex/react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { toast } from "@/components/ui/toast";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { ProviderKeyPreviews } from "@my-better-t-app/backend/agent/key-preview";
 import type { AgentOptions, DirectProvider, ProviderConnections } from "@my-better-t-app/backend/agent/models";
@@ -143,7 +144,16 @@ function Chats({ conversations, selected, select, draftId, start, connections, k
 
 function ConversationChat({ draftSettings, ...props }: ChatProps & { draftSettings?: AgentOptions }) {
   const args = { draftKey: props.editor.draftKey, conversationKey: props.conversationKey };
-  const thread = useQuery(api.agent.studio.get, args);
+  const thread = useQuery(api.agent.studio.get, { ...args, seriesId: props.editor.comic.targetSeries });
+  const syncCards = useMutation(api.agent.studio.syncSeriesCards);
+  const seriesId = thread?.series?.id;
+  const pendingCard = thread?.pendingCard;
+  useEffect(() => {
+    if (props.selected && seriesId && pendingCard) {
+      void syncCards({ draftKey: args.draftKey, seriesId }).catch(() =>
+        toast.error("Impossible de synchroniser les fiches de la série."));
+    }
+  }, [args.draftKey, props.selected, seriesId, pendingCard, syncCards]);
   const { results, status, loadMore } = usePaginatedQuery(api.agent.studio.messages, args, { initialNumItems: 10 });
   if (!thread || status === "LoadingFirstPage") return <AgentLoading selected={props.selected} />;
 

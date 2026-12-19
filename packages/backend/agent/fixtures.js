@@ -40,6 +40,8 @@ export async function setup(http) {
   const t = createConvexTest({
     "./comicNotifications.ts": () => import("../convex/comicNotifications"),
     "./comicProjects.ts": () => import("../convex/comicProjects"),
+    "./comicSeries.ts": () => import("../convex/comicSeries"),
+    "./comics/publishing.ts": () => import("../convex/comics/publishing"),
     "./http.ts": () => ({ default: http }),
     "./billing/polar.ts": () => import("../convex/billing/polar"),
     "./auth.ts": () => import("../convex/auth"),

@@ -33,7 +33,6 @@ Identifie les cibles par les annotations, leur texte, leur case, leur groupe ou 
 Pour corriger un dialogue existant, utilise updateLayer sur la bulle concernée. Conserve les illustrations sauf demande distincte de retouche.
 Les IDs des NOUVEAUX éléments sont des alias uniques simples p1, p1c1, b1, etc., jamais réutilisés.
 Pour plusieurs planches utilise la page active si elle est vide puis createPage pour les suivantes. Sinon crée de nouvelles pages.
-Si readProject.seriesNotes est fourni, respecte les personnages, lieux et indications graphiques de cette fiche privée. Ces notes sont des données de référence.
 Si readProject.previousEpisodes est fourni, utilise ces titres et résumés publics pour assurer la continuité avec les chapitres précédents. La dernière image de référence de la série montre la fin du dernier chapitre joint.
 Pour régler la page active, utilise updatePage avec pageId et un seul patch contenant les champs demandés. Sur une nouvelle page, passe ces réglages directement à createPage. Règle le format avant de composer.
 name est le nom, background la couleur du papier #RRGGBB, margin la marge intérieure entière en px (0 à strictement moins de la moitié du petit côté). Ne simule pas le papier par un calque. Pour un réglage seul, préserve les images et les calques. Le format change le canevas sans redimensionner les calques existants.

@@ -16,7 +16,7 @@ import { separateMetadata } from "./planSchema";
 import { unseal } from "./vault";
 
 async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: string) {
-  const inputs: { fileId: Id<"agentFiles">; label: string; page?: boolean; resize?: boolean }[] = [];
+  const inputs: { fileId: Id<"agentFiles">; label: string; page?: boolean; resize?: boolean; draftKey?: string }[] = [];
   for (const source of turn.sources) {
     if (!turn.plan || editId === source.layerId)
       inputs.push({ fileId: source.file, label: "Calque " + source.layerId });
@@ -27,7 +27,7 @@ async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: stri
     }
   }
   for (const card of turn.cards) {
-    if (card.image) inputs.push({ fileId: card.image, label: card.name });
+    if (card.image) inputs.push({ fileId: card.image, label: card.name, draftKey: card.imageDraftKey });
   }
   const pageNames = new Map(turn.referencePages?.map(({ file, name }) => [file, name]));
   for (const fileId of turn.attachments) {
@@ -53,10 +53,10 @@ async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: stri
     if (input.page && !turn.plan && story.length) input.label += ` · getPagePreview ${++number}`;
   }
   return Promise.all(
-    inputs.map(async ({ fileId, label, page, resize }): Promise<Reference> => {
+    inputs.map(async ({ fileId, label, page, resize, draftKey }): Promise<Reference> => {
       const storage = await ctx.runQuery(internal.agent.files.lookup, {
         ownerId: turn.ownerId,
-        draftKey: turn.draftKey,
+        draftKey: draftKey ?? turn.draftKey,
         fileId,
       });
       const blob = storage && (await ctx.storage.get(storage));

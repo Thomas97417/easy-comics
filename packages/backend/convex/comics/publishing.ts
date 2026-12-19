@@ -12,6 +12,7 @@ import { chapterContent, recordVersion, updateChapter } from "./chapterUpdates";
 import { releaseOriginal } from "./versions";
 import { scheduleThumbnail } from "./thumbnails";
 import { syncCreatorSearch } from "./visibility";
+import { shareDraftCards } from "../agent/card-series";
 
 export const publish = internalMutation({
   args: {
@@ -83,6 +84,7 @@ export const publish = internalMutation({
         job, at: args.publishAt, title: project.title, revision: project.revision, seriesId: series._id,
         pages: args.pages, cover: args.cover, slices: project.slices, description: args.description, season: args.season,
       } });
+      await shareDraftCards(ctx, project, series._id);
       return { scheduledAt: args.publishAt, usedUpload: true };
     }
     const publicationId = await publishNow(ctx, project, series, args.name, args, cover, seriesTitle, tags);
@@ -102,6 +104,7 @@ async function publishNow(
     tags, cover, lastPublishedAt, webtoon: project.webtoon,
   });
   const chapter = (series?.chapterCount ?? 0) + 1;
+  await shareDraftCards(ctx, project, seriesId);
   const publicationId = await ctx.db.insert("publications", {
     ...chapterContent(project, args), creatorId, webtoon: project.webtoon,
     seriesId, chapter, season: args.season, likeCount: 0, commentCount: 0,

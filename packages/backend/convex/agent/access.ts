@@ -37,22 +37,6 @@ export function findThread(ctx: QueryCtx, { ownerId, draftKey, conversationKey }
     )
     .unique();
 }
-export function cardsFor(ctx: QueryCtx, { ownerId, draftKey }: Scope) {
-  return ctx.db
-    .query("agentCards")
-    .withIndex("by_draft", (q) => q.eq("ownerId", ownerId).eq("draftKey", draftKey))
-    .collect();
-}
-
-export function conversationCards(cards: Doc<"agentCards">[], thread: Doc<"agentThreads"> | null) {
-  // Only existing threads without a selection inherit the old project switches.
-  const disabled = thread ? thread.disabledCardIds : [];
-  return cards.map((card) => ({
-    ...card,
-    enabled: disabled === undefined ? card.enabled !== false : !disabled.includes(card._id),
-  }));
-}
-
 export function historyFor(ctx: QueryCtx, { ownerId, draftKey, conversationKey }: ConversationScope) {
   return ctx.db
     .query("agentTurns")
@@ -71,7 +55,7 @@ export async function annotatedTurn(ctx: QueryCtx, scope: ConversationScope, id:
 }
 export async function threadFor(
   ctx: MutationCtx, scope: ConversationScope, initialSettings?: Doc<"agentThreads">["settings"],
-  disabledCardIds: Id<"agentCards">[] = [],
+  disabledCardIds: NonNullable<Doc<"agentThreads">["disabledCardIds"]> = [],
 ) {
   const thread = await findThread(ctx, scope);
   if (thread) {
@@ -86,12 +70,12 @@ export async function threadFor(
   const id = await ctx.db.insert("agentThreads", { ...scope, settings, disabledCardIds, pageId: initialSettings ? null : undefined });
   return (await ctx.db.get(id))!;
 }
-export async function owned(ctx: MutationCtx, scope: Scope, id: Id<"agentFiles"> | Id<"agentCards">) {
+export async function owned(ctx: MutationCtx, scope: Scope, id: Id<"agentFiles">) {
   const data = await ctx.db.get(id);
   if (!data || data.ownerId !== scope.ownerId || data.draftKey !== scope.draftKey) {
     throw new ConvexError("Référence introuvable.");
   }
-  if ("pending" in data && data.pending) await ctx.db.patch(data._id, { pending: undefined });
+  if (data.pending) await ctx.db.patch(data._id, { pending: undefined });
 }
 export async function activeFor(ctx: MutationCtx, id: Id<"agentTurns">) {
   const user = await requireComicUser(ctx);

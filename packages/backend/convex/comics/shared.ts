@@ -143,6 +143,12 @@ export function seriesLike(ctx: QueryCtx, seriesId: Id<"series">, userId: string
     .unique();
 }
 
+export function findProjectByDraft(ctx: QueryCtx, ownerId: string, draftKey: string) {
+  return ctx.db.query("comicProjects")
+    .withIndex("by_owner_and_draft", (q) => q.eq("ownerId", ownerId).eq("draftKey", draftKey))
+    .unique();
+}
+
 export async function chapterSeries(ctx: QueryCtx, id: string, ownerId: string) {
   const seriesId = ctx.db.normalizeId("series", id);
   const series = seriesId && await ctx.db.get(seriesId);
