@@ -77,7 +77,7 @@ export async function planRequest(
   const outputSchema = providerSchema({ remember, suggestTitle, webtoon });
   const router = model.provider === "openrouter" || model.provider === "trame";
   const toolSchema = router ? undefined : remember || suggestTitle ? providerSchema({ webtoon }) : outputSchema;
-  return requestModel(key, turn, parts, prompts, outputSchema, trackPlanning(turn, publish), deadline,
+  return requestModel(key, turn, parts, prompts, outputSchema, trackPlanning(turn, publish, undefined, context), deadline,
     studioTools(context, turn, references, toolSchema));
 }
 

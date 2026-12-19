@@ -87,8 +87,12 @@ test("découpage obligatoire en mode direct, double soumission et reprise après
   expect(complete.outputs).toHaveLength(2);
   expect(complete.operations).toMatchObject([
     partial.operations[0],
-    { tool: "illustration", image: 2, status: "done", durationMs: expect.any(Number) },
+    { tool: "illustration", image: 2, status: "done", durationMs: expect.any(Number), cost: { amount: 0.04, known: true } },
   ]);
+  expect(complete.retries).toEqual([0, 0, 1]);
+  const { page } = await alice.query(agent.studio.attempts, { id, image: 2, paginationOpts: { cursor: null, numItems: 5 } });
+  expect(page).toMatchObject([{ number: 1, operations: [partial.operations[1]] }]);
+  expect(page[0].operations[0].cost).toEqual({ amount: 0, known: false });
   expect(calls.map((s) => s.split("\n").at(-1))).toEqual(["Un train", "Un quai", "Un quai"]);
   await alice.mutation(agent.turns.finish, { id, applied: true });
   expect((await state()).active).toBeUndefined();
@@ -115,6 +119,9 @@ test("une image facturée mais illisible est comptée une seule fois avant repri
   });
   await alice.mutation(agent.turns.finish, { id, applied: true });
   expect((await state()).turns[0].costs).toEqual(ready.costs);
+  const { page } = await alice.query(agent.studio.attempts, { id, image: 1, paginationOpts: { cursor: null, numItems: 5 } });
+  expect(page[0].operations[0].cost).toEqual({ amount: 0.04, known: true });
+  expect(ready.operations[0].cost).toEqual({ amount: 0.04, known: true });
 });
 
 test("l’expiration et l’arrêt ignorent les réponses tardives sans appel supplémentaire", async () => {

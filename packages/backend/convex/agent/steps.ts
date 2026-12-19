@@ -2,10 +2,11 @@ import { ConvexError, v } from "convex/values";
 import { reserve, settle } from "../billing/quota";
 import { internalMutation, type MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
-import { closeOperations, planningOperation } from "../../agent/activity";
+import { closeOperations, closePlanning, planningOperation, planningUsage } from "../../agent/activity";
+import { planDetail } from "../../agent/activity-details";
 import { annotationSources } from "../../agent/annotations";
 import { contextSchema, planSchema } from "../../agent/commands";
-import { chatCosts, imageTotals } from "../../agent/costs";
+import { attemptCharge, chatCosts, imageTotals } from "../../agent/costs";
 import { providerForModel } from "../../agent/models";
 import { validatePlan } from "../../agent/validate";
 import { annotatedTurn, findThread, historyFor } from "./access";
@@ -53,10 +54,12 @@ async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, statu
 
 async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string, imageCost?: number) {
   await settle(ctx, turn, imageCost);
+  const drawing = turn.status === "drawing" && turn.running;
   await ctx.db.patch(turn._id, {
     status: "failed", running: false, partial: undefined, error,
-    operations: closeOperations(turn.operations, "interrupted"),
-    ...(turn.status === "drawing" && turn.running && imageTotals(turn, imageCost)),
+    planningUsage: closePlanning(turn.planningUsage),
+    operations: closeOperations(turn.operations, "interrupted", drawing ? attemptCharge(turn.settings.imageModel, imageCost) : undefined),
+    ...(drawing && imageTotals(turn, imageCost)),
   });
   await reportCompletion(ctx, turn, "failed");
 }
@@ -120,7 +123,7 @@ export const take = internalMutation({
       ...(turn.status === "drawing" && {
         operations: [
           ...(turn.operations ?? []),
-          { tool: "illustration", image: turn.outputs.length + 1, startedAt: Date.now(), status: "running" },
+          { tool: "illustration", image: turn.outputs.length + 1, model, startedAt: Date.now(), status: "running" },
         ],
       }),
     });
@@ -136,6 +139,7 @@ export const progress = internalMutation({
     partial: v.string(),
     activity: v.optional(v.array(v.string())),
     operations: v.optional(v.array(planningOperation)),
+    planningUsage: v.optional(planningUsage),
     calls: v.number(),
     tokens: v.number(),
     spent: v.number(),
@@ -189,7 +193,11 @@ export const complete = internalMutation({
       if (notes?.length) await rememberNarrative(ctx, turn, notes);
       await ctx.db.patch(id, {
         running: false, partial: undefined, plan, status, imagePrice,
-        operations: closeOperations(turn.operations, "interrupted"),
+        planningUsage: closePlanning(turn.planningUsage, planDetail(parsed)),
+        // Only final plan validation supersedes an invalid simulation. Layout checks are independent.
+        operations: closeOperations(turn.operations, "interrupted")?.map(op =>
+          op.tool === "proposeChanges" && op.status === "review" && op.invalidPlan && parsed.commands.length
+            ? { ...op, status: "corrected" as const, detail: "Plan final validé" } : op),
       });
       await reportCompletion(ctx, turn, status, title);
       return true;
@@ -205,7 +213,7 @@ export const complete = internalMutation({
     const done = outputs.length === drawings.length;
     await ctx.db.patch(id, {
       ...imageTotals(turn, cost),
-      operations: closeOperations(turn.operations, "done"),
+      operations: closeOperations(turn.operations, "done", attemptCharge(turn.settings.imageModel, cost)),
       running: false,
       outputs,
       status: done ? "ready" : "drawing",

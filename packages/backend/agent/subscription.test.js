@@ -323,7 +323,11 @@ test("un refus non facturé libère la réserve et la reprise vérifie à nouvea
   await expect(alice.mutation(agent.turns.resume, { id })).rejects.toThrow("Abonnement");
   await alice.mutation(agent.turns.resume, { id, model: defaultOptions.imageModel });
   while (queued.length) await queued.shift()();
-  expect((await state()).turns[0].status).toBe("ready");
+  const [turn] = (await state()).turns;
+  expect(turn.status).toBe("ready");
+  expect(turn.operations[0]).toMatchObject({ model: defaultOptions.imageModel, cost: { amount: .04, known: true } });
+  const { page } = await alice.query(agent.studio.attempts, { id, image: 1, paginationOpts: { cursor: null, numItems: 5 } });
+  expect(page).toMatchObject([{ model: defaultOptionsByProvider.trame.imageModel, operations: [{ cost: "included" }] }]);
 });
 
 const advanced = { direct: false, chatModel: "trame/sonnet", imageModel: "trame/sunburst" };
@@ -401,6 +405,9 @@ test("Studio facture les modèles avancés à Trame et ajuste le quota partagé 
   while (queued.length) await queued.shift()();
   expect((await state()).turns[0]).toMatchObject({ status: "ready", spent: 0 });
   expect((await state()).turns[0].costs).toEqual({ chat: "included", images: ["included", "included"] });
+  const [turn] = (await state()).turns;
+  expect(turn.planningUsage.cost).toBe("included");
+  expect(turn.operations.filter(op => op.tool === "illustration").map(op => op.cost)).toEqual(["included", "included"]);
   expect(await usage()).toMatchObject({ remaining: 88.75, usage: { chat: 1.25, images: 10 } });
   const models = [];
   for (const [input, init] of globalThis.fetch.mock.calls) {

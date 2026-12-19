@@ -1,5 +1,6 @@
 "use node";
 import type { PlanningOperation } from "../../agent/activity";
+import { planDetail } from "../../agent/activity-details";
 import type { AgentContext, AgentPlan } from "../../agent/commands";
 import { construction, frameGuide } from "../../agent/composition";
 import { bubbles, fonts } from "../../agent/bubbles";
@@ -44,9 +45,10 @@ export async function planInStages(
 ) {
   const operations: PlanningOperation[] = [];
   let latest: Parameters<Publish>[0] | undefined;
-  const tracker = trackPlanning(turn, (progress) => {
-    latest = progress;
-    return publish(progress);
+  const tracker = trackPlanning(turn, async (progress) => {
+    const accepted = await publish(progress);
+    if (accepted) latest = progress;
+    return accepted;
   }, operations);
   let attempts = 0;
   async function stage(phase: Phase, instruction: string, data: object, base?: AgentPlan) {
@@ -54,6 +56,7 @@ export async function planInStages(
     for (;;) {
       const op: PlanningOperation = {
         tool: correction ? "repairPlan" : base ? "planLettering" : "planArtwork",
+        target: correction ? base ? "Effets et lettrage" : "Découpage et illustrations" : undefined,
         status: "running", startedAt: Date.now(),
       };
       operations.push(op);
@@ -62,11 +65,22 @@ export async function planInStages(
         const response = await request(phase, instruction + correction, data, tracker);
         const result = combine(response, base, context);
         op.status = "done";
+        op.detail = planDetail({ ...result.plan, commands: result.plan.commands.slice(base?.commands.length ?? 0) });
+        if (correction) {
+          const previous = operations[operations.length - 2];
+          previous.status = "corrected";
+          previous.detail = "Première proposition remplacée";
+        }
         return result;
       } catch (error) {
-        op.status = "review";
+        op.status = error instanceof PlanFormatError ? "review" : "interrupted";
         const remaining = maxPlanningCalls - attempts;
-        if (!(error instanceof PlanFormatError) || remaining <= (base ? 0 : 1)) throw error;
+        if (error instanceof PlanFormatError) op.detail = "Plan invalide";
+        if (!(error instanceof PlanFormatError) || remaining <= (base ? 0 : 1)) {
+          op.durationMs = Date.now() - op.startedAt;
+          if (latest) await publish({ ...latest, operations, usageCost: undefined });
+          throw error;
+        }
         correction = "\nCorrige cette étape uniquement. " + error.message;
       } finally {
         op.durationMs = Date.now() - op.startedAt;
@@ -74,7 +88,7 @@ export async function planInStages(
     }
   }
 
-  operations.push({ tool: "getStudioPresets", status: "done", startedAt: Date.now(), durationMs: 0 });
+  operations.push({ tool: "getStudioPresets", status: "done", startedAt: Date.now(), target: "Formats, formes et découpes" });
   const first = await stage("artwork", artwork, { shapes, cuts, pages: pagePresets(context.webtoon) });
   if (!first.plan.commands.length) {
     if (latest) await publish({ ...latest, operations, usageCost: undefined });
@@ -84,7 +98,7 @@ export async function planInStages(
     structure: first.plan, cadres: frameGuide(first.plan, context), sounds: soundPresets, bubbles, fonts,
     effects: effects.map(({ name, style }) => ({ name, effect: style, opacity: effectOpacity(style.pattern) })),
   }, first.plan);
-  operations.push({ tool: "proposeChanges", status: "done", startedAt: Date.now(), durationMs: 0 });
+  operations.push({ tool: "proposeChanges", status: "done", startedAt: Date.now(), detail: planDetail(second.plan) });
   if (latest && !await publish({ ...latest, operations, usageCost: undefined })) throw new ProviderError("Demande interrompue.");
   return { ...second.meta, ...first.meta, ...second.plan };
 }

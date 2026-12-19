@@ -54,6 +54,10 @@ test("corrige seulement la finition invalide et soumet le plan complet avant tou
   expect(turn.operations.map(op => op.tool)).toEqual([
     "getStudioPresets", "planArtwork", "planLettering", "repairPlan", "proposeChanges",
   ]);
+  expect(turn.operations[2]).toMatchObject({ status: "corrected", cost: { amount: .01, known: true } });
+  expect(turn.operations[3]).toMatchObject({ status: "done", target: "Effets et lettrage", cost: { amount: .01, known: true } });
+  expect(turn.planningUsage).toMatchObject({ calls: 3, cost: { amount: .03, known: true } });
+  expect(turn.activity.join(" ")).not.toContain("à revoir");
   expect(queued).toHaveLength(0);
 });
 

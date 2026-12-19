@@ -1,6 +1,9 @@
 "use node";
 import { parsePartialJSON, type ChatMiddleware } from "@tanstack/ai";
-import { planningTools, type PlanningOperation } from "../../agent/activity";
+import { planningTools, type PlanningOperation, type PlanningUsage } from "../../agent/activity";
+import { checkScope, toolDetail, toolTarget } from "../../agent/activity-details";
+import type { AgentContext } from "../../agent/commands";
+import { attemptCharge } from "../../agent/costs";
 import { maxPlanningCalls, providerForModel } from "../../agent/models";
 import type { Doc } from "../_generated/dataModel";
 import { ProviderError } from "./generation";
@@ -18,6 +21,7 @@ function needsReview(result: unknown) {
 type Progress = {
   partial: string;
   operations: PlanningOperation[];
+  planningUsage: PlanningUsage;
   calls: number;
   tokens: number;
   spent: number;
@@ -26,15 +30,17 @@ type Progress = {
 };
 export type Publish = (progress: Progress) => Promise<boolean>;
 
-export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish, phases?: PlanningOperation[]): ChatMiddleware {
+export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish, phases?: PlanningOperation[], context?: AgentContext): ChatMiddleware {
   const operations: PlanningOperation[] = phases ?? [];
   // Provider IDs only correlate callbacks in this worker. Never publish them or tool inputs/results.
   const pending = new Map<string, number>();
+  const checks = new Map<number, { scope: string; call: number }>();
   let published = Promise.resolve();
   let calls = 0;
   let priced = 0;
-  let tokens = turn.tokens ?? 0;
-  let spent = turn.spent;
+  const startedAt = Date.now();
+  let tokens = 0;
+  let spent = 0;
   let toolCount = 0;
   let partial = "";
   let nextUpdate = 0;
@@ -42,9 +48,11 @@ export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish, phases?
 
   const included = providerForModel(turn.settings.chatModel) === "trame";
   function send(usageCost?: number) {
-    const update = {
-      operations: [...operations], partial, calls: (turn.calls ?? 0) + calls,
-      spent: included ? turn.spent : spent, tokens, costKnown: turn.costKnown && (included || priced === calls),
+    const update: Progress = {
+      operations: operations.map(op => ({ ...op })), partial, calls: (turn.calls ?? 0) + calls,
+      planningUsage: { startedAt, calls, tokens, cost: included ? "included" : { amount: spent, known: priced === calls } },
+      spent: turn.spent + (included ? 0 : spent), tokens: (turn.tokens ?? 0) + tokens,
+      costKnown: turn.costKnown && (included || priced === calls),
       usageCost: included ? usageCost : undefined,
     };
     // Parallel tools may finish together. Commit snapshots in order so a slower write cannot undo a result.
@@ -64,12 +72,14 @@ export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish, phases?
       await send();
       if (!phases && (calls === maxPlanningCalls || toolCount >= maxTools)) return { toolChoice: "none" };
     },
-    async onBeforeToolCall(_, { toolName, toolCallId }) {
+    async onBeforeToolCall(_, { toolName, toolCallId, args }) {
       if (++toolCount > maxTools) return { type: "skip", result: { error: "Limite atteinte, fournis le plan final." } };
       const tool = planningTools.find((name) => name === toolName);
       if (!tool) return;
+      const scope = checkScope(tool, args);
+      if (scope) checks.set(operations.length, { scope, call: calls });
       pending.set(toolCallId, operations.length);
-      operations.push({ tool, startedAt: Date.now(), status: "running" });
+      operations.push({ tool, startedAt: Date.now(), status: "running", target: toolTarget(tool, args, context) });
       await send();
     },
     async onAfterToolCall(_, { toolCallId, ok, result, duration }) {
@@ -77,7 +87,19 @@ export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish, phases?
       if (index === undefined) return;
       pending.delete(toolCallId);
       const status = !ok || needsReview(result) ? "review" : "done";
-      operations[index] = { ...operations[index], status, durationMs: duration };
+      const op = operations[index];
+      const invalid = op.tool === "proposeChanges" && result && typeof result === "object" && "valid" in result && result.valid === false;
+      operations[index] = {
+        ...op, status, durationMs: duration, detail: toolDetail(op.tool, result, ok, context),
+        invalidPlan: invalid ? true : undefined,
+      };
+      const check = checks.get(index);
+      if (check && status === "done") {
+        for (const [i, earlier] of checks) {
+          if (earlier.call < check.call && earlier.scope === check.scope && operations[i].status === "review")
+            operations[i] = { ...operations[i], status: "corrected" };
+        }
+      }
       await send();
     },
     async onChunk(ctx, chunk) {
@@ -93,12 +115,15 @@ export function trackPlanning(turn: Doc<"agentTurns">, publish: Publish, phases?
       await send();
     },
     async onUsage(_, usage) {
-      if (typeof usage.cost === "number" && Number.isFinite(usage.cost)) {
-        spent += usage.cost;
+      const phase = phases?.[phases.length - 1];
+      const cost = typeof usage.cost === "number" && Number.isFinite(usage.cost) ? usage.cost : undefined;
+      if (phase?.status === "running") phase.cost = attemptCharge(turn.settings.chatModel, cost);
+      if (cost !== undefined) {
+        spent += cost;
         priced++;
       }
       tokens += usage.totalTokens ?? 0;
-      await send(usage.cost);
+      await send(cost);
     },
   };
 }

@@ -97,7 +97,7 @@ export const removeUser = internalMutation({
       await ctx.scheduler.runAfter(0, internal.agent.keys.removeUser, { ownerId });
       return;
     }
-    for (const table of ["agentTurns", "agentCards", "agentThreads", "agentMemories"] as const) {
+    for (const table of ["agentTurns", "agentAttempts", "agentCards", "agentThreads", "agentMemories"] as const) {
       const batch = await ctx.db
         .query(table)
         .withIndex("by_draft", (q) => q.eq("ownerId", ownerId))

@@ -2,11 +2,15 @@ import { v, type Infer } from "convex/values";
 import { providerForModel } from "./models";
 
 // Only personal charges are exposed. A missing provider amount is distinct from a free call.
-const charge = v.union(v.literal("included"), v.object({ amount: v.number(), known: v.boolean() }));
+export const charge = v.union(v.literal("included"), v.object({ amount: v.number(), known: v.boolean() }));
 export const turnCosts = v.object({ chat: charge, images: v.array(charge) });
 export type Charge = Infer<typeof charge>;
 type Totals = { spent: number; costKnown: boolean };
 type Costs = Infer<typeof turnCosts>;
+
+export function attemptCharge(model: string, cost?: number): Charge {
+  return providerForModel(model) === "trame" ? "included" : { amount: cost ?? 0, known: cost !== undefined };
+}
 
 // Until the first illustration is approved, the cumulative total covers only chat attempts.
 export function chatCosts(model: string, { spent, costKnown }: Totals): Costs {

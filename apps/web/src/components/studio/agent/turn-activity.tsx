@@ -14,6 +14,7 @@ import type { useProposal } from "./use-proposal";
 type Props = {
   turn: Turn;
   imageCount: number;
+  target?: string;
   busy: boolean;
   connections: ProviderConnections;
   openConnections: OpenConnections;
@@ -21,7 +22,7 @@ type Props = {
   proposal: Pick<ReturnType<typeof useProposal>, "working" | "dismiss" | "loading" | "failure" | "showing" | "showPreview" | "apply" | "review">;
 };
 
-export function TurnActivity({ turn, imageCount, busy, connections, openConnections, run, proposal }: Props) {
+export function TurnActivity({ turn, imageCount, target, busy, connections, openConnections, run, proposal }: Props) {
   const resume = useMutation(api.agent.turns.resume);
   const failed = turn.status === "failed";
   const [choice, setChoice] = useState<{ image: boolean; model: string }>();
@@ -47,6 +48,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
             </TraceTitle>
             {drawing && <Elapsed key={drawing.startedAt} startedAt={drawing.startedAt} />}
           </TraceLine>
+          {target && <span className="pl-5 text-xs text-muted-foreground">{target}</span>}
           <progress
             aria-label="Progression des illustrations"
             className="block h-1 w-full appearance-none overflow-hidden rounded-full bg-border accent-brand [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-brand"

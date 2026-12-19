@@ -4,9 +4,9 @@ import {
 } from "lucide-react";
 import type { Operation } from "@my-better-t-app/backend/agent/activity";
 import { TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
-import type { ActivityStep } from "@/lib/comic/agent/activity";
+import { traceModel, type ActivityStep } from "@/lib/comic/agent/activity";
 import { cn } from "@/lib/utils";
-import { TraceCost } from "./trace-cost";
+import { TraceCost, TraceDuration } from "./trace-cost";
 
 const icons = {
   directComposition: ScanSearch,
@@ -25,8 +25,6 @@ const icons = {
   illustration: Image,
 } satisfies Record<Operation["tool"], typeof Image>;
 
-const seconds = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
-
 export function Elapsed({ startedAt }: { startedAt: number }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -39,28 +37,34 @@ export function Elapsed({ startedAt }: { startedAt: number }) {
 
 export function OperationLine({ step }: { step: ActivityStep }) {
   const { tool, status, durationMs, startedAt, label } = step;
-  const Icon = tool ? icons[tool] : Wrench;
+  const Icon = tool ? icons[tool] : ClipboardCheck;
   const running = status === "running";
   const problem = status === "review" || status === "interrupted";
   const Indicator = status === "review" ? CircleAlert : status === "interrupted" ? X : Check;
   return (
-    <TraceLine status={running ? "running" : problem ? "error" : undefined} className="w-full gap-1.5">
-      <TraceIcon className={cn(running && "text-primary")}><Icon /></TraceIcon>
-      <TraceTitle className="flex-1 overflow-visible text-clip whitespace-normal">
-        {label}{running && "…"}
-        {status === "review" && " · à revoir"}
-        {status === "interrupted" && " · étape interrompue"}
-      </TraceTitle>
-      {running && <span className="sr-only">En cours</span>}
-      {status === "done" && <span className="sr-only">Étape terminée</span>}
-      {running && startedAt !== undefined && <Elapsed startedAt={startedAt} />}
-      {durationMs !== undefined && (
-        <TraceDescription className="text-[11px]">
-          {durationMs < 1000 ? `${durationMs || "< 1"} ms` : `${seconds.format(durationMs / 1000)} s`}
-        </TraceDescription>
+    <div className="w-full! min-w-0 flex-col">
+      <TraceLine status={running ? "running" : problem ? "error" : undefined} className="w-full flex-wrap gap-x-1.5 gap-y-0.5">
+        <TraceIcon className={cn(running && "text-primary")}><Icon /></TraceIcon>
+        <TraceTitle className="flex-[1_1_7rem] overflow-visible text-clip whitespace-normal">
+          {label}{running && "…"}
+          {status === "corrected" && <span className="font-medium text-foreground"> · correction validée</span>}
+          {status === "review" && " · à revoir"}
+          {status === "interrupted" && " · étape interrompue"}
+        </TraceTitle>
+        {running && <span className="sr-only">En cours</span>}
+        {status === "done" && <span className="sr-only">Étape terminée</span>}
+        {running && startedAt !== undefined && <Elapsed startedAt={startedAt} />}
+        {durationMs !== undefined && <TraceDuration ms={durationMs} />}
+        {!running && <TraceIcon><Indicator className="size-3" /></TraceIcon>}
+        {step.cost && <TraceCost cost={step.cost} />}
+      </TraceLine>
+      {(step.target || step.detail || step.model) && (
+        <div className="mt-0.5 pl-5 text-[11px] leading-4 text-muted-foreground">
+          {step.target && <span className="font-medium text-foreground">{step.target}</span>}
+          {step.target && step.detail && " · "}{step.detail}
+          {step.model && <div>{traceModel(step.model)}</div>}
+        </div>
       )}
-      {!running && <TraceIcon><Indicator className="size-3" /></TraceIcon>}
-      {step.cost && <TraceCost cost={step.cost} />}
-    </TraceLine>
+    </div>
   );
 }

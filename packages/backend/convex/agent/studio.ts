@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import { authComponent } from "../auth";
 import { markNotificationRead } from "../comicNotifications";
-import { comicText } from "../comics/shared";
+import { comicText, requireComicUser } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { activityLabels } from "../../agent/activity";
 import { contextSchema, planSchema } from "../../agent/commands";
@@ -187,6 +187,23 @@ export const get = query({
   },
 });
 
+export const attempts = query({
+  args: { id: v.id("agentTurns"), image: v.number(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { id, image, paginationOpts }) => {
+    const user = await requireComicUser(ctx);
+    const turn = await ctx.db.get(id);
+    if (!turn || turn.ownerId !== user._id) throw new ConvexError("Demande introuvable.");
+    const result = await ctx.db.query("agentAttempts").withIndex("by_draft", q =>
+      q.eq("ownerId", turn.ownerId).eq("draftKey", turn.draftKey).eq("turnId", id).eq("image", image),
+    ).paginate(paginationOpts);
+    return {
+      ...result,
+      page: result.page.map(({ number, model, error, planningUsage, operations, activity }) =>
+        ({ number, model, error, planningUsage, operations, activity })),
+    };
+  },
+});
+
 export const messages = query({
   args: { ...conversationArgs, paginationOpts: paginationOptsValidator },
   handler: async (ctx, { draftKey, conversationKey, paginationOpts }) => {
@@ -241,6 +258,8 @@ export const messages = query({
           partial,
           activity: activity ?? (operations && activityLabels(operations)),
           operations,
+          retries: turn.retries,
+          planningUsage: turn.planningUsage,
           calls,
           tokens,
           // A saved failure may still point the user to the retired picker.

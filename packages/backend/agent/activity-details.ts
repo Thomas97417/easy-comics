@@ -1,0 +1,100 @@
+import type { PlanningOperation } from "./activity";
+import type { AgentContext, AgentPlan } from "./commands";
+import { lockedLayerIds } from "./layer-validation";
+
+type Tool = PlanningOperation["tool"];
+const categories = new Map([
+  ["pages", "Formats de page"], ["bubbles", "Bulles"], ["fonts", "Polices"], ["shapes", "Formes"],
+  ["cuts", "Découpes"], ["effects", "Effets"], ["sounds", "Onomatopées"],
+]);
+
+function count(n: number, label: string) {
+  return `${n} ${label}${n > 1 ? "s" : ""}`;
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? value as Record<string, unknown> : {};
+}
+
+// Worker-local only. A successful check on different layers must not clear an earlier alert.
+export function checkScope(tool: Tool, args: unknown) {
+  const { boxes, text } = record(args);
+  if (tool === "measureText" && typeof text === "string" && text.length <= 1200) return "text:" + text;
+  if (tool !== "validateLayout" || !Array.isArray(boxes) || !boxes.length || boxes.length > 64) return;
+  const ids = boxes.map(box => record(box).id);
+  if (ids.every(id => typeof id === "string" && id.length <= 100)) return JSON.stringify(ids.sort());
+}
+
+// Only use names from the user's snapshot. Tool arguments are unvalidated at this point.
+export function toolTarget(tool: Tool, args: unknown, context?: AgentContext) {
+  if (!context) return;
+  const { pageId, id, page, category, boxes } = record(args);
+  const pages = context.pages;
+  const active = pages.find(p => p.id === context.active)?.name;
+  switch (tool) {
+    case "inspectPage": return pages.find(p => p.id === pageId)?.name;
+    case "inspectLayer": {
+      const index = context.layers.findIndex(l => l.id === id);
+      if (index < 0) return;
+      const name = context.layers[index].name;
+      const duplicate = !name || context.layers.some((l, i) => i !== index && l.name === name);
+      return [active, name, duplicate && `Calque n° ${index + 1}`].filter(Boolean).join(" · ");
+    }
+    case "getStudioPresets": return typeof category === "string" ? categories.get(category) : undefined;
+    case "inspectSelection": return active;
+    case "validateLayout": {
+      const ids = Array.isArray(boxes) ? boxes.slice(0, 64).map(item => record(item).id) : [];
+      const names = context.layers.filter(layer => ids.includes(layer.id)).map(layer => layer.name);
+      return [active, ...names.slice(0, 2), names.length > 2 && `+${names.length - 2}`].filter(Boolean).join(" · ");
+    }
+    case "getPagePreview":
+      if (typeof page === "number" && Number.isSafeInteger(page) && page > 0) return `Référence n° ${page}`;
+  }
+}
+
+export function planDetail(plan: AgentPlan) {
+  const commands = plan.commands;
+  if (!commands.length) return "Réponse sans modification";
+  const pages = new Set(commands.map(c => c.pageId));
+  return count(commands.length, "modification") + " sur " + count(pages.size, "page");
+}
+
+// Project results onto a short allowlist. Never serialize dialogue, tool errors, images or model output.
+export function toolDetail(tool: Tool, value: unknown, ok: boolean, context?: AgentContext) {
+  const r = record(value);
+  if (!ok || "error" in r) return tool === "proposeChanges" && r.valid === false ? "Simulation invalide" : "Vérification impossible";
+  switch (tool) {
+    case "inspectPage": {
+      if (!Array.isArray(r.layers)) return "Page de référence en lecture seule";
+      const protectedIds = context && lockedLayerIds(context.layers);
+      const locked = r.layers.filter(l => protectedIds?.has(record(l).id as string)).length;
+      return [count(r.layers.length, "calque") + (typeof r.count === "number" && r.count > r.layers.length ? " sur " + r.count : ""),
+        locked && count(locked, "verrouillé")].filter(Boolean).join(" · ");
+    }
+    case "inspectLayer":
+      return r.editable === true ? "Calque modifiable" : r.editable === false ? "Calque verrouillé" : undefined;
+    case "inspectSelection":
+      if (typeof r.count === "number" && Array.isArray(r.editableImages))
+        return count(r.count, "calque") + " dans la sélection · " + count(r.editableImages.length, "image") + " à disposition";
+      break;
+    case "getPagePreview": return "Zone agrandie";
+    case "getStudioPresets": {
+      const list = Object.values(r).find(Array.isArray);
+      return list ? count(list.length, "modèle") : "Réglages disponibles";
+    }
+    case "measureText":
+      if (typeof r.lines === "number" && typeof r.requiredHeight === "number")
+        return count(r.lines, "ligne") + ` · ${r.requiredHeight} px estimés · ` + (r.fits ? "texte contenu" : "débordement");
+      break;
+    case "validateLayout": {
+      const outside = Array.isArray(r.outside) && r.outside.length;
+      const overlaps = Array.isArray(r.overlaps) && r.overlaps.length;
+      return [outside && count(outside, "débordement"), overlaps && count(overlaps, "chevauchement")]
+        .filter(Boolean).join(" · ") || "Aucun conflit détecté";
+    }
+    case "proposeChanges":
+      if (r.valid === false) return "Simulation invalide";
+      if (typeof r.commands === "number" && typeof r.images === "number")
+        return count(r.commands, "modification") + " · " + count(r.images, "illustration");
+  }
+}

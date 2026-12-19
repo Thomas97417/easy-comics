@@ -5,7 +5,7 @@ import type { Id } from "../_generated/dataModel";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
-import { closeOperations } from "../../agent/activity";
+import { closeOperations, closePlanning } from "../../agent/activity";
 import {
   annotation, annotationSources, isImageSource, matchesIllustration, maxAnnotatedPlans, maxAnnotationImages,
   maxRequestLength, requestLength, validateAnnotations, validateStudioAnnotations,
@@ -260,10 +260,24 @@ export const resume = mutation({
     const imagePrice = settings.imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
     await requireProvider(ctx, turn.ownerId, settings[field], turn.plan ? "images" : "chat", imagePrice);
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
+    const image = turn.plan ? turn.outputs.length + 1 : 0;
+    const retries = [...(turn.retries ?? [])];
+    while (retries.length <= image) retries.push(0);
+    const number = ++retries[image];
+    // Archive just the failed part, before replacing the model or starting another paid call.
+    const failed = turn.operations?.filter(op => op.tool === "illustration" && op.image === image);
+    await ctx.db.insert("agentAttempts", {
+      ownerId: turn.ownerId, draftKey: turn.draftKey, turnId: id, image, number,
+      model: turn.settings[field], error: turn.error,
+      operations: image ? failed : turn.operations,
+      activity: image ? undefined : turn.activity,
+      planningUsage: image ? undefined : turn.planningUsage,
+    });
     await ctx.db.patch(id, {
       status: turn.plan ? "drawing" : "planning",
+      retries, planningUsage: image ? turn.planningUsage : undefined,
       activity: turn.plan ? turn.activity : undefined,
-      operations: turn.plan ? turn.operations?.filter((item) => item.status !== "interrupted") : undefined,
+      operations: image ? turn.operations?.filter(op => op.tool !== "illustration" || op.image !== image) : undefined,
       settings, imagePrice, openRouterCompatibility: undefined,
       error: undefined,
       step: turn.step + 1,
@@ -288,6 +302,7 @@ export const finish = mutation({
         direction: { ...turn.direction, appliedAfter: !!after },
       }),
       operations: closeOperations(turn.operations, "interrupted"),
+      planningUsage: closePlanning(turn.planningUsage),
     });
     await ctx.db.patch(thread._id, { active: undefined, working: false });
     await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);

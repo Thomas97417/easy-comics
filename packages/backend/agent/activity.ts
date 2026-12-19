@@ -1,4 +1,5 @@
 import { v, type Infer } from "convex/values";
+import { charge, type Charge } from "./costs";
 
 export const planningLabels = {
   directComposition: "Analyse des illustrations et de la composition",
@@ -21,22 +22,37 @@ export const planningTools = Object.keys(planningLabels) as (keyof typeof planni
 const timing = {
   startedAt: v.number(),
   durationMs: v.optional(v.number()),
-  status: v.union(v.literal("running"), v.literal("done"), v.literal("review"), v.literal("interrupted")),
+  status: v.union(v.literal("running"), v.literal("done"), v.literal("review"), v.literal("corrected"), v.literal("interrupted")),
+  target: v.optional(v.string()),
+  detail: v.optional(v.string()),
+  cost: v.optional(charge),
 };
 export const planningOperation = v.object({
   ...timing, tool: v.union(...planningTools.map((tool) => v.literal(tool))),
+  invalidPlan: v.optional(v.literal(true)),
 });
 export const operation = v.union(
   planningOperation,
-  v.object({ ...timing, tool: v.literal("illustration"), image: v.number() }),
+  v.object({ ...timing, tool: v.literal("illustration"), image: v.number(), model: v.optional(v.string()) }),
 );
 export type PlanningOperation = Infer<typeof planningOperation>;
 export type Operation = Infer<typeof operation>;
 
-export function closeOperations(operations: Operation[] | undefined, status: "done" | "interrupted") {
+export const planningUsage = v.object({
+  startedAt: v.number(), durationMs: v.optional(v.number()), calls: v.number(), tokens: v.number(),
+  cost: v.optional(charge), detail: v.optional(v.string()),
+});
+export type PlanningUsage = Infer<typeof planningUsage>;
+
+export function closeOperations(operations: Operation[] | undefined, status: "done" | "interrupted", cost?: Charge) {
   return operations?.map((item): Operation => item.status === "running"
-    ? { ...item, status, durationMs: Math.max(0, Date.now() - item.startedAt) }
+    ? { ...item, status, durationMs: Math.max(0, Date.now() - item.startedAt), ...(cost && { cost }) }
     : item);
+}
+
+export function closePlanning(usage: PlanningUsage | undefined, detail?: string) {
+  if (!usage || usage.durationMs !== undefined) return usage;
+  return { ...usage, durationMs: Math.max(0, Date.now() - usage.startedAt), detail };
 }
 
 // Keep the text-only history readable by clients already open during rollout.

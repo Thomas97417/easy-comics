@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { canDirect } from "../../agent/direction";
+import { attemptCharge } from "../../agent/costs";
 import { contextSchema, isImageCommand, planSchema } from "../../agent/commands";
 import { providerForModel } from "../../agent/models";
 import { validatePlan } from "../../agent/validate";
@@ -85,6 +86,7 @@ export const begin = mutation({
       step, direction: { ...turn.direction, stage: compare ? "comparing" : "looking", fingerprint },
       operations: [...(turn.operations ?? []), {
         tool: compare ? "compareComposition" : "directComposition", status: "running", startedAt: Date.now(),
+        target: pages.size === 1 ? "1 page" : pages.size + " pages",
       }],
     });
     await ctx.scheduler.runAfter(0, internal.agent.directorWorker.run, { id, step, renders, geometry, warnings });
@@ -136,6 +138,10 @@ export const finish = internalMutation({
     if (current?.status === "running") {
       current.status = error ? "review" : "done";
       current.durationMs = Date.now() - current.startedAt;
+      if (called) current.cost = attemptCharge(turn.settings.chatModel, cost);
+      current.detail = error ? "Analyse indisponible" : comparing
+        ? preferAfter ? "Version ajustée recommandée" : "Version initiale recommandée"
+        : plan ? "Ajustements proposés" : "Composition conservée";
     }
     await ctx.db.patch(id, {
       operations, running: false,
