@@ -26,7 +26,8 @@ export const linkStandaloneChapters = internalMutation({
       const conflictingSlug = slug && await ctx.db.query("series").withIndex("by_slug", (q) => q.eq("slug", slug)).first();
       const seriesId = await createSeriesForFirstChapter(ctx, {
         ownerId: creator.userId, creatorId, title, description, genre,
-        slug: conflictingSlug ? undefined : slug, cover: cover ?? pages[0], searchThumbnail: publication.searchThumbnail,
+        slug: conflictingSlug ? undefined : slug, cover: cover ?? pages[0],
+        cardThumbnail: publication.cardThumbnail, searchThumbnail: publication.searchThumbnail,
         coverIsPrivate: isPrivate, privateChapterCount: isPrivate ? 1 : undefined,
         lastPublishedAt: isPrivate ? undefined : _creationTime,
       });
@@ -34,7 +35,7 @@ export const linkStandaloneChapters = internalMutation({
       if (views) await ctx.db.insert("comicViewCounts", { targetId: seriesId, count: views.count });
       await syncSeriesCatalog(ctx, seriesId);
       await ctx.db.patch(_id, { seriesId, chapter: 1 });
-      if (!publication.searchThumbnail) await scheduleThumbnail(ctx, _id, cover ?? pages[0]);
+      if (!publication.cardThumbnail || !publication.searchThumbnail) await scheduleThumbnail(ctx, _id, cover ?? pages[0]);
     }
 
     for (const ownerId of owners) await recordCreations(ctx, ownerId);

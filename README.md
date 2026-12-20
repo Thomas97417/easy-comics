@@ -417,15 +417,15 @@ Lorsqu’un créateur modifie son nom dans les paramètres de son compte, Better
 
 ## Générer les miniatures du catalogue et de la recherche
 
-Convex génère les miniatures WebP en arrière-plan à la publication et à l’import. Une série et un chapitre qui partagent la même couverture utilisent le même fichier. Les cartes du catalogue utilisent la miniature si elle existe. Le carrousel, les fiches détaillées et le lecteur gardent les originaux.
+Convex génère deux miniatures WebP en arrière-plan à la publication et à l’import. Les cartes du catalogue utilisent le format de 720 × 1 440 px maximum, adapté aux écrans haute densité. La recherche utilise le format de 160 × 224 px maximum. Les proportions sont conservées sans agrandir les petites images. Une série et un chapitre qui partagent la même couverture réutilisent les deux fichiers. Le carrousel, les fiches détaillées et le lecteur gardent les originaux.
 
-Pour un catalogue existant, après la mise à jour des fonctions Convex, lancer depuis `packages/backend` sur le déploiement concerné.
+Pour un catalogue existant, y compris si les miniatures de recherche ont déjà été générées, déployer le schéma et les fonctions Convex puis lancer la commande suivante depuis `packages/backend` sur le déploiement concerné.
 
 ```bash
 bunx --bun convex run comics/thumbnailWorker:backfill
 ```
 
-Cette commande ignore les couvertures encore référencées dans Convex Storage. Le premier lot lance automatiquement les suivants, par groupes de 16 chapitres puis de 16 séries. La commande peut être relancée pour traiter les images manquantes. La recherche utilise la couverture d’origine en attendant sa miniature.
+Cette commande ignore les couvertures encore référencées dans Convex Storage. Le premier lot lance automatiquement les suivants, par groupes de 16 chapitres puis de 16 séries. La commande peut être relancée, seuls les formats manquants sont générés. Les cartes affichent la couverture d’origine en attendant leur miniature.
 
 Les avatars de recherche sont des WebP carrés de 112 pixels. Ils sont générés à la première publication et à chaque changement de photo, à partir des envois sur Trame ou des photos Google et GitHub. Le navigateur peut afficher directement les autres URL de profil, sauf celles du stockage de fichiers Convex. Les profils sans photo gardent leur initiale.
 

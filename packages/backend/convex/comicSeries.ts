@@ -158,7 +158,7 @@ export const listMine = query({
 });
 
 async function seriesCardWithViews(ctx: QueryCtx, entry: Doc<"series">, detail = false) {
-  const [card, views] = await Promise.all([seriesCard(ctx, entry, detail ? "original" : "search"), getViewCounter(ctx, entry._id)]);
+  const [card, views] = await Promise.all([seriesCard(ctx, entry, detail ? "original" : "card"), getViewCounter(ctx, entry._id)]);
   return { ...card, viewCount: views?.count ?? 0 };
 }
 
@@ -177,7 +177,7 @@ export const list = query({
     const cards = await Promise.all(result.page.map(async ({ seriesId, viewCount }) => {
       const series = await ctx.db.get(seriesId);
       if (!series || series.lastPublishedAt === undefined || !publicChapterCount(series)) return null;
-      return { ...await seriesCard(ctx, series, "search"), viewCount };
+      return { ...await seriesCard(ctx, series), viewCount };
     }));
     return { ...result, page: cards.filter((card) => card !== null) };
   },
@@ -204,7 +204,7 @@ export const suggestions = query({
       const cards = await Promise.all(matches.filter((row) => !read.has(row.seriesId)).slice(0, 5).map(async (row) => {
         const entry = await ctx.db.get(row.seriesId);
         if (!entry?.webtoon || !publicChapterCount(entry)) return null;
-        return { ...await seriesCard(ctx, entry, "search"), viewCount: row.viewCount };
+        return { ...await seriesCard(ctx, entry), viewCount: row.viewCount };
       }));
       return { tag, series: cards.filter((card) => card !== null) };
     }
