@@ -126,6 +126,10 @@ export const layerLabels = {
   effect: "Effet graphique",
 } satisfies Record<LayerKind, string>;
 
+export function layerTypeLabel(layer: Layer) {
+  return layer.kind === "text" && layer.sound ? "Onomatopée" : layerLabels[layer.kind];
+}
+
 export { pageFormats };
 
 export const layouts = [
