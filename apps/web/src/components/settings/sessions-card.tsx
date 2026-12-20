@@ -85,7 +85,7 @@ export default function SessionsCard() {
           </Button>
         </div>
       ) : sessions?.length ? (
-        <ul className="space-y-2">
+        <ul className="flex-1 space-y-2 overflow-y-auto contain-size [scrollbar-width:thin]">
           {sessions.map((session) => (
             <SessionListItem
               key={session.id}
@@ -107,7 +107,7 @@ export default function SessionsCard() {
           variant="destructive"
           disabled={busy}
           onClick={() => void revokeOtherSessions()}
-          className={cn(settingsAction, "max-w-full whitespace-normal")}
+          className={cn(settingsAction, "max-w-full self-start whitespace-normal")}
         >
           {revokingOthers ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <LogOut aria-hidden="true" className="size-4" />}
           {revokingOthers ? "Déconnexion…" : "Déconnecter les autres appareils"}
