@@ -97,7 +97,7 @@ export function ModelChoices<T extends string>({ choices, value, onSelect, disab
               {expanded === choice.value && (
                 <div className="space-y-2 rounded-md bg-muted/60 p-2">
                   <p className="text-xs leading-4 text-pretty">{choice.locked}</p>
-                  <p className="text-[11px] leading-4 text-muted-foreground">Studio inclut les modèles avancés et multiplie votre quota par quatre.</p>
+                  <p className="text-[11px] leading-4 text-muted-foreground">Studio inclut les modèles avancés. Votre consommation du mois est conservée.</p>
                   <DropdownMenuItem
                     render={<Link to="/settings" search={{ section: "subscription" }} target="_blank" rel="noopener" />}
                     className="comic-type justify-between bg-brand text-sm text-brand-foreground focus:bg-brand/90 focus:text-brand-foreground"

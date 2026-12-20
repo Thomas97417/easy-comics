@@ -20,7 +20,7 @@ export const forDictation = internalMutation({
 });
 
 export const connection = query({
-  // Clients renew their reactive read at a week or billing boundary. Time is always server-side.
+  // Clients renew their reactive read at the billing boundary. Time is always server-side.
   args: { refresh: v.optional(v.number()) },
   handler: async (ctx) => {
     const user = await requireComicUser(ctx);

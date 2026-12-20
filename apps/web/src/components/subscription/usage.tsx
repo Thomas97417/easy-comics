@@ -73,6 +73,8 @@ export function Usage({ subscription, compact = false }: { subscription: Subscri
   const { remaining, usage } = subscription;
   if (!usage) return <p role="status" className="text-muted-foreground">Quota temporairement indisponible.</p>;
   const low = remaining <= lowQuotaPercent;
+  const warning = remaining <= 5 ? "Quota presque épuisé" : low ? "Quota faible" :
+    remaining <= 25 ? "Dernier quart du quota" : null;
   return (
     <div className={compact ? "space-y-1.5 text-xs" : "space-y-3 text-sm"}>
       <div className="flex items-baseline gap-1.5">
@@ -81,7 +83,7 @@ export function Usage({ subscription, compact = false }: { subscription: Subscri
         <span className="text-muted-foreground">restants</span>
       </div>
       <progress
-        aria-label="Quota Trame restant cette semaine"
+        aria-label="Quota Trame mensuel restant"
         value={remaining}
         max={100}
         className={cn(
@@ -90,11 +92,11 @@ export function Usage({ subscription, compact = false }: { subscription: Subscri
         )}
       />
       <ResetTime subscription={subscription} />
-      {exhaustedQuota(subscription) && (
+      {exhaustedQuota(subscription) ? (
         <p role="status" className="text-pretty text-destructive">
           {remaining === 0 ? "Quota Trame épuisé." : "Solde insuffisant pour un nouvel appel Trame."} Aucun changement automatique de fournisseur.
         </p>
-      )}
+      ) : warning && <p role="status" className={low ? "text-destructive" : "text-primary"}>{warning}</p>}
       <Consumption usage={usage} />
     </div>
   );

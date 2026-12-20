@@ -16,8 +16,9 @@ function monthlyPrice(amount: number, currency: string) {
   return format.format(amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
 }
 
-export function Plans({ plans, busy, visit, portal }: {
+export function Plans({ plans, studioFactor, busy, visit, portal }: {
   plans: MonthlyPlans;
+  studioFactor?: string;
   busy?: Destination;
   visit: (destination: Destination) => void;
   portal: ReactNode;
@@ -36,10 +37,10 @@ export function Plans({ plans, busy, visit, portal }: {
                   </strong>
                   / mois
                 </p>
-                {tier === "studio" && (
+                {tier === "studio" && studioFactor && (
                   <span className="inline-flex -rotate-3 items-center gap-1 border border-brand-foreground bg-brand px-2 py-1 text-brand-foreground shadow-[2px_2px_0_var(--foreground)]">
                     <span className="comic-type text-base">Quota</span>
-                    <strong className="text-base leading-none font-extrabold">×4</strong>
+                    <strong className="text-base leading-none font-extrabold">×{studioFactor}</strong>
                     <span className="sr-only">par rapport à Pro</span>
                   </span>
                 )}
@@ -64,7 +65,7 @@ export function Plans({ plans, busy, visit, portal }: {
       <div className="flex flex-wrap items-center gap-3">
         <p className="flex flex-1 basis-80 items-start gap-2 text-xs leading-5 text-pretty text-muted-foreground">
           <LockKeyhole aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-          Quota renouvelé chaque semaine. Abonnement renouvelé chaque mois. Polar affiche le total TTC avant paiement.
+          Le quota revient à 100 % à chaque renouvellement mensuel de l’abonnement. Polar affiche le total TTC avant paiement.
           Vous pouvez résilier depuis le portail Polar.
         </p>
         {portal}

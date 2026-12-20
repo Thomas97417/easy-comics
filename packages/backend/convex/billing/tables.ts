@@ -7,15 +7,21 @@ export const billingTables = {
   trameUsage: defineTable({
     ownerId: v.string(),
     subscriptionId: v.string(),
-    weekStart: v.number(),
+    periodStart: v.optional(v.number()),
+    // Kept until renewal for reservations made before the monthly rollout.
+    weekStart: v.optional(v.number()),
     chat: v.number(),
     images: v.number(),
   }).index("by_owner", ["ownerId", "subscriptionId"]),
 };
 
-export const reservation = v.object({
+const hold = {
   usageId: v.id("trameUsage"),
-  weekStart: v.number(),
   bucket: v.union(v.literal("chat"), v.literal("images")),
   amount: v.number(),
-});
+};
+
+export const reservation = v.union(
+  v.object({ ...hold, periodStart: v.number() }),
+  v.object({ ...hold, weekStart: v.number() }),
+);

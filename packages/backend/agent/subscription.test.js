@@ -1,59 +1,13 @@
-import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { createHmac } from "node:crypto";
-import { api, components, internal } from "../convex/_generated/api";
+import { api, components } from "../convex/_generated/api";
 import { httpRouter } from "convex/server";
 import { createPolar, polar } from "../convex/billing/client";
-import { week, weeklyBudget } from "../convex/billing/config";
+import { end, env, iso, now, setupSubscriptions, start, subscriber } from "./subscription-fixtures";
 import { defaultOptions, defaultOptionsByProvider } from "./models";
-import { agent, draftKey, provider, restoreMocks, routerStream, sendArgs, setup } from "./fixtures";
+import { agent, draftKey, provider, routerStream, sendArgs, setup } from "./fixtures";
 
-const env = {
-  SITE_URL: "https://trame.example.org",
-  POLAR_SERVER: "sandbox",
-  POLAR_ORGANIZATION_TOKEN: "test-token",
-  POLAR_WEBHOOK_SECRET: "test-secret",
-  POLAR_PRO_PRODUCT_ID: "pro-id",
-  POLAR_STUDIO_PRODUCT_ID: "studio-id",
-  TRAME_OPENROUTER_KEY: "trame-only",
-  TRAME_WEEKLY_USD: "0.20",
-  TRAME_WEEKLY_CHAT_USD: "0.10",
-  TRAME_WEEKLY_IMAGES_USD: "0.20",
-};
-const saved = Object.fromEntries([...Object.keys(env), "TRAME_WEEKLY_STUDIO_USD"].map((key) => [key, process.env[key]]));
-beforeEach(() => {
-  Object.assign(process.env, env);
-  delete process.env.TRAME_WEEKLY_STUDIO_USD;
-});
-afterEach(() => {
-  restoreMocks();
-  for (const [key, value] of Object.entries(saved)) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  }
-});
-
-const iso = (time) => new Date(time).toISOString();
-const now = Date.now();
-const start = now - week * 2 - 60_000;
-const details = {
-  id: "sub", customerId: "cust", productId: "pro-id", checkoutId: null,
-  createdAt: iso(start), modifiedAt: iso(start), startedAt: iso(start),
-  amount: 1499, currency: "eur", recurringInterval: "month", status: "active",
-  currentPeriodStart: iso(start), currentPeriodEnd: iso(now + week * 2),
-  cancelAtPeriodEnd: false, endedAt: null, metadata: {},
-};
-
-async function subscriber(overrides = {}) {
-  const fixture = await setup();
-  const { t, alice } = fixture;
-  await t.mutation(components.polar.lib.insertCustomer, { userId: "alice", id: "cust" });
-  const update = (patch) => t.mutation(components.polar.lib.updateSubscription, {
-    subscription: { ...details, modifiedAt: iso(now), ...patch },
-  });
-  await update(overrides);
-  const usage = async () => (await alice.query(agent.keys.connection, {})).billing.subscription;
-  return { ...fixture, usage, update };
-}
+setupSubscriptions();
 
 test("les sessions Polar utilisent uniquement le compte connecté et les produits mensuels configurés", async () => {
   const { t, alice } = await setup();
@@ -102,7 +56,7 @@ test("la signature, les doublons et les événements Polar désordonnés sont tr
       data: {
         id: "sub", customer_id: "cust", product_id: "pro-id", checkout_id: null, status,
         created_at: iso(start), modified_at: iso(modified), amount: 1499, currency: "eur", recurring_interval: "month",
-        recurring_interval_count: 1, current_period_start: iso(start), current_period_end: iso(now + week),
+        recurring_interval_count: 1, current_period_start: iso(start), current_period_end: iso(end),
         started_at: iso(start), ended_at: null, cancel_at_period_end: false, canceled_at: null, ends_at: null,
         metadata: {}, trial_start: null, trial_end: null, discount_id: null, seats: null,
         customer_cancellation_reason: null, customer_cancellation_comment: null,
@@ -137,59 +91,9 @@ test.each(["Pro", "Studio"])("Trame %s utilise Haiku par défaut et conserve les
   expect((await alice.query(agent.studio.get, { draftKey })).settings.chatModel).toBe("trame/flash");
 });
 
-test("les anciens budgets et les dépenses en cours sont réunis sans remise à zéro", async () => {
-  delete process.env.TRAME_WEEKLY_USD;
-  expect(weeklyBudget("pro")).toBe(300_000);
-  expect(weeklyBudget("studio")).toBe(1_200_000);
-  const { t, usage } = await subscriber();
-  await t.run((ctx) => ctx.db.insert("trameUsage", {
-    ownerId: "alice", subscriptionId: "sub", weekStart: start + week * 2, chat: 90_000, images: 150_000,
-  }));
-  expect(await usage()).toMatchObject({
-    remaining: 20, usage: { chat: 30, images: 50 }, chatAvailable: { "trame/flash": true },
-    imageRates: { "trame/seedream": 6 },
-  });
-  process.env.TRAME_WEEKLY_USD = "0";
-  expect(weeklyBudget("pro")).toBeUndefined();
-  process.env.TRAME_WEEKLY_USD = "0.20";
-  expect(weeklyBudget("pro")).toBe(200_000);
-  expect(await usage()).toMatchObject({ remaining: 0, chatAvailable: { "trame/flash-lite": false } });
-});
-
-test("les budgets explicites de Pro et Studio s’appliquent aux dépenses de la semaine sans les réinitialiser", async () => {
-  process.env.TRAME_WEEKLY_USD = "1.25";
-  process.env.TRAME_WEEKLY_STUDIO_USD = "4.15";
-  expect(weeklyBudget("pro")).toBe(1_250_000);
-  expect(weeklyBudget("studio")).toBe(4_150_000);
-  const { t, alice, usage, update } = await subscriber();
-  const id = await t.run((ctx) => ctx.db.insert("trameUsage", {
-    ownerId: "alice", subscriptionId: "sub", weekStart: start + week * 2, chat: 250_000, images: 1_000_000,
-  }));
-  expect(await usage()).toMatchObject({ remaining: 0, usage: { chat: 20, images: 80 } });
-  await update({ productId: "studio-id", modifiedAt: iso(now + 100) });
-  const studio = await usage();
-  expect(studio.remaining).toBeCloseTo(100 * 2.90 / 4.15);
-  expect(studio.chat).toBe(studio.remaining);
-  expect(studio.images).toBe(studio.remaining);
-  expect(studio.imageRates["trame/sunburst"]).toBeCloseTo(100 * 0.15 / 4.15);
-  await t.run((ctx) => ctx.db.patch(id, { images: 3_900_000 }));
-  expect((await usage()).remaining).toBe(0);
-  await expect(alice.mutation(agent.turns.send, sendArgs)).rejects.toThrow("Quota Trame");
-});
-
-test("seule l’absence de budget Studio déclenche le multiplicateur historique", () => {
-  process.env.TRAME_WEEKLY_USD = "1.25";
-  expect(weeklyBudget("studio")).toBe(5_000_000);
-  for (const value of ["", "0", "-1", "4,15"]) {
-    process.env.TRAME_WEEKLY_STUDIO_USD = value;
-    expect(weeklyBudget("studio")).toBeUndefined();
-    expect(weeklyBudget("pro")).toBe(1_250_000);
-  }
-});
-
 test("les appels d’outils et les illustrations partagent le quota Trame avec un détail par usage", async () => {
   const { alice, bob, usage, queued, state, update } = await subscriber();
-  expect(await usage()).toMatchObject({ remaining: 100, usage: { chat: 0, images: 0 }, resetsAt: start + week * 3 });
+  expect(await usage()).toMatchObject({ remaining: 100, usage: { chat: 0, images: 0 }, resetsAt: end });
   await bob.mutation(agent.studio.configure, { draftKey, settings: defaultOptionsByProvider.trame });
   await expect(bob.mutation(agent.turns.send, sendArgs)).rejects.toThrow("Abonnement");
   await expect(alice.action(api.billing.polar.redirect, { destination: "studio" })).rejects.toThrow("déjà");
@@ -214,7 +118,7 @@ test("les appels d’outils et les illustrations partagent le quota Trame avec u
     expect(request.headers.get("authorization")).toBe("Bearer trame-only");
     expect((await request.json()).model).toBe("bytedance-seed/seedream-5-0-flash");
   }
-  await update({ cancelAtPeriodEnd: true, currentPeriodStart: iso(now) });
+  await update({ cancelAtPeriodEnd: true, endsAt: iso(end) });
   expect(await usage()).toMatchObject({ canceling: true, remaining: 47.5, usage: { chat: 12.5, images: 40 } });
   await update({ productId: "studio-id", modifiedAt: iso(now + 100) });
   expect(await usage()).toMatchObject({ tier: "studio", remaining: 86.875, usage: { chat: 3.125, images: 10 } });
@@ -239,7 +143,7 @@ test("Trame compte chaque appel de correction une fois et garde les prix interne
 });
 
 test("un quota épuisé entre le diagnostic et la correction bloque l’appel suivant", async () => {
-  process.env.TRAME_WEEKLY_USD = "0.01";
+  process.env.TRAME_MONTHLY_USD = "0.01";
   const { alice, usage, queued, state } = await subscriber();
   const commands = [{ tool: "updatePage", pageId: "p1", patch: { margin: 600 } }];
   const mock = spyOn(globalThis, "fetch").mockImplementation(async () =>
@@ -253,30 +157,8 @@ test("un quota épuisé entre le diagnostic et la correction bloque l’appel su
   expect((await usage()).remaining).toBe(0);
 });
 
-test("deux conversations ne peuvent pas dépenser la même réserve et la semaine suivante repart à 100 %", async () => {
-  process.env.TRAME_WEEKLY_USD = "0.005";
-  const { t, alice, usage, update } = await subscriber();
-  const id = await alice.mutation(agent.turns.send, sendArgs);
-  const other = await alice.mutation(agent.turns.send, { ...sendArgs, draftKey: crypto.randomUUID() });
-  const steps = internal.agent.steps;
-  const progress = { step: 0, calls: 1, tokens: 0, partial: "", activity: [], costKnown: true, spent: 0 };
-  for (const ticket of [id, other]) await t.mutation(steps.take, { id: ticket, step: 0 });
-  expect(await t.mutation(steps.progress, { ...progress, id })).toBe(true);
-  expect(await t.mutation(steps.progress, { ...progress, id: other })).toBe(false);
-  expect((await usage()).remaining).toBe(0);
-  await expect(alice.mutation(agent.turns.send, { ...sendArgs, draftKey: crypto.randomUUID() })).rejects.toThrow("Quota Trame");
-  await t.mutation(steps.progress, { ...progress, id, usageCost: 0.0025 });
-  await t.mutation(steps.progress, { ...progress, id, usageCost: 0.0025 });
-  expect((await usage()).remaining).toBe(50);
-  await update({ currentPeriodStart: iso(now), currentPeriodEnd: iso(now + week * 4) });
-  expect((await usage()).remaining).toBe(50);
-  const clock = spyOn(Date, "now").mockReturnValue(now + week);
-  expect(await usage()).toMatchObject({ remaining: 100, usage: { chat: 0, images: 0 }, resetsAt: start + week * 4 });
-  clock.mockRestore();
-});
-
 test("les images peuvent épuiser le solde de l’assistant dans tous les projets", async () => {
-  process.env.TRAME_WEEKLY_USD = "0.09";
+  process.env.TRAME_MONTHLY_USD = "0.09";
   const { alice, usage, queued } = await subscriber();
   provider(undefined, undefined, "trame-only");
   const id = await alice.mutation(agent.turns.send, sendArgs);
@@ -288,7 +170,7 @@ test("les images peuvent épuiser le solde de l’assistant dans tous les projet
 });
 
 test("le chat réduit le budget du lot et le choix personnel ne prélève rien sur Trame", async () => {
-  process.env.TRAME_WEEKLY_USD = "0.08";
+  process.env.TRAME_MONTHLY_USD = "0.08";
   const { alice, state, usage, queued } = await subscriber();
   const calls = provider(undefined, undefined, "trame-only");
   const id = await alice.mutation(agent.turns.send, sendArgs);
@@ -304,31 +186,6 @@ test("le chat réduit le budget du lot et le choix personnel ne prélève rien s
   });
   const images = globalThis.fetch.mock.calls.map(([url, init]) => new Request(url, init)).filter((r) => r.url.endsWith("/images"));
   expect(images.map((r) => r.headers.get("authorization"))).toEqual(["Bearer test-only", "Bearer test-only"]);
-});
-
-test("une réponse tardive après annulation ne modifie pas le quota de la nouvelle semaine", async () => {
-  const { t, alice, usage } = await subscriber();
-  const steps = internal.agent.steps;
-  const progress = { step: 0, calls: 1, tokens: 0, partial: "", activity: [], costKnown: true, spent: 0 };
-  const startCall = async (requestId) => {
-    const id = await alice.mutation(agent.turns.send, { ...sendArgs, requestId });
-    await t.mutation(steps.take, { id, step: 0 });
-    await t.mutation(steps.progress, { ...progress, id });
-    return id;
-  };
-  const first = await startCall(crypto.randomUUID());
-  await alice.mutation(agent.turns.finish, { id: first, applied: false });
-  expect((await usage()).remaining).toBe(97.5);
-  const clock = spyOn(Date, "now").mockReturnValue(now + week);
-  try {
-    const second = await startCall(crypto.randomUUID());
-    expect(await t.mutation(steps.progress, { ...progress, id: first, usageCost: 0.06 })).toBe(false);
-    expect((await usage()).remaining).toBe(97.5);
-    await t.mutation(steps.fail, { id: second, step: 0, error: "Délai dépassé" });
-    expect((await usage()).remaining).toBe(97.5);
-  } finally {
-    clock.mockRestore();
-  }
 });
 
 test("un changement de fournisseur dans un autre onglet ne débite pas le compte personnel", async () => {

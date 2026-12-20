@@ -16,7 +16,7 @@ export function AccountDetails() {
     <>
       <div className="sticky top-0 z-10 flex items-center justify-between bg-popover py-2 pr-2 pl-3.5">
         <PopoverTitle className="text-[15px] font-semibold tracking-tight">
-          {sub ? "Quota Trame" : "Mon compte IA"}
+          {sub ? "Quota mensuel Trame" : "Mon compte IA"}
         </PopoverTitle>
         <PopoverClose render={<IconButton label="Fermer le compte" />}><X /></PopoverClose>
       </div>

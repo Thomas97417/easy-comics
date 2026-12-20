@@ -6,9 +6,10 @@ import { AccountDropZone } from "./account-drop-zone";
 
 setupProjectTabs();
 
+const renewal = Date.now() + 28 * 86_400_000;
 const subscription = {
   tier: "pro", remaining: 64, usage: { chat: 8, images: 28 },
-  resetsAt: Date.now() + 86400000, expiresAt: Date.now() + 172800000,
+  resetsAt: renewal, expiresAt: renewal,
   chatAvailable: { "trame/flash": true, "trame/flash-lite": true },
   imageRates: { "trame/seedream": 10, "trame/nano-banana": 25 },
 };
@@ -66,7 +67,7 @@ test("la jauge et le détail de la consommation suivent le quota du compte", asy
   expect(arcs()).toEqual(["64 100"]);
   expect(within(account).queryByText("64")).toBeNull();
   expect(within(account).getByText(/64 % restants/).classList.contains("sr-only")).toBe(true);
-  expect(popover.getByRole("progressbar", { name: /Quota Trame/ }).value).toBe(64);
+  expect(popover.getByRole("progressbar", { name: "Quota Trame mensuel restant" }).value).toBe(64);
   expect(popover.getByText(/Réinitialisation le/).dateTime).toBe(new Date(subscription.resetsAt).toISOString());
   const details = popover.getByRole("button", { name: /Détail de la consommation.*36 %/ });
   expect(details.getAttribute("aria-expanded")).toBe("false");
@@ -95,6 +96,16 @@ test("le compte gratuit donne accès aux réglages sans afficher de quota", asyn
   expect(popover.getByRole("link", { name: "Connexions IA" })).toBeTruthy();
   expect(popover.getByRole("link", { name: "Découvrir Trame Pro" })).toBeTruthy();
   expect(popover.queryByRole("button", { name: /^(Assistant|Images)/ })).toBeNull();
+});
+
+test("les avertissements du quota mensuel suivent le solde encore utilisable", async () => {
+  const { popover, connection } = await setup();
+  for (const [remaining, message] of [[25, "Dernier quart du quota"], [10, "Quota faible"], [5, "Quota presque épuisé"]]) {
+    await act(async () => connection.set({ billing: { enabled: true, subscription: {
+      ...subscription, remaining, usage: { chat: 8, images: 92 - remaining },
+    } } }));
+    expect(popover.getByRole("status").textContent).toBe(message);
+  }
 });
 
 test("le détail ouvert suit le coût des appels même si le solde ne permet plus aucune demande", async () => {

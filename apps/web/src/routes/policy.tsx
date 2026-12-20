@@ -16,7 +16,7 @@ export const Route = createFileRoute("/policy")({
 function PolicyPage() {
   return (
     <LegalPage
-      title={title} updated="2026-12-15" sections={sections}
+      title={title} updated="2026-12-20" sections={sections}
       related={{ to: "/terms", label: "Conditions d’utilisation" }}
     />
   );
@@ -138,7 +138,7 @@ const sections = [
         Pour ouvrir un abonnement, Trame utilise votre adresse e-mail et votre identifiant de compte
         pour vous associer à un client Polar. Vous saisissez vos informations de paiement chez Polar.
         Le composant Polar de Convex synchronise les informations de facturation et d’abonnement.
-        Trame enregistre la consommation hebdomadaire de l’assistant et des illustrations pour
+        Trame enregistre la consommation mensuelle de l’assistant et des illustrations pour
         appliquer le quota commun de votre offre. Consultez la{" "}
         <a href="https://polar.sh/legal/privacy-policy">politique de confidentialité de Polar</a>
         {" "}pour connaître le traitement de vos données de paiement.
