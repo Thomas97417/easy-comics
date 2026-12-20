@@ -25,15 +25,54 @@
         "@dnd-kit/core": "^6.3.1",
         "@dnd-kit/sortable": "^10.0.0",
         "@fontsource-variable/inter": "^5.2.8",
+        "@fontsource/almendra": "^5.3.1",
         "@fontsource/anton": "^5.3.1",
+        "@fontsource/architects-daughter": "^5.3.1",
+        "@fontsource/audiowide": "^5.3.1",
+        "@fontsource/balsamiq-sans": "^5.3.1",
         "@fontsource/bangers": "^5.3.1",
         "@fontsource/barlow-condensed": "^5.3.1",
+        "@fontsource/bubblegum-sans": "^5.3.1",
+        "@fontsource/caveat": "^5.3.1",
+        "@fontsource/chakra-petch": "^5.3.1",
+        "@fontsource/chewy": "^5.3.1",
+        "@fontsource/cinzel": "^5.3.1",
         "@fontsource/comic-neue": "^5.3.1",
+        "@fontsource/comic-relief": "^5.3.1",
+        "@fontsource/coming-soon": "^5.3.1",
+        "@fontsource/creepster": "^5.3.1",
+        "@fontsource/dancing-script": "^5.3.1",
         "@fontsource/dm-serif-text": "^5.3.1",
+        "@fontsource/faster-one": "^5.3.1",
+        "@fontsource/fredoka": "^5.3.1",
+        "@fontsource/indie-flower": "^5.3.1",
+        "@fontsource/itim": "^5.3.1",
         "@fontsource/kalam": "^5.3.1",
         "@fontsource/lilita-one": "^5.3.1",
+        "@fontsource/lora": "^5.3.1",
+        "@fontsource/luckiest-guy": "^5.3.1",
+        "@fontsource/m-plus-rounded-1c": "^5.3.1",
+        "@fontsource/medievalsharp": "^5.3.1",
+        "@fontsource/metal-mania": "^5.3.1",
+        "@fontsource/neucha": "^5.3.1",
+        "@fontsource/nosifer": "^5.3.1",
+        "@fontsource/nunito": "^5.3.1",
+        "@fontsource/orbitron": "^5.3.1",
+        "@fontsource/oswald": "^5.3.1",
+        "@fontsource/pacifico": "^5.3.1",
         "@fontsource/patrick-hand": "^5.3.1",
+        "@fontsource/permanent-marker": "^5.3.1",
+        "@fontsource/pirata-one": "^5.3.1",
+        "@fontsource/playfair-display": "^5.3.1",
+        "@fontsource/racing-sans-one": "^5.3.1",
+        "@fontsource/rubik-wet-paint": "^5.3.1",
+        "@fontsource/shadows-into-light": "^5.3.1",
+        "@fontsource/sniglet": "^5.3.1",
         "@fontsource/space-mono": "^5.3.1",
+        "@fontsource/special-elite": "^5.3.1",
+        "@fontsource/uncial-antiqua": "^5.3.1",
+        "@fontsource/vt323": "^5.3.1",
+        "@fontsource/zen-kaku-gothic-new": "^5.3.2",
         "@my-better-t-app/backend": "workspace:*",
         "@my-better-t-app/env": "workspace:*",
         "@tailwindcss/vite": "^4.1.8",
@@ -413,23 +452,101 @@
 
     "@fontsource-variable/inter": ["@fontsource-variable/inter@5.3.1", "", {}, "sha512-McJ04rv2/XRd98ijTMKdCTKTDn3DLEiKQ3ZwZ2/DZ+SZPLDVyBkmECYEOV322SwIljiiUzis+IZ6NxZ7+bUPQQ=="],
 
+    "@fontsource/almendra": ["@fontsource/almendra@5.3.1", "", {}, "sha512-WIu8qconVVViSYaIM2xTR0kgmW6jL1p+xYueYXdQ7kaW+Rf/FT2KUSuyXX5z60hziQs12DJo5K6fsn5ZxtHCrg=="],
+
     "@fontsource/anton": ["@fontsource/anton@5.3.1", "", {}, "sha512-pwBxmiujC534yqy9tn2AXtBTavn9tXFADurVOSJmcu6W3QFTNr4A9r+u/BP50dJBDljkByH+neXr7ISteKt0Fg=="],
+
+    "@fontsource/architects-daughter": ["@fontsource/architects-daughter@5.3.1", "", {}, "sha512-MZaRD6W5oQ7r+d9AfR2xQwQLmP+Z67XPYEU/IEJlMGv0UYLqid6LoaBh3WBzMXjF+PfFQDylvskY7U693VBTQA=="],
+
+    "@fontsource/audiowide": ["@fontsource/audiowide@5.3.1", "", {}, "sha512-4IXduNq4xnH7lltESqFwBrnEkL6e9XwYsybIpaS2k42hvEETYLPS8bLdDhm71meQVkDXaqJRIC8HlOsS6aoj8Q=="],
+
+    "@fontsource/balsamiq-sans": ["@fontsource/balsamiq-sans@5.3.1", "", {}, "sha512-Yq/P3nzi3jUoznp3JetEvtmCc3iLe2Yj84FHOkIPP3cHyDgyO5Y06xHRqMCrF6ETRmownUMP2KEVG6KuBlwuJg=="],
 
     "@fontsource/bangers": ["@fontsource/bangers@5.3.1", "", {}, "sha512-L1n8Io4bVm2JwEMvjq3wjlkR40faOhC1/LH7A/3aIKVG8+6j/ynoCKjIoWN8riIP2cHdi4oMZ0Z8nvMD/AWIkg=="],
 
     "@fontsource/barlow-condensed": ["@fontsource/barlow-condensed@5.3.1", "", {}, "sha512-SEowCWoitdlMlYn4zSME7DcmpLwU5KFOnoyetqwJ7FowreqvUlBVIF1vD4csKU8zEcRMOlcE8yBmf0nuJKXBrg=="],
 
+    "@fontsource/bubblegum-sans": ["@fontsource/bubblegum-sans@5.3.1", "", {}, "sha512-tRjvpXIz75GE6k0Qcy+mOjojsTbw0NeChZLrbXV85/QHBKs2sT3FpsfXr7/92TJgapTa6+sWfnvcoRBVw67OHA=="],
+
+    "@fontsource/caveat": ["@fontsource/caveat@5.3.1", "", {}, "sha512-iLWolDy4/kxYfQBOOfiTDNqTCKuGon5sU29GDXPyYJbR3FZABOpjQf+FTnEFhv7yCIY6klQZ1ex6oBi3umnSsQ=="],
+
+    "@fontsource/chakra-petch": ["@fontsource/chakra-petch@5.3.1", "", {}, "sha512-iaiiswPq+z+jp4eNJBheTqhEnU3ykOHTqHBVYqk/g1qOJBfWAFdzTR7d1iFGmL38ZEFdNIPw7PbYkADYdwb7UA=="],
+
+    "@fontsource/chewy": ["@fontsource/chewy@5.3.1", "", {}, "sha512-F12FV6oefp5jfTgac9rYHjG6e1SvKdUMPNuKoKtCVswYQr1j75Bt56QQ3r3XFzOhuN3YaCRvLq0vLxSzVtQwUQ=="],
+
+    "@fontsource/cinzel": ["@fontsource/cinzel@5.3.1", "", {}, "sha512-ufbWVewK5gDCQ2PFu4JX2jQ6IQxXyyLfcLBTHew8DXnF20/sXwewVK/mE1awA4/c03zKSJk5L/YxwEwcBRXmzg=="],
+
     "@fontsource/comic-neue": ["@fontsource/comic-neue@5.3.1", "", {}, "sha512-6ERto+92eOpG2inOrQf4KdgObng3W266D00qsq7DMaGms/MfUZTzupIJeX1Id+SzOF4of8ymY78WbruyWPWPGA=="],
 
+    "@fontsource/comic-relief": ["@fontsource/comic-relief@5.3.1", "", {}, "sha512-d9wS1+bBjb2ww30zQuvJx87t1BdYj2cRugXuJpQO1mnhLinAbG04yLKW1CP9TXbwVZ+X0r47+SrsXFWi4KRWHA=="],
+
+    "@fontsource/coming-soon": ["@fontsource/coming-soon@5.3.1", "", {}, "sha512-67V0flVsJrtvbslSQzn4mSyKXvYX0VqeArq8mqaOt1onp4cVydsTJmoD+blrxPwz773krjRnh+XMcnxbtjBm5g=="],
+
+    "@fontsource/creepster": ["@fontsource/creepster@5.3.1", "", {}, "sha512-lLQurfGv7p/5oGSJ2td8CBvEGa8eqwHGYwR8a0RXFw5xvRgH+2ZB1wq3H9abucpqlAS1VapZrV6XjVSN2Obs5Q=="],
+
+    "@fontsource/dancing-script": ["@fontsource/dancing-script@5.3.1", "", {}, "sha512-BwWzi5Q+zNZkjrGdO0Ttwjnp5VgM6O3tSyeiyZzZFhTmXI2l2CLC3cpqYwBnstcCYezylbgK6dJPbwur6NkW2Q=="],
+
     "@fontsource/dm-serif-text": ["@fontsource/dm-serif-text@5.3.1", "", {}, "sha512-Y7gNGKlZb16aZfdJTGHOimAgF5w1HIvmlOxyBwxlPXuDLIiFRO6t7ND4ZusCnNBxRPbfiDHcDM1dSPVuMz8uRg=="],
+
+    "@fontsource/faster-one": ["@fontsource/faster-one@5.3.1", "", {}, "sha512-YTxRsaki9GRnBKAvHQxUMaed+J/w6ZMqg/lk63cKU1pyH8TmTHH3GxU3DYaBpIHKSPW8oqCa3tULnki8h0/qIA=="],
+
+    "@fontsource/fredoka": ["@fontsource/fredoka@5.3.1", "", {}, "sha512-SlxQ/5ycMIup/ydXYrXJylo2b1Mw9h4efFKtbJQc2HsKtJDz0229qr5wY7McOiwIxpY5xJKBk6y+sLyOAf1E+g=="],
+
+    "@fontsource/indie-flower": ["@fontsource/indie-flower@5.3.1", "", {}, "sha512-tTKu+skE11BM7U9Dth51mNvpTzN2qESdC/hzju+Gkvf5pszVd53wZ2amkXlX/PicSLGQmXv7jgqJhKhpTmMEpg=="],
+
+    "@fontsource/itim": ["@fontsource/itim@5.3.1", "", {}, "sha512-uQSq8c5nkprbRD6u44bV09n598UO986ZChlM+Eg8EFjf3TIZ9uMjVn2hE6OxeKRirfRzSeE8BHVE8X/IepuWsQ=="],
 
     "@fontsource/kalam": ["@fontsource/kalam@5.3.1", "", {}, "sha512-QpaS1JPtB6h3nSMars+m4XQzTmPFzIjLbpufaRO1V3CuLLbYFkCnw2T75BoHvGsvAveIM/0FMV9K9NnayEDtZw=="],
 
     "@fontsource/lilita-one": ["@fontsource/lilita-one@5.3.1", "", {}, "sha512-L/RE6BZiqJt75wu6A4a2Np1FONioWxEONPS1n67PuhusLZb5RnHZww9rog+IlVC4WLDmlMp6PZBKvcoPgrpuVA=="],
 
+    "@fontsource/lora": ["@fontsource/lora@5.3.1", "", {}, "sha512-0hXt42iaD/kCVHxBi5Txxc09vHsaAvOAaaFkVNmEYRcrccfdbYyJjBts2A6HjTuD+2MkThQM3O7UVAoIBR3nXg=="],
+
+    "@fontsource/luckiest-guy": ["@fontsource/luckiest-guy@5.3.1", "", {}, "sha512-yUCmCgdYxFSCzfli/nADlD5KNxUcLYbfqCNsifIxofK2XAa2UqAZgXDsBxIDO+SPr9eUj0dOJEPSvx4eBJU0NA=="],
+
+    "@fontsource/m-plus-rounded-1c": ["@fontsource/m-plus-rounded-1c@5.3.1", "", {}, "sha512-G6Ta2plpcS/OD2h2djA3kpxeuyhd36b8WEdNpb1poyhKF7PMTFC2jTuWGb250Ds6QeIZm7hB0ztlVITgZ5E/Pw=="],
+
+    "@fontsource/medievalsharp": ["@fontsource/medievalsharp@5.3.1", "", {}, "sha512-fyJKVZMQ4u5hNK4ZYERpkSk3poKTtxYAbsKN3j2wpVznT+AiqHmAvnLfUruwELTbHVijWYfcwNc57VEYr7+z8A=="],
+
+    "@fontsource/metal-mania": ["@fontsource/metal-mania@5.3.1", "", {}, "sha512-c9qHG08f/rRef0pC60hitPVhO4yW8/Ruk+rtG/yhHRxx0PcWhi7UVni4xGTK5mvV4n7hC4qoTZAN0yZR5lMllg=="],
+
+    "@fontsource/neucha": ["@fontsource/neucha@5.3.1", "", {}, "sha512-f4AJ5wuglxxTiejDKf8DIuwhg1oM4WECzP+SI4wsMogFhbfIEDDnBNUMI7/mA/UY88ip7hfi81KtjrtKeXbFyA=="],
+
+    "@fontsource/nosifer": ["@fontsource/nosifer@5.3.1", "", {}, "sha512-M6j4+wVlKgPQ/fSs16Jm41O1Lvo6nAfPx7y2K7mn/NTvmNXNXuZUpfsOPnK/y9HAF6/vWAdfBQB3CJkAhUk/eA=="],
+
+    "@fontsource/nunito": ["@fontsource/nunito@5.3.1", "", {}, "sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA=="],
+
+    "@fontsource/orbitron": ["@fontsource/orbitron@5.3.1", "", {}, "sha512-0dsV3MHJq9rI6MECGxD1h8ls/3U9vVUTcl/u7EhbhGmSe3LxxM472Fpheau7WCrmSvtmKldUgZO7B1yDv5sSGQ=="],
+
+    "@fontsource/oswald": ["@fontsource/oswald@5.3.1", "", {}, "sha512-O361rZh0GFNCui7R9o8i2meojQS0u5INNqZdSk5hQ0lRRmoz5Ua4Q8qu2Bl2F97R7rz7oupTsQPeUW4rEwFPSw=="],
+
+    "@fontsource/pacifico": ["@fontsource/pacifico@5.3.1", "", {}, "sha512-t6Eh849ji8bdklgZONk3s2ycykL5cBwzFInPBtAgoEOBZDwzRxj44xw93nP8FfORqc5k3GNIJe/8N1rMNVKPuQ=="],
+
     "@fontsource/patrick-hand": ["@fontsource/patrick-hand@5.3.1", "", {}, "sha512-09gcMbAZtSC6L2zNQbG8gzk/F/899zlTAHTaKZk0J3YepQf0q1XLgWlWztijKfXyg/wTOG2psBgsMd+aPMAkAw=="],
 
+    "@fontsource/permanent-marker": ["@fontsource/permanent-marker@5.3.1", "", {}, "sha512-SFmKIu0K0K5kV1nXKgkQy/xvWv9bxaTu4+Dtylo9tbE0PQZYgyR2L1Q5au0jX8oou+YK81hpwILA9z7/fgSy5w=="],
+
+    "@fontsource/pirata-one": ["@fontsource/pirata-one@5.3.1", "", {}, "sha512-+6+OJsJJefD/NDa2uXmY3/OGv4xRnAytRAwTIGrZPsdfOxKKZg/gY5zX52oQkkvF1sft4amvkfAxgs4FD0QlNA=="],
+
+    "@fontsource/playfair-display": ["@fontsource/playfair-display@5.3.1", "", {}, "sha512-PiMKXAJBm2zIICOFnOMVF/RR4i3ebwyrS/YSMq6w1qLEkQchKAJjHuDG73ikB0VPQ5yZk/h2K6tUxX+oFrubiQ=="],
+
+    "@fontsource/racing-sans-one": ["@fontsource/racing-sans-one@5.3.1", "", {}, "sha512-+Deo6GkZlyZv6aLVt9qVF1sBBr4sQRkSofKU3VvryevugP02ckNKEOfjFdc8TC1VdqeiGXsem/wkpJmAmFlnGA=="],
+
+    "@fontsource/rubik-wet-paint": ["@fontsource/rubik-wet-paint@5.3.1", "", {}, "sha512-4J9zOSfwj+VoB7KeBxwxOG18YCW3VwiQoerzu9AMRUhqbI8Sb5n0jLPQ2k1YfvFm+OKOuGCmk1HCOmxqckaH9g=="],
+
+    "@fontsource/shadows-into-light": ["@fontsource/shadows-into-light@5.3.1", "", {}, "sha512-lcbXRDGBXSeMFjH5BBKAFrol2Ef3BtoFHHQO+jlAqzmn70KV6XfqY7jiaSsgsPyfrQHSw7jwjF9x60C2OJguHA=="],
+
+    "@fontsource/sniglet": ["@fontsource/sniglet@5.3.1", "", {}, "sha512-90oVOU6Y/Z/UmthbdhkQ0T9pHKMyuI8ew6jJJSPKNa7uI+I86DC+EYY6E4AsVpFKWsBEsVI5JvKtT0UxO+/n0g=="],
+
     "@fontsource/space-mono": ["@fontsource/space-mono@5.3.1", "", {}, "sha512-9GvOsaKXmry6gyltiNRn9fziPrYSHnAL6icqdl5KSujwjFFLaaaBjjSpZHg93LLYeoO9CQTTGpq+BH/bTmifDw=="],
+
+    "@fontsource/special-elite": ["@fontsource/special-elite@5.3.1", "", {}, "sha512-FhXVJhNc+h6NCekbrLItM74x7maX1qg0PxCYVjJ9E20a5O6qqXJcH9BMvzoZlt3Cha9+y0Yio7rTsGerK5eTQA=="],
+
+    "@fontsource/uncial-antiqua": ["@fontsource/uncial-antiqua@5.3.1", "", {}, "sha512-qEB8rox0diVqAHkH3wjWx13CHdXQiRlsCHnY0N4pYwuo9SyWhtPNzsLH3nz2gvt/gc+t/m60ivWxQQaVAaJtbg=="],
+
+    "@fontsource/vt323": ["@fontsource/vt323@5.3.1", "", {}, "sha512-UM/neITYKqD6cuuc12as+f0EMMWmBSGkMJJKkqvdknrV/GMccu7fgb/2oxKJbK5N/HV9Euln7FM1X65dPeAH0Q=="],
+
+    "@fontsource/zen-kaku-gothic-new": ["@fontsource/zen-kaku-gothic-new@5.3.2", "", {}, "sha512-D4UUDvElaDcuuMmVooVkwfYOOsEl56T/W2DG7hj0YhM8telEXJVULVIzAg3ZEMkTHfN4QOVEvfrn47GOeSsmpQ=="],
 
     "@google/genai": ["@google/genai@2.32.0", "", { "dependencies": { "google-auth-library": "^10.3.0", "p-retry": "^4.6.2", "protobufjs": "^7.5.4", "ws": "^8.18.0" }, "peerDependencies": { "@modelcontextprotocol/sdk": "^1.25.2" }, "optionalPeers": ["@modelcontextprotocol/sdk"] }, "sha512-60c79uXpR0a47bmGqDxbXEBuQUalNmwo5mx5kqb91jIW4FoqpsLSt86DeVhRhtH5+s/16Wqxt3sXzFQn2U1OHQ=="],
 

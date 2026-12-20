@@ -2,6 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { agent, draftKey, restoreMocks, routerStream, sendArgs, setup } from "./fixtures";
 import { defaultOptions } from "./models";
 import { refine } from "./direction";
+import { fonts } from "./font-guide";
 
 afterEach(restoreMocks);
 const context = JSON.parse(sendArgs.context);
@@ -82,9 +83,10 @@ test("Directeur conserve les annotations, compare les rendus et ne refacture ni 
     { tool: "compareComposition", detail: "Version ajustée recommandée", cost: { amount: .01, known: true } },
   ]);
   expect(requests.map(body => body.messages.at(-1).content.filter(p => p.type === "image_url").length)).toEqual([2, 2]);
-  for (const body of requests) {
+  for (const [index, body] of requests.entries()) {
     const request = JSON.parse(body.messages.at(-1).content[0].text);
     expect(request).toMatchObject({ demande: sendArgs.text, annotations });
+    expect(request.fonts).toEqual(index === 0 ? fonts : undefined);
   }
   await alice.mutation(agent.turns.finish, { id: args.id, applied: true, after: true });
   const turns = (await state()).turns;

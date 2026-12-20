@@ -89,6 +89,10 @@ export function useReaderInput({ reader, scrollView, fullscreen, toggleFullscree
     const dy = touch.clientY - origin.clientY;
     if (Math.abs(dx) > Math.max(50, Math.abs(dy) * 2)) turn(dx < 0 ? 1 : -1);
   }
+  return { onTouchStart, onTouchEnd, ...readerPanHandlers(zoom) };
+}
+
+export function readerPanHandlers(zoom: number) {
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (zoom > 100 && event.pointerType === "mouse" && event.button === 0 && isReaderPageTarget(event)) {
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -100,5 +104,5 @@ export function useReaderInput({ reader, scrollView, fullscreen, toggleFullscree
     view.scrollLeft -= event.movementX;
     view.scrollTop -= event.movementY;
   }
-  return { onTouchStart, onTouchEnd, onPointerDown, onPointerMove };
+  return { onPointerDown, onPointerMove };
 }
