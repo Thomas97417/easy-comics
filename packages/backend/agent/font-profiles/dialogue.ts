@@ -1,0 +1,80 @@
+export const dialogue = {
+  "comic-neue": {
+    appearance: "lettres arrondies au trait souple et régulier",
+    mood: "conversation animée", emotions: "complicité, étonnement",
+    voice: "personnages qui échangent naturellement", style: "BD franco-belge, comédie",
+    usage: "dialogues courants, y compris les échanges longs",
+  },
+  "comic-relief": {
+    appearance: "trait rond et appuyé",
+    mood: "bande de copains", emotions: "franchise, amusement",
+    voice: "ami qui raconte une anecdote", style: "comédie familiale",
+    usage: "répliques expressives à petite taille",
+  },
+  "balsamiq-sans": {
+    appearance: "lettres ouvertes, tracé au feutre",
+    mood: "improvisation", emotions: "enthousiasme, curiosité",
+    voice: "inventeur qui explique", style: "BD pédagogique",
+    usage: "explications en bulles, schémas",
+  },
+  "coming-soon": {
+    appearance: "écriture scolaire fine et espacée",
+    mood: "rentrée des classes", emotions: "appréhension, innocence",
+    voice: "élève qui découvre un lieu", style: "chronique scolaire",
+    usage: "question courte, note de cahier",
+  },
+  neucha: {
+    appearance: "lettres étroites un peu tremblées",
+    mood: "étrangeté familière", emotions: "doute, malaise",
+    voice: "voisin qui raconte un secret", style: "conte urbain",
+    usage: "aparté, rumeur en sourdine",
+  },
+  sniglet: {
+    appearance: "courbes gonflées et régulières",
+    mood: "rêverie légère", emotions: "insouciance, plaisir",
+    voice: "compagnon débonnaire", style: "aventure jeunesse",
+    usage: "dialogue enjoué, voix moelleuse",
+  },
+  "architects-daughter": {
+    appearance: "tracé au crayon, barres irrégulières",
+    mood: "exploration sur le terrain", emotions: "concentration, découverte",
+    voice: "exploratrice qui dessine ses trouvailles", style: "carnet de voyage",
+    usage: "légende de croquis, annotation de carte",
+  },
+  itim: {
+    appearance: "lettres trapues aux terminaisons rondes",
+    mood: "vie de quartier", emotions: "bienveillance, malice",
+    voice: "proche qui rassure", style: "comédie du quotidien",
+    usage: "échange chaleureux, conseil",
+  },
+  nunito: {
+    appearance: "sans empattements, contours arrondis",
+    mood: "rencontre détendue", emotions: "confiance, sympathie",
+    voice: "ami qui prend le temps d’écouter", style: "webtoon sentimental",
+    usage: "dialogue suivi sur mobile",
+  },
+  "m-plus-rounded-1c": {
+    appearance: "tracé monoline aux bouts adoucis",
+    mood: "pause après les cours", emotions: "soulagement, gêne joyeuse",
+    voice: "camarade qui plaisante", style: "manga scolaire",
+    usage: "bulle de conversation légère",
+  },
+  "zen-kaku-gothic-new": {
+    appearance: "lettres nettes et sobres",
+    mood: "silence avant une décision", emotions: "sérénité, maîtrise",
+    voice: "mentor avare de mots", style: "manga réaliste",
+    usage: "conseil posé, narration discrète",
+  },
+  oswald: {
+    appearance: "hautes lettres condensées",
+    mood: "face-à-face tendu", emotions: "impatience, défi",
+    voice: "rival impassible", style: "manga sportif",
+    usage: "réplique incisive dans une bulle étroite",
+  },
+  "permanent-marker": {
+    appearance: "feutre épais, capitales inclinées",
+    mood: "irruption dans la scène", emotions: "révolte, fureur",
+    voice: "rebelle qui explose", style: "manga d’action",
+    usage: "cri, juron ou graffiti très court",
+  },
+};

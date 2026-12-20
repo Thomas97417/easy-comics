@@ -1,5 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import sharp from "sharp";
+import { comicFonts } from "../comic-fonts";
 import { internal } from "../convex/_generated/api";
 import { planRequest } from "../convex/agent/planner";
 import { readRouterPlan } from "../convex/agent/openrouter";
@@ -399,7 +400,8 @@ test("l’agent lit le tracé et les catalogues, puis vérifie des retouches de 
   const mangaPoints = [{ x: 0, y: 0 }, { x: 1, y: .1, corner: true }, { x: .6, y: 1 }, { x: 0, y: .8 }];
   const bubbleStyle = { shape: "manga", outline: "solid", relief: 80, cornerRadius: 30, mangaPoints };
   const page = { ...context, selection: [], layers: [
-    { ...context.layers[0], bubbleStyle }, { ...context.layers[1], bubbleStyle: { ...bubbleStyle, mangaPoints: undefined } },
+    { ...context.layers[0], font: "comic-neue", bubbleStyle },
+    { ...context.layers[1], bubbleStyle: { ...bubbleStyle, mangaPoints: undefined } },
   ] };
   const result = {
     message: "Lettrage proposé.",
@@ -424,7 +426,9 @@ test("l’agent lit le tracé et les catalogues, puis vérifie des retouches de 
     ));
     return routerStream({ content: JSON.stringify(result) });
   });
-  await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify(page), text: "Retravaille les bulles." });
+  await alice.mutation(agent.turns.send, {
+    ...sendArgs, context: JSON.stringify(page), text: "Retravaille les bulles et choisis une écriture qui évoque un souvenir.",
+  });
   await queued.shift()();
   const { turns, supportsBubbleSettings } = await state();
   expect(supportsBubbleSettings).toBe(true);
@@ -434,10 +438,28 @@ test("l’agent lit le tracé et les catalogues, puis vérifie des retouches de 
   expect(output(1, "inspectLayer").layer.bubbleStyle).toEqual(bubbleStyle);
   expect(output(2, "inspectLayer").templatePoints).toHaveLength(13);
   expect(output(1, "getStudioPresets").bubbles.map(item => item.id)).toContain("double");
-  expect(output(2, "getStudioPresets").fonts).toContainEqual({ id: "kalam", name: "Kalam" });
+  expect(JSON.parse(routerText(requests[0].messages[1])).readProject.layers[0].font).toBe("comic-neue");
+  const { fonts } = output(2, "getStudioPresets");
+  expect(fonts).toHaveLength(50);
+  expect(fonts.map(({ id }) => id)).toEqual(Object.keys(comicFonts));
+  for (const profile of fonts) {
+    expect(profile.name).toBe(comicFonts[profile.id].name);
+    for (const field of ["appearance", "mood", "emotions", "voice", "style", "usage"]) {
+      expect(profile[field].trim().length).toBeGreaterThan(0);
+    }
+  }
+  expect(fonts.find(f => f.id === "kalam").emotions).toContain("nostalgie");
+  expect(fonts.find(f => f.id === "space-mono").voice).toContain("robot");
+  expect(fonts.find(f => f.id === "bangers").usage).toContain("cri bref");
+  expect(fonts.find(f => f.id === "nosifer").style).toContain("horreur");
+  expect(fonts.find(f => f.id === "uncial-antiqua").usage).toContain("grimoire");
   expect(output(2, "proposeChanges")).toMatchObject({ valid: true, images: 0 });
   const commands = routerPlanSchema(requests[0]).properties.commands.items.anyOf;
   const shape = tool => commands.find(c => c.properties.tool.enum[0] === tool).properties;
+  for (const fields of [shape("addBubble"), shape("addText"), shape("addSound"), shape("updateLayer").patch.properties]) {
+    const choices = fields.font.enum ?? fields.font.anyOf[0].enum;
+    expect(choices).toEqual(fonts.map(({ id }) => id));
+  }
   for (const fields of [shape("addBubble"), shape("updateLayer").patch.properties]) {
     expect(fields.bubbleStyle.properties.mangaPoints.maxItems).toBe(48);
     expect(fields.bubbleStyle.properties.firstBounds).toBeDefined();

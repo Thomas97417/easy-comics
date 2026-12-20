@@ -51,7 +51,7 @@ export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
         return { id, kind, name, locked, parent, frameId, hidden, bounds, overflow,
           pattern: layer.effect?.pattern, onomatopoeia: layer.sound ? true : undefined,
           bubbleShape: layer.bubbleStyle?.shape, outline: layer.bubbleStyle?.outline,
-          polygon: layer.polygon, text: locked ? undefined : layer.text };
+          polygon: layer.polygon, font: layer.font, text: locked ? undefined : layer.text };
       }),
     },
     cards: turn.cards.map(({ kind, name, description }) => ({ kind, name, description })),

@@ -1,0 +1,80 @@
+export const narration = {
+  display: {
+    appearance: "Barlow Condensed, très gras, étroit et incliné",
+    mood: "course contre la montre", emotions: "urgence, détermination",
+    voice: "commentateur sportif, héros lancé dans l’action", style: "aventure, sport",
+    usage: "titre en mouvement, annonce brève",
+  },
+  body: {
+    appearance: "Inter, sans empattements, gras et régulier",
+    mood: "quotidien réaliste", emotions: "calme, retenue",
+    voice: "témoin posé, narrateur discret", style: "webtoon contemporain, reportage",
+    usage: "dialogue suivi, narration dense, lecture sur mobile",
+  },
+  caption: {
+    appearance: "monospace gras, allure de machine à écrire",
+    mood: "enquête, archives", emotions: "suspicion, inquiétude contenue",
+    voice: "enquêteur qui consigne les faits", style: "polar, récit documentaire",
+    usage: "date, lieu, extrait de rapport ou de dossier",
+  },
+  "patrick-hand": {
+    appearance: "écriture manuscrite droite au trait léger",
+    mood: "intimité, douceur", emotions: "timidité, tendresse, hésitation",
+    voice: "confident, personnage réservé", style: "tranche de vie, carnet illustré",
+    usage: "confidence, mot manuscrit, murmure assez grand pour rester lisible",
+  },
+  kalam: {
+    appearance: "écriture manuscrite grasse et inclinée",
+    mood: "souvenir à vif", emotions: "nostalgie, trouble, élan",
+    voice: "personnage qui se parle à lui-même", style: "manga intimiste, romance",
+    usage: "pensée, lettre personnelle, bruit étouffé",
+  },
+  caveat: {
+    appearance: "écriture cursive rapide et penchée",
+    mood: "improvisation", emotions: "urgence intime, excitation",
+    voice: "ami qui griffonne en partant", style: "journal de bord",
+    usage: "post-scriptum, billet laissé à la hâte",
+  },
+  "dancing-script": {
+    appearance: "cursive liée, ligne de base ondulante",
+    mood: "rendez-vous romantique", emotions: "amour, espoir",
+    voice: "personnage qui avoue ses sentiments", style: "romance",
+    usage: "dédicace, déclaration brève en grand",
+  },
+  "indie-flower": {
+    appearance: "lettres rondes et irrégulières au stylo",
+    mood: "souvenir d’enfance", emotions: "naïveté, fierté",
+    voice: "enfant qui tient son journal", style: "récit initiatique",
+    usage: "légende de dessin, pensée spontanée",
+  },
+  "shadows-into-light": {
+    appearance: "manuscrite haute et fine",
+    mood: "solitude nocturne", emotions: "fragilité, manque",
+    voice: "personnage qui écrit en secret", style: "drame intimiste",
+    usage: "confession brève sur fond uni",
+  },
+  pacifico: {
+    appearance: "lettres liées, boucles épaisses",
+    mood: "vacances rétro", emotions: "insouciance, nostalgie heureuse",
+    voice: "chanteur charmeur", style: "comédie estivale",
+    usage: "enseigne, refrain ou titre de carte postale",
+  },
+  "dm-serif-text": {
+    appearance: "empattements marqués, pleins et déliés contrastés",
+    mood: "mystère, solennité", emotions: "mélancolie, émerveillement",
+    voice: "conteur, oracle, narrateur d’une autre époque", style: "fantasy, récit historique",
+    usage: "cartouche narratif, prologue, prophétie",
+  },
+  lora: {
+    appearance: "empattements fins, rythme calligraphique",
+    mood: "pause contemplative", emotions: "regret, tendresse",
+    voice: "narrateur adulte qui se remémore", style: "roman graphique",
+    usage: "voix off, paragraphes de narration",
+  },
+  "playfair-display": {
+    appearance: "pleins et déliés très contrastés",
+    mood: "réception mondaine", emotions: "élégance, dédain",
+    voice: "chroniqueuse de la haute société", style: "drame d’époque",
+    usage: "titre de chapitre, manchette en grand",
+  },
+};
