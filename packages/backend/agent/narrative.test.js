@@ -1,3 +1,4 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, expect, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import { agent, draftKey, provider, restoreMocks, routerPlanSchema, routerStream, routerText, sendArgs, setup } from "./fixtures";
@@ -17,7 +18,7 @@ function entry(pageId, letter = "a") {
 const request = (narrative, extra = {}) => ({ ...sendArgs, narrative, requestId: crypto.randomUUID(), ...extra });
 const savePreview = (t, ownerId, key = draftKey) => t.run(async (ctx) => ctx.db.insert("agentFiles", {
   ownerId, draftKey: key, pending: true,
-  storage: await ctx.storage.store(new Blob(["aperçu"], { type: "image/jpeg" })),
+  storage: await seedFile(ctx, new Blob(["aperçu"], { type: "image/jpeg" })),
 }));
 
 test("après le 400 Vertex, la reprise consulte les quatre pages avec les outils et prépare la cinquième", async () => {

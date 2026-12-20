@@ -11,7 +11,7 @@ import type { DataModel } from "./_generated/dataModel";
 import { components, internal } from "./_generated/api";
 import { query } from "./_generated/server";
 import authConfig from "./auth.config";
-import { syncAvatar } from "./comics/avatarSync";
+import { removeAvatar, syncAvatar } from "./comics/avatarSync";
 import { creatorByUser, syncCreatorProfile } from "./comics/creatorProfile";
 import { isLimitedAuthPath, rateLimiter } from "./rateLimits";
 import {
@@ -35,6 +35,7 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
         await ctx.scheduler.runAfter(0, internal.comics.publishing.removeUser, { ownerId: user._id });
         const creator = await creatorByUser(ctx, user._id);
         if (creator) await syncAvatar(ctx, creator, null);
+        await removeAvatar(ctx, user._id, user.image);
       },
     },
   },

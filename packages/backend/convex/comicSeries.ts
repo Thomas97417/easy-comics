@@ -1,3 +1,4 @@
+import { fileUrl } from "./files/storage";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
@@ -101,7 +102,7 @@ async function ownedSeries(ctx: QueryCtx, entry: Doc<"series">, pending?: Awaite
     webtoon: entry.webtoon, releaseInfo: entry.releaseInfo, tags: tagsForSeries(entry),
     notes: (await seriesGuide(ctx, entry, pending)).text || undefined,
     publishedChapterCount: publicChapterCount(entry),
-    cover: entry.cover ? await ctx.storage.getUrl(entry.cover) : null,
+    cover: entry.cover ? await fileUrl(ctx, entry.searchThumbnail ?? entry.cover) : null,
   };
 }
 
@@ -124,7 +125,7 @@ export const previousEpisodes = query({
     return {
       series: series.title, webtoon: series.webtoon,
       episodes: recent.reverse().map(({ title, description, chapter }) => ({ title, description, chapter })),
-      image: lastImage ? await ctx.storage.getUrl(lastImage) : null,
+      image: lastImage ? await fileUrl(ctx, lastImage, true) : null,
     };
   },
 });
@@ -156,8 +157,8 @@ export const listMine = query({
   },
 });
 
-async function seriesCardWithViews(ctx: QueryCtx, entry: Doc<"series">) {
-  const [card, views] = await Promise.all([seriesCard(ctx, entry), getViewCounter(ctx, entry._id)]);
+async function seriesCardWithViews(ctx: QueryCtx, entry: Doc<"series">, detail = false) {
+  const [card, views] = await Promise.all([seriesCard(ctx, entry, detail ? "original" : "search"), getViewCounter(ctx, entry._id)]);
   return { ...card, viewCount: views?.count ?? 0 };
 }
 
@@ -176,7 +177,7 @@ export const list = query({
     const cards = await Promise.all(result.page.map(async ({ seriesId, viewCount }) => {
       const series = await ctx.db.get(seriesId);
       if (!series || series.lastPublishedAt === undefined || !publicChapterCount(series)) return null;
-      return { ...await seriesCard(ctx, series), viewCount };
+      return { ...await seriesCard(ctx, series, "search"), viewCount };
     }));
     return { ...result, page: cards.filter((card) => card !== null) };
   },
@@ -203,7 +204,7 @@ export const suggestions = query({
       const cards = await Promise.all(matches.filter((row) => !read.has(row.seriesId)).slice(0, 5).map(async (row) => {
         const entry = await ctx.db.get(row.seriesId);
         if (!entry?.webtoon || !publicChapterCount(entry)) return null;
-        return { ...await seriesCard(ctx, entry), viewCount: row.viewCount };
+        return { ...await seriesCard(ctx, entry, "search"), viewCount: row.viewCount };
       }));
       return { tag, series: cards.filter((card) => card !== null) };
     }
@@ -240,7 +241,7 @@ export const get = query({
     if (!entry?.creatorId || !publicChapterCount(entry)) return null;
     const viewer = await authComponent.safeGetAuthUser(ctx);
     const [card, like, follow, latestChapter] = await Promise.all([
-      seriesCardWithViews(ctx, entry),
+      seriesCardWithViews(ctx, entry, true),
       viewer ? seriesLike(ctx, entry._id, viewer._id) : null,
       viewer ? creatorRelationship(ctx, entry.creatorId, viewer._id) : null,
       latestChapterNumber(ctx, entry),

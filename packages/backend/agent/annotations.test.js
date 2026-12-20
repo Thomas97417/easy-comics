@@ -1,3 +1,4 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, expect, test } from "bun:test";
 import { agent, draftKey, provider, restoreMocks, routerText, sendArgs, setup } from "./fixtures";
 
@@ -138,7 +139,7 @@ test("une note d’atelier ne peut pas remplacer seule un aperçu ou se faire pa
 test("une case annotée fournit sa source à la retouche, les images des autres pages restent dans le chat", async () => {
   const { t, alice, queued, state } = await setup();
   const upload = (value) => t.run(async (ctx) => ctx.db.insert("agentFiles", {
-    draftKey, ownerId: "alice", storage: await ctx.storage.store(new Blob([value], { type: "image/jpeg" })),
+    draftKey, ownerId: "alice", storage: await seedFile(ctx, new Blob([value], { type: "image/jpeg" })),
   }));
   const file = await upload("dessin");
   const other = await upload("autre");

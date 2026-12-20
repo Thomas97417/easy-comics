@@ -24,7 +24,8 @@ export function DiscoverFeatureCover({ item, active, visible, onReady }: {
   const isSeries = "chapterCount" in item;
   const creator = "rank" in item ? item : null;
   const Icon = creator ? PenTool : isSeries ? Layers3 : BookOpen;
-  const cover = status === "failed" ? null : item.cover;
+  const original = "featureCover" in item ? item.featureCover : creator?.series[0]?.featureCover;
+  const cover = status === "failed" ? null : original ?? item.cover;
   const loading = !!cover && status === "loading";
 
   useLayoutEffect(() => {
@@ -37,7 +38,9 @@ export function DiscoverFeatureCover({ item, active, visible, onReady }: {
     setStatus(image.naturalWidth >= image.naturalHeight * (4 / 3) ? "wide" : "portrait");
   }
 
-  const works = creator?.series.filter((work) => work.cover);
+  const works = creator?.series.filter((work) => work.cover).map(work => ({
+    ...work, cover: work.featureCover ?? work.cover,
+  }));
   if (works && works.length > 1) {
     function checkGallery(element: HTMLDivElement | null) {
       if (element && [...element.querySelectorAll("img")].every((image) => image.complete)) setStatus("gallery");

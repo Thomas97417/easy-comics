@@ -1,5 +1,8 @@
 "use node";
 
+import { discard, readFile, storeFile } from "../files/storage";
+import { folders } from "../files/paths";
+import { fileId } from "../files/model";
 import { v } from "convex/values";
 import sharp from "sharp";
 import { internal } from "../_generated/api";
@@ -17,13 +20,16 @@ export async function thumbnailBytes(file: Blob, kind: "cover" | "avatar" = "cov
 }
 
 async function render(ctx: ActionCtx, target: ThumbnailTarget) {
-  const file = await ctx.storage.get(target.source);
-  if (!file) throw new Error("Couverture introuvable.");
-  return ctx.runMutation(internal.comics.thumbnails.save, { ...target, bytes: await thumbnailBytes(file) });
+  const file = await readFile(ctx, target.source);
+  if (!file) return false;
+  const thumbnail = await storeFile(ctx, new Blob([await thumbnailBytes(file)], { type: "image/webp" }), folders.catalog(target.id));
+  const saved = await ctx.runMutation(internal.comics.thumbnails.save, { ...target, file: thumbnail });
+  if (!saved) await discard(ctx, thumbnail);
+  return saved;
 }
 
 export const generate = internalAction({
-  args: { id: v.union(v.id("series"), v.id("publications")), source: v.id("_storage") },
+  args: { id: v.union(v.id("series"), v.id("publications")), source: fileId },
   handler: (ctx, target): Promise<boolean> => render(ctx, target),
 });
 

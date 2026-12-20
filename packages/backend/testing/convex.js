@@ -1,3 +1,4 @@
+import { setupObjects } from "./objects";
 import { convexTest } from "convex-test";
 import schema from "../convex/schema";
 
@@ -16,7 +17,10 @@ const polar = await component("polar", "lib");
 const betterAuth = await component("better-auth", "adapter");
 
 export function createConvexTest(modules) {
+  setupObjects();
   const t = convexTest(schema, {
+    "./files/storage.ts": () => import("../convex/files/storage"),
+    "./files/organize.ts": () => import("../convex/files/organize"),
     "./_generated/api.js": () => import("../convex/_generated/api"),
     ...modules,
   });

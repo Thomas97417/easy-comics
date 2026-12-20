@@ -1,3 +1,4 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test";
 import { createConvexTest } from "../testing/convex";
 import { api, internal } from "../convex/_generated/api";
@@ -36,18 +37,19 @@ async function setup(account = owner, names = filenames) {
     const identity = await ctx.auth.getUserIdentity();
     if (identity) return { _id: identity.subject, name: identity.name };
   });
+  const info = {};
   const files = await t.run(async (ctx) => {
     const ids = {};
     for (const name of names) {
       const contentType = name.endsWith(".comic") ? comicFileType : name.endsWith(".jpg") ? "image/jpeg" : "image/webp";
-      const id = await ctx.storage.store(new Blob([name], { type: contentType }));
-      // Le stockage simulé de convex-test omet le type MIME.
-      await ctx.db.patch(id, { contentType });
+      const id = await seedFile(ctx, new Blob([name], { type: contentType }));
+      const { size, sha256 } = await ctx.db.get(id);
+      info[name] = { size, sha256, contentType };
       ids[name] = id;
     }
     return ids;
   });
-  return { t, files, thomas: t.withIdentity({ subject: author._id, name: author.name }) };
+  return { t, files, info, thomas: t.withIdentity({ subject: author._id, name: author.name }) };
 }
 
 test("l’import vérifie le compte, crée les projets et ne duplique pas la collection", async () => {
@@ -209,7 +211,7 @@ const initial = { ...sequences };
 delete initial["pas-une-miette-2"];
 
 test("un nouvel import ajoute seulement la suite et conserve les liens de lecture du premier chapitre", async () => {
-  const { t, files } = await setup(account, edition(sequences).filenames);
+  const { t, files, info } = await setup(account, edition(sequences).filenames);
   const firstImport = await t.mutation(collection.publish, { ...account, sequences: initial, files });
   expect(firstImport).toMatchObject({ series: 3, publications: 3 });
 
@@ -218,7 +220,7 @@ test("un nouvel import ajoute seulement la suite et conserve les liens de lectur
   const seriesId = first.series._id;
   const before = await t.run((ctx) => ctx.db.get(seriesId));
   const args = { ...account, sequences };
-  const { uploads } = await t.mutation(collection.prepare, args);
+  const { uploads } = await t.mutation(collection.prepare, { ...args, info });
   const additions = Object.fromEntries(uploads.map(({ name }) => [name, files[name]]));
   const previous = new Set(edition(initial).filenames);
   expect(Object.keys(additions)).toEqual(edition(sequences).filenames.filter((name) => !previous.has(name)));
@@ -236,10 +238,10 @@ test("un nouvel import ajoute seulement la suite et conserve les liens de lectur
 });
 
 test("l’import refuse le numéro pris entre la préparation et la publication du chapitre", async () => {
-  const { t, files } = await setup(account, edition(sequences).filenames);
+  const { t, files, info } = await setup(account, edition(sequences).filenames);
   await t.mutation(collection.publish, { ...account, sequences: initial, files });
   const args = { ...account, sequences };
-  expect((await t.mutation(collection.prepare, args)).imported).toBe(false);
+  expect((await t.mutation(collection.prepare, { ...args, info })).imported).toBe(false);
   const first = await t.query(api.comicPublications.get, { publicationId: "pas-une-miette" });
   await t.run((ctx) => ctx.db.patch(first.series._id, { chapterCount: 2 }));
   await expect(t.mutation(collection.publish, { ...args, files })).rejects.toThrow("Collection");

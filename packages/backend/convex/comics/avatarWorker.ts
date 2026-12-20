@@ -1,5 +1,7 @@
 "use node";
 
+import { discard, storeFile } from "../files/storage";
+import { folders } from "../files/paths";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
@@ -36,6 +38,9 @@ export const generate = internalAction({
     const source = await ctx.runQuery(avatars.source, { creatorId });
     if (!source) return false;
     const bytes = await thumbnailBytes(await avatarImage(source.url), "avatar");
-    return ctx.runMutation(avatars.save, { creatorId, image: source.image, bytes });
+    const file = await storeFile(ctx, new Blob([bytes], { type: "image/webp" }), folders.avatar(creatorId));
+    const saved = await ctx.runMutation(avatars.save, { creatorId, image: source.image, file });
+    if (!saved) await discard(ctx, file);
+    return saved;
   },
 });

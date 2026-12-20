@@ -1,3 +1,4 @@
+import { sha256, type Metadata } from "../storage/signature";
 // Depuis packages/backend : bun collection/import.ts <ID Better Auth> "<nom du compte>"
 // Pour les webtoons, ajouter --webtoons <dossier fourni par render-webtoons.ts>.
 import { execFileSync } from "node:child_process";
@@ -33,9 +34,9 @@ async function buildFile(name: string) {
   return project;
 }
 
-function runImport(step: "prepare" | "publish", files?: Record<string, string>) {
+function runImport(step: "prepare" | "finish", files?: Record<string, string>, info?: Record<string, Metadata>) {
   const result = execFileSync("bunx", [
-    "--bun", "convex", "run", `comics/importCollection:${step}`, JSON.stringify({ ownerId, expectedName, sequences, files }),
+    "--bun", "convex", "run", `comics/importCollection:${step}`, JSON.stringify({ ownerId, expectedName, sequences, files, info }),
   ], { encoding: "utf8" });
   return JSON.parse(result);
 }
@@ -50,19 +51,22 @@ if (dryRun) {
   process.exit(0);
 }
 
-const { imported, uploads }: FunctionReturnType<typeof internal.comics.importCollection.prepare> = runImport("prepare");
+const info: Record<string, Metadata> = {};
+for (const [name, blob] of blobs) info[name] = { size: blob.size, contentType: blob.type, sha256: await sha256(blob) };
+const { imported, uploads }: FunctionReturnType<typeof internal.comics.importCollection.prepare> = runImport("prepare", undefined, info);
 if (imported) {
   console.log("Collection déjà publiée sur ce compte. Aucun changement.");
   process.exit(0);
 }
 const files: Record<string, string> = {};
 for (let i = 0; i < uploads.length; i += 4) {
-  await Promise.all(uploads.slice(i, i + 4).map(async ({ name, url }) => {
+  await Promise.all(uploads.slice(i, i + 4).map(async (upload) => {
+    const { name, url } = upload;
     const body = blobs.get(name);
     if (!body) throw new Error(`Fichier absent : ${name}`);
-    const response = await fetch(url, { method: "POST", headers: { "Content-Type": body.type }, body });
+    const response = await fetch(url, { method: "PUT", redirect: "error", headers: { "Content-Type": body.type }, body });
     if (!response.ok) throw new Error(`Envoi de ${name} impossible (${response.status})`);
-    files[name] = (await response.json()).storageId;
+    files[name] = upload.id;
   }));
 }
-console.log(runImport("publish", files));
+console.log(runImport("finish", files));

@@ -1,3 +1,5 @@
+import { isR2File, deleteFile, fileInfo, fileUrl } from "../files/storage";
+import { type FileId } from "../files/model";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -29,9 +31,9 @@ export async function archiveLegacy(ctx: MutationCtx, project: Project) {
   await ctx.db.patch(project._id, { publicationVersion: 1, publishedRevision: snapshot.original ? 1 : undefined });
 }
 
-export async function releaseOriginal(ctx: MutationCtx, original: Id<"_storage">) {
+export async function releaseOriginal(ctx: MutationCtx, original: FileId) {
   const retained = await ctx.db.query("comicVersions").withIndex("by_original", q => q.eq("original", original)).first();
-  if (!retained) await ctx.storage.delete(original);
+  if (!retained) await deleteFile(ctx, original);
 }
 
 export async function backupDraft(ctx: MutationCtx, project: Project) {
@@ -47,13 +49,13 @@ export async function backupDraft(ctx: MutationCtx, project: Project) {
 // sont indépendantes de cette nouvelle révision du brouillon.
 export async function restoreVersion(ctx: MutationCtx, project: Project, versionId: string) {
   const snapshot = await version(ctx, project, versionId);
-  if (!snapshot?.original || !await ctx.db.system.get(snapshot.original)) {
+  if (!snapshot?.original || !await fileInfo(ctx, snapshot.original)) {
     throw new ConvexError("Cette version ne possède plus de source modifiable.");
   }
   if (snapshot.original === project.original) return project;
   await archiveLegacy(ctx, project);
   await backupDraft(ctx, project);
-  if (project.thumbnail) await ctx.storage.delete(project.thumbnail);
+  if (project.thumbnail) await deleteFile(ctx, project.thumbnail);
   const revision = project.revision + 1;
   const live = snapshot.number !== undefined && snapshot.number === (project.publicationVersion ?? 1);
   const updates = {
@@ -88,9 +90,14 @@ async function version(ctx: QueryCtx, project: Project, versionId: string) {
   return snapshot?.projectId === project._id ? snapshot : null;
 }
 
-function summary(id: string, snapshot: Version, project: Project) {
+function summary(ctx: QueryCtx, id: string, snapshot: Version, project: Project) {
   const { title, at, number, pageCount, description } = snapshot;
-  return { id, title, at, number, pageCount, description, editable: !!snapshot.original, current: project.original === snapshot.original };
+  const editable = isR2File(ctx, snapshot.original);
+  const hasImages = snapshot.pages?.length && snapshot.pages.every(page => isR2File(ctx, page));
+  return {
+    id, title, at, number, pageCount, description, editable, current: project.original === snapshot.original,
+    ...(!editable && !hasImages && { unavailable: true }),
+  };
 }
 
 export const history = query({
@@ -100,9 +107,9 @@ export const history = query({
     const project = await owned(ctx, projectId, user._id);
     const result = await ctx.db.query("comicVersions")
       .withIndex("by_project", q => q.eq("projectId", projectId)).order("desc").paginate(paginationOpts);
-    const page = result.page.map(item => summary(item._id, item, project));
+    const page = result.page.map(item => summary(ctx, item._id, item, project));
     const legacy = result.isDone && await legacyVersion(ctx, project);
-    if (legacy) page.push(summary("legacy", legacy, project));
+    if (legacy) page.push(summary(ctx, "legacy", legacy, project));
     return { ...result, page };
   },
 });
@@ -123,6 +130,6 @@ export const images = query({
     const project = await owned(ctx, projectId, user._id);
     const snapshot = await version(ctx, project, versionId);
     if (!snapshot?.pages) throw new ConvexError("Rendu indisponible.");
-    return Promise.all(snapshot.pages.map(id => ctx.storage.getUrl(id)));
+    return Promise.all(snapshot.pages.map(id => fileUrl(ctx, id)));
   },
 });

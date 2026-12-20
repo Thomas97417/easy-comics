@@ -1,14 +1,18 @@
+import { fileId } from "../files/model";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { httpAction, internalMutation, internalQuery } from "../_generated/server";
 import { authComponent } from "../auth";
-import { headers, fail, json, limitFileRequest } from "../comics/httpFiles";
+import { download, fail, json, limitFileRequest } from "../files/http";
+import { deleteFile, discard, storeFile } from "../files/storage";
+import { receive } from "../files/uploads";
+import { folders } from "../files/paths";
 import { isUuid } from "./access";
 import { scope } from "./tables";
 
 export const store = internalMutation({
-  args: { ...scope, storage: v.id("_storage") },
+  args: { ...scope, storage: fileId },
   handler: async (ctx, args): Promise<Id<"agentFiles">> => {
     const id = await ctx.db.insert("agentFiles", { ...args, pending: true });
     await ctx.scheduler.runAfter(3600_000, internal.agent.files.expire, { id });
@@ -22,7 +26,7 @@ export const expire = internalMutation({
   handler: async (ctx, { id }) => {
     const file = await ctx.db.get(id);
     if (!file?.pending) return;
-    await ctx.storage.delete(file.storage);
+    await deleteFile(ctx, file.storage);
     await ctx.db.delete(id);
   },
 });
@@ -51,15 +55,16 @@ export const serve = httpAction(async (ctx, request) => {
       draftKey,
       fileId: params.get("fileId") ?? "",
     });
-    const blob = storage && (await ctx.storage.get(storage));
-    if (!blob) return fail("Image introuvable.", 404);
-    return new Response(blob, { headers: { ...headers(), "Content-Type": blob.type } });
+    return storage ? download(ctx, storage) : fail("Image introuvable.", 404);
   }
   const max = 1024 * 1024;
   if (Number(request.headers.get("content-length")) > max) return fail("Image trop volumineuse.", 413);
   const limited = await limitFileRequest(ctx, "agentUpload", ownerId);
   if (limited) return limited;
-  const file = await request.blob();
+  const upload = params.get("upload");
+  const staged = upload ? await receive(ctx, ownerId, "agent", [upload]).catch(() => null) : null;
+  if (upload && !staged) return fail("Envoi R2 invalide.", 400);
+  const file = staged?.[0].blob ?? await request.blob();
   const bytes = new Uint8Array(await file.slice(0, 3).arrayBuffer());
   if (
     file.type !== "image/jpeg" ||
@@ -68,14 +73,15 @@ export const serve = httpAction(async (ctx, request) => {
     bytes[1] !== 216 ||
     bytes[2] !== 255
   ) {
+    if (staged) await discard(ctx, staged[0].id);
     return fail("Envoyez une image JPEG de 1 Mio maximum.", 400);
   }
-  const storage = await ctx.storage.store(file);
+  const storage = staged?.[0].id ?? await storeFile(ctx, file, folders.agent(ownerId));
   try {
     const id = await ctx.runMutation(internal.agent.files.store, { ownerId, draftKey, storage });
     return json({ id });
   } catch {
-    await ctx.storage.delete(storage);
+    await discard(ctx, storage);
     return fail("Impossible d’enregistrer l’image.", 500);
   }
 });

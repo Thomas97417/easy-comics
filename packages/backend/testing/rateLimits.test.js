@@ -1,3 +1,4 @@
+import { seedFile } from "./objects";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, jest, mock, spyOn, test } from "bun:test";
 import { comicFileType } from "../comic-file";
 import { api } from "../convex/_generated/api";
@@ -39,7 +40,7 @@ function setup() {
 function chapter(t) {
   return t.run(async (ctx) => {
     const creatorId = await ctx.db.insert("creators", { userId: "creator", name: "Camille" });
-    const page = await ctx.storage.store(new Blob(["page"]));
+    const page = await seedFile(ctx, new Blob(["page"]));
     return ctx.db.insert("publications", {
       creatorId, title: "Test", description: "", pages: [page], likeCount: 0, commentCount: 0,
     });

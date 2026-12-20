@@ -1,7 +1,7 @@
 import { normalizeSearchText } from "../../search-text";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { syncAvatar } from "./avatarSync";
+import { removeAvatar, syncAvatar } from "./avatarSync";
 
 export function authorName(name: string) {
   return name.trim().slice(0, 120) || "Membre Trame";
@@ -29,6 +29,7 @@ type UserProfile = { _id: string; name: string; image?: string | null };
 
 export async function syncCreatorProfile(ctx: MutationCtx, user: UserProfile, previous: UserProfile) {
   if (user.name === previous.name && user.image === previous.image) return;
+  if (user.image !== previous.image) await removeAvatar(ctx, user._id, previous.image);
   const creator = await creatorByUser(ctx, user._id);
   if (!creator) return;
   if (user.name !== previous.name) await syncCreatorName(ctx, creator, user.name);

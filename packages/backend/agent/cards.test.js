@@ -1,3 +1,4 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, expect, test } from "bun:test";
 import { defaultOptions } from "./commands";
 import { agent, draftKey, provider, requestsTo, restoreMocks, sendArgs, setup } from "./fixtures";
@@ -98,7 +99,7 @@ test("seuls le texte et l’image des fiches actives à l’envoi atteignent le 
   await alice.mutation(agent.studio.configure, { draftKey, settings: { ...defaultOptions, includeMemory: false } });
   for (const card of [character, style]) {
     const image = await t.run(async (ctx) => ctx.db.insert("agentFiles", {
-      draftKey, ownerId: "alice", storage: await ctx.storage.store(new Blob([card.name], { type: "image/jpeg" })),
+      draftKey, ownerId: "alice", storage: await seedFile(ctx, new Blob([card.name], { type: "image/jpeg" })),
     }));
     await alice.mutation(agent.studio.saveCard, { draftKey, ...card, image });
   }

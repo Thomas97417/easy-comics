@@ -1,4 +1,6 @@
 "use node";
+import { discard, readFile, storeFile } from "../files/storage";
+import { folders } from "../files/paths";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalAction, type ActionCtx } from "../_generated/server";
@@ -59,7 +61,7 @@ async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: stri
         draftKey: draftKey ?? turn.draftKey,
         fileId,
       });
-      const blob = storage && (await ctx.storage.get(storage));
+      const blob = storage && (await readFile(ctx, storage));
       if (!blob) throw new ProviderError("Une image de référence n’est plus disponible.");
       if (resize) return previewReference(blob, label, 1200);
       return {
@@ -111,9 +113,9 @@ export const run = internalAction({
       imageCost = undefined;
       const result = await transport.draw(key, turn, drawing, inputs);
       imageCost = result.cost;
-      const storage = await ctx.storage.store(imageBlob(result.base64));
+      const storage = await storeFile(ctx, imageBlob(result.base64), folders.agent(turn.ownerId));
       const saved = await ctx.runMutation(steps.complete, { ...ticket, storage, cost: imageCost });
-      if (!saved) await ctx.storage.delete(storage);
+      if (!saved) await discard(ctx, storage);
     } catch (error) {
       await ctx.runMutation(steps.fail, {
         ...ticket,

@@ -1,7 +1,13 @@
+import { discard, fileInfo } from "../files/storage";
+import { fileId, metadata } from "../files/model";
+import { reserve, receive } from "../files/uploads";
+import { organize, organizePages } from "../files/organize";
+import { folders } from "../files/paths";
+import { internal } from "../_generated/api";
 import { ConvexError, v } from "convex/values";
 import { edition, sequenceMetadata } from "../../collection/editions";
 import { comicFileType, maxComicFileSize, maxPublicationPageSize } from "../../comic-file";
-import { internalMutation } from "../_generated/server";
+import { internalAction, internalMutation } from "../_generated/server";
 import { recordCreations } from "../comicCreations";
 import { planImport } from "./importPlan";
 import { syncSeriesCatalog } from "./seriesCatalog";
@@ -12,24 +18,40 @@ import { syncCreatorSearch } from "./visibility";
 const selection = { ownerId: v.string(), expectedName: v.string(), sequences: v.optional(sequenceMetadata) };
 
 export const prepare = internalMutation({
-  args: selection,
-  handler: async (ctx, { ownerId, expectedName, sequences }) => {
+  args: { ...selection, info: v.optional(v.record(v.string(), metadata)) },
+  handler: async (ctx, { ownerId, expectedName, sequences, info }) => {
     const { filenames } = await planImport(ctx, ownerId, expectedName, edition(sequences));
     if (!filenames.length) return { imported: true, uploads: [] };
-    const uploads = await Promise.all(filenames.map(async (name) => ({
-      name, url: await ctx.storage.generateUploadUrl(),
-    })));
-    return { imported: false, uploads };
+    if (!info || filenames.some(name => !info[name])) throw new ConvexError("Métadonnées d’import manquantes.");
+    const signed = await reserve(ctx, ownerId, "import", filenames.map(name => info[name]));
+    return { imported: false, uploads: signed.map((upload, i) => ({ ...upload, name: filenames[i] })) };
+  },
+});
+
+export const finish = internalAction({
+  args: { ...selection, files: v.record(v.string(), v.string()) },
+  handler: async (ctx, { files, ...args }): Promise<{ imported: boolean }> => {
+    const checked = await receive(ctx, args.ownerId, "import", Object.values(files));
+    let imported = false;
+    try {
+      const result = await ctx.runMutation(internal.comics.importCollection.publish, {
+        ...args, files: Object.fromEntries(Object.keys(files).map((name, i) => [name, checked[i].id])),
+      });
+      imported = result.imported;
+      return result;
+    } finally {
+      if (!imported) await discard(ctx, ...checked.map(file => file.id));
+    }
   },
 });
 
 export const publish = internalMutation({
-  args: { ...selection, files: v.record(v.string(), v.id("_storage")) },
+  args: { ...selection, files: v.record(v.string(), fileId) },
   handler: async (ctx, { ownerId, expectedName, sequences, files }) => {
     const { series, publications, filenames, seriesIds } = await planImport(ctx, ownerId, expectedName, edition(sequences));
     if (!publications.length) return { imported: false };
     await Promise.all(filenames.map(async (name) => {
-      const file = files[name] && await ctx.db.system.get(files[name]);
+      const file = files[name] && await fileInfo(ctx, files[name]);
       const type = name.endsWith(".comic") ? comicFileType : name.endsWith(".jpg") ? "image/jpeg" : "image/webp";
       const limit = type === comicFileType ? maxComicFileSize : maxPublicationPageSize;
       if (!file || !file.size || file.size > limit || file.contentType !== type) throw new ConvexError(`Fichier invalide : ${name}`);
@@ -45,6 +67,7 @@ export const publish = internalMutation({
         isSearchable: chapters.length > 0,
         chapterCount: chapters.length, likeCount: 0, lastPublishedAt: Date.now(),
       });
+      await organize(ctx, cover, folders.series(seriesId));
       await scheduleThumbnail(ctx, seriesId, cover);
       await syncSeriesCatalog(ctx, seriesId);
       seriesIds.set(album.slug, seriesId);
@@ -61,17 +84,21 @@ export const publish = internalMutation({
         await ctx.db.patch(seriesId, { chapterCount: chapter, lastPublishedAt: Date.now(), isSearchable: true });
       }
       if (!seriesSlug || webtoon) await syncSeriesCatalog(ctx, seriesId);
+      const pages = story.pages.map(key => files[key]);
+      const original = files[`${slug}.comic`];
       const publicationId = await ctx.db.insert("publications", {
         creatorId, slug, title, genre, description, webtoon, seriesId, chapter: chapter ?? 1,
         searchText: normalizeSearchText(title),
-        pages: story.pages.map((key) => files[key]), pageInfo,
+        pages, pageInfo,
         cover, likeCount: 0, commentCount: 0,
       });
       await scheduleThumbnail(ctx, publicationId, cover);
-      await ctx.db.insert("comicProjects", {
+      await organizePages(ctx, publicationId, { pages, cover });
+      const projectId = await ctx.db.insert("comicProjects", {
         ownerId, draftKey: crypto.randomUUID(), title, publicationId,
-        pageCount, webtoon, slices, original: files[`${slug}.comic`], revision: 1, updatedAt: Date.now(),
+        pageCount, webtoon, slices, original, revision: 1, updatedAt: Date.now(),
       });
+      await organize(ctx, original, folders.project(ownerId, projectId));
     }
     await recordCreations(ctx, ownerId);
     await syncCreatorSearch(ctx, creatorId);

@@ -89,16 +89,16 @@ export function VersionHistory({ project, draft, modified, replace, onClose }: P
                   <p className="text-xs text-muted-foreground">
                     {formatComicDate(item.at, true)} à {comicTime.format(item.at)} · {project.webtoon && item.editable
                       ? comicSequences(item.pageCount) : comicPages(item.pageCount)}
-                    {!item.editable && " · Images seules"}
+                    {item.unavailable ? " · Fichiers indisponibles" : !item.editable && " · Images seules"}
                   </p>
                   {item.description && <p className="mt-1 line-clamp-2 text-xs wrap-anywhere text-muted-foreground">{item.description}</p>}
                 </div>
-                <div className="flex flex-wrap gap-2">
+                {!item.unavailable && <div className="flex flex-wrap gap-2">
                   <Button variant="outline" className="rounded-md" onClick={() => setPreview(item)}><Eye /> Comparer</Button>
                   {item.current && !modified
                     ? <span className="self-center text-xs text-muted-foreground">Identique au brouillon</span>
                     : <Button variant="outline" className="rounded-md" onClick={() => { setError(undefined); setSelected(item); }}><RotateCcw /> Restaurer</Button>}
-                </div>
+                </div>}
               </section>
             ))}
             <ComicLoadMore status={status} onMore={() => loadMore(10)} />

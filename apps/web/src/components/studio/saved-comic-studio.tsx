@@ -26,9 +26,10 @@ export function SavedComicStudio({ projectId, conversation }: { projectId: strin
 type OpenProject = { draft: LocalComicDraft; storageKey: string };
 
 async function openProject(
-  { _id, draftKey, ownerId, revision }: SavedProject,
+  project: SavedProject,
   signal: AbortSignal,
 ): Promise<OpenProject> {
+  const { _id, draftKey, ownerId, revision } = project;
   let storageKey = `cloud:${_id}`;
   const stored = await readDraft(storageKey).catch(() => undefined);
   const savedCopy = stored?.cloud;
@@ -46,7 +47,7 @@ async function openProject(
     return { storageKey, draft: stored };
   }
   signal.throwIfAborted();
-  const comic = await loadComicDraft({ _id, revision }, signal);
+  const comic = await loadComicDraft(project, signal);
   return { storageKey, draft: { comic, draftKey, cloud: { projectId: _id, ownerId, revision, clean: true } } };
 }
 
@@ -73,7 +74,8 @@ function ProjectFile({ project, conversation }: { project: SavedProject; convers
     return (
       <StudioMessage>
         <p role={error ? "alert" : "status"}>{error ?? "Chargement des planches…"}</p>
-        {error && <Button onClick={() => setRetry((value) => value + 1)}>Réessayer</Button>}
+        {error && project.archiveUnavailable && <Link to="/mes-creations" className={buttonVariants()}>Mes créations</Link>}
+        {error && !project.archiveUnavailable && <Button onClick={() => setRetry((value) => value + 1)}>Réessayer</Button>}
       </StudioMessage>
     );
   }

@@ -48,8 +48,8 @@ function isManifest(value: unknown): value is ComicManifest {
 }
 
 // The archive starts with the JSON byte length, then the JSON and its original image bytes.
-export async function inspectComicFile(file: Blob) {
-  if (file.size < 4 || file.size > maxComicFileSize) throw new Error("Taille du projet invalide.");
+export async function inspectComicFile(file: Blob, totalSize = file.size) {
+  if (file.size < 4 || totalSize > maxComicFileSize || totalSize < file.size) throw new Error("Taille du projet invalide.");
   const length = new DataView(await file.slice(0, 4).arrayBuffer()).getUint32(0);
   const offset = 4 + length;
   if (length > maxManifestSize || offset > file.size) throw new Error("Projet illisible.");
@@ -58,7 +58,7 @@ export async function inspectComicFile(file: Blob) {
   if (!manifest.comic.pages.length || manifest.comic.pages.length > maxComicPages) {
     throw new Error(`Le projet doit contenir entre 1 et ${maxComicPages} pages.`);
   }
-  if (manifest.assets.reduce((end, image) => end + image.size, offset) !== file.size) {
+  if (manifest.assets.reduce((end, image) => end + image.size, offset) !== totalSize) {
     throw new Error("Fichiers image incomplets.");
   }
   const { webtoon, coverPageId, targetSeries } = manifest.comic;

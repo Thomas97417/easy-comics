@@ -1,3 +1,4 @@
+import { deleteFile } from "../files/storage";
 import { ConvexError, v } from "convex/values";
 import { needsProviderKeyPreview } from "../../agent/key-preview";
 import { internal } from "../_generated/api";
@@ -121,7 +122,7 @@ export const removeUser = internalMutation({
       .withIndex("by_owner", (q) => q.eq("ownerId", ownerId))
       .take(32);
     for (const file of files) {
-      await ctx.storage.delete(file.storage);
+      await deleteFile(ctx, file.storage);
       await ctx.db.delete(file._id);
     }
     if (files.length === 32) await ctx.scheduler.runAfter(0, internal.agent.keys.removeUser, { ownerId });

@@ -1,3 +1,4 @@
+import { sha256 } from "@/lib/sha256";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
@@ -42,14 +43,17 @@ export default function ProfileImageCard({ image }: { image: string | undefined 
     setIsUploading(true);
     try {
       setPreview(URL.createObjectURL(file));
-      const { key, url } = await generateAvatarUploadUrl();
+      const upload = await generateAvatarUploadUrl({
+        info: { size: file.size, contentType: file.type, sha256: await sha256(file) },
+      });
+      const { key, url } = upload;
       const response = await fetch(url, {
         method: "PUT",
         headers: { "Content-Type": file.type },
         body: file,
       });
       if (!response.ok) throw new Error("Image upload failed");
-      await syncMetadata({ key });
+      if (!("direct" in upload)) await syncMetadata({ key });
       const { error } = await authClient.updateUser({ image: key });
       if (error) throw new Error(error.message);
       toast.success("Photo de profil mise à jour.");

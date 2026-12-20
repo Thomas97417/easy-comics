@@ -1,3 +1,4 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { agent, draftKey, restoreMocks, routerStream, sendArgs, setup } from "./fixtures";
 import { defaultOptions } from "./models";
@@ -35,7 +36,7 @@ async function applied(annotations) {
   await alice.mutation(agent.studio.configure, { draftKey, settings });
   const image = new Blob([Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64")], { type: "image/png" });
   const file = (pending = false) => t.run(async ctx => ctx.db.insert("agentFiles", {
-    ownerId: "alice", draftKey, storage: await ctx.storage.store(image), pending,
+    ownerId: "alice", draftKey, storage: await seedFile(ctx, image), pending,
   }));
   const original = await file();
   const source = await t.run(ctx => ctx.db.insert("agentTurns", {

@@ -1,3 +1,5 @@
+import { type FileId } from "../files/model";
+import { organizePages } from "../files/organize";
 import { webtoonWidth } from "../../comic-file";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -10,7 +12,7 @@ import { archiveLegacy } from "./versions";
 import { setChapterPublished, syncCreatorSearch } from "./visibility";
 
 type Project = Doc<"comicProjects">;
-type Render = { description: string; pages: Id<"_storage">[]; cover?: Id<"_storage"> };
+type Render = { description: string; pages: FileId[]; cover?: FileId };
 
 export function chapterContent(project: Project, render: Render) {
   return {
@@ -26,6 +28,7 @@ export async function recordVersion(
   ctx: MutationCtx, project: Project, publicationId: Id<"publications">, render: Render,
 ) {
   const number = project.publicationId ? (project.publicationVersion ?? 1) + 1 : 1;
+  await organizePages(ctx, publicationId, render);
   const scheduled = project.scheduled;
   const revision = scheduled?.revision ?? project.revision;
   const original = scheduled?.original ?? (revision === project.revision ? project.original : undefined);

@@ -1,3 +1,4 @@
+import { fileUrl } from "./files/storage";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
@@ -13,8 +14,8 @@ function publicPublications(ctx: QueryCtx, webtoon?: boolean) {
   return ctx.db.query("publications").withIndex("by_visibility", (q) => q.eq("isPrivate", undefined)).order("desc");
 }
 
-async function publicationCardWithViews(ctx: QueryCtx, publication: Doc<"publications">) {
-  const [card, views] = await Promise.all([publicationCard(ctx, publication), getViewCounter(ctx, publication._id)]);
+async function publicationCardWithViews(ctx: QueryCtx, publication: Doc<"publications">, detail = false) {
+  const [card, views] = await Promise.all([publicationCard(ctx, publication, detail), getViewCounter(ctx, publication._id)]);
   return { ...card, viewCount: views?.count ?? 0 };
 }
 
@@ -76,9 +77,9 @@ export const get = query({
     const [viewer, creator, card, pages] = await Promise.all([
       authComponent.safeGetAuthUser(ctx),
       ctx.db.get(publication.creatorId),
-      publicationCardWithViews(ctx, publication),
+      publicationCardWithViews(ctx, publication, true),
       Promise.all(publication.pages.map(async (page, index) => {
-        const src = await ctx.storage.getUrl(page);
+        const src = await fileUrl(ctx, page, true);
         const info = publication.pageInfo?.[index];
         return src && info ? { src, ...info } : src;
       })),

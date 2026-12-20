@@ -1,3 +1,4 @@
+import { fileId } from "../files/model";
 import { defineTable } from "convex/server";
 import { v, type Infer } from "convex/values";
 import { operation, planningUsage } from "../../agent/activity";
@@ -116,7 +117,7 @@ export const agentTables = {
   }).index("by_draft", ["ownerId", "draftKey"])
     .index("by_series", ["ownerId", "seriesId", "kind"]),
   agentMemories: defineTable({ ...scope, pages: v.array(memoryPage) }).index("by_draft", ["ownerId", "draftKey"]),
-  agentFiles: defineTable({ ...scope, storage: v.id("_storage"), pending: v.optional(v.boolean()) }).index(
+  agentFiles: defineTable({ ...scope, storage: fileId, pending: v.optional(v.boolean()) }).index(
     "by_owner",
     ["ownerId"],
   ),

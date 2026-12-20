@@ -1,3 +1,4 @@
+import { mockObjectTransfers } from "../testing/objects";
 import { expect, mock, spyOn } from "bun:test";
 import { createConvexTest } from "../testing/convex";
 import { api, internal } from "../convex/_generated/api";
@@ -58,6 +59,7 @@ export async function setup(http) {
     "./agent/studio.ts": () => import("../convex/agent/studio"),
     "./agent/memory.ts": () => import("../convex/agent/memory"),
   });
+  mockObjectTransfers();
   const queued = [];
   const timeouts = [];
   spyOn(globalThis, "setTimeout").mockImplementation((fn, delay) => {

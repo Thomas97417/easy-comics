@@ -17,6 +17,10 @@ export function isLimitedAuthPath(path: string): path is keyof typeof authLimits
 }
 
 const fileLimits = {
+  stageThumbnail: perMinute(24, 12),
+  stageDraft: perMinute(12, 5),
+  stagePublication: perMinute(4, 3),
+  stageAgent: perMinute(48, 16),
   saveDraft: perMinute(12, 5),
   publish: perMinute(4, 3),
   downloadDraft: perMinute(60, 20),

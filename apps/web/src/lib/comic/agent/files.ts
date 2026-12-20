@@ -1,6 +1,6 @@
 import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
-import { request } from "../cloud";
+import { request, uploadFiles } from "../transfer";
 import { loadImage } from "../images";
 import { layerLocation } from "../layer-stack";
 import type { ComicPage } from "../model";
@@ -30,7 +30,9 @@ async function resized(source: Blob | string, maxSide: number, quality: number) 
 }
 
 export async function uploadJpeg(draftKey: string, body: Blob): Promise<FileId> {
-  const response = await request("/comics/agent", { draftKey }, { method: "POST", body });
+  const uploads = await uploadFiles("agent", [body]);
+  const response = await request("/comics/agent", { draftKey, upload: uploads[0] },
+    { method: "POST" });
   return (await response.json()).id;
 }
 

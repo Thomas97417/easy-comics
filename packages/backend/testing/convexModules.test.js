@@ -11,3 +11,13 @@ test("les chemins des modules envoyés à Convex utilisent des caractères autor
   expect(modules.length).toBeGreaterThan(0);
   expect(modules.filter((path) => /[^a-zA-Z0-9_./]/.test(path))).toEqual([]);
 });
+
+test("les fonctions backend n’utilisent pas l’API de stockage de fichiers Convex", async () => {
+  const cwd = join(import.meta.dir, "../convex");
+  const files = new Bun.Glob("**/*.{js,ts}");
+  for (const path of files.scanSync({ cwd })) {
+    if (path.startsWith("_generated/")) continue;
+    const source = await Bun.file(join(cwd, path)).text();
+    expect(source, path).not.toMatch(/\bctx\.storage\b|\bdb\.system\.query\(["']_storage["']/);
+  }
+});

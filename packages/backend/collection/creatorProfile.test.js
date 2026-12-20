@@ -1,3 +1,4 @@
+import { seedFile, publicUrl } from "../testing/objects";
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test";
 import sharp from "sharp";
 import { api, components, internal } from "../convex/_generated/api";
@@ -55,7 +56,12 @@ async function setup(image, legacy = false) {
   });
   const search = async () => (await t.query(api.comicSearch.suggestions, { text: "lea" })).creators[0].avatar;
   const source = () => t.query(avatars.source, { creatorId });
-  const save = (image, bytes) => t.run((ctx) => saveAvatar(ctx, { creatorId, image, bytes }));
+  const save = (image, bytes) => t.run(async (ctx) => {
+    const file = await seedFile(ctx, new Blob([bytes], { type: "image/webp" }));
+    const saved = await saveAvatar(ctx, { creatorId, image, file });
+    if (!saved) await ctx.db.delete(file);
+    return saved;
+  });
   const stored = () => t.run(async (ctx) => (await ctx.db.get(creatorId)).searchAvatar);
   const jobs = () => t.run(async (ctx) => {
     const pending = await ctx.db.system.query("_scheduled_functions").collect();
@@ -119,20 +125,20 @@ test("l’avatar de recherche suit les changements de photo et la suppression du
   expect(await save(github, bytes)).toBe(true);
   const original = await stored();
   const getUser = spyOn(authComponent, "getAnyUserById");
-  expect(await search()).toBe(await t.run((ctx) => ctx.storage.getUrl(original)));
+  expect(await search()).toBe(await t.run((ctx) => publicUrl(ctx, original)));
   expect(getUser).not.toHaveBeenCalled();
 
   const key = `avatars/${userId}/photo`;
   await update(key);
   expect(await jobs()).toHaveLength(2);
-  expect(await t.run((ctx) => ctx.db.system.get(original))).toBeNull();
+  expect(await t.run((ctx) => ctx.db.get(original))).toBeNull();
   spyOn(r2, "getUrl").mockResolvedValue("https://example.org/signed");
   expect(await source()).toEqual({ image: key, url: "https://example.org/signed" });
   expect(await save(github, bytes)).toBe(false);
   expect(await save(key, bytes)).toBe(true);
   const current = await stored();
   await remove();
-  expect(await t.run((ctx) => ctx.db.system.get(current))).toBeNull();
+  expect(await t.run((ctx) => ctx.db.get(current))).toBeNull();
   expect(await search()).toBeNull();
 });
 
@@ -172,4 +178,11 @@ test("le téléchargement des photos limite la taille et refuse les redirections
   }));
   await expect(avatarImage(github)).rejects.toThrow("5 Mio");
   expect(request.mock.calls[0][1].redirect).toBe("error");
+});
+
+
+test("une ancienne URL de stockage ne peut pas servir de photo de profil", async () => {
+  const { search, source } = await setup("https://example.convex.cloud/api/storage/ancienne-photo");
+  expect(await search()).toBeNull();
+  expect(await source()).toBeNull();
 });

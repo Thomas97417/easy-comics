@@ -3,9 +3,8 @@ import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { maxComicFileSize, maxPublicationPageSize } from "@my-better-t-app/backend/comic-file";
 import { ComicRequestError } from "./errors";
 import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
-import { env } from "@my-better-t-app/env/web";
+import { request, uploadFiles } from "./transfer";
 import type { FunctionReturnType } from "convex/server";
-import { authClient } from "@/lib/auth-client";
 import { coverPage } from "./webtoon";
 import type { Comic } from "./model";
 import { decodeComicFile, encodeComicFile } from "./project-file";
@@ -15,31 +14,19 @@ export type OwnedSeries = FunctionReturnType<typeof api.comicSeries.listMine>["p
 
 export { ComicRequestError, comicActionMessage } from "./errors";
 
-export async function request(path: string, params: Record<string, string>, options: RequestInit = {}) {
-  const { data } = await authClient.convex.token({ fetchOptions: { throw: false } });
-  if (!data?.token) throw new ComicRequestError("Connectez-vous pour continuer.", 401);
-  const url = new URL(path, import.meta.env.DEV ? window.location.origin : env.VITE_CONVEX_SITE_URL);
-  url.search = new URLSearchParams(params).toString();
-  const response = await fetch(url, {
-    ...options,
-    headers: { Authorization: `Bearer ${data.token}` },
-  });
-  if (!response.ok) {
-    const result = await response.json().catch(() => undefined);
-    throw new ComicRequestError(result?.error ?? "Le serveur n’a pas pu traiter ce projet. Réessayez.", response.status);
-  }
-  return response;
-}
+export { request } from "./transfer";
 
 export async function saveComicDraft(comic: Comic, draftKey: string, revision: number, backup = false): Promise<SavedProject> {
-  const response = await request("/comics/draft", { draftKey, revision: String(revision), ...(backup && { backup: "1" }) }, {
-    method: "POST",
-    body: encodeComicFile(comic),
-  });
+  const file = encodeComicFile(comic);
+  const uploads = await uploadFiles("draft", [file], draftKey);
+  const response = await request("/comics/draft", {
+    draftKey, revision: String(revision), ...(backup && { backup: "1" }), upload: uploads[0],
+  }, { method: "POST" });
   return response.json();
 }
 
-export async function loadComicDraft(project: Pick<SavedProject, "_id" | "revision">, signal?: AbortSignal) {
+export async function loadComicDraft(project: Pick<SavedProject, "_id" | "revision" | "archiveUnavailable">, signal?: AbortSignal) {
+  if (project.archiveUnavailable) throw new ComicRequestError("L’archive de ce projet est temporairement indisponible.", 404);
   const response = await request("/comics/draft", {
     projectId: project._id, revision: String(project.revision),
   }, { signal });
@@ -66,15 +53,14 @@ export async function publishSavedComic(
   if (options.seriesTitle !== undefined) form.set("seriesTitle", options.seriesTitle);
   for (const tag of options.tags ?? []) form.append("tag", tag);
   let size = 0;
-  let part = 0;
-  function append(image: Blob, name = "page") {
+  const images: Blob[] = [];
+  function append(image: Blob) {
     size += image.size;
     if (image.size > maxPublicationPageSize || size > maxComicFileSize) {
       throw new ComicRequestError("La publication dépasse 80 Mio au total ou 5 Mio par image.", 413);
     }
-    form.append(name, image, `${name}-${++part}.jpg`);
+    images.push(image);
   }
-  if (comic.webtoon) append(await pageImage(coverPage(comic), "image/jpeg", { maxSide: 1200, quality: 0.92 }), "cover");
   for (const [index, page] of comic.pages.entries()) {
     if (comic.webtoon) {
       for await (const image of episodeImages(page)) append(image);
@@ -83,6 +69,9 @@ export async function publishSavedComic(
     }
     onProgress(index + 1);
   }
+  if (comic.webtoon) append(await pageImage(coverPage(comic), "image/jpeg", { maxSide: 1200, quality: 0.92 }));
+  const uploads = await uploadFiles("publication", images, project.draftKey);
+  for (const id of uploads) form.append("upload", id);
   const response = await request("/comics/publication", {
     projectId: project._id, revision: String(project.revision),
   }, { method: "POST", body: form });

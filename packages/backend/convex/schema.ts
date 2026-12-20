@@ -1,3 +1,4 @@
+import { fileId, r2Files } from "./files/model";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { seriesTags } from "../series-tags";
@@ -9,6 +10,7 @@ import { readingTables } from "./comics/reading";
 const notificationFields = { recipientId: v.string(), publishedAt: v.number(), read: v.boolean() };
 
 export default defineSchema({
+  r2Files,
   ...agentTables,
   ...billingTables,
   ...readingTables,
@@ -28,8 +30,8 @@ export default defineSchema({
     number: v.optional(v.number()),
     slices: v.optional(v.array(v.number())),
     targetSeries: v.optional(v.string()),
-    original: v.optional(v.id("_storage")),
-    pages: v.optional(v.array(v.id("_storage"))),
+    original: v.optional(fileId),
+    pages: v.optional(v.array(fileId)),
     description: v.optional(v.string()),
   })
     .index("by_project", ["projectId", "at"])
@@ -38,7 +40,7 @@ export default defineSchema({
     webtoon: v.optional(v.literal(true)),
     ownerId: v.string(),
     counted: v.optional(v.literal(true)),
-    thumbnail: v.optional(v.id("_storage")),
+    thumbnail: v.optional(fileId),
     draftKey: v.string(),
     title: v.string(),
     pageCount: v.number(),
@@ -47,11 +49,11 @@ export default defineSchema({
     scheduled: v.optional(v.object({
       job: v.id("_scheduled_functions"), at: v.number(), seriesId: v.id("series"),
       title: v.string(), description: v.string(), revision: v.number(),
-      pages: v.array(v.id("_storage")), cover: v.id("_storage"), slices: v.array(v.number()),
-      original: v.optional(v.id("_storage")), pageCount: v.optional(v.number()),
+      pages: v.array(fileId), cover: fileId, slices: v.array(v.number()),
+      original: v.optional(fileId), pageCount: v.optional(v.number()),
       season: v.optional(v.number()),
     })),
-    original: v.id("_storage"),
+    original: fileId,
     revision: v.number(),
     updatedAt: v.number(),
     publicationId: v.optional(v.id("publications")),
@@ -73,7 +75,7 @@ export default defineSchema({
     isSearchable: v.optional(v.boolean()),
     latestPublicChapterTitle: v.optional(v.string()),
     // null indique un profil sans photo, undefined une miniature à préparer.
-    searchAvatar: v.optional(v.union(v.id("_storage"), v.null())),
+    searchAvatar: v.optional(v.union(fileId, v.null())),
     bio: v.optional(v.string()),
   })
     .index("by_user", ["userId"])
@@ -99,8 +101,8 @@ export default defineSchema({
     chapterCount: v.number(),
     privateChapterCount: v.optional(v.number()),
     likeCount: v.number(),
-    cover: v.optional(v.id("_storage")),
-    searchThumbnail: v.optional(v.id("_storage")),
+    cover: v.optional(fileId),
+    searchThumbnail: v.optional(fileId),
     coverIsPrivate: v.optional(v.literal(true)),
     creatorId: v.optional(v.id("creators")),
     lastPublishedAt: v.optional(v.number()),
@@ -148,9 +150,9 @@ export default defineSchema({
     chapter: v.optional(v.number()),
     season: v.optional(v.number()),
     isPrivate: v.optional(v.literal(true)),
-    pages: v.array(v.id("_storage")),
-    cover: v.optional(v.id("_storage")),
-    searchThumbnail: v.optional(v.id("_storage")),
+    pages: v.array(fileId),
+    cover: v.optional(fileId),
+    searchThumbnail: v.optional(fileId),
     pageInfo: v.optional(v.array(v.object({ alt: v.string(), width: v.number(), height: v.number() }))),
     likeCount: v.number(),
     commentCount: v.number(),

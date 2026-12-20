@@ -32,6 +32,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@my-better-t-app/config": "workspace:*",
     "@types/node": "^24.3.0",
     "@types/react": "19,2,7",
