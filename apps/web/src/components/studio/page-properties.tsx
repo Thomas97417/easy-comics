@@ -1,7 +1,6 @@
-import { FileText } from "lucide-react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { pageFormats } from "@/lib/comic/model";
-import { ChoiceField, ColorField, NumberField, TextField } from "./inspector-fields";
+import { ChoiceField, ColorField, NumberField } from "./inspector-fields";
 import { usePagePreview } from "./number-preview";
 import { SequenceControls } from "./sequence-controls";
 import { PageMarginField } from "./page-margin-field";
@@ -18,24 +17,6 @@ export function PageProperties({ editor, compact = false }: { editor: ComicEdito
   );
   return (
     <>
-      {!compact && <div className="border-b px-4 pb-4">
-        <div className="flex items-center gap-2.5 rounded-[9px] border bg-muted/55 px-2.5 py-2">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg border bg-background text-primary">
-            <FileText className="size-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <TextField
-              className="h-6 bg-transparent px-1.5 font-semibold"
-              label={vertical ? "Nom de la séquence" : "Nom de la page"}
-              value={page.name}
-              onCommit={(name) => {
-                if (name.trim() && name.trim() !== page.name) updatePage({ name: name.trim() });
-              }}
-            />
-            <p className="pl-1.5 text-[11px] leading-none text-muted-foreground">{vertical ? "Séquence · Webtoon" : "Page"}</p>
-          </div>
-        </div>
-      </div>}
       <section className={compact ? "space-y-3 border-b px-4 pb-4" : "space-y-3.5 border-b px-4 py-4"}>
         {!compact && <h3 className="text-[13px] font-semibold">{vertical ? "Dimensions de la séquence" : "Format de la page"}</h3>}
         {!vertical && <ChoiceField
