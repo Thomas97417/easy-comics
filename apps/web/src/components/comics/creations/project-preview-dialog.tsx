@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { comicActionMessage, loadComicDraft, type SavedProject } from "@/lib/comic/cloud";
+import type { Comic } from "@/lib/comic/model";
 import { ComicLoading } from "../comic-layout";
 import { PagePreview, PreviewDialog } from "../page-preview";
 
-function SavedPages({ project }: { project: SavedProject }) {
+export function SavedPages({ project, footer }: { project: SavedProject; footer?: (comic: Comic) => ReactNode }) {
   const { data, isError, error, refetch } = useQuery({
     queryKey: ["project-preview", project.ownerId, project._id, project.revision],
     queryFn: ({ signal }) => loadComicDraft(project, signal),
@@ -22,13 +24,19 @@ function SavedPages({ project }: { project: SavedProject }) {
     );
   }
 
-  return data ? <PagePreview webtoon={data.webtoon} pages={data.pages} /> : <ComicLoading label="Chargement des planches…" />;
+  if (!data) return <ComicLoading label="Chargement des planches…" />;
+  return (
+    <>
+      <PagePreview key={project.revision} webtoon={data.webtoon} pages={data.pages} />
+      {footer?.(data)}
+    </>
+  );
 }
 
 export function ProjectPreviewDialog({ project }: { project: SavedProject }) {
   return (
     <PreviewDialog title={project.title}>
-      <SavedPages key={project.revision} project={project} />
+      <SavedPages project={project} />
     </PreviewDialog>
   );
 }
