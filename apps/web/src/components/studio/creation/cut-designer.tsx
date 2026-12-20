@@ -31,7 +31,8 @@ export function CutDesigner({ editor, frame, close }: DesignerProps & { frame: F
   }
 
   function add(perpendicular: boolean) {
-    change([...lines, relatedCut(selected, frame, parts, perpendicular)], lines.length);
+    const line = selected ? relatedCut(selected, frame, parts, perpendicular) : cuts[0];
+    change([...lines, line], lines.length);
   }
 
   function remove() {
@@ -52,7 +53,7 @@ export function CutDesigner({ editor, frame, close }: DesignerProps & { frame: F
           <span role="alert" className="text-destructive">
             Écartez les traits ou réduisez l’espace. Chaque coupe doit diviser au moins une case.
           </span>
-        ) : "Tracez dans la zone à découper. Arrêtez le trait sur une coupe ou traversez-la pour continuer de l’autre côté."
+        ) : "Ajoutez une coupe avec + ou tracez un trait jusqu’à une autre coupe. Les modèles modifient la coupe sélectionnée."
       }
       action={loading ? "Chargement de l’image…" : valid ? `Découper en ${parts.length} cases` : "Découper"}
       disabled={!valid || loading || !editor.canEditFrame}
@@ -64,7 +65,7 @@ export function CutDesigner({ editor, frame, close }: DesignerProps & { frame: F
       <div className="space-y-2">
         <div className="flex items-center gap-2">
           <span className="font-medium">Coupes</span>
-          <div className="flex flex-1 flex-wrap gap-1">
+          <div className="flex flex-1 flex-wrap items-center gap-1">
             {lines.map((_, i) => (
               <Button
                 key={i}
@@ -78,6 +79,17 @@ export function CutDesigner({ editor, frame, close }: DesignerProps & { frame: F
                 {i + 1}
               </Button>
             ))}
+            <Button
+              variant="outline"
+              size="icon-sm"
+              className="cursor-pointer rounded-md border-dashed border-input hover:border-brand hover:text-primary"
+              aria-label="Ajouter une coupe"
+              title="Ajouter une coupe"
+              disabled={lines.length > 0 && !valid}
+              onClick={() => add(false)}
+            >
+              <Plus />
+            </Button>
             {!selected && <span className="text-muted-foreground">Tracez ou choisissez une coupe.</span>}
           </div>
           <Button

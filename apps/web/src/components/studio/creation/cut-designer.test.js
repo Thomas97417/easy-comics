@@ -27,6 +27,32 @@ function mountCuts() {
   return { ui, editor, close, button, click, pointer };
 }
 
+test("le bouton + sélectionne chaque nouvelle coupe et les modèles préservent les précédentes", () => {
+  const { editor, button, click } = mountCuts();
+  click("Ajouter une coupe");
+  expect(button("Coupe 2").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Découper en 3 cases").disabled).toBe(false);
+  click("Horizontale");
+  expect(button("Découper en 4 cases").disabled).toBe(false);
+  click("Coupe 1");
+  click("Ajouter une coupe");
+  expect(button("Coupe 3").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Coupe 1").getAttribute("aria-pressed")).toBe("false");
+  click("Découper en 6 cases");
+  const [lines] = editor.cutPanel.mock.calls[0];
+  expect(lines).toHaveLength(3);
+  expect(lines[0]).toEqual({ from: { x: 0.5, y: 0 }, to: { x: 0.5, y: 1 }, gap: 16 });
+  expect(lines[1]).toEqual({ from: { x: 1, y: 0.5 }, to: { x: 0, y: 0.5 }, gap: 16 });
+});
+
+test("le bouton + permet de recréer la première coupe après suppression", () => {
+  const { button, click } = mountCuts();
+  click("Supprimer la coupe sélectionnée");
+  click("Ajouter une coupe");
+  expect(button("Coupe 1").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Découper en 2 cases").disabled).toBe(false);
+});
+
 test("les coupes restent modifiables dans l’aperçu jusqu’à la validation du lot", () => {
   const { ui, editor, close, button, click, pointer } = mountCuts();
   click("Parallèle");
@@ -35,6 +61,7 @@ test("les coupes restent modifiables dans l’aperçu jusqu’à la validation d
   click("Verticale");
   expect(ui.getByRole("alert").textContent).toContain("Écartez");
   expect(button("Découper").disabled).toBe(true);
+  expect(button("Ajouter une coupe").disabled).toBe(true);
   click("Supprimer la coupe sélectionnée");
   pointer("down", 10, 90);
   pointer("move", 390, 95);
