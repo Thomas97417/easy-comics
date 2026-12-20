@@ -16,6 +16,7 @@ export function CutDesigner({ editor, frame, close }: DesignerProps & { frame: F
   const [lines, setLines] = useState<CutLine[]>([cuts[0]]);
   const [active, setActive] = useState(0);
   const [guides, setGuides] = useState(true);
+  const [groupAfterCut, setGroupAfterCut] = useState(true);
   const [gap, setGap] = useState(Math.min(16, Math.round(frame.width * 0.04)));
   const placement = useImagePlacement(frame.kind === "image" ? frame : undefined);
   const loading = frame.kind === "image" && !placement;
@@ -41,7 +42,7 @@ export function CutDesigner({ editor, frame, close }: DesignerProps & { frame: F
 
   function apply() {
     if (!valid || loading || !editor.canEditFrame) return;
-    editor.cutPanel(plan, placement);
+    editor.cutPanel(plan, placement, groupAfterCut);
     close(true);
   }
 
@@ -146,6 +147,14 @@ export function CutDesigner({ editor, frame, close }: DesignerProps & { frame: F
           aria-description="Maintenez Alt pour tracer librement."
           checked={guides}
           onCheckedChange={setGuides}
+        />
+      </label>
+      <label className="flex cursor-pointer items-center justify-between gap-2 font-medium">
+        Grouper les cases après la découpe
+        <Switch
+          aria-label="Grouper les cases après la découpe"
+          checked={groupAfterCut}
+          onCheckedChange={setGroupAfterCut}
         />
       </label>
     </Designer>

@@ -71,7 +71,10 @@ function splitContents(group: LayerGroup, pieces: FrameLayer[]) {
 
 export function splitPanel(
   entries: LayerEntry[], id: string, parts: Point[][], placement?: ImagePlacement,
-  duplicate: (second: LayerEntry, first: LayerEntry) => LayerEntry = copyLayerEntry,
+  { duplicate = copyLayerEntry, group: wrapper }: {
+    duplicate?: (second: LayerEntry, first: LayerEntry) => LayerEntry;
+    group?: Pick<LayerGroup, "id" | "name">;
+  } = {},
 ) {
   if (parts.length < 2) return entries;
   return replacePanel(entries, id, (frame, group) => {
@@ -83,6 +86,7 @@ export function splitPanel(
         ? { ...group, name: group.name + " " + (index + 1), layers: [piece, ...contents[index]] }
         : piece;
     });
-    return [first, ...others.map((other) => duplicate(other, first))];
+    const layers = [first, ...others.map((other) => duplicate(other, first))];
+    return wrapper ? [{ kind: "group", ...wrapper, locked: false, layers }] : layers;
   });
 }

@@ -1,10 +1,10 @@
 import { scaledFontSizes } from "../fonts";
 import { normalizeAngle, rotate } from "../geometry";
 import { flattenLayers, panelFrame } from "../layer-stack";
-import type { FrameLayer, Layer, LayerEdit, LayerEntry, LayerUpdate } from "../model";
-import { framePoint } from "./geometry";
+import type { Layer, LayerEdit, LayerEntry, LayerUpdate } from "../model";
+import { framePoint, type FrameGeometry } from "./geometry";
 
-export function transformChild(layer: Layer, from: FrameLayer, to: FrameLayer): LayerUpdate {
+export function transformChild(layer: Layer, from: FrameGeometry, to: FrameGeometry): LayerUpdate {
   if (
     from.width === to.width &&
     from.height === to.height &&

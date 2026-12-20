@@ -99,7 +99,7 @@ export function cutArtwork(
     }
     return copy(second);
   }
-  const next = splitPanel(entries, id, parts, placement, duplicate);
+  const next = splitPanel(entries, id, parts, placement, { duplicate });
   if (next === entries) throw new Error("Cette découpe ne forme pas deux cases.");
   return next;
 }

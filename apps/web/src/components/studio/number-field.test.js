@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { fireEvent } from "@testing-library/react/pure";
 import { moveBubbleTail } from "@/lib/comic/bubbles/tail-edit";
+import { flattenLayers } from "@/lib/comic/layer-stack";
+import { newPage, newPanel } from "@/lib/comic/model";
+import { currentDraftKey, writeDraft } from "@/lib/comic/storage";
 import { studio } from "./bubbles/bubble-test-utils";
 import { mount, setupProjectTabs } from "./projects/project-tabs-test-utils";
 
@@ -16,6 +19,31 @@ function typeNumber(field, value) {
   fireEvent.input(field, { target: { value } });
   fireEvent.keyUp(field, { key: "End" });
 }
+
+test("les propriétés prévisualisent les deux cases, et une annulation restaure le groupe entier", async () => {
+  const page = newPage("Ouverture");
+  page.layers = [20, 130].map((x) => newPanel(page, { x, y: 30, width: 90, height: 100 }));
+  await writeDraft(currentDraftKey, { draftKey: crypto.randomUUID(), comic: { title: "L’orage", pages: [page] } });
+  const { ui, button, painted } = await studio();
+  fireEvent.keyDown(window, { key: "a", ctrlKey: true });
+  expect(ui.getByLabelText("Largeur").value).toBe("200");
+  fireEvent.keyDown(window, { key: "g", ctrlKey: true });
+  expect(ui.getByLabelText("Nom du groupe").value).toBe("Groupe 1");
+  const width = ui.getByLabelText("Largeur");
+  pointer(width, "pointerdown", 10);
+  pointer(width, "pointermove", 113);
+  pointer(width, "pointermove", 213);
+  const [left, right] = flattenLayers(painted());
+  expect(left.x).toBeCloseTo(20);
+  expect(right.x).toBeCloseTo(240);
+  pointer(width, "pointerup", 213);
+  expect(ui.getByLabelText("Hauteur").value).toBe("200");
+  fireEvent.click(button("Annuler"));
+  expect(painted()[0].layers).toEqual(page.layers);
+  fireEvent.click(button("Pivoter de 90° à droite"));
+  expect(painted()[0].layers.map(({ rotation }) => rotation)).toEqual([90, 90]);
+  expect(ui.getByLabelText("Rotation en degrés").value).toBe("90");
+});
 
 test("glisser l’attache prévisualise la queue entière et chaque réplique garde sa taille", async () => {
   window.PointerEvent ??= window.MouseEvent;

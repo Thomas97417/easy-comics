@@ -40,9 +40,19 @@ test("le bouton + sélectionne chaque nouvelle coupe et les modèles préservent
   expect(button("Coupe 1").getAttribute("aria-pressed")).toBe("false");
   click("Découper en 6 cases");
   const [lines] = editor.cutPanel.mock.calls[0];
+  expect(editor.cutPanel.mock.calls[0][2]).toBe(true);
   expect(lines).toHaveLength(3);
   expect(lines[0]).toEqual({ from: { x: 0.5, y: 0 }, to: { x: 0.5, y: 1 }, gap: 16 });
   expect(lines[1]).toEqual({ from: { x: 1, y: 0.5 }, to: { x: 0, y: 0.5 }, gap: 16 });
+});
+
+test("le groupement est actif par défaut et peut être désactivé pour la découpe", () => {
+  const { ui, editor, click } = mountCuts();
+  const toggle = ui.getByRole("switch", { name: "Grouper les cases après la découpe" });
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(toggle);
+  click("Découper en 2 cases");
+  expect(editor.cutPanel.mock.calls[0][2]).toBe(false);
 });
 
 test("le bouton + permet de recréer la première coupe après suppression", () => {

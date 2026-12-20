@@ -85,13 +85,18 @@ export function panelActions(
     if (layer.kind === "effect" || layer.kind === "image") selectLayer(frameId);
   }
 
-  function cutPanel(cut: Cut | Cut[], placement?: ImagePlacement) {
+  function cutPanel(cut: Cut | Cut[], placement?: ImagePlacement, groupAfterCut = true) {
     if (!frame || !canEditFrame) return;
     const parts = cutPolygons(frame, cut);
     if (!parts.length) return;
-    const next = splitPanel(page.layers, frame.id, parts, placement);
+    const names = new Set(layerIndex.locations.map(({ entry }) => entry.name));
+    let number = 1;
+    while (names.has(`Découpe ${number}`)) number++;
+    const group = groupAfterCut ? { id: crypto.randomUUID(), name: `Découpe ${number}` } : undefined;
+    const next = splitPanel(page.layers, frame.id, parts, placement, { group });
+    if (next === page.layers) return;
     changeStack((entries) => (entries === page.layers ? next : entries));
-    selectLayer(frame.id);
+    selectLayer(group?.id ?? frame.id);
   }
 
   return { frame, panel, canEditFrame, canClip, clipSelection, attachLayer, addToPanel, addPanelText, cutPanel };

@@ -1,5 +1,5 @@
 import { rotate, type Point } from "../geometry";
-import type { FrameLayer, ImagePlacement } from "../model";
+import type { FrameLayer, Geometry, ImagePlacement } from "../model";
 
 import { cropOutline, rectangle } from "@my-better-t-app/backend/panel-shapes";
 export {
@@ -12,7 +12,9 @@ export {
   type Cut,
 } from "@my-better-t-app/backend/panel-shapes";
 
-export function framePoint(frame: FrameLayer, point: Point) {
+export type FrameGeometry = Geometry & Pick<FrameLayer, "flipX" | "flipY">;
+
+export function framePoint(frame: FrameGeometry, point: Point) {
   const offset = rotate(
     {
       x: (point.x - 0.5) * frame.width * (frame.flipX ? -1 : 1),
