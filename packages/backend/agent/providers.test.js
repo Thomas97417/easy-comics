@@ -1,3 +1,4 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import { seal, unseal } from "../convex/agent/vault";
@@ -130,7 +131,7 @@ test("le découpage Gemini et la retouche OpenAI utilisent la clé du fournisseu
   const file = await t.run(async (ctx) => ctx.db.insert("agentFiles", {
     draftKey,
     ownerId: "alice",
-    storage: await ctx.storage.store(new Blob([Buffer.from(png, "base64")], { type: "image/png" })),
+    storage: await seedFile(ctx, new Blob([Buffer.from(png, "base64")], { type: "image/png" })),
   }));
   const plan = {
     message: "Retouche du portrait.",

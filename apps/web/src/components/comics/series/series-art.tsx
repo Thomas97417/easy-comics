@@ -34,8 +34,9 @@ export function SeriesArt({ cover, title, chapters }: Props) {
   const seen = new Set([cover]);
   const previews: Preview[] = [];
   for (const chapter of chapters) {
-    if (!chapter.cover || seen.has(chapter.cover)) continue;
-    seen.add(chapter.cover);
+    const original = chapter.featureCover ?? chapter.cover;
+    if (!chapter.cover || !original || seen.has(original)) continue;
+    seen.add(original);
     previews.push({ ...chapter, cover: chapter.cover });
     if (previews.length === 2) break;
   }

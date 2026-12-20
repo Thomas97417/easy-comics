@@ -1,3 +1,4 @@
+import { uploadFiles } from "./transfer";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import type { ConvexReactClient } from "convex/react";
@@ -20,7 +21,7 @@ export function thumbnailQuery(client: ConvexReactClient, project: SavedProject)
 export function prefetchThumbnails(
   queries: QueryClient, client: ConvexReactClient, owner: string, projects: SavedProject[], limit = 3,
 ) {
-  // Les anciens projets peuvent nécessiter le transfert du brouillon entier.
+  // Le survol ne doit jamais provoquer le téléchargement d’une archive.
   for (const project of projects.slice(0, limit)) {
     if (project.ownerId === owner && project.hasThumbnail) {
       void queries.prefetchQuery(thumbnailQuery(client, project));
@@ -33,8 +34,9 @@ function reference({ _id, ownerId, revision }: SavedProject) {
 }
 
 async function upload(client: ConvexReactClient, project: SavedProject, image: Blob) {
+  const uploads = await uploadFiles("thumbnail", [image]);
   await client.mutation(api.comicProjects.saveThumbnail, {
-    projectId: project._id, revision: project.revision, image: await image.arrayBuffer(),
+    projectId: project._id, revision: project.revision, image: uploads[0],
   });
 }
 
@@ -46,32 +48,35 @@ function remember(project: SavedProject, image: Blob) {
 export async function cacheThumbnail(client: ConvexReactClient, project: SavedProject, page: ComicPage) {
   const { pageImage } = await import("./export");
   const image = await pageImage(page, "image/jpeg", { maxSide: 600, quality: 0.85 });
-  if (!project.hasThumbnail) void upload(client, project, image).catch(() => undefined);
+  if (!project.hasThumbnail && !project.archiveUnavailable) void upload(client, project, image).catch(() => undefined);
   await remember(project, image);
   return image;
 }
 
-// Seuls les anciens projets sans miniature nécessitent encore l’archive (jusqu’à 80 Mio).
+// Limiter à une seule archive R2 à la fois pour les projets sans miniature.
 let pending = Promise.resolve();
 
 export async function loadThumbnail(client: ConvexReactClient, project: SavedProject, signal: AbortSignal) {
   const local = await readThumbnail(reference(project)).catch(() => undefined);
   signal.throwIfAborted();
   if (local) {
-    if (!project.hasThumbnail) void upload(client, project, local).catch(() => undefined);
+    if (!project.hasThumbnail && !project.archiveUnavailable) void upload(client, project, local).catch(() => undefined);
     return local;
   }
   if (project.hasThumbnail) {
-    const bytes = await client.action(api.comicProjects.getThumbnail, {
+    const url = await client.action(api.comicProjects.getThumbnail, {
       projectId: project._id, revision: project.revision,
     });
     signal.throwIfAborted();
-    if (!bytes) throw new Error("Miniature indisponible.");
-    const image = new Blob([bytes], { type: "image/jpeg" });
+    if (!url) throw new Error("Miniature indisponible.");
+    const response = await fetch(url, { signal, credentials: "omit", redirect: "error" });
+    if (!response.ok) throw new Error("Miniature indisponible.");
+    const image = await response.blob();
     await remember(project, image);
     return image;
   }
 
+  if (project.archiveUnavailable) throw new Error("Miniature indisponible.");
   const task = pending.then(async () => {
     signal.throwIfAborted();
     const comic = await loadComicDraft(project, signal);

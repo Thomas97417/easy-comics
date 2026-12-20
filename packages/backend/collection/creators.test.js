@@ -1,3 +1,4 @@
+import { seedFile, publicUrl } from "../testing/objects";
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test";
 import { createConvexTest } from "../testing/convex";
 import { api, internal } from "../convex/_generated/api";
@@ -38,8 +39,8 @@ function setup() {
 async function createAuthor(t, name) {
   return t.run(async (ctx) => {
     const creatorId = await ctx.db.insert("creators", { userId: name, name });
-    const cover = await ctx.storage.store(new Blob([name]));
-    const next = await ctx.storage.store(new Blob([name, "2"]));
+    const cover = await seedFile(ctx, new Blob([name]));
+    const next = await seedFile(ctx, new Blob([name, "2"]));
     const seriesId = await ctx.db.insert("series", {
       ownerId: name, creatorId, title: `Série de ${name}`, genre: "Humour", description: "",
       chapterCount: 2, cover, likeCount: 0, lastPublishedAt: Date.now(),
@@ -65,9 +66,9 @@ test("les deux classements reprennent la photo publique du profil et sa suppress
   const { creatorId, first } = await createAuthor(t, "Camille");
   await view(first);
   const avatar = await t.run(async (ctx) => {
-    const id = await ctx.storage.store(new Blob(["portrait"], { type: "image/webp" }));
+    const id = await seedFile(ctx, new Blob(["portrait"], { type: "image/webp" }));
     await ctx.db.patch(creatorId, { searchAvatar: id });
-    return ctx.storage.getUrl(id);
+    return publicUrl(ctx, id);
   });
   expect(avatar).toBeTruthy();
   expect((await rank("week")).page[0].avatar).toBe(avatar);

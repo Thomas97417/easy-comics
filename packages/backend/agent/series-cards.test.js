@@ -1,3 +1,4 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, expect, test } from "bun:test";
 import { api, internal } from "../convex/_generated/api";
 import { defaultOptions } from "./commands";
@@ -15,7 +16,7 @@ const series = async (user, notes) => (await user.mutation(api.comicSeries.creat
 }))._id;
 const save = (user, scope, data) => user.mutation(agent.studio.saveCard, { ...scope, ...data });
 const store = async (t, key, targetSeries) => {
-  const original = await t.run((ctx) => ctx.storage.store(new Blob([key])));
+  const original = await t.run((ctx) => seedFile(ctx, new Blob([key])));
   const { project } = await t.mutation(internal.comicProjects.store, {
     ownerId: "alice", draftKey: key, targetSeries, original, title: "Le retour", revision: 0, pageCount: 1,
   });
@@ -33,7 +34,7 @@ test("les images et styles sont partagés avant sauvegarde, sans partager les au
       { pageId: "p1", fingerprint: "a".repeat(64), summary: "Iris est ici." },
     ] });
     return ctx.db.insert("agentFiles", {
-      draftKey, ownerId: "alice", storage: await ctx.storage.store(new Blob(["iris"], { type: "image/jpeg" })),
+      draftKey, ownerId: "alice", storage: await seedFile(ctx, new Blob(["iris"], { type: "image/jpeg" })),
     });
   });
   await save(alice, first, { ...iris, image });

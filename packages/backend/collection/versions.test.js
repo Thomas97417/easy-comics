@@ -1,3 +1,4 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test";
 import { createConvexTest } from "../testing/convex";
 import { api, internal } from "../convex/_generated/api";
@@ -32,7 +33,7 @@ function setup() {
   });
   const owner = t.withIdentity({ subject: author.ownerId });
   const other = t.withIdentity({ subject: "b" });
-  const file = value => t.run(ctx => ctx.storage.store(new Blob([value])));
+  const file = value => t.run(ctx => seedFile(ctx, new Blob([value])));
   async function save(title, revision = 0, options = {}) {
     jest.advanceTimersByTime(10);
     const original = await file(title);
@@ -80,7 +81,7 @@ test("une correction conserve le chapitre et les interactions, le brouillon rest
   expect(await owner.query(api.comicProjects.getMine, { projectId, revision: 1 })).toBeNull();
   const ref = { projectId, versionId: entries[1].id };
   expect(await t.query(internal.comics.versions.source, { ...ref, ownerId: "a" })).toBe(first.original);
-  expect(await t.run(ctx => ctx.db.system.get(first.original))).toBeTruthy();
+  expect(await t.run(ctx => ctx.db.get(first.original))).toBeTruthy();
   await expect(other.query(api.comics.versions.history, { projectId, paginationOpts })).rejects.toThrow("introuvable");
   await expect(other.query(api.comics.versions.images, ref)).rejects.toThrow("introuvable");
   await expect(other.mutation(api.comicProjects.restore, { ...ref, revision: 2 })).rejects.toThrow("introuvable");

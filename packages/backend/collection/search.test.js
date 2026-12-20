@@ -1,3 +1,4 @@
+import { seedFile, publicUrl } from "../testing/objects";
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test";
 import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
@@ -19,8 +20,8 @@ async function setup({ title = "Le Dernier Dragon", name = "Camille Lenoir" } = 
     const ownerId = "author";
     const creatorId = await ctx.db.insert("creators", { userId: ownerId, name });
     const series = { ownerId, description: "", likeCount: 0 };
-    const page = await ctx.storage.store(new Blob(["page"]));
-    const cover = await ctx.storage.store(new Blob(["couverture"]));
+    const page = await seedFile(ctx, new Blob(["page"]));
+    const cover = await seedFile(ctx, new Blob(["couverture"]));
     await ctx.db.insert("series", { ...series, title: "Dragon en préparation", chapterCount: 0 });
     const seriesId = await ctx.db.insert("series", {
       ...series, creatorId, title, cover, chapterCount: 2, lastPublishedAt: Date.now(),
@@ -32,7 +33,7 @@ async function setup({ title = "Le Dernier Dragon", name = "Camille Lenoir" } = 
     const second = await chapter(2, "Les écailles du dragon", cover);
     return {
       creatorId, seriesId, first, second,
-      coverUrl: await ctx.storage.getUrl(cover), pageUrl: await ctx.storage.getUrl(page),
+      coverUrl: await publicUrl(ctx, cover), pageUrl: await publicUrl(ctx, page),
     };
   });
   const backfill = async () => {

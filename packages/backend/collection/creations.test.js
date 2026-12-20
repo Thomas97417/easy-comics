@@ -1,8 +1,9 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { maxThumbnailSize } from "../comic-file";
 import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
-import { saveThumbnail } from "../convex/comicProjects";
+import { fakeBucket, origin } from "../testing/bucket";
 import { createConvexTest } from "../testing/convex";
 
 beforeEach(() => {
@@ -24,7 +25,7 @@ function setup() {
 }
 
 async function save(t, revision, content) {
-  const original = await t.run((ctx) => ctx.storage.store(new Blob([content])));
+  const original = await t.run((ctx) => seedFile(ctx, new Blob([content])));
   return t.mutation(internal.comicProjects.store, {
     original, ownerId: "alice", draftKey: "draft", title: "Test", pageCount: 1, revision,
   });
@@ -43,14 +44,19 @@ test("les miniatures sont privées, idempotentes et liées à une seule révisio
   const tooBig = new Uint8Array(maxThumbnailSize + 1);
   tooBig.set(new Uint8Array(image));
   await expect(upload(alice, tooBig.buffer)).rejects.toThrow("volumineuse");
-  // convex-test 0.0.48 ne simule storage.store que dans les actions et dans run.
-  await alice.run((ctx) => saveThumbnail._handler(ctx, { ...ref, image }));
+  spyOn(globalThis, "fetch").mockImplementation(fakeBucket());
+  const jobs = [];
+  spyOn(globalThis, "setTimeout").mockImplementation(fn => jobs.push(fn));
+  await upload(alice, image);
+  await jobs.shift()();
   await upload(alice, image);
   const old = await t.run((ctx) => ctx.db.get(project._id));
-  expect(await t.run((ctx) => ctx.db.system.query("_storage").collect())).toHaveLength(2);
+  expect(await t.run((ctx) => ctx.db.query("r2Files").collect())).toHaveLength(2);
   expect(await t.action(api.comicProjects.getThumbnail, ref)).toBeNull();
   expect(await bob.action(api.comicProjects.getThumbnail, ref)).toBeNull();
-  expect(await alice.action(api.comicProjects.getThumbnail, ref)).toEqual(image);
+  const url = await alice.action(api.comicProjects.getThumbnail, ref);
+  expect(url.startsWith(origin)).toBe(true);
+  expect(await (await fetch(url)).arrayBuffer()).toEqual(image);
   expect(await alice.action(api.comicProjects.getThumbnail, { ...ref, revision: 2 })).toBeNull();
   const summary = await alice.query(api.comicProjects.getMine, { projectId: project._id });
   expect(summary.hasThumbnail).toBe(true);
@@ -58,7 +64,7 @@ test("les miniatures sont privées, idempotentes et liées à une seule révisio
   expect((await save(t, 1, "première version")).project.hasThumbnail).toBe(true);
   const updated = await save(t, 1, "deuxième version");
   expect(updated.project).toMatchObject({ revision: 2, hasThumbnail: false });
-  expect(await t.run((ctx) => ctx.db.system.get(old.thumbnail))).toBeNull();
+  expect(await t.run((ctx) => ctx.db.get(old.thumbnail))).toBeNull();
   await upload(alice, image);
   expect((await t.run((ctx) => ctx.db.get(project._id))).thumbnail).toBeUndefined();
   expect(await alice.query(api.comicCreations.countMine)).toEqual({
@@ -71,7 +77,7 @@ test("l’initialisation par lots des compteurs conserve les ajouts concurrents 
   spyOn(globalThis, "setTimeout").mockImplementation((fn) => queue.push(fn));
   const { t, alice, bob } = setup();
   const first = await t.run(async (ctx) => {
-    const original = await ctx.storage.store(new Blob(["archive"]));
+    const original = await seedFile(ctx, new Blob(["archive"]));
     const creatorId = await ctx.db.insert("creators", { userId: "alice", name: "Alice" });
     const publicationId = await ctx.db.insert("publications", {
       creatorId, title: "Test", description: "", pages: [original], likeCount: 0, commentCount: 0,

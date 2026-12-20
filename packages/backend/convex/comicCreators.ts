@@ -46,7 +46,8 @@ export const ranking = query({
       const [avatar, works] = await Promise.all([
         creatorAvatar(ctx, profile).catch(() => null),
         Promise.all(series.map(async (entry) => ({
-          _id: entry._id, title: entry.title, cover: await seriesCover(ctx, entry),
+          _id: entry._id, title: entry.title, cover: await seriesCover(ctx, entry, "search"),
+          featureCover: await seriesCover(ctx, entry),
         }))),
       ]);
       return {

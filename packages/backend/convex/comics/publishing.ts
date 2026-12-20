@@ -1,9 +1,11 @@
+import { deleteFile } from "../files/storage";
+import { fileId, type FileId } from "../files/model";
 import { ConvexError, v } from "convex/values";
 import { maxComicTitleLength } from "../../comic-file";
 import { invalidSeriesTags, validSeriesTags, type SeriesTag } from "../../series-tags";
 import { internal } from "../_generated/api";
 import { authComponent } from "../auth";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Doc } from "../_generated/dataModel";
 import { internalMutation, mutation, type MutationCtx } from "../_generated/server";
 import { recordCreations } from "../comicCreations";
 import { syncSeriesCatalog } from "./seriesCatalog";
@@ -29,8 +31,8 @@ export const publish = internalMutation({
     seriesId: v.optional(v.string()),
     seriesTitle: v.optional(v.string()),
     tags: v.optional(v.array(v.string())),
-    cover: v.optional(v.id("_storage")),
-    pages: v.array(v.id("_storage")),
+    cover: v.optional(fileId),
+    pages: v.array(fileId),
   },
   handler: async (ctx, args) => {
     const project = await ctx.db.get(args.projectId);
@@ -94,8 +96,8 @@ export const publish = internalMutation({
 
 async function publishNow(
   ctx: MutationCtx, project: Doc<"comicProjects">, series: Doc<"series"> | null, name: string,
-  args: { pages: Id<"_storage">[]; cover?: Id<"_storage">; description: string; season?: number },
-  cover: Id<"_storage">, seriesTitle: string, tags: SeriesTag[],
+  args: { pages: FileId[]; cover?: FileId; description: string; season?: number },
+  cover: FileId, seriesTitle: string, tags: SeriesTag[],
 ) {
   const creatorId = await ensureCreator(ctx, project.ownerId, name);
   const lastPublishedAt = Date.now();
@@ -133,7 +135,7 @@ async function clearRelease(ctx: MutationCtx, project: Doc<"comicProjects">) {
   if (!snapshot) return;
   await ctx.db.patch(project._id, { scheduled: undefined });
   if (snapshot.original && snapshot.original !== project.original) await releaseOriginal(ctx, snapshot.original);
-  await Promise.all([...snapshot.pages, snapshot.cover].map((id) => ctx.storage.delete(id)));
+  await Promise.all([...snapshot.pages, snapshot.cover].map((id) => deleteFile(ctx, id)));
 }
 
 export const cancelRelease = mutation({

@@ -1,3 +1,4 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, expect, test } from "bun:test";
 import { maxStoryGuideLength, maxVisualCards, storyGuideName } from "./cards";
 import { defaultOptions } from "./commands";
@@ -19,7 +20,7 @@ test("une fiche Histoire et univers par projet, en plus des huit fiches visuelle
     await expect(save({ ...story, description })).rejects.toThrow("caractères");
   }
   const image = await t.run(async (ctx) => ctx.db.insert("agentFiles", {
-    draftKey, ownerId: "alice", storage: await ctx.storage.store(new Blob(["image"])),
+    draftKey, ownerId: "alice", storage: await seedFile(ctx, new Blob(["image"])),
   }));
   await expect(save({ ...story, image })).rejects.toThrow("uniquement du texte");
   await save(story);

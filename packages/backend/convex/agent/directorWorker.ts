@@ -1,4 +1,5 @@
 "use node";
+import { readFile } from "../files/storage";
 import { z } from "zod";
 import { v } from "convex/values";
 import type { ImagePart, TextPart } from "@tanstack/ai";
@@ -55,7 +56,7 @@ export const run = internalAction({
         const storage = await ctx.runQuery(internal.agent.files.lookup, {
           ownerId: turn.ownerId, draftKey: turn.draftKey, fileId,
         });
-        const blob = storage && await ctx.storage.get(storage);
+        const blob = storage && await readFile(ctx, storage);
         if (!blob) throw new ProviderError("Un aperçu a expiré.");
         const size = label.startsWith("Rendu") ? 1200 : originals.length > 4 ? 480 : 900;
         parts.push({ type: "text", content: label }, inlineImage(await previewReference(blob, label, size)));

@@ -1,3 +1,5 @@
+import { isR2File } from "../files/storage";
+import { fileId, type FileId } from "../files/model";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -5,18 +7,19 @@ import { internalMutation, internalQuery, type MutationCtx } from "../_generated
 import { coverSource } from "./shared";
 
 type CoverId = Id<"series"> | Id<"publications">;
-export type ThumbnailTarget = { id: CoverId; source: Id<"_storage"> };
+export type ThumbnailTarget = { id: CoverId; source: FileId };
 
-export async function scheduleThumbnail(ctx: MutationCtx, id: CoverId, source: Id<"_storage">) {
+export async function scheduleThumbnail(ctx: MutationCtx, id: CoverId, source: FileId) {
+  if (!isR2File(ctx, source)) return;
   await ctx.scheduler.runAfter(0, internal.comics.thumbnailWorker.generate, { id, source });
 }
 
-export async function saveThumbnail(ctx: MutationCtx, { id, source, bytes }: ThumbnailTarget & { bytes: ArrayBuffer }) {
+export async function saveThumbnail(ctx: MutationCtx, { id, source, file }: ThumbnailTarget & { file: FileId }) {
   const entry = await ctx.db.get(id);
   if (!entry || entry.searchThumbnail || coverSource(entry) !== source) return false;
 
-  // L’image et son rattachement sont enregistrés dans la même transaction.
-  const searchThumbnail = await ctx.storage.store(new Blob([bytes], { type: "image/webp" }));
+  // Rattacher la miniature au chapitre et à la série dans la même transaction.
+  const searchThumbnail = file;
   await ctx.db.patch(id, { searchThumbnail });
   if ("pages" in entry && entry.seriesId) {
     const series = await ctx.db.get(entry.seriesId);
@@ -30,8 +33,8 @@ export async function saveThumbnail(ctx: MutationCtx, { id, source, bytes }: Thu
 export const save = internalMutation({
   args: {
     id: v.union(v.id("series"), v.id("publications")),
-    source: v.id("_storage"),
-    bytes: v.bytes(),
+    source: fileId,
+    file: fileId,
   },
   handler: saveThumbnail,
 });
@@ -45,7 +48,7 @@ export const missing = internalQuery({
     const { page, isDone, continueCursor } = await ctx.db.query(table).paginate({ cursor, numItems: 16 });
     const targets = page.flatMap((entry) => {
       const source = coverSource(entry);
-      return source && !entry.searchThumbnail ? [{ id: entry._id, source }] : [];
+      return source && isR2File(ctx, source) && !entry.searchThumbnail ? [{ id: entry._id, source }] : [];
     });
     return { targets, cursor: isDone ? null : continueCursor };
   },

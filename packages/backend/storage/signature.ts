@@ -1,0 +1,51 @@
+const encoder = new TextEncoder();
+
+export function hex(bytes: ArrayBuffer) {
+  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function sha256(input: string | Blob) {
+  const bytes = typeof input === "string" ? encoder.encode(input) : await input.arrayBuffer();
+  return hex(await crypto.subtle.digest("SHA-256", bytes));
+}
+
+function signingKey(secret: string) {
+  if (secret.length < 32) throw new Error("Clé de stockage absente ou trop courte.");
+  return crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+}
+
+function payload(url: URL, method: string) {
+  const params = new URLSearchParams(url.search);
+  params.delete("sig");
+  return encoder.encode([method, url.pathname, params.toString()].join("\n"));
+}
+
+export type Metadata = { size: number; contentType: string; sha256: string };
+export type Operation = "GET" | "PUT" | "DELETE" | "HEAD";
+
+export async function sign(origin: string, secret: string, key: string, method: Operation,
+  options: { upload?: Metadata; published?: boolean; prefix?: number } = {}) {
+  const url = new URL("/" + key, origin);
+  const now = Math.floor(Date.now() / 1000);
+  // Même URL dans les listes et le lecteur, même après un nouveau rendu SSR.
+  const expires = options.published ? (Math.floor(now / 86400) + 7) * 86400 : now + (method === "PUT" ? 900 : 300);
+  url.searchParams.set("exp", String(expires));
+  if (options.prefix) url.searchParams.set("prefix", String(options.prefix));
+  if (options.published) url.searchParams.set("cache", "1");
+  if (options.upload) {
+    const { size, contentType, sha256 } = options.upload;
+    url.searchParams.set("size", String(size));
+    url.searchParams.set("type", contentType);
+    url.searchParams.set("sha256", sha256);
+  }
+  url.searchParams.set("sig", hex(await crypto.subtle.sign("HMAC", await signingKey(secret), payload(url, method))));
+  return url.href;
+}
+
+export async function verify(url: URL, method: string, secret: string) {
+  const signature = url.searchParams.get("sig") ?? "";
+  const expires = Number(url.searchParams.get("exp"));
+  if (!/^[0-9a-f]{64}$/.test(signature) || !Number.isSafeInteger(expires) || expires * 1000 <= Date.now()) return false;
+  const bytes = Uint8Array.from(signature.match(/../g)!, b => parseInt(b, 16));
+  return crypto.subtle.verify("HMAC", await signingKey(secret), bytes, payload(url, method));
+}

@@ -9,6 +9,7 @@ const site = process.env.VITE_CONVEX_SITE_URL;
 process.env.VITE_CONVEX_URL = "http://localhost:3210";
 process.env.VITE_CONVEX_SITE_URL = "http://localhost:3211";
 const cloud = await import("./cloud");
+const transfer = await import("./transfer");
 const { loadThumbnail, prefetchThumbnails, thumbnailQuery } = await import("./thumbnail");
 if (url === undefined) delete process.env.VITE_CONVEX_URL;
 else process.env.VITE_CONVEX_URL = url;
@@ -23,12 +24,14 @@ const signal = new AbortController().signal;
 afterEach(() => mock.restore());
 
 function setup(local) {
+  spyOn(transfer, "uploadFiles").mockResolvedValue(["r2-id"]);
+  spyOn(globalThis, "fetch").mockImplementation(async () => new Response(image));
   spyOn(storage, "readThumbnail").mockResolvedValue(local);
   const write = spyOn(storage, "writeThumbnail").mockResolvedValue();
   const download = spyOn(cloud, "loadComicDraft").mockResolvedValue({ pages: ["Première page"] });
   const render = spyOn(rendering, "pageImage").mockResolvedValue(image);
   const client = {
-    action: mock(async () => image.arrayBuffer()),
+    action: mock(async () => "https://files.test/thumbnail"),
     mutation: mock(async () => {}),
   };
   return { client, download, write, render };
@@ -50,10 +53,11 @@ test("une miniature locale existante alimente le serveur sans téléchargement",
   const { client, download } = setup(image);
   expect(await loadThumbnail(client, project, signal)).toBe(image);
   expect(await loadThumbnail(client, { ...project, hasThumbnail: true }, signal)).toBe(image);
+  await Promise.resolve();
   expect(client.mutation).toHaveBeenCalledTimes(1);
   expect(getFunctionName(client.mutation.mock.calls[0][0])).toBe("comicProjects:saveThumbnail");
   expect(client.mutation.mock.calls[0][1]).toEqual({
-    projectId: "project", revision: 3, image: await image.arrayBuffer(),
+    projectId: "project", revision: 3, image: "r2-id",
   });
   expect(client.action).not.toHaveBeenCalled();
   expect(download).not.toHaveBeenCalled();
@@ -65,6 +69,7 @@ test("une ancienne création sans miniature génère sa couverture même si le c
   expect(await loadThumbnail(client, project, signal)).toBe(image);
   expect(download).toHaveBeenCalledWith(project, signal);
   expect(render).toHaveBeenCalledWith("Première page", "image/jpeg", { maxSide: 600, quality: 0.85 });
+  await Promise.resolve();
   expect(client.mutation).toHaveBeenCalledTimes(1);
 });
 
@@ -88,4 +93,18 @@ test("le survol partage les miniatures visibles sans ouvrir les archives ni lire
   } finally {
     queries.clear();
   }
+});
+
+test("une archive indisponible ne déclenche aucun transfert, même avec une miniature en cache", async () => {
+  const { client, download, render } = setup();
+  const unavailable = { ...project, archiveUnavailable: true };
+  await expect(loadThumbnail(client, unavailable, signal)).rejects.toThrow("indisponible");
+  storage.readThumbnail.mockResolvedValue(image);
+  expect(await loadThumbnail(client, unavailable, signal)).toBe(image);
+  expect(client.action).not.toHaveBeenCalled();
+  expect(client.mutation).not.toHaveBeenCalled();
+  expect(transfer.uploadFiles).not.toHaveBeenCalled();
+  expect(download).not.toHaveBeenCalled();
+  expect(render).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
 });

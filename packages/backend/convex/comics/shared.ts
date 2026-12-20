@@ -1,3 +1,4 @@
+import { fileUrl } from "../files/storage";
 import { ConvexError } from "convex/values";
 import { tagsForSeries } from "../../series-tags";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -63,13 +64,13 @@ export function coverSource(entry: Doc<"series"> | Doc<"publications">, size: Co
 
 export function publicationCover(ctx: QueryCtx, publication: Doc<"publications">, size: CoverSize = "original") {
   const cover = coverSource(publication, size);
-  return cover ? ctx.storage.getUrl(cover) : null;
+  return cover ? fileUrl(ctx, cover, true) : null;
 }
 
-export async function publicationCard(ctx: QueryCtx, publication: Doc<"publications">) {
+export async function publicationCard(ctx: QueryCtx, publication: Doc<"publications">, detail = false) {
   const [creator, cover, series] = await Promise.all([
     ctx.db.get(publication.creatorId),
-    publicationCover(ctx, publication),
+    publicationCover(ctx, publication, detail ? "original" : "search"),
     publication.seriesId ? ctx.db.get(publication.seriesId) : null,
   ]);
   return {
@@ -83,6 +84,7 @@ export async function publicationCard(ctx: QueryCtx, publication: Doc<"publicati
     creator: { _id: publication.creatorId, name: creator?.name ?? "Membre Trame" },
     series: series ? { _id: series._id, title: series.title, chapter: publication.chapter, follows: series.likeCount } : null,
     cover,
+    featureCover: !detail && publication.searchThumbnail ? await publicationCover(ctx, publication) : cover,
     pageCount: publication.pages.length,
     likeCount: publication.likeCount,
     commentCount: publication.commentCount,
@@ -101,7 +103,7 @@ export async function seriesCover(ctx: QueryCtx, series: Doc<"series">, size: Co
     return chapter ? publicationCover(ctx, chapter, size) : null;
   }
   const cover = coverSource(series, size);
-  return cover ? ctx.storage.getUrl(cover) : null;
+  return cover ? fileUrl(ctx, cover, true) : null;
 }
 
 export async function seriesCard(ctx: QueryCtx, series: Doc<"series">, size: CoverSize = "original") {
@@ -122,6 +124,7 @@ export async function seriesCard(ctx: QueryCtx, series: Doc<"series">, size: Cov
     likeCount: series.likeCount,
     creator: creator ? { _id: creator._id, name: creator.name } : null,
     cover,
+    featureCover: size === "search" && (series.searchThumbnail || series.coverIsPrivate) ? await seriesCover(ctx, series) : cover,
   };
 }
 

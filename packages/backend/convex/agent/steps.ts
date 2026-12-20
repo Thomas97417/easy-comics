@@ -1,3 +1,4 @@
+import { fileId } from "../files/model";
 import { ConvexError, v } from "convex/values";
 import { reserve, settle } from "../billing/quota";
 import { internalMutation, type MutationCtx } from "../_generated/server";
@@ -172,7 +173,7 @@ export const complete = internalMutation({
     plan: v.optional(v.string()),
     title: v.optional(v.string()),
     notes: v.optional(v.array(narrativeNote)),
-    storage: v.optional(v.id("_storage")),
+    storage: v.optional(fileId),
   },
   handler: async (ctx, { id, step, cost, imagePrice, plan, notes, title, storage }): Promise<boolean> => {
     const turn = await ctx.db.get(id);

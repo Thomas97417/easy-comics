@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => ({
     port: 3001,
     // L’atelier peut être ouvert sur une autre adresse locale que le SITE_URL de Convex.
     proxy: {
-      "^/comics/(draft|publication|agent)(\\?|$)": {
+      "^/comics/(draft|publication|agent|upload)(\\?|$)": {
         target: loadEnv(mode, ".", "VITE_").VITE_CONVEX_SITE_URL,
         changeOrigin: true,
         configure: (proxy) => {

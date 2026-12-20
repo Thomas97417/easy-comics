@@ -2,7 +2,7 @@ import { v, type Infer } from "convex/values";
 import { providerForModel } from "./models";
 
 // Only personal charges are exposed. A missing provider amount is distinct from a free call.
-const charge = v.union(v.literal("included"), v.object({ amount: v.number(), known: v.boolean() }));
+export const charge = v.union(v.literal("included"), v.object({ amount: v.number(), known: v.boolean() }));
 export const turnCosts = v.object({ chat: charge, images: v.array(charge) });
 export type Charge = Infer<typeof charge>;
 type Totals = { spent: number; costKnown: boolean };

@@ -122,14 +122,18 @@ Configurer également les URL de retour OAuth chez chaque fournisseur en fonctio
 
 ### Fichiers et avatars avec Cloudflare R2
 
-Configurer le bucket et ses accès dans Cloudflare, puis ajouter les variables suivantes dans **Convex** :
+Les nouveaux fichiers passent par un [Worker Cloudflare](packages/backend/storage/worker.ts) lié à un bucket R2 privé. La [configuration Wrangler](packages/backend/storage/wrangler.jsonc) cible le développement. Utiliser un bucket, un Worker et une clé distincts par environnement.
 
-```text
-R2_BUCKET
-R2_ENDPOINT
-R2_ACCESS_KEY_ID
-R2_SECRET_ACCESS_KEY
-```
+1. Créer le bucket privé dans la juridiction choisie et configurer la liaison `FILES` dans Wrangler. Depuis `packages/backend/storage`, déployer le Worker avec `bunx wrangler deploy`.
+2. Créer un secret aléatoire dédié d’au moins 32 caractères. Utiliser `bunx wrangler secret put FILES_SECRET` et saisir le secret à l’invite. Le Worker refuse les accès tant que la clé manque.
+3. Depuis `packages/backend`, enregistrer le même secret avec `bunx --bun convex env set FILES_SECRET` et l’origine HTTPS du Worker avec `bunx --bun convex env set FILES_URL`. Ces deux variables restent côté serveur. Déployer Convex avant le frontend.
+4. Vérifier la connexion avec `bunx --bun convex run files/check:connection`. La commande crée un petit objet aléatoire, contrôle sa lecture complète et partielle, son empreinte et les accès, puis le supprime. Tous les résultats doivent être vrais.
+
+Convex conserve les métadonnées dans `r2Files` et vérifie le propriétaire avant de signer un téléchargement privé de cinq minutes. Le navigateur envoie directement les fichiers à Cloudflare avec une URL de quinze minutes liée au contenu. Les réservations abandonnées expirent après une heure. Les cartes publiques et les pages publiées ont des liens réutilisables pendant six à sept jours et un cache d’un jour. Une personne qui possède déjà une URL peut encore la lire jusqu’à expiration si l’objet existe.
+
+L’application conserve les anciennes références `_storage` uniquement pour une éventuelle migration. Elle ne lit, ne copie et ne supprime aucun fichier de Convex Storage et n’y écrit plus, même en cas de panne ou de configuration R2 absente. Les anciennes images et archives sont indisponibles en ligne. L’atelier peut toujours ouvrir une copie locale du brouillon si elle existe. Les anciennes URL Convex déjà diffusées peuvent encore fonctionner hors de l’application. Les requêtes de données et les traitements côté serveur, notamment l’IA, peuvent encore consommer de l’egress Convex.
+
+Les variables `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` et `R2_SECRET_ACCESS_KEY` du composant historique restent utiles aux installations qui ont déjà des avatars S3.
 
 ### Agent IA de l’atelier
 
@@ -328,7 +332,7 @@ Choisir **Créer un webtoon** sur l’accueil ou **Nouveau projet → Webtoon** 
 - Régler les espaces dans les propriétés ou avec la poignée au bas de la séquence. Le repère d’écran et **Aperçu** permettent de contrôler le rythme. La couverture 5:7 commence sur la séquence choisie et peut inclure le début des suivantes.
 - **Exporter** propose une archive ZIP de JPEG numérotés de 1 280 ou 2 160 px de haut au maximum. La publication sur Trame utilise la seconde limite et affiche les images bord à bord. Le projet et l’envoi de publication sont chacun limités à 80 Mio, avec 5 Mio par image publiée.
 - Dans **Mes créations → Mes séries**, créer la série au format Webtoon puis ouvrir le prochain chapitre. Le statut et le rythme de parution sont publics. **Histoire et univers** reste privée et se règle dans les références du fil. Une option par message permet de joindre les résumés des cinq derniers chapitres publics précédents et la dernière image disponible.
-- Pour une série existante, choisir une heure locale de sortie au moment de publier. Convex conserve le rendu validé. La numérotation suit l’ordre des publications, même en cas de changement de saison. Pour modifier le rendu ou la date, annuler depuis **Sorties prévues**, puis reprogrammer.
+- Pour une série existante, choisir une heure locale de sortie au moment de publier. La programmation conserve le rendu validé. La numérotation suit l’ordre des publications, même en cas de changement de saison. Pour modifier le rendu ou la date, annuler depuis **Sorties prévues**, puis reprogrammer.
 - La vue liste des projets indique les lectures connectées commencées, à mi-parcours et terminées. Une lecture commence quand le marque-page de la série passe à un autre chapitre. Revenir au même chapitre après en avoir lu un autre peut compter une nouvelle lecture. Les visiteurs déconnectés conservent leur position localement. Les suggestions utilisent le genre du dernier webtoon public trouvé parmi les douze marque-pages récents du compte.
 
 Déployer les fonctions et les index Convex avant le frontend. Les projets et les séries existants sans indicateur `webtoon` restent au format planches. Si le catalogue de séries n’a jamais été initialisé, suivre la procédure de préparation des tris et filtres ci-dessous.
@@ -386,9 +390,9 @@ Une série ou un créateur doit avoir au moins un chapitre public pour figurer d
 
 Lorsqu’un créateur modifie son nom dans les paramètres de son compte, Better Auth synchronise le nom public et sa forme normalisée dans la même transaction. Le changement s’applique sans nouvelle publication et conserve les liens vers le profil.
 
-## Générer les miniatures de recherche
+## Générer les miniatures du catalogue et de la recherche
 
-Convex génère les miniatures WebP en arrière-plan à la publication et à l’import. Une série et un chapitre qui partagent la même couverture utilisent le même fichier. Le catalogue et le lecteur conservent les originaux.
+Convex génère les miniatures WebP en arrière-plan à la publication et à l’import. Une série et un chapitre qui partagent la même couverture utilisent le même fichier. Les cartes du catalogue utilisent la miniature si elle existe. Le carrousel, les fiches détaillées et le lecteur gardent les originaux.
 
 Pour un catalogue existant, après la mise à jour des fonctions Convex, lancer depuis `packages/backend` sur le déploiement concerné.
 
@@ -396,9 +400,9 @@ Pour un catalogue existant, après la mise à jour des fonctions Convex, lancer 
 bunx --bun convex run comics/thumbnailWorker:backfill
 ```
 
-Le premier lot lance automatiquement les suivants, par groupes de 16 chapitres puis de 16 séries. La commande peut être relancée pour traiter les images manquantes. La recherche utilise la couverture d’origine en attendant sa miniature.
+Cette commande ignore les couvertures encore référencées dans Convex Storage. Le premier lot lance automatiquement les suivants, par groupes de 16 chapitres puis de 16 séries. La commande peut être relancée pour traiter les images manquantes. La recherche utilise la couverture d’origine en attendant sa miniature.
 
-Les avatars de recherche sont des WebP carrés de 112 pixels. Ils sont générés à la première publication et à chaque changement de photo, à partir des envois sur Trame ou des photos Google et GitHub. Les autres URL de profil restent affichées directement par le navigateur. Les profils sans photo gardent leur initiale.
+Les avatars de recherche sont des WebP carrés de 112 pixels. Ils sont générés à la première publication et à chaque changement de photo, à partir des envois sur Trame ou des photos Google et GitHub. Le navigateur peut afficher directement les autres URL de profil, sauf celles du stockage de fichiers Convex. Les profils sans photo gardent leur initiale.
 
 Pour les créateurs déjà inscrits, lancer également depuis `packages/backend` la commande suivante. Elle traite les profils par lots de 16 et ignore ceux qui ont déjà une miniature.
 

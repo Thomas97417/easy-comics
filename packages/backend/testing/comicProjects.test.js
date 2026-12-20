@@ -1,3 +1,4 @@
+import { seedFile, publicUrl } from "./objects";
 import { expect, spyOn, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
@@ -11,9 +12,9 @@ test("Mes projets joint les statistiques du chapitre et conserve les brouillons 
   });
   try {
     const ownerId = "alice";
-    const original = await t.run((ctx) => ctx.storage.store(new Blob(["planche"])));
-    const render = await t.run(ctx => ctx.storage.store(new Blob(["rendu public"])));
-    const cover = await t.run(ctx => ctx.storage.getUrl(render));
+    const original = await t.run((ctx) => seedFile(ctx, new Blob(["planche"])));
+    const render = await t.run(ctx => seedFile(ctx, new Blob(["rendu public"])));
+    const cover = await t.run(ctx => publicUrl(ctx, render));
     await t.run(async (ctx) => {
       const creatorId = await ctx.db.insert("creators", { userId: ownerId, name: "Alice" });
       const seriesId = await ctx.db.insert("series", {

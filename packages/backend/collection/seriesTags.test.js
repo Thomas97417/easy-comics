@@ -1,3 +1,5 @@
+import { seedFile } from "../testing/objects";
+import { fakeBucket } from "../testing/bucket";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, jest, mock, spyOn, test } from "bun:test";
 import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
@@ -39,7 +41,7 @@ async function setup() {
   const author = t.withIdentity({ subject: "author" });
   const reader = t.withIdentity({ subject: "reader" });
   const chapter = await t.run(async (ctx) => {
-    const original = await ctx.storage.store(new Blob(["test"]));
+    const original = await seedFile(ctx, new Blob(["test"]));
     const projectId = await ctx.db.insert("comicProjects", {
       title: "Départ", ownerId: "author", draftKey: "test", pageCount: 1, original, revision: 1, updatedAt: 0,
     });
@@ -63,6 +65,7 @@ test("les deux créations et la modification refusent les tags inconnus, répét
 
 test("la publication HTTP associe les tags à la nouvelle série dès son premier chapitre", async () => {
   const { author, chapter, list } = await setup();
+  spyOn(globalThis, "fetch").mockImplementation(fakeBucket());
   const form = new FormData();
   form.set("seriesTitle", draft.title);
   for (const tag of tags) form.append("tag", tag);

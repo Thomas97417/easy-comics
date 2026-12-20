@@ -24,7 +24,7 @@ export async function buildEpisodes(dir: string, blobs: Map<string, Blob>) {
     const comic = sampleEpisode(story);
     // Inclure l’illustration dans le projet pour que l’auteur conserve un
     // original autonome, y compris si l’exemple disparaît de l’application.
-    const path = join(import.meta.dir, "../../../apps/web/public", story.art);
+    const path = join(import.meta.dirname, "../../../apps/web/public", story.art);
     const art = new Blob([await readFile(path)], { type: "image/webp" });
     for (const page of comic.pages) {
       for (const layer of flattenLayers(page.layers)) {

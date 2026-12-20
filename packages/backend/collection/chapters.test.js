@@ -1,3 +1,4 @@
+import { seedFile, testBlob } from "../testing/objects";
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test";
 import { createConvexTest } from "../testing/convex";
 import { api, internal } from "../convex/_generated/api";
@@ -36,7 +37,7 @@ function setup() {
 
 async function chapterDraft(t, title) {
   return t.run(async (ctx) => {
-    const file = await ctx.storage.store(new Blob([title]));
+    const file = await seedFile(ctx, new Blob([title]));
     const projectId = await ctx.db.insert("comicProjects", {
       ownerId: author.ownerId, draftKey: title, title, pageCount: 1,
       original: file, revision: 1, updatedAt: 0,
@@ -203,7 +204,7 @@ test("la migration rattache les anciennes BD par lots sans modifier leurs dates 
   const t = setup();
   const legacy = await t.run(async (ctx) => {
     const creatorId = await ctx.db.insert("creators", { userId: author.ownerId, name: author.name });
-    const cover = await ctx.storage.store(new Blob(["couverture"]));
+    const cover = await seedFile(ctx, new Blob(["couverture"]));
     const ids = [];
     for (let index = 0; index < 33; index++) {
       ids.push(await ctx.db.insert("publications", {
@@ -282,8 +283,8 @@ test("webtoon publié en tranches, couverture dédiée, filtrage, continuité et
   const base = await chapterDraft(t, "Une planche");
   const classic = await t.mutation(publish, { ...base, tags: ["Action"] });
   const draft = await chapterDraft(t, "Ouverture");
-  const cover = await t.run((ctx) => ctx.storage.store(new Blob(["portrait"])));
-  const last = await t.run((ctx) => ctx.storage.store(new Blob(["fin"])));
+  const cover = await t.run((ctx) => seedFile(ctx, new Blob(["portrait"])));
+  const last = await t.run((ctx) => seedFile(ctx, new Blob(["fin"])));
   await t.run((ctx) => ctx.db.patch(draft.projectId, { webtoon: true, slices: [1080, 1081] }));
   expect((await t.mutation(publish, { ...draft, cover })).status).toBe(400);
   const input = { ...draft, cover, pages: [...draft.pages, last], tags: ["Action"] };
@@ -323,7 +324,7 @@ test("une sortie programmée reste privée, est annulable et publie le rendu con
   const { projectId } = draft;
   await t.run((ctx) => ctx.db.patch(projectId, { webtoon: true, slices: [1500] }));
   const schedule = async () => {
-    const [page, cover] = await t.run((ctx) => Promise.all(["page", "cover"].map((item) => ctx.storage.store(new Blob([item])))));
+    const [page, cover] = await t.run((ctx) => Promise.all(["page", "cover"].map((item) => seedFile(ctx, new Blob([item])))));
     const publishAt = Date.now() + 60000;
     const args = { ...draft, cover, pages: [page], publishAt, seriesId: series._id, season: 2 };
     expect(await t.mutation(publish, args)).toEqual({ scheduledAt: publishAt, usedUpload: true });
@@ -339,13 +340,13 @@ test("une sortie programmée reste privée, est annulable et publie le rendu con
   await expect(cancel()).rejects.toThrow("programmation");
   auth.mockResolvedValue(profile);
   await cancel();
-  expect(await t.run((ctx) => ctx.storage.get(first.page))).toBeNull();
+  expect(await t.run((ctx) => testBlob(ctx, first.page))).toBeNull();
   const abandoned = await schedule();
   await t.mutation(internal.comics.publishing.removeUser, { ownerId: "other" });
   expect(await t.query(api.comicProjects.calendar, {})).toHaveLength(1);
   await t.mutation(internal.comics.publishing.removeUser, { ownerId: author.ownerId });
   expect(await t.query(api.comicProjects.calendar, {})).toHaveLength(0);
-  expect(await t.run((ctx) => ctx.storage.get(abandoned.page))).toBeNull();
+  expect(await t.run((ctx) => testBlob(ctx, abandoned.page))).toBeNull();
   const second = await schedule();
   await t.run((ctx) => ctx.db.patch(projectId, { title: "Version ultérieure", revision: 2, slices: [500, 500] }));
   const release = () => t.mutation(internal.comics.publishing.release, { projectId });
@@ -368,7 +369,7 @@ test("rythme de série et suggestions de webtoons à partir du dernier genre lu"
   const auth = spyOn(authComponent, "safeGetAuthUser").mockResolvedValue({ _id: author.ownerId, name: author.name });
   const create = async (title, tag) => {
     const draft = await chapterDraft(t, title);
-    const cover = await t.run((ctx) => ctx.storage.store(new Blob([title])));
+    const cover = await t.run((ctx) => seedFile(ctx, new Blob([title])));
     await t.run((ctx) => ctx.db.patch(draft.projectId, { webtoon: true, slices: [1500] }));
     return (await t.mutation(publish, { ...draft, cover, tags: [tag] })).publicationId;
   };

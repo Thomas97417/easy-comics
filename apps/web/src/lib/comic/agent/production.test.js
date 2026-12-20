@@ -1,3 +1,4 @@
+import { seedFile, testBlob } from "@my-better-t-app/backend/testing/objects";
 import { expect, test } from "bun:test";
 import { JSDOM } from "jsdom";
 import { act, cleanup, renderHook } from "@testing-library/react/pure";
@@ -48,7 +49,7 @@ function plan(commands) {
 
 async function download(t, file) {
   const { bytes, type } = await t.run(async (ctx) => {
-    const blob = await ctx.storage.get(file);
+    const blob = await testBlob(ctx, file);
     return { type: blob.type, bytes: await blob.arrayBuffer() };
   });
   return new Blob([bytes], { type });
@@ -144,7 +145,7 @@ test("deux planches depuis un brouillon, une retouche, édition manuelle, histor
     expect(result.current.layers[3].x).toBe(80);
     act(() => result.current.redo());
     const archive = encodeComicFile(result.current.comic);
-    const original = await t.run((ctx) => ctx.storage.store(archive));
+    const original = await t.run((ctx) => seedFile(ctx, archive));
     const { project } = await t.mutation(internal.comicProjects.store, {
       original,
       draftKey,

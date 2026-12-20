@@ -1,3 +1,4 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, expect, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import { agent, draftKey, provider, restoreMocks, sendArgs, setup } from "./fixtures";
@@ -56,7 +57,7 @@ test("une réponse simple reste disponible pour un toast sans nouvelle demande d
   expect(await alice.query(api.comicProjects.getMineByDraft, { draftKey })).toBeNull();
   const projectId = await t.run(async (ctx) => ctx.db.insert("comicProjects", {
     draftKey, ownerId: "alice", title: "Voyage", pageCount: 1,
-    original: await ctx.storage.store(new Blob(["planche"])), revision: 1, updatedAt: Date.now(),
+    original: await seedFile(ctx, new Blob(["planche"])), revision: 1, updatedAt: Date.now(),
   }));
   expect(await alice.query(api.comicProjects.getMineByDraft, { draftKey })).toBe(projectId);
   expect(await bob.query(api.comicProjects.getMineByDraft, { draftKey })).toBeNull();

@@ -1,9 +1,12 @@
+import { receive } from "./files/uploads";
+import { isR2File, deleteFile, discard, fileInfo, fileUrl, resolveFile, storeFile } from "./files/storage";
+import { fileId } from "./files/model";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { hasJpegSignature, maxThumbnailSize } from "../comic-file";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { action, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
+import { action, internalAction, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
 import { syncSeriesCatalog } from "./comics/seriesCatalog";
@@ -14,7 +17,7 @@ import { getViewCounter } from "./comics/views";
 import { setChapterPublished } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
 
-function projectSummary(project: Doc<"comicProjects">) {
+function projectSummary(ctx: QueryCtx, project: Doc<"comicProjects">) {
   return {
     _id: project._id,
     draftKey: project.draftKey,
@@ -29,7 +32,8 @@ function projectSummary(project: Doc<"comicProjects">) {
     publicationVersion: project.publicationId ? project.publicationVersion ?? 1 : undefined,
     publishedRevision: project.publishedRevision ?? (project.publicationId && project.revision === 1 ? 1 : undefined),
     revision: project.revision,
-    hasThumbnail: !!project.thumbnail,
+    hasThumbnail: isR2File(ctx, project.thumbnail),
+    ...(!isR2File(ctx, project.original) && { archiveUnavailable: true }),
     updatedAt: project.updatedAt,
     publicationId: project.publicationId,
     publicationIsPrivate: project.publicationIsPrivate,
@@ -96,7 +100,7 @@ export const listMine = query({
     }
     const result = await projects.paginate(paginationOpts);
     const page = await Promise.all(result.page.map(async (project) => ({
-      ...projectSummary(project),
+      ...projectSummary(ctx, project),
       createdAt: project._creationTime,
       publication: await projectPublication(ctx, project),
     })));
@@ -151,9 +155,9 @@ export const setPublished = mutation({
 });
 
 async function publishedInfo(ctx: QueryCtx, chapter: Doc<"publications">) {
-  const cover = chapter.cover ?? chapter.pages[0];
+  const cover = chapter.searchThumbnail ?? chapter.cover ?? chapter.pages[0];
   return { title: chapter.title, description: chapter.description, pageCount: chapter.pages.length,
-    cover: !chapter.isPrivate && cover ? await ctx.storage.getUrl(cover) : null };
+    cover: !chapter.isPrivate && cover ? await fileUrl(ctx, cover, true) : null };
 }
 
 async function studioProject(ctx: QueryCtx, project: Doc<"comicProjects">) {
@@ -161,7 +165,7 @@ async function studioProject(ctx: QueryCtx, project: Doc<"comicProjects">) {
   const publication = project.publicationId && await ctx.db.get(project.publicationId);
   const seriesId = publication?.seriesId ?? project.scheduled?.seriesId;
   return {
-    ...projectSummary(project),
+    ...projectSummary(ctx, project),
     ...(publication && { live: await publishedInfo(ctx, publication) }),
     ...(seriesId && { seriesId, chapter: publication?.chapter }),
   };
@@ -205,33 +209,57 @@ export const getOwned = internalQuery({
 });
 
 const revisionRef = { projectId: v.id("comicProjects"), revision: v.number() };
+const thumbnailInput = { ...revisionRef, image: v.union(v.bytes(), v.id("r2Files")) };
 
 export const saveThumbnail = mutation({
-  args: { ...revisionRef, image: v.bytes() },
+  args: thumbnailInput,
   handler: async (ctx, { projectId, revision, image }) => {
     const user = await requireComicUser(ctx);
     const project = await findOwnedProject(ctx, projectId, user._id);
     if (!project) throw new ConvexError("Projet introuvable.");
     // Deux appareils peuvent générer la même miniature, ou enregistrer une nouvelle version entre-temps.
     if (project.revision !== revision || project.thumbnail) return;
-    if (image.byteLength > maxThumbnailSize || !hasJpegSignature(new Uint8Array(image))) {
+    if (typeof image !== "string" && (image.byteLength > maxThumbnailSize || !hasJpegSignature(new Uint8Array(image)))) {
       throw new ConvexError("Miniature JPEG invalide ou trop volumineuse.");
     }
-    const thumbnail = await ctx.storage.store(new Blob([image], { type: "image/jpeg" }));
-    await ctx.db.patch(projectId, { thumbnail });
+    await ctx.scheduler.runAfter(0, internal.comicProjects.uploadThumbnail, { projectId, revision, image, ownerId: user._id });
   },
 });
 
-// Le contenu des brouillons reste privé, sans URL de stockage partageable.
+export const uploadThumbnail = internalAction({
+  args: { ...thumbnailInput, ownerId: v.string() },
+  handler: async (ctx, { projectId, revision, image, ownerId }) => {
+    const upload = typeof image === "string" ? (await receive(ctx, ownerId, "thumbnail", [image]))[0] : null;
+    const thumbnail = upload?.id ?? await storeFile(ctx, new Blob([image], { type: "image/jpeg" }));
+    let saved = false;
+    try {
+      if (upload && !hasJpegSignature(new Uint8Array(await upload.blob.arrayBuffer()))) return;
+      saved = await ctx.runMutation(internal.comicProjects.attachThumbnail, { projectId, revision, thumbnail });
+    } finally {
+      if (!saved) await discard(ctx, thumbnail);
+    }
+  },
+});
+
+export const attachThumbnail = internalMutation({
+  args: { ...revisionRef, thumbnail: fileId },
+  handler: async (ctx, { projectId, revision, thumbnail }) => {
+    const project = await ctx.db.get(projectId);
+    if (!project || project.revision !== revision || project.thumbnail) return false;
+    await ctx.db.patch(projectId, { thumbnail });
+    return true;
+  },
+});
+
+// Pour R2, une URL privée de cinq minutes est émise après contrôle du propriétaire.
 export const getThumbnail = action({
   args: revisionRef,
-  handler: async (ctx, { projectId, revision }): Promise<ArrayBuffer | null> => {
+  handler: async (ctx, { projectId, revision }): Promise<string | null> => {
     const user = await authComponent.safeGetAuthUser(ctx);
     if (!user) return null;
     const project = await ctx.runQuery(internal.comicProjects.getOwned, { projectId, ownerId: user._id });
     if (!project?.thumbnail || project.revision !== revision) return null;
-    const image = await ctx.storage.get(project.thumbnail);
-    return image ? image.arrayBuffer() : null;
+    return resolveFile(ctx, project.thumbnail);
   },
 });
 
@@ -245,7 +273,7 @@ export const restore = mutation({
     await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
     const restored = await restoreVersion(ctx, project, versionId);
     await shareSavedCards(ctx, restored);
-    return projectSummary(restored);
+    return projectSummary(ctx, restored);
   },
 });
 
@@ -258,7 +286,7 @@ export const store = internalMutation({
     slices: v.optional(v.array(v.number())),
     targetSeries: v.optional(v.string()),
     backup: v.optional(v.boolean()),
-    original: v.id("_storage"),
+    original: fileId,
     revision: v.number(),
   },
   handler: async (ctx, args) => {
@@ -267,11 +295,11 @@ export const store = internalMutation({
 
     if (project) {
       const [current, upload] = await Promise.all([
-        ctx.db.system.get(project.original),
-        ctx.db.system.get(original),
+        fileInfo(ctx, project.original),
+        fileInfo(ctx, original),
       ]);
       if (current && upload && current.sha256 === upload.sha256) {
-        return { project: projectSummary(project), usedUpload: false };
+        return { project: projectSummary(ctx, project), usedUpload: false };
       }
     }
 
@@ -291,13 +319,13 @@ export const store = internalMutation({
       await ctx.db.patch(project._id, updates);
       if (project.targetSeries !== updates.targetSeries) await shareSavedCards(ctx, project);
       if (project.scheduled?.revision !== project.revision && !args.backup) await releaseOriginal(ctx, project.original);
-      if (project.thumbnail) await ctx.storage.delete(project.thumbnail);
-      return { project: projectSummary((await ctx.db.get(project._id))!), usedUpload: true };
+      if (project.thumbnail) await deleteFile(ctx, project.thumbnail);
+      return { project: projectSummary(ctx, (await ctx.db.get(project._id))!), usedUpload: true };
     }
     const projectId = await ctx.db.insert("comicProjects", { ownerId, draftKey, ...updates });
     if (args.targetSeries) await shareSavedCards(ctx, { ownerId, draftKey });
     await recordCreations(ctx, ownerId);
     const created = (await ctx.db.get(projectId))!;
-    return { project: projectSummary(created), usedUpload: true };
+    return { project: projectSummary(ctx, created), usedUpload: true };
   },
 });

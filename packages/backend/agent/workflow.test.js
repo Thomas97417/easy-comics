@@ -1,3 +1,4 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import { seal, unseal } from "../convex/agent/vault";
@@ -139,7 +140,7 @@ test("cloisonnement des brouillons, fiches, pièces jointes, actions et clés", 
     ctx.db.insert("agentFiles", {
       draftKey,
       ownerId: "alice",
-      storage: await ctx.storage.store(new Blob(["x"])),
+      storage: await seedFile(ctx, new Blob(["x"])),
     }),
   );
   const card = { draftKey, name: "Aya", kind: "character", description: "Pilote", image: file };
@@ -165,7 +166,7 @@ test("réviser un découpage ne lance pas ses illustrations et invalide l’anci
     t.mutation(internal.agent.files.store, {
       ownerId: "alice",
       draftKey,
-      storage: await t.run((ctx) => ctx.storage.store(new Blob(["source"], { type: "image/jpeg" }))),
+      storage: await t.run((ctx) => seedFile(ctx, new Blob(["source"], { type: "image/jpeg" }))),
     });
   const attachment = await upload();
   const orphan = await upload();
@@ -231,7 +232,7 @@ test("une page jointe reste nommée dans le scénario et la génération après 
     ctx.db.insert("agentFiles", {
       draftKey,
       ownerId,
-      storage: await ctx.storage.store(new Blob(["planche"], { type: "image/jpeg" })),
+      storage: await seedFile(ctx, new Blob(["planche"], { type: "image/jpeg" })),
     }),
   );
   const file = await storePage("alice");
@@ -297,7 +298,7 @@ test("les images sources et fiches sont reprises pour la seule retouche confirm�
     ctx.db.insert("agentFiles", {
       draftKey,
       ownerId: "alice",
-      storage: await ctx.storage.store(new Blob(["source"], { type: "image/jpeg" })),
+      storage: await seedFile(ctx, new Blob(["source"], { type: "image/jpeg" })),
     }),
   );
   await alice.mutation(agent.studio.saveCard, {

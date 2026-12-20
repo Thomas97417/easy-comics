@@ -1,3 +1,4 @@
+import { seedFile } from "./objects";
 import { expect, spyOn, test } from "bun:test";
 import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
@@ -19,7 +20,7 @@ test("l’atelier ne propose que les projets éditables de la série, dans l’o
   const { t, auth } = studio();
   try {
     const ownerId = "alice";
-    const original = await t.run((ctx) => ctx.storage.store(new Blob(["planche"])));
+    const original = await t.run((ctx) => seedFile(ctx, new Blob(["planche"])));
     const { seriesId, first, second } = await t.run(async (ctx) => {
       const creatorId = await ctx.db.insert("creators", { userId: ownerId, name: "Alice" });
       const album = { ownerId, creatorId, title: "Dragon", description: "", chapterCount: 3, likeCount: 0 };
@@ -72,7 +73,7 @@ test("les brouillons de série sont privés, paginés par date et distincts des 
   const { t, auth } = studio();
   try {
     const ownerId = "alice";
-    const original = await t.run((ctx) => ctx.storage.store(new Blob(["planche"])));
+    const original = await t.run((ctx) => seedFile(ctx, new Blob(["planche"])));
     const { seriesId, first, last } = await t.run(async (ctx) => {
       const creatorId = await ctx.db.insert("creators", { userId: ownerId, name: "Alice" });
       const album = { ownerId, creatorId, title: "Dragon", description: "", chapterCount: 1, likeCount: 0 };

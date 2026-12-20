@@ -1,3 +1,4 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, expect, jest, mock, spyOn, test } from "bun:test";
 import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
@@ -12,7 +13,7 @@ async function setup() {
   });
   const viewer = spyOn(authComponent, "safeGetAuthUser").mockResolvedValue({ _id: "alice" });
   const ids = await t.run(async (ctx) => {
-    const page = await ctx.storage.store(new Blob(["planche"]));
+    const page = await seedFile(ctx, new Blob(["planche"]));
     const creatorId = await ctx.db.insert("creators", { userId: "auteur", name: "Camille" });
     const series = await ctx.db.insert("series", {
       ownerId: "auteur", title: "L’envol", description: "", chapterCount: 2, likeCount: 0,

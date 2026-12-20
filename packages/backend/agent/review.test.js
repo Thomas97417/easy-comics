@@ -1,3 +1,4 @@
+import { seedFile } from "../testing/objects";
 import { afterEach, expect, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import { messageImages } from "../convex/agent/review";
@@ -94,7 +95,7 @@ test("la validation partielle ne transmet que la retouche acceptée avec sa sour
   const { alice, state, queued, t } = await setup();
   const calls = provider(plan(retouch("a"), { ...retouch("b"), scene: "La lumière du quai change." }, dialogue));
   const original = await t.run(async (ctx) => ctx.db.insert("agentFiles", {
-    draftKey, ownerId: "alice", storage: await ctx.storage.store(new Blob(["original"], { type: "image/jpeg" })),
+    draftKey, ownerId: "alice", storage: await seedFile(ctx, new Blob(["original"], { type: "image/jpeg" })),
   }));
   const id = await alice.mutation(agent.turns.send, {
     ...sendArgs, context: JSON.stringify({ ...input, selection: ["a"] }), sources: [{ layerId: "a", file: original }],
@@ -109,7 +110,7 @@ test("la validation partielle ne transmet que la retouche acceptée avec sa sour
   const args = { id, excluded: ["0"], changes: [{ index: 1, value: "Fond plus sombre" }] };
   await expect(alice.mutation(agent.turns.approve, args)).rejects.toThrow("introuvable");
   const file = await t.run(async (ctx) => ctx.db.insert("agentFiles", {
-    draftKey, ownerId: "alice", storage: await ctx.storage.store(new Blob(["source"], { type: "image/jpeg" })),
+    draftKey, ownerId: "alice", storage: await seedFile(ctx, new Blob(["source"], { type: "image/jpeg" })),
   }));
   await expect(alice.mutation(agent.turns.approve, { ...args, sources: [{ layerId: "a", file }] }))
     .rejects.toThrow("inattendue");
@@ -139,7 +140,7 @@ test("retirer la dernière image valide le dialogue seul sans démarrer de gén�
   const { alice, queued, state, t } = await setup();
   const calls = provider(plan(retouch("a"), dialogue));
   const file = await t.run(async (ctx) => ctx.db.insert("agentFiles", {
-    draftKey, ownerId: "alice", storage: await ctx.storage.store(new Blob(["source"], { type: "image/jpeg" })),
+    draftKey, ownerId: "alice", storage: await seedFile(ctx, new Blob(["source"], { type: "image/jpeg" })),
   }));
   const id = await alice.mutation(agent.turns.send, {
     ...sendArgs, context: JSON.stringify(input), sources: [{ layerId: "a", file }],

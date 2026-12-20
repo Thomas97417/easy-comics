@@ -1,3 +1,7 @@
+import { download, fail, headers, json, limitFileRequest } from "../files/http";
+import { receive } from "../files/uploads";
+import { discard, storeFile } from "../files/storage";
+import { type FileId } from "../files/model";
 import {
   comicFileType,
   hasJpegSignature,
@@ -8,43 +12,9 @@ import {
   maxSynopsisLength,
 } from "../../comic-file";
 import { internal } from "../_generated/api";
-import type { Id } from "../_generated/dataModel";
 import { httpAction } from "../_generated/server";
-import type { ActionCtx } from "../_generated/server";
 import { authComponent } from "../auth";
-import { SITE_URL } from "../env";
-import { rateLimitNotice } from "../../rate-limit";
 import { invalidSeriesTags, validSeriesTags } from "../../series-tags";
-import { rateLimiter, type FileOperation } from "../rateLimits";
-
-export function headers() {
-  return {
-    "Access-Control-Allow-Origin": new URL(SITE_URL).origin,
-    "Access-Control-Allow-Headers": "Authorization, Content-Type",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff",
-    Vary: "Origin",
-  };
-}
-
-export function json(body: object, status = 200) {
-  return Response.json(body, { status, headers: headers() });
-}
-
-export function fail(error: string, status: number) {
-  return json({ error }, status);
-}
-
-export async function limitFileRequest(ctx: ActionCtx, name: FileOperation, userId: string) {
-  const status = await rateLimiter.limit(ctx, name, { key: userId });
-  if (status.ok) return;
-  const { seconds, message } = rateLimitNotice(status.retryAfter);
-  const response = fail(message, 429);
-  response.headers.set("Retry-After", String(seconds));
-  response.headers.set("Access-Control-Expose-Headers", "Retry-After");
-  return response;
-}
 
 function revisionParam(url: URL, minimum: number) {
   const raw = url.searchParams.get("revision") ?? "";
@@ -54,10 +24,6 @@ function revisionParam(url: URL, minimum: number) {
 
 function hasOversizedBody(request: Request) {
   return Number(request.headers.get("content-length")) > maxComicFileSize;
-}
-
-async function removeUploads(ctx: ActionCtx, files: Id<"_storage">[]) {
-  await Promise.allSettled(files.map((file) => ctx.storage.delete(file)));
 }
 
 export const comicFilePreflight = httpAction(async () => new Response(null, { status: 204, headers: headers() }));
@@ -79,9 +45,7 @@ export const downloadComicDraft = httpAction(async (ctx, request) => {
     projectId: project._id, versionId, ownerId: user._id,
   }) : project.original;
   if (!source) return fail("Version introuvable.", 404);
-  const file = await ctx.storage.get(source);
-  if (!file) return fail("La version enregistrée n’est plus disponible. Réessayez.", 409);
-  return new Response(file, { headers: { ...headers(), "Content-Type": comicFileType } });
+  return download(ctx, source);
 });
 
 export const uploadComicDraft = httpAction(async (ctx, request) => {
@@ -94,21 +58,24 @@ export const uploadComicDraft = httpAction(async (ctx, request) => {
     return fail("Référence de projet invalide.", 400);
   }
   if (hasOversizedBody(request)) return fail("Le projet dépasse 80 Mio.", 413);
-  if (request.headers.get("content-type") !== comicFileType) return fail("Format de projet invalide.", 400);
+  const upload = url.searchParams.get("upload");
+  if (!upload && request.headers.get("content-type") !== comicFileType) return fail("Format de projet invalide.", 400);
 
   const limited = await limitFileRequest(ctx, "saveDraft", user._id);
   if (limited) return limited;
-  const file = await request.blob();
-  if (file.size > maxComicFileSize) return fail("Le projet dépasse 80 Mio.", 413);
-  const archive = await inspectComicFile(file).catch(() => null);
-  if (!archive) return fail("Le projet est illisible ou contient trop de pages.", 400);
-  const { comic } = archive.manifest;
-  const title = comic.title.trim();
-  if (!title || title.length > maxComicTitleLength) return fail("Donnez au projet un titre de 1 à 120 caractères.", 400);
-
-  const original = await ctx.storage.store(file);
+  const staged = upload ? await receive(ctx, user._id, "draft", [upload]).catch(() => null) : null;
+  if (upload && !staged) return fail("Envoi R2 invalide.", 400);
+  let original: FileId | undefined = staged?.[0].id;
   let usedUpload = false;
   try {
+    const file = staged?.[0].blob ?? await request.blob();
+    if (file.size > maxComicFileSize) return fail("Le projet dépasse 80 Mio.", 413);
+    const archive = await inspectComicFile(file, staged?.[0].size).catch(() => null);
+    if (!archive) return fail("Le projet est illisible ou contient trop de pages.", 400);
+    const { comic } = archive.manifest;
+    const title = comic.title.trim();
+    if (!title || title.length > maxComicTitleLength) return fail("Donnez au projet un titre de 1 à 120 caractères.", 400);
+    original ??= await storeFile(ctx, file);
     const result = await ctx.runMutation(internal.comicProjects.store, {
       ownerId: user._id, draftKey, revision, title, pageCount: comic.pages.length, original,
       slices: archive.slices, targetSeries: comic.targetSeries, backup: url.searchParams.get("backup") === "1",
@@ -117,11 +84,11 @@ export const uploadComicDraft = httpAction(async (ctx, request) => {
     usedUpload = result.usedUpload;
     return json(result.project);
   } finally {
-    if (!usedUpload) await removeUploads(ctx, [original]);
+    if (!usedUpload && original) await discard(ctx, original);
   }
 });
 
-async function isPublicationImage(page: FormDataEntryValue) {
+async function isPublicationImage(page: Blob | string) {
   if (typeof page === "string" || page.type !== "image/jpeg" || page.size > maxPublicationPageSize) return false;
   const signature = new Uint8Array(await page.slice(0, 3).arrayBuffer());
   return hasJpegSignature(signature);
@@ -152,23 +119,29 @@ export const publishComic = httpAction(async (ctx, request) => {
   if (seriesTitle !== null && typeof seriesTitle !== "string") return fail("Le titre de la série est invalide.", 400);
   const tags = form.getAll("tag");
   if (!validSeriesTags(tags)) return fail(invalidSeriesTags, 400);
-  const pages = form.getAll("page");
   const expected = project.slices?.length ?? project.pageCount;
-  if (project.webtoon) {
-    const cover = form.get("cover");
-    if (!cover) return fail("Choisissez une couverture.", 400);
-    pages.push(cover);
-  }
-  if (pages.length !== expected + Number(!!project.webtoon) || !(await Promise.all(pages.map(isPublicationImage))).every(Boolean)) {
-    return fail("Chaque image doit être un JPEG de 5 Mio maximum.", 400);
-  }
-  const images = pages.filter((page): page is File => typeof page !== "string");
-  if (images.reduce((size, page) => size + page.size, 0) > maxComicFileSize) return fail("La publication dépasse 80 Mio.", 413);
-
-  const uploaded: Id<"_storage">[] = [];
+  const count = expected + Number(!!project.webtoon);
+  const ids = form.getAll("upload");
+  const uploaded: FileId[] = [];
   let usedUpload = false;
   try {
-    for (const page of images) uploaded.push(await ctx.storage.store(page));
+    let images: (Blob | string)[];
+    if (ids.length) {
+      if (ids.length !== count || !ids.every(id => typeof id === "string")) return fail("Envoi incomplet.", 400);
+      const staged = await receive(ctx, user._id, "publication", ids).catch(() => null);
+      if (!staged) return fail("Envoi R2 invalide.", 400);
+      uploaded.push(...staged.map(item => item.id));
+      images = staged.map(item => item.blob);
+    } else {
+      images = form.getAll("page");
+      if (project.webtoon) images.push(form.get("cover") ?? "");
+    }
+    if (images.length !== count || !(await Promise.all(images.map(isPublicationImage))).every(Boolean)) {
+      return fail("Chaque image doit être un JPEG de 5 Mio maximum.", 400);
+    }
+    const blobs = images.filter(page => typeof page !== "string");
+    if (blobs.reduce((size, page) => size + page.size, 0) > maxComicFileSize) return fail("La publication dépasse 80 Mio.", 413);
+    if (!ids.length) for (const page of blobs) uploaded.push(await storeFile(ctx, page));
     const result = await ctx.runMutation(internal.comics.publishing.publish, {
       ownerId: user._id, name: user.name, projectId: project._id, revision, description,
       baseVersion: form.has("baseVersion") ? Number(form.get("baseVersion")) : undefined,
@@ -185,6 +158,6 @@ export const publishComic = httpAction(async (ctx, request) => {
     usedUpload = result.usedUpload ?? false;
     return json({ publicationId: result.publicationId, scheduledAt: result.scheduledAt });
   } finally {
-    if (!usedUpload) await removeUploads(ctx, uploaded);
+    if (!usedUpload) await discard(ctx, ...uploaded);
   }
 });

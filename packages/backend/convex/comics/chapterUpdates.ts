@@ -1,3 +1,4 @@
+import { type FileId } from "../files/model";
 import { webtoonWidth } from "../../comic-file";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -10,7 +11,7 @@ import { archiveLegacy } from "./versions";
 import { setChapterPublished, syncCreatorSearch } from "./visibility";
 
 type Project = Doc<"comicProjects">;
-type Render = { description: string; pages: Id<"_storage">[]; cover?: Id<"_storage"> };
+type Render = { description: string; pages: FileId[]; cover?: FileId };
 
 export function chapterContent(project: Project, render: Render) {
   return {

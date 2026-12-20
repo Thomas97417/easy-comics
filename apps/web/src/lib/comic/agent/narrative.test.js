@@ -1,3 +1,4 @@
+import { seedFile } from "@my-better-t-app/backend/testing/objects";
 import { afterEach, expect, mock, test } from "bun:test";
 import { agent, draftKey, provider, restoreMocks, routerPlanSchema, sendArgs, setup } from "@my-better-t-app/backend/agent/fixtures";
 import { maxNarrativeText } from "@my-better-t-app/backend/agent/narrative";
@@ -21,7 +22,7 @@ test("les quatre pages guident la suite sans pièces jointes, y compris après r
   const comic = { title: "Apex", pages: [drawnPage(1), drawnPage(2), drawnPage(3), drawnPage(4, "Des conduits ?")] };
   const upload = mock((page) => t.run(async (ctx) => ctx.db.insert("agentFiles", {
     draftKey, ownerId: "alice", pending: true,
-    storage: await ctx.storage.store(new Blob([page.name], { type: "image/jpeg" })),
+    storage: await seedFile(ctx, new Blob([page.name], { type: "image/jpeg" })),
   })));
   const summaries = ["Un drone surveille la ville.", "Alarme.", "Décodeur perdu.", "Iris signale les conduits."];
   const memory = summaries.map((summary, i) => ({ page: i + 1, summary }));
