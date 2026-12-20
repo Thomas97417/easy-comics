@@ -3,6 +3,7 @@ import { sha256, sign, type Metadata, type Operation } from "../../storage/signa
 import { internal } from "../_generated/api";
 import { internalAction, internalMutation, internalQuery, type ActionCtx, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { fileId, metadata, type FileId } from "./model";
+import { objectKey } from "./paths";
 
 export function configured() {
   const { FILES_URL, FILES_SECRET } = process.env;
@@ -11,9 +12,9 @@ export function configured() {
   return true;
 }
 
-export function link(key: string, method: Operation, upload?: Metadata, published = false) {
+export function link(key: string, method: Operation, upload?: Metadata, published = false, from?: string) {
   if (!configured()) throw new Error("Stockage R2 indisponible.");
-  return sign(process.env.FILES_URL!, process.env.FILES_SECRET!, key, method, { upload, published });
+  return sign(process.env.FILES_URL!, process.env.FILES_SECRET!, key, method, { upload, published, from });
 }
 
 // Les anciennes références sont conservées en base, sans accès au stockage Convex.
@@ -28,7 +29,10 @@ export async function fileInfo(ctx: QueryCtx, id: FileId) {
 
 export async function fileUrl(ctx: QueryCtx, id: FileId, published = false) {
   const file = await fileInfo(ctx, id);
-  return file && !file.pending ? link(file.key, "GET", undefined, published) : null;
+  if (!file || file.pending) return null;
+  // Les liens émis pendant le classement restent valables une fois la copie terminée.
+  return file.destination ? link(file.destination, "GET", undefined, published, file.key)
+    : link(file.key, "GET", undefined, published);
 }
 
 export const resolve = internalQuery({
@@ -54,8 +58,8 @@ export const register = internalMutation({
 });
 
 // Réservé aux rendus produits côté serveur et aux anciens clients.
-export async function storeFile(ctx: ActionCtx, blob: Blob): Promise<FileId> {
-  const key = "files/" + crypto.randomUUID();
+export async function storeFile(ctx: ActionCtx, blob: Blob, folder: string): Promise<FileId> {
+  const key = objectKey(folder);
   const info = { sha256: await sha256(blob), size: blob.size, contentType: blob.type };
   const response = await fetch(await link(key, "PUT", info), {
     method: "PUT", body: blob, headers: { "Content-Type": blob.type }, redirect: "error",
@@ -85,6 +89,7 @@ export async function deleteFile(ctx: MutationCtx, id: FileId) {
   if (!file) return;
   await ctx.db.delete(object);
   await ctx.scheduler.runAfter(0, internal.files.storage.erase, { key: file.key });
+  if (file.destination) await ctx.scheduler.runAfter(0, internal.files.storage.erase, { key: file.destination });
 }
 
 export const remove = internalMutation({

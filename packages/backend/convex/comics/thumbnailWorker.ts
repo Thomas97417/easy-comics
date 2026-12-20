@@ -1,6 +1,7 @@
 "use node";
 
 import { discard, readFile, storeFile } from "../files/storage";
+import { folders } from "../files/paths";
 import { fileId } from "../files/model";
 import { v } from "convex/values";
 import sharp from "sharp";
@@ -21,7 +22,7 @@ export async function thumbnailBytes(file: Blob, kind: "cover" | "avatar" = "cov
 async function render(ctx: ActionCtx, target: ThumbnailTarget) {
   const file = await readFile(ctx, target.source);
   if (!file) return false;
-  const thumbnail = await storeFile(ctx, new Blob([await thumbnailBytes(file)], { type: "image/webp" }));
+  const thumbnail = await storeFile(ctx, new Blob([await thumbnailBytes(file)], { type: "image/webp" }), folders.catalog(target.id));
   const saved = await ctx.runMutation(internal.comics.thumbnails.save, { ...target, file: thumbnail });
   if (!saved) await discard(ctx, thumbnail);
   return saved;

@@ -10,5 +10,6 @@ export type Purpose = Infer<typeof purpose>;
 export const r2Files = defineTable({
   ...metadata.fields,
   key: v.string(),
-  pending: v.optional(v.object({ ownerId: v.string(), purpose })),
+  destination: v.optional(v.string()),
+  pending: v.optional(v.object({ ownerId: v.string(), purpose, draftKey: v.optional(v.string()) })),
 });

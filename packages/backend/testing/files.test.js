@@ -4,6 +4,8 @@ import * as env from "../convex/env";
 import { authComponent } from "../convex/auth";
 import { sha256 } from "../storage/signature";
 import { fileInfo, fileUrl, deleteFile } from "../convex/files/storage";
+import { folders } from "../convex/files/paths";
+import { organize } from "../convex/files/organize";
 import { createConvexTest } from "./convex";
 import { fakeBucket, origin, secret } from "./bucket";
 
@@ -52,10 +54,10 @@ function setup() {
   return { t, alice: t.withIdentity({ subject: "alice" }), bob: t.withIdentity({ subject: "bob" }) };
 }
 
-async function upload(user, blob, purpose) {
+async function upload(user, blob, purpose, draftKey) {
   const info = { sha256: await sha256(blob), size: blob.size, contentType: blob.type };
   const response = await user.fetch("/comics/upload", {
-    method: "POST", body: JSON.stringify({ purpose, files: [info] }),
+    method: "POST", body: JSON.stringify({ purpose, files: [info], draftKey }),
   });
   expect(response.status).toBe(200);
   const { uploads: [ticket] } = await response.json();
@@ -67,6 +69,7 @@ async function upload(user, blob, purpose) {
 test("un dépôt IA est personnel, à usage unique et ne crée aucun fichier Convex", async () => {
   const { t, alice, bob } = setup();
   const id = await upload(alice, jpeg, "agent");
+  expect((await t.run(ctx => ctx.db.get(id))).key).toStartWith("agent/alice/");
   const path = "/comics/agent?draftKey=" + draftKey;
   const commit = client => client.fetch(path + "&upload=" + id, { method: "POST" });
   expect((await commit(bob)).status).toBe(400);
@@ -88,6 +91,28 @@ test("l’expiration abandonne les réservations inutilisées", async () => {
   expect(await t.run(ctx => ctx.db.get(id))).toBeNull();
 });
 
+test("une copie interrompue garde la source lisible et peut être relancée", async () => {
+  const { t, alice } = setup();
+  const id = await upload(alice, jpeg, "publication");
+  await t.mutation(internal.files.uploads.consume, { ownerId: "alice", purpose: "publication", ids: [id] });
+  const dir = folders.publication("chapter");
+  await t.run(ctx => organize(ctx, id, dir));
+  const before = await t.run(ctx => ctx.db.get(id));
+  expect(before.destination).toStartWith(dir + "/");
+  fetch.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await t.action(internal.files.organize.move, { id });
+  expect(await t.run(ctx => ctx.db.get(id))).toEqual(before);
+  const url = await t.run(ctx => fileUrl(ctx, id, true));
+  expect(await (await fetch(url)).arrayBuffer()).toEqual(await jpeg.arrayBuffer());
+  await t.action(internal.files.organize.move, { id });
+  expect((await t.run(ctx => ctx.db.get(id))).key).toBe(before.destination);
+  await t.action(internal.files.storage.erase, { key: before.key });
+  expect(await (await fetch(url)).arrayBuffer()).toEqual(await jpeg.arrayBuffer());
+  const calls = fetch.mock.calls.length;
+  await t.action(internal.files.organize.move, { id });
+  expect(fetch.mock.calls).toHaveLength(calls);
+});
+
 test("enregistrer et publier en direct conserve le brouillon privé et expose la page du lecteur", async () => {
   const { t, alice, bob } = setup();
   const manifest = JSON.stringify({ version: 1, comic: { title: "Test", pages: [{}] }, assets: [] });
@@ -101,14 +126,32 @@ test("enregistrer et publier en direct conserve le brouillon privé et expose la
   const args = "?projectId=" + project._id + "&revision=1";
   expect((await bob.fetch("/comics/draft" + args)).status).toBe(404);
   const src = (await alice.fetch("/comics/draft" + args)).headers.get("location");
+  expect(new URL(src).pathname).toStartWith("/" + folders.project("alice", project._id) + "/");
+  expect(new URL(src).searchParams.get("from")).toStartWith("staging/");
+  expect(await (await fetch(src)).arrayBuffer()).toEqual(await archive.arrayBuffer());
+  await t.action(internal.files.organize.move, { id });
+  const stored = await t.run(ctx => ctx.db.get(id));
+  expect(stored.key).toBe(new URL(src).pathname.slice(1));
+  expect(stored.destination).toBeUndefined();
   expect(await (await fetch(src)).arrayBuffer()).toEqual(await archive.arrayBuffer());
   const form = new FormData();
-  form.set("upload", await upload(alice, jpeg, "publication"));
+  const firstPage = await upload(alice, jpeg, "publication", draftKey);
+  form.set("upload", firstPage);
   const published = await alice.fetch("/comics/publication" + args, { method: "POST", body: form });
   expect(published.status).toBe(200);
   const { publicationId } = await published.json();
   const page = await t.query(api.comicPublications.get, { publicationId });
+  expect(new URL(page.pages[0]).pathname).toStartWith("/" + folders.publication(publicationId) + "/");
+  await t.action(internal.files.organize.move, { id: firstPage });
+  expect((await t.run(ctx => ctx.db.get(firstPage))).key).toStartWith(folders.publication(publicationId) + "/");
   expect(await (await fetch(page.pages[0])).arrayBuffer()).toEqual(await jpeg.arrayBuffer());
+  const next = await upload(alice, archive, "draft", draftKey);
+  expect((await t.run(ctx => ctx.db.get(next))).key).toStartWith(folders.project("alice", project._id) + "/");
+  const other = crypto.randomUUID();
+  const wrong = await alice.fetch("/comics/draft?draftKey=" + other + "&revision=0&upload=" + next, { method: "POST" });
+  expect(wrong.status).toBe(400);
+  const update = await upload(alice, jpeg, "publication", draftKey);
+  expect((await t.run(ctx => ctx.db.get(update))).key).toStartWith(folders.publication(publicationId) + "/");
   expect(await t.run(ctx => ctx.db.system.query("_storage").collect())).toHaveLength(0);
 });
 
@@ -131,6 +174,7 @@ test("une archive Convex reste intacte et inaccessible, même si une miniature R
   expect(fetch).not.toHaveBeenCalled();
   const ref = { projectId, revision: 1 };
   const id = await upload(alice, jpeg, "thumbnail");
+  expect((await t.run(ctx => ctx.db.get(id))).key).toStartWith("thumbnails/projects/");
   await t.action(internal.comicProjects.uploadThumbnail, { ...ref, image: id, ownerId: "alice" });
   expect(await bob.action(api.comicProjects.getThumbnail, ref)).toBeNull();
   const signed = await alice.action(api.comicProjects.getThumbnail, ref);

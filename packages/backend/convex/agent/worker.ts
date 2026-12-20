@@ -1,5 +1,6 @@
 "use node";
 import { discard, readFile, storeFile } from "../files/storage";
+import { folders } from "../files/paths";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalAction, type ActionCtx } from "../_generated/server";
@@ -112,7 +113,7 @@ export const run = internalAction({
       imageCost = undefined;
       const result = await transport.draw(key, turn, drawing, inputs);
       imageCost = result.cost;
-      const storage = await storeFile(ctx, imageBlob(result.base64));
+      const storage = await storeFile(ctx, imageBlob(result.base64), folders.agent(turn.ownerId));
       const saved = await ctx.runMutation(steps.complete, { ...ticket, storage, cost: imageCost });
       if (!saved) await discard(ctx, storage);
     } catch (error) {

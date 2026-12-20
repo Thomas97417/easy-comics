@@ -18,7 +18,10 @@ export function fakeBucket() {
     head: async key => bucket.get(key),
     get: async (key, options) => {
       const entry = bucket.get(key);
-      return entry && { ...entry, body: entry.blob.slice(0, options?.range?.length ?? entry.size).stream() };
+      return entry && {
+        ...entry, body: entry.blob.slice(0, options?.range?.length ?? entry.size).stream(),
+        json: async () => JSON.parse(await entry.blob.text()),
+      };
     },
     delete: async key => bucket.delete(key),
   };

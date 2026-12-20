@@ -1,6 +1,8 @@
 import { discard, fileInfo } from "../files/storage";
 import { fileId, metadata } from "../files/model";
 import { reserve, receive } from "../files/uploads";
+import { organize, organizePages } from "../files/organize";
+import { folders } from "../files/paths";
 import { internal } from "../_generated/api";
 import { ConvexError, v } from "convex/values";
 import { edition, sequenceMetadata } from "../../collection/editions";
@@ -65,6 +67,7 @@ export const publish = internalMutation({
         isSearchable: chapters.length > 0,
         chapterCount: chapters.length, likeCount: 0, lastPublishedAt: Date.now(),
       });
+      await organize(ctx, cover, folders.series(seriesId));
       await scheduleThumbnail(ctx, seriesId, cover);
       await syncSeriesCatalog(ctx, seriesId);
       seriesIds.set(album.slug, seriesId);
@@ -81,17 +84,21 @@ export const publish = internalMutation({
         await ctx.db.patch(seriesId, { chapterCount: chapter, lastPublishedAt: Date.now(), isSearchable: true });
       }
       if (!seriesSlug || webtoon) await syncSeriesCatalog(ctx, seriesId);
+      const pages = story.pages.map(key => files[key]);
+      const original = files[`${slug}.comic`];
       const publicationId = await ctx.db.insert("publications", {
         creatorId, slug, title, genre, description, webtoon, seriesId, chapter: chapter ?? 1,
         searchText: normalizeSearchText(title),
-        pages: story.pages.map((key) => files[key]), pageInfo,
+        pages, pageInfo,
         cover, likeCount: 0, commentCount: 0,
       });
       await scheduleThumbnail(ctx, publicationId, cover);
-      await ctx.db.insert("comicProjects", {
+      await organizePages(ctx, publicationId, { pages, cover });
+      const projectId = await ctx.db.insert("comicProjects", {
         ownerId, draftKey: crypto.randomUUID(), title, publicationId,
-        pageCount, webtoon, slices, original: files[`${slug}.comic`], revision: 1, updatedAt: Date.now(),
+        pageCount, webtoon, slices, original, revision: 1, updatedAt: Date.now(),
       });
+      await organize(ctx, original, folders.project(ownerId, projectId));
     }
     await recordCreations(ctx, ownerId);
     await syncCreatorSearch(ctx, creatorId);

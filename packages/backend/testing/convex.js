@@ -20,6 +20,7 @@ export function createConvexTest(modules) {
   setupObjects();
   const t = convexTest(schema, {
     "./files/storage.ts": () => import("../convex/files/storage"),
+    "./files/organize.ts": () => import("../convex/files/organize"),
     "./_generated/api.js": () => import("../convex/_generated/api"),
     ...modules,
   });

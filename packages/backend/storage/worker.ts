@@ -1,5 +1,6 @@
 import type { R2Bucket, Request as WorkerRequest } from "@cloudflare/workers-types";
 import { hex, verify } from "./signature";
+import { copyObject, validSource } from "./copy";
 
 type Env = { FILES: R2Bucket; FILES_SECRET: string };
 const headers = {
@@ -22,6 +23,7 @@ export default {
     const method = request.method;
     if (method === "OPTIONS") return empty(204);
     if (!env.FILES_SECRET || !/^[\w/-]+$/.test(key) || !await verify(url, method, env.FILES_SECRET)) return empty(403);
+    if (method === "POST") return empty(await copyObject(env.FILES, key, url));
     if (method === "DELETE") {
       await env.FILES.delete(key);
       return empty(204);
@@ -42,8 +44,17 @@ export default {
     }
     if (method !== "GET" && method !== "HEAD") return empty(405);
     const length = Number(url.searchParams.get("prefix"));
-    const object = method === "HEAD" ? await env.FILES.head(key) :
-      await env.FILES.get(key, length ? { range: { offset: 0, length } } : undefined);
+    const read = (path: string) => method === "HEAD" ? env.FILES.head(path) :
+      env.FILES.get(path, length ? { range: { offset: 0, length } } : undefined);
+    let object = await read(key);
+    const from = url.searchParams.get("from");
+    if (!object && from && validSource(from)) object = await read(from);
+    // Les liens signés avant la migration restent lisibles jusqu’à leur expiration.
+    if (!object && key.startsWith("files/") && validSource(key)) {
+      const aliases = await env.FILES.get("redirects/legacy");
+      const target = aliases && (await aliases.json<Record<string, string>>())[key];
+      if (target) object = await read(target);
+    }
     if (!object) return empty(404);
     const resp = new Headers(headers);
     resp.set("Content-Length", String(length || object.size));

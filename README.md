@@ -135,6 +135,23 @@ L’application conserve les anciennes références `_storage` uniquement pour u
 
 Les variables `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` et `R2_SECRET_ACCESS_KEY` du composant historique restent utiles aux installations qui ont déjà des avatars S3.
 
+#### Classement du bucket
+
+| Préfixe | Contenu |
+|---|---|
+| `projects/{ownerId}/{projectId}/` | Archives privées et révisions du projet |
+| `publications/{publicationId}/` | Pages et couverture du chapitre |
+| `publications/series/{seriesId}/` | Couverture indépendante d’une série importée |
+| `thumbnails/projects/` | Miniatures privées de l’atelier |
+| `thumbnails/catalog/{id}/` | Miniatures WebP des chapitres et séries |
+| `agent/{ownerId}/` | Images envoyées à l’agent et rendus générés |
+| `avatars/` | Photos de profil et miniatures associées |
+| `uploads/{ownerId}/` | Envois génériques de l’ancien composant R2 |
+
+Déployer le Worker avant le backend. Pour un nouvel objet dont le projet ou le chapitre n’a pas encore d’identifiant, l’envoi passe par `staging/`. À la création de l’entité, le Worker copie le flux dans R2 et vérifie la taille, le type et l’empreinte SHA-256. Pendant la copie, les liens signés peuvent encore lire la source. Une fois la destination vérifiée, le backend conserve le même identifiant `r2Files` et programme le retrait de la source après expiration de l’URL d’envoi. Les sauvegardes suivantes ciblent directement le dossier final.
+
+Une publication programmée peut utiliser `staging/` jusqu’à sa parution. Éviter les purges globales de ce préfixe. Si les tentatives automatiques échouent, une ligne `r2Files` ayant encore une `destination` peut être retraitée avec `bunx --bun convex run files/organize:move '{"id":"<id r2Files>"}'` depuis `packages/backend`. Le fichier `redirects/legacy` sert temporairement aux liens signés avant le reclassement.
+
 ### Agent IA de l’atelier
 
 L’agent accepte les comptes API personnels et, en option, [l’abonnement Trame via Polar](#abonnements-trame-avec-polar). Les créateurs peuvent choisir séparément le fournisseur de la conversation et celui des illustrations. Convex utilise TanStack AI pour les conversations avec Google Gemini, OpenAI et OpenRouter. Les illustrations passent par TanStack AI pour Gemini et OpenAI et par l’API dédiée aux images pour OpenRouter. La [connexion OAuth PKCE d’OpenRouter](https://openrouter.ai/docs/guides/overview/auth/oauth) revient sur `/api/openrouter`. Pour OpenRouter, configurer `SITE_URL` sur Convex avec l’origine exacte de l’application, en HTTPS en production.

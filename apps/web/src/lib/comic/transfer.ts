@@ -22,10 +22,10 @@ export async function request(path: string, params: Record<string, string>, opti
 
 // Le jeton Convex reste sur le domaine de l’application. Chaque PUT signé est
 // limité à un objet, son empreinte, son type MIME et sa taille.
-export async function uploadFiles(purpose: "draft" | "publication" | "agent" | "thumbnail", blobs: Blob[]) {
+export async function uploadFiles(purpose: "draft" | "publication" | "agent" | "thumbnail", blobs: Blob[], draftKey?: string) {
   const files = [];
   for (const blob of blobs) files.push({ size: blob.size, contentType: blob.type, sha256: await sha256(blob) });
-  const result = await request("/comics/upload", {}, { method: "POST", body: JSON.stringify({ purpose, files }) });
+  const result = await request("/comics/upload", {}, { method: "POST", body: JSON.stringify({ purpose, files, draftKey }) });
   const { uploads }: { uploads: { id: Id<"r2Files">; url: string }[] } = await result.json();
   if (!Array.isArray(uploads) || uploads.length !== blobs.length) throw new Error("Envoi incomplet.");
   for (let i = 0; i < uploads.length; i += 4) {

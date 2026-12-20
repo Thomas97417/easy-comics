@@ -81,6 +81,8 @@ import type * as env from "../env.js";
 import type * as files_check from "../files/check.js";
 import type * as files_http from "../files/http.js";
 import type * as files_model from "../files/model.js";
+import type * as files_organize from "../files/organize.js";
+import type * as files_paths from "../files/paths.js";
 import type * as files_storage from "../files/storage.js";
 import type * as files_uploads from "../files/uploads.js";
 import type * as healthCheck from "../healthCheck.js";
@@ -170,6 +172,8 @@ declare const fullApi: ApiFromModules<{
   "files/check": typeof files_check;
   "files/http": typeof files_http;
   "files/model": typeof files_model;
+  "files/organize": typeof files_organize;
+  "files/paths": typeof files_paths;
   "files/storage": typeof files_storage;
   "files/uploads": typeof files_uploads;
   healthCheck: typeof healthCheck;

@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { metadata } from "./files/model";
+import { folders, objectKey } from "./files/paths";
 import { configured, link } from "./files/storage";
 import { R2 } from "@convex-dev/r2";
 import { components } from "./_generated/api";
@@ -33,22 +34,13 @@ async function requireUploader(ctx: MutationCtx) {
   return user;
 }
 
-export const generateUploadUrl = mutation({
-  args: {},
-  handler: async (ctx) => {
-    await requireUploader(ctx);
-    return r2.generateUploadUrl();
-  },
-});
+async function userUpload(ctx: MutationCtx) {
+  const user = await requireUploader(ctx);
+  return r2.generateUploadUrl(objectKey(folders.upload(user._id)));
+}
 
-export const generateUserUploadUrl = mutation({
-  args: {},
-  handler: async (ctx) => {
-    await requireUploader(ctx);
-    const key = `uploads/${crypto.randomUUID()}`;
-    return r2.generateUploadUrl(key);
-  },
-});
+export const generateUploadUrl = mutation({ args: {}, handler: userUpload });
+export const generateUserUploadUrl = mutation({ args: {}, handler: userUpload });
 
 export const generateAvatarUploadUrl = mutation({
   args: { info: v.optional(metadata) },

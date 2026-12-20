@@ -21,11 +21,12 @@ function payload(url: URL, method: string) {
 }
 
 export type Metadata = { size: number; contentType: string; sha256: string };
-export type Operation = "GET" | "PUT" | "DELETE" | "HEAD";
+export type Operation = "GET" | "PUT" | "DELETE" | "HEAD" | "POST";
 
 export async function sign(origin: string, secret: string, key: string, method: Operation,
-  options: { upload?: Metadata; published?: boolean; prefix?: number } = {}) {
+  options: { upload?: Metadata; published?: boolean; prefix?: number; from?: string } = {}) {
   const url = new URL("/" + key, origin);
+  if (options.from) url.searchParams.set("from", options.from);
   const now = Math.floor(Date.now() / 1000);
   // Même URL dans les listes et le lecteur, même après un nouveau rendu SSR.
   const expires = options.published ? (Math.floor(now / 86400) + 7) * 86400 : now + (method === "PUT" ? 900 : 300);

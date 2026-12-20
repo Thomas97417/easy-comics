@@ -7,6 +7,7 @@ import { authComponent } from "../auth";
 import { download, fail, json, limitFileRequest } from "../files/http";
 import { deleteFile, discard, storeFile } from "../files/storage";
 import { receive } from "../files/uploads";
+import { folders } from "../files/paths";
 import { isUuid } from "./access";
 import { scope } from "./tables";
 
@@ -75,7 +76,7 @@ export const serve = httpAction(async (ctx, request) => {
     if (staged) await discard(ctx, staged[0].id);
     return fail("Envoyez une image JPEG de 1 Mio maximum.", 400);
   }
-  const storage = staged?.[0].id ?? await storeFile(ctx, file);
+  const storage = staged?.[0].id ?? await storeFile(ctx, file, folders.agent(ownerId));
   try {
     const id = await ctx.runMutation(internal.agent.files.store, { ownerId, draftKey, storage });
     return json({ id });

@@ -1,6 +1,7 @@
 import { download, fail, headers, json, limitFileRequest } from "../files/http";
 import { receive } from "../files/uploads";
 import { discard, storeFile } from "../files/storage";
+import { folders } from "../files/paths";
 import { type FileId } from "../files/model";
 import {
   comicFileType,
@@ -63,7 +64,7 @@ export const uploadComicDraft = httpAction(async (ctx, request) => {
 
   const limited = await limitFileRequest(ctx, "saveDraft", user._id);
   if (limited) return limited;
-  const staged = upload ? await receive(ctx, user._id, "draft", [upload]).catch(() => null) : null;
+  const staged = upload ? await receive(ctx, user._id, "draft", [upload], draftKey).catch(() => null) : null;
   if (upload && !staged) return fail("Envoi R2 invalide.", 400);
   let original: FileId | undefined = staged?.[0].id;
   let usedUpload = false;
@@ -75,7 +76,7 @@ export const uploadComicDraft = httpAction(async (ctx, request) => {
     const { comic } = archive.manifest;
     const title = comic.title.trim();
     if (!title || title.length > maxComicTitleLength) return fail("Donnez au projet un titre de 1 à 120 caractères.", 400);
-    original ??= await storeFile(ctx, file);
+    original ??= await storeFile(ctx, file, folders.staging);
     const result = await ctx.runMutation(internal.comicProjects.store, {
       ownerId: user._id, draftKey, revision, title, pageCount: comic.pages.length, original,
       slices: archive.slices, targetSeries: comic.targetSeries, backup: url.searchParams.get("backup") === "1",
@@ -128,7 +129,7 @@ export const publishComic = httpAction(async (ctx, request) => {
     let images: (Blob | string)[];
     if (ids.length) {
       if (ids.length !== count || !ids.every(id => typeof id === "string")) return fail("Envoi incomplet.", 400);
-      const staged = await receive(ctx, user._id, "publication", ids).catch(() => null);
+      const staged = await receive(ctx, user._id, "publication", ids, project.draftKey).catch(() => null);
       if (!staged) return fail("Envoi R2 invalide.", 400);
       uploaded.push(...staged.map(item => item.id));
       images = staged.map(item => item.blob);
@@ -141,7 +142,10 @@ export const publishComic = httpAction(async (ctx, request) => {
     }
     const blobs = images.filter(page => typeof page !== "string");
     if (blobs.reduce((size, page) => size + page.size, 0) > maxComicFileSize) return fail("La publication dépasse 80 Mio.", 413);
-    if (!ids.length) for (const page of blobs) uploaded.push(await storeFile(ctx, page));
+    if (!ids.length) {
+      const folder = project.publicationId ? folders.publication(project.publicationId) : folders.staging;
+      for (const page of blobs) uploaded.push(await storeFile(ctx, page, folder));
+    }
     const result = await ctx.runMutation(internal.comics.publishing.publish, {
       ownerId: user._id, name: user.name, projectId: project._id, revision, description,
       baseVersion: form.has("baseVersion") ? Number(form.get("baseVersion")) : undefined,

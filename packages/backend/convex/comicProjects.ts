@@ -1,4 +1,6 @@
 import { receive } from "./files/uploads";
+import { organize } from "./files/organize";
+import { folders } from "./files/paths";
 import { isR2File, deleteFile, discard, fileInfo, fileUrl, resolveFile, storeFile } from "./files/storage";
 import { fileId } from "./files/model";
 import { paginationOptsValidator } from "convex/server";
@@ -230,7 +232,7 @@ export const uploadThumbnail = internalAction({
   args: { ...thumbnailInput, ownerId: v.string() },
   handler: async (ctx, { projectId, revision, image, ownerId }) => {
     const upload = typeof image === "string" ? (await receive(ctx, ownerId, "thumbnail", [image]))[0] : null;
-    const thumbnail = upload?.id ?? await storeFile(ctx, new Blob([image], { type: "image/jpeg" }));
+    const thumbnail = upload?.id ?? await storeFile(ctx, new Blob([image], { type: "image/jpeg" }), folders.projectThumbnail);
     let saved = false;
     try {
       if (upload && !hasJpegSignature(new Uint8Array(await upload.blob.arrayBuffer()))) return;
@@ -317,12 +319,14 @@ export const store = internalMutation({
         await ctx.db.patch(project._id, { scheduled: { ...project.scheduled, original: project.original, pageCount: project.pageCount } });
       }
       await ctx.db.patch(project._id, updates);
+      await organize(ctx, original, folders.project(ownerId, project._id));
       if (project.targetSeries !== updates.targetSeries) await shareSavedCards(ctx, project);
       if (project.scheduled?.revision !== project.revision && !args.backup) await releaseOriginal(ctx, project.original);
       if (project.thumbnail) await deleteFile(ctx, project.thumbnail);
       return { project: projectSummary(ctx, (await ctx.db.get(project._id))!), usedUpload: true };
     }
     const projectId = await ctx.db.insert("comicProjects", { ownerId, draftKey, ...updates });
+    await organize(ctx, original, folders.project(ownerId, projectId));
     if (args.targetSeries) await shareSavedCards(ctx, { ownerId, draftKey });
     await recordCreations(ctx, ownerId);
     const created = (await ctx.db.get(projectId))!;

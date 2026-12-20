@@ -18,7 +18,7 @@ export { request } from "./transfer";
 
 export async function saveComicDraft(comic: Comic, draftKey: string, revision: number, backup = false): Promise<SavedProject> {
   const file = encodeComicFile(comic);
-  const uploads = await uploadFiles("draft", [file]);
+  const uploads = await uploadFiles("draft", [file], draftKey);
   const response = await request("/comics/draft", {
     draftKey, revision: String(revision), ...(backup && { backup: "1" }), upload: uploads[0],
   }, { method: "POST" });
@@ -70,7 +70,7 @@ export async function publishSavedComic(
     onProgress(index + 1);
   }
   if (comic.webtoon) append(await pageImage(coverPage(comic), "image/jpeg", { maxSide: 1200, quality: 0.92 }));
-  const uploads = await uploadFiles("publication", images);
+  const uploads = await uploadFiles("publication", images, project.draftKey);
   for (const id of uploads) form.append("upload", id);
   const response = await request("/comics/publication", {
     projectId: project._id, revision: String(project.revision),

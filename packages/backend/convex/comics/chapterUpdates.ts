@@ -1,4 +1,5 @@
 import { type FileId } from "../files/model";
+import { organizePages } from "../files/organize";
 import { webtoonWidth } from "../../comic-file";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -27,6 +28,7 @@ export async function recordVersion(
   ctx: MutationCtx, project: Project, publicationId: Id<"publications">, render: Render,
 ) {
   const number = project.publicationId ? (project.publicationVersion ?? 1) + 1 : 1;
+  await organizePages(ctx, publicationId, render);
   const scheduled = project.scheduled;
   const revision = scheduled?.revision ?? project.revision;
   const original = scheduled?.original ?? (revision === project.revision ? project.original : undefined);
