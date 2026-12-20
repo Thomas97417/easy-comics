@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from "react";
 import type { Point } from "@/lib/comic/geometry";
 import { extendCut, moveCut, snapCutEnd, type CutGuide, type CutLine } from "@/lib/comic/panels/cut-guides";
+import { editCut, translateCut } from "@/lib/comic/panels/cut-stops";
 import { cn } from "@/lib/utils";
 import { pointList } from "./panel-preview";
 import { localPoint, PointHandles } from "./shape-editor";
@@ -47,23 +48,27 @@ export function CutEditor({ lines, active, guides, ratio, change }: Props) {
     const { mode, start, rect, index, lines: original } = current;
     const point = localPoint(event, rect);
     const snap = guides && !event.altKey;
-    const next = original.slice();
     if (mode === "move") {
       const result = moveCut(original[index], start, point, rect, snap);
-      next[index] = result.line;
+      change(translateCut(original, index, result.line), index);
       setGuide(result.guide);
-    } else {
-      if (mode === "draw" && Math.hypot((point.x - start.x) * rect.width, (point.y - start.y) * rect.height) < 4) {
-        setGuide(undefined);
-        change(original, current.active);
-        return;
-      }
-      const origin = mode === "draw" ? start : mode === "from" ? original[index].to : original[index].from;
-      const size = { width: rect.width, height: rect.width / ratio };
-      const result = snap ? snapCutEnd(origin, point, size, original, index) : { point, guide: undefined };
-      next[index] = mode === "from" ? { from: result.point, to: origin } : { from: origin, to: result.point };
-      setGuide(result.guide);
+      return;
     }
+    const origin = mode === "draw" ? start : mode === "from" ? original[index].to : original[index].from;
+    const length = Math.hypot((point.x - origin.x) * rect.width, (point.y - origin.y) * rect.height);
+    if (mode === "draw" && length < 4) {
+      setGuide(undefined);
+      change(original, current.active);
+      return;
+    }
+    const size = { width: rect.width, height: rect.width / ratio };
+    const result = snap ? snapCutEnd(origin, point, size, original, index) : { point, guide: undefined };
+    const line = mode === "from" ? { from: result.point, to: origin } : { from: origin, to: result.point };
+    const next = editCut(original, index, line, snap ? length : undefined);
+    const stop = mode === "from" ? next[index].fromStop : next[index].toStop;
+    setGuide(snap && stop !== undefined
+      ? { label: `Arrêt sur la coupe ${stop + 1}`, reference: stop }
+      : result.guide);
     change(next, index);
   }
 
@@ -123,11 +128,7 @@ export function CutEditor({ lines, active, guides, ratio, change }: Props) {
         <PointHandles
           points={[selected.from, selected.to]}
           start={(event, i) => start(event, i ? "to" : "from", active)}
-          change={(index, point) => {
-            const next = lines.slice();
-            next[active] = { ...selected, [index ? "to" : "from"]: point };
-            change(next, active);
-          }}
+          change={(index, point) => change(editCut(lines, active, { ...selected, [index ? "to" : "from"]: point }), active)}
         />
       )}
       {guide && (

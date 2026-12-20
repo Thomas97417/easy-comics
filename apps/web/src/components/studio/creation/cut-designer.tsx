@@ -3,7 +3,8 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { FrameLayer } from "@/lib/comic/model";
-import { relatedCut, type CutLine } from "@/lib/comic/panels/cut-guides";
+import { extendCut, relatedCut, type CutLine } from "@/lib/comic/panels/cut-guides";
+import { editCut, removeCut } from "@/lib/comic/panels/cut-stops";
 import { cutPolygons, cuts, rectangle } from "@/lib/comic/panels/geometry";
 import { useImagePlacement } from "../use-image-placement";
 import type { DesignerProps } from "./creation-dialog";
@@ -19,7 +20,8 @@ export function CutDesigner({ editor, frame, close }: DesignerProps & { frame: F
   const placement = useImagePlacement(frame.kind === "image" ? frame : undefined);
   const loading = frame.kind === "image" && !placement;
   const selected = lines[active];
-  const plan = lines.map(({ from, to }) => ({ from, to, gap }));
+  // Use the visible spans even when a handle is still inside a wide gutter.
+  const plan = lines.map((line) => ({ ...extendCut(line), gap }));
   const parts = cutPolygons(frame, plan);
   const valid = parts.length > 1;
 
@@ -33,7 +35,7 @@ export function CutDesigner({ editor, frame, close }: DesignerProps & { frame: F
   }
 
   function remove() {
-    change(lines.filter((_, i) => i !== active), Math.max(0, active - 1));
+    change(removeCut(lines, active), Math.max(0, active - 1));
   }
 
   function apply() {
@@ -50,7 +52,7 @@ export function CutDesigner({ editor, frame, close }: DesignerProps & { frame: F
           <span role="alert" className="text-destructive">
             Écartez les traits ou réduisez l’espace. Chaque coupe doit diviser au moins une case.
           </span>
-        ) : "Tracez pour ajouter une coupe. Déplacez un trait ou faites glisser ses extrémités pour l’incliner."
+        ) : "Tracez dans la zone à découper. Arrêtez le trait sur une coupe ou traversez-la pour continuer de l’autre côté."
       }
       action={loading ? "Chargement de l’image…" : valid ? `Découper en ${parts.length} cases` : "Découper"}
       disabled={!valid || loading || !editor.canEditFrame}
@@ -96,11 +98,7 @@ export function CutDesigner({ editor, frame, close }: DesignerProps & { frame: F
               type="button"
               className={tileClass}
               key={name}
-              onClick={() => {
-                const next = lines.slice();
-                next[active] = { from, to };
-                setLines(next);
-              }}
+              onClick={() => setLines(editCut(lines, active, { from, to }))}
               aria-pressed={from === selected?.from && to === selected?.to}
             >
               <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-7 w-10 rounded-[2px] bg-foreground">

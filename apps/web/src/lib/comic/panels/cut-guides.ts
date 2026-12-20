@@ -3,7 +3,7 @@ import { snapDistanceInPixels } from "../smart-guides/targets";
 import type { Cut } from "./geometry";
 
 type Size = { width: number; height: number };
-export type CutLine = Pick<Cut, "from" | "to">;
+export type CutLine = Pick<Cut, "from" | "to"> & { fromStop?: number; toStop?: number };
 export type CutGuide = { label: string; reference?: number };
 
 // Directions and angles are measured in pixels. The two axes of a panel
@@ -35,7 +35,11 @@ function through(origin: Point, delta: Point): CutLine {
 }
 
 export function extendCut(line: CutLine) {
-  return through(line.from, { x: line.to.x - line.from.x, y: line.to.y - line.from.y });
+  const span = through(line.from, { x: line.to.x - line.from.x, y: line.to.y - line.from.y });
+  return {
+    from: line.fromStop === undefined ? span.from : line.from,
+    to: line.toStop === undefined ? span.to : line.to,
+  };
 }
 
 export function snapCutEnd(origin: Point, point: Point, size: Size, lines: CutLine[], active: number) {

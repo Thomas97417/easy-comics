@@ -105,6 +105,29 @@ function usable(frame: Outline, part: Point[]) {
   );
 }
 
+// Parameter on the infinite line from -> to where it meets the finite edge a -> b.
+export function cutIntersection(from: Point, to: Point, a: Point, b: Point) {
+  const u = cross(from, to, a), v = cross(from, to, b);
+  if (Math.abs(v - u) < 1e-12) return;
+  const edgePosition = u / (u - v);
+  if (edgePosition < -1e-8 || edgePosition > 1 + 1e-8) return;
+  return cross(a, b, from) / (v - u);
+}
+
+// A stroke splits only the pieces it travels through. Compare the span of the
+// polygon on the cutting line with the open stroke (0, 1), so touching the
+// far side of a junction doesn't cut the neighbouring piece, even at zero gap.
+function crossesPiece(points: Point[], from: Point, to: Point) {
+  let first = Infinity, last = -Infinity;
+  for (let i = 0; i < points.length; i++) {
+    const t = cutIntersection(from, to, points[i], points[(i + 1) % points.length]);
+    if (t === undefined) continue;
+    first = Math.min(first, t);
+    last = Math.max(last, t);
+  }
+  return first < last && first < 1 - 1e-8 && last > 1e-8;
+}
+
 // Keep all pieces in the original frame so crossing cuts share the same pixel gutter.
 export function cutPolygons(frame: Outline, input: Cut | Cut[]) {
   let parts = [frame.polygon ?? rectangle];
@@ -113,6 +136,10 @@ export function cutPolygons(frame: Outline, input: Cut | Cut[]) {
     if (length < 1) return [];
     const next: Point[][] = [];
     for (const part of parts) {
+      if (parts.length > 1 && !crossesPiece(part, from, to)) {
+        next.push(part);
+        continue;
+      }
       const before = next.length;
       for (const side of [1, -1]) {
         const clipped = clipHalfPlane(part, (p) =>

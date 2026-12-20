@@ -7,6 +7,7 @@ export {
   shapes,
   cuts,
   validPolygon,
+  cutIntersection,
   cutPolygons,
   type Cut,
 } from "@my-better-t-app/backend/panel-shapes";

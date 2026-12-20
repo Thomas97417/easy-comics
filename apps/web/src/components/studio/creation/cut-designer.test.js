@@ -69,7 +69,27 @@ test("l’annulation du geste restaure les traits et Alt permet de désactiver l
   pointer("up", 99, 185);
   click("Découper en 3 cases");
   const [lines] = editor.cutPanel.mock.calls[0];
-  expect(lines[1].to.x).toBe(99 / 400);
+  const { from, to } = lines[1];
+  // The committed line runs to the frame edges through both freehand points.
+  expect(from.x + (to.x - from.x) * 10 / 200).toBeCloseTo(95 / 400, 8);
+  expect(from.x + (to.x - from.x) * 185 / 200).toBeCloseTo(99 / 400, 8);
+});
+
+test("arrêter la coupe sur la séparation puis tirer la poignée au-delà et revenir", () => {
+  const { ui, editor, click, pointer, button } = mountCuts();
+  pointer("down", 370, 100);
+  pointer("move", 197, 102);
+  expect(ui.getByRole("status").textContent).toBe("Arrêt sur la coupe 1");
+  pointer("up", 197, 102);
+  expect(button("Découper en 3 cases").disabled).toBe(false);
+  pointer("down", 200, 100, false, button("Déplacer le point 2"));
+  pointer("move", 100, 100);
+  expect(button("Découper en 4 cases").disabled).toBe(false);
+  pointer("move", 200, 100);
+  pointer("up", 200, 100);
+  click("Découper en 3 cases");
+  const [lines] = editor.cutPanel.mock.calls[0];
+  expect(lines[1]).toEqual({ from: { x: 1, y: 0.5 }, to: { x: 0.5, y: 0.5 }, gap: 16 });
 });
 
 test("déplacer un trait conserve le nombre de coupes, supprimer le dernier permet de repartir à zéro", () => {
