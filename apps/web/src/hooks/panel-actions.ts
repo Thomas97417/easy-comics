@@ -85,7 +85,7 @@ export function panelActions(
     if (layer.kind === "effect" || layer.kind === "image") selectLayer(frameId);
   }
 
-  function cutPanel(cut: Cut, placement?: ImagePlacement) {
+  function cutPanel(cut: Cut | Cut[], placement?: ImagePlacement) {
     if (!frame || !canEditFrame) return;
     const parts = cutPolygons(frame, cut);
     if (!parts.length) return;

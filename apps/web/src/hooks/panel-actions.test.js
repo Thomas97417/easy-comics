@@ -40,6 +40,17 @@ test("réunir, détacher, découper et annuler sans perdre les calques du brouil
     act(() => result.current.redo());
     expect(result.current.page.layers).toHaveLength(2);
     act(() => result.current.undo());
+    const crossing = cuts.slice(0, 2).map((cut) => ({ ...cut, gap: 14 }));
+    act(() => result.current.cutPanel([...crossing, crossing[0]]));
+    expect(result.current.page).toBe(before);
+    act(() => result.current.cutPanel(crossing));
+    const grid = result.current.page;
+    expect(grid.layers).toHaveLength(4);
+    act(() => result.current.undo());
+    expect(result.current.page).toBe(before);
+    act(() => result.current.redo());
+    expect(result.current.page).toBe(grid);
+    act(() => result.current.undo());
     act(() => result.current.addToPanel(frame.id, [newEffect(page, tones[1], frame)]));
     expect(result.current.layer.id).toBe(frame.id);
     expect(page.layers).toEqual([frame, tone, sound]);

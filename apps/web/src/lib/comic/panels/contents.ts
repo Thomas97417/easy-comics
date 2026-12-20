@@ -44,36 +44,45 @@ export function insertInPanel(entries: LayerEntry[], frameId: string, contents: 
   ]);
 }
 
-// Content crossing the cut keeps its original position under both masks. A layer that
+// Content crossing a cut keeps its original position under each mask. A layer that
 // is allowed outside a panel must stay unique, even when crossing the gutter.
-function splitContents(group: LayerGroup, pieces: FrameLayer[], index: number) {
+function splitContents(group: LayerGroup, pieces: FrameLayer[]) {
   const boxes = pieces.map(rotatedBounds);
-  return group.layers.slice(1).filter((layer) => {
-    if (layer.kind === "group") return true;
+  const contents = pieces.map((): LayerEntry[] => []);
+  for (const layer of group.layers.slice(1)) {
+    if (layer.kind === "group") {
+      for (const stack of contents) stack.push(layer);
+      continue;
+    }
     const rect = rotatedBounds(layer);
     const overlap = boxes.map(
       (box) =>
         Math.max(0, Math.min(box.x + box.width, rect.x + rect.width) - Math.max(box.x, rect.x)) *
         Math.max(0, Math.min(box.y + box.height, rect.y + rect.height) - Math.max(box.y, rect.y)),
     );
-    if (!layer.overflow && overlap[index] > 0) return true;
-    return index === (overlap[0] >= overlap[1] ? 0 : 1);
-  });
+    const largest = Math.max(...overlap);
+    if (layer.overflow || !largest) contents[overlap.indexOf(largest)].push(layer);
+    else overlap.forEach((area, i) => {
+      if (area > 0) contents[i].push(layer);
+    });
+  }
+  return contents;
 }
 
 export function splitPanel(
   entries: LayerEntry[], id: string, parts: Point[][], placement?: ImagePlacement,
   duplicate: (second: LayerEntry, first: LayerEntry) => LayerEntry = copyLayerEntry,
 ) {
-  if (parts.length !== 2) return entries;
+  if (parts.length < 2) return entries;
   return replacePanel(entries, id, (frame, group) => {
     const pieces = parts.map((points) => cropFrame(frame, points, placement));
-    const [first, second] = pieces.map((part, index) => {
+    const contents = group && splitContents(group, pieces);
+    const [first, ...others] = pieces.map((part, index) => {
       const piece = { ...part, name: frame.name + " " + (index + 1) };
-      return group
-        ? { ...group, name: group.name + " " + (index + 1), layers: [piece, ...splitContents(group, pieces, index)] }
+      return group && contents
+        ? { ...group, name: group.name + " " + (index + 1), layers: [piece, ...contents[index]] }
         : piece;
     });
-    return [first, duplicate(second, first)];
+    return [first, ...others.map((other) => duplicate(other, first))];
   });
 }
