@@ -36,7 +36,7 @@ export function validatePlan(value: unknown, context: AgentContext) {
       continue;
     }
     ensure(page && (pageId === context.active || !context.pages.some(p => p.id === pageId)),
-      "Seule la page active ou une nouvelle page peut être modifiée.");
+      "Seule la page active ou une nouvelle page peut être modifiée.", "page");
     if (c.tool === "updatePage") {
       setPage(c, { ...page, ...c.patch });
       continue;
@@ -58,7 +58,9 @@ export function validatePlan(value: unknown, context: AgentContext) {
         ensure(size);
         layers.insert(c.id, "panel", size);
         if (c.panelId) layers.attach(c.id, c.panelId);
-      } else if (c.tool === "generateImage") ensure(!c.panelId, "Utilisez un nouvel identifiant pour une image dans la case.");
+      } else if (c.tool === "generateImage") {
+        ensure(!c.panelId, "Utilisez un nouvel identifiant pour une image dans la case.", "frame");
+      }
       const t = layers.edit(c.id);
       ensure(t.kind === (c.tool === "editImage" ? "image" : "panel"));
       ensure(!t.copied, "Retouchez l’image source avant de la découper.");

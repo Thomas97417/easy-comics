@@ -100,10 +100,24 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
   expect(turn.partial).toBeUndefined();
   expect(turn.operations.map(({ tool, status }) => [tool, status])).toEqual([
     ["inspectPage", "done"], ["inspectSelection", "done"], ["inspectLayer", "done"],
-    ["validateLayout", "review"], ["measureText", "done"], ["proposeChanges", "review"],
+    ["validateLayout", "review"], ["measureText", "done"], ["proposeChanges", "corrected"],
   ]);
   expect(turn.operations.every((item) => item.durationMs >= 0)).toBe(true);
-  expect(turn.activity).toContain("Vérification de la proposition · à revoir");
+  expect(turn.activity).not.toContain("Vérification de la proposition · à revoir");
+  expect(turn.operations).toMatchObject([
+    { target: "Page 1", detail: "2 calques · 1 verrouillé" },
+    { target: "Page 1", detail: expect.stringContaining("1 calque") },
+    { target: "Page 1 · Réponse", detail: "Calque verrouillé" },
+    { target: "Page 1 · Dialogue", detail: "1 chevauchement" },
+    { detail: expect.stringContaining("1 ligne") },
+    { detail: "Plan final validé" },
+  ]);
+  expect(JSON.stringify(turn.operations)).not.toMatch(/Bonjour|Salut|speech|call_inspectPage/);
+  expect(turn.trace.locations).toEqual([
+    { pageId: "p1", layerIds: [] }, { pageId: "p1", layerIds: ["speech"] },
+    { pageId: "p1", layerIds: ["other"] }, { pageId: "p1", layerIds: ["speech", "other"] },
+    null, null,
+  ]);
   expect(JSON.parse(turn.plan).commands[0].patch).toEqual({ x: 280 });
   expect(requests).toHaveLength(3);
   const [first, second, final] = requests;
@@ -167,6 +181,11 @@ test("le coût d’un plan refusé persiste et la reprise conserve le cumul", as
   expect(turn).toMatchObject({ status: "answered", calls: 2, costKnown: true });
   expect(turn.spent).toBeCloseTo(0.03);
   expect(turn.costs.chat).toEqual({ amount: turn.spent, known: true });
+  expect(turn.planningUsage).toMatchObject({ calls: 1, tokens: 150, cost: { amount: 0.011, known: true } });
+  const { page } = await alice.query(agent.studio.attempts, { id, image: 0, paginationOpts: { cursor: null, numItems: 5 } });
+  expect(page).toMatchObject([{
+    model: defaultOptions.chatModel, number: 1, planningUsage: { calls: 1, tokens: 150, cost: { amount: 0.019, known: true } },
+  }]);
   expect(response).toHaveBeenCalledTimes(2);
 });
 
@@ -252,7 +271,7 @@ test("un zoom ne lit que les pages jointes et le modèle reçoit une vraie image
   const page = await sharp({ create: { width: 80, height: 100, channels: 3, background: "blue" } }).png().toBuffer();
   const references = [
     { label: "Pièce jointe", mimeType: "image/png", base64: "AAAA" },
-    { label: "Page de référence · Planche A", page: true, mimeType: "image/png", base64: page.toString("base64") },
+    { label: "Page de référence · Planche A", file: "local-reference", page: true, mimeType: "image/png", base64: page.toString("base64") },
   ];
   const requests = [];
   spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -263,7 +282,10 @@ test("un zoom ne lit que les pages jointes et le modèle reçoit une vraie image
     return routerStream({ content: JSON.stringify({ message: "Détail examiné.", commands: [] }) });
   });
   const turn = { settings: defaultOptions, _id: "test", spent: 0, costKnown: true, sources: [] };
-  await planRequest("test", turn, "{}", context, references, async () => true);
+  const updates = [];
+  await planRequest("test", turn, "{}", context, references, async progress => { updates.push(progress); return true; });
+  expect(updates.at(-1).operations[0].reference).toBe("local-reference");
+  expect(JSON.stringify(requests)).not.toContain("local-reference");
   expect(requests).toHaveLength(2);
   const last = requests[1].messages.at(-1);
   const url = last.content.find((part) => part.type === "image_url").image_url.url;

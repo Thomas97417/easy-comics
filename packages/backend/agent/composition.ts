@@ -9,13 +9,20 @@ export const construction: ReadonlySet<string> = new Set<AgentCommand["tool"]>([
 
 // A long question, a dialogue correction and an image-only request do not need a second model call.
 export function needsComposition(text = "") {
+  return compositionRequest(text).staged;
+}
+
+export function compositionRequest(text = "") {
   const request = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const build = /\b(cree|creer|compose|realise|dessine|illustre|genere|concois|prepare|fabrique|fais|construis|decoupe|create|draw|design)\b/.test(request);
   const layout = /\b(planches?|cases?|pages?|manga|webtoon|bd|panorama|panels?|comic)\b/.test(request);
   const lettering = /\b(onomatopees?|bruitages?|dialogues?|bulles?|lettrage|repliques?|cartouches?|legendes?|sons?|bubbles?|lettering|sfx)\b|[«“]/.test(request);
   const effects = /\b(effets?|trames?|rayons?|hachures?|lignes de vitesse|croisillons?|effects?|screentones?)\b/.test(request);
   const multi = /\b(plusieurs|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|[2-9]|\d{2})\s+(cases?|planches?|pages?|panels?|illustrations?)\b/.test(request);
-  return build && layout && ((lettering && effects) || (multi && (lettering || effects)));
+  return {
+    staged: build && layout && ((lettering && effects) || (multi && (lettering || effects))),
+    multiple: build && multi,
+  };
 }
 
 type Box = { x: number; y: number; width: number; height: number };

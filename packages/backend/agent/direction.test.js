@@ -78,6 +78,10 @@ test("Directeur conserve les annotations, compare les rendus et ne refacture ni 
   expect(last.calls).toBe(2);
   expect(last.spent).toBeCloseTo(.02);
   expect(last.costs.images).toEqual([]);
+  expect(last.operations).toMatchObject([
+    { tool: "directComposition", target: "1 page", detail: "Ajustements proposés", cost: { amount: .01, known: true } },
+    { tool: "compareComposition", detail: "Version ajustée recommandée", cost: { amount: .01, known: true } },
+  ]);
   expect(requests.map(body => body.messages.at(-1).content.filter(p => p.type === "image_url").length)).toEqual([2, 2]);
   for (const [index, body] of requests.entries()) {
     const request = JSON.parse(body.messages.at(-1).content[0].text);

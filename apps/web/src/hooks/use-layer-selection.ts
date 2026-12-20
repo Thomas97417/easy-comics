@@ -26,8 +26,10 @@ export function useLayerSelection(page: ComicPage, index: LayerIndex, protectedI
     setSelection(selectionFor(pageId, id));
   }
 
-  function selectEntries(ids: string[]) {
-    setSelection({ pageId: page.id, ids: ids.filter((id) => !protectedIds.has(id)) });
+  function selectEntries(ids: string[], pageId = page.id) {
+    // On a page change, protectedIds still belongs to the previous page.
+    // The active selection above also filters against the destination's protection.
+    setSelection({ pageId, ids: pageId === page.id ? ids.filter((id) => !protectedIds.has(id)) : ids });
   }
 
   function selectEntry(id: string, toggle: boolean) {

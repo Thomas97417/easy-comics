@@ -62,6 +62,30 @@ export function useStudioReview(project: ComicProject, agent?: AgentConversation
     agent?.openConversation(proposal.conversationKey);
   }
 
+  function locate(pageId: string, layerIds: string[], reviewId?: Turn["_id"]) {
+    const proposal = reviewId && review?.id === reviewId ? review : undefined;
+    if (reviewId && !proposal) return;
+    const existing = pages.some(p => p.id === pageId);
+    if (proposal) {
+      if (!proposal.pages.some(p => p.id === pageId)) return;
+      // Pin the preview before the mobile sidebar closes and becomes invisible.
+      proposal.show();
+    } else {
+      if (!existing) return;
+      showing?.hide();
+    }
+    setOpening(undefined);
+    // The previous review stays registered until its hide action commits.
+    // Keep an explicit page choice so it cannot jump back to its first page.
+    setSelection(proposal
+      ? { reviewId: proposal.id, pageId, anchorPageId: existing ? pageId : editor.page.id }
+      : showing && { reviewId: showing.id });
+    if (existing) {
+      editor.selectPage(pageId);
+      editor.selectEntries(layerIds, pageId);
+    }
+  }
+
   function selectPage(id: string) {
     if (pages.some((page) => page.id === id)) {
       editor.selectPage(id);
@@ -87,5 +111,5 @@ export function useStudioReview(project: ComicProject, agent?: AgentConversation
     openPending(target);
   } : review?.show;
 
-  return { editor, review, showing, page, pendingPages, layerChanges, showReview, selectPage, register, readOnly: !realPage };
+  return { editor, review, showing, page, pendingPages, layerChanges, showReview, selectPage, locate, register, readOnly: !realPage };
 }

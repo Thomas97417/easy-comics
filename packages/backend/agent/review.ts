@@ -76,28 +76,29 @@ export function reviewPlan(plan: AgentPlan, source?: Source, excluded: string[] 
 
   const removed = choose([], false);
   const omit = new Set(removed);
-  const retained: AgentCommand[] = [];
+  const retained: { command: AgentCommand; index: number }[] = [];
   commands.forEach((c, i) => {
     if (omit.has(String(i))) return;
     const page = pages.get(c.pageId) ?? source;
     if (c.tool === "createPage") pages.set(c.pageId, c);
     if (c.tool === "updatePage" && page) pages.set(c.pageId, fitPageSettings({ ...page, ...c.patch }));
     if (c.tool !== "createLayout") {
-      retained.push(c);
+      retained.push({ command: c, index: i });
       return;
     }
     const preset = c.layout !== "custom" && page ? layoutBounds(page, c.layout) : undefined;
     const frames = c.frames.flatMap((frame, index) => omit.has(frameKey(frame.id))
       ? [] : [{ ...frame, bounds: preset?.[index] ?? frame.bounds }]);
-    if (frames.length === c.frames.length) retained.push(c);
-    else if (frames.length) retained.push({ ...c, layout: "custom", frames });
+    if (frames.length === c.frames.length) retained.push({ command: c, index: i });
+    else if (frames.length) retained.push({ command: { ...c, layout: "custom", frames }, index: i });
   });
-  const retainedPages = new Set(retained.filter((c) => c.tool !== "createPage").map((c) => c.pageId));
-  const selected = retained.filter((c) =>
+  const retainedPages = new Set(retained.flatMap(({ command: c }) => c.tool === "createPage" ? [] : [c.pageId]));
+  const selected = retained.filter(({ command: c }) =>
     c.tool !== "createPage" || !contents.has(c.pageId) || retainedPages.has(c.pageId),
   );
   return {
-    plan: { ...plan, commands: selected },
+    plan: { ...plan, commands: selected.map(item => item.command) },
+    indexes: selected.map(item => item.index),
     keys, excluded: removed, choose, count: keys.length - removed.length,
   };
 }

@@ -5,7 +5,7 @@ import type { Id } from "../_generated/dataModel";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
-import { closeOperations } from "../../agent/activity";
+import { closeOperations, closePlanning, retainedOperations } from "../../agent/activity";
 import {
   annotation, annotationSources, isImageSource, matchesIllustration, maxAnnotatedPlans, maxAnnotationImages,
   maxRequestLength, requestLength, validateAnnotations, validateStudioAnnotations,
@@ -20,7 +20,7 @@ import { maxVisualCards } from "../../agent/cards";
 import { requireProvider } from "./credentials";
 import { snapshotNarrative } from "./memory";
 import { retouchSources, reviewedPlan } from "./review";
-import { cardId, cardScope, conversationArgs, currentSettings, narrativeInput, references, settings } from "./tables";
+import { appliedLinks, cardId, cardScope, conversationArgs, currentSettings, narrativeInput, references, settings } from "./tables";
 
 const planChanges = v.array(v.object({ index: v.number(), value: v.string() }));
 
@@ -230,11 +230,13 @@ export const approve = mutation({
     const checked = reviewedPlan(turn, excluded, changes);
     const inputs = await retouchSources(ctx, turn, checked.drawings, sources);
     // An empty snapshot also matters: a file supplied only at approval wasn't in the message.
-    const images = { messageSources: turn.messageSources ?? turn.sources, sources: inputs };
-    const plan = JSON.stringify(checked.plan);
+    const approved = {
+      messageSources: turn.messageSources ?? turn.sources, sources: inputs, plan: JSON.stringify(checked.plan),
+      operations: retainedOperations(turn.operations, checked.indexes),
+    };
     await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
     if (!checked.drawings.length) {
-      await ctx.db.patch(id, { plan, status: "ready", ...images, imagePrice: undefined });
+      await ctx.db.patch(id, { ...approved, status: "ready", imagePrice: undefined });
       await ctx.db.patch(thread._id, { working: false, completion: undefined });
       return;
     }
@@ -242,7 +244,7 @@ export const approve = mutation({
     const imagePrice = settings.imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
     await requireProvider(ctx, turn.ownerId, settings.imageModel, "images", imagePrice, checked.drawings.length);
     await ctx.db.patch(id, {
-      settings, imagePrice, plan, ...images, status: "drawing", step: turn.step + 1,
+      settings, imagePrice, ...approved, status: "drawing", step: turn.step + 1,
       costs: turn.costs ?? chatCosts(settings.chatModel, turn),
     });
     await ctx.db.patch(thread._id, { working: true });
@@ -260,10 +262,24 @@ export const resume = mutation({
     const imagePrice = settings.imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
     await requireProvider(ctx, turn.ownerId, settings[field], turn.plan ? "images" : "chat", imagePrice);
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
+    const image = turn.plan ? turn.outputs.length + 1 : 0;
+    const retries = [...(turn.retries ?? [])];
+    while (retries.length <= image) retries.push(0);
+    const number = ++retries[image];
+    // Archive just the failed part, before replacing the model or starting another paid call.
+    const failed = turn.operations?.filter(op => op.tool === "illustration" && op.image === image);
+    await ctx.db.insert("agentAttempts", {
+      ownerId: turn.ownerId, draftKey: turn.draftKey, turnId: id, image, number,
+      model: turn.settings[field], error: turn.error,
+      operations: image ? failed : turn.operations,
+      activity: image ? undefined : turn.activity,
+      planningUsage: image ? undefined : turn.planningUsage,
+    });
     await ctx.db.patch(id, {
       status: turn.plan ? "drawing" : "planning",
+      retries, planningUsage: image ? turn.planningUsage : undefined,
       activity: turn.plan ? turn.activity : undefined,
-      operations: turn.plan ? turn.operations?.filter((item) => item.status !== "interrupted") : undefined,
+      operations: image ? turn.operations?.filter(op => op.tool !== "illustration" || op.image !== image) : undefined,
       settings, imagePrice, openRouterCompatibility: undefined,
       error: undefined,
       step: turn.step + 1,
@@ -274,20 +290,26 @@ export const resume = mutation({
 });
 
 export const finish = mutation({
-  args: { id: v.id("agentTurns"), applied: v.boolean(), excluded: v.optional(v.array(v.string())), after: v.optional(v.boolean()) },
-  handler: async (ctx, { id, applied, excluded, after }) => {
+  args: {
+    id: v.id("agentTurns"), applied: v.boolean(), excluded: v.optional(v.array(v.string())),
+    after: v.optional(v.boolean()), links: v.optional(appliedLinks),
+  },
+  handler: async (ctx, { id, applied, excluded, after, links }) => {
     const { thread, turn } = await activeFor(ctx, id);
     if (applied && turn.status !== "ready") throw new ConvexError("Résultat indisponible.");
     if (after && (!turn.direction?.plan || turn.direction.stage !== "complete" || !applied))
       throw new ConvexError("Comparaison indisponible.");
-    const rejected = applied && excluded?.length ? reviewedPlan(turn, excluded).excluded : undefined;
+    const checked = applied && (links || excluded?.length) ? reviewedPlan(turn, excluded ?? [], [], links) : undefined;
+    const rejected = checked?.excluded.length ? checked.excluded : undefined;
     await ctx.db.patch(id, {
+      links: applied ? links : undefined,
       status: applied ? "applied" : "dismissed", running: false, partial: undefined, excluded: rejected,
       ...(turn.direction && applied && {
         plan: after ? turn.direction.plan : turn.plan,
         direction: { ...turn.direction, appliedAfter: !!after },
       }),
       operations: closeOperations(turn.operations, "interrupted"),
+      planningUsage: closePlanning(turn.planningUsage),
     });
     await ctx.db.patch(thread._id, { active: undefined, working: false });
     await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);

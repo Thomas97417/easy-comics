@@ -54,7 +54,7 @@ export function ChatCosts({ provider: chatProvider, dictationProvider, includesM
         <ChevronDown aria-hidden="true" className="ml-auto size-3.5 shrink-0 group-open:rotate-180" />
       </summary>
       <p className="pt-1.5">
-        L’agent peut effectuer jusqu’à {maxPlanningCalls} appels par tentative pour consulter les outils.
+        L’agent peut effectuer jusqu’à {maxPlanningCalls} appels par tentative pour consulter les outils, préparer la proposition et la corriger si nécessaire.
         {director && " Le Directeur peut faire deux appels de plus pour analyser les illustrations et comparer les pages rendues, y compris les calques visibles existants."}
         {chatProvider === "trame" && " Chaque appel utilise le quota Trame partagé avec les images."}{" "}
         Le contexte du projet, les fiches et les pièces jointes accompagnent votre message.

@@ -1,6 +1,6 @@
 import { defineTable } from "convex/server";
 import { v, type Infer } from "convex/values";
-import { operation } from "../../agent/activity";
+import { operation, planningUsage } from "../../agent/activity";
 import { annotation } from "../../agent/annotations";
 import { turnCosts } from "../../agent/costs";
 import { reservation } from "../billing/tables";
@@ -8,6 +8,8 @@ import { reservation } from "../billing/tables";
 export const scope = { ownerId: v.string(), draftKey: v.string() };
 export const conversationKey = v.optional(v.string());
 export const conversationArgs = { draftKey: v.string(), conversationKey };
+const link = v.object({ alias: v.string(), id: v.string() });
+export const appliedLinks = v.object({ pages: v.array(link), layers: v.array(link) });
 export const directProvider = v.union(v.literal("gemini"), v.literal("openai"));
 export const agentProvider = v.union(v.literal("openrouter"), directProvider);
 export const directKeyPreview = v.union(
@@ -118,6 +120,12 @@ export const agentTables = {
     "by_owner",
     ["ownerId"],
   ),
+  // Only superseded attempts live here. Their number is unbounded, unlike the steps of one plan.
+  agentAttempts: defineTable({
+    ...scope, turnId: v.id("agentTurns"), image: v.number(), number: v.number(),
+    model: v.string(), error: v.optional(v.string()), planningUsage: v.optional(planningUsage),
+    operations: v.optional(v.array(operation)), activity: v.optional(v.array(v.string())),
+  }).index("by_draft", ["ownerId", "draftKey", "turnId", "image"]),
   // One turn is the user's message, the agent's response and the durable execution record.
   agentTurns: defineTable({
     ...scope,
@@ -149,9 +157,13 @@ export const agentTables = {
     status,
     plan: v.optional(v.string()),
     excluded: v.optional(v.array(v.string())),
+    links: v.optional(appliedLinks),
     partial: v.optional(v.string()),
     activity: v.optional(v.array(v.string())), // Historical planning labels.
     operations: v.optional(v.array(operation)),
+    planningUsage: v.optional(planningUsage),
+    // Index zero is the plan, then one entry per illustration in generation order.
+    retries: v.optional(v.array(v.number())),
     calls: v.optional(v.number()),
     tokens: v.optional(v.number()),
     error: v.optional(v.string()),
