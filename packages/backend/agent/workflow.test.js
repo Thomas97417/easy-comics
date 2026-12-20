@@ -1,4 +1,4 @@
-import { seedFile } from "../testing/objects";
+import { seedFile, signedObject } from "../testing/objects";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import { seal, unseal } from "../convex/agent/vault";
@@ -124,7 +124,7 @@ test("une image facturée mais illisible est comptée une seule fois avant repri
   const id = await alice.mutation(agent.turns.send, sendArgs);
   await queued.shift()();
   await alice.mutation(agent.turns.approve, { id, changes: [] });
-  globalThis.fetch.mockResolvedValueOnce(Response.json({ data: [], usage: { cost: 0.04 } }));
+  globalThis.fetch.mockResolvedValueOnce(Response.json({ status: "completed", urls: [], usage: { cost: 0.04 } }));
   await queued.shift()();
   const failed = (await state()).turns[0];
   expect(failed).toMatchObject({ status: "failed", costKnown: true, outputs: [] });
@@ -253,7 +253,7 @@ test("les annotations révisent le plan retouché en une demande sans lancer les
 
 test("une page jointe reste nommée dans le scénario et la génération après révision", async () => {
   const { t, alice, queued, state } = await setup();
-  const image = "data:image/jpeg;base64," + Buffer.from("planche").toString("base64");
+  const image = expect.stringMatching(/^https:/);
   const storePage = (ownerId) => t.run(async (ctx) =>
     ctx.db.insert("agentFiles", {
       draftKey,
@@ -292,6 +292,7 @@ test("une page jointe reste nommée dans le scénario et la génération après 
   const plans = await requestsTo("/chat/completions");
   expect(plans).toHaveLength(2);
   for (const plan of plans) {
+    expect(await (await signedObject(plan.messages[1].content.at(-1).image_url.url)).text()).toBe("planche");
     expect(plan.messages[1].content.slice(-2)).toMatchObject([
       { type: "text", text: "Page de référence · Page 1" },
       { type: "image_url", image_url: { url: image } },
@@ -305,10 +306,12 @@ test("une page jointe reste nommée dans le scénario et la génération après 
 
   await alice.mutation(agent.turns.resume, { id: revised });
   await queued.shift()();
-  const imageRequests = await requestsTo("/images");
+  const imageRequests = await requestsTo("/images/jobs");
   expect(imageRequests).toHaveLength(2);
+  expect(await (await signedObject(imageRequests[1].input_references[0].image_url.url)).text()).toBe("planche");
   expect(imageRequests[1]).toMatchObject({
     model: "bytedance-seed/seedream-5-0-flash",
+    response_format: "url",
     resolution: "2K",
     aspect_ratio: "21:9",
     input_references: [{ type: "image_url", image_url: { url: image } }],

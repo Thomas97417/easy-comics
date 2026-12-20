@@ -4,12 +4,11 @@ import worker from "../storage/worker";
 export const origin = "https://files.test";
 export const secret = "local-test-secret-for-signed-url-checks";
 
-export function fakeBucket() {
-  const bucket = new Map();
+export function fakeBucket({ IMAGES, bucket = new Map() } = {}) {
   const FILES = {
     async put(key, stream, { httpMetadata, sha256: expected, onlyIf }) {
       if (bucket.has(key) && onlyIf.etagDoesNotMatch === "*") return null;
-      const blob = await new Response(stream).blob();
+      const blob = await new Response(stream, { headers: { "Content-Type": httpMetadata.contentType } }).blob();
       if (await sha256(blob) !== expected) throw new Error("Checksum");
       const checksums = { sha256: await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()) };
       bucket.set(key, { blob, httpMetadata, size: blob.size, checksums });
@@ -31,7 +30,10 @@ export function fakeBucket() {
     if (init?.body instanceof Blob && !request.headers.has("Content-Length")) {
       request.headers.set("Content-Length", String(init.body.size));
     }
-    return worker.fetch(request, { FILES, FILES_SECRET: secret });
+    if (typeof init?.body === "string" && !request.headers.has("Content-Length")) {
+      request.headers.set("Content-Length", String(Buffer.byteLength(init.body)));
+    }
+    return worker.fetch(request, { FILES, FILES_SECRET: secret, IMAGES });
   };
 }
 

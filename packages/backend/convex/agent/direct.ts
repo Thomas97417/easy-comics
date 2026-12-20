@@ -6,7 +6,7 @@ import { imageModels, providerNames, type DirectProvider } from "../../agent/mod
 import type { Drawing } from "../../agent/validate";
 import type { Doc } from "../_generated/dataModel";
 import {
-  closestRatio, drawingPrompt, imageRatios, inlineImage, ProviderError, providerTimeout,
+  closestRatio, drawingPrompt, imageRatios, imagePart, ProviderError, providerTimeout,
   type DrawingResponse, type Reference,
 } from "./generation";
 
@@ -31,7 +31,7 @@ export async function draw(key: string, turn: Turn, drawing: Drawing, references
   const model = imageModels[turn.settings.imageModel as keyof typeof imageModels];
   if (!model || model.provider === "openrouter" || model.provider === "trame") throw new ProviderError("Modèle d’illustration indisponible.");
   const text = drawingPrompt(turn, drawing, references);
-  const prompt = references.length ? [{ type: "text", content: text } as const, ...references.map(inlineImage)] : text;
+  const prompt = references.length ? [{ type: "text", content: text } as const, ...references.map(imagePart)] : text;
   const options = { prompt, threadId: turn._id, numberOfImages: 1, timeout: providerTimeout, debug: false };
   const result = model.provider === "gemini"
     ? await generateImage({

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { draw } from "../convex/agent/openrouter";
-import { agent, draftKey, provider, restoreMocks, sendArgs, setup } from "./fixtures";
+import { agent, draftKey, provider, requestsTo, restoreMocks, sendArgs, setup } from "./fixtures";
 import { chatModels, imageModels, optionsSchema, providerForModel, studioOnly, trameChat, trameImages } from "./models";
 
 afterEach(restoreMocks);
@@ -55,7 +55,8 @@ test("les variantes GPT Image via OpenRouter utilisent la qualité et Seedream u
   provider();
   for (const imageModel of ["trame/sunburst", "openrouter/gpt-image-2.6-flare", "trame/seedream", "trame/nano-banana-3"]) {
     await draw("test-only", { settings: { imageModel }, cards: [] }, { aspect: 1, prompt: "Une gare" }, []);
-    const body = JSON.parse(globalThis.fetch.mock.calls.at(-1)[1].body);
+    const body = (await requestsTo("/images/jobs")).at(-1);
+    expect(body.response_format).toBe("url");
     expect(body.model).toBe(imageModels[imageModel].model);
     if (body.model.startsWith("openai/")) {
       expect(body.quality).toBe("medium");

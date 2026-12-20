@@ -1,5 +1,6 @@
 "use node";
 
+import { limitedBlob } from "../../storage/image";
 import { discard, storeFile } from "../files/storage";
 import { folders } from "../files/paths";
 import { v } from "convex/values";
@@ -15,20 +16,9 @@ export async function avatarImage(url: string) {
   if (!response.ok || !response.body || !type?.startsWith("image/")) {
     throw new Error("Photo de profil indisponible.");
   }
-  const reader = response.body.getReader();
-  const chunks: Uint8Array<ArrayBuffer>[] = [];
-  let size = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maxBytes) {
-      await reader.cancel();
-      throw new Error("La photo de profil dépasse 5 Mio.");
-    }
-    chunks.push(value);
-  }
-  return new Blob(chunks, { type });
+  const blob = await limitedBlob(response, maxBytes);
+  if (!blob) throw new Error("La photo de profil dépasse 5 Mio.");
+  return blob;
 }
 
 export const generate = internalAction({

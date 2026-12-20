@@ -210,7 +210,7 @@ test("les appels d’outils et les illustrations partagent le quota Trame avec u
     if (request.url.endsWith("/chat/completions")) {
       expect((await request.json()).model).toBe("anthropic/claude-haiku-5.5");
     }
-    if (!request.url.endsWith("/images")) continue;
+    if (!request.url.endsWith("/images/jobs")) continue;
     expect(request.headers.get("authorization")).toBe("Bearer trame-only");
     expect((await request.json()).model).toBe("bytedance-seed/seedream-5-0-flash");
   }
@@ -302,7 +302,7 @@ test("le chat réduit le budget du lot et le choix personnel ne prélève rien s
   expect((await state()).turns[0].costs).toEqual({
     chat: "included", images: [{ amount: 0.04, known: true }, { amount: 0.04, known: true }],
   });
-  const images = globalThis.fetch.mock.calls.map(([url, init]) => new Request(url, init)).filter((r) => r.url.endsWith("/images"));
+  const images = globalThis.fetch.mock.calls.map(([url, init]) => new Request(url, init)).filter((r) => r.url.endsWith("/images/jobs"));
   expect(images.map((r) => r.headers.get("authorization"))).toEqual(["Bearer test-only", "Bearer test-only"]);
 });
 
@@ -420,9 +420,14 @@ test("OpenRouter personnel contourne uniquement le quota Trame et utilise la cl�
   expect(await usage()).toMatchObject({ remaining: 100, usage: { chat: 0, images: 0 } });
   for (const [input, init] of globalThis.fetch.mock.calls) {
     const request = new Request(input instanceof Request ? input.clone() : input, init);
+    if (!request.url.startsWith("https://openrouter.ai/")) {
+      expect(request.headers.has("authorization")).toBe(false);
+      continue;
+    }
     if (request.url.endsWith("/endpoints")) continue;
     expect(request.headers.get("authorization")).toBe("Bearer test-only");
-    expect((await request.json()).model).toBe(request.url.endsWith("/images") ? settings.imageModel : settings.chatModel);
+    if (request.method === "GET") continue;
+    expect((await request.json()).model).toBe(request.url.endsWith("/images/jobs") ? settings.imageModel : settings.chatModel);
   }
 });
 
@@ -443,9 +448,13 @@ test("Studio facture les modèles avancés à Trame et ajuste le quota partagé 
   const models = [];
   for (const [input, init] of globalThis.fetch.mock.calls) {
     const request = new Request(input instanceof Request ? input.clone() : input, init);
+    if (!request.url.startsWith("https://openrouter.ai/")) {
+      expect(request.headers.has("authorization")).toBe(false);
+      continue;
+    }
     if (request.url.endsWith("/endpoints")) continue;
     expect(request.headers.get("authorization")).toBe("Bearer trame-only");
-    models.push((await request.json()).model);
+    if (request.method === "POST") models.push((await request.json()).model);
   }
   expect(models).toEqual(["anthropic/claude-sonnet-5.5", "openai/gpt-image-2.6-sunburst", "openai/gpt-image-2.6-sunburst"]);
 });

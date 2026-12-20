@@ -1,4 +1,5 @@
-import { mockObjectTransfers } from "../testing/objects";
+import { origin } from "../testing/bucket";
+import { mockObjectTransfers, objectWorker } from "../testing/objects";
 import { expect, mock, spyOn } from "bun:test";
 import { createConvexTest } from "../testing/convex";
 import { api, internal } from "../convex/_generated/api";
@@ -116,6 +117,11 @@ export function routerPlanSchema(request) {
   return JSON.parse(system.trim().split("\n").at(-1));
 }
 
+export const generatedUrl = "https://storage.googleapis.com/openrouter-generated-media-us/v1/test.png?X-Goog-Signature=secret";
+export const generatedPng = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64",
+);
+
 export function provider(plan = sample, failAt, expectedKey = "test-only") {
   const calls = [];
   spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -126,24 +132,22 @@ export function provider(plan = sample, failAt, expectedKey = "test-only") {
         endpoints: [{ pricing: [{ unit: "image", billable: "output_image", cost_usd: 0.04 }] }],
       });
     }
+    if (url.startsWith(origin + "/")) return objectWorker(input, init);
+    if (url === generatedUrl) return new Response(generatedPng, { headers: { "Content-Type": "image/png" } });
+    if (url.includes("/images/jobs/")) {
+      return Response.json({ status: "completed", urls: [generatedUrl], usage: { cost: 0.04 } });
+    }
     const body = await request.clone().json();
     if (url.endsWith("/chat/completions")) {
       expect(routerPlanSchema(body).required).toContain("commands");
       expect(request.headers.get("authorization")).toBe("Bearer " + expectedKey);
       return routerStream({ content: JSON.stringify(plan) });
     }
-    if (!url.endsWith("/images")) throw new Error("Appel inattendu");
+    if (!url.endsWith("/images/jobs")) throw new Error("Appel inattendu");
     calls.push(body.prompt);
     if (calls.length === failAt) return Response.json({ error: { code: 402 } }, { status: 402 });
-    return Response.json({
-      data: [
-        {
-          b64_json:
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-        },
-      ],
-      usage: { cost: 0.04 },
-    });
+    const id = "gen-img-" + calls.length;
+    return Response.json({ id, polling_url: url + "/" + id, status: "pending" }, { status: 202 });
   });
   return calls;
 }

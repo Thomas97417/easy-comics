@@ -11,7 +11,7 @@ import { chatModels, maxPlanningCalls } from "../../agent/models";
 import { narrativeTargets } from "../../agent/narrative";
 import type { Doc } from "../_generated/dataModel";
 import { geminiConfig, openaiConfig } from "./direct";
-import { inlineImage, PlanFormatError, planTokenLimit, ProviderError, providerTimeout, type Reference } from "./generation";
+import { imagePart, PlanFormatError, planTokenLimit, ProviderError, providerTimeout, type Reference } from "./generation";
 import { readRouterPlan } from "./openrouter";
 import { openRouterError } from "./routerErrors";
 import { providerSchema } from "./planSchema";
@@ -26,7 +26,7 @@ export async function planRequest(
   const model = chatModels[turn.settings.chatModel as keyof typeof chatModels];
   if (!model) throw new ProviderError("Modèle de conversation indisponible.");
   const parts: (TextPart | ImagePart)[] = [{ type: "text", content: text }];
-  for (const reference of references) parts.push({ type: "text", content: reference.label }, inlineImage(reference));
+  for (const reference of references) parts.push({ type: "text", content: reference.label }, imagePart(reference));
   const remember = narrativeTargets(turn.narrative).length > 0;
   const staged = !turn.revisionOf && !turn.annotations?.length && needsComposition(turn.text);
   const prompts = [

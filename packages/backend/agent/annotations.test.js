@@ -203,5 +203,7 @@ test("l’illustration d’un découpage annoté est envoyée au chat sous forme
   expect((await state()).turns[1].messageImages).toEqual([{ file: preview.outputs[0], name: "Dessin" }]);
   const { content: parts } = await lastChatMessage();
   expect(parts.map((part) => part.text)).toContain("Référence pour annotations[0]");
-  expect(parts.find((part) => part.type === "image_url").image_url.url).toStartWith("data:image/jpeg;base64,");
+  const url = new URL(parts.find((part) => part.type === "image_url").image_url.url);
+  expect(url.origin).toBe("https://files.test");
+  expect(url.searchParams.get("preview")).toBe("1200");
 });

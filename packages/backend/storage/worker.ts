@@ -1,8 +1,10 @@
-import type { R2Bucket, Request as WorkerRequest } from "@cloudflare/workers-types";
+import type { ImagesBinding, R2Bucket, R2ObjectBody, Request as WorkerRequest } from "@cloudflare/workers-types";
 import { hex, verify } from "./signature";
 import { copyObject, validSource } from "./copy";
+import { importIllustration } from "./openrouter";
+import { previewImage } from "./preview";
 
-type Env = { FILES: R2Bucket; FILES_SECRET: string };
+type Env = { FILES: R2Bucket; FILES_SECRET: string; IMAGES: ImagesBinding };
 const headers = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, HEAD, PUT, OPTIONS",
@@ -23,7 +25,11 @@ export default {
     const method = request.method;
     if (method === "OPTIONS") return empty(204);
     if (!env.FILES_SECRET || !/^[\w/-]+$/.test(key) || !await verify(url, method, env.FILES_SECRET)) return empty(403);
-    if (method === "POST") return empty(await copyObject(env.FILES, key, url));
+    if (method === "POST") {
+      const hash = url.searchParams.get("import");
+      if (hash) return importIllustration(request, env.FILES, key, hash);
+      return empty(await copyObject(env.FILES, key, url));
+    }
     if (method === "DELETE") {
       await env.FILES.delete(key);
       return empty(204);
@@ -56,6 +62,9 @@ export default {
       if (target) object = await read(target);
     }
     if (!object) return empty(404);
+    if (url.searchParams.has("preview") && "body" in object) {
+      return previewImage(env.IMAGES, object as R2ObjectBody, url.searchParams, headers);
+    }
     const resp = new Headers(headers);
     resp.set("Content-Length", String(length || object.size));
     resp.set("X-File-Size", String(object.size));

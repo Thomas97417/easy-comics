@@ -5,5 +5,6 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
+  "images": { "binding": "IMAGES" },
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "trame-files-dev", "jurisdiction": "eu" }]
 }

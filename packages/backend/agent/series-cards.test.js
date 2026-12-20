@@ -1,4 +1,4 @@
-import { seedFile } from "../testing/objects";
+import { seedFile, signedObject } from "../testing/objects";
 import { afterEach, expect, test } from "bun:test";
 import { api, internal } from "../convex/_generated/api";
 import { defaultOptions } from "./commands";
@@ -70,10 +70,10 @@ test("les images et styles sont partagés avant sauvegarde, sans partager les au
   await alice.mutation(agent.turns.approve, { id, changes: [] });
   await queued.shift()();
   const [chat] = await requestsTo("/chat/completions");
-  const [drawing] = await requestsTo("/images");
-  const url = "data:image/jpeg;base64," + Buffer.from("iris").toString("base64");
-  expect(chat.messages[1].content.at(-1).image_url.url).toBe(url);
-  expect(drawing.input_references[0].image_url.url).toBe(url);
+  const [drawing] = await requestsTo("/images/jobs");
+  for (const part of [chat.messages[1].content.at(-1), drawing.input_references[0]]) {
+    expect(await (await signedObject(part.image_url.url)).text()).toBe("iris");
+  }
   expect(JSON.stringify(chat.messages)).not.toContain(draftKey);
   expect(drawing.prompt).not.toContain(style.description);
   expect((await get(alice, next)).cards).toHaveLength(1);

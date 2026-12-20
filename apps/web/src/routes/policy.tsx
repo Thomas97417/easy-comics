@@ -16,7 +16,7 @@ export const Route = createFileRoute("/policy")({
 function PolicyPage() {
   return (
     <LegalPage
-      title={title} updated="2026-12-15" sections={sections}
+      title={title} updated="2026-12-20" sections={sections}
       related={{ to: "/terms", label: "Conditions d’utilisation" }}
     />
   );
@@ -117,6 +117,12 @@ const sections = [
           Le contexte peut inclure vos échanges récents, vos calques,
           vos annotations, les images jointes aux suggestions et aux annotations, les aperçus de la mémoire narrative,
           les fiches de personnages et les autres pièces jointes, même pour un projet privé.
+        </p>
+        <p>
+          Pour les modèles utilisant OpenRouter, Trame fournit des liens privés valables cinq minutes
+          vers les images de référence. OpenRouter conserve une copie temporaire de chaque illustration
+          générée et fournit un lien valable 24 heures. Trame utilise ce lien pour enregistrer
+          l’illustration dans son stockage privé sur Cloudflare R2.
         </p>
         <p>
           Si vous dictez via un fournisseur IA, Trame lui transmet l’enregistrement pour obtenir le texte et ne

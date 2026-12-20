@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { sha256, sign, type Metadata, type Operation } from "../../storage/signature";
+import { sha256, sign, type LinkOptions, type Metadata, type Operation, type Preview } from "../../storage/signature";
 import { internal } from "../_generated/api";
 import { internalAction, internalMutation, internalQuery, type ActionCtx, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { fileId, metadata, type FileId } from "./model";
@@ -13,8 +13,12 @@ export function configured() {
 }
 
 export function link(key: string, method: Operation, upload?: Metadata, published = false, from?: string) {
+  return workerLink(key, method, { upload, published, from });
+}
+
+export function workerLink(key: string, method: Operation, options: LinkOptions) {
   if (!configured()) throw new Error("Stockage R2 indisponible.");
-  return sign(process.env.FILES_URL!, process.env.FILES_SECRET!, key, method, { upload, published, from });
+  return sign(process.env.FILES_URL!, process.env.FILES_SECRET!, key, method, options);
 }
 
 // Les anciennes références sont conservées en base, sans accès au stockage Convex.
@@ -27,21 +31,28 @@ export async function fileInfo(ctx: QueryCtx, id: FileId) {
   return object ? ctx.db.get(object) : null;
 }
 
-export async function fileUrl(ctx: QueryCtx, id: FileId, published = false) {
+export async function fileUrl(ctx: QueryCtx, id: FileId, published = false, preview?: Preview) {
   const file = await fileInfo(ctx, id);
   if (!file || file.pending) return null;
   // Les liens émis pendant le classement restent valables une fois la copie terminée.
-  return file.destination ? link(file.destination, "GET", undefined, published, file.key)
-    : link(file.key, "GET", undefined, published);
+  return workerLink(file.destination ?? file.key, "GET", {
+    published, preview, from: file.destination ? file.key : undefined,
+  });
 }
 
 export const resolve = internalQuery({
-  args: { id: fileId },
-  handler: (ctx, { id }) => fileUrl(ctx, id),
+  args: {
+    id: fileId,
+    preview: v.optional(v.object({
+      size: v.number(),
+      crop: v.optional(v.object({ x: v.number(), y: v.number(), width: v.number(), height: v.number() })),
+    })),
+  },
+  handler: (ctx, { id, preview }) => fileUrl(ctx, id, false, preview),
 });
 
-export function resolveFile(ctx: ActionCtx, id: FileId): Promise<string | null> {
-  return ctx.runQuery(internal.files.storage.resolve, { id });
+export function resolveFile(ctx: ActionCtx, id: FileId, preview?: Preview): Promise<string | null> {
+  return ctx.runQuery(internal.files.storage.resolve, { id, preview });
 }
 
 export async function readFile(ctx: ActionCtx, id: FileId) {

@@ -11,7 +11,7 @@ import type { AgentContext } from "../../agent/commands";
 import { pagePresets } from "../../agent/pages";
 import { lockedLayerIds } from "../../agent/validate";
 import type { Doc } from "../_generated/dataModel";
-import { checkPlan, inlineImage, ProviderError, type Reference } from "./generation";
+import { checkPlan, imagePart, ProviderError, type Reference } from "./generation";
 import { layoutTool, measureText } from "./layoutTools";
 import type { providerSchema } from "./planSchema";
 
@@ -30,6 +30,11 @@ function previewTool(pages: Reference[]) {
     const input = pages[page - 1];
     if (!input || x + width > 100 || y + height > 100) return { error: "Zone indisponible." };
     try {
+      if ("url" in input) {
+        const url = await input.zoom?.({ x, y, width, height });
+        if (!url) return { error: "Aperçu indisponible." };
+        return [{ type: "text", content: input.label }, imagePart({ label: input.label, url })];
+      }
       const image = sharp(Buffer.from(input.base64, "base64"), { limitInputPixels: 4_000_000 });
       const { width: w, height: h } = await image.metadata();
       const crop = await image.extract({
@@ -38,7 +43,7 @@ function previewTool(pages: Reference[]) {
       }).resize({ width: 768, height: 768, fit: "inside" }).jpeg().toBuffer();
       return [
         { type: "text", content: input.label },
-        inlineImage({ label: input.label, mimeType: "image/jpeg", base64: crop.toString("base64") }),
+        imagePart({ label: input.label, mimeType: "image/jpeg", base64: crop.toString("base64") }),
       ];
     } catch {
       return { error: "Aperçu indisponible." };

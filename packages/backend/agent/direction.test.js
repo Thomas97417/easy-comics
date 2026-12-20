@@ -1,4 +1,4 @@
-import { seedFile } from "../testing/objects";
+import { seedFile, signedObject } from "../testing/objects";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { agent, draftKey, restoreMocks, routerStream, sendArgs, setup } from "./fixtures";
 import { defaultOptions } from "./models";
@@ -85,6 +85,10 @@ test("Directeur conserve les annotations, compare les rendus et ne refacture ni 
   ]);
   expect(requests.map(body => body.messages.at(-1).content.filter(p => p.type === "image_url").length)).toEqual([2, 2]);
   for (const [index, body] of requests.entries()) {
+    const pictures = body.messages.at(-1).content.filter(p => p.type === "image_url");
+    const urls = pictures.map(p => p.image_url.url);
+    expect(urls.map(url => new URL(url).searchParams.get("preview"))).toEqual(index ? ["1200", "1200"] : ["900", "1200"]);
+    for (const url of urls) expect(await signedObject(url)).toBeTruthy();
     const request = JSON.parse(body.messages.at(-1).content[0].text);
     expect(request).toMatchObject({ demande: sendArgs.text, annotations });
     expect(request.fonts).toEqual(index === 0 ? fonts : undefined);

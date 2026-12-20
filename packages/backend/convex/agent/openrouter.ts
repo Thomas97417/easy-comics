@@ -1,4 +1,6 @@
 "use node";
+import { limitedBlob } from "../../storage/image";
+import { isRouterOutput, pollingUrl } from "../../storage/routerUrls";
 import type { FinishInfo } from "@tanstack/ai";
 import type { Doc } from "../_generated/dataModel";
 import { imageModels } from "../../agent/models";
@@ -27,22 +29,45 @@ export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "cont
   }
 }
 
-async function imageRequest(key: string, body: object) {
-  const response = await fetch(root + "/images", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Title": "Trame" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(providerTimeout),
-  });
-  const result = await response.json().catch(() => null);
-  const value = result?.usage?.cost;
-  const cost = typeof value === "number" && Number.isFinite(value) ? value : undefined;
-  const error = result?.error;
-  if (!response.ok || !result || error) {
-    const code = response.ok ? Number(error?.code) || 502 : response.status;
-    throw openRouterError(code, cost, JSON.stringify(error));
+// L’API synchrone peut renvoyer du Base64 même avec response_format=url.
+// Un seul POST facturable. Les lectures suivantes consultent la même tâche.
+async function imageRequest(key: string, body: object): Promise<DrawingResponse> {
+  const jobs = root + "/images/jobs";
+  const signal = AbortSignal.timeout(providerTimeout);
+  const headers = { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Title": "Trame" };
+  let poll: string | null = null;
+  let delay = 0;
+  while (true) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    const response = await fetch(poll ?? jobs, {
+      method: poll ? "GET" : "POST", headers, body: poll ? undefined : JSON.stringify(body), signal, redirect: "error",
+    });
+    const payload = await limitedBlob(response, 64 * 1024);
+    const result = payload && await new Response(payload).json().catch(() => null);
+    const value = result?.usage?.cost;
+    const cost = typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+    if (!response.ok || !result || result.error || result.status === "failed") {
+      const code = response.ok ? Number(result?.error?.code) || 502 : response.status;
+      if (poll && !response.ok) {
+        throw new ProviderError("Suivi de l’illustration interrompu. Vérifiez la facturation avant de reprendre.", cost);
+      }
+      throw openRouterError(code, cost, JSON.stringify(result?.error));
+    }
+    if (result.status === "completed") {
+      const url = Array.isArray(result.urls) && result.urls[0];
+      if (!isRouterOutput(url)) throw new ProviderError("Lien de l’illustration absent ou invalide.", cost);
+      return { url, cost };
+    }
+    if (result.status !== "pending" && result.status !== "in_progress") {
+      throw new ProviderError("Réponse de génération illisible.", cost);
+    }
+    if (!poll) {
+      poll = pollingUrl(result.polling_url, result.id ?? result.generation_id);
+      if (!poll) throw new ProviderError("Lien de suivi de génération invalide.", cost);
+    } else {
+      delay = Math.min(delay + 1000, 3000);
+    }
   }
-  return { result, cost };
 }
 
 type Price = { billable: string; unit: string; cost_usd: number; variant?: string };
@@ -68,13 +93,14 @@ export async function pricePerImage(model: string) {
 
 type Turn = Doc<"agentTurns">;
 
-function dataUrl(reference: Reference) {
-  return `data:${reference.mimeType};base64,${reference.base64}`;
+function imageInput(reference: Reference) {
+  if (!("url" in reference)) throw new ProviderError("Une URL de référence est requise.", 0);
+  return { type: "image_url", image_url: { url: reference.url } };
 }
 
 export async function draw(key: string, turn: Turn, drawing: Drawing, references: Reference[]): Promise<DrawingResponse> {
   const { model } = imageModels[turn.settings.imageModel as keyof typeof imageModels];
-  const { result, cost } = await imageRequest(key, {
+  return imageRequest(key, {
     model,
     n: 1,
     // GPT Image takes a quality tier instead of a resolution. Keep both Seedream versions at 2K.
@@ -84,9 +110,8 @@ export async function draw(key: string, turn: Turn, drawing: Drawing, references
     aspect_ratio: closestRatio(drawing.aspect, imageRatios),
     prompt: drawingPrompt(turn, drawing, references),
     ...(references.length && {
-      input_references: references.map((r) => ({ type: "image_url", image_url: { url: dataUrl(r) } })),
+      input_references: references.map(imageInput),
     }),
-    response_format: "b64_json",
+    response_format: "url",
   });
-  return { base64: result.data?.[0]?.b64_json, cost };
 }
