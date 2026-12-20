@@ -1,16 +1,19 @@
-import { seedFile, publicUrl, testBlob } from "../testing/objects";
-import { afterEach, beforeEach, expect, jest, test } from "bun:test";
+import { mockObjectTransfers, seedFile, publicUrl, testBlob } from "../testing/objects";
+import { afterEach, beforeEach, expect, jest, mock, test } from "bun:test";
 import sharp from "sharp";
 import { api, internal } from "../convex/_generated/api";
-import { saveThumbnail } from "../convex/comics/thumbnails";
-import { thumbnailBytes } from "../convex/comics/thumbnailWorker";
 import { setChapterPublished } from "../convex/comics/visibility";
 import { createConvexTest } from "../testing/convex";
 
-beforeEach(() => jest.useFakeTimers());
+const paginationOpts = { cursor: null, numItems: 12 };
+beforeEach(() => {
+  jest.useFakeTimers();
+  mockObjectTransfers();
+});
 afterEach(() => {
   jest.clearAllTimers();
   jest.useRealTimers();
+  mock.restore();
 });
 
 async function setup() {
@@ -41,47 +44,65 @@ async function setup() {
   const search = () => t.query(api.comicSearch.suggestions, { text: "dragon" });
   const get = (id) => t.run((ctx) => ctx.db.get(id));
   const url = (id) => t.run((ctx) => publicUrl(ctx, id));
-  const generate = (target) => t.run(async (ctx) => {
-    const bytes = await thumbnailBytes(await testBlob(ctx, target.source));
-    const file = await seedFile(ctx, new Blob([bytes], { type: "image/webp" }));
-    const saved = await saveThumbnail(ctx, { ...target, file });
-    if (!saved) await ctx.db.delete(file);
-    return saved;
-  });
-  return { t, first, get, url, publish, search, generate };
+  const generate = (target) => t.action(internal.comics.thumbnailWorker.generate, target);
+  const metadata = async (id) => {
+    const bytes = await t.run(async (ctx) => (await testBlob(ctx, id)).arrayBuffer());
+    return sharp(bytes).metadata();
+  };
+  return { t, first, get, url, publish, search, generate, metadata };
 }
 
-test("la publication prépare un seul WebP pour la série et son chapitre, pour le catalogue et la recherche", async () => {
-  const { t, first, get, url, search, generate } = await setup();
+test("la série et son chapitre partagent une grande miniature de carte et une petite pour la recherche", async () => {
+  const { t, first, get, url, search, generate, metadata } = await setup();
   const original = await url(first.pages[0]);
   expect((await search()).series[0].cover).toBe(original);
   const jobs = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
   const job = jobs.find((entry) => entry.name === "comics/thumbnailWorker:generate");
   expect(await generate(job.args[0])).toBe(true);
   expect(await generate(job.args[0])).toBe(false);
-  const thumbnail = (await get(first._id)).searchThumbnail;
-  expect((await get(first.seriesId)).searchThumbnail).toBe(thumbnail);
-  const bytes = await t.run(async (ctx) => (await testBlob(ctx, thumbnail)).arrayBuffer());
-  expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 160, height: 224 });
-  const small = await url(thumbnail);
+  const { searchThumbnail, cardThumbnail } = await get(first._id);
+  expect(await get(first.seriesId)).toMatchObject({ searchThumbnail, cardThumbnail });
+  expect(await metadata(searchThumbnail)).toMatchObject({ format: "webp", width: 160, height: 224 });
+  expect(await metadata(cardThumbnail)).toMatchObject({ format: "webp", width: 720, height: 1008 });
+  const small = await url(searchThumbnail);
+  const card = await url(cardThumbnail);
   expect(small).not.toBe(original);
   const result = await search();
   expect(result.series[0].cover).toBe(small);
   expect(result.chapters[0].cover).toBe(small);
   expect((await t.query(api.comicSeries.get, { seriesId: first.seriesId })).cover).toBe(original);
-  const paginationOpts = { cursor: null, numItems: 12 };
   for (const [query, args] of [
     [api.comicSeries.list, {}], [api.comicSeries.list, { sort: "vues" }],
     [api.comicSeries.chapters, { seriesId: first.seriesId }],
     [api.comicPublications.latestBySeries, {}],
   ]) {
     const { page } = await t.query(query, { ...args, paginationOpts });
-    expect(page[0]).toMatchObject({ cover: small, featureCover: original });
+    expect(page[0]).toMatchObject({ cover: card, featureCover: original });
   }
 });
 
+test("les anciennes cartes utilisent l’original jusqu’à la génération du seul format manquant", async () => {
+  const { t, first, get, url, generate } = await setup();
+  const source = first.pages[0];
+  await generate({ id: first._id, source });
+  const { searchThumbnail } = await get(first._id);
+  await t.run(async (ctx) => {
+    await ctx.db.patch(first._id, { cardThumbnail: undefined });
+    await ctx.db.patch(first.seriesId, { cardThumbnail: undefined });
+  });
+  const latest = async () => (await t.query(api.comicPublications.latestBySeries, { paginationOpts })).page[0];
+  expect((await latest()).cover).toBe(await url(source));
+  const batch = await t.query(internal.comics.thumbnails.missing, { table: "publications", cursor: null });
+  expect(batch.targets).toEqual([{ id: first._id, source, sizes: ["card"] }]);
+  expect((await t.action(internal.comics.thumbnailWorker.backfill, {})).created).toBe(1);
+  const { cardThumbnail } = await get(first._id);
+  expect((await latest()).cover).toBe(await url(cardThumbnail));
+  expect((await get(first._id)).searchThumbnail).toBe(searchThumbnail);
+  expect(await get(first.seriesId)).toMatchObject({ searchThumbnail, cardThumbnail });
+});
+
 test("la reprise est idempotente et la miniature suit la visibilité du chapitre", async () => {
-  const { t, first, get, url, publish, search, generate } = await setup();
+  const { t, first, get, url, publish, search, generate, metadata } = await setup();
   const second = await publish("Dragon bleu", first.seriesId);
   const preview = await Bun.file(new URL("./images/neon-rush-2-apercu.webp", import.meta.url)).arrayBuffer();
   await t.run(async (ctx) => {
@@ -89,10 +110,8 @@ test("la reprise est idempotente et la miniature suit la visibilité du chapitre
     await ctx.db.patch(second._id, { cover });
   });
   expect(await generate({ id: second._id, source: second.pages[0] })).toBe(false);
-  const batch = await t.query(internal.comics.thumbnails.missing, { table: "publications", cursor: null });
-  expect(batch.targets).toHaveLength(2);
-  for (const target of batch.targets) expect(await generate(target)).toBe(true);
   const { backfill } = internal.comics.thumbnailWorker;
+  expect((await t.action(backfill, {})).created).toBe(2);
   expect(await t.action(backfill, { table: "series" })).toEqual({ created: 0, failed: 0, hasMore: false });
   expect((await t.action(backfill, {})).created).toBe(0);
   const firstUrl = await url((await get(first._id)).searchThumbnail);
@@ -102,4 +121,8 @@ test("la reprise est idempotente et la miniature suit la visibilité du chapitre
   const result = await search();
   expect(result.series[0].cover).toBe(secondUrl);
   expect(result.chapters.map(({ cover }) => cover)).toEqual([secondUrl]);
+  const { cardThumbnail, cover } = await get(second._id);
+  expect(await metadata(cardThumbnail)).toMatchObject({ width: 660, height: 283 });
+  const { page } = await t.query(api.comicSeries.list, { paginationOpts });
+  expect(page[0]).toMatchObject({ cover: await url(cardThumbnail), featureCover: await url(cover) });
 });
