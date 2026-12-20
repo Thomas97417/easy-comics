@@ -89,7 +89,7 @@ export function SettingsPage({ section, checkout }: { section: SettingsSection; 
               {section === "security" && <AgentAccess />}
               <section aria-labelledby="security-account-title" className="space-y-3">
                 <h2 id="security-account-title" className="section-title comic-type text-2xl">Accès au compte</h2>
-                <div className="grid items-start gap-4 pe-0.5 md:grid-cols-2">
+                <div className="grid auto-rows-fr gap-4 pe-0.5 md:grid-cols-2">
                   <ChangePasswordCard />
                   {section === "security" && <SessionsCard />}
                 </div>

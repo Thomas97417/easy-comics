@@ -25,7 +25,7 @@ export function SettingsCard({ title, description, icon: Icon, children }: {
   return (
     <section
       aria-labelledby={titleId}
-      className="settings-panel settings-framed-card min-w-0 rounded-sm bg-card text-card-foreground"
+      className="settings-panel settings-framed-card flex min-w-0 flex-col rounded-sm bg-card text-card-foreground"
     >
       <header className="print-panel space-y-1.5 border-b bg-muted/45 px-4 py-4 sm:px-5">
         <h3 id={titleId} className="flex items-center gap-2">
@@ -34,7 +34,7 @@ export function SettingsCard({ title, description, icon: Icon, children }: {
         </h3>
         {description && <p className="text-sm leading-5 text-pretty text-muted-foreground">{description}</p>}
       </header>
-      <div className="space-y-4 p-4 sm:p-5">{children}</div>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 sm:p-5">{children}</div>
     </section>
   );
 }
