@@ -104,7 +104,7 @@ function reserve(s: Surface, layer: Layer) {
   }
 }
 
-export type RenderReview = { checked: number; adjusted: string[]; warnings: string[] };
+export type RenderReview = { checked: number; adjusted: string[]; warnings: string[]; layerIds?: string[] };
 
 export function checkPage(page: ComicPage, added: Set<string>) {
   const report: RenderReview = { checked: 0, adjusted: [], warnings: [] };
@@ -127,6 +127,7 @@ export function checkPage(page: ComicPage, added: Set<string>) {
     const surface = { ...s, mask: panelMask(s, frames) };
     const fit = fitLettering(label, panels.at(-1), surface, candidate => inkSamples(s, candidate));
     report.checked++;
+    if (fit.reason || fit.problem) (report.layerIds ??= []).push(label.id);
     const name = label.text.slice(0, 30);
     if (fit.reason) report.adjusted.push(`« ${name} » (${fit.reason})`);
     if (fit.problem) report.warnings.push(`« ${name} » (${fit.problem})`);

@@ -66,6 +66,7 @@ async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: stri
       return {
         label,
         page,
+        file: page ? fileId : undefined,
         mimeType: blob.type,
         base64: Buffer.from(await blob.arrayBuffer()).toString("base64"),
       };

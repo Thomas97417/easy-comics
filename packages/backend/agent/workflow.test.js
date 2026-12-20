@@ -88,11 +88,34 @@ test("découpage obligatoire en mode direct, double soumission et reprise après
   expect(complete.outputs).toHaveLength(2);
   expect(complete.operations).toMatchObject([
     partial.operations[0],
-    { tool: "illustration", image: 2, status: "done", durationMs: expect.any(Number) },
+    { tool: "illustration", image: 2, status: "done", durationMs: expect.any(Number), cost: { amount: 0.04, known: true } },
   ]);
+  expect(complete.retries).toEqual([0, 0, 1]);
+  const { page } = await alice.query(agent.studio.attempts, { id, image: 2, paginationOpts: { cursor: null, numItems: 5 } });
+  expect(page).toMatchObject([{ number: 1, operations: [partial.operations[1]] }]);
+  expect(page[0].operations[0].cost).toEqual({ amount: 0, known: false });
   expect(calls.map((s) => s.split("\n").at(-1))).toEqual(["Un train", "Un quai", "Un quai"]);
   await alice.mutation(agent.turns.finish, { id, applied: true });
   expect((await state()).active).toBeUndefined();
+});
+
+test("les liens du canevas ne conservent que les cases appliquées, après les exclusions", async () => {
+  const { alice, state, queued } = await setup();
+  provider();
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  await alice.mutation(agent.turns.approve, { id, changes: [] });
+  await queued.shift()();
+  await queued.shift()();
+  const finish = layers => alice.mutation(agent.turns.finish, {
+    id, applied: true, excluded: ["frame:b"], links: { pages: [], layers },
+  });
+  const layer = { alias: "a", id: crypto.randomUUID() };
+  await expect(finish([{ ...layer, alias: "b" }])).rejects.toThrow("Lien de canevas");
+  await expect(finish([{ ...layer, id: "invalide" }])).rejects.toThrow("Lien de canevas");
+  await expect(finish([layer, layer])).rejects.toThrow("Lien de canevas");
+  await finish([layer]);
+  expect((await state()).turns[0].trace.links).toEqual({ pages: [], layers: [layer] });
 });
 
 test("une image facturée mais illisible est comptée une seule fois avant reprise", async () => {
@@ -116,6 +139,9 @@ test("une image facturée mais illisible est comptée une seule fois avant repri
   });
   await alice.mutation(agent.turns.finish, { id, applied: true });
   expect((await state()).turns[0].costs).toEqual(ready.costs);
+  const { page } = await alice.query(agent.studio.attempts, { id, image: 1, paginationOpts: { cursor: null, numItems: 5 } });
+  expect(page[0].operations[0].cost).toEqual({ amount: 0.04, known: true });
+  expect(ready.operations[0].cost).toEqual({ amount: 0.04, known: true });
 });
 
 test("l’expiration et l’arrêt ignorent les réponses tardives sans appel supplémentaire", async () => {

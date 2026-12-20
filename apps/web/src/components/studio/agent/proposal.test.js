@@ -29,7 +29,7 @@ test("refuser puis restaurer des cases conserve les identifiants, les fichiers e
   const initialDraft = { draftKey: crypto.randomUUID(), comic: { title: "Test", pages: [page] } };
   const pageId = "suite";
   const turn = {
-    _id: "test", status: "ready", requestId: "req", settings: { direct: false },
+    _id: "test", status: "ready", requestId: "req", settings: { direct: false }, trace: { cards: [] },
     scope: { active: page.id, selection: [] }, outputs: ["b", "a"],
     plan: JSON.stringify({ message: "Suite", commands: [
       { tool: "createPage", pageId, name: "Suite", width: 900, height: 1200 },
@@ -63,7 +63,10 @@ test("refuser puis restaurer des cases conserve les identifiants, les fichiers e
     await act(async () => review.apply());
     expect(result.current.editor.page.id).toBe(original.id);
     expect(result.current.editor.page.layers[0].source).toBe(images.a);
-    expect(mutations).toEqual([{ id: "test", applied: true, excluded: ["frame:b", "2"] }]);
+    expect(mutations).toEqual([{
+      id: "test", applied: true, excluded: ["frame:b", "2"],
+      links: { pages: [{ alias: pageId, id: original.id }], layers: [{ alias: "a", id: original.layers[0].id }] },
+    }]);
   } finally {
     cleanup();
     load.mockRestore();

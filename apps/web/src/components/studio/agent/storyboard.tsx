@@ -10,7 +10,7 @@ import { CompactCount } from "@/components/compact-count";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { uploadRetouches } from "@/lib/comic/agent/files";
-import { organizeStoryboard, storyboardCaseCount } from "@/lib/comic/agent/storyboard";
+import { storyboardCaseCount, type StoryboardPage } from "@/lib/comic/agent/storyboard";
 import { layerLocations } from "@/lib/comic/layer-stack";
 import type { ComicPage } from "@/lib/comic/model";
 import { IconButton } from "../studio-controls";
@@ -24,6 +24,7 @@ import type { OpenConnections, Turn } from "./types";
 type Props = {
   draftKey: string;
   pages: ComicPage[];
+  sheets: StoryboardPage[];
   webtoon?: boolean;
   turn: Turn;
   plan: AgentPlan;
@@ -36,7 +37,7 @@ type Props = {
   openConnections: OpenConnections;
 };
 
-export function Storyboard({ draftKey, pages, webtoon, turn, plan, draft, proposal, check, run, busy, connections, openConnections }: Props) {
+export function Storyboard({ draftKey, pages, sheets, webtoon, turn, plan, draft, proposal, check, run, busy, connections, openConnections }: Props) {
   const changes = draft?.changes ?? {};
   const editable = turn.status === "approval" && draft?.id === turn._id;
   const notes = draft?.notes.length ?? 0;
@@ -49,10 +50,6 @@ export function Storyboard({ draftKey, pages, webtoon, turn, plan, draft, propos
   const edits = draft?.edits.filter(({ index }) => !review?.excluded.includes(String(index))) ?? [];
   const [selected, setSelected] = useState(0);
   const approve = useMutation(api.agent.turns.approve);
-  const sheets = useMemo(
-    () => organizeStoryboard(plan.commands, pages, turn.storyboardSource),
-    [plan.commands, pages, turn.storyboardSource],
-  );
   const page = sheets.find((sheet) => sheet.id === draft?.focus?.pageId) ?? sheets[selected] ?? sheets[0];
   const live = proposal?.review && (open || draft?.focus) ? pages.find((p) => p.id === page.id) : undefined;
   const originals = useMemo(() => new Map(layerLocations(live?.layers ?? []).flatMap(({ entry }) =>

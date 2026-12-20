@@ -4,7 +4,8 @@ import sharp from "sharp";
 import { z } from "zod";
 import { effects, effectOpacity, soundPresets } from "../../graphic-presets";
 import { cuts, shapes } from "../../panel-shapes";
-import { bubbles, fonts } from "../../agent/bubbles";
+import { bubbles } from "../../agent/bubbles";
+import { fonts } from "../../agent/font-guide";
 import { templateHandles } from "../../manga-outline";
 import type { AgentContext } from "../../agent/commands";
 import { pagePresets } from "../../agent/pages";
@@ -59,7 +60,7 @@ export function studioTools(
   return [
     toolDefinition({
       name: "getStudioPresets",
-      description: "Consulte les modèles de bulles, polices, formats de planche, rythmes webtoon, formes, coupes, effets et onomatopées de l’atelier.",
+      description: "Consulte les modèles de bulles, formats de planche, rythmes webtoon, formes, coupes, effets et onomatopées de l’atelier. La catégorie fonts décrit chaque police et ses usages selon l’ambiance, l’émotion, la voix du personnage et le style de BD.",
       inputSchema: z.strictObject({ category: z.enum(["pages", "bubbles", "fonts", "shapes", "cuts", "effects", "sounds"]) }),
     }).server(({ category }) => {
       if (category === "pages") return pagePresets(context.webtoon);

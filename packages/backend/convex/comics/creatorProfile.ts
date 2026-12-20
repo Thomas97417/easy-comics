@@ -1,3 +1,4 @@
+import { normalizeSearchText } from "../../search-text";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { removeAvatar, syncAvatar } from "./avatarSync";
@@ -6,11 +7,7 @@ export function authorName(name: string) {
   return name.trim().slice(0, 120) || "Membre Trame";
 }
 
-export function normalizeSearchText(value: string) {
-  return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
-    .replace(/œ/g, "oe").replace(/æ/g, "ae")
-    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-}
+export { normalizeSearchText };
 
 export function creatorByUser(ctx: QueryCtx, userId: string) {
   return ctx.db.query("creators").withIndex("by_user", (q) => q.eq("userId", userId)).unique();

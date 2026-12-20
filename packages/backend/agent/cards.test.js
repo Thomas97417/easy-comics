@@ -22,6 +22,10 @@ test("les modifications des fiches sont partagées mais chaque conversation gard
     .rejects.toThrow("introuvable");
   await alice.mutation(agent.studio.setCardEnabled, disable);
   await alice.mutation(agent.studio.saveCard, { id, draftKey, ...character, name: "Lina" });
+  expect((await state()).turns[0].trace.cards[0]).toEqual({ name: "Mina", kind: "character" });
+  const snapshot = { id: first, index: 0 };
+  expect(await alice.query(agent.studio.traceCard, snapshot)).toEqual(character);
+  expect(await bob.query(agent.studio.traceCard, snapshot)).toBeNull();
   const { cards } = await state();
   expect(cards[0]).toMatchObject({ name: "Lina", enabled: false });
   expect(cards[1]).toMatchObject({ ...style, enabled: true });

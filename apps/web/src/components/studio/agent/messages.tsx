@@ -4,10 +4,14 @@ import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/c
 import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { money } from "@/lib/comic/agent/costs";
+import { illustrationTargets } from "@/lib/comic/agent/activity";
+import { organizeStoryboard } from "@/lib/comic/agent/storyboard";
 import type { ComicPage } from "@/lib/comic/model";
 import { GeneratedImages, MessageAttachments } from "./message-images";
 import { Storyboard } from "./storyboard";
 import { PlanningActivity } from "./planning-activity";
+import { WorkPlanPanel } from "./work-plan-panel";
+import { TraceNavigation } from "./trace-navigation";
 import { MessageAnnotations } from "./message-annotations";
 import { draftForTurn, type StoryboardDraft } from "./use-storyboard-draft";
 import { TurnActivity } from "./turn-activity";
@@ -128,6 +132,8 @@ export function Messages({
           const count = plan?.commands.filter(isImageCommand).length ?? 0;
           const hasActions =
             !!plan?.commands.length && (current || turn.status === "applied" || turn.outputs.length > 0);
+          const sheets = plan && (hasActions || count) ? organizeStoryboard(plan.commands, pages, turn.storyboardSource) : [];
+          const targets = illustrationTargets(sheets);
           return (
             <li key={turn._id} className="space-y-4 px-4 py-4 text-[13px] leading-5 [overflow-wrap:anywhere]">
               <article
@@ -145,7 +151,11 @@ export function Messages({
                   <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
                   Agent IA
                 </h3>
-                <PlanningActivity turn={turn} />
+                <WorkPlanPanel turn={turn} plan={plan} proposal={current ? proposal : undefined} />
+                <TraceNavigation turn={turn} pages={pages} draftKey={draftKey} plan={plan}
+                  director={current ? proposal.director : undefined}>
+                  <PlanningActivity turn={turn} targets={targets} preview={current ? proposal.director.current : undefined} />
+                </TraceNavigation>
                 {current && turn.status === "planning" && turn.partial && (
                   <p className="whitespace-pre-wrap" aria-busy="true">{turn.partial}</p>
                 )}
@@ -153,6 +163,7 @@ export function Messages({
                 <GeneratedImages draftKey={draftKey} outputs={turn.outputs} />
                 {hasActions && plan && (
                   <Storyboard
+                    sheets={sheets}
                     draftKey={draftKey}
                     pages={pages}
                     webtoon={webtoon}
@@ -179,6 +190,7 @@ export function Messages({
                 )}
                 {current && (
                   <TurnActivity
+                    target={targets.get(turn.outputs.length + 1)}
                     turn={turn}
                     imageCount={count}
                     busy={busy}

@@ -1,0 +1,86 @@
+export const effects = {
+  bangers: {
+    appearance: "capitales irrégulières et obliques",
+    mood: "action explosive", emotions: "rage, panique, exaltation",
+    voice: "héros qui hurle, adversaire qui défie", style: "comics de super-héros",
+    usage: "cri bref, choc, explosion, titre spectaculaire",
+  },
+  anton: {
+    appearance: "lettres massives, verticales et serrées",
+    mood: "tension lourde", emotions: "menace, colère froide",
+    voice: "chef qui donne un ordre sec", style: "thriller, manga de combat",
+    usage: "injonction brève, impact sec, grondement mécanique",
+  },
+  "luckiest-guy": {
+    appearance: "capitales massives et décalées",
+    mood: "entrée fracassante", emotions: "triomphe, fanfaronnade",
+    voice: "héros qui se vante", style: "comics parodiques",
+    usage: "nom d’attaque, annonce de victoire",
+  },
+  "racing-sans-one": {
+    appearance: "trait gras projeté en avant",
+    mood: "poursuite", emotions: "adrénaline, assurance",
+    voice: "pilote qui lance un défi", style: "sport automobile",
+    usage: "titre de course, accélération",
+  },
+  "faster-one": {
+    appearance: "capitales striées de lignes de vitesse",
+    mood: "passage éclair", emotions: "précipitation, vertige",
+    voice: "bolide qui file", style: "action débridée",
+    usage: "bruit de déplacement très court en grand",
+  },
+  creepster: {
+    appearance: "capitales aux contours bosselés",
+    mood: "maison hantée", emotions: "frisson, effroi amusé",
+    voice: "monstre de fête foraine", style: "horreur burlesque",
+    usage: "titre de série B, grognement",
+  },
+  nosifer: {
+    appearance: "capitales lourdes qui dégoulinent",
+    mood: "cauchemar sanglant", emotions: "terreur, dégoût",
+    voice: "créature menaçante", style: "horreur gore",
+    usage: "mot isolé en très grand, laisser de la place sous les lettres",
+  },
+  "metal-mania": {
+    appearance: "lettres anguleuses aux pointes effilées",
+    mood: "rituel de minuit", emotions: "rage, ferveur",
+    voice: "sorcier qui invoque", style: "fantastique sombre",
+    usage: "incantation brève, grondement",
+  },
+  "rubik-wet-paint": {
+    appearance: "lettres épaisses éclaboussées",
+    mood: "ruelle inquiétante", emotions: "alarme, panique",
+    voice: "inconnu qui laisse un avertissement", style: "thriller urbain",
+    usage: "message peint sur un mur, bruit de projection",
+  },
+  "special-elite": {
+    appearance: "machine à écrire à l’encre usée",
+    mood: "dossier oublié", emotions: "méfiance, paranoïa",
+    voice: "témoin anonyme", style: "polar rétro",
+    usage: "indice dactylographié, lettre anonyme",
+  },
+  "lilita-one": {
+    appearance: "lettres épaisses et rebondies",
+    mood: "jeu, fantaisie", emotions: "joie, surprise amusée",
+    voice: "farceur, mascotte espiègle", style: "jeunesse, cartoon",
+    usage: "titre ludique, exclamation ou bruitage comique",
+  },
+  fredoka: {
+    appearance: "formes rondes, trait bien lisible",
+    mood: "aventure rassurante", emotions: "joie, confiance",
+    voice: "guide bienveillant", style: "premières lectures",
+    usage: "dialogue simple, consigne pour enfant",
+  },
+  chewy: {
+    appearance: "lettres épaisses qui ondulent",
+    mood: "gag physique", emotions: "surprise, excitation",
+    voice: "créature élastique", style: "cartoon",
+    usage: "rebond, bruit de mastication, cri comique",
+  },
+  "bubblegum-sans": {
+    appearance: "lettres souples et asymétriques",
+    mood: "cour de récréation", emotions: "espièglerie, impatience",
+    voice: "enfant farceur", style: "BD jeunesse",
+    usage: "pique amusée, comptine",
+  },
+};

@@ -1,21 +1,33 @@
 import { MessageSquareText } from "lucide-react";
 import type { Charge } from "@my-better-t-app/backend/agent/costs";
+import type { PlanningUsage } from "@my-better-t-app/backend/agent/activity";
 import { CompactCount } from "@/components/compact-count";
 import { TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { chargeLabel } from "@/lib/comic/agent/costs";
+import { traceModel } from "@/lib/comic/agent/activity";
 import type { Turn } from "./types";
 
 export function TraceCost({ cost }: { cost: Charge }) {
   return (
-    <TraceDescription className="max-w-[48%] text-right text-[11px] font-medium text-foreground">
+    <TraceDescription className="ml-auto max-w-[48%] text-right text-[11px] font-medium text-foreground">
       <span className="sr-only">Coût </span>{chargeLabel(cost)}
     </TraceDescription>
   );
 }
 
-export function ChatUsage({ turn }: { turn: Turn }) {
-  const { calls, tokens, costs, status } = turn;
-  const chat = costs?.chat;
+const seconds = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+
+export function TraceDuration({ ms }: { ms: number }) {
+  return <TraceDescription className="text-[11px]">
+    {ms < 1000 ? `${ms || "< 1"} ms` : `${seconds.format(ms / 1000)} s`}
+  </TraceDescription>;
+}
+
+export function ChatUsage({ turn, usage, model }: { turn?: Turn; usage?: PlanningUsage; model?: string }) {
+  // The legacy total includes the Director and all retries. Never attribute it to a new attempt.
+  if (!usage && turn?.retries?.[0]) return null;
+  const { calls, tokens } = usage ?? turn ?? {};
+  const chat = usage?.cost ?? turn?.costs?.chat;
   const counters = (!!calls || !!tokens) && (
     <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] leading-4 tabular-nums">
       {!!calls && <span><CompactCount count={calls} /> appel{calls > 1 ? "s" : ""} de chat</span>}
@@ -23,15 +35,22 @@ export function ChatUsage({ turn }: { turn: Turn }) {
       {!!tokens && <span><CompactCount count={tokens} /> tokens</span>}
     </div>
   );
-  if (!chat || (status === "planning" && chat !== "included" && !chat.known && chat.amount === 0)) return counters;
+  if (!chat || (turn?.status === "planning" && chat !== "included" && !chat.known && chat.amount === 0)) return counters;
   return (
-    <>
-      <TraceLine className="w-full gap-1.5">
+    <div className="w-full! min-w-0 flex-col">
+      <TraceLine className="w-full flex-wrap gap-x-1.5 gap-y-0.5">
         <TraceIcon><MessageSquareText /></TraceIcon>
-        <TraceTitle className="flex-1">Chat</TraceTitle>
+        <TraceTitle className="flex-[1_1_6rem] whitespace-normal">
+          {usage ? "Total préparation" : turn?.direction ? "Total du chat" : "Chat"}
+        </TraceTitle>
+        {usage?.durationMs !== undefined && <TraceDuration ms={usage.durationMs} />}
         <TraceCost cost={chat} />
       </TraceLine>
-      {counters && <div className="-mt-1 pl-5">{counters}</div>}
-    </>
+      <div className="mt-0.5 pl-5 text-[11px] leading-4 text-muted-foreground">
+        {usage?.detail && <div>{usage.detail}</div>}
+        {model && <div>{traceModel(model)}</div>}
+        {counters}
+      </div>
+    </div>
   );
 }

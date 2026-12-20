@@ -111,8 +111,11 @@ export function useProposal({
     setPreview(undefined);
     origin.current = null;
     if (notify) toast.success("Proposition appliquée", "Annuler rétablit la version précédente.");
+    const pages = [...proposal.pageIds].flatMap(([alias, id]) => alias !== id ? [{ alias, id }] : []);
+    const layers = [...proposal.layerIds].flatMap(([alias, id]) => alias.startsWith(":") ? [] : [{ alias, id }]);
     void finish({
       id: proposal.turn._id, applied: true,
+      ...(proposal.turn.trace && (pages.length || layers.length) && { links: { pages, layers } }),
       ...(proposal.after && { after: true }),
       ...(proposal.excluded?.length && { excluded: proposal.excluded }),
     }).catch(() => {

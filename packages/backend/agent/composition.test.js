@@ -1,6 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { agent, restoreMocks, routerStream, routerText, sendArgs, setup } from "./fixtures";
 import { needsComposition } from "./composition";
+import { fonts } from "./font-guide";
 import { planRequest } from "../convex/agent/planner";
 import { defaultOptions } from "./models";
 
@@ -15,7 +16,7 @@ const layout = plan(
 );
 const ink = plan(
   { tool: "addEffect", panelId: "sea", id: "dots", effect: { pattern: "dots" }, opacity: 22 },
-  { tool: "addSound", panelId: "sky", id: "s", preset: "crac", text: "CLAC !" },
+  { tool: "addSound", panelId: "sky", id: "s", preset: "crac", text: "CLAC !", font: "bangers" },
 );
 const reply = value => routerStream({ content: JSON.stringify(value) });
 
@@ -50,10 +51,20 @@ test("corrige seulement la finition invalide et soumet le plan complet avant tou
   expect(JSON.stringify(schema(0))).not.toContain("addSound");
   expect(JSON.stringify(schema(1))).not.toContain("generateImage");
   expect(routerText(requests[1].messages.at(-1))).toContain('"id":"sea","x":510');
+  const stageData = i => JSON.parse(routerText(requests[i].messages.at(-1)).split("\n").at(-1));
+  expect(stageData(0).fonts).toBeUndefined();
+  expect(stageData(1).fonts).toEqual(fonts);
+  expect(stageData(2).fonts).toEqual(fonts);
   expect(routerText(requests[2].messages[0])).toContain("Corrige cette étape");
   expect(turn.operations.map(op => op.tool)).toEqual([
     "getStudioPresets", "planArtwork", "planLettering", "repairPlan", "proposeChanges",
   ]);
+  expect(turn.operations[2]).toMatchObject({ status: "corrected", cost: { amount: .01, known: true } });
+  expect(turn.operations[3]).toMatchObject({
+    status: "done", target: "Effets et lettrage", cost: { amount: .01, known: true }, repair: "model", correctedCommands: [3, 4],
+  });
+  expect(turn.planningUsage).toMatchObject({ calls: 3, cost: { amount: .03, known: true } });
+  expect(turn.activity.join(" ")).not.toContain("à revoir");
   expect(queued).toHaveLength(0);
 });
 

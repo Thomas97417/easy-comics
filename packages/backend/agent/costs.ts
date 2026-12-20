@@ -8,6 +8,10 @@ export type Charge = Infer<typeof charge>;
 type Totals = { spent: number; costKnown: boolean };
 type Costs = Infer<typeof turnCosts>;
 
+export function attemptCharge(model: string, cost?: number): Charge {
+  return providerForModel(model) === "trame" ? "included" : { amount: cost ?? 0, known: cost !== undefined };
+}
+
 // Until the first illustration is approved, the cumulative total covers only chat attempts.
 export function chatCosts(model: string, { spent, costKnown }: Totals): Costs {
   const included = providerForModel(model) === "trame" && spent === 0 && costKnown;

@@ -3,9 +3,10 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import { authComponent } from "../auth";
 import { markNotificationRead } from "../comicNotifications";
-import { comicText } from "../comics/shared";
+import { comicText, requireComicUser } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { activityLabels } from "../../agent/activity";
+import { traceLocations } from "../../agent/activity-details";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { layerReferences } from "../../agent/references";
 import { maxStoryGuideLength, maxVisualCards, storyGuideName } from "../../agent/cards";
@@ -187,6 +188,37 @@ export const get = query({
   },
 });
 
+// Read the card as sent, even if it has since been edited in the library.
+export const traceCard = query({
+  args: { id: v.id("agentTurns"), index: v.number() },
+  handler: async (ctx, { id, index }) => {
+    const user = await requireComicUser(ctx);
+    const turn = await ctx.db.get(id);
+    if (!turn || turn.ownerId !== user._id || !Number.isInteger(index)) return null;
+    if (turn.storyGuide && index === turn.cards.length)
+      return { kind: "story" as const, name: storyGuideName, description: turn.storyGuide };
+    return turn.cards[index] ?? null;
+  },
+});
+
+export const attempts = query({
+  args: { id: v.id("agentTurns"), image: v.number(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { id, image, paginationOpts }) => {
+    const user = await requireComicUser(ctx);
+    const turn = await ctx.db.get(id);
+    if (!turn || turn.ownerId !== user._id) throw new ConvexError("Demande introuvable.");
+    const result = await ctx.db.query("agentAttempts").withIndex("by_draft", q =>
+      q.eq("ownerId", turn.ownerId).eq("draftKey", turn.draftKey).eq("turnId", id).eq("image", image),
+    ).paginate(paginationOpts);
+    const context = !image ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined;
+    return {
+      ...result,
+      page: result.page.map(({ number, model, error, planningUsage, operations, activity }) =>
+        ({ number, model, error, planningUsage, operations, activity, locations: traceLocations(operations, context) })),
+    };
+  },
+});
+
 export const messages = query({
   args: { ...conversationArgs, paginationOpts: paginationOptsValidator },
   handler: async (ctx, { draftKey, conversationKey, paginationOpts }) => {
@@ -198,10 +230,11 @@ export const messages = query({
         const pending = turn.status === "ready" || turn.status === "approval";
         const sourcePlan = turn.plan ? planSchema.safeParse(JSON.parse(turn.plan)).data : undefined;
         const existing = sourcePlan?.commands.some((c) => c.tool === "updatePage" ||
-          c.tool === "editImage" || c.tool === "updateLayer" || c.tool === "cutPanel" ||
+          c.tool === "editImage" || c.tool === "generateImage" || c.tool === "updateLayer" || c.tool === "cutPanel" ||
           c.tool === "moveLayer" || c.tool === "removeFromPanel" || ("panelId" in c && c.panelId));
         const context = pending ? contextSchema.parse(JSON.parse(turn.context))
-          : existing || turn.excluded?.length ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined;
+          : existing || turn.excluded?.length || turn.operations?.some(op => "focus" in op && op.focus)
+            ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined;
         const original = context?.pages.find((page) =>
           page.id === context.active && sourcePlan?.commands.some((c) => c.pageId === page.id));
         const targets = new Set(sourcePlan?.commands.flatMap(layerReferences));
@@ -241,6 +274,17 @@ export const messages = query({
           partial,
           activity: activity ?? (operations && activityLabels(operations)),
           operations,
+          trace: {
+            locations: traceLocations(operations, context),
+            links: turn.links,
+            cards: [
+              ...turn.cards.map(({ kind, name }) => ({ kind, name })),
+              ...(turn.storyGuide ? [{ kind: "story" as const, name: storyGuideName }] : []),
+            ],
+            revision: !!turn.revisionOf,
+          },
+          retries: turn.retries,
+          planningUsage: turn.planningUsage,
           calls,
           tokens,
           // A saved failure may still point the user to the retired picker.

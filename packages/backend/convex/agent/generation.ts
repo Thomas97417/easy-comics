@@ -4,13 +4,14 @@ import { z } from "zod";
 import { contextSchema, type AgentContext } from "../../agent/commands";
 import { maxNarrativePreviews, narrativeTargets } from "../../agent/narrative";
 import { validatePlan, type Drawing } from "../../agent/validate";
-import type { Doc } from "../_generated/dataModel";
+import { PlanIssue } from "../../agent/layer-validation";
+import type { Doc, Id } from "../_generated/dataModel";
 
 export const providerTimeout = 220_000;
 export const planTokenLimit = 16_000;
 export const imageRatios = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"] as const;
 
-export type Reference = { page?: boolean; label: string; mimeType: string; base64: string };
+export type Reference = { page?: boolean; file?: Id<"agentFiles">; label: string; mimeType: string; base64: string };
 export async function previewReference(blob: Blob, label: string, size: number): Promise<Reference> {
   const jpeg = await sharp(Buffer.from(await blob.arrayBuffer()), { limitInputPixels: 40000000 })
     .rotate().resize(size, size, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer();
@@ -34,7 +35,11 @@ export class ProviderError extends Error {
 
 // Only an invalid completion may be corrected inside the planning budget.
 // Never replay a payment, network failure, cancellation or content refusal.
-export class PlanFormatError extends ProviderError {}
+export class PlanFormatError extends ProviderError {
+  constructor(message: string, readonly reason: PlanIssue["reason"] | "format" | "fields" | "phase" | "scope" = "format") {
+    super(message);
+  }
+}
 
 export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
   const context = contextSchema.parse(JSON.parse(turn.context));
@@ -51,7 +56,7 @@ export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
         return { id, kind, name, locked, parent, frameId, hidden, bounds, overflow,
           pattern: layer.effect?.pattern, onomatopoeia: layer.sound ? true : undefined,
           bubbleShape: layer.bubbleStyle?.shape, outline: layer.bubbleStyle?.outline,
-          polygon: layer.polygon, text: locked ? undefined : layer.text };
+          polygon: layer.polygon, font: layer.font, text: locked ? undefined : layer.text };
       }),
     },
     cards: turn.cards.map(({ kind, name, description }) => ({ kind, name, description })),
@@ -90,9 +95,10 @@ export function checkPlan(
     if (error instanceof ProviderError) throw error;
     if (mode === "simulation" && error instanceof z.ZodError) {
       const fields = error.issues.slice(0, 4).map((issue) => issue.path.join(".") || "plan");
-      throw new ProviderError(`Vérifie les paramètres ${fields.join(", ")} et leurs limites dans le schéma.`);
+      throw new PlanFormatError(`Vérifie les paramètres ${fields.join(", ")} et leurs limites dans le schéma.`, "fields");
     }
     if (error instanceof Error && !(error instanceof z.ZodError || error instanceof TypeError || error instanceof SyntaxError)) {
+      if (mode === "simulation") throw new PlanFormatError(error.message, error instanceof PlanIssue ? error.reason : "invalid");
       throw new ProviderError(error.message);
     }
     throw new ProviderError("Le découpage est illisible ou incomplet. Reformulez la demande ou réduisez le nombre de cases.");
