@@ -7,7 +7,8 @@ import { request, uploadFiles } from "./transfer";
 import type { FunctionReturnType } from "convex/server";
 import { coverPage } from "./webtoon";
 import type { Comic } from "./model";
-import { decodeComicFile, encodeComicFile } from "./project-file";
+import { decodeComicFile, encodeComicArchive } from "./project-file";
+import { localProject } from "./local-project";
 
 export type SavedProject = NonNullable<FunctionReturnType<typeof api.comicProjects.getMine>>;
 export type OwnedSeries = FunctionReturnType<typeof api.comicSeries.listMine>["page"][number];
@@ -17,20 +18,24 @@ export { ComicRequestError, comicActionMessage } from "./errors";
 export { request } from "./transfer";
 
 export async function saveComicDraft(comic: Comic, draftKey: string, revision: number, backup = false): Promise<SavedProject> {
-  const file = encodeComicFile(comic);
+  const { file, manifestSize } = encodeComicArchive(comic);
   const uploads = await uploadFiles("draft", [file], draftKey);
   const response = await request("/comics/draft", {
-    draftKey, revision: String(revision), ...(backup && { backup: "1" }), upload: uploads[0],
+    draftKey, revision: String(revision), ...(backup && { backup: "1" }), upload: uploads[0], manifestSize: String(manifestSize),
   }, { method: "POST" });
   return response.json();
 }
 
-export async function loadComicDraft(project: Pick<SavedProject, "_id" | "revision" | "archiveUnavailable">, signal?: AbortSignal) {
-  if (project.archiveUnavailable) throw new ComicRequestError("L’archive de ce projet est temporairement indisponible.", 404);
+export async function loadComicDraft(project: SavedProject, signal?: AbortSignal, { skipLocal = false } = {}) {
+  if (!skipLocal) {
+    const { draft } = await localProject(project, "saved", signal);
+    if (draft) return draft.comic;
+  }
   const response = await request("/comics/draft", {
     projectId: project._id, revision: String(project.revision),
   }, { signal });
-  return decodeComicFile(await response.blob());
+  // Un renommage ne réécrit le titre du manifeste qu’à la prochaine sauvegarde complète.
+  return { ...await decodeComicFile(await response.blob()), title: project.title };
 }
 
 export async function publishSavedComic(

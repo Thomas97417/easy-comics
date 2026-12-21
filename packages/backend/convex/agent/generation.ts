@@ -1,5 +1,4 @@
 "use node";
-import { imageType, maxImageBytes } from "../../storage/image";
 import type { Crop } from "../../storage/signature";
 import { z } from "zod";
 import { contextSchema, type AgentContext } from "../../agent/commands";
@@ -8,24 +7,19 @@ import { validatePlan, type Drawing } from "../../agent/validate";
 import { PlanIssue } from "../../agent/layer-validation";
 import type { Doc, Id } from "../_generated/dataModel";
 
-export const providerTimeout = 220_000;
+export { imageRatios, providerTimeout } from "../../storage/directRequest";
 export const planTokenLimit = 16_000;
-export const imageRatios = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"] as const;
 
-export type Reference = { page?: boolean; file?: Id<"agentFiles">; label: string } & (
-  | { url: string; zoom?: (crop: Crop) => Promise<string | null> }
-  | { mimeType: string; base64: string }
-);
+export type Reference = {
+  page?: boolean; file?: Id<"agentFiles">; label: string;
+  url: string; mimeType: string; zoom?: (crop: Crop) => Promise<string | null>;
+};
 
-export function imagePart(reference: Reference) {
-  if ("url" in reference) return { type: "image", source: { type: "url", value: reference.url } } as const;
-  return {
-    type: "image",
-    source: { type: "data", value: reference.base64, mimeType: reference.mimeType },
-  } as const;
+export function imagePart({ url, mimeType }: Pick<Reference, "url" | "mimeType">) {
+  return { type: "image", source: { type: "url", value: url, mimeType } } as const;
 }
 
-export type DrawingResponse = { cost?: number } & ({ url: string } | { base64: unknown });
+export type DrawingResponse = { url: string; cost?: number };
 
 export class ProviderError extends Error {
   constructor(message: string, readonly cost?: number, readonly status?: number) {
@@ -121,14 +115,4 @@ export function closestRatio<T extends string>(aspect: number, ratios: readonly 
     return Math.abs(Math.log(width / height / aspect));
   }
   return ratios.reduce((best, ratio) => distance(ratio) < distance(best) ? ratio : best);
-}
-
-export function imageBlob(base64: unknown): Blob {
-  if (!base64 || typeof base64 !== "string" || base64.length > maxImageBytes * 4 / 3) {
-    throw new ProviderError("Image absente ou trop volumineuse.");
-  }
-  const bytes = Buffer.from(base64, "base64");
-  const type = imageType(bytes);
-  if (!type) throw new ProviderError("Format d’image non pris en charge.");
-  return new Blob([new Uint8Array(bytes)], { type });
 }

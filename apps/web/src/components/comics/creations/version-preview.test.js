@@ -8,14 +8,14 @@ import { newPage } from "@/lib/comic/model";
 
 setupProjectDom();
 
-async function compare(images, pages, { webtoon, draft } = {}) {
+async function compare(images, pages, { webtoon, draft, sourceRevision } = {}) {
   const { VersionPreview } = await import("./version-preview");
   const cloud = await import("@/lib/comic/cloud");
   const load = spyOn(cloud, "loadComicDraft").mockResolvedValue({ title: project.title, pages, webtoon });
   const client = mockClient(project, { queries: {
     "comics/versions:images": { onUpdate: () => () => {}, localQueryResult: () => images },
   } });
-  const version = { id: "archive", number: images ? 1 : undefined, title: "Avant", pageCount: images?.length ?? pages.length };
+  const version = { id: "archive", number: images ? 1 : undefined, title: "Avant", pageCount: images?.length ?? pages.length, sourceRevision };
   const ui = render(createElement(ConvexProvider, { client },
     createElement(QueryClientProvider, { client: new QueryClient() },
       createElement(VersionPreview, {
@@ -92,6 +92,14 @@ test("une image manquante conserve sa place dans la pagination", async () => {
   expect(ui.getByText("Page 2 indisponible.")).toBeTruthy();
   click("Page précédente");
   expect(ui.getByText("Page 1 sur 2")).toBeTruthy();
+});
+
+test("comparer deux titres d’une même archive ne charge les pages qu’une fois", async () => {
+  const backup = spyOn(await import("@/lib/comic/versions"), "versionSource");
+  const { ui, load } = await compare(null, [newPage("Commune")], { sourceRevision: project.revision });
+  expect(await ui.findAllByRole("img", { name: "Aperçu · Commune" })).toHaveLength(2);
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(backup).not.toHaveBeenCalled();
 });
 
 test("l’atelier compare une sauvegarde au brouillon en cours sans le recharger", async () => {

@@ -5,7 +5,11 @@ import { sha256, verify } from "../storage/signature";
 import { fakeBucket, origin, secret } from "./bucket";
 
 const objects = new Map();
-export const objectWorker = fakeBucket({ bucket: objects });
+export const objectWorker = workerWithImages();
+
+export function workerWithImages(IMAGES) {
+  return fakeBucket({ bucket: objects, IMAGES });
+}
 
 export function setupObjects() {
   process.env.FILES_URL = origin;
@@ -48,8 +52,4 @@ export function publicUrl(ctx, id) {
 export function mockObjectTransfers() {
   spyOn(storage, "storeFile").mockImplementation(async (ctx, blob) =>
     ctx.runMutation(internal.files.storage.register, await object(blob)));
-  spyOn(storage, "readFile").mockImplementation(async (ctx, id) => {
-    const url = await storage.resolveFile(ctx, id);
-    return url ? signedObject(url) : null;
-  });
 }

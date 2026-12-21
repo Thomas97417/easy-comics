@@ -16,6 +16,10 @@ type StoredLayer =
 type StoredPage = Omit<ComicPage, "layers"> & { layers: StoredLayer[] };
 
 export function encodeComicFile(comic: Comic) {
+  return encodeComicArchive(comic).file;
+}
+
+export function encodeComicArchive(comic: Comic) {
   if (!comic.title.trim() || comic.title.trim().length > maxComicTitleLength) {
     throw new Error("Donnez au projet un titre de 1 à 120 caractères.");
   }
@@ -48,7 +52,7 @@ export function encodeComicFile(comic: Comic) {
   new DataView(header).setUint32(0, manifest.size);
   const file = new Blob([header, manifest, ...assets], { type: comicFileType });
   if (file.size > maxComicFileSize) throw new Error("Le projet dépasse 80 Mio.");
-  return file;
+  return { file, manifestSize: manifest.size };
 }
 
 export async function decodeComicFile(file: Blob): Promise<Comic> {

@@ -1,4 +1,5 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, mock, spyOn, test } from "bun:test";
+import { getFunctionName } from "convex/server";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
@@ -23,7 +24,8 @@ async function mount(items, collections, queries = {}) {
   const auth = { isAuthenticated: true, isLoading: false, fetchAccessToken: async () => "test" };
   const page = delayedPage();
   page.resolve(collections);
-  const client = mockClient(project, { chapters: items.map(p => ({ updatedAt: 1, ...p })), queries: { "comicSeries:listMine": page, ...queries } });
+  const mutation = mock(async () => project);
+  const client = mockClient(project, { mutation, chapters: items.map(p => ({ updatedAt: 1, ...p })), queries: { "comicSeries:listMine": page, ...queries } });
   // La liste ne doit télécharger aucune archive hors de la zone visible.
   const cache = new QueryClient();
   for (const p of items) cache.setQueryData(["project-thumbnail", p.ownerId, p._id, p.revision], null);
@@ -31,7 +33,7 @@ async function mount(items, collections, queries = {}) {
     createElement(ConvexProviderWithAuth, { client, useAuth: () => auth },
       createElement(QueryClientProvider, { client: cache }, createElement(ProjectList)))));
   const button = name => ui.getByRole("button", { name });
-  return { router, ui, button };
+  return { router, ui, button, mutation };
 }
 
 test("la liste attend toutes les séries et conserve le regroupement et les numéros dans la grille", async () => {
@@ -127,12 +129,11 @@ test("créer un projet sans série permet de choisir le format avant de rejoindr
   expect(dialog.getByRole("button", { name: "Créer le projet" })).toBeTruthy();
 });
 
-test("renommer un brouillon sauve sa révision en conservant la version précédente", async () => {
-  const { ui, button } = await mount([project], []);
+test("renommer un brouillon transmet uniquement le titre et la révision affichée", async () => {
+  const { ui, button, mutation } = await mount([project], []);
   const cloud = await import("@/lib/comic/cloud");
-  const comic = { title: project.title, pages: [] };
-  spyOn(cloud, "loadComicDraft").mockResolvedValue(comic);
-  const save = spyOn(cloud, "saveComicDraft").mockResolvedValue(project);
+  const load = spyOn(cloud, "loadComicDraft");
+  const save = spyOn(cloud, "saveComicDraft");
   await ui.findByText(project.title);
   fireEvent.mouseDown(button(/Options de « Le rivage/), { button: 0 });
   fireEvent.click(await ui.findByRole("menuitem", { name: "Renommer le brouillon" }));
@@ -142,5 +143,9 @@ test("renommer un brouillon sauve sa révision en conservant la version précéd
   fireEvent.input(input, { target: { value: "Nouveau titre" } });
   fireEvent.keyUp(input, { key: "e" });
   await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" })));
-  await waitFor(() => expect(save).toHaveBeenCalledWith({ ...comic, title: "Nouveau titre" }, project.draftKey, project.revision, true));
+  await waitFor(() => expect(mutation).toHaveBeenCalledTimes(1));
+  expect(getFunctionName(mutation.mock.calls[0][0])).toBe("comicProjects:rename");
+  expect(mutation.mock.calls[0][1]).toEqual({ projectId: project._id, revision: project.revision, title: "Nouveau titre" });
+  expect(load).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
 });

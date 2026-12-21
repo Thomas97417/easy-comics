@@ -1,6 +1,5 @@
 "use node";
 import { toolDefinition } from "@tanstack/ai";
-import sharp from "sharp";
 import { z } from "zod";
 import { effects, effectOpacity, soundPresets } from "../../graphic-presets";
 import { shapes } from "../../panel-shapes";
@@ -32,21 +31,9 @@ function previewTool(pages: Reference[]) {
     const input = pages[page - 1];
     if (!input || x + width > 100 || y + height > 100) return { error: "Zone indisponible." };
     try {
-      if ("url" in input) {
-        const url = await input.zoom?.({ x, y, width, height });
-        if (!url) return { error: "Aperçu indisponible." };
-        return [{ type: "text", content: input.label }, imagePart({ label: input.label, url })];
-      }
-      const image = sharp(Buffer.from(input.base64, "base64"), { limitInputPixels: 4_000_000 });
-      const { width: w, height: h } = await image.metadata();
-      const crop = await image.extract({
-        left: Math.floor(w * x / 100), top: Math.floor(h * y / 100),
-        width: Math.max(1, Math.floor(w * width / 100)), height: Math.max(1, Math.floor(h * height / 100)),
-      }).resize({ width: 768, height: 768, fit: "inside" }).jpeg().toBuffer();
-      return [
-        { type: "text", content: input.label },
-        imagePart({ label: input.label, mimeType: "image/jpeg", base64: crop.toString("base64") }),
-      ];
+      const url = await input.zoom?.({ x, y, width, height });
+      if (!url) return { error: "Aperçu indisponible." };
+      return [{ type: "text", content: input.label }, imagePart({ url, mimeType: "image/jpeg" })];
     } catch {
       return { error: "Aperçu indisponible." };
     }
