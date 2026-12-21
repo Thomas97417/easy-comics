@@ -192,6 +192,7 @@ export function Messages({
                   <TurnActivity
                     target={targets.get(turn.outputs.length + 1)}
                     turn={turn}
+                    turns={turns}
                     imageCount={count}
                     busy={busy}
                     connections={connections}

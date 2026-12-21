@@ -544,7 +544,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(field.value).toBe(draft);
 
     await act(async () => {
-      updateConversation(true, [{ ...active, status: "drawing", outputs: ["output-sky"] }], active._id);
+      updateConversation(true, [{
+        ...active, status: "drawing", outputs: ["output-sky"],
+        operations: [{ tool: "illustration", image: 2, status: "running", startedAt: Date.now() - 5000 }],
+      }], active._id);
     });
     expect(getByRole("textbox", message)).toBe(field);
     expect(field.disabled).toBe(false);
@@ -565,7 +568,13 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     await waitFor(() => expect(first.querySelector("img")?.src).toStartWith("blob:"));
     expect(gallery.queryByRole("button", second)).toBeNull();
     expect(getByText("Génération de l’image 2 sur 2…")).toBeTruthy();
-    expect(getByRole("progressbar", { name: "Progression des illustrations" }).getAttribute("max")).toBe("2");
+    const progress = getByRole("progressbar", { name: "Progression des illustrations" });
+    expect(progress.max).toBe(2);
+    expect(progress.value).toBe(1);
+    expect(progress.nextElementSibling.style.left).toBe("50%");
+    const activity = progress.closest('[role="status"]');
+    expect(activity.textContent).toMatch(/\d+ s/);
+    expect(activity.textContent).not.toContain("%");
     expect(getByRole("button", { name: /^Références · Mémoire narrative/ })).toBeTruthy();
     expect(mode.disabled).toBe(true);
     await act(async () => fireEvent.click(stopButton()));
@@ -584,6 +593,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     await act(async () => {
       updateConversation(true, [{ ...result, status: "ready" }], active._id);
     });
+    expect(progress.isConnected).toBe(false);
     const total = within(reply).getByText("Coût · 0,1118 $US");
     const storyboard = within(reply).getByRole("button", { name: "Ouvrir le découpage" });
     expect(storyboard.compareDocumentPosition(total) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
