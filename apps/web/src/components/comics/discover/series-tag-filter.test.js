@@ -9,6 +9,21 @@ import { ActiveSeriesTags, SeriesTagPanel } from "./series-tag-filter";
 
 setupReaderTests();
 
+test("le panneau se limite au bas de la colonne à l’approche du pied de page", () => {
+  const ui = render(createElement(SeriesTagPanel, { tags: [], onChange: () => {} }));
+  const column = ui.getByRole("complementary").parentElement;
+  const bottom = () => column.style.getPropertyValue("--column-bottom");
+  column.getBoundingClientRect = () => ({ bottom: window.innerHeight + 200 });
+  fireEvent.scroll(window);
+  expect(bottom()).toBe(`${window.innerHeight}px`);
+  column.getBoundingClientRect = () => ({ bottom: 452 });
+  fireEvent.scroll(window);
+  expect(bottom()).toBe("452px");
+  column.getBoundingClientRect = () => ({ bottom: 600 });
+  fireEvent.resize(window);
+  expect(bottom()).toBe("600px");
+});
+
 test("les liens gardent tous les tags et la recherche accepte les accents et les variantes manga", () => {
   expect(parseSeriesTags(seriesTags.join(","))).toEqual(seriesTags);
   const matches = text => searchSeriesTags(text).flatMap(group => group.tags);

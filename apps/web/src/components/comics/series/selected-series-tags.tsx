@@ -20,7 +20,7 @@ export function SelectedSeriesTags({ value, onChange, disabled, compact }: Serie
           </Button>
         </div>
       )}
-      <div className="flex max-h-20 flex-wrap gap-1.5 overflow-y-auto overscroll-contain p-0.5 [scrollbar-width:thin]">
+      <div className="flex max-h-20 flex-wrap gap-1.5 overflow-y-auto overscroll-contain p-0.5 [scrollbar-width:thin] [@media(max-height:35rem)]:[aside_&]:max-h-9">
         {value.map(tag => (
           <Button
             key={tag} type="button" variant="ghost" disabled={disabled}

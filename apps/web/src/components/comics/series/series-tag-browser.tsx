@@ -51,7 +51,7 @@ export function SeriesTagBrowser({ value, onChange }: SeriesTagSelection) {
           </Button>
         )}
       </div>
-      <div key={query} className="mt-3 min-h-28 flex-1 divide-y overflow-y-auto overscroll-contain border-t [scrollbar-width:thin]">
+      <div key={query} className="mt-3 min-h-28 flex-1 divide-y overflow-y-auto overscroll-contain border-t [scrollbar-width:thin] [@media(max-height:35rem)]:[aside_&]:min-h-16">
         {!groups.length && <p aria-live="polite" className="py-6 text-center text-sm text-muted-foreground">Aucun tag trouvé.</p>}
         {groups.map(({ label, tags }) => {
           const Icon = icons[label];
