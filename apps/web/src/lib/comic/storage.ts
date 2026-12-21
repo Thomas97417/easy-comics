@@ -191,6 +191,13 @@ export async function writeDraft(key: string, draft: LocalComicDraft) {
   draftUpdates()?.postMessage(change);
 }
 
+export function saveLocalBackup(comic: Comic) {
+  const draftKey = crypto.randomUUID();
+  return writeDraft(draftStorageKey(draftKey), {
+    draftKey, comic: { ...comic, title: `${comic.title.slice(0, 100)} · Sauvegarde` },
+  });
+}
+
 type Thumbnail = { revision: number; image: Blob };
 
 export async function readThumbnail({ ownerId, projectId, revision }: CloudRevision) {

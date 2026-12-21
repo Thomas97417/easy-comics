@@ -28,7 +28,7 @@ test("les propriétés prévisualisent les deux cases, et une annulation restaur
   fireEvent.keyDown(window, { key: "a", ctrlKey: true });
   expect(ui.getByLabelText("Largeur").value).toBe("200");
   fireEvent.keyDown(window, { key: "g", ctrlKey: true });
-  expect(ui.getByLabelText("Nom du groupe").value).toBe("Groupe 1");
+  expect(button("Renommer le groupe · Groupe 1")).toBeTruthy();
   const width = ui.getByLabelText("Largeur");
   pointer(width, "pointerdown", 10);
   pointer(width, "pointermove", 113);
@@ -43,6 +43,7 @@ test("les propriétés prévisualisent les deux cases, et une annulation restaur
   fireEvent.click(button("Pivoter de 90° à droite"));
   expect(painted()[0].layers.map(({ rotation }) => rotation)).toEqual([90, 90]);
   expect(ui.getByLabelText("Rotation en degrés").value).toBe("90");
+  expect(ui.getByText("200 × 100 px")).toBeTruthy();
 });
 
 test("glisser l’attache prévisualise la queue entière et chaque réplique garde sa taille", async () => {

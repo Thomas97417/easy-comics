@@ -6,10 +6,11 @@ type Props = {
   locked: boolean;
   inherited?: boolean;
   disabled?: boolean;
+  large?: boolean;
   onToggle: () => void;
 };
 
-export function LayerLockButton({ name, locked, inherited, disabled, onToggle }: Props) {
+export function LayerLockButton({ name, locked, inherited, disabled, large, onToggle }: Props) {
   const Icon = locked ? LockKeyhole : LockKeyholeOpen;
   const action = inherited ? "Verrouillé par le groupe" : locked ? "Déverrouiller" : "Verrouiller";
 
@@ -19,10 +20,10 @@ export function LayerLockButton({ name, locked, inherited, disabled, onToggle }:
       aria-pressed={locked}
       disabled={inherited || disabled}
       data-no-drag
-      className="size-6"
+      className={large ? "size-9 rounded-[9px] bg-muted hover:bg-border hover:text-foreground pointer-coarse:size-11" : "size-6"}
       onClick={onToggle}
     >
-      <Icon aria-hidden="true" className="size-3.5" />
+      <Icon aria-hidden="true" className={large ? "size-[17px]" : "size-3.5"} />
     </IconButton>
   );
 }

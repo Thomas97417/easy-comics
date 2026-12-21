@@ -56,10 +56,11 @@ export async function updateChapter(
     await setChapterPublished(ctx, chapter, true);
     await recordCreations(ctx, project.ownerId, project.counted ? 1 : 0);
   }
-  await ctx.db.patch(publicationId, { ...chapterContent(project, render), searchThumbnail: undefined });
+  const resetThumbnails = { cardThumbnail: undefined, searchThumbnail: undefined };
+  await ctx.db.patch(publicationId, { ...chapterContent(project, render), ...resetThumbnails });
   // Ne pas écraser une illustration choisie spécifiquement pour la série.
   if (series?.cover && (series.cover === chapter.cover || chapter.pages.includes(series.cover))) {
-    await ctx.db.patch(series._id, { cover, searchThumbnail: undefined, coverIsPrivate: undefined });
+    await ctx.db.patch(series._id, { cover, ...resetThumbnails, coverIsPrivate: undefined });
   }
   if (series && chapter.isPrivate) await syncSeriesCatalog(ctx, series._id);
   await syncCreatorSearch(ctx, chapter.creatorId);

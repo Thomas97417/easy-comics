@@ -43,7 +43,7 @@ export function StudioCloudSave({ editor, save, preparing, onPublish }: Props) {
     );
   }
 
-  if (stale && isCloudCurrent) return action("Actualiser le brouillon", editor.canReplace ? save.refresh : undefined);
+  if (stale && isCloudCurrent) return action("Actualiser le brouillon", editor.canReplace ? () => void save.refresh() : undefined);
   if (stale || problem === "conflict" || project === null) {
     return action("Enregistrer une copie", async () => {
       const copy = await save.commit("copy");

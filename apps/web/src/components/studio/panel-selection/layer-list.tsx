@@ -2,7 +2,7 @@ import { memo, useId, useMemo } from "react";
 import { Check, Frame, LockKeyhole, X } from "lucide-react";
 import { PopoverClose, PopoverTitle } from "@/components/ui/popover";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import { layerLabels, type FrameLayer, type Layer } from "@/lib/comic/model";
+import { layerTypeLabel, type FrameLayer, type Layer } from "@/lib/comic/model";
 import { panelLayerMoves } from "@/lib/comic/panels/selection";
 import { cn } from "@/lib/utils";
 import { ComicSurface } from "../comic-surface";
@@ -81,7 +81,7 @@ export function PanelLayerList({
         {members.map((layer) => {
           const protectedLayer = editor.protectedLayerIds.has(layer.id);
           const locked = layer.locked || protectedLayer;
-          const label = layer.kind === "text" && layer.sound ? "Onomatopée" : layerLabels[layer.kind];
+          const label = layerTypeLabel(layer);
           const description = "text" in layer && label === layer.name ? layer.text : label;
           const preview = () => {
             if (!manage?.sorting && !layer.hidden) onPreview(layer.id);
