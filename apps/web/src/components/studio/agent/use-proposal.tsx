@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { isImageCommand } from "@my-better-t-app/backend/agent/commands";
@@ -9,6 +9,8 @@ import { compose } from "@/lib/comic/agent/compose";
 import { compositionScope, useDirector, wantsDirection } from "./use-director";
 import { prepareLettering, reviewComposition } from "@/lib/comic/agent/composition/review";
 import { drawingBlob } from "@/lib/comic/agent/files";
+import { readAgentImage } from "@/lib/comic/agent/image-cache";
+import { AgentImageSession } from "./image-session";
 import type { Comic } from "@/lib/comic/model";
 import { watchDraft } from "@/lib/comic/storage";
 import type { AgentProps, ProposalReview, Turn } from "./types";
@@ -37,6 +39,7 @@ export function useProposal({
   editor, closePanel, registerReview, reviewPageId, visible, selected = true, claimCommit,
 }: Props, active?: Turn) {
   const finish = useFinishTurn();
+  const session = useContext(AgentImageSession);
   const { original: fullPlan, review, excluded } = usePlanReview(active);
   const project = useQuery(
     api.comicProjects.getMine,
@@ -151,7 +154,8 @@ export function useProposal({
       for (const [i, c] of fullPlan.commands.filter(isImageCommand).entries()) {
         signal.throwIfAborted();
         if (!needed.has(c.id) || images.has(c.id)) continue;
-        images.set(c.id, await drawingBlob(draftKey, active.outputs[i], signal));
+        const blob = await readAgentImage(session, draftKey, active.outputs[i], signal);
+        images.set(c.id, await drawingBlob(blob));
       }
       if (plan.commands.some((command) => command.tool === "cutPanel")) {
         await prepareCuts(editor.comic, plan, images);
@@ -218,7 +222,7 @@ export function useProposal({
     const controller = new AbortController();
     void prepare(controller.signal, request?.id === ready ? request.action : undefined);
     return () => controller.abort();
-  }, [ready, attempt, draftKey, selected, excluded]);
+  }, [ready, attempt, draftKey, selected, excluded, session]);
 
   useEffect(() => {
     if (ready && showing && viewPreference === undefined) {

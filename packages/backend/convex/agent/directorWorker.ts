@@ -1,5 +1,5 @@
 "use node";
-import { readFile } from "../files/storage";
+import { reference } from "./references";
 import { z } from "zod";
 import { v } from "convex/values";
 import type { ImagePart, TextPart } from "@tanstack/ai";
@@ -9,7 +9,7 @@ import { comparison, critique, refine } from "../../agent/direction";
 import { fonts } from "../../agent/font-guide";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { inlineImage, omitNullFields, previewReference, providerTimeout, ProviderError } from "./generation";
+import { imagePart, omitNullFields, providerTimeout, ProviderError } from "./generation";
 import { requestModel } from "./planner";
 import { bubbleInstructions, fontInstructions } from "./prompt";
 import { trackPlanning } from "./progress";
@@ -55,13 +55,8 @@ export const run = internalAction({
         }),
       ];
       for (const { fileId, label } of inputs) {
-        const storage = await ctx.runQuery(internal.agent.files.lookup, {
-          ownerId: turn.ownerId, draftKey: turn.draftKey, fileId,
-        });
-        const blob = storage && await readFile(ctx, storage);
-        if (!blob) throw new ProviderError("Un aperçu a expiré.");
         const size = label.startsWith("Rendu") ? 1200 : originals.length > 4 ? 480 : 900;
-        parts.push({ type: "text", content: label }, inlineImage(await previewReference(blob, label, size)));
+        parts.push({ type: "text", content: label }, imagePart(await reference(ctx, turn, provider, { fileId, label, size })));
       }
       // Measure this call independently, even if earlier image costs were unavailable.
       const tracker = trackPlanning({ ...turn, costKnown: true, spent: 0 }, async update => {

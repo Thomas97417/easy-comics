@@ -1,4 +1,4 @@
-import { seedFile } from "../testing/objects";
+import { seedFile, signedObject } from "../testing/objects";
 import { afterEach, expect, test } from "bun:test";
 import { defaultOptions } from "./commands";
 import { agent, draftKey, provider, requestsTo, restoreMocks, sendArgs, setup } from "./fixtures";
@@ -120,11 +120,12 @@ test("seuls le texte et l’image des fiches actives à l’envoi atteignent le 
   await alice.mutation(agent.turns.approve, { id, changes: [] });
   await queued.shift()();
   const [chat] = await requestsTo("/chat/completions");
-  const [drawing] = await requestsTo("/images");
-  const image = "data:image/jpeg;base64," + Buffer.from(style.name).toString("base64");
+  const [drawing] = await requestsTo("/images/jobs");
   const pictures = chat.messages[1].content.filter((part) => part.type === "image_url");
-  expect(pictures.map((part) => part.image_url.url)).toEqual([image]);
-  expect(drawing.input_references.map((part) => part.image_url.url)).toEqual([image]);
+  for (const list of [pictures, drawing.input_references]) {
+    expect(list).toHaveLength(1);
+    expect(await (await signedObject(list[0].image_url.url)).text()).toBe(style.name);
+  }
   for (const request of [chat.messages[1].content, drawing.prompt]) {
     const text = JSON.stringify(request);
     expect(text).toContain(style.name);

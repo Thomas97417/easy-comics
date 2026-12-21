@@ -19,6 +19,8 @@ function invalidArgumentSource(detail: string) {
 // Upstream errors can echo prompts, API keys or image data. Only return known categories.
 function badRequestMessage(detail: string) {
   // OpenRouter can omit the upstream message and return only metadata.error_type.
+  if (/\bzdr\b|zero.data.retention|stored image url|signed url/i.test(detail))
+    return "Ce compte OpenRouter ne permet pas les URL temporaires requises pour les illustrations (400). Vérifiez ses réglages de conservation.";
   if (/max_tokens_exceeded/i.test(detail))
     return "La réponse a atteint la limite de génération (OpenRouter 400). Demandez moins de cases à la fois.";
   if (/token_limit_exceeded/i.test(detail))

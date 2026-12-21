@@ -70,8 +70,8 @@ export async function fetchImage(draftKey: string, fileId: FileId, signal?: Abor
   const response = await request("/comics/agent", { draftKey, fileId }, { signal });
   return response.blob();
 }
-export async function drawingBlob(draftKey: string, fileId: FileId, signal?: AbortSignal) {
-  const blob = await fetchImage(draftKey, fileId, signal);
+
+export async function drawingBlob(blob: Blob) {
   await loadImage(blob);
   return blob.size > 2 * 1024 * 1024 ? resized(blob, 2048, 0.94) : blob;
 }

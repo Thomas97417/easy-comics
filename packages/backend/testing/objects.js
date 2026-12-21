@@ -1,10 +1,11 @@
 import { spyOn } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import * as storage from "../convex/files/storage";
-import { sha256 } from "../storage/signature";
-import { origin, secret } from "./bucket";
+import { sha256, verify } from "../storage/signature";
+import { fakeBucket, origin, secret } from "./bucket";
 
 const objects = new Map();
+export const objectWorker = fakeBucket({ bucket: objects });
 
 export function setupObjects() {
   process.env.FILES_URL = origin;
@@ -14,8 +15,10 @@ export function setupObjects() {
 
 async function object(blob) {
   const key = "files/" + crypto.randomUUID();
-  objects.set(key, blob);
-  return { key, info: { size: blob.size, contentType: blob.type, sha256: await sha256(blob) } };
+  const info = { size: blob.size, contentType: blob.type, sha256: await sha256(blob) };
+  objects.set(key, { blob, size: blob.size, httpMetadata: { contentType: blob.type },
+    checksums: { sha256: Buffer.from(info.sha256, "hex") } });
+  return { key, info };
 }
 
 export async function seedFile(ctx, blob) {
@@ -23,9 +26,17 @@ export async function seedFile(ctx, blob) {
   return ctx.db.insert("r2Files", { key, ...info });
 }
 
+export async function signedObject(url) {
+  const link = new URL(url);
+  if (link.origin !== origin || link.searchParams.has("cache") || !await verify(link, "GET", secret)) {
+    throw new Error("URL privée invalide");
+  }
+  return objects.get(link.pathname.slice(1))?.blob;
+}
+
 export async function testBlob(ctx, id) {
   const file = await ctx.db.get(id);
-  return file ? objects.get(file.key) : null;
+  return file ? objects.get(file.key)?.blob : null;
 }
 
 export function publicUrl(ctx, id) {
@@ -39,6 +50,6 @@ export function mockObjectTransfers() {
     ctx.runMutation(internal.files.storage.register, await object(blob)));
   spyOn(storage, "readFile").mockImplementation(async (ctx, id) => {
     const url = await storage.resolveFile(ctx, id);
-    return url ? objects.get(new URL(url).pathname.slice(1)) : null;
+    return url ? signedObject(url) : null;
   });
 }

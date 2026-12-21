@@ -131,6 +131,8 @@ Les nouveaux fichiers passent par un [Worker Cloudflare](packages/backend/storag
 
 Convex conserve les métadonnées dans `r2Files` et vérifie le propriétaire avant de signer un téléchargement privé de cinq minutes. Le navigateur envoie directement les fichiers à Cloudflare avec une URL de quinze minutes liée au contenu. Les réservations abandonnées expirent après une heure. Les cartes publiques et les pages publiées ont des liens réutilisables pendant six à sept jours et un cache d’un jour. Une personne qui possède déjà une URL peut encore la lire jusqu’à expiration si l’objet existe.
 
+Les aperçus, les téléchargements et l’insertion dans une planche partagent le [cache des images de l’agent](apps/web/src/lib/comic/agent/image-cache.ts). TanStack Query garde chaque fichier en mémoire dans l’onglet pendant dix minutes après sa dernière utilisation. Au-delà de 32 Mio de fichiers inactifs, les plus anciens sont retirés en premier. La déconnexion et le changement de compte ou de session vident ce cache et annulent les transferts en cours. Les images déjà intégrées aux brouillons restent dans les projets.
+
 L’application conserve les anciennes références `_storage` uniquement pour une éventuelle migration. Elle ne lit, ne copie et ne supprime aucun fichier de Convex Storage et n’y écrit plus, même en cas de panne ou de configuration R2 absente. Les anciennes images et archives sont indisponibles en ligne. L’atelier peut toujours ouvrir une copie locale du brouillon si elle existe. Les anciennes URL Convex déjà diffusées peuvent encore fonctionner hors de l’application. Les requêtes de données et les traitements côté serveur, notamment l’IA, peuvent encore consommer de l’egress Convex.
 
 Les variables `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` et `R2_SECRET_ACCESS_KEY` du composant historique restent utiles aux installations qui ont déjà des avatars S3.
@@ -155,6 +157,17 @@ Une publication programmée peut utiliser `staging/` jusqu’à sa parution. Év
 ### Agent IA de l’atelier
 
 L’agent accepte les comptes API personnels et, en option, [l’abonnement Trame via Polar](#abonnements-trame-avec-polar). Les créateurs peuvent choisir séparément le fournisseur de la conversation et celui des illustrations. Convex utilise TanStack AI pour les conversations avec Google Gemini, OpenAI et OpenRouter. Les illustrations passent par TanStack AI pour Gemini et OpenAI et par l’API dédiée aux images pour OpenRouter. La [connexion OAuth PKCE d’OpenRouter](https://openrouter.ai/docs/guides/overview/auth/oauth) revient sur `/api/openrouter`. Pour OpenRouter, configurer `SITE_URL` sur Convex avec l’origine exacte de l’application, en HTTPS en production.
+
+#### Images OpenRouter et Trame
+
+Déployer le Worker de fichiers avec les liaisons `FILES` et `IMAGES` avant les fonctions Convex. Le Worker utilise [Cloudflare Images](https://developers.cloudflare.com/images/optimization/binding/) pour les zooms de page et les aperçus redimensionnés des annotations et du mode Directeur. Ces opérations consomment des transformations Images. Les références en taille d’origine passent directement par R2.
+
+- Convex vérifie le propriétaire et le brouillon, puis signe les accès privés aux références pour cinq minutes. Chaque étape utilise le fournisseur choisi pour cette étape. Les intégrations directes Gemini et OpenAI conservent leur traitement d’images dans Convex.
+- Pour chaque illustration approuvée, Convex soumet une seule [tâche OpenRouter](https://openrouter.ai/docs/guides/overview/multimodal/image-generation#asynchronous-image-jobs) et consulte son état. Le compte doit autoriser les URL temporaires. La rétention zéro (ZDR) est incompatible avec ces tâches. Aucune nouvelle commande ni transmission en Base64 ne suit un refus.
+- OpenRouter conserve une copie temporaire de l’image et fournit une [URL signée valable 24 heures](https://openrouter.ai/docs/guides/features/zdr#signed-urls-for-generated-media). Traiter ce lien comme un secret. Convex le transmet dans le corps d’un POST signé au Worker, qui importe directement le fichier dans R2 après contrôle du format et de la taille (12 Mo maximum). Les clés OpenRouter restent dans Convex. Seuls l’identifiant R2 et les métadonnées sont conservés pour accéder à l’image.
+- Si le suivi ou l’import échoue, vérifier la facturation avant de reprendre. Une génération terminée peut être payante même si le fichier n’a pas pu être enregistré.
+
+#### Configuration des fournisseurs
 
 Avant la première connexion, il est recommandé de définir un secret dédié dans le déploiement Convex. Depuis `packages/backend`, exécuter une seule fois
 

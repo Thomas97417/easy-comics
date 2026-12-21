@@ -4,7 +4,10 @@ export function useObjectUrl(source: Blob | string | undefined) {
   const [objectUrl, setObjectUrl] = useState<{ file: Blob; url: string }>();
 
   useEffect(() => {
-    if (!(source instanceof Blob)) return;
+    if (!(source instanceof Blob)) {
+      setObjectUrl(undefined);
+      return;
+    }
     const url = URL.createObjectURL(source);
     setObjectUrl({ file: source, url });
     return () => URL.revokeObjectURL(url);

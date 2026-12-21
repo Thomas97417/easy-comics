@@ -119,6 +119,12 @@ const sections = [
           les fiches de personnages et les autres pièces jointes, même pour un projet privé.
         </p>
         <p>
+          Pour les modèles utilisant OpenRouter, Trame fournit des liens privés valables cinq minutes
+          vers les images de référence. OpenRouter conserve une copie temporaire de chaque illustration
+          générée et fournit un lien valable 24 heures. Trame utilise ce lien pour enregistrer
+          l’illustration dans son stockage privé sur Cloudflare R2.
+        </p>
+        <p>
           Si vous dictez via un fournisseur IA, Trame lui transmet l’enregistrement pour obtenir le texte et ne
           conserve pas le fichier audio. Si vous choisissez Web Speech API ou si aucun fournisseur n’est connecté,
           le navigateur traite la dictée et peut envoyer votre voix à son propre service de reconnaissance vocale.

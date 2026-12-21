@@ -63,7 +63,7 @@ test("après le 400 Vertex, la reprise consulte les quatre pages avec les outils
   const retry = await new Request(input, init).json();
   const parts = retry.messages[1].content;
   expect(JSON.parse(parts[0].text)).toMatchObject({ request: text, narrativeMemory: { toSummarize: [1, 2, 3, 4] } });
-  expect(parts.filter((p) => p.image_url?.url.startsWith("data:image/jpeg;base64,"))).toHaveLength(4);
+  expect(parts.filter((p) => p.image_url?.url.startsWith("https://files.test/"))).toHaveLength(4);
   expect(routerPlanSchema(retry).required).toContain("memory");
   expect(retry.tools.map(t => t.function.name)).toContain("getPagePreview");
   expect(retry.tools.map(t => t.function.name)).toContain("inspectPage");

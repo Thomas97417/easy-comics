@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import {
   ChevronRight,
   Download,
@@ -25,12 +26,14 @@ import { shapes } from "@my-better-t-app/backend/panel-shapes";
 import type { StoryboardStep } from "@/lib/comic/agent/storyboard";
 import { describeLettering, describePageSettings, storyboardItems } from "@/lib/comic/agent/storyboard-content";
 import { toast } from "@/components/ui/toast";
-import { fetchImage, type FileId } from "@/lib/comic/agent/files";
+import type { FileId } from "@/lib/comic/agent/files";
+import { readAgentImage, type ImageSession } from "@/lib/comic/agent/image-cache";
 import { bubblePresets } from "@/lib/comic/bubbles/presets";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../studio-controls";
 import { ImageGallery } from "./image-gallery";
+import { AgentImageSession } from "./image-session";
 import { AnnotationZone, type Selection } from "./storyboard-selection";
 import { Omitted } from "./storyboard-review";
 import type { PlanReview } from "./use-plan-review";
@@ -109,9 +112,9 @@ function description(command: AgentCommand) {
   return "";
 }
 
-async function download(draftKey: string, file: FileId, number: number) {
+async function download(session: ImageSession | null, draftKey: string, file: FileId, number: number) {
   try {
-    const blob = await fetchImage(draftKey, file);
+    const blob = await readAgentImage(session, draftKey, file);
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download =
@@ -156,6 +159,7 @@ export function StoryboardSteps({ selection, steps, pageName, section, outputs, 
   pageName: string;
   section?: string;
 }) {
+  const session = useContext(AgentImageSession);
   return (
     <ol aria-label="Contenu proposé" className="space-y-5">
       {storyboardItems(steps).map(({ command, index, label, value, illustration, target, before }) => {
@@ -182,7 +186,7 @@ export function StoryboardSteps({ selection, steps, pageName, section, outputs, 
                   <IconButton
                     label={"Télécharger l’illustration " + illustration}
                     className="-my-1.5 ml-auto size-7"
-                    onClick={() => void download(draftKey, output, illustration)}
+                    onClick={() => void download(session, draftKey, output, illustration)}
                   >
                     <Download aria-hidden="true" />
                   </IconButton>

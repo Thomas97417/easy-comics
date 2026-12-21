@@ -4,8 +4,8 @@ export function hex(bytes: ArrayBuffer) {
   return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function sha256(input: string | Blob) {
-  const bytes = typeof input === "string" ? encoder.encode(input) : await input.arrayBuffer();
+export async function sha256(input: string | Blob | ArrayBuffer) {
+  const bytes = typeof input === "string" ? encoder.encode(input) : input instanceof Blob ? await input.arrayBuffer() : input;
   return hex(await crypto.subtle.digest("SHA-256", bytes));
 }
 
@@ -22,11 +22,23 @@ function payload(url: URL, method: string) {
 
 export type Metadata = { size: number; contentType: string; sha256: string };
 export type Operation = "GET" | "PUT" | "DELETE" | "HEAD" | "POST";
+export type Crop = { x: number; y: number; width: number; height: number };
+export type Preview = { size: number; crop?: Crop };
+export type LinkOptions = {
+  upload?: Metadata; published?: boolean; prefix?: number; from?: string;
+  preview?: Preview; importHash?: string;
+};
 
 export async function sign(origin: string, secret: string, key: string, method: Operation,
-  options: { upload?: Metadata; published?: boolean; prefix?: number; from?: string } = {}) {
+  options: LinkOptions = {}) {
   const url = new URL("/" + key, origin);
   if (options.from) url.searchParams.set("from", options.from);
+  if (options.importHash) url.searchParams.set("import", options.importHash);
+  if (options.preview) {
+    const { size, crop } = options.preview;
+    url.searchParams.set("preview", String(size));
+    if (crop) url.searchParams.set("crop", [crop.x, crop.y, crop.width, crop.height].join(","));
+  }
   const now = Math.floor(Date.now() / 1000);
   // Même URL dans les listes et le lecteur, même après un nouveau rendu SSR.
   const expires = options.published ? (Math.floor(now / 86400) + 7) * 86400 : now + (method === "PUT" ? 900 : 300);

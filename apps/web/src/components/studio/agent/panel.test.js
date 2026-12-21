@@ -32,6 +32,7 @@ const { useStoryboardDraft, draftForTurn } = await import("./use-storyboard-draf
 const { Composer } = await import("./composer");
 const { AgentAccess } = await import("@/components/settings/agent-access");
 const agentFiles = await import("@/lib/comic/agent/files");
+const { AgentImageProvider } = await import("./image-session");
 for (const [key, value] of Object.entries(previous)) {
   if (value === undefined) delete process.env[key];
   else process.env[key] = value;
@@ -39,6 +40,11 @@ for (const [key, value] of Object.entries(previous)) {
 
 function previewText(scope, suffix) {
   return scope.getByText(suffix).parentElement.textContent;
+}
+
+function withImages(client, children) {
+  return createElement(QueryClientProvider, { client },
+    createElement(AgentImageProvider, { owner: "alice", sessionId: "session" }, children));
 }
 
 function installDom(window) {
@@ -65,14 +71,15 @@ test("le téléchargement d’une case suit le fichier généré même si les im
     ], []);
     const props = { pageName: page.name, section: "Case 1", steps: page.sections[0].steps, draftKey: "test" };
     const client = new QueryClient();
-    const view = (outputs) => createElement(QueryClientProvider, { client }, createElement(StoryboardSteps, { ...props, outputs }));
+    const view = (outputs) => withImages(client, createElement(StoryboardSteps, { ...props, outputs }));
     const ui = render(view(["quai"]));
     expect(ui.getByText("Le train")).toBeTruthy();
     expect(ui.queryByRole("button")).toBeNull();
     ui.rerender(view(["quai", "train"]));
     await waitFor(() => expect(ui.getByRole("button", { name: /Agrandir/ }).querySelector("img")?.src).toStartWith("blob:"));
     await act(async () => fireEvent.click(ui.getByRole("button", { name: "Télécharger l’illustration 2" })));
-    expect(fetchImage).toHaveBeenCalledWith("test", "train");
+    expect(fetchImage).toHaveBeenCalledTimes(1);
+    expect(fetchImage).toHaveBeenCalledWith("test", "train", expect.any(AbortSignal));
     client.clear();
     expect(names).toEqual(["Illustration 2.png"]);
   } finally {
@@ -86,7 +93,7 @@ test("une retouche seule conserve le numéro de case et son dialogue sans vue d�
   const { window } = new JSDOM("<!doctype html><html><body></body></html>");
   const restore = installDom(window);
   const client = new QueryClient();
-  client.setQueryData(["agent-image", "sample", "edited"], new Blob(["image"], { type: "image/png" }));
+  client.setQueryData(["agent-image", "alice", "session", "sample", "edited"], new Blob(["image"], { type: "image/png" }));
   const [page] = organizeStoryboard([
     { tool: "editImage", pageId: "p3", id: "img", prompt: "Les portes blindées" },
     { tool: "updateLayer", pageId: "p3", id: "speech", patch: { text: "Mais à quel prix ?" } },
@@ -104,7 +111,7 @@ test("une retouche seule conserve le numéro de case et son dialogue sans vue d�
     });
   }
   try {
-    const ui = render(createElement(QueryClientProvider, { client }, createElement(Review)));
+    const ui = render(withImages(client, createElement(Review)));
     expect(ui.queryByRole("button", { name: "Aller à la case 3" })).toBeNull();
     expect(ui.queryByText("Éléments de la planche")).toBeNull();
     const section = within(ui.getByRole("region", { name: "Case 3" }));
@@ -326,11 +333,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       createElement(
         RouterContextProvider,
         { router },
-        createElement(
-          QueryClientProvider,
-          { client: queryClient },
-          createElement(ConvexProviderWithAuth, { client, useAuth }, view),
-        ),
+        withImages(queryClient, createElement(ConvexProviderWithAuth, { client, useAuth }, view)),
       );
     const renderPanel = () => renderView(createElement(StudioAgentProvider, null, createElement(AgentPanel, {
       editor,
