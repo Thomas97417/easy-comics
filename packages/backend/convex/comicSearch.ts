@@ -1,9 +1,9 @@
 import { v } from "convex/values";
-import { maxComicTitleLength } from "../comic-file";
+import { comicSearchFilter, normalizeSearchText } from "../search-text";
 import { internal } from "./_generated/api";
 import { internalMutation, query } from "./_generated/server";
 import { creatorAvatar } from "./comics/avatars";
-import { normalizeSearchText, publicationCover, seriesCard } from "./comics/shared";
+import { publicationCover, seriesCard } from "./comics/shared";
 import { creatorSearchFields, publicChapterCount, publicSeriesChapters } from "./comics/visibility";
 
 const groupSize = 4;
@@ -48,17 +48,11 @@ export const backfill = internalMutation({
 export const suggestions = query({
   args: { text: v.string() },
   handler: async (ctx, { text }) => {
-    const normalized = normalizeSearchText(text.slice(0, maxComicTitleLength));
-    if (!normalized) return { series: [], chapters: [], creators: [] };
-    // Convex accepte au plus 16 termes par recherche.
-    const prefixes = normalized.split(" ", 16);
-    const search = prefixes.join(" ");
+    const { search, matchesNormalized } = comicSearchFilter(text);
+    if (!search) return { series: [], chapters: [], creators: [] };
 
     // L’index classe aussi les résultats qui ne contiennent qu’un seul des mots.
-    function matches({ searchText }: { searchText?: string }) {
-      const tokens = searchText?.split(" ") ?? [];
-      return prefixes.every((prefix) => tokens.some((word) => word.startsWith(prefix)));
-    }
+    const matches = ({ searchText }: { searchText?: string }) => matchesNormalized(searchText);
 
     const [series, chapters, creators] = await Promise.all([
       ctx.db.query("series")

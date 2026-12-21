@@ -28,12 +28,13 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
     query: api.comicSearch.suggestions,
     args: visible && text === debounced ? { text } : "skip",
   });
-  // Garder la liste pendant le délai de saisie et jusqu’à la réponse de Convex.
+  // Toujours filtrer la dernière réponse complète pour pouvoir élargir la recherche en effaçant.
   const data = result.status === "success" ? result.data : undefined;
   const [previous, setPrevious] = useState(data);
   const suggestions = visible && result.status === "pending" ? previous : data;
   if (suggestions !== previous) setPrevious(suggestions);
-  const groups = useMemo(() => suggestions ? searchGroups(suggestions) : [], [suggestions]);
+  const pendingText = result.status === "pending" ? text : undefined;
+  const groups = useMemo(() => suggestions ? searchGroups(suggestions, pendingText) : [], [suggestions, pendingText]);
   const results = visible && (
     <SearchResults
       groups={groups}
@@ -69,7 +70,7 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
           autoComplete="off"
           enterKeyHint="search"
           onKeyDown={(event) => {
-            // La première suggestion surlignée peut encore correspondre à la saisie précédente.
+            // Le classement de Convex peut encore changer la première suggestion.
             if (event.key === "Enter" && result.status === "pending") event.preventBaseUIHandler();
           }}
           render={<Input className="h-10 rounded-full bg-muted/50 px-9 text-base md:text-sm" />}

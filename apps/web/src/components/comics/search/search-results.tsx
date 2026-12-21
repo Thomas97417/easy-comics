@@ -1,5 +1,6 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { comicSearchFilter, normalizeSearchText } from "@my-better-t-app/backend/search-text";
 import { Link, linkOptions } from "@tanstack/react-router";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowUpRight, BookOpen, Layers3, UserRound } from "lucide-react";
@@ -8,7 +9,14 @@ import { cn } from "@/lib/utils";
 
 type Suggestions = FunctionReturnType<typeof api.comicSearch.suggestions>;
 
-export function searchGroups({ series, chapters, creators }: Suggestions) {
+export function searchGroups({ series, chapters, creators }: Suggestions, pendingText?: string) {
+  if (pendingText !== undefined) {
+    const { matchesNormalized } = comicSearchFilter(pendingText);
+    const matches = (label: string) => matchesNormalized(normalizeSearchText(label));
+    series = series.filter(({ title }) => matches(title));
+    chapters = chapters.filter(({ title }) => matches(title));
+    creators = creators.filter(({ name }) => matches(name));
+  }
   return [
     {
       value: "Séries", icon: Layers3, coverSize: "mx-1 h-12 w-9 sm:mx-1.5 sm:h-16 sm:w-12",
