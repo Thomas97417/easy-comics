@@ -63,6 +63,18 @@ test("une miniature locale existante alimente le serveur sans téléchargement",
   expect(download).not.toHaveBeenCalled();
 });
 
+test("renommer conserve les caches de la couverture, modifier l’archive les invalide", async () => {
+  const { client, download } = setup(image);
+  const renamed = { ...project, archiveRevision: project.revision, revision: 4, hasThumbnail: true };
+  const key = item => thumbnailQuery(client, item).queryKey;
+  expect(key(renamed)).toEqual(key(project));
+  expect(key({ ...project, revision: 5 })).not.toEqual(key(project));
+  expect(await loadThumbnail(client, renamed, signal)).toBe(image);
+  expect(storage.readThumbnail).toHaveBeenCalledWith(ref);
+  expect(download).not.toHaveBeenCalled();
+  expect(client.action).not.toHaveBeenCalled();
+});
+
 test("une ancienne création sans miniature génère sa couverture même si le cache local est plein", async () => {
   const { client, write, download, render } = setup();
   write.mockRejectedValue(new Error("Stockage plein"));

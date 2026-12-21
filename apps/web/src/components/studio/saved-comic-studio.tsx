@@ -4,7 +4,8 @@ import { useConvexAuth, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { loadComicDraft, ComicRequestError, type SavedProject } from "@/lib/comic/cloud";
-import { findLocalDraft, readDraft, type LocalComicDraft } from "@/lib/comic/storage";
+import type { LocalComicDraft } from "@/lib/comic/storage";
+import { localProject } from "@/lib/comic/local-project";
 import { ComicStudio } from "./comic-studio";
 import { StudioMessage, StudioSignIn } from "./studio-message";
 
@@ -30,24 +31,9 @@ async function openProject(
   signal: AbortSignal,
 ): Promise<OpenProject> {
   const { _id, draftKey, ownerId, revision } = project;
-  let storageKey = `cloud:${_id}`;
-  const stored = await readDraft(storageKey).catch(() => undefined);
-  const savedCopy = stored?.cloud;
-  const owned = savedCopy?.projectId === _id && savedCopy.ownerId === ownerId;
-  if (stored && owned && !savedCopy.clean) {
-    return { storageKey, draft: stored };
-  }
-  // Un projet enregistré depuis un brouillon conserve ses modifications dans sa clé locale.
-  const local = await findLocalDraft(draftKey).catch(() => undefined);
-  const localCopy = local?.draft.cloud;
-  if (local && localCopy?.projectId === _id && localCopy.ownerId === ownerId) {
-    if (!localCopy.clean || localCopy.revision === revision) return local;
-    storageKey = local.storageKey;
-  } else if (stored && owned && savedCopy.revision === revision) {
-    return { storageKey, draft: stored };
-  }
-  signal.throwIfAborted();
-  const comic = await loadComicDraft(project, signal);
+  const { storageKey, draft } = await localProject(project, "studio", signal);
+  if (draft) return { storageKey, draft };
+  const comic = await loadComicDraft(project, signal, { skipLocal: true });
   return { storageKey, draft: { comic, draftKey, cloud: { projectId: _id, ownerId, revision, clean: true } } };
 }
 

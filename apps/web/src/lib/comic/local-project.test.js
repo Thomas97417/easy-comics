@@ -1,0 +1,71 @@
+import { expect, spyOn, test } from "bun:test";
+import { project, setupProjectDom } from "@/components/studio/projects/project-tabs-test-utils";
+import { newPage } from "./model";
+import { encodeComicFile } from "./project-file";
+import { currentDraftKey, draftStorageKey, readDraft, writeDraft } from "./storage";
+
+setupProjectDom();
+
+const cloudKey = "cloud:" + project._id;
+const comic = { title: "Titre du manifeste", pages: [newPage("Locale")] };
+const cloud = { projectId: project._id, ownerId: project.ownerId, revision: project.revision, clean: true };
+const draft = { draftKey: project.draftKey, comic, cloud };
+
+async function setup() {
+  const { loadComicDraft } = await import("./cloud");
+  const { versionSource } = await import("./versions");
+  const request = spyOn(await import("./transfer"), "request").mockImplementation(async () =>
+    new Response(encodeComicFile({ ...comic, pages: [newPage("Distante")] })));
+  return { loadComicDraft, versionSource, request };
+}
+
+for (const key of [cloudKey, currentDraftKey, draftStorageKey(project.draftKey)]) {
+  test("réutilise la copie synchronisée sans transfert depuis " + key, async () => {
+    const { loadComicDraft, versionSource, request } = await setup();
+    await writeDraft(key, draft);
+    expect(await loadComicDraft(project)).toEqual({ ...comic, title: project.title });
+    const version = { id: "v1", title: "Titre archivé", sourceRevision: project.revision };
+    expect(await versionSource(project, version)).toEqual({ ...comic, title: version.title });
+    expect(request).not.toHaveBeenCalled();
+    expect((await readDraft(key)).comic.title).toBe(comic.title);
+    const previous = await versionSource(project, { ...version, sourceRevision: undefined });
+    expect(previous.pages[0].name).toBe("Distante");
+    expect(previous.title).toBe(version.title);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+}
+
+test("les modifications locales, autres comptes, autres projets et anciennes révisions restent isolés", async () => {
+  const { loadComicDraft, request } = await setup();
+  for (const change of [{ clean: false }, { ownerId: "autre" }, { projectId: "autre" }, { revision: 0 }]) {
+    await writeDraft(cloudKey, { ...draft, cloud: { ...cloud, ...change } });
+    const result = await loadComicDraft(project);
+    expect(result.pages[0].name).toBe("Distante");
+    expect(result.title).toBe(project.title);
+    expect((await readDraft(cloudKey)).comic.pages[0].name).toBe("Locale");
+  }
+  expect(request).toHaveBeenCalledTimes(4);
+});
+
+test("une annulation interrompt la lecture avant tout accès réseau", async () => {
+  const { loadComicDraft, request } = await setup();
+  const controller = new AbortController();
+  const result = loadComicDraft(project, controller.signal);
+  controller.abort();
+  await expect(result).rejects.toMatchObject({ name: "AbortError" });
+  expect(request).not.toHaveBeenCalled();
+});
+
+test("seuls les renommages confirmés par le serveur réutilisent les pages de la révision précédente", async () => {
+  const { loadComicDraft, request } = await setup();
+  const { localProject } = await import("./local-project");
+  await writeDraft(cloudKey, draft);
+  const renamed = { ...project, revision: 3, archiveRevision: 1, title: "Troisième titre" };
+  expect(await loadComicDraft(renamed)).toEqual({ ...comic, title: renamed.title });
+  expect((await localProject(renamed, "studio")).draft.cloud.revision).toBe(3);
+  expect(request).not.toHaveBeenCalled();
+  for (const archiveRevision of [2, undefined]) {
+    const updated = await loadComicDraft({ ...renamed, archiveRevision });
+    expect(updated.pages[0].name).toBe("Distante");
+  }
+});

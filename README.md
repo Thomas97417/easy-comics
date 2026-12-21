@@ -124,7 +124,7 @@ Configurer également les URL de retour OAuth chez chaque fournisseur en fonctio
 
 Les nouveaux fichiers passent par un [Worker Cloudflare](packages/backend/storage/worker.ts) lié à un bucket R2 privé. La [configuration Wrangler](packages/backend/storage/wrangler.jsonc) cible le développement. Utiliser un bucket, un Worker et une clé distincts par environnement.
 
-1. Créer le bucket privé dans la juridiction choisie et configurer la liaison `FILES` dans Wrangler. Depuis `packages/backend/storage`, déployer le Worker avec `bunx wrangler deploy`.
+1. Créer le bucket privé dans la juridiction choisie et configurer les liaisons `FILES` (R2) et `IMAGES` (Cloudflare Images) dans Wrangler. Depuis `packages/backend/storage`, déployer le Worker avec `bunx wrangler deploy`.
 2. Créer un secret aléatoire dédié d’au moins 32 caractères. Utiliser `bunx wrangler secret put FILES_SECRET` et saisir le secret à l’invite. Le Worker refuse les accès tant que la clé manque.
 3. Depuis `packages/backend`, enregistrer le même secret avec `bunx --bun convex env set FILES_SECRET` et l’origine HTTPS du Worker avec `bunx --bun convex env set FILES_URL`. Ces deux variables restent côté serveur. Déployer Convex avant le frontend.
 4. Vérifier la connexion avec `bunx --bun convex run files/check:connection`. La commande crée un petit objet aléatoire, contrôle sa lecture complète et partielle, son empreinte et les accès, puis le supprime. Tous les résultats doivent être vrais.
@@ -371,6 +371,10 @@ En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `r
 3. Ouvrir le menu du titre du chapitre ou du projet pour accéder à **Exporter** et à **Historique des versions**. Dans l’historique, comparer au brouillon ou restaurer une version. La restauration et le remplacement conservent le brouillon précédent. La publication en ligne et les sorties programmées restent inchangées.
 4. Dans **Mes créations**, le menu du projet permet de retirer un chapitre. À la remise en ligne, on peut reprendre la dernière publication ou publier les modifications.
 
+Si seul le titre change, **Mes créations** et l’atelier enregistrent une nouvelle révision dans Convex en conservant l’archive R2 et la miniature privée. L’historique permet de retrouver le titre précédent. Le titre du brouillon ou de la version consultée prévaut sur celui de l’archive jusqu’à la prochaine sauvegarde complète.
+
+Les aperçus, les comparaisons, les miniatures privées et la publication réutilisent une copie IndexedDB synchronisée du même compte, du même projet et de la même archive. Après un renommage, `archiveRevision` indique depuis quelle révision les pages sont inchangées. En l’absence de copie compatible, le navigateur télécharge l’archive depuis R2. Les retouches locales non synchronisées restent accessibles dans l’atelier.
+
 Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaque nouvelle version conserve sa source et son rendu dans le stockage. Les anciennes publications sont intégrées à l’historique à la demande. Lorsque la source ne peut plus être identifiée, la restauration récupère uniquement les images, dans les limites du format du projet.
 
 ## Composer une planche dans l’atelier
@@ -458,7 +462,9 @@ Lorsqu’un créateur modifie son nom dans les paramètres de son compte, Better
 
 ## Générer les miniatures du catalogue et de la recherche
 
-Convex génère deux miniatures WebP en arrière-plan à la publication et à l’import. Les cartes du catalogue utilisent le format de 720 × 1 440 px maximum, adapté aux écrans haute densité. La recherche utilise le format de 160 × 224 px maximum. Les proportions sont conservées sans agrandir les petites images. Une série et un chapitre qui partagent la même couverture réutilisent les deux fichiers. Le carrousel, les fiches détaillées et le lecteur gardent les originaux.
+Déployer le Worker de fichiers avec les liaisons `FILES` et `IMAGES` avant les fonctions Convex. À la publication et à l’import, Convex envoie une requête signée au Worker. Celui-ci lit la couverture dans R2, utilise Cloudflare Images pour générer les formats manquants et les écrit en WebP dans R2. Seules les métadonnées reviennent à Convex. Ces opérations consomment des transformations Images.
+
+Les cartes du catalogue utilisent le format de 720 × 1 440 px maximum, adapté aux écrans haute densité. La recherche utilise le format de 160 × 224 px maximum. Les proportions sont conservées sans agrandir les petites images. Une série et un chapitre qui partagent la même couverture réutilisent les deux fichiers. Le carrousel, les fiches détaillées et le lecteur gardent les originaux.
 
 Pour un catalogue existant, y compris si les miniatures de recherche ont déjà été générées, déployer le schéma et les fonctions Convex puis lancer la commande suivante depuis `packages/backend` sur le déploiement concerné.
 

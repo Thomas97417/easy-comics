@@ -1,44 +1,37 @@
-"use node";
-
-import { discard, readFile, storeFile } from "../files/storage";
-import { folders } from "../files/paths";
-import { fileId } from "../files/model";
 import { v } from "convex/values";
-import sharp from "sharp";
+import { z } from "zod";
+import { maxPublicationPageSize } from "../../comic-file";
 import { internal } from "../_generated/api";
 import { internalAction, type ActionCtx } from "../_generated/server";
-import type { ThumbnailSize, ThumbnailTarget } from "./thumbnails";
+import { fileId } from "../files/model";
+import { folders, objectKey } from "../files/paths";
+import { workerLink } from "../files/storage";
+import type { ThumbnailTarget } from "./thumbnails";
 
-const formats = {
-  // Les cartes atteignent 340 px de large sur les écrans à double densité.
-  card: { width: 720, height: 1440, quality: 86 },
-  search: { width: 160, height: 224, quality: 80 },
-  avatar: { width: 112, height: 112, quality: 80 },
-};
+const webp = z.object({
+  contentType: z.literal("image/webp"),
+  size: z.number().int().positive().max(maxPublicationPageSize),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
 
-export async function thumbnailBytes(file: Blob, kind: ThumbnailSize | "avatar") {
-  // Garder le cadrage d’origine pour partager le fichier entre portrait et paysage.
-  const { width, height, quality } = formats[kind];
-  const input = sharp(await file.arrayBuffer(), { limitInputPixels: 32_000_000 }).autoOrient();
-  const resized = kind === "avatar"
-    ? input.resize(width, height, { fit: "cover" })
-    : input.resize(width, height, { fit: "inside", withoutEnlargement: true });
-  const image = await resized.webp({ quality }).toBuffer();
-  return Uint8Array.from(image).buffer;
-}
-
-async function render(ctx: ActionCtx, { id, source, sizes = ["card", "search"] }: ThumbnailTarget & { sizes?: ThumbnailSize[] }) {
-  const file = await readFile(ctx, source);
-  if (!file) return false;
-  let created = false;
-  for (const size of sizes) {
-    const bytes = await thumbnailBytes(file, size);
-    const thumbnail = await storeFile(ctx, new Blob([bytes], { type: "image/webp" }), folders.catalog(id));
-    const saved = await ctx.runMutation(internal.comics.thumbnails.save, { id, source, size, file: thumbnail });
-    if (saved) created = true;
-    else await discard(ctx, thumbnail);
+async function render(ctx: ActionCtx, { id, source }: ThumbnailTarget): Promise<boolean> {
+  const thumbnails = internal.comics.thumbnails;
+  const job = await ctx.runQuery(thumbnails.prepare, { id, source });
+  if (!job) return false;
+  const outputs = job.sizes.map(size => ({ size, key: objectKey(folders.catalog(id)) }));
+  const catalog = Object.fromEntries(outputs.map(({ size, key }) => [size, key]));
+  const url = await workerLink(job.key, "POST", { from: job.from, catalog });
+  try {
+    const response = await fetch(url, { method: "POST", redirect: "error", signal: AbortSignal.timeout(30_000) });
+    if (response.status !== 201) throw new Error(`Génération Cloudflare impossible (${response.status}).`);
+    const result = await response.json();
+    const images = outputs.map(({ key, size }) => ({ key, size, info: webp.parse(result[size]) }));
+    return await ctx.runMutation(thumbnails.save, { id, source, images });
+  } catch (error) {
+    // Une coupure peut survenir après la création d’un seul des deux objets.
+    for (const { key } of outputs) await ctx.scheduler.runAfter(60_000, internal.files.storage.erase, { key });
+    throw error;
   }
-  return created;
 }
 
 export const generate = internalAction({

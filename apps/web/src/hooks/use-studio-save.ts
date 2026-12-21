@@ -39,6 +39,13 @@ export function useStudioSave(editor: ComicEditor, ownerId?: string) {
     const copy = mode === "copy";
     const key = copy ? crypto.randomUUID() : draftKey;
     async function upload(value: Comic, revision: number, backup = false) {
+      if (!copy && !backup && cloud && editor.onlyTitleChanged && !project?.archiveUnavailable) {
+        const saved = await client.mutation(api.comicProjects.rename, {
+          projectId: cloud.projectId, revision, title: value.title,
+        });
+        editor.recordCloudSave(key, value, { ...cloud, revision: saved.revision });
+        return saved;
+      }
       const saved = backup && versionId && cloud
         ? await client.mutation(api.comicProjects.restore, { projectId: cloud.projectId, revision, versionId })
         : await saveComicDraft(value, key, revision, backup);

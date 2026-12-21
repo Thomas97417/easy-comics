@@ -8,6 +8,7 @@ import type { FunctionReturnType } from "convex/server";
 import { coverPage } from "./webtoon";
 import type { Comic } from "./model";
 import { decodeComicFile, encodeComicFile } from "./project-file";
+import { localProject } from "./local-project";
 
 export type SavedProject = NonNullable<FunctionReturnType<typeof api.comicProjects.getMine>>;
 export type OwnedSeries = FunctionReturnType<typeof api.comicSeries.listMine>["page"][number];
@@ -25,12 +26,17 @@ export async function saveComicDraft(comic: Comic, draftKey: string, revision: n
   return response.json();
 }
 
-export async function loadComicDraft(project: Pick<SavedProject, "_id" | "revision" | "archiveUnavailable">, signal?: AbortSignal) {
+export async function loadComicDraft(project: SavedProject, signal?: AbortSignal, { skipLocal = false } = {}) {
   if (project.archiveUnavailable) throw new ComicRequestError("L’archive de ce projet est temporairement indisponible.", 404);
+  if (!skipLocal) {
+    const { draft } = await localProject(project, "saved", signal);
+    if (draft) return draft.comic;
+  }
   const response = await request("/comics/draft", {
     projectId: project._id, revision: String(project.revision),
   }, { signal });
-  return decodeComicFile(await response.blob());
+  // Un renommage ne réécrit le titre du manifeste qu’à la prochaine sauvegarde complète.
+  return { ...await decodeComicFile(await response.blob()), title: project.title };
 }
 
 export async function publishSavedComic(

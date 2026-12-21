@@ -5,7 +5,11 @@ import { sha256, verify } from "../storage/signature";
 import { fakeBucket, origin, secret } from "./bucket";
 
 const objects = new Map();
-export const objectWorker = fakeBucket({ bucket: objects });
+export const objectWorker = workerWithImages();
+
+export function workerWithImages(IMAGES) {
+  return fakeBucket({ bucket: objects, IMAGES });
+}
 
 export function setupObjects() {
   process.env.FILES_URL = origin;

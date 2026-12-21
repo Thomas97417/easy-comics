@@ -55,6 +55,8 @@ export default defineSchema({
     })),
     original: fileId,
     revision: v.number(),
+    // Première révision de l’archive lorsque seul le titre a changé depuis.
+    archiveRevision: v.optional(v.number()),
     updatedAt: v.number(),
     publicationId: v.optional(v.id("publications")),
     publicationVersion: v.optional(v.number()),

@@ -5,16 +5,16 @@ import { isR2File, deleteFile, discard, fileInfo, resolveFile, storeFile } from 
 import { fileId } from "./files/model";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import { hasJpegSignature, maxThumbnailSize } from "../comic-file";
+import { hasJpegSignature, maxComicTitleLength, maxThumbnailSize } from "../comic-file";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { action, internalAction, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
 import { syncSeriesCatalog } from "./comics/seriesCatalog";
-import { findProjectByDraft, publicationCover, requireComicUser } from "./comics/shared";
+import { comicText, findProjectByDraft, publicationCover, requireComicUser } from "./comics/shared";
 import { shareSavedCards } from "./agent/cardSeries";
-import { archiveLegacy, backupDraft, releaseOriginal, restoreVersion } from "./comics/versions";
+import { beforeDraftChange, releaseOriginal, restoreVersion } from "./comics/versions";
 import { getViewCounter } from "./comics/views";
 import { setChapterPublished } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
@@ -34,6 +34,7 @@ function projectSummary(ctx: QueryCtx, project: Doc<"comicProjects">) {
     publicationVersion: project.publicationId ? project.publicationVersion ?? 1 : undefined,
     publishedRevision: project.publishedRevision ?? (project.publicationId && project.revision === 1 ? 1 : undefined),
     revision: project.revision,
+    archiveRevision: project.archiveRevision,
     hasThumbnail: isR2File(ctx, project.thumbnail),
     ...(!isR2File(ctx, project.original) && { archiveUnavailable: true }),
     updatedAt: project.updatedAt,
@@ -264,6 +265,25 @@ export const getThumbnail = action({
   },
 });
 
+export const rename = mutation({
+  args: { ...revisionRef, title: v.string() },
+  handler: async (ctx, { projectId, revision, title }) => {
+    const user = await requireComicUser(ctx);
+    const project = await findOwnedProject(ctx, projectId, user._id);
+    if (!project) throw new ConvexError("Projet introuvable.");
+    if (revision !== project.revision) throw new ConvexError("Le brouillon a changé. Vérifiez-le avant de le renommer.");
+    if (!isR2File(ctx, project.original)) throw new ConvexError("L’archive de ce projet est temporairement indisponible.");
+    const name = comicText(title, maxComicTitleLength, "Le titre", true);
+    if (name === project.title) return projectSummary(ctx, project);
+    await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
+    await beforeDraftChange(ctx, project, true);
+    await ctx.db.patch(projectId, {
+      title: name, revision: revision + 1, archiveRevision: project.archiveRevision ?? revision, updatedAt: Date.now(),
+    });
+    return projectSummary(ctx, (await ctx.db.get(projectId))!);
+  },
+});
+
 export const restore = mutation({
   args: { ...revisionRef, versionId: v.string() },
   handler: async (ctx, { projectId, revision, versionId }) => {
@@ -294,7 +314,7 @@ export const store = internalMutation({
     const { ownerId, draftKey, original, revision, title, pageCount } = args;
     const project = await findProjectByDraft(ctx, ownerId, draftKey);
 
-    if (project) {
+    if (project && project.title === title) {
       const [current, upload] = await Promise.all([
         fileInfo(ctx, project.original),
         fileInfo(ctx, original),
@@ -308,15 +328,11 @@ export const store = internalMutation({
     const webtoon = args.slices ? true as const : undefined;
     if (project && project.webtoon !== webtoon) return null;
     const updates = {
-      title, pageCount, original, revision: revision + 1, updatedAt: Date.now(), thumbnail: undefined,
+      title, pageCount, original, revision: revision + 1, archiveRevision: undefined, updatedAt: Date.now(), thumbnail: undefined,
       webtoon, slices: args.slices, targetSeries: args.targetSeries,
     };
     if (project) {
-      await archiveLegacy(ctx, project);
-      if (args.backup) await backupDraft(ctx, project);
-      if (project.scheduled?.revision === project.revision && !project.scheduled.original) {
-        await ctx.db.patch(project._id, { scheduled: { ...project.scheduled, original: project.original, pageCount: project.pageCount } });
-      }
+      await beforeDraftChange(ctx, project, !!args.backup);
       await ctx.db.patch(project._id, updates);
       await organize(ctx, original, folders.project(ownerId, project._id));
       if (project.targetSeries !== updates.targetSeries) await shareSavedCards(ctx, project);

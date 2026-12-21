@@ -1,10 +1,12 @@
 import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
+import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { useMutation } from "convex/react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
-import { comicActionMessage, loadComicDraft, saveComicDraft, type SavedProject } from "@/lib/comic/cloud";
+import { comicActionMessage, type SavedProject } from "@/lib/comic/cloud";
 import { hasLocalChanges } from "@/lib/comic/storage";
 import { ComicDialogContent } from "../comic-dialog";
 import { ChapterDialogActions, chapterDialogSubmit } from "./chapter-dialog-layout";
@@ -12,6 +14,7 @@ import { creationInput } from "./creation-ui";
 
 export function RenameProject({ project: initial, onClose }: { project: SavedProject; onClose: () => void }) {
   const [project] = useState(initial);
+  const rename = useMutation(api.comicProjects.rename);
   const [title, setTitle] = useState(project.title);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -27,9 +30,7 @@ export function RenameProject({ project: initial, onClose }: { project: SavedPro
         setError("Des modifications locales sont en attente. Renommez ce projet dans l’atelier pour les conserver.");
         return;
       }
-      // Le titre fait partie du fichier du brouillon. Enregistrer avec la révision affichée à l’ouverture.
-      const comic = await loadComicDraft(project);
-      await saveComicDraft({ ...comic, title: title.trim() }, project.draftKey, project.revision, true);
+      await rename({ projectId: project._id, revision: project.revision, title: title.trim() });
       onClose();
       toast.success("Brouillon renommé.");
     } catch (failure) {

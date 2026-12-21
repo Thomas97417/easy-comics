@@ -38,11 +38,22 @@ export async function releaseOriginal(ctx: MutationCtx, original: FileId) {
 
 export async function backupDraft(ctx: MutationCtx, project: Project) {
   const { _id: projectId, original, title, pageCount } = project;
-  const previous = await ctx.db.query("comicVersions").withIndex("by_original", q => q.eq("original", original)).first();
+  // Plusieurs titres peuvent désigner la même archive après un renommage.
+  const previous = await ctx.db.query("comicVersions").withIndex("by_original", q => q.eq("original", original))
+    .filter(q => q.and(q.eq(q.field("projectId"), projectId), q.eq(q.field("title"), title))).first();
   if (!previous) await ctx.db.insert("comicVersions", {
     projectId, at: Date.now(), original, title, pageCount, slices: project.slices,
     targetSeries: project.targetSeries, description: project.draftDescription,
   });
+}
+
+export async function beforeDraftChange(ctx: MutationCtx, project: Project, backup: boolean) {
+  await archiveLegacy(ctx, project);
+  if (backup) await backupDraft(ctx, project);
+  const { scheduled, original, pageCount } = project;
+  if (scheduled?.revision === project.revision && !scheduled.original) {
+    await ctx.db.patch(project._id, { scheduled: { ...scheduled, original, pageCount } });
+  }
 }
 
 // Une restauration réutilise la source privée. La publication et la programmation
@@ -52,16 +63,17 @@ export async function restoreVersion(ctx: MutationCtx, project: Project, version
   if (!snapshot?.original || !await fileInfo(ctx, snapshot.original)) {
     throw new ConvexError("Cette version ne possède plus de source modifiable.");
   }
-  if (snapshot.original === project.original) return project;
-  await archiveLegacy(ctx, project);
-  await backupDraft(ctx, project);
-  if (project.thumbnail) await deleteFile(ctx, project.thumbnail);
+  const sameArchive = snapshot.original === project.original;
+  if (sameArchive && snapshot.title === project.title) return project;
+  await beforeDraftChange(ctx, project, true);
+  if (!sameArchive && project.thumbnail) await deleteFile(ctx, project.thumbnail);
   const revision = project.revision + 1;
   const live = snapshot.number !== undefined && snapshot.number === (project.publicationVersion ?? 1);
   const updates = {
     original: snapshot.original, title: snapshot.title, pageCount: snapshot.pageCount,
     slices: snapshot.slices, targetSeries: snapshot.targetSeries, draftDescription: snapshot.description,
-    revision, updatedAt: Date.now(), thumbnail: undefined,
+    revision, updatedAt: Date.now(), thumbnail: sameArchive ? project.thumbnail : undefined,
+    archiveRevision: sameArchive ? project.archiveRevision ?? project.revision : undefined,
     ...(live && { publishedRevision: revision }),
   };
   await ctx.db.patch(project._id, updates);
@@ -95,7 +107,9 @@ function summary(ctx: QueryCtx, id: string, snapshot: Version, project: Project)
   const editable = isR2File(ctx, snapshot.original);
   const hasImages = snapshot.pages?.length && snapshot.pages.every(page => isR2File(ctx, page));
   return {
-    id, title, at, number, pageCount, description, editable, current: project.original === snapshot.original,
+    id, title, at, number, pageCount, description, editable,
+    current: project.original === snapshot.original && project.title === title,
+    ...(editable && project.original === snapshot.original && { sourceRevision: project.revision }),
     ...(!editable && !hasImages && { unavailable: true }),
   };
 }

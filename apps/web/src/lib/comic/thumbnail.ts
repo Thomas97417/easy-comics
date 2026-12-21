@@ -10,7 +10,7 @@ import { readThumbnail, writeThumbnail } from "./storage";
 
 export function thumbnailQuery(client: ConvexReactClient, project: SavedProject) {
   return queryOptions({
-    queryKey: ["project-thumbnail", project.ownerId, project._id, project.revision],
+    queryKey: ["project-thumbnail", project.ownerId, project._id, project.archiveRevision ?? project.revision],
     queryFn: ({ signal }) => loadThumbnail(client, project, signal),
     staleTime: Infinity,
     gcTime: prefetchLifetime,
@@ -29,8 +29,8 @@ export function prefetchThumbnails(
   }
 }
 
-function reference({ _id, ownerId, revision }: SavedProject) {
-  return { projectId: _id, ownerId, revision };
+function reference({ _id, ownerId, revision, archiveRevision }: SavedProject) {
+  return { projectId: _id, ownerId, revision: archiveRevision ?? revision };
 }
 
 async function upload(client: ConvexReactClient, project: SavedProject, image: Blob) {

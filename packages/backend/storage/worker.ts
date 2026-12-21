@@ -3,6 +3,7 @@ import { hex, verify } from "./signature";
 import { copyObject, validSource } from "./copy";
 import { importIllustration } from "./openrouter";
 import { previewImage } from "./preview";
+import { catalogThumbnails } from "./catalog";
 
 type Env = { FILES: R2Bucket; FILES_SECRET: string; IMAGES: ImagesBinding };
 const headers = {
@@ -25,7 +26,8 @@ export default {
     const method = request.method;
     if (method === "OPTIONS") return empty(204);
     if (!env.FILES_SECRET || !/^[\w/-]+$/.test(key) || !await verify(url, method, env.FILES_SECRET)) return empty(403);
-    if (method === "POST") {
+    const catalog = method === "POST" && (url.searchParams.has("card") || url.searchParams.has("search"));
+    if (method === "POST" && !catalog) {
       const hash = url.searchParams.get("import");
       if (hash) return importIllustration(request, env.FILES, key, hash);
       return empty(await copyObject(env.FILES, key, url));
@@ -48,7 +50,8 @@ export default {
       });
       return empty(saved ? 201 : 412);
     }
-    if (method !== "GET" && method !== "HEAD") return empty(405);
+    if (!catalog && method !== "GET" && method !== "HEAD") return empty(405);
+    if (catalog && !validSource(key) && !/^publications\/(series\/)?[\w-]+\/[a-f0-9-]{36}$/.test(key)) return empty(400);
     const length = Number(url.searchParams.get("prefix"));
     const read = (path: string) => method === "HEAD" ? env.FILES.head(path) :
       env.FILES.get(path, length ? { range: { offset: 0, length } } : undefined);
@@ -62,6 +65,7 @@ export default {
       if (target) object = await read(target);
     }
     if (!object) return empty(404);
+    if (catalog) return catalogThumbnails(env.FILES, env.IMAGES, object as R2ObjectBody, url.searchParams);
     if (url.searchParams.has("preview") && "body" in object) {
       return previewImage(env.IMAGES, object as R2ObjectBody, url.searchParams, headers);
     }
