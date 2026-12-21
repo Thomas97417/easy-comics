@@ -4,7 +4,7 @@ import worker from "../storage/worker";
 export const origin = "https://files.test";
 export const secret = "local-test-secret-for-signed-url-checks";
 
-export function fakeBucket({ IMAGES, bucket = new Map() } = {}) {
+export function fakeBucket({ IMAGES, bucket = new Map(), ctx } = {}) {
   const FILES = {
     async put(key, stream, { httpMetadata, sha256: expected, onlyIf }) {
       if (bucket.has(key) && onlyIf.etagDoesNotMatch === "*") return null;
@@ -33,7 +33,7 @@ export function fakeBucket({ IMAGES, bucket = new Map() } = {}) {
     if (typeof init?.body === "string" && !request.headers.has("Content-Length")) {
       request.headers.set("Content-Length", String(Buffer.byteLength(init.body)));
     }
-    return worker.fetch(request, { FILES, FILES_SECRET: secret, IMAGES });
+    return worker.fetch(request, { FILES, FILES_SECRET: secret, IMAGES }, ctx);
   };
 }
 
