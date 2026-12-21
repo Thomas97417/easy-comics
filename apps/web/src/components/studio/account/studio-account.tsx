@@ -1,7 +1,7 @@
 import { useRef, useState, type ComponentProps, type RefObject } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { ChevronUp, LogIn } from "lucide-react";
-import { initialModelOptions, modelProviders } from "@my-better-t-app/backend/agent/models";
+import { initialModelOptions, modelProviders, providerNames } from "@my-better-t-app/backend/agent/models";
 import { planNames } from "@/components/subscription/access";
 import { percent, ResetTime } from "@/components/subscription/usage";
 import { UsageRing } from "@/components/subscription/usage-ring";
@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useProfileImage } from "@/hooks/use-profile-image";
 import { money } from "@/lib/comic/agent/costs";
+import { cn } from "@/lib/utils";
 import { useStudioAgent } from "../agent/studio-agent";
 import type { useAgentConversations } from "../agent/use-agent-conversations";
 import { AccountDetails } from "./account-details";
@@ -39,7 +40,8 @@ function useAccountProviders({ current, selected }: Selection) {
   const { chat, images } = { ...(current?.providers ?? modelProviders(settings)), ...turnProvider };
   const usesTrame = chat === "trame" || images === "trame";
   const usesOpenRouter = chat === "openrouter" || images === "openrouter";
-  return { usesTrame, usesOpenRouter, trameFirst: usesTrame && chat !== "openrouter" };
+  const direct = usesTrame || usesOpenRouter ? [] : [...new Set([chat, images])].filter(provider => connections[provider]);
+  return { usesTrame, usesOpenRouter, trameFirst: usesTrame && chat !== "openrouter", direct };
 }
 
 export function StudioAccount({ selection, ...props }: Props) {
@@ -53,7 +55,7 @@ export function StudioAccount({ selection, ...props }: Props) {
 
 function AccountButton({ anchor, selection }: { anchor: RefObject<HTMLDivElement | null>; selection: Selection }) {
   const { user, connection, isLoading, isAuthenticated } = useStudioAgent();
-  const { usesTrame, usesOpenRouter, trameFirst } = useAccountProviders(selection);
+  const { usesTrame, usesOpenRouter, trameFirst, direct } = useAccountProviders(selection);
   const balance = useOpenRouterBalance();
   const avatar = useProfileImage(user?.image);
   const [open, setOpen] = useState(false);
@@ -69,6 +71,7 @@ function AccountButton({ anchor, selection }: { anchor: RefObject<HTMLDivElement
   // An older Convex deployment has no shared balance. Its two percentages cannot be added.
   const sub = usesTrame && subscription?.usage ? subscription : undefined;
   const mixed = !!sub && !!credits;
+  const hasIndicator = !!sub || !!credits || direct.length > 0;
   const profile = <ProfileAvatar name={name} src={avatar}
     className={`${mixed ? "size-7" : "size-8"} bg-accent text-sm text-accent-foreground`} />;
   const position = {
@@ -77,7 +80,7 @@ function AccountButton({ anchor, selection }: { anchor: RefObject<HTMLDivElement
   } as const;
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <Tooltip disabled={(!sub && !credits) || open}>
+      <Tooltip disabled={!hasIndicator || open}>
         <TooltipTrigger delay={180} render={
           <PopoverTrigger render={<Button type="button" variant="ghost" />}
             className="h-auto min-h-13 w-full cursor-pointer justify-start gap-2 rounded-xl px-2 py-1.5 text-left aria-expanded:bg-muted">
@@ -86,12 +89,22 @@ function AccountButton({ anchor, selection }: { anchor: RefObject<HTMLDivElement
               <span className="truncate text-[13px] font-semibold">{name}</span>
               <span className="truncate text-[11.5px] font-normal text-muted-foreground">{plan}</span>
             </span>
-            {credits ? <BalanceLabel remaining={credits.remaining} /> :
-              sub ? <UsageRing subscription={sub} /> : <ChevronUp aria-hidden="true" className="text-muted-foreground" />}
+            {credits && <BalanceLabel remaining={credits.remaining} />}
+            {sub && !credits && <UsageRing subscription={sub} />}
+            {direct.map(provider => (
+              <img key={provider} src={`/providers/${provider}.svg`} alt={providerNames[provider]}
+                className={cn("size-6 shrink-0", provider === "openai" && "dark:invert")} />
+            ))}
+            {!hasIndicator && <ChevronUp aria-hidden="true" className="text-muted-foreground" />}
           </PopoverTrigger>
         } />
-        {(credits || sub) && (
+        {hasIndicator && (
           <TooltipContent {...position} showArrow={false} className={`${accountSurface} grid gap-1.5 px-3.5 py-3`}>
+            {direct.map((provider, index) => (
+              <strong key={provider} className="font-semibold">
+                {direct.length === 1 ? "Clé API" : index === 0 ? "Assistant" : "Images"} · {providerNames[provider]}
+              </strong>
+            ))}
             {credits && <strong className="font-semibold tabular-nums">
               {mixed ? (trameFirst ? "Images" : "Assistant") : "Solde"} OpenRouter · {money(credits.remaining)}
             </strong>}

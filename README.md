@@ -302,6 +302,7 @@ Dans l’atelier, les indicateurs en bas du panneau **Pages et calques** suivent
 - Avec **Trame**, l’anneau indique le quota hebdomadaire restant. Le survol du compte révèle le pourcentage et la date de réinitialisation.
 - Avec **OpenRouter**, le [solde du compte personnel](https://openrouter.ai/docs/api/api-reference/credits/get-remaining-credits) s’affiche en dollars si la clé autorise sa lecture. Il s’actualise après chaque réponse de l’agent et chaque image générée via ce compte, y compris au cours d’une série.
 - Si l’un des modèles passe par Trame et l’autre par OpenRouter, l’anneau entoure l’avatar et le solde apparaît à droite. Le survol précise quel fournisseur sert à chaque usage.
+- Avec uniquement des clés personnelles **Gemini** ou **OpenAI**, le logo du fournisseur remplace le chevron. Si les deux fournisseurs sont utilisés, leurs logos apparaissent côte à côte, celui de l’assistant en premier. Les [logos de Lobe Icons](https://github.com/lobehub/lobe-icons/tree/master/packages/static-svg) sont hébergés avec l’application.
 
 Le menu du compte donne accès aux deux indicateurs dès que les comptes correspondants sont connectés. **Détail de la consommation** indique la part du quota Trame utilisée par l’assistant et les images. Le menu permet aussi d’actualiser le solde OpenRouter manuellement, de consulter les éventuels crédits offerts sous conditions et d’accéder à la facturation de Google Gemini et d’OpenAI. Le plafond de la clé OpenRouter peut limiter les dépenses.
 

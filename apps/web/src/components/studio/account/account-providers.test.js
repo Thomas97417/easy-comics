@@ -20,7 +20,7 @@ async function setup(active) {
   const { ui, button } = await mount(project, "/atelier", "L’orage", {
     queries: {
       "auth:getCurrentUser": query({ _id: "creator", name: "Camille" }),
-      "agent/keys:connection": query({ connected: true, billing: { subscription } }),
+      "agent/keys:connection": query({ connected: true, gemini: true, openai: true, billing: { subscription } }),
       "agent/studio:conversations": query([
         { title: "Le phare", providers: { chat: "trame", images: "trame" } },
         { title: "La forêt", conversationKey: crypto.randomUUID(), providers: { chat: "openrouter", images: "openrouter" } },
@@ -37,16 +37,48 @@ async function setup(active) {
   }
   indicators(true, false);
   fireEvent.click(button("Agent IA"));
-  return { ui, button, indicators, action, messages };
+  return { ui, button, account, indicators, action, messages };
 }
 
-test("les indicateurs suivent les modèles du brouillon et la conversation sélectionnée", async () => {
-  const { ui, button, indicators, action } = await setup();
+async function openDraftModels(ui) {
   fireEvent.click(await ui.findByRole("button", { name: "Nouvelle conversation" }));
   fireEvent.mouseDown(await ui.findByRole("button", { name: "Modèles et réglages" }), { button: 0 });
   const menu = within(await ui.findByRole("menu"));
   const section = name => fireEvent.click(menu.getByRole("menuitem", { name }));
   const choose = name => fireEvent.click(menu.getByRole("menuitemradio", { name }));
+  return { section, choose };
+}
+
+test("les logos suivent les clés utilisées, dans l’ordre assistant puis images et sans doublon", async () => {
+  const { ui, account, indicators } = await setup();
+  const logos = () => within(account).queryAllByRole("img").map(image => image.alt);
+  expect(logos()).toEqual([]);
+  const { section, choose } = await openDraftModels(ui);
+  section(/^Conversation/);
+  choose(/Gemini 3.8 Flash Google Gemini/);
+  indicators(true, false);
+  expect(logos()).toEqual([]);
+  section(/^Illustration/);
+  choose(/Nano Banana 2.1 Google Gemini/);
+  indicators(false, false);
+  expect(logos()).toEqual(["Google Gemini"]);
+  expect(account.querySelector("svg")).toBeNull();
+  choose(/GPT Image 2.6 Flare OpenAI/);
+  expect(logos()).toEqual(["Google Gemini", "OpenAI"]);
+  section(/^Conversation/);
+  choose(/Sol OpenAI/);
+  expect(logos()).toEqual(["OpenAI"]);
+  section(/^Illustration/);
+  choose(/Nano Banana 2.1 Google Gemini/);
+  expect(logos()).toEqual(["OpenAI", "Google Gemini"]);
+  choose(/Nano Banana 2.1 OpenRouter/);
+  indicators(false, true);
+  expect(logos()).toEqual([]);
+});
+
+test("les indicateurs suivent les modèles du brouillon et la conversation sélectionnée", async () => {
+  const { ui, button, indicators, action } = await setup();
+  const { section, choose } = await openDraftModels(ui);
   section(/^Illustration/);
   choose(/Nano Banana 2.1 OpenRouter/);
   indicators(true, true);
