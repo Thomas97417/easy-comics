@@ -253,7 +253,7 @@ test("les onglets et le menu de format restent accessibles même sans résultat"
   });
 });
 
-test("changer de format retire les séries à la une du format précédent pendant le chargement", () => {
+test("changer de format conserve la mise en avant précédente sans la mélanger aux résultats", () => {
   withDom(() => {
     const first = { page: [series], continueCursor: "", isDone: true };
     const client = {
@@ -265,8 +265,10 @@ test("changer de format retire les séries à la une du format précédent penda
     });
     expect(result.current.featured).toEqual([series]);
     rerender("webtoon");
-    expect(result.current.featured).toEqual([]);
-    expect(result.current.loadingFeatured).toBe(true);
+    expect(result.current.featured).toEqual([series]);
+    expect(result.current.results).toEqual([]);
+    expect(result.current.refreshingFeatured).toBe(true);
+    expect(result.current.loadingFeatured).toBe(false);
   });
 });
 

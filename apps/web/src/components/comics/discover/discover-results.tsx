@@ -1,5 +1,5 @@
 import type { PaginationStatus } from "convex/react";
-import { useCallback, useContext, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactElement } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useResizeMeasurement } from "@/hooks/use-resize-measurement";
 import { cn } from "@/lib/utils";
@@ -16,28 +16,30 @@ const seriesGrid = "grid grid-cols-2 items-start gap-x-3 gap-y-6 min-[34rem]:gri
 
 type Props = {
   series: boolean;
-  tagFilter: string;
-  hasFeature: boolean;
+  queryKey: string;
+  emptyState: ReactElement | null;
   layout: CollectionLayout;
   results: (SeriesCardData | RecentChapterData)[];
   status: PaginationStatus;
   loadMore: () => void;
 };
 
-// Conserver le dernier affichage complet, même vide, tant que les nouveaux tags
-// n’ont pas rempli la grille. Une pagination du même filtre reste progressive.
-function usePreviousSeries({ series, tagFilter, results }: Props, count: number, pending: boolean) {
-  const [previous, setPrevious] = useState<{ tagFilter: string; results: Props["results"]; count: number } | null>(null);
-  if (!series) return null;
-  if (pending) return count && previous?.tagFilter === tagFilter ? null : previous;
-  if (previous?.results !== results || previous.count !== count || previous.tagFilter !== tagFilter) {
-    setPrevious({ tagFilter, results, count });
+type ResultPage = Pick<Props, "queryKey" | "results" | "emptyState"> & { count: number };
+
+// Conserver le dernier affichage complet, même vide, pendant un changement de
+// tri ou de filtre. La pagination de la même requête reste progressive.
+function usePreviousPage({ queryKey, results, emptyState }: Props, count: number, pending: boolean) {
+  const [previous, setPrevious] = useState<ResultPage | null>(null);
+  if (pending) return count > 0 && previous?.queryKey === queryKey ? null : previous;
+  if (previous?.results !== results || previous.count !== count ||
+    previous.queryKey !== queryKey || previous.emptyState !== emptyState) {
+    setPrevious({ queryKey, results, count, emptyState });
   }
   return null;
 }
 
 export function DiscoverResults(props: Props) {
-  const { series, tagFilter, hasFeature, layout, results, status, loadMore } = props;
+  const { series, queryKey, emptyState, layout, results, status, loadMore } = props;
   const grid = layout === "grid";
   const measure = useCallback((element: HTMLDivElement) => {
     if (!grid) return 0;
@@ -47,20 +49,20 @@ export function DiscoverResults(props: Props) {
   const [ref, columns] = useResizeMeasurement(measure, 0);
   const visit = useContext(DiscoverVisitContext);
   // Réinitialiser les rangées du nouveau filtre sans démonter la grille ni ses images.
-  const initialPage = { tagFilter, restoredCount: visit?.visible ?? 0, extraRows: 0 };
+  const initialPage = { queryKey, restoredCount: visit?.visible ?? 0, extraRows: 0 };
   const [page, setPage] = useState(initialPage);
-  if (page.tagFilter !== tagFilter) setPage(initialPage);
+  if (page.queryKey !== queryKey) setPage(initialPage);
   const { restoredCount, extraRows } = page;
   // Avant la mesure (SSR) et en liste, conserver la pagination de Convex.
   const initialRows = columns ? Math.max(2, Math.ceil(Math.max(6, restoredCount) / columns)) : 0;
   const limit = grid ? (initialRows + extraRows) * columns : 0;
   const count = limit ? Math.min(limit, results.length) : results.length;
   const missing = status === "Exhausted" ? 0 : Math.max(0, limit - results.length);
-  const pending = status !== "Exhausted" && (!results.length || missing > 0);
-  const previous = usePreviousSeries(props, count, pending);
-  const displayed = previous ?? { tagFilter, results, count };
+  // Le carrousel peut répondre après la liste et détermine le message à afficher à vide.
+  const pending = missing > 0 || (!count && (status !== "Exhausted" || !emptyState));
+  const previous = usePreviousPage(props, count, pending);
+  const displayed = previous ?? { results, count, emptyState };
   const visible = displayed.results.slice(0, displayed.count);
-  const empty = displayed.tagFilter && !visible.length && (previous || status === "Exhausted");
   useLayoutEffect(() => {
     if (visit && limit && !previous) visit.visible = count;
   }, [visit, limit, count, previous]);
@@ -79,11 +81,7 @@ export function DiscoverResults(props: Props) {
 
   return (
     <>
-      {hasFeature && empty && (
-        <p role="status" className="rounded-lg border bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground">
-          Aucune série ne correspond à votre sélection. Essayez de retirer un tag.
-        </p>
-      )}
+      {!visible.length && (previous || status === "Exhausted") && displayed.emptyState}
       <div
         ref={ref} data-discover-results="" aria-busy={!!previous || placeholders > 0} inert={!!previous}
         className={cn(grid ? (series ? seriesGrid : chapterGrid) : comicList,

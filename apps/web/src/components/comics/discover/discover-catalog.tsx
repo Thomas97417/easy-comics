@@ -16,6 +16,7 @@ import { DiscoverResults } from "./discover-results";
 import { DiscoverTabs } from "./discover-tabs";
 import { SeriesSortMenu } from "./series-sort-menu";
 import { ActiveSeriesTags, SeriesTagFilter, SeriesTagPanel } from "./series-tag-filter";
+import { useCatalogHighlights } from "./use-catalog-highlights";
 import { useSeriesCatalog } from "./use-series-catalog";
 
 export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recentes", tags, layout, onLayoutChange }: {
@@ -28,6 +29,7 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
   onLayoutChange: (layout: CollectionLayout) => void;
 }) {
   const chapters = useRouteList(recentChapters, series || creatorPeriod ? "skip" : formatArgs(format));
+  const chapterHighlights = useCatalogHighlights(series || creatorPeriod ? null : chapters, format);
   const catalog = useSeriesCatalog(series, sort, tags, format);
   const ranking = useCreatorRanking(creatorPeriod);
   const navigate = useNavigate({ from: "/decouvrir" });
@@ -44,12 +46,12 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
   }
   const { results, status, loadMore } = series ? catalog : chapters;
   const loading = !results.length && status !== "Exhausted";
-  const highlights = creatorPeriod ? ranking : series ? catalog : null;
-  const loadingFeatured = highlights?.loadingFeatured ?? loading;
-  const featured = highlights?.featured ?? chapters.results.slice(0, 3);
+  const highlights = series ? catalog : chapterHighlights;
+  const { featured, loadingFeatured } = creatorPeriod ? ranking : highlights;
+  const refreshing = !creatorPeriod && highlights.refreshingFeatured;
   const hasFeature = loadingFeatured || featured.length > 0;
   const carousel = hasFeature && (
-    <DiscoverFeatureCarousel key={format} items={featured} kind={creatorPeriod ? "creator" : series ? "series" : "chapter"} />
+    <DiscoverFeatureCarousel items={featured} refreshing={refreshing} kind={creatorPeriod ? "creator" : series ? "series" : "chapter"} />
   );
   if (creatorPeriod) return (
     <>
@@ -79,20 +81,27 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
         <div ref={listing} className={cn(series && "scroll-mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6 xl:gap-8")}>
           {series && <SeriesTagPanel tags={tags} onChange={filterByTags} />}
           <div className="min-w-0">
-            {!hasFeature && !format && <DiscoverFeatureEmpty series={series} />}
-            {!hasFeature && format && (
-              <p role="status" className="rounded-xl border bg-muted/40 py-10 text-center text-sm text-muted-foreground">
-                {format === "webtoon" ? "La communauté n’a pas encore publié de webtoon." : "Aucune œuvre en planches pour le moment."}
-              </p>
-            )}
             <DiscoverResults
-              key={JSON.stringify([series, format, sort])}
-              tagFilter={filtered ? tags.join(",") : ""} hasFeature={hasFeature}
+              key={series ? "series" : "chapters"}
+              queryKey={JSON.stringify([format, sort, tags])}
+              emptyState={results.length || loadingFeatured || refreshing ? null : (
+                <CatalogEmpty filtered={filtered && hasFeature} series={series} format={format} />
+              )}
               series={series} layout={layout} results={results} status={status} loadMore={loadMore}
             />
           </div>
         </div>
       </section>
     </>
+  );
+}
+
+function CatalogEmpty({ filtered, series, format }: { filtered: boolean; series: boolean; format?: FormatFilter }) {
+  if (!filtered && !format) return <DiscoverFeatureEmpty series={series} />;
+  return (
+    <p role="status" className="rounded-xl border bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground">
+      {filtered ? "Aucune série ne correspond à votre sélection. Essayez de retirer un tag."
+        : format === "webtoon" ? "La communauté n’a pas encore publié de webtoon." : "Aucune œuvre en planches pour le moment."}
+    </p>
   );
 }

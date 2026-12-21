@@ -38,12 +38,15 @@ function renderCatalog(columns, counts, series = false, visit = null) {
   const filters = new Map();
   const listeners = new Set();
   const client = {
-    watchQuery(_, { tags, paginationOpts: { cursor, numItems } }) {
-      if (numItems === 3) return { localQueryResult: () => pages[0], onUpdate: () => () => {} };
-      expect(numItems).toBe(12);
-      requests.add(cursor);
+    watchQuery(_, { tags, sort, webtoon, paginationOpts: { cursor, numItems } }) {
+      if (numItems !== 3) {
+        expect(numItems).toBe(12);
+        requests.add(cursor);
+      }
+      const filtered = tags || sort || webtoon !== undefined;
+      const key = JSON.stringify([tags, sort, webtoon]);
       return {
-        localQueryResult: () => tags ? filters.get(tags.join(","))?.[Number(cursor)] : pages[Number(cursor)],
+        localQueryResult: () => (filtered ? filters.get(key) : pages)?.[Number(cursor)],
         onUpdate(update) {
           listeners.add(update);
           return () => listeners.delete(update);
@@ -63,13 +66,13 @@ function renderCatalog(columns, counts, series = false, visit = null) {
   const { container, rerender, unmount } = render(catalog());
   const region = within(container).getByRole("region", { name: series ? "Séries à suivre" : "Derniers chapitres" });
   return {
-    region, requests, unmount,
+    region, container, requests, unmount,
     titles: () => Array.from(region.querySelectorAll("h3"), (title) => title.textContent),
     more: () => within(region).queryByRole("button", { name: "Afficher la suite" }),
     resize: (count) => act(() => resize(count)),
     change: (props) => rerender(catalog(props)),
-    filteredPages(tags, ...counts) {
-      filters.set(tags.join(","), counts.map((count, i) => ({
+    filteredPages({ tags, sort, webtoon }, ...counts) {
+      filters.set(JSON.stringify([tags, sort, webtoon]), counts.map((count, i) => ({
         page: pages[0].page.slice(0, count), continueCursor: String(i + 1), isDone: i === counts.length - 1,
       })));
       act(() => listeners.forEach(update => update()));
@@ -109,9 +112,9 @@ test("les changements rapides de tags gardent les cartes en place et réinitiali
 
     const tags = ["Action", "Sport"];
     ui.change({ tags });
-    ui.filteredPages(["Action"], 1);
+    ui.filteredPages({ tags: ["Action"] }, 1);
     expect(ui.titles()).toEqual(original);
-    ui.filteredPages(tags, 0, 12);
+    ui.filteredPages({ tags }, 0, 12);
     expect(ui.titles()).toEqual(original.slice(0, 8));
     expect(grid.firstElementChild).toBe(first);
     expect(grid.getAttribute("aria-busy")).toBe("false");
@@ -128,18 +131,65 @@ test("en liste, une sélection vide reste affichée jusqu’à la réponse du fi
     ui.change({ layout: "list", tags: ["Sport"] });
     expect(ui.region.querySelector('[data-slot="skeleton"]')).toBeNull();
     expect(ui.titles()).toHaveLength(12);
-    ui.filteredPages(["Sport"], 0);
+    ui.filteredPages({ tags: ["Sport"] }, 0);
     expect(ui.titles()).toEqual([]);
     ui.change({ layout: "list", tags: ["Action"] });
     expect(ui.region.querySelector('[data-slot="skeleton"]')).toBeNull();
     expect(within(ui.region).getByRole("status").textContent).toContain("Aucune série");
-    ui.filteredPages(["Action"], 2);
+    ui.filteredPages({ tags: ["Action"] }, 2);
     expect(ui.titles()).toHaveLength(2);
     expect(within(ui.region).queryByRole("status")).toBeNull();
     ui.change({ layout: "list", tags: [] });
     expect(ui.titles()).toHaveLength(12);
   });
 });
+
+test("le tri conserve la grille des séries jusqu’à la réponse du dernier tri demandé", () => {
+  withDom(() => {
+    const ui = renderCatalog(4, [12, 12], true);
+    fireEvent.click(ui.more());
+    const grid = ui.region.querySelector("[data-discover-results]");
+    const first = grid.firstElementChild;
+    ui.change({ sort: "vues" });
+    ui.change({ sort: "titre" });
+    ui.filteredPages({ sort: "vues" }, 1);
+    expect(ui.titles()).toHaveLength(16);
+    expect(grid.hasAttribute("inert")).toBe(true);
+    expect(ui.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+    ui.filteredPages({ sort: "titre" }, 12);
+    expect(ui.titles()).toHaveLength(8);
+    expect(grid.firstElementChild).toBe(first);
+    expect(grid.hasAttribute("inert")).toBe(false);
+    expect(ui.more()).toBeTruthy();
+  });
+});
+
+for (const series of [true, false]) {
+  test(`le format des ${series ? "séries" : "chapitres"} conserve la liste, le carrousel et les états vides`, () => {
+    withDom(() => {
+      const ui = renderCatalog(4, [12], series);
+      ui.change({ layout: "list" });
+      const carousel = ui.container.querySelector("section[aria-roledescription]");
+      const grid = ui.region.querySelector("[data-discover-results]");
+      ui.change({ layout: "list", format: "webtoon" });
+      expect(ui.titles()).toHaveLength(12);
+      expect(grid.hasAttribute("inert")).toBe(true);
+      expect(carousel.isConnected).toBe(true);
+      expect(carousel.hasAttribute("inert")).toBe(true);
+      expect(ui.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+      ui.filteredPages({ webtoon: true }, 0);
+      expect(ui.titles()).toEqual([]);
+      expect(within(ui.region).getByRole("status").textContent).toContain("pas encore publié de webtoon");
+      ui.change({ layout: "list", format: "planches" });
+      expect(ui.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+      expect(within(ui.region).getByRole("status").textContent).toContain("pas encore publié de webtoon");
+      ui.filteredPages({ webtoon: false }, 2);
+      expect(ui.titles()).toHaveLength(2);
+      expect(grid.hasAttribute("inert")).toBe(false);
+      expect(within(ui.region).queryByRole("status")).toBeNull();
+    });
+  });
+}
 
 test("au retour du lecteur, les rangées et la réserve reviennent avant les réponses de Convex", () => {
   withDom(() => {
@@ -202,6 +252,7 @@ test("la grille se redimensionne et réutilise les cartes en réserve avant la p
     expect(ui.titles()).toHaveLength(28);
     ui.resize(5);
     expect(ui.titles()).toHaveLength(20);
+    ui.filteredPages({ webtoon: true }, 12);
     ui.change({ format: "webtoon" });
     expect(ui.titles()).toHaveLength(10);
   });
