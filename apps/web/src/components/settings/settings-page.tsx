@@ -15,7 +15,7 @@ import "./settings.css";
 const sections = {
   profile: {
     label: "Profil",
-    description: "Gérez votre photo, votre nom et votre adresse e-mail.",
+    description: "Gérez votre photo, votre nom, votre adresse e-mail et vos alertes.",
     Icon: UserRound,
   },
   security: {

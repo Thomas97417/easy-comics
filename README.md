@@ -75,6 +75,23 @@ Ces variables peuvent aussi être définies avec `bunx --bun convex env set NOM_
 
 Les e-mails chargent les illustrations de `apps/web/public/email/` depuis `SITE_URL`. Si cette URL pointe vers `localhost`, les messageries externes ne peuvent pas afficher les illustrations. Le texte et le bouton restent visibles.
 
+#### Alertes de nouveaux chapitres
+
+Chaque lecteur peut activer les alertes avec la cloche d’une série suivie. Le suivi seul ne déclenche aucun e-mail. **Paramètres → Profil → Alertes par e-mail** suspend ou reprend les envois sans perdre la sélection. Arrêter de suivre une série efface son alerte.
+
+Les parutions immédiates et programmées utilisent la même file Resend que les messages d’authentification. Seules les adresses vérifiées reçoivent les alertes. Les corrections, les imports et le suivi d’un auteur seul ne déclenchent aucun envoi. Le lien dans l’e-mail ouvre une confirmation publique, sans connexion. Le désabonnement en un clic des messageries fonctionne par POST. Les images et le désabonnement utilisent les actions HTTP Convex. Vérifier que `VITE_CONVEX_SITE_URL` désigne le même déploiement que le backend.
+
+Les deux seuils facultatifs suivants se règlent sur Convex. Ils s’appliquent aux **nouveaux envois d’alertes** et comptent tous les messages mis en file par Trame, y compris les e-mails d’authentification.
+
+| Variable | Valeur par défaut | Période |
+| --- | ---: | --- |
+| `CHAPTER_EMAIL_DAILY_LIMIT` | 80 | Jour UTC en cours |
+| `CHAPTER_EMAIL_MONTHLY_LIMIT` | 2 400 | Jour UTC en cours et 30 jours précédents |
+
+Une valeur nulle ou invalide suspend les alertes. Les messages d’authentification restent prioritaires et ne sont jamais bloqués par ces seuils. En cas de dépassement, les alertes restantes sont réévaluées une seule fois à 00 h 01 UTC le lendemain et abandonnées après 24 h. Les notifications dans Trame restent disponibles.
+
+Les compteurs sont propres au déploiement et démarrent à la mise en service. Ils ignorent les envois antérieurs, les autres applications et les e-mails entrants du compte Resend. Ajuster les seuils en gardant une marge pour ces usages et pour l’authentification, selon les [quotas du compte](https://resend.com/docs/knowledge-base/account-quotas-and-limits).
+
 ### 5. Lancer l’application
 
 Depuis la racine du dépôt :

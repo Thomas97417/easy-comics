@@ -16,7 +16,7 @@ export const Route = createFileRoute("/policy")({
 function PolicyPage() {
   return (
     <LegalPage
-      title={title} updated="2026-12-20" sections={sections}
+      title={title} updated="2026-12-21" sections={sections}
       related={{ to: "/terms", label: "Conditions d’utilisation" }}
     />
   );
@@ -69,6 +69,12 @@ const sections = [
           Les commentaires sont publics. Trame enregistre vos mentions « J’aime » pour calculer les
           compteurs et vos abonnements pour vous signaler les nouveautés des créateurs que vous suivez.
         </p>
+        <p>
+          Si vous activez la cloche d’une série suivie, Trame enregistre ce choix et vous signale
+          les nouveaux chapitres par e-mail. Vous pouvez couper les alertes de cette série depuis sa
+          fiche ou le lien de désabonnement de chaque e-mail, et les suspendre pour toutes les séries
+          dans les <Link to="/settings">paramètres de votre profil</Link>.
+        </p>
       </>
     ),
   },
@@ -100,7 +106,8 @@ const sections = [
     content: (
       <p>
         Trame utilise Convex pour les données du compte et les projets, Cloudflare R2 pour le stockage
-        de fichiers et Resend pour les e-mails de vérification et de réinitialisation du mot de passe.
+        de fichiers et Resend pour les e-mails de vérification, de réinitialisation du mot de passe
+        et d’alerte de nouveaux chapitres.
         Si vous vous connectez avec Google ou GitHub, le service choisi transmet à Trame des informations
         de profil comme votre nom, votre adresse e-mail et votre photo.
       </p>
