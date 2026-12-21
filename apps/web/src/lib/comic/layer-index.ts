@@ -1,4 +1,4 @@
-import { layerLocations, type LayerLocation } from "./layer-stack";
+import { layerLocations, panelFrame, type LayerLocation } from "./layer-stack";
 import type { Layer, LayerEntry } from "./model";
 
 // A single snapshot for the editor, the layer panel and drag validation.
@@ -29,6 +29,23 @@ export function indexLayers(entries: LayerEntry[]) {
 }
 
 export type LayerIndex = ReturnType<typeof indexLayers>;
+
+// A selected mask carries all its artwork via panelEdits. Clipped images may be
+// much larger than the case and must not enlarge the selection on the canvas.
+export function canvasLayersFor(index: LayerIndex, ids: ReadonlySet<string>) {
+  return index.layers.filter((layer) => {
+    if (!ids.has(layer.id)) return false;
+    return !index.byId.get(layer.id)?.ancestors.some((group) => {
+      const frame = panelFrame(group);
+      return frame && frame.id !== layer.id && ids.has(frame.id);
+    });
+  });
+}
+
+export function groupCanvasLayers(index: LayerIndex, id: string) {
+  const { selectedEntryIds } = indexedSelection(index, new Set([id]));
+  return canvasLayersFor(index, selectedEntryIds);
+}
 
 export function indexedSelection(index: LayerIndex, ids: ReadonlySet<string>) {
   const selectedEntries: LayerEntry[] = [];

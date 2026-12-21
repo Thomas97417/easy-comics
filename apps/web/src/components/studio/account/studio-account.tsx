@@ -72,8 +72,9 @@ function AccountButton({ anchor, selection }: { anchor: RefObject<HTMLDivElement
   const sub = usesTrame && subscription?.usage ? subscription : undefined;
   const mixed = !!sub && !!credits;
   const hasIndicator = !!sub || !!credits || direct.length > 0;
+  const avatarSize = !mixed ? "size-8 text-sm" : sub.topup ? "size-5 text-xs" : "size-7 text-sm";
   const profile = <ProfileAvatar name={name} src={avatar}
-    className={`${mixed ? "size-7" : "size-8"} bg-accent text-sm text-accent-foreground`} />;
+    className={cn("bg-accent text-accent-foreground", avatarSize)} />;
   const position = {
     anchor, side: "top", sideOffset: 0, align: "start", collisionPadding: 0,
     collisionAvoidance: { side: "none", align: "none" },
@@ -111,8 +112,11 @@ function AccountButton({ anchor, selection }: { anchor: RefObject<HTMLDivElement
             {sub && (
               <>
                 <strong className="font-semibold tabular-nums">
-                  {mixed ? (trameFirst ? "Assistant" : "Images") : "Quota"} Trame · {percent(sub.remaining)} restants
+                  {mixed ? (trameFirst ? "Assistant" : "Images") : "Quota mensuel"} Trame · {percent(sub.remaining)} restants
                 </strong>
+                {sub.topup && <strong className="font-semibold text-teal-700 tabular-nums dark:text-teal-400">
+                  Recharges · {percent(sub.topup.remaining)} restants
+                </strong>}
                 <ResetTime subscription={sub} />
               </>
             )}

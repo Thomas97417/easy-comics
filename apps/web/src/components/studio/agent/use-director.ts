@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { requestWithAnnotations } from "@my-better-t-app/backend/agent/annotations";
 import { canDirect } from "@my-better-t-app/backend/agent/direction";
 import { planSchema } from "@my-better-t-app/backend/agent/commands";
 import { reviewPlan } from "@my-better-t-app/backend/agent/review";
@@ -15,8 +16,8 @@ import type { Proposal } from "./use-proposal";
 import { flexibleCut } from "@/lib/comic/agent/composition/panorama";
 
 export function compositionScope(turn: Turn) {
-  const staged = !!turn.replayedFrom || turn.operations?.some(op => op.tool === "planArtwork");
-  return { ...turn.scope, refineCuts: staged && flexibleCut(turn.text) };
+  const request = requestWithAnnotations(turn.text, turn.annotations);
+  return { ...turn.scope, refineCuts: flexibleCut(request) };
 }
 
 function geometry(proposal: Proposal) {

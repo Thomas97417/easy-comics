@@ -23,9 +23,16 @@ export function NumberPreviewProvider({ children }: { children: ReactNode }) {
 }
 
 export function useLayerNumber(id: string, onChange: (patch: LayerUpdate) => void) {
+  return useTransformNumber((patch) => [{ id, patch }], onChange);
+}
+
+export function useTransformNumber(
+  toEdits: (patch: LayerUpdate) => LayerEdit[],
+  onChange: (patch: LayerUpdate) => void,
+) {
   const preview = useContext(SetPreview);
   return (patch: (value: number) => LayerUpdate) => ({
-    onPreview: (value: number | null) => preview(value === null ? null : { edits: [{ id, patch: patch(value) }] }),
+    onPreview: (value: number | null) => preview(value === null ? null : { edits: toEdits(patch(value)) }),
     onCommit: (value: number) => onChange(patch(value)),
   });
 }

@@ -45,6 +45,7 @@ export async function setup(http) {
     "./comics/publishing.ts": () => import("../convex/comics/publishing"),
     "./http.ts": () => ({ default: http }),
     "./billing/polar.ts": () => import("../convex/billing/polar"),
+    "./billing/orders.ts": () => import("../convex/billing/orders"),
     "./auth.ts": () => import("../convex/auth"),
     "./agent/turns.ts": () => import("../convex/agent/turns"),
     "./agent/keys.ts": () => import("../convex/agent/keys"),

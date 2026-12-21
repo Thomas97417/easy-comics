@@ -64,10 +64,6 @@ export function Workspace({
   const preview = useContext(PagePreview);
   const page = useMemo(() => preview && original === editor.page
     ? fitPageSettings({ ...original, ...preview }) : original, [preview, original, editor.page]);
-  // A case chosen by its folder in the layer list has one set of canvas handles.
-  const canvasSelection = useMemo(() =>
-    editor.group?.panel && editor.frame ? [editor.frame] : editor.selectedLayers,
-  [editor.group, editor.frame, editor.selectedLayers]);
   function showInspector() {
     showProperties();
     if (!window.matchMedia("(min-width: 1024px)").matches && panel !== "properties") togglePanel("properties");
@@ -169,7 +165,7 @@ export function Workspace({
         bubbleToAdd={readOnly ? null : bubbleToAdd}
         layers={layers}
         protectedLayerIds={protectedLayerIds}
-        selectedLayers={canvasSelection}
+        selectedLayers={editor.canvasLayers}
         primaryId={editor.group?.panel ? editor.frame?.id : layer?.id}
         scale={scale}
         tool={canvasTool}

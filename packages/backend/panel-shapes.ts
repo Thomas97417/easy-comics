@@ -81,36 +81,84 @@ export function validPolygon(points: Point[]) {
   return Math.abs(area) > 0.015;
 }
 
-// Intersect with each half-plane, leaving half of the requested gutter on either side.
-export function cutPolygons(frame: Outline, { from, to, gap }: Cut) {
-  const points = frame.polygon ?? rectangle;
-  const length = Math.hypot((from.x - to.x) * frame.width, (from.y - to.y) * frame.height);
-  if (length < 1) return [];
-  const parts = [1, -1].map((side) => {
-    const distance = (p: Point) => (side * cross(from, to, p) * frame.width * frame.height) / length - gap / 2;
-    const result: Point[] = [];
-    points.forEach((a, i) => {
-      const b = points[(i + 1) % points.length];
-      const u = distance(a),
-        v = distance(b);
-      if (u >= 0) result.push(a);
-      if (u * v < 0) {
-        const t = u / (u - v);
-        result.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
-      }
-    });
-    return result;
+function clipHalfPlane(points: Point[], distance: (p: Point) => number) {
+  const result: Point[] = [];
+  const distances = points.map(distance).map((d) => Math.abs(d) < 1e-8 ? 0 : d);
+  points.forEach((a, i) => {
+    const j = (i + 1) % points.length;
+    const b = points[j], u = distances[i], v = distances[j];
+    if (u >= 0) result.push(a);
+    if (u * v < 0) {
+      const t = u / (u - v);
+      result.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
+    }
   });
-  const usable = (part: Point[]) => {
-    const xs = part.map((p) => p.x),
-      ys = part.map((p) => p.y);
-    return (
-      validPolygon(part) &&
-      (Math.max(...xs) - Math.min(...xs)) * frame.width >= 8 &&
-      (Math.max(...ys) - Math.min(...ys)) * frame.height >= 8
-    );
-  };
-  return parts.every(usable) ? parts : [];
+  return result;
+}
+
+function usable(frame: Outline, part: Point[]) {
+  const xs = part.map((p) => p.x), ys = part.map((p) => p.y);
+  return (
+    validPolygon(part) &&
+    (Math.max(...xs) - Math.min(...xs)) * frame.width >= 8 &&
+    (Math.max(...ys) - Math.min(...ys)) * frame.height >= 8
+  );
+}
+
+// Parameter on the infinite line from -> to where it meets the finite edge a -> b.
+export function cutIntersection(from: Point, to: Point, a: Point, b: Point) {
+  const u = cross(from, to, a), v = cross(from, to, b);
+  if (Math.abs(v - u) < 1e-12) return;
+  const edgePosition = u / (u - v);
+  if (edgePosition < -1e-8 || edgePosition > 1 + 1e-8) return;
+  return cross(a, b, from) / (v - u);
+}
+
+// A stroke splits only the pieces it travels through. Compare the span of the
+// polygon on the cutting line with the open stroke (0, 1), so touching the
+// far side of a junction doesn't cut the neighbouring piece, even at zero gap.
+function crossesPiece(points: Point[], from: Point, to: Point) {
+  let first = Infinity, last = -Infinity;
+  for (let i = 0; i < points.length; i++) {
+    const t = cutIntersection(from, to, points[i], points[(i + 1) % points.length]);
+    if (t === undefined) continue;
+    first = Math.min(first, t);
+    last = Math.max(last, t);
+  }
+  return first < last && first < 1 - 1e-8 && last > 1e-8;
+}
+
+// Keep all pieces in the original frame so crossing cuts share the same pixel gutter.
+export function cutPolygons(frame: Outline, input: Cut | Cut[], splits?: number[][]) {
+  let parts = [frame.polygon ?? rectangle];
+  for (const { from, to, gap } of Array.isArray(input) ? input : [input]) {
+    const length = Math.hypot((from.x - to.x) * frame.width, (from.y - to.y) * frame.height);
+    if (length < 1) return [];
+    const next: Point[][] = [];
+    const divided: number[] = [];
+    for (const [index, part] of parts.entries()) {
+      if (parts.length > 1 && !crossesPiece(part, from, to)) {
+        next.push(part);
+        continue;
+      }
+      const before = next.length;
+      for (const side of [1, -1]) {
+        const clipped = clipHalfPlane(part, (p) =>
+          (side * cross(from, to, p) * frame.width * frame.height) / length - gap / 2,
+        );
+        if (clipped.length < 3) continue;
+        if (!usable(frame, clipped)) return [];
+        next.push(clipped);
+      }
+      if (next.length === before) return [];
+      if (next.length === before + 2) divided.push(index);
+    }
+    // Every line must divide at least one piece. Never silently ignore a duplicate.
+    if (next.length <= parts.length) return [];
+    splits?.push(divided);
+    parts = next;
+  }
+  return parts.length > 1 ? parts : [];
 }
 
 export type PanelShape = (typeof shapes)[number]["id"];

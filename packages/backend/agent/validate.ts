@@ -4,7 +4,7 @@ import { shapePoints } from "../panel-shapes";
 import { checkBubble } from "./bubbles";
 import { planSchema, isImageCommand, type AgentContext, type AgentPlan } from "./commands";
 import { ensure, planLayers } from "./layer-validation";
-import { layoutBounds } from "./layout";
+import { effectBounds, layoutBounds, soundBounds } from "./layout";
 import { validatePageCommand, type PageCommand } from "./pages";
 
 export { lockedLayerIds } from "./layer-validation";
@@ -12,9 +12,14 @@ export type Drawing = { id: string; prompt: string; aspect: number; edit: boolea
 
 // Resolve the same identifiers, authorization and dimensions before billing and before rendering.
 export function validatePlan(value: unknown, context: AgentContext) {
+  const { plan, drawings } = simulatePlan(value, context);
+  return { plan, drawings };
+}
+
+export function simulatePlan(value: unknown, context: AgentContext) {
   const plan = planSchema.parse(value);
   const pages = new Map(context.pages.map((page) => [page.id, page]));
-  const forPage = planLayers(context);
+  const { forPage, targets } = planLayers(context);
   const drawings: Drawing[] = [];
   const touched = new Set<string>();
   let cover: string | undefined;
@@ -70,6 +75,8 @@ export function validatePlan(value: unknown, context: AgentContext) {
       ensure(drawings.length <= 16, "Limite de seize illustrations par demande.");
     } else if (c.tool === "groupLayers") {
       layers.group(c.id, c.ids, page);
+    } else if (c.tool === "transformGroup" || c.tool === "ungroupLayers") {
+      layers.modifyGroup(c);
     } else if (c.tool === "updateLayer") {
       layers.update(c.id, c.patch);
     } else if (c.tool === "cutPanel") {
@@ -80,7 +87,12 @@ export function validatePlan(value: unknown, context: AgentContext) {
       layers.move(c);
     } else {
       const kind = c.tool === "addBubble" ? "bubble" : c.tool === "addEffect" ? "effect" : "text";
-      const t = layers.insert(c.id, kind, c.bounds ?? page);
+      const parent = c.panelId ? layers.panel(c.panelId) : undefined;
+      const box = c.bounds ?? (c.tool === "addSound" ? soundBounds(page, parent) : effectBounds(page, parent));
+      const t = layers.insert(c.id, kind, box);
+      if ("rotation" in c && c.rotation !== undefined) t.rotation = c.rotation;
+      else if (c.tool === "addEffect" || c.tool === "addSound")
+        t.rotation = (parent?.rotation ?? 0) - (c.tool === "addSound" ? 7 : 0);
       if (c.tool === "addBubble") t.bubbleShape = checkBubble(undefined, c);
       t.sound = c.tool === "addSound";
       if ("text" in c) t.text = c.text;
@@ -89,7 +101,7 @@ export function validatePlan(value: unknown, context: AgentContext) {
       if (c.panelId) layers.attach(c.id, c.panelId, overflow);
     }
   }
-  return { plan, drawings };
+  return { plan, drawings, targets };
 }
 
 export function revisePlan(plan: AgentPlan, changes: { index: number; value: string }[]): AgentPlan {

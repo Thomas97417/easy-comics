@@ -232,7 +232,8 @@ export const messages = query({
         const sourcePlan = turn.plan ? planSchema.safeParse(JSON.parse(turn.plan)).data : undefined;
         const existing = sourcePlan?.commands.some((c) => c.tool === "updatePage" ||
           c.tool === "editImage" || c.tool === "generateImage" || c.tool === "updateLayer" || c.tool === "cutPanel" ||
-          c.tool === "moveLayer" || c.tool === "removeFromPanel" || ("panelId" in c && c.panelId));
+          c.tool === "moveLayer" || c.tool === "removeFromPanel" || c.tool === "transformGroup" ||
+          c.tool === "ungroupLayers" || ("panelId" in c && c.panelId));
         const context = pending ? contextSchema.parse(JSON.parse(turn.context))
           : existing || turn.excluded?.length || turn.operations?.some(op => "focus" in op && op.focus)
             ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined;

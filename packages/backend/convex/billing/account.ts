@@ -1,6 +1,6 @@
 import type { QueryCtx } from "../_generated/server";
 import { polar } from "./client";
-import { configured, products, week, type Plan } from "./config";
+import { configured, monthlyBudget, packCredit, packProduct, products, type Pack, type Plan } from "./config";
 
 // A failed renewal can still be recovered by Polar. Direct the customer to
 // their portal until the subscription ends, even when AI access is suspended.
@@ -23,26 +23,50 @@ export async function activeSubscription(ctx: QueryCtx, ownerId: string) {
     for (const sub of all) {
       if (sub.productId !== ids[tier] || sub.status !== "active" || !sub.startedAt ||
           !sub.currentPeriodEnd || sub.recurringInterval !== "month" || (sub.recurringIntervalCount ?? 1) !== 1) continue;
-      const startedAt = Date.parse(sub.startedAt);
-      const expiresAt = Math.min(...[sub.currentPeriodEnd, sub.endsAt, sub.endedAt]
-        .flatMap((date) => date ? [Date.parse(date)] : []));
-      if (startedAt <= now && now < expiresAt) {
-        const weekStart = startedAt + Math.floor((now - startedAt) / week) * week;
-        return { tier, id: sub.id, weekStart, expiresAt, canceling: sub.cancelAtPeriodEnd };
+      const periodStart = Date.parse(sub.currentPeriodStart);
+      const periodEnd = Date.parse(sub.currentPeriodEnd);
+      const endsAt = Math.min(...[sub.endsAt, sub.endedAt].flatMap((date) => date ? [Date.parse(date)] : []));
+      const expiresAt = Math.min(periodEnd, endsAt);
+      if (Date.parse(sub.startedAt) <= now && periodStart <= now && now < expiresAt) {
+        return {
+          tier, id: sub.id, periodStart, periodEnd, expiresAt,
+          canceling: sub.cancelAtPeriodEnd || endsAt <= periodEnd,
+        };
       }
     }
   }
 }
 
-export async function monthlyOffer(ctx: QueryCtx, tier: Plan) {
-  const id = products()[tier];
+async function fixedPrice(ctx: QueryCtx, id: string, recurring: boolean) {
   const product = await polar.getProduct(ctx, { productId: id });
-  if (!product || product.isArchived || !product.isRecurring || product.recurringInterval !== "month" ||
-      (product.recurringIntervalCount ?? 1) !== 1 || product.trialInterval) return;
+  if (!product || product.isArchived || product.isRecurring !== recurring || product.trialInterval) return;
+  if (recurring ? product.recurringInterval !== "month" || (product.recurringIntervalCount ?? 1) !== 1
+    : product.recurringInterval != null) return;
   const prices = product.prices.filter((price) => !price.isArchived);
   const [price] = prices;
   if (prices.length !== 1 || price.amountType !== "fixed" || !price.priceCurrency || !price.priceAmount) return;
-  return { tier, amount: price.priceAmount, currency: price.priceCurrency };
+  if (price.priceAmount > 0) return { amount: price.priceAmount, currency: price.priceCurrency };
+}
+
+export async function monthlyOffer(ctx: QueryCtx, tier: Plan) {
+  if (!monthlyBudget(tier)) return;
+  const price = await fixedPrice(ctx, products()[tier], true);
+  if (price) return { tier, ...price };
+}
+
+export async function topupOffer(ctx: QueryCtx, size: Pack) {
+  const productId = packProduct(size);
+  if (!productId) return;
+  const price = await fixedPrice(ctx, productId, false);
+  if (price) return { productId, ...price };
+}
+
+export async function topupOffers(ctx: QueryCtx, budget: number) {
+  const offers = await Promise.all((Object.keys(packCredit) as Pack[]).map(async (size) => {
+    const price = await topupOffer(ctx, size);
+    if (price) return { size, amount: price.amount, currency: price.currency, percent: 100 * packCredit[size] / budget };
+  }));
+  return offers.filter(offer => offer !== undefined);
 }
 
 export function usageFor(ctx: QueryCtx, ownerId: string, subscriptionId: string) {

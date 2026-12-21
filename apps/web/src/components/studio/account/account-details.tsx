@@ -2,8 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, X } from "lucide-react";
 import { providerNames } from "@my-better-t-app/backend/agent/models";
 import { directProviders } from "@/components/agent-access/provider-panel";
+import { TopupLink } from "@/components/subscription/topup-link";
 import { Usage } from "@/components/subscription/usage";
 import { PopoverClose, PopoverTitle } from "@/components/ui/popover";
+import { availableQuota, lowQuotaPercent } from "@/lib/comic/agent/limits";
 import { useStudioAgent } from "../agent/studio-agent";
 import { IconButton } from "../studio-controls";
 import { BalanceDetails, type OpenRouterBalance } from "./openrouter-balance";
@@ -22,8 +24,9 @@ export function AccountDetails({ balance, trameFirst }: { balance: OpenRouterBal
   const personal = connections.openrouter || direct.length > 0;
   const quota = sub && (
     <div className="px-3.5 pb-2">
-      {personal && <h3 className="mb-1 font-semibold">Quota Trame</h3>}
+      {personal && <h3 className="mb-1 font-semibold">Quota mensuel Trame</h3>}
       <Usage compact subscription={sub} />
+      {!!sub.packs?.length && <div className="mt-3"><TopupLink featured={availableQuota(sub) <= lowQuotaPercent} /></div>}
     </div>
   );
 
@@ -31,7 +34,7 @@ export function AccountDetails({ balance, trameFirst }: { balance: OpenRouterBal
     <>
       <div className="sticky top-0 z-10 flex items-center justify-between bg-popover py-2 pr-2 pl-3.5">
         <PopoverTitle className="text-[15px] font-semibold tracking-tight">
-          {sub && !personal ? "Quota Trame" : "Mon compte IA"}
+          {sub && !personal ? "Quota mensuel Trame" : "Mon compte IA"}
         </PopoverTitle>
         <PopoverClose render={<IconButton label="Fermer le compte" />}><X /></PopoverClose>
       </div>

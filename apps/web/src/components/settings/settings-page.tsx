@@ -38,7 +38,7 @@ const sections = {
 export type SettingsSection = keyof typeof sections;
 const sectionIds = Object.keys(sections) as SettingsSection[];
 
-export function SettingsPage({ section, checkout }: { section: SettingsSection; checkout?: boolean }) {
+export function SettingsPage({ section, checkout, recharge }: { section: SettingsSection; checkout?: boolean; recharge?: string }) {
   const user = useCurrentUser();
   const { isLoading } = useConvexAuth();
   const { label, description } = sections[section];
@@ -78,7 +78,7 @@ export function SettingsPage({ section, checkout }: { section: SettingsSection; 
 
         {user ? (
           <>
-            {section === "subscription" && <SubscriptionPanel ownerId={user._id} checkout={checkout} />}
+            {section === "subscription" && <SubscriptionPanel ownerId={user._id} checkout={checkout} recharge={recharge} />}
             <ProfilePanel
               active={section === "profile"}
               image={user.image ?? undefined}

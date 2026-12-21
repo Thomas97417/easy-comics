@@ -2,8 +2,9 @@ import { ConvexError } from "convex/values";
 import { studioOnly, trameChat, trameImages } from "../../agent/catalog";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { activeSubscription, usageFor } from "./account";
-import { micros, configured, week, weeklyBudget } from "./config";
+import { activeSubscription, topupOffers, usageFor } from "./account";
+import { configured, micros, monthlyBudget } from "./config";
+import { activeCredits, allocate, creditLeft, creditSummary, reconcile } from "./credits";
 
 // Conservative admission estimates, not the final price. Reconcile against
 // usage.cost for each individual request, including intermediate tool calls.
@@ -38,30 +39,46 @@ function estimate(model: string, price?: number) {
 async function access(ctx: QueryCtx, ownerId: string) {
   const sub = await activeSubscription(ctx, ownerId);
   if (!sub) return;
-  const budget = weeklyBudget(sub.tier);
+  const budget = monthlyBudget(sub.tier);
   if (!budget) return;
-  const usage = await usageFor(ctx, ownerId, sub.id);
-  const counters = usage?.weekStart === sub.weekStart
-    ? { weekStart: sub.weekStart, chat: usage.chat, images: usage.images }
-    : { weekStart: sub.weekStart, chat: 0, images: 0 };
+  const at = Date.now();
+  const [usage, credits] = await Promise.all([usageFor(ctx, ownerId, sub.id), activeCredits(ctx, ownerId, at)]);
+  // Legacy accounts only retain their last week. Import it once if it
+  // started in this billing period, keeping its marker for pending calls.
+  const current = usage && (usage.periodStart !== undefined
+    ? usage.periodStart === sub.periodStart
+    : usage.weekStart !== undefined && usage.weekStart >= sub.periodStart && usage.weekStart <= Date.now());
+  const counters = {
+    periodStart: sub.periodStart,
+    weekStart: current ? usage.weekStart : undefined,
+    chat: current ? usage.chat : 0,
+    images: current ? usage.images : 0,
+  };
   // Both counters include pending reservations and are updated in the same transaction.
-  const remaining = Math.max(0, budget - counters.chat - counters.images);
-  return { usage, sub, budget, counters, remaining };
+  const monthly = Math.max(0, budget - counters.chat - counters.images);
+  const remaining = credits.reduce((total, row) => total + creditLeft(row), monthly);
+  return { usage, sub, budget, counters, monthly, remaining, credits, at };
 }
 
 export async function billingStatus(ctx: QueryCtx, ownerId: string) {
   if (!configured()) return;
   const state = await access(ctx, ownerId);
-  if (!state) return { enabled: !!weeklyBudget("pro"), subscription: null };
-  const { budget, counters, sub, remaining } = state;
+  const pro = monthlyBudget("pro");
+  const studio = monthlyBudget("studio");
+  const studioMultiplier = pro && studio ? studio / pro : undefined;
+  if (!state) return { enabled: !!(pro || studio), studioMultiplier, subscription: null };
+  const { budget, counters, sub, remaining, monthly, credits } = state;
   const percent = (amount: number) => 100 * amount / budget;
   const balance = percent(remaining);
   const included = (id: string) => sub.tier === "studio" || !studioOnly(id);
   return {
     enabled: true,
+    studioMultiplier,
     subscription: {
       tier: sub.tier, canceling: sub.canceling, expiresAt: sub.expiresAt,
-      resetsAt: counters.weekStart + week, remaining: balance,
+      resetsAt: sub.periodEnd, remaining: percent(monthly), available: balance,
+      topup: creditSummary(credits, budget, sub.periodEnd),
+      packs: await topupOffers(ctx, budget),
       // Older clients still check these fields before sending or approving a request.
       chat: balance, images: balance,
       usage: { chat: percent(counters.chat), images: percent(counters.images) },
@@ -76,7 +93,7 @@ export async function billingStatus(ctx: QueryCtx, ownerId: string) {
 export async function imageEstimate(ctx: QueryCtx, turn: Turn) {
   if (!turn.imagePrice) return;
   const sub = await activeSubscription(ctx, turn.ownerId);
-  const budget = sub && weeklyBudget(sub.tier);
+  const budget = sub && monthlyBudget(sub.tier);
   if (budget && (sub.tier === "studio" || !studioOnly(turn.settings.imageModel)))
     return 100 * estimate(turn.settings.imageModel, turn.imagePrice) / budget;
 }
@@ -98,29 +115,28 @@ export async function checkQuota(
 
 export async function reserve(ctx: MutationCtx, turn: Turn, bucket: Bucket) {
   const chat = bucket === "chat";
-  const { usage, sub, counters, amount } = await checkQuota(ctx, turn.ownerId, bucket,
+  const { usage, sub, counters, amount, credits, budget, at, monthly } = await checkQuota(ctx, turn.ownerId, bucket,
     chat ? turn.settings.chatModel : turn.settings.imageModel, chat ? undefined : turn.imagePrice);
-  const values = { ...counters, [bucket]: counters[bucket] + amount };
+  const { parts, included } = await allocate(ctx, amount, monthly, sub.periodEnd, credits);
+  const values = { ...counters, [bucket]: counters[bucket] + included };
   const usageId = usage?._id ?? await ctx.db.insert("trameUsage", {
     ownerId: turn.ownerId, subscriptionId: sub.id, ...values,
   });
   if (usage) await ctx.db.patch(usageId, values);
   await ctx.db.patch(turn._id, {
-    reservation: { usageId, bucket, weekStart: counters.weekStart, amount },
+    reservation: {
+      usageId, bucket, periodStart: sub.periodStart, amount,
+      allocation: { parts, budget, at, periodEnd: sub.periodEnd },
+    },
   });
 }
 
 // A missing price on a successful or indeterminate call keeps the estimate.
-// A definitely unbilled rejection releases it. A late reply cannot touch a new week.
+// A definitely unbilled rejection releases it. A late reply cannot touch a new period.
 export async function settle(ctx: MutationCtx, turn: Turn, cost?: number) {
   const hold = turn.reservation;
   if (!hold) return;
   await ctx.db.patch(turn._id, { reservation: undefined });
   if (cost === undefined || !Number.isFinite(cost) || cost < 0) return;
-  const account = await ctx.db.get(hold.usageId);
-  if (account && account.weekStart === hold.weekStart) {
-    await ctx.db.patch(account._id, {
-      [hold.bucket]: Math.max(0, account[hold.bucket] - hold.amount + Math.ceil(cost * micros)),
-    });
-  }
+  await reconcile(ctx, hold, Math.ceil(cost * micros));
 }

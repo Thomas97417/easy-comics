@@ -5,7 +5,7 @@ import { requireComicUser } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { monthlyOffer, requiresPortal } from "./account";
 import { polar } from "./client";
-import { configured, plan, products, weeklyBudget } from "./config";
+import { configured, plan, products } from "./config";
 
 export const syncProducts = internalAction({
   args: {},
@@ -16,11 +16,14 @@ export const offers = query({
   args: {},
   handler: async (ctx) => {
     const user = await requireComicUser(ctx);
-    if (!configured()) return { portal: false, plans: [] };
+    const purchase = await ctx.db.query("trameTopups")
+      .withIndex("by_owner_expiry", q => q.eq("ownerId", user._id).gt("expiresAt", 0)).first();
+    const hasTopups = purchase ? true : undefined;
+    if (!configured()) return { hasTopups, portal: false, plans: [] };
     const customer = await polar.getCustomerByUserId(ctx, user._id);
-    if (customer && await requiresPortal(ctx, user._id)) return { portal: true, plans: [], manageOnly: true };
+    if (customer && await requiresPortal(ctx, user._id)) return { hasTopups, portal: true, plans: [], manageOnly: true };
     const plans = await Promise.all([monthlyOffer(ctx, "pro"), monthlyOffer(ctx, "studio")]);
-    return { portal: !!customer, plans: plans.filter((item) => item !== undefined) };
+    return { hasTopups, portal: !!customer, plans: plans.filter((item) => item !== undefined) };
   },
 });
 
@@ -36,7 +39,7 @@ export const customer = internalMutation({
     if (destination !== "portal") {
       if (await requiresPortal(ctx, user._id))
         throw new ConvexError("Vous avez déjà un abonnement. Gérez-le dans le portail Polar.");
-      if (!weeklyBudget(destination) || !await monthlyOffer(ctx, destination))
+      if (!await monthlyOffer(ctx, destination))
         throw new ConvexError("Cette offre est indisponible pour le moment.");
     }
     return { userId: user._id as string, email: user.email };
