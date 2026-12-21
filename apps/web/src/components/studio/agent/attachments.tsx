@@ -94,7 +94,7 @@ export function AttachmentList({
   attachments: ComposerAttachment[];
   gallery?: DraftGallery;
   busy?: boolean;
-  remove: (index: number) => void;
+  remove?: (index: number) => void;
 }) {
   const images = attachments.map<ImageGalleryItem>((item, index) => ({
     id: item.kind === "page" ? `page:${item.page.id}` : `image:${index}`,
@@ -106,8 +106,8 @@ export function AttachmentList({
     <ImageGallery
       images={images.concat(gallery?.items ?? [])}
       kind="attachments"
-      className="items-center gap-2 border-b px-2.5 py-2"
-      remove={(index) => index < images.length ? remove(index) : gallery?.remove(index - images.length)}
+      className={remove && "items-center gap-2 border-b px-2.5 py-2"}
+      remove={remove && ((index) => index < images.length ? remove(index) : gallery?.remove(index - images.length))}
       busy={busy}
     />
   );
