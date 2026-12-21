@@ -204,6 +204,7 @@ test("les appels d’outils et les illustrations partagent le quota Trame avec u
   await alice.mutation(agent.turns.approve, { id, changes: [] });
   while (queued.length) await queued.shift()();
   expect(calls).toHaveLength(2);
+  expect((await alice.query(agent.keys.connection, {})).balanceRevision).toBeUndefined();
   expect(await usage()).toMatchObject({ remaining: 47.5, usage: { chat: 12.5, images: 40 } });
   for (const [input, init] of globalThis.fetch.mock.calls) {
     const request = new Request(input instanceof Request ? input.clone() : input, init);

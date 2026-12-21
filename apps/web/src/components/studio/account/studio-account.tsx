@@ -10,9 +10,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useProfileImage } from "@/hooks/use-profile-image";
+import { money } from "@/lib/comic/agent/costs";
 import { useStudioAgent } from "../agent/studio-agent";
 import { AccountDetails } from "./account-details";
 import { AccountDropZone } from "./account-drop-zone";
+import { BalanceLabel, useOpenRouterBalance } from "./openrouter-balance";
 
 const accountSurface = "w-(--anchor-width) max-w-screen rounded-tr-xl border-t border-r bg-popover text-popover-foreground shadow-lg ring-0 duration-100 motion-reduce:animate-none";
 
@@ -37,6 +39,7 @@ export function StudioAccount(props: Pick<ComponentProps<typeof AccountDropZone>
 
 function AccountButton({ anchor }: { anchor: RefObject<HTMLDivElement | null> }) {
   const { user, connection, isLoading, isAuthenticated } = useStudioAgent();
+  const balance = useOpenRouterBalance();
   const avatar = useProfileImage(user?.image);
   const [open, setOpen] = useState(false);
   if (isLoading || (isAuthenticated && (!user || !connection))) {
@@ -55,7 +58,7 @@ function AccountButton({ anchor }: { anchor: RefObject<HTMLDivElement | null> })
   } as const;
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <Tooltip disabled={!sub || open}>
+      <Tooltip disabled={(!sub && !balance.data) || open}>
         <TooltipTrigger delay={180} render={
           <PopoverTrigger render={<Button type="button" variant="ghost" />}
             className="h-auto min-h-13 w-full cursor-pointer justify-start gap-2.5 rounded-xl px-2 py-1.5 text-left aria-expanded:bg-muted">
@@ -64,19 +67,25 @@ function AccountButton({ anchor }: { anchor: RefObject<HTMLDivElement | null> })
               <span className="truncate text-[13px] font-semibold">{name}</span>
               <span className="truncate text-[11.5px] font-normal text-muted-foreground">{plan}</span>
             </span>
-            {sub ? <UsageRing subscription={sub} /> : <ChevronUp aria-hidden="true" className="text-muted-foreground" />}
+            {balance.data ? <BalanceLabel remaining={balance.data.remaining} /> :
+              sub ? <UsageRing subscription={sub} /> : <ChevronUp aria-hidden="true" className="text-muted-foreground" />}
           </PopoverTrigger>
         } />
-        {sub && (
+        {(balance.data || sub) && (
           <TooltipContent {...position} showArrow={false} className={`${accountSurface} grid gap-1.5 px-3.5 py-3`}>
-            <strong className="font-semibold tabular-nums">Quota Trame · {percent(sub.remaining)} restants</strong>
-            <ResetTime subscription={sub} />
+            {balance.data && <strong className="font-semibold tabular-nums">Solde OpenRouter · {money(balance.data.remaining)}</strong>}
+            {sub && (
+              <>
+                <strong className="font-semibold tabular-nums">Quota Trame · {percent(sub.remaining)} restants</strong>
+                <ResetTime subscription={sub} />
+              </>
+            )}
           </TooltipContent>
         )}
       </Tooltip>
       <PopoverContent {...position}
         className={`${accountSurface} max-h-(--available-height) gap-0 overflow-y-auto overscroll-contain p-0 [scrollbar-width:thin]`}>
-        <AccountDetails />
+        <AccountDetails balance={balance} />
       </PopoverContent>
     </Popover>
   );

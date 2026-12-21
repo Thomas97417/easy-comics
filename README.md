@@ -297,7 +297,9 @@ Avec `TRAME_WEEKLY_USD=1.25` et `TRAME_WEEKLY_STUDIO_USD=4.15`, Studio dispose d
 
 Pour les déploiements existants, en l’absence de `TRAME_WEEKLY_USD`, Convex additionne les deux anciens budgets `TRAME_WEEKLY_CHAT_USD` et `TRAME_WEEKLY_IMAGES_USD`. La nouvelle variable, si elle existe, est prioritaire. Les dépenses et réservations de la semaine en cours restent comptabilisées sans migration.
 
-Dans l’atelier, l’anneau en bas du panneau **Pages et calques** indique le quota Trame restant. Survoler le compte pour voir le pourcentage et la date de réinitialisation. Cliquer puis ouvrir **Détail de la consommation** pour voir la part du quota hebdomadaire utilisée par l’assistant et les images. Les lignes de facturation permettent de choisir indépendamment un modèle Trame ou un fournisseur personnel pour chaque usage de la conversation active.
+Dans l’atelier, le bas du panneau **Pages et calques** affiche le [solde du compte OpenRouter personnel](https://openrouter.ai/docs/api/api-reference/credits/get-remaining-credits) en dollars si la clé autorise sa lecture. Le solde s’actualise après chaque réponse de l’agent et chaque image générée via ce compte, y compris au cours d’une série. Le plafond de la clé peut limiter les dépenses. Les éventuels crédits offerts sous conditions figurent à part dans le menu. Ouvrir le menu pour actualiser le solde manuellement ou accéder à la facturation des comptes Google Gemini et OpenAI connectés.
+
+Sans solde OpenRouter disponible, l’anneau indique le quota Trame restant pour les abonnés. Survoler le compte pour voir le pourcentage et la date de réinitialisation. Cliquer puis ouvrir **Détail de la consommation** pour voir la part du quota hebdomadaire utilisée par l’assistant et les images, même lorsque le solde OpenRouter remplace l’anneau.
 
 | Accès | Scénario et dialogues | Illustration et retouche |
 | --- | --- | --- |

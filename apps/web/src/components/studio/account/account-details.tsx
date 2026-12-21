@@ -1,31 +1,51 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, X } from "lucide-react";
+import { providerNames } from "@my-better-t-app/backend/agent/models";
+import { directProviders } from "@/components/agent-access/provider-panel";
 import { Usage } from "@/components/subscription/usage";
 import { PopoverClose, PopoverTitle } from "@/components/ui/popover";
 import { useStudioAgent } from "../agent/studio-agent";
 import { IconButton } from "../studio-controls";
+import { BalanceDetails, type OpenRouterBalance } from "./openrouter-balance";
 
 const linkClass = "flex min-h-9 items-center justify-between gap-2 rounded-md px-2 font-medium text-muted-foreground hover:bg-muted hover:text-foreground";
+const billingLinks = {
+  gemini: "https://aistudio.google.com/billing",
+  openai: "https://platform.openai.com/settings/organization/billing/overview",
+};
 
-export function AccountDetails() {
+export function AccountDetails({ balance }: { balance: OpenRouterBalance }) {
   const { connection, connections } = useStudioAgent();
   const billing = connection?.billing;
   const sub = billing?.subscription;
+  const direct = directProviders.filter((provider) => connections[provider]);
+  const personal = connections.openrouter || direct.length > 0;
 
   return (
     <>
       <div className="sticky top-0 z-10 flex items-center justify-between bg-popover py-2 pr-2 pl-3.5">
         <PopoverTitle className="text-[15px] font-semibold tracking-tight">
-          {sub ? "Quota Trame" : "Mon compte IA"}
+          {sub && !personal ? "Quota Trame" : "Mon compte IA"}
         </PopoverTitle>
         <PopoverClose render={<IconButton label="Fermer le compte" />}><X /></PopoverClose>
       </div>
+      {connections.openrouter && <BalanceDetails {...balance} />}
+      {direct.length > 0 && (
+        <div className="grid px-1.5 pb-1.5">
+          {direct.map((provider) => (
+            <a key={provider} href={billingLinks[provider]} target="_blank" rel="noreferrer" className={linkClass}>
+              Facturation {providerNames[provider]} <ArrowUpRight aria-hidden="true" className="size-3.5" />
+            </a>
+          ))}
+        </div>
+      )}
       {sub && (
         <div className="px-3.5 pb-2">
+          {personal && <h3 className="mb-1 border-t pt-3 font-semibold">Quota Trame</h3>}
           <Usage compact subscription={sub} />
         </div>
       )}
-      {!Object.values(connections).some(Boolean) && (
+      {!sub && !personal && (
         <p className="px-3.5 pb-3 text-muted-foreground">Aucun fournisseur IA connecté.</p>
       )}
       <div className="grid border-t p-1.5">

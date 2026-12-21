@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import { cleanup, fireEvent, render, within } from "@testing-library/react/pure";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterContextProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { ConvexProviderWithAuth } from "convex/react";
 import { getFunctionName } from "convex/server";
@@ -34,6 +35,7 @@ function mockProjectAgent(conversations) {
   const client = {
     setAuth: (_, ready) => ready(true),
     clearAuth: () => {},
+    action: async () => null,
     watchQuery(reference, { conversationKey }) {
       const name = getFunctionName(reference);
       return {
@@ -105,7 +107,7 @@ test("l’atelier affiche les propositions des fils jamais ouverts et prévisual
     await router.load();
     const ui = render(createElement(RouterContextProvider, { router },
       createElement(ConvexProviderWithAuth, { client: agent.client, useAuth: () => auth },
-        createElement(ComicStudio, { initialDraft }),
+        createElement(QueryClientProvider, { client: new QueryClient() }, createElement(ComicStudio, { initialDraft })),
       ),
     ));
     const pages = within(ui.getByRole("list", { name: "Pages" }));

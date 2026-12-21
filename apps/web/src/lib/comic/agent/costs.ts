@@ -1,9 +1,15 @@
 import type { Charge } from "@my-better-t-app/backend/agent/costs";
 
-const usd = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
+const usd = { style: "currency", currency: "USD" } as const;
+const detailed = new Intl.NumberFormat("fr-FR", { ...usd, maximumFractionDigits: 4 });
+const compact = new Intl.NumberFormat("fr-FR", { ...usd, currencyDisplay: "narrowSymbol" });
 
-export function money(cost: number) {
-  return cost > 0 && cost < 0.00005 ? `< ${usd.format(0.0001)}` : usd.format(cost);
+export function money(amount: number, display: "detailed" | "compact" = "detailed") {
+  const format = display === "compact" ? compact : detailed;
+  const unit = display === "compact" ? 0.01 : 0.0001;
+  if (amount > 0 && amount < unit / 2) return `< ${format.format(unit)}`;
+  if (amount < 0 && amount > -unit / 2) return `> ${format.format(-unit)}`;
+  return format.format(amount);
 }
 
 export function chargeLabel(charge: Charge) {
