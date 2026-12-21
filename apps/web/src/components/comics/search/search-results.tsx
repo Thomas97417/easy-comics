@@ -53,7 +53,10 @@ export function SearchResults({ groups, status, onSelect }: Props) {
       <Autocomplete.Status className="px-3 py-3 text-sm text-muted-foreground empty:hidden">
         {!groups.length && messages[status]}
       </Autocomplete.Status>
-      <Autocomplete.List className="max-h-[min(70dvh,var(--available-height,55dvh)-1.5rem)] overflow-y-auto overscroll-contain">
+      <Autocomplete.List
+        aria-busy={status === "pending"}
+        className="max-h-[min(70dvh,var(--available-height,55dvh)-1.5rem)] overflow-y-auto overscroll-contain"
+      >
         {groups.map(({ value, items, icon: Icon, coverSize }) => (
           <Autocomplete.Group key={value} className="not-first:mt-1 not-first:border-t not-first:pt-1">
             <Autocomplete.GroupLabel className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-primary">
