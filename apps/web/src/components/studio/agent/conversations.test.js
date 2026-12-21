@@ -63,8 +63,10 @@ test("la fin du premier envoi ne rouvre pas le fil si on a changé de conversati
     try {
       await send("Le port");
       await waitFor(() => expect(mutation).toHaveBeenCalledTimes(1));
+      expect(ui.getByRole("article", { name: "Votre message" }).textContent).toContain("Le port");
       expect(agent.keys()).toHaveLength(1);
       await choose(/^Conversation 1/);
+      expect(ui.queryByRole("article", { name: "Votre message" })).toBeNull();
       await act(async () => pending.resolve());
       await waitFor(() => expect(agent.keys()).toHaveLength(2));
       expect(picker().textContent).toContain("Conversation 1");
