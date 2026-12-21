@@ -129,13 +129,14 @@ function crossesPiece(points: Point[], from: Point, to: Point) {
 }
 
 // Keep all pieces in the original frame so crossing cuts share the same pixel gutter.
-export function cutPolygons(frame: Outline, input: Cut | Cut[]) {
+export function cutPolygons(frame: Outline, input: Cut | Cut[], splits?: number[][]) {
   let parts = [frame.polygon ?? rectangle];
   for (const { from, to, gap } of Array.isArray(input) ? input : [input]) {
     const length = Math.hypot((from.x - to.x) * frame.width, (from.y - to.y) * frame.height);
     if (length < 1) return [];
     const next: Point[][] = [];
-    for (const part of parts) {
+    const divided: number[] = [];
+    for (const [index, part] of parts.entries()) {
       if (parts.length > 1 && !crossesPiece(part, from, to)) {
         next.push(part);
         continue;
@@ -150,9 +151,11 @@ export function cutPolygons(frame: Outline, input: Cut | Cut[]) {
         next.push(clipped);
       }
       if (next.length === before) return [];
+      if (next.length === before + 2) divided.push(index);
     }
     // Every line must divide at least one piece. Never silently ignore a duplicate.
     if (next.length <= parts.length) return [];
+    splits?.push(divided);
     parts = next;
   }
   return parts.length > 1 ? parts : [];

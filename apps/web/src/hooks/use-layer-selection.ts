@@ -45,6 +45,12 @@ export function useLayerSelection(page: ComicPage, index: LayerIndex, protectedI
 
   function selectLayer(id: string | null, pageId = page.id) {
     if (id && pageId === page.id && protectedIds.has(id)) return;
+    selectAfterChange(id, pageId);
+  }
+
+  // The outgoing preview can still protect a newly committed group. Resolve
+  // selection against the new snapshot and its active protections above.
+  function selectAfterChange(id: string | null, pageId: string) {
     setSelection(selectionFor(pageId, id));
   }
 
@@ -101,6 +107,7 @@ export function useLayerSelection(page: ComicPage, index: LayerIndex, protectedI
     canvasGroupPath,
     parentGroup,
     selectLayer,
+    selectAfterChange,
     selectEntries,
     selectEntry,
     selectImportedLayer,

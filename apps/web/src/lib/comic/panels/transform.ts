@@ -1,8 +1,7 @@
 import { scaledFontSizes } from "../fonts";
-import { normalizeAngle, rotate } from "../geometry";
+import { transformGeometry, type FrameGeometry } from "@my-better-t-app/backend/geometry";
 import { flattenLayers, panelFrame } from "../layer-stack";
 import type { Layer, LayerEdit, LayerEntry, LayerUpdate } from "../model";
-import { framePoint, type FrameGeometry } from "./geometry";
 
 export function transformChild(layer: Layer, from: FrameGeometry, to: FrameGeometry): LayerUpdate {
   if (
@@ -14,33 +13,10 @@ export function transformChild(layer: Layer, from: FrameGeometry, to: FrameGeome
   ) {
     return { x: layer.x + (to.x - from.x), y: layer.y + (to.y - from.y) };
   }
-  const offset = rotate(
-    {
-      x: layer.x + layer.width / 2 - from.x - from.width / 2,
-      y: layer.y + layer.height / 2 - from.y - from.height / 2,
-    },
-    -from.rotation,
-  );
-  const center = framePoint(to, {
-    x: 0.5 + (offset.x / from.width) * (from.flipX ? -1 : 1),
-    y: 0.5 + (offset.y / from.height) * (from.flipY ? -1 : 1),
-  });
-  const sx = to.width / from.width,
-    sy = to.height / from.height;
-  const width = layer.width * sx,
-    height = layer.height * sy;
-  const flipX = from.flipX !== to.flipX,
-    flipY = from.flipY !== to.flipY;
-  const angle = (layer.rotation - from.rotation) * (flipX !== flipY ? -1 : 1);
+  const sx = to.width / from.width, sy = to.height / from.height;
   const placement = layer.kind === "image" ? layer.imagePlacement : undefined;
   return {
-    x: center.x - width / 2,
-    y: center.y - height / 2,
-    width,
-    height,
-    flipX: layer.flipX !== flipX,
-    flipY: layer.flipY !== flipY,
-    rotation: normalizeAngle(to.rotation + angle),
+    ...transformGeometry(layer, from, to),
     ...("fontSize" in layer && scaledFontSizes(layer, Math.min(sx, sy), 1)),
     ...("textStroke" in layer &&
       layer.textStroke && {

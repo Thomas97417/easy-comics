@@ -1,46 +1,11 @@
 import { clamp, type Point } from "../geometry";
 import { snapDistanceInPixels } from "../smart-guides/targets";
-import type { Cut } from "./geometry";
+import { along, direction, normal, relatedDirection, through, type CutLine } from "@my-better-t-app/backend/panel-lines";
+
+export { extendCut, type CutLine } from "@my-better-t-app/backend/panel-lines";
 
 type Size = { width: number; height: number };
-export type CutLine = Pick<Cut, "from" | "to"> & { fromStop?: number; toStop?: number };
 export type CutGuide = { label: string; reference?: number };
-
-// Directions and angles are measured in pixels. The two axes of a panel
-// generally have different scales in the editor's [0, 1] coordinates.
-function direction({ from, to }: CutLine, { width, height }: Size) {
-  return { x: (to.x - from.x) * width, y: (to.y - from.y) * height };
-}
-
-function normal({ x, y }: Point) {
-  return { x: -y, y: x };
-}
-
-function edgeDistance(origin: number, delta: number) {
-  if (!delta) return Infinity;
-  return ((delta > 0 ? 1 : 0) - origin) / delta;
-}
-
-function along(origin: Point, delta: Point, limit = Infinity) {
-  const t = Math.min(limit, edgeDistance(origin.x, delta.x), edgeDistance(origin.y, delta.y));
-  if (!Number.isFinite(t)) return origin;
-  return {
-    x: clamp(origin.x + delta.x * t, 0, 1),
-    y: clamp(origin.y + delta.y * t, 0, 1),
-  };
-}
-
-function through(origin: Point, delta: Point): CutLine {
-  return { from: along(origin, { x: -delta.x, y: -delta.y }), to: along(origin, delta) };
-}
-
-export function extendCut(line: CutLine) {
-  const span = through(line.from, { x: line.to.x - line.from.x, y: line.to.y - line.from.y });
-  return {
-    from: line.fromStop === undefined ? span.from : line.from,
-    to: line.toStop === undefined ? span.to : line.to,
-  };
-}
 
 export function snapCutEnd(origin: Point, point: Point, size: Size, lines: CutLine[], active: number) {
   const delta = direction({ from: origin, to: point }, size);
@@ -102,9 +67,7 @@ export function moveCut(line: CutLine, start: Point, point: Point, size: Size, g
 
 // Bisect the widest available piece along the chosen normal.
 export function relatedCut(line: CutLine, size: Size, parts: Point[][], perpendicular: boolean) {
-  const vector = direction(line, size);
-  const { x, y } = perpendicular ? normal(vector) : vector;
-  const delta = { x: x / size.width, y: y / size.height };
+  const delta = relatedDirection(line, size, perpendicular);
   const projection = (p: Point) => p.y * delta.x - p.x * delta.y;
   let widest = -1;
   let center = { x: 0.5, y: 0.5 };

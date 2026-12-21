@@ -1,5 +1,6 @@
-import { canMoveLocation, copyLayerEntry, layerLocation, panelFrame, updateLayerContainer } from "../layer-stack";
+import { canMoveLocation, copyLayerEntry, layerLocation, layerLocations, panelFrame, updateLayerContainer } from "../layer-stack";
 import type { FrameLayer, ImagePlacement, LayerEntry, LayerGroup } from "../model";
+import { pieceIndexes } from "@my-better-t-app/backend/panel-pieces";
 import { rotatedBounds, type Point } from "../geometry";
 import { cropFrame } from "./geometry";
 
@@ -54,19 +55,16 @@ function splitContents(group: LayerGroup, pieces: FrameLayer[]) {
       for (const stack of contents) stack.push(layer);
       continue;
     }
-    const rect = rotatedBounds(layer);
-    const overlap = boxes.map(
-      (box) =>
-        Math.max(0, Math.min(box.x + box.width, rect.x + rect.width) - Math.max(box.x, rect.x)) *
-        Math.max(0, Math.min(box.y + box.height, rect.y + rect.height) - Math.max(box.y, rect.y)),
-    );
-    const largest = Math.max(...overlap);
-    if (layer.overflow || !largest) contents[overlap.indexOf(largest)].push(layer);
-    else overlap.forEach((area, i) => {
-      if (area > 0) contents[i].push(layer);
-    });
+    for (const index of pieceIndexes(boxes, layer)) contents[index].push(layer);
   }
   return contents;
+}
+
+export function cutGroup(entries: LayerEntry[], id: string) {
+  const names = new Set(layerLocations(entries).map(({ entry }) => entry.name));
+  let number = 1;
+  while (names.has(`Découpe ${number}`)) number++;
+  return { id, name: `Découpe ${number}` };
 }
 
 export function splitPanel(

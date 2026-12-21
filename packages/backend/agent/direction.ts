@@ -2,14 +2,15 @@ import { z } from "zod";
 import { bubbleOptions, font, preset } from "./bubbles";
 import { bounds, type AgentContext, type AgentPlan } from "./commands";
 import { color, effect, percent, point, sound, textStroke } from "./graphics";
-import { validatePlan } from "./validate";
+import { simulatePlan, validatePlan } from "./validate";
+import { newFrameIds, reviseDivider } from "./cuts";
 
 // Keep identities, image requests, layer membership, order, approved copy and indices immutable.
 // The model edits the artwork added by the proposal, never the existing project.
 const change = z.strictObject({
   id: z.string().max(100),
   bounds: bounds.optional(),
-  cut: z.strictObject({ from: point, to: point }).optional(),
+  cut: z.strictObject({ from: point, to: point, index: z.number().int().min(1).max(15).optional() }).optional(),
   rotation: z.number().min(-360).max(360).optional(),
   opacity: percent.min(5).optional(),
   color: color.optional(),
@@ -55,8 +56,9 @@ function refineBubble(
 export function flexibleCut(text: string) {
   // Don't reinterpret an explicit cut position, angle or a request for equal parts.
   const prompt = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  if (/\b(egales?|egaux|symetriques?|equal|coin a coin)\b/.test(prompt)) return false;
-  return !/(diagonale|coupe|separ(?:ation|e)|divise|decoup\w*|split|cut)[^.!?\n]{0,80}(\d\s*[%°]|\d\s*[,;:/]\s*\d|milieu|centre)/.test(prompt);
+  if (/\b(egales?|egaux|symetriques?|equal|coin a coin|meme (largeur|hauteur|taille)|au (tiers|milieu|centre)|moities?|equidistantes?)\b/.test(prompt)) return false;
+  if (/\b(a|apres|avant)\s+\d+\s*(px|pixels?)\b/.test(prompt)) return false;
+  return !/(diagonale|coupe|separ(?:ation|e)|divise|decoup\w*|split|cut)[^.!?\n]{0,80}(\d\s*([%°]|degres?)|\d\s*[,;:/]\s*\d|milieu|centre)/.test(prompt);
 }
 
 export function canDirect(plan: AgentPlan) {
@@ -73,27 +75,25 @@ export function refine(original: AgentPlan, context: AgentContext, response: unk
   const existing = new Set(context.layers.map(layer => layer.id));
   const seen = new Set<string>();
   for (const { id, ...fields } of changes) {
-    if (seen.has(id)) continue;
-    if (fields.cut && flexibleCut(request)) {
-      const cut = commands.find(c => c.tool === "cutPanel" && c.secondId === id);
+    if (fields.cut) {
+      const line = (fields.cut.index ?? 1) - 1;
+      const key = id + ":" + line;
+      if (seen.has(key) || !flexibleCut(request)) continue;
+      const i = commands.findIndex(c => c.tool === "cutPanel" && newFrameIds(c)[0] === id);
+      const cut = commands[i];
       if (cut?.tool !== "cutPanel" || existing.has(cut.id) ||
         !commands.some(c => c.tool === "generateImage" && c.id === cut.id)) continue;
-      const { from, to } = fields.cut;
-      // Do not change the reading direction, gutter, or the two edges that are split.
-      if (!["x", "y"].every(key => {
-        const k = key as "x" | "y";
-        const span = cut.from[k] - cut.to[k];
-        return Math.abs(span) === 1 ? cut.from[k] === from[k] && cut.to[k] === to[k] :
-          Math.sign(span) === Math.sign(from[k] - to[k]);
-      })) continue;
-      const previous = { from: cut.from, to: cut.to };
-      Object.assign(cut, { from, to });
+      const frame = simulatePlan({ commands: commands.slice(0, i), message }, context).targets.get(cut.id);
+      const revised = frame && reviseDivider(frame, cut, line, fields.cut);
+      if (!revised) continue;
+      commands[i] = revised;
       try { validatePlan({ commands, message }, context); }
-      catch { Object.assign(cut, previous); continue; }
-      seen.add(id);
+      catch { commands[i] = cut; continue; }
+      seen.add(key);
       edits++;
       continue;
     }
+    if (seen.has(id)) continue;
     const index = commands.findIndex(c => "id" in c && c.id === id && c.tool.startsWith("add"));
     const command = commands[index];
     if (!command) {

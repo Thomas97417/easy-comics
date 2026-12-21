@@ -2,7 +2,7 @@ import type { LayerIndex } from "@/lib/comic/layer-index";
 import { panelFrame, removeLayerEntries } from "@/lib/comic/layer-stack";
 import { newText, type ComicPage, type LayerEntry, type Layer, type ImagePlacement } from "@/lib/comic/model";
 import type { useLayerSelection } from "./use-layer-selection";
-import { insertInPanel, isFrame, panelTarget, splitPanel } from "@/lib/comic/panels/contents";
+import { cutGroup, insertInPanel, isFrame, panelTarget, splitPanel } from "@/lib/comic/panels/contents";
 import { panelCenter, type Cut, cutPolygons } from "@/lib/comic/panels/geometry";
 import { bubblePresets } from "@/lib/comic/bubbles/presets";
 
@@ -89,10 +89,7 @@ export function panelActions(
     if (!frame || !canEditFrame) return;
     const parts = cutPolygons(frame, cut);
     if (!parts.length) return;
-    const names = new Set(layerIndex.locations.map(({ entry }) => entry.name));
-    let number = 1;
-    while (names.has(`Découpe ${number}`)) number++;
-    const group = groupAfterCut ? { id: crypto.randomUUID(), name: `Découpe ${number}` } : undefined;
+    const group = groupAfterCut ? cutGroup(page.layers, crypto.randomUUID()) : undefined;
     const next = splitPanel(page.layers, frame.id, parts, placement, { group });
     if (next === page.layers) return;
     changeStack((entries) => (entries === page.layers ? next : entries));

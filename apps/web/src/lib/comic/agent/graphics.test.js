@@ -118,7 +118,8 @@ test("découpe une image cadrée avec ses calques et maintient les identifiants 
   const result = compose(source, scope, value, new Map());
   const again = compose(source, scope, value, new Map(), false, result);
   expect(again.comic).toEqual(result.comic);
-  const [left, right] = result.pages[0].layers;
+  expect(result.pages[0].layers[0].name).toBe("Découpe 1");
+  const [left, right] = result.pages[0].layers[0].layers;
   expect(left.layers[0]).toMatchObject({ id: "sky", imagePlacement: { x: -40 } });
   expect(right.layers[0]).toMatchObject({ id: result.layerIds.get("sea"), polygon: shapes[4].points });
   expect(left.layers[0].width).toBeCloseTo(390);
@@ -139,7 +140,7 @@ test("une forme libre peut être découpée puis le calque passé à droite rest
     update("sea", { polygon }),
   );
   const result = compose(comic, scope, value, new Map());
-  const [left, right] = result.pages[0].layers;
+  const [left, right] = result.pages[0].layers[0].layers;
   expect(left.layers).toHaveLength(1);
   expect(right.layers[0].polygon).toEqual(polygon);
   expect(right.layers[1]).toMatchObject({ id: result.layerIds.get("boom"), text: "ZAP", sound: { slant: 30 } });

@@ -6,15 +6,16 @@ import { bubbles } from "../../agent/bubbles";
 import { fonts } from "../../agent/font-guide";
 import { pagePresets } from "../../agent/pages";
 import { effects, effectOpacity, soundPresets } from "../../graphic-presets";
-import { cuts, shapes } from "../../panel-shapes";
+import { shapes } from "../../panel-shapes";
+import { cutPresets } from "../../agent/cuts";
 import type { Doc } from "../_generated/dataModel";
 import { correctionPrompt, planStep } from "./corrections";
 import type { Phase } from "./planSchema";
 import { startPlanning, type Publish } from "./progress";
 import { fontInstructions } from "./prompt";
 
-const artwork = `Étape 1 sur 2. Prépare uniquement les pages, les cadres, les illustrations et les coupes, dans l'ordre d'exécution. Les outils de l'atelier ont déjà fourni les modèles ci-dessous. Le moteur vérifiera ton plan.
-Réserve les zones de lettrage. Ne crée ni texte, ni effet, ni bulle à cette étape. Respecte le nombre de dessins demandé. Pour un panorama continu, crée un cadre unique, illustre-le puis découpe cette même image avec cutPanel, sans redemander les deux moitiés. Décris dans message les sujets et les zones à garder libres pour la suite.`;
+const artwork = `Étape 1 sur 2. Prépare les pages, les cadres, les illustrations, les coupes et les transformations de groupes demandées, dans l'ordre d'exécution. Les outils de l'atelier ont déjà fourni les modèles ci-dessous. Le moteur vérifiera ton plan.
+Réserve les zones de lettrage. Ne crée ni texte, ni effet, ni bulle à cette étape. Respecte le nombre de dessins demandé. Pour un panorama continu, crée un cadre unique, illustre-le puis découpe cette même image avec cutPanel, avec tous les traits dans une seule commande. Prévois les gouttières dans le dessin et garde les visages et les gestes hors des séparations. Décris dans message les sujets et les zones à garder libres pour la suite.`;
 
 const lettering = `Étape 2 sur 2. La structure fournie est déjà validée. Renvoie UNIQUEMENT les commandes complémentaires d'effets, de lettrage et de composition. Ne répète aucune commande de la première étape et ne régénère aucune illustration.
 ${fontInstructions}
@@ -37,7 +38,7 @@ export async function planInStages(
   }
 
   operations.push({ tool: "getStudioPresets", status: "done", startedAt: Date.now(), target: "Formats, formes et découpes" });
-  const first = await stage("artwork", artwork, { shapes, cuts, pages: pagePresets(context.webtoon) });
+  const first = await stage("artwork", artwork, { shapes, ...cutPresets, pages: pagePresets(context.webtoon) });
   if (!first.plan.commands.length) {
     await session.flush();
     return { ...first.meta, ...first.plan };

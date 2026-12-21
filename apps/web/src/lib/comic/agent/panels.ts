@@ -1,11 +1,26 @@
 import type { AgentCommand, AgentPlan } from "@my-better-t-app/backend/agent/commands";
+import { cutGroupId, cutParts, newFrameIds, type PanelCut } from "@my-better-t-app/backend/agent/cuts";
 import { getImagePlacement } from "../image-placement";
 import { decodedImage, loadImage } from "../images";
 import { dropLayerEntry } from "../layer-move";
 import { layerLocation, layerLocations, mapLayers, removeLayerEntries } from "../layer-stack";
 import type { Layer, LayerEntry, Comic } from "../model";
-import { insertInPanel, panelTarget, splitPanel } from "../panels/contents";
-import { cutPolygons } from "../panels/geometry";
+import { cutGroup, insertInPanel, panelTarget, splitPanel } from "../panels/contents";
+import { adjustCut, canAdjustCut } from "./composition/panorama";
+
+// Mirror the manual tool when the proposal has one unambiguous cut on this page.
+export function selectionAfterCut(
+  { plan, pageIds, layerIds, pages }: {
+    plan: AgentPlan; pageIds: Map<string, string>; layerIds: Map<string, string>; pages: Comic["pages"];
+  }, pageId: string,
+) {
+  const cuts = plan.commands.filter((c): c is PanelCut => c.tool === "cutPanel" && pageIds.get(c.pageId) === pageId);
+  if (cuts.length !== 1) return;
+  const alias = cutGroupId(cuts[0]) ?? cuts[0].id;
+  const id = layerIds.get(alias) ?? alias;
+  const page = pages.find(p => p.id === pageId);
+  if (page && layerLocation(page.layers, id)) return id;
+}
 
 export function frameFor(entries: LayerEntry[], id: string) {
   const panel = panelTarget(entries, id);
@@ -65,41 +80,60 @@ export async function prepareCuts(comic: Comic, plan: AgentPlan, images: Readonl
   for (const command of plan.commands) {
     if (command.tool !== "cutPanel") continue;
     const page = comic.pages.find((item) => item.id === command.pageId);
-    const frame = page && layerLocation(page.layers, command.id)?.entry;
-    const source =
-      images.get(command.id) ?? (frame?.kind === "image" && !frame.imagePlacement ? frame.source : undefined);
+    const panel = page && panelTarget(page.layers, command.id);
+    const frame = panel?.frame;
+    const source = images.get(command.id) ?? (frame?.kind === "image" && !frame.imagePlacement ? frame.source : undefined);
     if (source) await loadImage(source);
+    else if (frame?.kind === "image" && !panel?.group && canAdjustCut(frame, command)) {
+      // The placement is already known. Optional contrast checks must not block a cut.
+      await loadImage(frame.source).catch(() => undefined);
+    }
   }
+}
+
+export function refineCut(entries: LayerEntry[], id: string, command: PanelCut) {
+  const panel = panelTarget(entries, id);
+  // Shifting a mask could change which piece inherits an existing child.
+  return panel && !panel.group ? adjustCut(panel.frame, command) : command;
 }
 
 export function cutArtwork(
   entries: LayerEntry[],
   id: string,
-  command: Extract<AgentCommand, { tool: "cutPanel" }>,
+  command: PanelCut,
   allocate: (key: string) => string,
   draft: boolean,
 ) {
   const frame = frameFor(entries, id);
-  const parts = cutPolygons(frame, command);
+  const parts = cutParts(frame, command);
   const image = frame.kind === "image" ? decodedImage(frame.source) : undefined;
   const placement =
     frame.kind === "image" ? (frame.imagePlacement ?? (image && getImagePlacement(frame, image))) : undefined;
   if (frame.kind === "image" && !placement && !draft)
     throw new Error("Attendez le chargement de l’image avant la découpe.");
-  function duplicate(second: LayerEntry, first: LayerEntry) {
-    // Keep references to layers that moved entirely into the second panel.
-    const shared = new Set(layerLocations([first]).map(({ entry }) => entry.id));
+  const ids = newFrameIds(command);
+  const groupAlias = cutGroupId(command);
+  const group = groupAlias ? cutGroup(entries, allocate(groupAlias)) : undefined;
+  const seen = new Set<string>();
+  let index = 0;
+  function duplicate(other: LayerEntry, first: LayerEntry) {
+    if (!index) for (const { entry } of layerLocations([first])) seen.add(entry.id);
+    const alias = ids[index++];
     function copy(entry: LayerEntry): LayerEntry {
-      if (!shared.has(entry.id)) return entry;
-      const key = entry.id === id ? command.secondId : ":cut:" + command.secondId + ":" + entry.id;
+      // Keep the original alias on the first piece that actually contains the layer.
+      if (!seen.has(entry.id)) {
+        for (const item of layerLocations([entry])) seen.add(item.entry.id);
+        return entry;
+      }
+      const key = entry.id === id ? alias : ":cut:" + alias + ":" + entry.id;
       const next = allocate(key);
       return entry.kind === "group"
         ? { ...entry, id: next, layers: entry.layers.map(copy) }
         : { ...entry, id: next };
     }
-    return copy(second);
+    return copy(other);
   }
-  const next = splitPanel(entries, id, parts, placement, { duplicate });
-  if (next === entries) throw new Error("Cette découpe ne forme pas deux cases.");
+  const next = splitPanel(entries, id, parts, placement, { duplicate, group });
+  if (next === entries) throw new Error("Cette découpe ne forme pas les cases attendues.");
   return next;
 }
