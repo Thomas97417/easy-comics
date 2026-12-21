@@ -3,7 +3,7 @@ import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useQuery_experimental as useQuery } from "convex/react";
 import { Search, X } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -28,7 +28,13 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
     query: api.comicSearch.suggestions,
     args: visible && text === debounced ? { text } : "skip",
   });
-  const groups = result.status === "success" ? searchGroups(result.data) : [];
+  // Toujours filtrer la dernière réponse complète pour pouvoir élargir la recherche en effaçant.
+  const data = result.status === "success" ? result.data : undefined;
+  const [previous, setPrevious] = useState(data);
+  const suggestions = visible && result.status === "pending" ? previous : data;
+  if (suggestions !== previous) setPrevious(suggestions);
+  const pendingText = result.status === "pending" ? text : undefined;
+  const groups = useMemo(() => suggestions ? searchGroups(suggestions, pendingText) : [], [suggestions, pendingText]);
   const results = visible && (
     <SearchResults
       groups={groups}
@@ -63,6 +69,10 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
           maxLength={maxComicTitleLength}
           autoComplete="off"
           enterKeyHint="search"
+          onKeyDown={(event) => {
+            // Le classement de Convex peut encore changer la première suggestion.
+            if (event.key === "Enter" && result.status === "pending") event.preventBaseUIHandler();
+          }}
           render={<Input className="h-10 rounded-full bg-muted/50 px-9 text-base md:text-sm" />}
         />
         <Autocomplete.Clear

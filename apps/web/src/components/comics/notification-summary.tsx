@@ -1,8 +1,8 @@
-import { BookOpen, BotMessageSquare } from "lucide-react";
 import { agentCompletionMessages } from "@/lib/comic/agent/notifications";
 import { formatComicDate } from "@/lib/comic/format";
 import type { ComicNotification } from "@/lib/comic/notifications";
 import { cn } from "@/lib/utils";
+import { NotificationIcon } from "./notification-icon";
 
 export function NotificationSummary({ notification, compact = false }: {
   notification: ComicNotification;
@@ -10,15 +10,13 @@ export function NotificationSummary({ notification, compact = false }: {
 }) {
   const { read, publishedAt } = notification;
   const agent = notification.kind === "agent";
-  const Icon = agent ? BotMessageSquare : BookOpen;
+  const type = agent ? notification.status : notification.updated ? "updated" : "published";
   const title = agent ? agentCompletionMessages[notification.status] : notification.title;
   const description = agent ? notification.title : publicationDescription(notification);
 
   return (
     <>
-      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border bg-background text-primary">
-        <Icon className="size-4" aria-hidden="true" />
-      </span>
+      <NotificationIcon type={type} />
       <div className="min-w-0 flex-1 space-y-0.5 text-sm wrap-break-word">
         <p className={cn("font-bold", compact && "line-clamp-1")}>
           {title}{!read && <span className="sr-only"> (non lue)</span>}
