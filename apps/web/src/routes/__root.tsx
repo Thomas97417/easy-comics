@@ -30,6 +30,7 @@ import type { createPrivatePrefetch } from "@/lib/route-prefetch";
 import { Toaster } from "@/components/ui/toast";
 import { AgentNotifications } from "@/components/studio/agent/agent-notifications";
 import { authClient, clientRouteAuth } from "@/lib/auth-client";
+import type { createDiscoverHistory } from "@/lib/comic/discover-history";
 import { getToken } from "@/lib/auth-server";
 
 import Header from "../components/header";
@@ -61,6 +62,7 @@ const routesWithOverlayScrollbars = new Set([
 ]);
 
 export interface RouterAppContext {
+  discoverHistory: ReturnType<typeof createDiscoverHistory>;
   queryClient: QueryClient;
   convexQueryClient: ConvexQueryClient;
   privatePrefetch: ReturnType<typeof createPrivatePrefetch>;

@@ -3,10 +3,12 @@ import { RouterContextProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, within } from "@testing-library/react/pure";
 import { ConvexProvider } from "convex/react";
 import { createElement } from "react";
+import { RouteListCacheContext } from "@/hooks/use-route-list";
 import { DiscoverCatalog } from "./discover-catalog";
 import { catalogRouter, withDom } from "./discover-test-utils";
+import { DiscoverVisitContext } from "./use-discover-visit";
 
-function renderCatalog(columns, counts, series = false) {
+function renderCatalog(columns, counts, series = false, visit = null) {
   const router = catalogRouter(series ? "?vue=series" : "");
   const motion = Object.assign(new window.EventTarget(), { matches: true });
   window.matchMedia = () => motion;
@@ -40,20 +42,43 @@ function renderCatalog(columns, counts, series = false) {
       return { localQueryResult: () => pages[Number(cursor)], onUpdate: () => () => {} };
     },
   };
-  const catalog = (props) => createElement(RouterContextProvider, { router },
-    createElement(ConvexProvider, { client }, createElement(DiscoverCatalog, {
+  const catalog = (props) => {
+    const listing = createElement(DiscoverCatalog, {
       series, tags: [], layout: "grid", onLayoutChange: () => {}, ...props,
-    })));
-  const { container, rerender } = render(catalog());
+    });
+    return createElement(RouterContextProvider, { router },
+      createElement(ConvexProvider, { client },
+        createElement(DiscoverVisitContext, { value: visit },
+          createElement(RouteListCacheContext, { value: visit?.lists }, listing))));
+  };
+  const { container, rerender, unmount } = render(catalog());
   const region = within(container).getByRole("region", { name: series ? "Séries à suivre" : "Derniers chapitres" });
   return {
-    region, requests,
+    region, requests, unmount,
     titles: () => Array.from(region.querySelectorAll("h3"), (title) => title.textContent),
     more: () => within(region).queryByRole("button", { name: "Afficher la suite" }),
     resize: (count) => act(() => resize(count)),
     change: (props) => rerender(catalog(props)),
   };
 }
+
+test("au retour du lecteur, les rangées et la réserve reviennent avant les réponses de Convex", () => {
+  withDom(() => {
+    const visit = { lists: new Map() };
+    const first = renderCatalog(5, [10, 12, 4], false, visit);
+    fireEvent.click(first.more());
+    const titles = first.titles();
+    expect(titles).toHaveLength(20);
+    first.unmount();
+
+    const back = renderCatalog(2, [null, null, null], false, visit);
+    expect([...back.requests]).toEqual([null, "1"]);
+    expect(back.titles()).toEqual(titles);
+    fireEvent.click(back.more());
+    expect(back.titles().slice(20)).toEqual(["Titre 21", "Titre 22"]);
+    expect([...back.requests]).toEqual([null, "1", "2"]);
+  });
+});
 
 test("pendant le chargement, seules les places manquantes sont réservées et le bouton est désactivé", () => {
   withDom(() => {
