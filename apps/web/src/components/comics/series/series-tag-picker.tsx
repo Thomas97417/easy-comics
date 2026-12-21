@@ -60,7 +60,8 @@ function PrimaryTagMenu({ value, onChange, disabled }: SeriesTagSelection) {
   );
 }
 
-export function SeriesTagDialog({ value, onChange, trigger, title, description, confirm }: SeriesTagSelection & {
+export function SeriesTagDialog({ value, onChange, trigger, title, description, confirm, discover = false }: SeriesTagSelection & {
+  discover?: boolean;
   trigger: ReactElement;
   title: string;
   description: string;
@@ -75,7 +76,12 @@ export function SeriesTagDialog({ value, onChange, trigger, title, description, 
         className="flex h-[min(46rem,calc(100dvh-2rem))] flex-col sm:max-w-xl"
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4 sm:px-6">
-          <SeriesTagBrowser value={draft} onChange={setDraft} />
+          {discover && draft.length > 0 && (
+            <div className="-mt-2 mb-3 shrink-0">
+              <SelectedSeriesTags value={draft} onChange={setDraft} discover />
+            </div>
+          )}
+          <SeriesTagBrowser value={draft} onChange={setDraft} discover={discover} />
         </div>
         <div className="flex items-center justify-between gap-2 border-t p-4 sm:px-6">
           <span className="hidden text-xs text-muted-foreground sm:inline">{seriesTags.length} tags disponibles</span>

@@ -67,7 +67,7 @@ function renderCatalog(columns, counts, series = false, visit = null) {
   const region = within(container).getByRole("region", { name: series ? "Séries à suivre" : "Derniers chapitres" });
   return {
     region, container, requests, unmount,
-    titles: () => Array.from(region.querySelectorAll("h3"), (title) => title.textContent),
+    titles: () => Array.from(region.querySelectorAll("[data-discover-results] h3"), (title) => title.textContent),
     more: () => within(region).queryByRole("button", { name: "Afficher la suite" }),
     resize: (count) => act(() => resize(count)),
     change: (props) => rerender(catalog(props)),

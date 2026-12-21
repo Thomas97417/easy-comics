@@ -34,20 +34,19 @@ export function PortraitCover({ cover, webtoon, series = false, wide = false, cl
   );
 }
 
-export function PortraitCaption({ title, list, children }: { title: string; list: boolean; children: ReactNode }) {
+export function PortraitTitle({ title }: { title: string }) {
   return (
-    <div className={cn("@container min-w-0", !list && "mt-2")}>
-      <h3 className="line-clamp-2 text-sm leading-tight font-semibold tracking-tight text-balance wrap-anywhere group-hover:text-primary sm:text-[15px]">
-        {title}
-      </h3>
-      <p className={cn(
-        "mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground tabular-nums",
-        "@max-[12rem]:gap-x-2 @max-[12rem]:text-[11px] @min-[13rem]:gap-x-4 @min-[13rem]:text-[13px]",
-        !list && "justify-center",
-      )}>
-        {children}
-      </p>
-    </div>
+    <h3 className="mx-1 mt-2 line-clamp-2 text-sm leading-tight font-medium text-balance wrap-anywhere group-hover:text-primary sm:text-[15px]">
+      {title}
+    </h3>
+  );
+}
+
+export function PortraitStats({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <p className={cn("mt-0.5 flex flex-wrap items-center justify-center gap-x-3 text-xs leading-5 text-muted-foreground tabular-nums", className)}>
+      {children}
+    </p>
   );
 }
 
@@ -57,14 +56,12 @@ export function PublicationPortrait({ chapter }: { chapter: RecentChapterData })
     <div className="min-w-0 text-center">
       <ChapterSeriesLink chapter={chapter} className="group block rounded-xl">
         <PortraitCover cover={cover} webtoon={chapter.webtoon} />
-        <h3 className="mx-1 mt-2 line-clamp-2 text-sm leading-tight font-medium text-balance wrap-anywhere group-hover:text-primary sm:text-[15px]">
-          {series?.title ?? title}
-        </h3>
+        <PortraitTitle title={series?.title ?? title} />
       </ChapterSeriesLink>
-      <p className="mt-0.5 flex flex-wrap items-center justify-center gap-x-3 text-xs leading-5 text-muted-foreground tabular-nums">
+      <PortraitStats>
         <ChapterNumberLink chapter={chapter} className="shrink-0 hover:text-primary focus-visible:text-primary" />
         <ComicViews count={chapter.viewCount} />
-      </p>
+      </PortraitStats>
     </div>
   );
 }

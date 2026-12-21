@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { seriesTags } from "@my-better-t-app/backend/series-tags";
+import { seriesTagGroups, seriesTags } from "@my-better-t-app/backend/series-tags";
 import { fireEvent, render, within } from "@testing-library/react/pure";
 import { createElement, useState } from "react";
 import { parseSeriesTags } from "@/lib/comic/series-sort";
@@ -35,7 +35,7 @@ test("les liens gardent tous les tags et la recherche accepte les accents et les
   expect(matches("zzzzz")).toEqual([]);
 });
 
-test("les tags de différentes catégories se cumulent et les raccourcis mobiles suivent la sélection", () => {
+test("tous les tags sont accessibles en un clic et la sélection précède la recherche", () => {
   function Filters() {
     const [tags, onChange] = useState(["Enquête"]);
     return createElement("div", null,
@@ -46,11 +46,17 @@ test("les tags de différentes catégories se cumulent et les raccourcis mobiles
   const ui = render(createElement(Filters));
   const panel = within(ui.getByRole("complementary", { name: "Filtrer les séries par tags" }));
   const button = name => panel.getByRole("button", { name });
+  const selection = panel.getByRole("group", { name: "Tags sélectionnés" });
+  const search = panel.getByRole("textbox", { name: "Rechercher un tag" });
+  expect(selection.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  for (const { label, tags } of seriesTagGroups) {
+    const category = panel.getByRole("group", { name: label });
+    expect(within(category).getAllByRole("button").map(button => button.textContent)).toEqual([...tags]);
+  }
   expect(button("Enquête").getAttribute("aria-pressed")).toBe("true");
-  for (const tag of ["Action", "Science-fiction", "Aventure"]) fireEvent.click(button(tag));
-  fireEvent.click(button("Fantasy et magie"));
-  fireEvent.click(button("Isekai"));
-  expect(panel.getByText("5 tags sélectionnés")).toBeTruthy();
+  for (const tag of ["Action", "Science-fiction", "Aventure", "Isekai"]) fireEvent.click(button(tag));
+  expect(within(selection).getAllByRole("button")).toHaveLength(5);
+  expect(button("Isekai").getAttribute("aria-pressed")).toBe("true");
   const mobile = within(ui.getByRole("region", { name: "Mobile" }));
   fireEvent.click(mobile.getByRole("button", { name: "Retirer le tag Action" }));
   expect(button("Action").getAttribute("aria-pressed")).toBe("false");

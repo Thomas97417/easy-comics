@@ -1,6 +1,7 @@
 import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export type SeriesTagSelection = {
   value: SeriesTag[];
@@ -8,7 +9,10 @@ export type SeriesTagSelection = {
   disabled?: boolean;
 };
 
-export function SelectedSeriesTags({ value, onChange, disabled, compact }: SeriesTagSelection & { compact?: boolean }) {
+export function SelectedSeriesTags({ value, onChange, disabled, compact, discover }: SeriesTagSelection & {
+  compact?: boolean;
+  discover?: boolean;
+}) {
   if (!value.length) return null;
   return (
     <div role="group" aria-label="Tags sélectionnés" className="mt-2">
@@ -20,7 +24,10 @@ export function SelectedSeriesTags({ value, onChange, disabled, compact }: Serie
           </Button>
         </div>
       )}
-      <div className="flex max-h-20 flex-wrap gap-1.5 overflow-y-auto overscroll-contain p-0.5 [scrollbar-width:thin] [@media(max-height:35rem)]:[aside_&]:max-h-9">
+      <div className={cn(
+        "flex flex-wrap gap-1.5 overflow-y-auto overscroll-contain p-0.5 [scrollbar-width:thin]",
+        discover ? "max-h-38 [@media(max-height:35rem)]:max-h-19" : "max-h-20",
+      )}>
         {value.map(tag => (
           <Button
             key={tag} type="button" variant="ghost" disabled={disabled}

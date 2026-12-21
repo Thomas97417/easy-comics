@@ -12,7 +12,7 @@ import { LayoutToggle, type CollectionLayout } from "../layout-toggle";
 import { ReadingFormatMenu } from "../reading-format-menu";
 import { DiscoverFeatureEmpty } from "./discover-feature";
 import { DiscoverFeatureCarousel } from "./discover-feature-carousel";
-import { DiscoverResults } from "./discover-results";
+import { discoverColumns, DiscoverResults } from "./discover-results";
 import { DiscoverTabs } from "./discover-tabs";
 import { SeriesSortMenu } from "./series-sort-menu";
 import { ActiveSeriesTags, SeriesTagFilter, SeriesTagPanel } from "./series-tag-filter";
@@ -35,6 +35,7 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
   const navigate = useNavigate({ from: "/decouvrir" });
   const listing = useRef<HTMLDivElement>(null);
   const filtered = series && tags.length > 0;
+  const seriesGrid = series && layout === "grid";
   async function filterByTags(next: SeriesTag[]) {
     await navigate({
       search: (previous) => ({ ...previous, tags: next.join(",") || undefined }),
@@ -78,9 +79,13 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
           </div>
         </div>
         {filtered && <ActiveSeriesTags tags={tags} onChange={filterByTags} />}
-        <div ref={listing} className={cn(series && "scroll-mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6 xl:gap-8")}>
-          {series && <SeriesTagPanel tags={tags} onChange={filterByTags} />}
-          <div className="min-w-0">
+        <div ref={listing} className={cn(
+          series && "scroll-mt-5 lg:grid lg:items-start",
+          series && (seriesGrid ? discoverColumns : "lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6 xl:gap-8"),
+        )}>
+          {/* Les filtres occupent deux colonnes pour garder la largeur des cartes de chapitres. */}
+          {series && <SeriesTagPanel tags={tags} onChange={filterByTags} className={seriesGrid ? "-col-start-3 -col-end-1" : "col-start-2"} />}
+          <div className={cn("min-w-0", seriesGrid && "lg:col-start-1 lg:-col-end-3")}>
             <DiscoverResults
               key={series ? "series" : "chapters"}
               queryKey={JSON.stringify([format, sort, tags])}
