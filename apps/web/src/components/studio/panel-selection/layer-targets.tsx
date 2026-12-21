@@ -1,4 +1,6 @@
 import { memo } from "react";
+import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { groupCanvasLayers } from "@/lib/comic/layer-index";
 import { doubleLobes, lobeAt } from "@/lib/comic/bubbles/double-geometry";
 import { bubbleLayout } from "@/lib/comic/bubbles/layout";
 import { pointInLayer } from "@/lib/comic/geometry";
@@ -13,6 +15,7 @@ import type { useCanvasGesture } from "../use-canvas-gesture";
 import type { PickRequest } from "./picker";
 
 export type TargetProps = {
+  editor: Pick<ComicEditor, "canvasGroupPath" | "layerIndex" | "selectedEntryIds" | "canTransformSelection">;
   layers: Layer[];
   protectedLayerIds: ReadonlySet<string>;
   selection: Layer[];
@@ -30,6 +33,7 @@ export type TargetProps = {
 
 export const LayerTargets = memo(function LayerTargets(props: TargetProps) {
   const {
+    editor,
     layers,
     protectedLayerIds,
     masks,
@@ -43,7 +47,7 @@ export const LayerTargets = memo(function LayerTargets(props: TargetProps) {
   } = props;
   const { surface, localPoint, begin, release, doubleClick } = useLayerActivation(props);
   const selectedIds = new Set(selection.map((layer) => layer.id));
-  const canMoveSelection = selection.every((layer) => !layer.locked && !fixedFrames.has(layer.id));
+  const canMoveSelection = editor.canTransformSelection && selection.every((layer) => !fixedFrames.has(layer.id));
   const active = selection.length === 1 ? selection[0] : undefined;
   const ordered = visibleTargets(layers, masks, active);
 
@@ -58,10 +62,12 @@ export const LayerTargets = memo(function LayerTargets(props: TargetProps) {
         const inSelection = selectedIds.has(layer.id);
         const preferred = inSelection || !frame || editing === frame ? layer : frame;
         const panel = frame ?? (isFrame(layer) ? layer : undefined);
+        const [group] = editor.canvasGroupPath(preferred.id);
         const protectedByProposal = protectedLayerIds.has(layer.id);
         const blocked = protectedByProposal || protectedLayerIds.has(preferred.id);
         const movable =
           !blocked &&
+          (!group || !editor.layerIndex.immovable.has(group.id)) &&
           !preferred.locked &&
           !fixedFrames.has(preferred.id) &&
           (!selectedIds.has(preferred.id) || canMoveSelection);
@@ -91,7 +97,7 @@ export const LayerTargets = memo(function LayerTargets(props: TargetProps) {
                 !selectedIds.has(preferred.id) &&
                 (!editing || panel === editing)
               )
-                onHover(preferred.id);
+                onHover(group?.id ?? preferred.id);
             }}
             onPointerLeave={() => onHover(undefined)}
             onPointerDown={(event) => {
@@ -105,7 +111,16 @@ export const LayerTargets = memo(function LayerTargets(props: TargetProps) {
               }
               if (protectedByProposal) return;
               if (event.shiftKey) {
-                onSelect(layer.id, true);
+                onSelect(group?.id ?? preferred.id, true);
+                return;
+              }
+              if (group) {
+                const selected = editor.selectedEntryIds.has(group.id);
+                if (!selected) onSelect(group.id);
+                const index = editor.layerIndex;
+                if (index.immovable.has(group.id) || (selected && !canMoveSelection)) return;
+                const members = selected ? selection : groupCanvasLayers(index, group.id);
+                if (members.length) startGesture(event, members[0], { kind: "move" }, members);
                 return;
               }
               let picked = preferred;

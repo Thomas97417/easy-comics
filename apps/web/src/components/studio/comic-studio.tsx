@@ -127,7 +127,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
       closePanel();
       if (layer && editor.frame && layer.id !== editor.frame.id) editor.selectLayer(editor.frame.id);
       else if (editingImage) setImageEditId(null);
-      else editor.selectLayer(null);
+      else editor.selectLayer(editor.parentGroup?.id ?? null);
     },
   });
 
@@ -206,7 +206,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
                 onSelectLayer={(id, toggle) => {
                   // A canvas selection can unmount the text field on pointerdown, before blur.
                   textDraft.commit();
-                  if (id && toggle) editor.selectEntry(id, true);
+                  if (id && toggle) editor.selectEntry(id, true, "canvas");
                   else editor.selectLayer(id);
                 }}
                 onEditImage={editImage}

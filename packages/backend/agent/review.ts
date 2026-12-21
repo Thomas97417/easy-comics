@@ -1,6 +1,6 @@
 import type { AgentCommand, AgentPlan } from "./commands";
 import { layoutBounds } from "./layout";
-import { layerReferences } from "./references";
+import { layerReferences, resultLayers } from "./references";
 import { fitPageSettings } from "../page-settings";
 
 type Source = { width: number; height: number; margin?: number; layers: { id: string }[] };
@@ -42,8 +42,7 @@ export function reviewPlan(plan: AgentPlan, source?: Source, excluded: string[] 
           created.set(c.id, key);
         else fills.set(c.id, key);
       } else if (c.tool === "cutPanel") {
-        created.set(c.secondId, key);
-        created.set(c.id, key);
+        for (const id of resultLayers(c)) created.set(id, key);
       } else if (c.tool === "placeInPanel" || c.tool === "removeFromPanel") {
         placements.set(c.id, key);
       } else if (c.tool === "groupLayers" || "text" in c || c.tool === "addEffect") {

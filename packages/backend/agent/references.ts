@@ -1,9 +1,10 @@
 import type { AgentCommand } from "./commands";
+import { newFrameIds } from "./cuts";
 
 // Unlike dependencies, these are the visible results of the command.
 export function resultLayers(command: AgentCommand): string[] {
   if (command.tool === "createLayout") return command.frames.map(frame => frame.id);
-  if (command.tool === "cutPanel") return [command.id, command.secondId];
+  if (command.tool === "cutPanel") return [command.id, ...newFrameIds(command), ...(command.groupId ? [command.groupId] : [])];
   return "id" in command ? [command.id] : [];
 }
 

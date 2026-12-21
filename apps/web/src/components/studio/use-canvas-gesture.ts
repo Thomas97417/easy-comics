@@ -8,7 +8,8 @@ import type { BubbleTailControl } from "@/lib/comic/bubbles/tail-edit";
 import { normalizeAngle, resizeFromHandle } from "@/lib/comic/geometry";
 import type { Point, ResizeHandle } from "@/lib/comic/geometry";
 import { moveImage, resizeImageFromHandle } from "@/lib/comic/image-placement";
-import type { ImagePlacement, Layer, LayerEdit, LayerUpdate } from "@/lib/comic/model";
+import type { Geometry, ImagePlacement, Layer, LayerEdit, LayerUpdate } from "@/lib/comic/model";
+import { selectionEdits } from "@/lib/comic/selection-transform";
 import { snapDistanceInPixels, snapLayerPosition, snapLayerResize, snapSelectionMove } from "@/lib/comic/smart-guides";
 import type { GuideTargets, SmartGuide } from "@/lib/comic/smart-guides";
 
@@ -18,6 +19,8 @@ type GestureAction =
   | { kind: "bubble-lobe"; index: LobeIndex; handle?: ResizeHandle }
   | { kind: "manga-point"; index: number }
   | { kind: "resize"; handle: ResizeHandle }
+  | { kind: "resize-selection"; bounds: Geometry; handle: ResizeHandle }
+  | { kind: "rotate-selection"; bounds: Geometry }
   | { kind: "move-image"; placement: ImagePlacement }
   | { kind: "resize-image"; placement: ImagePlacement; handle: ResizeHandle };
 
@@ -84,6 +87,7 @@ export function useCanvasGesture(
     ) return;
     event.stopPropagation();
     const rect = paper.getBoundingClientRect();
+    const pivot = "bounds" in action ? action.bounds : layer;
     active.current = {
       pointer: event.pointerId,
       target: event.currentTarget,
@@ -93,8 +97,8 @@ export function useCanvasGesture(
       scale,
       start: { x: event.clientX, y: event.clientY },
       center: {
-        x: rect.left + (layer.x + layer.width / 2) * scale,
-        y: rect.top + (layer.y + layer.height / 2) * scale,
+        x: rect.left + (pivot.x + pivot.width / 2) * scale,
+        y: rect.top + (pivot.y + pivot.height / 2) * scale,
       },
     };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -143,14 +147,17 @@ export function useCanvasGesture(
           layer, delta, action.handle, preserveAspect, targets, gesture.scale,
         ));
       }
-    } else if (action.kind === "rotate") {
+    } else if (action.kind === "resize-selection") {
+      const { bounds, handle } = action;
+      const { width } = resizeFromHandle(bounds, delta, handle, true, "fractional");
+      edits = selectionEdits(layers, bounds, { width }, handle);
+    } else if (action.kind === "rotate" || action.kind === "rotate-selection") {
       const current = angle(center, { x: event.clientX, y: event.clientY });
       const step = event.shiftKey ? 15 : 1;
-      patch = {
-        rotation: normalizeAngle(
-          Math.round((layer.rotation + current - angle(center, start)) / step) * step,
-        ),
-      };
+      const initial = action.kind === "rotate-selection" ? action.bounds.rotation : layer.rotation;
+      const rotation = normalizeAngle(Math.round((initial + current - angle(center, start)) / step) * step);
+      if (action.kind === "rotate-selection") edits = selectionEdits(layers, action.bounds, { rotation });
+      else patch = { rotation };
     } else if (action.kind === "manga-point" && layer.kind === "bubble") {
       if (Math.hypot(delta.x, delta.y) * gesture.scale > 1) {
         patch = dragMangaPoint(layer, action.index, delta);

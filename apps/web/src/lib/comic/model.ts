@@ -1,19 +1,12 @@
 import { layoutBounds } from "@my-better-t-app/backend/agent/layout";
+import { centeredBounds, type Geometry } from "@my-better-t-app/backend/geometry";
 import { pageFormats } from "@my-better-t-app/backend/page-settings";
 import type { Point } from "./geometry";
 import type { EffectStyle, SoundStyle } from "./graphics/styles";
 import type { BubbleStyle } from "./bubbles/style";
 import type { ComicFont } from "./fonts";
 
-export { layoutBounds };
-
-export type Geometry = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  rotation: number;
-};
+export { centeredBounds, layoutBounds, type Geometry };
 
 type LayerBase = Geometry & {
   id: string;
@@ -126,6 +119,10 @@ export const layerLabels = {
   effect: "Effet graphique",
 } satisfies Record<LayerKind, string>;
 
+export function layerTypeLabel(layer: Layer) {
+  return layer.kind === "text" && layer.sound ? "Onomatopée" : layerLabels[layer.kind];
+}
+
 export { pageFormats };
 
 export const layouts = [
@@ -168,17 +165,6 @@ export function layerBase(
     fill: "transparent",
     border: 0,
     borderColor: "#191820",
-  };
-}
-
-export function centeredBounds(page: ComicPage, width: number, height: number) {
-  const fittedWidth = Math.min(width, Math.round(page.width * 0.9));
-  const fittedHeight = Math.min(height, Math.round(page.height * 0.9));
-  return {
-    x: Math.round((page.width - fittedWidth) / 2),
-    y: Math.round((page.height - fittedHeight) / 2),
-    width: fittedWidth,
-    height: fittedHeight,
   };
 }
 

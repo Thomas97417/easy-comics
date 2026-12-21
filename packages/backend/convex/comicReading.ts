@@ -53,7 +53,7 @@ async function chapterCard(ctx: QueryCtx, chapter: Doc<"publications"> | null) {
   return {
     seriesId: series._id,
     title: series.title,
-    cover: await seriesCover(ctx, series, "search") ?? await publicationCover(ctx, chapter, "search"),
+    cover: await seriesCover(ctx, series, "card") ?? await publicationCover(ctx, chapter, "card"),
     publicationId: chapter._id,
     chapterTitle: chapter.title,
     webtoon: chapter.webtoon,

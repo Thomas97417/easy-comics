@@ -1,4 +1,4 @@
-import type { CSSProperties, RefCallback } from "react";
+import type { CSSProperties, ReactNode, RefCallback } from "react";
 import { ComicSurface } from "@/components/studio/comic-surface";
 import { SequenceStrip } from "@/components/studio/sequence-strip";
 import type { Comic } from "@/lib/comic/model";
@@ -26,17 +26,20 @@ function Pages({ source, index }: { source: Source; index: number }) {
   );
 }
 
-type Props = {
+export type ComparisonSide = {
   source?: Source;
   label: string;
-  error: boolean;
+  error?: ReactNode;
+};
+
+type Props = ComparisonSide & {
   index: number;
   zoom: number;
   viewport: RefCallback<HTMLDivElement>;
 };
 
 function PaneContent({ source, error, index, zoom, viewport }: Props) {
-  if (error) return <p role="alert">Impossible de charger cette version.</p>;
+  if (error) return error;
   if (!source) return <ComicLoading label="Chargement des planches…" />;
   const pages = "images" in source ? source.images : source.pages;
   if (index >= pages.length) return <p className="text-sm text-muted-foreground">Page {index + 1} absente de cette version.</p>;

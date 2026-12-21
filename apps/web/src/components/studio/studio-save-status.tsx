@@ -4,6 +4,7 @@ import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { StudioSave } from "@/hooks/use-studio-save";
 import { publicationStatus, unpublished } from "@/lib/comic/versions";
 import { cn } from "@/lib/utils";
+import { LatestDraft } from "./latest-draft";
 
 type Props = { editor: ComicEditor; save: StudioSave };
 
@@ -11,8 +12,11 @@ function status({ editor, save }: Props, localPending: boolean) {
   const { project, stale, problem, cloud, modified } = save;
   const { isCloudCurrent, savingToCloud, saveStatus } = editor;
   if (!editor.ready) return { text: "Ouverture du brouillon…", pending: true };
-  if (stale || problem === "conflict") return { text: "Brouillon plus récent sur le compte", warning: true };
   if (project === null) return { text: "Projet introuvable sur le compte", warning: true };
+  if (stale || problem === "conflict") {
+    if (!project) return { text: "Recherche du brouillon sur le compte…", pending: true };
+    return { text: "Brouillon plus récent sur le compte", warning: true, latest: project };
+  }
   if (problem && !savingToCloud) {
     return { text: saveStatus === "saved" ? "Enregistré sur cet appareil uniquement" : "Échec de l’enregistrement", warning: true };
   }
@@ -52,16 +56,17 @@ export function StudioSaveStatus(props: Props) {
     const timer = window.setTimeout(() => setLocalPending(true), 400);
     return () => window.clearTimeout(timer);
   }, [writing]);
-  const { text, pending, warning } = status(props, writing && localPending);
+  const { text, pending, warning, latest } = status(props, writing && localPending);
   const Icon = warning ? TriangleAlert : pending ? LoaderCircle : CircleCheck;
   return (
-    <div role="status" className={cn(
-      "flex items-start gap-1.5 px-1.5 text-[11px] leading-4 font-medium sm:px-2 sm:text-xs",
+    <div className={cn(
+      "@container flex items-start gap-1.5 px-1.5 text-[11px] leading-4 font-medium sm:px-2 sm:text-xs",
       warning ? "text-destructive" : "text-muted-foreground",
     )}>
       <Icon aria-hidden="true" className={cn("mt-px size-3.5 shrink-0",
         pending ? "motion-safe:animate-spin" : !warning && "text-emerald-700 dark:text-emerald-400")} />
-      <span>{text}</span>
+      <span role="status">{text}</span>
+      {latest && <LatestDraft {...props} project={latest} />}
     </div>
   );
 }

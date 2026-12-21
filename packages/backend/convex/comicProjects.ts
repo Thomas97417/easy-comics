@@ -1,7 +1,7 @@
 import { receive } from "./files/uploads";
 import { organize } from "./files/organize";
 import { folders } from "./files/paths";
-import { isR2File, deleteFile, discard, fileInfo, fileUrl, resolveFile, storeFile } from "./files/storage";
+import { isR2File, deleteFile, discard, fileInfo, resolveFile, storeFile } from "./files/storage";
 import { fileId } from "./files/model";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
@@ -12,7 +12,7 @@ import { action, internalAction, internalMutation, internalQuery, mutation, quer
 import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
 import { syncSeriesCatalog } from "./comics/seriesCatalog";
-import { findProjectByDraft, requireComicUser } from "./comics/shared";
+import { findProjectByDraft, publicationCover, requireComicUser } from "./comics/shared";
 import { shareSavedCards } from "./agent/cardSeries";
 import { archiveLegacy, backupDraft, releaseOriginal, restoreVersion } from "./comics/versions";
 import { getViewCounter } from "./comics/views";
@@ -157,9 +157,8 @@ export const setPublished = mutation({
 });
 
 async function publishedInfo(ctx: QueryCtx, chapter: Doc<"publications">) {
-  const cover = chapter.searchThumbnail ?? chapter.cover ?? chapter.pages[0];
   return { title: chapter.title, description: chapter.description, pageCount: chapter.pages.length,
-    cover: !chapter.isPrivate && cover ? await fileUrl(ctx, cover, true) : null };
+    cover: chapter.isPrivate ? null : await publicationCover(ctx, chapter, "card") };
 }
 
 async function studioProject(ctx: QueryCtx, project: Doc<"comicProjects">) {

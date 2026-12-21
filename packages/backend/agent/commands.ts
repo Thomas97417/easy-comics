@@ -16,6 +16,24 @@ const size = z.number().int().min(200).max(4000);
 const dimension = z.number().min(0).max(8000).refine((value) => value > 0);
 const coordinate = z.number().min(-8000).max(8000);
 const name = z.string().trim().min(1).max(100);
+const divider = z.number().int().min(1).max(15);
+const cutLine = z.strictObject({
+  from: point.optional(), to: point.optional(), through: point.optional(),
+  parallelTo: divider.optional(), perpendicularTo: divider.optional(),
+  fromStop: divider.optional(), toStop: divider.optional(),
+}).refine(line => line.through
+  ? !line.from && !line.to && (!!line.parallelTo !== !!line.perpendicularTo)
+  : !!line.from && !!line.to && !line.parallelTo && !line.perpendicularTo);
+const divisions = z.number().int().min(2).max(16).optional();
+const cutPanel = z.strictObject({
+  tool: z.literal("cutPanel"), pageId: id, id, gap: z.number().min(0).max(120),
+  from: point.optional(), to: point.optional(), secondId: id.optional(),
+  columns: divisions, rows: divisions, cuts: z.array(cutLine).min(1).max(15).optional(),
+  newIds: z.array(id).min(1).max(15).optional(),
+  groupAfterCut: z.boolean().optional(), groupId: id.optional(), fixed: z.boolean().optional(),
+}).refine(c => !(c.groupAfterCut === false && c.groupId) && (c.newIds
+  ? !c.secondId && !c.from && !c.to && !!(c.cuts || c.columns || c.rows)
+  : !!c.from && !!c.to && !!c.secondId && !c.cuts && !c.columns && !c.rows));
 const pageFields = {
   name, width: size, height: z.number().int().min(1).max(maxSequenceHeight),
   background: color.optional(), margin: z.number().int().min(0).max(1999).optional(),
@@ -86,9 +104,7 @@ const command = z.discriminatedUnion("tool", [
   z.strictObject({
     tool: z.literal("addEffect"), ...graphic, effect: effect.partial().required({ pattern: true }),
   }),
-  z.strictObject({
-    tool: z.literal("cutPanel"), pageId: id, id, secondId: id, from: point, to: point, gap: z.number().min(0).max(120),
-  }),
+  cutPanel,
   z.strictObject({
     tool: z.literal("placeInPanel"), pageId: id, id, panelId: id, overflow: z.boolean().optional(),
   }),
@@ -96,6 +112,12 @@ const command = z.discriminatedUnion("tool", [
   z.strictObject({ tool: z.literal("moveLayer"), pageId: id, id, targetId: id, side: z.enum(["above", "below"]) }),
   z.strictObject({ tool: z.literal("updateLayer"), pageId: id, id, patch }),
   z.strictObject({ tool: z.literal("groupLayers"), pageId: id, id, name, ids: z.array(id).min(2).max(64) }),
+  z.strictObject({
+    tool: z.literal("transformGroup"), pageId: id, id,
+    dx: coordinate.optional(), dy: coordinate.optional(), scale: z.number().min(0).max(100).optional(),
+    rotation: z.number().min(-360).max(360).optional(),
+  }).refine(c => (c.scale ?? 1) > 0 && !!(c.dx || c.dy || c.rotation || (c.scale ?? 1) !== 1)),
+  z.strictObject({ tool: z.literal("ungroupLayers"), pageId: id, id }),
 ]);
 export const planSchema = z.strictObject({
   message: z.string().trim().min(1).max(4000),
@@ -183,4 +205,6 @@ export const toolLabels = {
   addBubble: "Bulle",
   updateLayer: "Modification",
   groupLayers: "Groupe",
+  transformGroup: "Transformation du groupe",
+  ungroupLayers: "Dissociation du groupe",
 } as const;

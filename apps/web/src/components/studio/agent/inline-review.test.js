@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { act, fireEvent, render, within } from "@testing-library/react/pure";
+import { act, fireEvent, render, renderHook, within } from "@testing-library/react/pure";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
 import { ConvexProvider } from "convex/react";
 import { setupCanvas, useProposal } from "./canvas-test-utils";
@@ -11,6 +11,43 @@ import { LayersPanel } from "../layers-panel";
 import { useLayerPanel } from "../use-layer-panel";
 import { useStudioReview } from "../use-studio-review";
 import { Workspace } from "../workspace";
+
+test("une découpe en T sélectionne le groupe dès l’application et s’annule en une fois", async () => {
+  const restore = setupCanvas();
+  const page = newPage("Panorama");
+  const frame = newPanel(page);
+  page.layers = [frame];
+  const initialDraft = { comic: { title: "Test", pages: [page] }, draftKey: crypto.randomUUID() };
+  const turn = {
+    _id: "cut", requestId: "request", status: "ready", settings: { ...defaultOptions, direct: false }, outputs: [],
+    text: "Découpe en deux, puis recoupe la droite en deux", scope: { active: page.id, selection: [frame.id] },
+    plan: JSON.stringify({ message: "Trois cases", commands: [{
+      tool: "cutPanel", pageId: page.id, id: frame.id, columns: 2, gap: 12, newIds: ["haut", "bas"],
+      cuts: [{ perpendicularTo: 1, through: { x: .75, y: .5 }, toStop: 1 }],
+    }] }),
+  };
+  const client = { mutation: async () => {} };
+  try {
+    const { result } = renderHook(() => {
+      const preview = useStudioReview(useComicProject({ initialDraft }));
+      const proposal = useProposal({
+        editor: preview.editor, visible: true, registerReview: preview.register, closePanel: () => {},
+      }, turn);
+      return { ...preview, proposal };
+    }, { wrapper: ({ children }) => createElement(ConvexProvider, { client }, children) });
+    await act(async () => {});
+    const [group] = result.current.page.layers;
+    expect(group.layers).toHaveLength(3);
+    expect(result.current.editor.page.layers).toEqual([frame]);
+    await act(async () => result.current.proposal.apply());
+    expect(result.current.editor.group?.id).toBe(group.id);
+    expect(result.current.editor.selectedLayers).toHaveLength(3);
+    act(() => result.current.editor.undo());
+    expect(result.current.editor.page.layers).toEqual([frame]);
+  } finally {
+    restore();
+  }
+});
 
 test("l’aperçu webtoon montre l’espace proposé et la suite du chapitre avant application", async () => {
   const restore = setupCanvas();

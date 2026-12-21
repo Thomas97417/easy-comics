@@ -5,20 +5,25 @@ import { toast } from "@/components/ui/toast";
 import type { ComicEditor } from "./use-comic-editor";
 import { comicActionMessage, ComicRequestError, loadComicDraft, saveComicDraft, type SavedProject } from "@/lib/comic/cloud";
 import type { Comic } from "@/lib/comic/model";
-import { draftStorageKey, writeDraft } from "@/lib/comic/storage";
+import { saveLocalBackup } from "@/lib/comic/storage";
 import { cacheThumbnail } from "@/lib/comic/thumbnail";
 import { coverPage } from "@/lib/comic/webtoon";
 
 export function useStudioSave(editor: ComicEditor, ownerId?: string) {
   const client = useConvex();
   const running = useRef(false);
-  const latest = useRef(editor);
-  useLayoutEffect(() => { latest.current = editor; });
   const [problem, setProblem] = useState<"conflict" | "failed">();
   const cloud = ownerId && editor.cloud?.ownerId === ownerId ? editor.cloud : undefined;
-  const project = useQuery(api.comicProjects.getMine, cloud ? { projectId: cloud.projectId } : "skip");
+  const { comic, draftKey, isCloudCurrent, savingToCloud, ready, canReplace } = editor;
+  // Un autre onglet peut avoir effectué le premier enregistrement de ce brouillon.
+  const conflictId = useQuery(api.comicProjects.getMineByDraft,
+    ownerId && !cloud && problem === "conflict" ? { draftKey } : "skip");
+  const projectId = cloud?.projectId ?? conflictId;
+  const savedProject = useQuery(api.comicProjects.getMine, projectId ? { projectId } : "skip");
+  const project = projectId === null ? null : savedProject;
+  const latest = useRef({ comic, canReplace, project });
+  useLayoutEffect(() => { latest.current = { comic, canReplace, project }; });
   const stale = !!project && !!cloud && project.revision > cloud.revision;
-  const { comic, draftKey, isCloudCurrent, savingToCloud, ready } = editor;
   // La réponse HTTP peut arriver avant la mise à jour de la requête Convex.
   const modified = !isCloudCurrent || (!!project && !!cloud && cloud.revision > project.revision);
 
@@ -70,14 +75,19 @@ export function useStudioSave(editor: ComicEditor, ownerId?: string) {
     }
   }
 
-  async function refresh() {
-    if (!project || running.current || !editor.canReplace || !isCloudCurrent) return;
+  async function refresh(preview?: Comic) {
+    if (!project || running.current || !canReplace || (!isCloudCurrent && !preview)) return;
     running.current = true;
     editor.setSavingToCloud(true);
     try {
-      const current = await loadComicDraft(project);
+      const current = preview ?? await loadComicDraft(project);
+      if (!isCloudCurrent) await saveLocalBackup(comic);
       if (latest.current.comic !== comic || !latest.current.canReplace) {
         toast.error("Des modifications locales ont été conservées.");
+        return;
+      }
+      if (latest.current.project?._id !== project._id || latest.current.project.revision !== project.revision) {
+        toast.error("Le brouillon du compte a changé. Vérifiez la nouvelle version.");
         return;
       }
       editor.replaceDraft(current);
@@ -87,7 +97,9 @@ export function useStudioSave(editor: ComicEditor, ownerId?: string) {
       setProblem(undefined);
       toast.success("Dernier brouillon du compte chargé.");
     } catch (error) {
-      toast.error(comicActionMessage(error, "Impossible de charger le brouillon. Réessayez."));
+      toast.error(comicActionMessage(error, isCloudCurrent
+        ? "Impossible de charger le brouillon. Réessayez."
+        : "Impossible de sauvegarder vos modifications sur cet appareil. Le brouillon local est conservé."));
     } finally {
       running.current = false;
       editor.setSavingToCloud(false);
@@ -107,8 +119,7 @@ export function useStudioSave(editor: ComicEditor, ownerId?: string) {
     if (ownerId && cloud) {
       if (!await commit("replace", value, versionId)) throw new Error("Le brouillon n’a pas pu être remplacé.");
     } else {
-      const key = crypto.randomUUID();
-      await writeDraft(draftStorageKey(key), { draftKey: key, comic: { ...comic, title: `${comic.title.slice(0, 100)} · Sauvegarde` } });
+      await saveLocalBackup(comic);
       if (latest.current.comic !== comic || !latest.current.canReplace) throw new Error("Le brouillon a changé. Réessayez.");
       editor.replaceDraft(value);
     }

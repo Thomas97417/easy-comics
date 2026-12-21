@@ -4,7 +4,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { isImageCommand } from "@my-better-t-app/backend/agent/commands";
 import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { toast } from "@/components/ui/toast";
-import { prepareCuts } from "@/lib/comic/agent/panels";
+import { prepareCuts, selectionAfterCut } from "@/lib/comic/agent/panels";
 import { compose } from "@/lib/comic/agent/compose";
 import { compositionScope, useDirector, wantsDirection } from "./use-director";
 import { prepareLettering, reviewComposition } from "@/lib/comic/agent/composition/review";
@@ -107,7 +107,11 @@ export function useProposal({
       return;
     }
     applied.current = proposal.turn._id;
-    if (editor.draftKey === proposal.draftKey) editor.selectPage(pageId);
+    if (editor.draftKey === proposal.draftKey) {
+      editor.selectPage(pageId);
+      const selected = selectionAfterCut(proposal, pageId);
+      if (selected) editor.selectAfterChange(selected, pageId);
+    }
     setPreview(undefined);
     origin.current = null;
     if (notify) toast.success("Proposition appliquée", "Annuler rétablit la version précédente.");

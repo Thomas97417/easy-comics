@@ -7,25 +7,38 @@ import { v } from "convex/values";
 import sharp from "sharp";
 import { internal } from "../_generated/api";
 import { internalAction, type ActionCtx } from "../_generated/server";
-import type { ThumbnailTarget } from "./thumbnails";
+import type { ThumbnailSize, ThumbnailTarget } from "./thumbnails";
 
-export async function thumbnailBytes(file: Blob, kind: "cover" | "avatar" = "cover") {
+const formats = {
+  // Les cartes atteignent 340 px de large sur les écrans à double densité.
+  card: { width: 720, height: 1440, quality: 86 },
+  search: { width: 160, height: 224, quality: 80 },
+  avatar: { width: 112, height: 112, quality: 80 },
+};
+
+export async function thumbnailBytes(file: Blob, kind: ThumbnailSize | "avatar") {
   // Garder le cadrage d’origine pour partager le fichier entre portrait et paysage.
+  const { width, height, quality } = formats[kind];
   const input = sharp(await file.arrayBuffer(), { limitInputPixels: 32_000_000 }).autoOrient();
   const resized = kind === "avatar"
-    ? input.resize(112, 112, { fit: "cover" })
-    : input.resize(160, 224, { fit: "inside", withoutEnlargement: true });
-  const image = await resized.webp({ quality: 80 }).toBuffer();
+    ? input.resize(width, height, { fit: "cover" })
+    : input.resize(width, height, { fit: "inside", withoutEnlargement: true });
+  const image = await resized.webp({ quality }).toBuffer();
   return Uint8Array.from(image).buffer;
 }
 
-async function render(ctx: ActionCtx, target: ThumbnailTarget) {
-  const file = await readFile(ctx, target.source);
+async function render(ctx: ActionCtx, { id, source, sizes = ["card", "search"] }: ThumbnailTarget & { sizes?: ThumbnailSize[] }) {
+  const file = await readFile(ctx, source);
   if (!file) return false;
-  const thumbnail = await storeFile(ctx, new Blob([await thumbnailBytes(file)], { type: "image/webp" }), folders.catalog(target.id));
-  const saved = await ctx.runMutation(internal.comics.thumbnails.save, { ...target, file: thumbnail });
-  if (!saved) await discard(ctx, thumbnail);
-  return saved;
+  let created = false;
+  for (const size of sizes) {
+    const bytes = await thumbnailBytes(file, size);
+    const thumbnail = await storeFile(ctx, new Blob([bytes], { type: "image/webp" }), folders.catalog(id));
+    const saved = await ctx.runMutation(internal.comics.thumbnails.save, { id, source, size, file: thumbnail });
+    if (saved) created = true;
+    else await discard(ctx, thumbnail);
+  }
+  return created;
 }
 
 export const generate = internalAction({

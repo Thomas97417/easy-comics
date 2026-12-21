@@ -46,6 +46,11 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage, protecte
   }, [selectedEntries, layerIndex]);
   const canGroup = selectedEntries.length >= 2 && canEditSelection && selectedEntries.every(({id}) =>
     panelFrame(layerIndex.byId.get(id)?.ancestors.at(-1))?.id !== id);
+  const canTransformSelection = canEditSelection && selection.canvasLayers.every(({ id }) => {
+    const parent = layerIndex.byId.get(id)?.ancestors.at(-1);
+    return !parent || panelFrame(parent)?.id !== id ||
+      (!layerIndex.immovable.has(parent.id) && !protectedIds.has(parent.id));
+  });
   function changeStack(update: (entries: LayerEntry[]) => LayerEntry[]) {
     changePage((current) => {
       const next = update(current.layers);
@@ -159,6 +164,7 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage, protecte
     layers: layerIndex.layers,
     layerIndex,
     canEditSelection,
+    canTransformSelection,
     canGroup,
     canUngroup,
     appendLayers,

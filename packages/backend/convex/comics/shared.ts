@@ -42,7 +42,7 @@ export function comicText(value: string, maximum: number, label: string, require
 }
 
 type FirstChapterSeries = Pick<Doc<"series">,
-  "ownerId" | "title" | "description" | "slug" | "genre" | "tags" | "cover" | "searchThumbnail"
+  "ownerId" | "title" | "description" | "slug" | "genre" | "tags" | "cover" | "cardThumbnail" | "searchThumbnail"
   | "webtoon" | "coverIsPrivate" | "privateChapterCount" | "lastPublishedAt"
 > & {
   creatorId: Id<"creators">;
@@ -55,10 +55,11 @@ export function createSeriesForFirstChapter(ctx: MutationCtx, series: FirstChapt
   });
 }
 
-type CoverSize = "original" | "search";
+type CoverSize = "original" | "card" | "search";
 
 export function coverSource(entry: Doc<"series"> | Doc<"publications">, size: CoverSize = "original") {
   if (size === "search" && entry.searchThumbnail) return entry.searchThumbnail;
+  if (size !== "original" && entry.cardThumbnail) return entry.cardThumbnail;
   return entry.cover ?? ("pages" in entry ? entry.pages[0] : undefined);
 }
 
@@ -70,7 +71,7 @@ export function publicationCover(ctx: QueryCtx, publication: Doc<"publications">
 export async function publicationCard(ctx: QueryCtx, publication: Doc<"publications">, detail = false) {
   const [creator, cover, series] = await Promise.all([
     ctx.db.get(publication.creatorId),
-    publicationCover(ctx, publication, detail ? "original" : "search"),
+    publicationCover(ctx, publication, detail ? "original" : "card"),
     publication.seriesId ? ctx.db.get(publication.seriesId) : null,
   ]);
   return {
@@ -84,7 +85,7 @@ export async function publicationCard(ctx: QueryCtx, publication: Doc<"publicati
     creator: { _id: publication.creatorId, name: creator?.name ?? "Membre Trame" },
     series: series ? { _id: series._id, title: series.title, chapter: publication.chapter, follows: series.likeCount } : null,
     cover,
-    featureCover: !detail && publication.searchThumbnail ? await publicationCover(ctx, publication) : cover,
+    featureCover: !detail && publication.cardThumbnail ? await publicationCover(ctx, publication) : cover,
     pageCount: publication.pages.length,
     likeCount: publication.likeCount,
     commentCount: publication.commentCount,
@@ -106,7 +107,7 @@ export async function seriesCover(ctx: QueryCtx, series: Doc<"series">, size: Co
   return cover ? fileUrl(ctx, cover, true) : null;
 }
 
-export async function seriesCard(ctx: QueryCtx, series: Doc<"series">, size: CoverSize = "original") {
+export async function seriesCard(ctx: QueryCtx, series: Doc<"series">, size: CoverSize = "card") {
   const [creator, cover] = await Promise.all([
     series.creatorId ? ctx.db.get(series.creatorId) : null,
     seriesCover(ctx, series, size),
@@ -124,7 +125,7 @@ export async function seriesCard(ctx: QueryCtx, series: Doc<"series">, size: Cov
     likeCount: series.likeCount,
     creator: creator ? { _id: creator._id, name: creator.name } : null,
     cover,
-    featureCover: size === "search" && (series.searchThumbnail || series.coverIsPrivate) ? await seriesCover(ctx, series) : cover,
+    featureCover: size === "card" && (series.cardThumbnail || series.coverIsPrivate) ? await seriesCover(ctx, series) : cover,
   };
 }
 

@@ -3,17 +3,18 @@ import { validatePlan } from "@my-better-t-app/backend/agent/validate";
 import { pageChanges } from "@my-better-t-app/backend/agent/pages";
 import { fitPageSettings } from "@my-better-t-app/backend/page-settings";
 import { layerReferences } from "@my-better-t-app/backend/agent/references";
+import { newFrameIds } from "@my-better-t-app/backend/agent/cuts";
 import { shapePoints } from "@my-better-t-app/backend/panel-shapes";
 import { applyAppearance, createArtwork } from "./appearance";
-import { clipLayer, cutArtwork, frameFor, moveArtwork } from "./panels";
+import { clipLayer, cutArtwork, frameFor, moveArtwork, refineCut } from "./panels";
 import { panelEdits } from "../panels/transform";
 import { groupLayers } from "../layer-groups";
+import { modifyGroup } from "./groups";
 import { layerLocation, layerLocations, mapLayers } from "../layer-stack";
 import { fillFrame, layoutPanels, newPage, newPanel } from "../model";
 import type { Comic, ComicPage, Layer } from "../model";
 import { encodeComicFile } from "../project-file";
 import { readProject } from "./project";
-import { adjustCut } from "./composition/panorama";
 
 export type Scope = { active: string; selection: string[]; refineCuts?: boolean };
 type ProposalIds = { pageIds: ReadonlyMap<string, string>; layerIds: ReadonlyMap<string, string> };
@@ -123,8 +124,9 @@ export function compose(
         layers = moveArtwork(layers, c, resolve, groupId);
         break;
       case "cutPanel": {
-        const flexible = scope.refineCuts && !draft && images.has(c.id) && !existing.has(c.id);
-        const cut = flexible ? adjustCut(frameFor(layers, resolve(c.id)), c) : c;
+        const flexible = scope.refineCuts && !draft && !c.fixed && !plan.commands.some(other =>
+          other !== c && other.tool === "cutPanel" && (other.id === c.id || newFrameIds(c).includes(other.id)));
+        const cut = flexible ? refineCut(layers, resolve(c.id), c) : c;
         if (cut !== c) cutAdjustments.set(page.id, (cutAdjustments.get(page.id) ?? 0) + 1);
         layers = cutArtwork(layers, resolve(c.id), cut, allocate, draft);
         if (layerLocations(layers).length > 600) throw new Error("Trop de calques après cette découpe.");
@@ -148,6 +150,10 @@ export function compose(
         }
         break;
       }
+      case "transformGroup":
+      case "ungroupLayers":
+        layers = modifyGroup(layers, resolve(c.id), c, modifiedIds, existing);
+        break;
       case "groupLayers": {
         const id = allocate(c.id);
         const next = groupLayers(layers, new Set(c.ids.map(resolve)), {

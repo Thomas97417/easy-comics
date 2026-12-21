@@ -1,28 +1,15 @@
+import { clamp, rotate, rotatedBounds } from "@my-better-t-app/backend/geometry";
+export { clamp, normalizeAngle, rotate, rotatedBounds, unionBounds } from "@my-better-t-app/backend/geometry";
 import type { Geometry, Layer } from "./model";
 
 export type Point = { x: number; y: number };
 export type ResizeHandle = { x: -1 | 1; y: -1 | 0 | 1 } | { x: 0; y: -1 | 1 };
-
-export function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
-}
 
 export function distanceToSegmentSquared(point: Point, a: Point, b: Point) {
   const dx = b.x - a.x, dy = b.y - a.y;
   const x = point.x - a.x, y = point.y - a.y;
   const t = clamp((x * dx + y * dy) / (dx * dx + dy * dy || 1), 0, 1);
   return (x - t * dx) ** 2 + (y - t * dy) ** 2;
-}
-
-export function normalizeAngle(value: number) {
-  return (((value % 360) + 540) % 360) - 180;
-}
-
-export function rotate(point: Point, angle: number): Point {
-  const radians = (angle * Math.PI) / 180;
-  const cos = Math.cos(radians);
-  const sin = Math.sin(radians);
-  return { x: point.x * cos - point.y * sin, y: point.x * sin + point.y * cos };
 }
 
 export function scaleFromHandle(
@@ -81,18 +68,6 @@ export function resizeFromSize(
   };
 }
 
-export function rotatedBounds(layer: Geometry) {
-  const { x: cos, y: sin } = rotate({ x: 1, y: 0 }, layer.rotation);
-  const width = Math.abs(cos) * layer.width + Math.abs(sin) * layer.height;
-  const height = Math.abs(sin) * layer.width + Math.abs(cos) * layer.height;
-  return {
-    x: layer.x + (layer.width - width) / 2,
-    y: layer.y + (layer.height - height) / 2,
-    width,
-    height,
-  };
-}
-
 export function alignToPage(
   layer: Geometry,
   page: { width: number; height: number },
@@ -103,14 +78,6 @@ export function alignToPage(
   if (axis === "x")
     return { x: Math.round((page.width - width) * fraction + (width - layer.width) / 2) };
   return { y: Math.round((page.height - height) * fraction + (height - layer.height) / 2) };
-}
-
-export function unionBounds(boxes: Omit<Geometry, "rotation">[]) {
-  const x = Math.min(...boxes.map((b) => b.x));
-  const y = Math.min(...boxes.map((b) => b.y));
-  const width = Math.max(...boxes.map((b) => b.x + b.width)) - x;
-  const height = Math.max(...boxes.map((b) => b.y + b.height)) - y;
-  return { x, y, width, height };
 }
 
 export function reflect(layer: Layer, point: Point): Point {

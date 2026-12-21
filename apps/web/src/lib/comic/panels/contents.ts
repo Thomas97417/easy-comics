@@ -1,5 +1,6 @@
-import { canMoveLocation, copyLayerEntry, layerLocation, panelFrame, updateLayerContainer } from "../layer-stack";
+import { canMoveLocation, copyLayerEntry, layerLocation, layerLocations, panelFrame, updateLayerContainer } from "../layer-stack";
 import type { FrameLayer, ImagePlacement, LayerEntry, LayerGroup } from "../model";
+import { pieceIndexes } from "@my-better-t-app/backend/panel-pieces";
 import { rotatedBounds, type Point } from "../geometry";
 import { cropFrame } from "./geometry";
 
@@ -44,36 +45,46 @@ export function insertInPanel(entries: LayerEntry[], frameId: string, contents: 
   ]);
 }
 
-// Content crossing the cut keeps its original position under both masks. A layer that
+// Content crossing a cut keeps its original position under each mask. A layer that
 // is allowed outside a panel must stay unique, even when crossing the gutter.
-function splitContents(group: LayerGroup, pieces: FrameLayer[], index: number) {
+function splitContents(group: LayerGroup, pieces: FrameLayer[]) {
   const boxes = pieces.map(rotatedBounds);
-  return group.layers.slice(1).filter((layer) => {
-    if (layer.kind === "group") return true;
-    const rect = rotatedBounds(layer);
-    const overlap = boxes.map(
-      (box) =>
-        Math.max(0, Math.min(box.x + box.width, rect.x + rect.width) - Math.max(box.x, rect.x)) *
-        Math.max(0, Math.min(box.y + box.height, rect.y + rect.height) - Math.max(box.y, rect.y)),
-    );
-    if (!layer.overflow && overlap[index] > 0) return true;
-    return index === (overlap[0] >= overlap[1] ? 0 : 1);
-  });
+  const contents = pieces.map((): LayerEntry[] => []);
+  for (const layer of group.layers.slice(1)) {
+    if (layer.kind === "group") {
+      for (const stack of contents) stack.push(layer);
+      continue;
+    }
+    for (const index of pieceIndexes(boxes, layer)) contents[index].push(layer);
+  }
+  return contents;
+}
+
+export function cutGroup(entries: LayerEntry[], id: string) {
+  const names = new Set(layerLocations(entries).map(({ entry }) => entry.name));
+  let number = 1;
+  while (names.has(`Découpe ${number}`)) number++;
+  return { id, name: `Découpe ${number}` };
 }
 
 export function splitPanel(
   entries: LayerEntry[], id: string, parts: Point[][], placement?: ImagePlacement,
-  duplicate: (second: LayerEntry, first: LayerEntry) => LayerEntry = copyLayerEntry,
+  { duplicate = copyLayerEntry, group: wrapper }: {
+    duplicate?: (second: LayerEntry, first: LayerEntry) => LayerEntry;
+    group?: Pick<LayerGroup, "id" | "name">;
+  } = {},
 ) {
-  if (parts.length !== 2) return entries;
+  if (parts.length < 2) return entries;
   return replacePanel(entries, id, (frame, group) => {
     const pieces = parts.map((points) => cropFrame(frame, points, placement));
-    const [first, second] = pieces.map((part, index) => {
+    const contents = group && splitContents(group, pieces);
+    const [first, ...others] = pieces.map((part, index) => {
       const piece = { ...part, name: frame.name + " " + (index + 1) };
-      return group
-        ? { ...group, name: group.name + " " + (index + 1), layers: [piece, ...splitContents(group, pieces, index)] }
+      return group && contents
+        ? { ...group, name: group.name + " " + (index + 1), layers: [piece, ...contents[index]] }
         : piece;
     });
-    return [first, duplicate(second, first)];
+    const layers = [first, ...others.map((other) => duplicate(other, first))];
+    return wrapper ? [{ kind: "group", ...wrapper, locked: false, layers }] : layers;
   });
 }

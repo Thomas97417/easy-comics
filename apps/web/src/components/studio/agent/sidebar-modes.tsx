@@ -24,11 +24,11 @@ function AgentSignal({ activity }: { activity: Activity }) {
 
 export function SidebarModes({ agent, activity, onMode, onClose }: Props) {
   return (
-    <div className="flex shrink-0 items-center gap-1 border-b px-1.5 py-2 lg:px-[11px]">
+    <div className="flex shrink-0 items-center gap-1 border-b px-1.5 lg:px-3">
       <div
         role="group"
         aria-label="Panneau de droite"
-        className="@container grid min-w-0 flex-1 grid-cols-2 gap-0.5 rounded-[9px] bg-foreground/7 p-[3px] dark:bg-muted"
+        className="@container grid min-w-0 flex-1 grid-cols-2 gap-1"
       >
         {([false, true] as const).map((mode) => {
           const Icon = mode ? BotMessageSquare : SlidersHorizontal;
@@ -51,14 +51,14 @@ export function SidebarModes({ agent, activity, onMode, onClose }: Props) {
                 onMode(!mode);
               }}
               className={cn(
-                "h-[33px] min-w-0 cursor-pointer gap-[7px] rounded-md border-0 px-1 text-[13px] font-semibold",
-                "focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:h-11 @max-[280px]:gap-1",
+                "relative h-[49px] min-w-0 gap-2 border-0 px-1 text-sm font-semibold @max-[280px]:gap-1 @max-[280px]:text-[13px]",
+                "hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none dark:hover:bg-transparent",
                 active
-                  ? "bg-background text-foreground shadow-sm ring-1 ring-border/60 hover:bg-background dark:bg-border dark:shadow-black/40 dark:hover:bg-border"
-                  : "text-muted-foreground hover:bg-background/50 hover:text-foreground dark:hover:bg-foreground/5",
+                  ? "text-foreground after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded-full after:bg-primary"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Icon aria-hidden="true" className={cn("size-4 @max-[215px]:hidden", active && "text-primary")} />
+              <Icon aria-hidden="true" className={cn("size-[17px] @max-[215px]:hidden", active && "text-primary")} />
               {mode ? "Agent IA" : "Propriétés"}
               {mode && activity && <AgentSignal activity={activity} />}
             </Button>

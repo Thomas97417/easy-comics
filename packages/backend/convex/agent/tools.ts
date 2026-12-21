@@ -3,13 +3,15 @@ import { toolDefinition } from "@tanstack/ai";
 import sharp from "sharp";
 import { z } from "zod";
 import { effects, effectOpacity, soundPresets } from "../../graphic-presets";
-import { cuts, shapes } from "../../panel-shapes";
+import { shapes } from "../../panel-shapes";
 import { bubbles } from "../../agent/bubbles";
 import { fonts } from "../../agent/font-guide";
 import { templateHandles } from "../../manga-outline";
 import type { AgentContext } from "../../agent/commands";
 import { pagePresets } from "../../agent/pages";
 import { lockedLayerIds } from "../../agent/validate";
+import { frameGuide } from "../../agent/composition";
+import { cutPresets, newFrameIds } from "../../agent/cuts";
 import type { Doc } from "../_generated/dataModel";
 import { checkPlan, inlineImage, ProviderError, type Reference } from "./generation";
 import { layoutTool, measureText } from "./layoutTools";
@@ -67,7 +69,7 @@ export function studioTools(
       if (category === "bubbles") return { bubbles };
       if (category === "fonts") return { fonts };
       if (category === "shapes") return { shapes };
-      if (category === "cuts") return { cuts };
+      if (category === "cuts") return cutPresets;
       if (category === "sounds") return { presets: soundPresets };
       return { effects: effects.map(({ name, style }) => ({ name, effect: style, opacity: effectOpacity(style.pattern) })) };
     }),
@@ -121,7 +123,7 @@ export function studioTools(
     layoutTool(context),
     toolDefinition({
       name: "proposeChanges",
-      description: "Vérifie à blanc un plan complexe avant la réponse finale. Ne modifie rien et ne lance aucune image. Corrige les erreurs puis fournis le plan complet." +
+      description: "Vérifie à blanc un plan complexe et renvoie les positions des cases après découpe. Ne modifie rien et ne lance aucune image. Corrige les erreurs puis fournis le plan complet." +
         (schema ? "" : " Passe dans plan une chaîne JSON contenant message et commands, sans memory."),
       // Avoid compiling the full command union as a Gemini function declaration on OpenRouter.
       inputSchema: schema ?? z.strictObject({ plan: z.string() }),
@@ -129,7 +131,11 @@ export function studioTools(
       try {
         const content = !schema && "plan" in candidate ? JSON.parse(candidate.plan) : candidate;
         const { plan, drawings } = checkPlan(content, context, "simulation");
-        return { valid: true, commands: plan.commands.length, images: drawings.length };
+        const pieces = new Set(plan.commands.flatMap(c => c.tool === "cutPanel" ? [c.id, ...newFrameIds(c)] : []));
+        return {
+          valid: true, commands: plan.commands.length, images: drawings.length,
+          ...(pieces.size && { frames: frameGuide(plan, context).filter(frame => pieces.has(frame.id)).slice(0, 64) }),
+        };
       } catch (error) {
         return { valid: false, error: error instanceof ProviderError ? error.message : "Plan invalide." };
       }
