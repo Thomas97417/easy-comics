@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { sha256, sign, type LinkOptions, type Metadata, type Operation, type Preview } from "../../storage/signature";
+import type { Doc } from "../_generated/dataModel";
 import { internal } from "../_generated/api";
 import { internalAction, internalMutation, internalQuery, type ActionCtx, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { fileId, metadata, type FileId } from "./model";
@@ -22,7 +23,10 @@ export function workerLink(key: string, method: Operation, options: LinkOptions)
 }
 
 export async function fileUrl(ctx: QueryCtx, id: FileId, published = false, preview?: Preview) {
-  const file = await ctx.db.get(id);
+  return storedUrl(await ctx.db.get(id), published, preview);
+}
+
+export async function storedUrl(file: Doc<"r2Files"> | null, published: boolean, preview?: Preview) {
   if (!file || file.pending) return null;
   // Les liens émis pendant le classement restent valables une fois la copie terminée.
   return workerLink(file.destination ?? file.key, "GET", {
@@ -43,14 +47,6 @@ export const resolve = internalQuery({
 
 export function resolveFile(ctx: ActionCtx, id: FileId, preview?: Preview): Promise<string | null> {
   return ctx.runQuery(internal.files.storage.resolve, { id, preview });
-}
-
-export async function readFile(ctx: ActionCtx, id: FileId) {
-  const url = await resolveFile(ctx, id);
-  if (!url) return null;
-  const result = await fetch(url, { redirect: "error" });
-  if (!result.ok) throw new Error("Lecture de l’objet R2 impossible.");
-  return result.blob();
 }
 
 export const register = internalMutation({

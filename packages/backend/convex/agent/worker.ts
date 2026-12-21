@@ -1,7 +1,7 @@
 "use node";
-import { configured, discard, storeFile } from "../files/storage";
-import { storeRouterImage } from "../files/illustrations";
-import { folders } from "../files/paths";
+import { configured, discard } from "../files/storage";
+import { storeDirectImage, storeRouterImage } from "../files/illustrations";
+import type { FileId } from "../files/model";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
@@ -9,7 +9,7 @@ import { contextSchema } from "../../agent/commands";
 import { imageModels, type AgentProvider } from "../../agent/models";
 import { validatePlan } from "../../agent/validate";
 import * as direct from "./direct";
-import { checkPlan, imageBlob, planningInput, ProviderError } from "./generation";
+import { checkPlan, planningInput, ProviderError } from "./generation";
 import * as openrouter from "./openrouter";
 import { planRequest } from "./planner";
 import { references } from "./references";
@@ -31,7 +31,7 @@ export const run = internalAction({
       if (!key) throw new ProviderError("L’IA de Trame est temporairement indisponible.", 0);
       if (!turn.plan) {
         const { context, text } = planningInput(turn, history);
-        const inputs = await references(ctx, turn, provider);
+        const inputs = await references(ctx, turn);
         const response = await planRequest(
           key, turn, text, context, inputs,
           (progress) => ctx.runMutation(steps.progress, { ...ticket, ...progress }),
@@ -50,14 +50,16 @@ export const run = internalAction({
       if (!configured()) throw new ProviderError("Stockage des illustrations indisponible.", 0);
       const { drawings } = validatePlan(JSON.parse(turn.plan), contextSchema.parse(JSON.parse(turn.context)));
       const drawing = drawings[turn.outputs.length];
-      const inputs = await references(ctx, turn, provider, drawing.edit ? drawing.id : undefined);
-      const transport = provider === "openrouter" || provider === "trame" ? openrouter : direct;
+      const inputs = await references(ctx, turn, drawing.edit ? drawing.id : undefined);
+      let storage: FileId;
       imageCost = undefined;
-      const result = await transport.draw(key, turn, drawing, inputs);
-      imageCost = result.cost;
-      const storage = "url" in result
-        ? await storeRouterImage(ctx, turn.ownerId, result.url)
-        : await storeFile(ctx, imageBlob(result.base64), folders.agent(turn.ownerId));
+      if (provider === "openrouter" || provider === "trame") {
+        const result = await openrouter.draw(key, turn, drawing, inputs);
+        imageCost = result.cost;
+        storage = await storeRouterImage(ctx, turn.ownerId, result.url);
+      } else {
+        storage = await storeDirectImage(ctx, turn.ownerId, direct.drawingRequest(key, turn, drawing, inputs));
+      }
       const saved = await ctx.runMutation(steps.complete, { ...ticket, storage, cost: imageCost });
       if (!saved) await discard(ctx, storage);
     } catch (error) {

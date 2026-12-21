@@ -2,10 +2,10 @@ import { fileId } from "../files/model";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { httpAction, internalMutation, internalQuery } from "../_generated/server";
+import { httpAction, internalMutation, internalQuery, type QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
 import { download, fail, json, limitFileRequest } from "../files/http";
-import { deleteFile, discard, storeFile } from "../files/storage";
+import { deleteFile, discard, storedUrl, storeFile } from "../files/storage";
 import { receive } from "../files/uploads";
 import { folders } from "../files/paths";
 import { isUuid } from "./access";
@@ -31,12 +31,26 @@ export const expire = internalMutation({
   },
 });
 
-export const lookup = internalQuery({
-  args: { ...scope, fileId: v.string() },
-  handler: async (ctx, { fileId, ownerId, draftKey }) => {
-    const id = ctx.db.normalizeId("agentFiles", fileId);
-    const file = id && (await ctx.db.get(id));
-    return file && file.ownerId === ownerId && file.draftKey === draftKey ? file.storage : null;
+const fileLookup = { ...scope, fileId: v.string() };
+
+async function ownedFile(ctx: QueryCtx, { fileId, ownerId, draftKey }: { fileId: string; ownerId: string; draftKey: string }) {
+  const id = ctx.db.normalizeId("agentFiles", fileId);
+  const file = id && (await ctx.db.get(id));
+  return file && file.ownerId === ownerId && file.draftKey === draftKey ? file.storage : null;
+}
+
+export const lookup = internalQuery({ args: fileLookup, handler: ownedFile });
+
+// Une seule requête vérifie le compte et le brouillon puis signe la référence.
+export const reference = internalQuery({
+  args: { ...fileLookup, size: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const storage = await ownedFile(ctx, args);
+    if (!storage) return null;
+    const file = await ctx.db.get(storage);
+    if (!file || file.pending) return null;
+    const url = await storedUrl(file, false, args.size ? { size: args.size } : undefined);
+    return url && { storage, url, mimeType: args.size ? "image/jpeg" : file.contentType };
   },
 });
 

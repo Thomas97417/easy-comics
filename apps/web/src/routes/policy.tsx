@@ -119,8 +119,13 @@ const sections = [
           les fiches de personnages et les autres pièces jointes, même pour un projet privé.
         </p>
         <p>
-          Pour les modèles utilisant OpenRouter, Trame fournit des liens privés valables cinq minutes
-          vers les images de référence. OpenRouter conserve une copie temporaire de chaque illustration
+          Trame fournit au fournisseur choisi des liens privés valables cinq minutes vers les images de référence.
+          Pour générer ou retoucher une illustration avec votre clé Gemini ou OpenAI, le service de Trame
+          hébergé chez Cloudflare reçoit vos consignes, ces liens et votre clé. Il utilise la clé en mémoire
+          pour appeler le fournisseur et enregistre l’illustration dans le stockage privé de Trame sur Cloudflare R2.
+        </p>
+        <p>
+          Quand vous utilisez OpenRouter, celui-ci conserve une copie temporaire de chaque illustration
           générée et fournit un lien valable 24 heures. Trame utilise ce lien pour enregistrer
           l’illustration dans son stockage privé sur Cloudflare R2.
         </p>

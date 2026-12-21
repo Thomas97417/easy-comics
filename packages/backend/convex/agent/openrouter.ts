@@ -127,7 +127,6 @@ export async function pricePerImage(model: string) {
 type Turn = Doc<"agentTurns">;
 
 function imageInput(reference: Reference) {
-  if (!("url" in reference)) throw new ProviderError("Une URL de référence est requise.", 0);
   return { type: "image_url", image_url: { url: reference.url } };
 }
 

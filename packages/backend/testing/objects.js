@@ -52,8 +52,4 @@ export function publicUrl(ctx, id) {
 export function mockObjectTransfers() {
   spyOn(storage, "storeFile").mockImplementation(async (ctx, blob) =>
     ctx.runMutation(internal.files.storage.register, await object(blob)));
-  spyOn(storage, "readFile").mockImplementation(async (ctx, id) => {
-    const url = await storage.resolveFile(ctx, id);
-    return url ? signedObject(url) : null;
-  });
 }

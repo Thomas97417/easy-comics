@@ -1,4 +1,6 @@
-import { seedFile } from "../testing/objects";
+import { objectWorker, seedFile, signedObject } from "../testing/objects";
+import { origin } from "../testing/bucket";
+import * as storage from "../convex/files/storage";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import { seal, unseal } from "../convex/agent/vault";
@@ -8,6 +10,21 @@ import { defaultOptionsByProvider } from "./models";
 const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 afterEach(restoreMocks);
+
+test("les aperçus directs sont privés et réservés au compte et au brouillon de la référence", async () => {
+  const { t } = await setup();
+  const fileId = await t.run(async ctx => ctx.db.insert("agentFiles", {
+    draftKey, ownerId: "alice", storage: await seedFile(ctx, new Blob(["source"], { type: "image/png" })),
+  }));
+  const ref = internal.agent.files.reference;
+  const args = { ownerId: "alice", fileId, draftKey, size: 900 };
+  expect(await t.query(ref, { ...args, ownerId: "bob" })).toBeNull();
+  expect(await t.query(ref, { ...args, draftKey: crypto.randomUUID() })).toBeNull();
+  const { url, mimeType } = await t.query(ref, args);
+  expect(mimeType).toBe("image/jpeg");
+  expect(new URL(url).searchParams.get("preview")).toBe("900");
+  expect(await (await signedObject(url)).text()).toBe("source");
+});
 
 function eventStream(events) {
   return new Response(events.map((event) =>
@@ -141,20 +158,32 @@ test("le découpage Gemini et la retouche OpenAI utilisent la clé du fournisseu
   const calls = spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
+    if (url.origin === origin) {
+      expect(request.method).toBe("POST");
+      expect(url.searchParams.has("draw")).toBe(true);
+      expect(url.href).not.toContain("test-");
+      expect(await request.text()).not.toContain(png);
+      const response = await objectWorker(input, init);
+      expect(await response.clone().text()).not.toContain(png);
+      return response;
+    }
     if (url.hostname === "generativelanguage.googleapis.com") {
       expect(url.pathname).toEndWith("/models/gemini-3.8-flash:streamGenerateContent");
       expect(request.headers.get("x-goog-api-key")).toBe("test-gemini");
       const body = await request.json();
       expect(body.generationConfig.responseMimeType).toBe("application/json");
-      expect(body.contents[0].parts.at(-1).inlineData).toEqual({ mimeType: "image/png", data: png });
+      const source = body.contents[0].parts.at(-1).fileData;
+      expect(source.mimeType).toBe("image/png");
+      expect((await signedObject(source.fileUri)).size).toBe(70);
+      expect(JSON.stringify(body)).not.toContain(png);
       return eventStream([{ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(plan) }] }, finishReason: "STOP" }] }]);
     }
     expect(url.href).toBe("https://api.openai.com/v1/images/edits");
     imageKeys.push(request.headers.get("authorization"));
-    const body = await request.formData();
-    expect(body.get("model")).toBe("gpt-image-2.6-flare");
-    expect(body.get("prompt")).toContain("Référence 1 : Calque portrait");
-    expect(body.get("image")?.type).toBe("image/png");
+    const body = await request.json();
+    expect(body.model).toBe("gpt-image-2.6-flare");
+    expect(body.prompt).toContain("Référence 1 : Calque portrait");
+    expect((await signedObject(body.images[0].image_url)).type).toBe("image/png");
     if (imageKeys.length === 1) {
       return Response.json({ error: { code: "invalid_api_key", message: "incorrect api key test-refused" } }, { status: 401 });
     }
@@ -192,10 +221,15 @@ test("le découpage Gemini et la retouche OpenAI utilisent la clé du fournisseu
   expect(ready.outputs).toHaveLength(1);
   expect(ready.costs).toEqual({ chat: { amount: 0, known: false }, images: [{ amount: 0, known: false }] });
   expect(imageKeys).toEqual(["Bearer test-refused", "Bearer test-replacement"]);
+  expect(storage.storeFile).not.toHaveBeenCalled();
+  const object = await t.run(async ctx => ctx.db.get((await ctx.db.get(ready.outputs[0])).storage));
+  expect(object).toMatchObject({ contentType: "image/png", size: 70 });
+  expect(object.key).toStartWith("agent/alice/");
+  expect(JSON.stringify([object, ready])).not.toMatch(/test-replacement|sig=|base64/);
 });
 
 test("OpenAI planifie en JSON et Gemini génère une case après confirmation", async () => {
-  const { alice, queued, state } = await setup();
+  const { t, alice, queued, state } = await setup();
   const gemini = defaultOptionsByProvider.gemini;
   const openai = defaultOptionsByProvider.openai;
   await alice.action(agent.providerKeys.save, { provider: "openai", apiKey: "test-openai" });
@@ -205,11 +239,20 @@ test("OpenAI planifie en JSON et Gemini génère une case après confirmation", 
     message: "Une case.",
     commands: [{ tool: "generateImage", pageId: "p1", id: "a", prompt: "Une gare", bounds: { x: 0, y: 0, width: 900, height: 900 } }],
   };
+  const file = await t.run(async ctx => ctx.db.insert("agentFiles", {
+    draftKey, ownerId: "alice", storage: await seedFile(ctx, new Blob(["source"], { type: "image/jpeg" })),
+  }));
   const calls = spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const request = new Request(input, init);
+    if (request.url.startsWith(origin + "/")) {
+      expect(request.method).toBe("POST");
+      return objectWorker(input, init);
+    }
     const body = await request.json();
     if (request.url === "https://api.openai.com/v1/responses") {
       expect(request.headers.get("authorization")).toBe("Bearer test-openai");
+      const image = body.input.flatMap(x => x.content).find(x => x.type === "input_image");
+      expect(await (await signedObject(image.image_url)).text()).toBe("source");
       expect(body).toMatchObject({ model: "gpt-6.1-sol", store: false, text: { format: { type: "json_schema", strict: true } } });
       return eventStream([
         { type: "response.output_text.delta", delta: JSON.stringify(plan), item_id: "text" },
@@ -219,15 +262,18 @@ test("OpenAI planifie en JSON et Gemini génère une case après confirmation", 
     expect(request.url).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
     expect(request.headers.get("x-goog-api-key")).toBe("test-gemini");
     expect(body).toMatchObject({ model: "gemini-nano-banana-2.1", store: false });
-    expect(body.input).toContain("Une gare");
+    expect(body.input[0].text).toContain("Une gare");
+    expect(body.input[1]).toMatchObject({ type: "image", mime_type: "image/jpeg" });
+    expect(await (await signedObject(body.input[1].uri)).text()).toBe("source");
     return Response.json({ status: "completed", steps: [{ type: "model_output", content: [{ type: "image", data: png, mime_type: "image/png" }] }] });
   });
-  const id = await alice.mutation(agent.turns.send, sendArgs);
+  const id = await alice.mutation(agent.turns.send, { ...sendArgs, attachments: [file] });
   await queued.shift()();
   expect((await state()).turns[0].status).toBe("approval");
   expect(calls).toHaveBeenCalledTimes(1);
   await alice.mutation(agent.turns.approve, { id, changes: [] });
   await queued.shift()();
   expect((await state()).turns[0]).toMatchObject({ status: "ready", outputs: [expect.any(String)] });
-  expect(calls).toHaveBeenCalledTimes(2);
+  expect(calls).toHaveBeenCalledTimes(3);
+  expect(storage.storeFile).not.toHaveBeenCalled();
 });

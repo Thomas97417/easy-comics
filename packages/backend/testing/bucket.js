@@ -6,13 +6,16 @@ export const secret = "local-test-secret-for-signed-url-checks";
 
 export function fakeBucket({ IMAGES, bucket = new Map(), ctx } = {}) {
   const FILES = {
-    async put(key, stream, { httpMetadata, sha256: expected, onlyIf }) {
-      if (bucket.has(key) && onlyIf.etagDoesNotMatch === "*") return null;
+    async put(key, stream, { httpMetadata = {}, sha256: expected, onlyIf }) {
       const blob = await new Response(stream, { headers: { "Content-Type": httpMetadata.contentType } }).blob();
-      if (await sha256(blob) !== expected) throw new Error("Checksum");
+      if (expected && await sha256(blob) !== expected) throw new Error("Checksum");
       const checksums = { sha256: await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()) };
-      bucket.set(key, { blob, httpMetadata, size: blob.size, checksums });
-      return { key };
+      // Vérification et écriture atomiques, y compris si plusieurs PUT arrivent ensemble.
+      if (bucket.has(key) && onlyIf.etagDoesNotMatch === "*") return null;
+      if (onlyIf.etagMatches && bucket.get(key)?.etag !== onlyIf.etagMatches) return null;
+      const etag = crypto.randomUUID();
+      bucket.set(key, { blob, httpMetadata, size: blob.size, checksums, etag });
+      return { key, etag };
     },
     head: async key => bucket.get(key),
     get: async (key, options) => {

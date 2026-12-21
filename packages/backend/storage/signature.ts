@@ -26,7 +26,7 @@ export type Crop = { x: number; y: number; width: number; height: number };
 export type Preview = { size: number; crop?: Crop };
 export type LinkOptions = {
   upload?: Metadata; published?: boolean; prefix?: number; from?: string;
-  preview?: Preview; importHash?: string;
+  preview?: Preview; importHash?: string; drawingHash?: string;
   catalog?: Partial<Record<"card" | "search", string>>;
 };
 
@@ -35,6 +35,7 @@ export async function sign(origin: string, secret: string, key: string, method: 
   const url = new URL("/" + key, origin);
   if (options.from) url.searchParams.set("from", options.from);
   if (options.importHash) url.searchParams.set("import", options.importHash);
+  if (options.drawingHash) url.searchParams.set("draw", options.drawingHash);
   if (options.catalog?.card) url.searchParams.set("card", options.catalog.card);
   if (options.catalog?.search) url.searchParams.set("search", options.catalog.search);
   if (options.preview) {

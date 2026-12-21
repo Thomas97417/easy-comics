@@ -2,6 +2,7 @@ import type { ExecutionContext, ImagesBinding, R2Bucket, R2ObjectBody, Request a
 import { hex, verify } from "./signature";
 import { copyObject, validSource } from "./copy";
 import { importIllustration } from "./openrouter";
+import { drawIllustration } from "./direct";
 import { previewImage } from "./preview";
 import { catalogThumbnails } from "./catalog";
 import { evictImage, isPublicImageRequest, publicImage } from "./publicImages";
@@ -30,6 +31,8 @@ export default {
     if (!env.FILES_SECRET || !/^[\w/-]+$/.test(key) || !await verify(url, method, env.FILES_SECRET)) return empty(403);
     const catalog = method === "POST" && (url.searchParams.has("card") || url.searchParams.has("search"));
     if (method === "POST" && !catalog) {
+      const drawing = url.searchParams.get("draw");
+      if (drawing) return drawIllustration(request, env.FILES, key, drawing);
       const hash = url.searchParams.get("import");
       if (hash) return importIllustration(request, env.FILES, key, hash);
       return empty(await copyObject(env.FILES, key, url));
