@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Check, ChevronUp, LoaderCircle, Sparkles, X } from "lucide-react";
+import { Check, ChevronUp, LoaderCircle, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
@@ -7,12 +7,12 @@ import { money } from "@/lib/comic/agent/costs";
 import { illustrationTargets } from "@/lib/comic/agent/activity";
 import { organizeStoryboard } from "@/lib/comic/agent/storyboard";
 import type { ComicPage } from "@/lib/comic/model";
-import { GeneratedImages, MessageAttachments } from "./message-images";
+import { GeneratedImages } from "./message-images";
 import { Storyboard } from "./storyboard";
 import { PlanningActivity } from "./planning-activity";
 import { WorkPlanPanel } from "./work-plan-panel";
 import { TraceNavigation } from "./trace-navigation";
-import { MessageAnnotations } from "./message-annotations";
+import { MessageExchange, type PendingMessage } from "./message-exchange";
 import { draftForTurn, type StoryboardDraft } from "./use-storyboard-draft";
 import { TurnActivity } from "./turn-activity";
 import { DirectorReview } from "./director-review";
@@ -28,6 +28,7 @@ type Props = {
   active?: Turn;
   draft: StoryboardDraft;
   turns: Conversation["turns"];
+  pending?: PendingMessage;
   loadEarlier?: () => void;
   loadingEarlier: boolean;
   visible: boolean;
@@ -73,6 +74,7 @@ export function Messages({
   active,
   draft,
   turns,
+  pending,
   loadEarlier,
   loadingEarlier,
   visible,
@@ -86,7 +88,8 @@ export function Messages({
 }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const keepLatestInView = useRef(true);
-  const latest = turns.at(-1)?._id;
+  const messages = pending ? [...turns, pending] : turns;
+  const latest = messages.at(-1)?.requestId ?? turns.at(-1)?._id;
 
   useEffect(() => {
     keepLatestInView.current = true;
@@ -126,7 +129,8 @@ export function Messages({
         </div>
       )}
       <ol aria-label="Conversation avec l’agent" className="divide-y">
-        {turns.map((turn) => {
+        {messages.map((turn) => {
+          if (!("_id" in turn)) return <MessageExchange key={turn.requestId} draftKey={draftKey} message={turn} />;
           const plan: AgentPlan | undefined = turn.plan ? JSON.parse(turn.plan) : undefined;
           const current = turn._id === active?._id;
           const count = plan?.commands.filter(isImageCommand).length ?? 0;
@@ -135,74 +139,58 @@ export function Messages({
           const sheets = plan && (hasActions || count) ? organizeStoryboard(plan.commands, pages, turn.storyboardSource) : [];
           const targets = illustrationTargets(sheets);
           return (
-            <li key={turn._id} className="space-y-4 px-4 py-4 text-[13px] leading-5 [overflow-wrap:anywhere]">
-              <article
-                aria-label="Votre message"
-                className="ml-auto w-fit max-w-[92%] space-y-1.5 rounded-lg rounded-tr-sm border border-brand/25 bg-accent/70 px-3 py-2.5"
-              >
-                <h3 className="text-[11px] leading-4 font-semibold text-accent-foreground">Vous</h3>
-                <p className="whitespace-pre-wrap">{turn.text}</p>
-                {!!turn.annotations?.length && <MessageAnnotations notes={turn.annotations} />}
-                <MessageAttachments draftKey={draftKey} turn={turn} />
-              </article>
-
-              <article aria-label="Réponse de l’agent" className="space-y-2.5">
-                <h3 className="flex items-center gap-1.5 text-xs font-semibold">
-                  <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
-                  Agent IA
-                </h3>
-                <WorkPlanPanel turn={turn} plan={plan} proposal={current ? proposal : undefined} />
-                <TraceNavigation turn={turn} pages={pages} draftKey={draftKey} plan={plan}
-                  director={current ? proposal.director : undefined}>
-                  <PlanningActivity turn={turn} targets={targets} preview={current ? proposal.director.current : undefined} />
-                </TraceNavigation>
-                {current && turn.status === "planning" && turn.partial && (
-                  <p className="whitespace-pre-wrap" aria-busy="true">{turn.partial}</p>
-                )}
-                {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
-                <GeneratedImages draftKey={draftKey} outputs={turn.outputs} />
-                {hasActions && plan && (
-                  <Storyboard
-                    sheets={sheets}
-                    draftKey={draftKey}
-                    pages={pages}
-                    webtoon={webtoon}
-                    turn={turn}
-                    plan={plan}
-                    proposal={current ? proposal : undefined}
-                    draft={draftForTurn(draft, turn)}
-                    check={check}
-                    run={run}
-                    busy={busy}
-                    connections={connections}
-                    openConnections={openConnections}
-                  />
-                )}
-                <TurnSummary turn={turn} />
-                <DirectorReview turn={turn} director={current ? proposal.director : undefined} />
-                {replay && turn.status === "applied" && !turn.excluded?.length && !!turn.outputs.length &&
-                  plan && canDirect(plan) && !plan.commands.some(c => c.tool === "createPage" || c.tool === "editImage") && (
-                  <div className="space-y-1">
-                    <Button type="button" variant="outline" size="sm" className="rounded-md"
-                      disabled={busy} onClick={() => replay(turn._id)}>Recomposer avec Directeur</Button>
-                    <p className="text-[11px] leading-4 text-muted-foreground">Nouvelle page, mêmes illustrations. Jusqu’à 2 appels de chat.</p>
-                  </div>
-                )}
-                {current && (
-                  <TurnActivity
-                    target={targets.get(turn.outputs.length + 1)}
-                    turn={turn}
-                    turns={turns}
-                    imageCount={count}
-                    busy={busy}
-                    connections={connections}
-                    openConnections={openConnections}
-                    run={run}
-                    proposal={proposal}
-                  />
-                )}
-              </article>
-            </li>
+            <MessageExchange key={turn.requestId ?? turn._id} draftKey={draftKey} message={turn}>
+              <WorkPlanPanel turn={turn} plan={plan} proposal={current ? proposal : undefined} />
+              <TraceNavigation turn={turn} pages={pages} draftKey={draftKey} plan={plan}
+                director={current ? proposal.director : undefined}>
+                <PlanningActivity turn={turn} targets={targets} preview={current ? proposal.director.current : undefined} />
+              </TraceNavigation>
+              {current && turn.status === "planning" && turn.partial && (
+                <p className="whitespace-pre-wrap" aria-busy="true">{turn.partial}</p>
+              )}
+              {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
+              <GeneratedImages draftKey={draftKey} outputs={turn.outputs} />
+              {hasActions && plan && (
+                <Storyboard
+                  sheets={sheets}
+                  draftKey={draftKey}
+                  pages={pages}
+                  webtoon={webtoon}
+                  turn={turn}
+                  plan={plan}
+                  proposal={current ? proposal : undefined}
+                  draft={draftForTurn(draft, turn)}
+                  check={check}
+                  run={run}
+                  busy={busy}
+                  connections={connections}
+                  openConnections={openConnections}
+                />
+              )}
+              <TurnSummary turn={turn} />
+              <DirectorReview turn={turn} director={current ? proposal.director : undefined} />
+              {replay && turn.status === "applied" && !turn.excluded?.length && !!turn.outputs.length &&
+                plan && canDirect(plan) && !plan.commands.some(c => c.tool === "createPage" || c.tool === "editImage") && (
+                <div className="space-y-1">
+                  <Button type="button" variant="outline" size="sm" className="rounded-md"
+                    disabled={busy} onClick={() => replay(turn._id)}>Recomposer avec Directeur</Button>
+                  <p className="text-[11px] leading-4 text-muted-foreground">Nouvelle page, mêmes illustrations. Jusqu’à 2 appels de chat.</p>
+                </div>
+              )}
+              {current && (
+                <TurnActivity
+                  target={targets.get(turn.outputs.length + 1)}
+                  turn={turn}
+                  turns={turns}
+                  imageCount={count}
+                  busy={busy}
+                  connections={connections}
+                  openConnections={openConnections}
+                  run={run}
+                  proposal={proposal}
+                />
+              )}
+            </MessageExchange>
           );
         })}
       </ol>
