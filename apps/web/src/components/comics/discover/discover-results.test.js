@@ -35,11 +35,20 @@ function renderCatalog(columns, counts, series = false, visit = null) {
     isDone: i === counts.length - 1, continueCursor: String(i + 1),
   }));
   const requests = new Set();
+  const filters = new Map();
+  const listeners = new Set();
   const client = {
-    watchQuery(_, { paginationOpts: { cursor, numItems } }) {
+    watchQuery(_, { tags, paginationOpts: { cursor, numItems } }) {
+      if (numItems === 3) return { localQueryResult: () => pages[0], onUpdate: () => () => {} };
       expect(numItems).toBe(12);
       requests.add(cursor);
-      return { localQueryResult: () => pages[Number(cursor)], onUpdate: () => () => {} };
+      return {
+        localQueryResult: () => tags ? filters.get(tags.join(","))?.[Number(cursor)] : pages[Number(cursor)],
+        onUpdate(update) {
+          listeners.add(update);
+          return () => listeners.delete(update);
+        },
+      };
     },
   };
   const catalog = (props) => {
@@ -59,8 +68,78 @@ function renderCatalog(columns, counts, series = false, visit = null) {
     more: () => within(region).queryByRole("button", { name: "Afficher la suite" }),
     resize: (count) => act(() => resize(count)),
     change: (props) => rerender(catalog(props)),
+    filteredPages(tags, ...counts) {
+      filters.set(tags.join(","), counts.map((count, i) => ({
+        page: pages[0].page.slice(0, count), continueCursor: String(i + 1), isDone: i === counts.length - 1,
+      })));
+      act(() => listeners.forEach(update => update()));
+    },
   };
 }
+
+test("les séries réservent les emplacements au premier chargement et quand on demande la suite", () => {
+  withDom(() => {
+    const first = renderCatalog(4, [null], true);
+    expect(first.region.querySelector("[data-discover-results]").children).toHaveLength(8);
+    first.unmount();
+    const ui = renderCatalog(4, [12, null], true);
+    fireEvent.click(ui.more());
+    const grid = ui.region.querySelector("[data-discover-results]");
+    expect(ui.titles()).toHaveLength(12);
+    expect(grid.children).toHaveLength(16);
+    expect(grid.hasAttribute("inert")).toBe(false);
+    expect(grid.querySelector('[data-slot="skeleton"]')).toBeTruthy();
+  });
+});
+
+test("les changements rapides de tags gardent les cartes en place et réinitialisent les rangées à la réponse", () => {
+  withDom(() => {
+    const ui = renderCatalog(4, [12, 12], true);
+    fireEvent.click(ui.more());
+    const grid = ui.region.querySelector("[data-discover-results]");
+    const first = grid.firstElementChild;
+    const original = ui.titles();
+    expect(original).toHaveLength(16);
+    ui.change({ tags: ["Action"] });
+    expect(ui.titles()).toEqual(original);
+    expect(grid.getAttribute("aria-busy")).toBe("true");
+    expect(grid.hasAttribute("inert")).toBe(true);
+    expect(grid.querySelector('[data-slot="skeleton"]')).toBeNull();
+    expect(ui.more()).toBeNull();
+
+    const tags = ["Action", "Sport"];
+    ui.change({ tags });
+    ui.filteredPages(["Action"], 1);
+    expect(ui.titles()).toEqual(original);
+    ui.filteredPages(tags, 0, 12);
+    expect(ui.titles()).toEqual(original.slice(0, 8));
+    expect(grid.firstElementChild).toBe(first);
+    expect(grid.getAttribute("aria-busy")).toBe("false");
+    expect(grid.hasAttribute("inert")).toBe(false);
+    fireEvent.click(ui.more());
+    expect(ui.titles()).toHaveLength(12);
+  });
+});
+
+test("en liste, une sélection vide reste affichée jusqu’à la réponse du filtre suivant", () => {
+  withDom(() => {
+    const ui = renderCatalog(4, [12], true);
+    ui.change({ layout: "list" });
+    ui.change({ layout: "list", tags: ["Sport"] });
+    expect(ui.region.querySelector('[data-slot="skeleton"]')).toBeNull();
+    expect(ui.titles()).toHaveLength(12);
+    ui.filteredPages(["Sport"], 0);
+    expect(ui.titles()).toEqual([]);
+    ui.change({ layout: "list", tags: ["Action"] });
+    expect(ui.region.querySelector('[data-slot="skeleton"]')).toBeNull();
+    expect(within(ui.region).getByRole("status").textContent).toContain("Aucune série");
+    ui.filteredPages(["Action"], 2);
+    expect(ui.titles()).toHaveLength(2);
+    expect(within(ui.region).queryByRole("status")).toBeNull();
+    ui.change({ layout: "list", tags: [] });
+    expect(ui.titles()).toHaveLength(12);
+  });
+});
 
 test("au retour du lecteur, les rangées et la réserve reviennent avant les réponses de Convex", () => {
   withDom(() => {

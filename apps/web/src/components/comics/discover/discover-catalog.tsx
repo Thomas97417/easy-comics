@@ -85,13 +85,9 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
                 {format === "webtoon" ? "La communauté n’a pas encore publié de webtoon." : "Aucune œuvre en planches pour le moment."}
               </p>
             )}
-            {hasFeature && filtered && status === "Exhausted" && !results.length && (
-              <p role="status" className="rounded-lg border bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground">
-                Aucune série ne correspond à votre sélection. Essayez de retirer un tag.
-              </p>
-            )}
             <DiscoverResults
-              key={JSON.stringify([series, format, sort, tags])}
+              key={JSON.stringify([series, format, sort])}
+              tagFilter={filtered ? tags.join(",") : ""} hasFeature={hasFeature}
               series={series} layout={layout} results={results} status={status} loadMore={loadMore}
             />
           </div>
