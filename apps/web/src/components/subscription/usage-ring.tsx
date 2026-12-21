@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { exhaustedQuota, type Subscription } from "@/lib/comic/agent/limits";
 import { percent } from "./usage";
 
@@ -12,7 +13,7 @@ function Ring({ value, radius, color }: { value: number; radius: number; color: 
   );
 }
 
-export function UsageRing({ subscription }: { subscription: Subscription }) {
+export function UsageRing({ subscription, children }: { subscription: Subscription; children?: ReactNode }) {
   const { remaining, topup } = subscription;
   const exhausted = exhaustedQuota(subscription);
 
@@ -22,7 +23,9 @@ export function UsageRing({ subscription }: { subscription: Subscription }) {
         <Ring value={remaining} radius={topup ? 12 : 16} color="stroke-brand" />
         {topup && <Ring value={topup.remaining} radius={16} color="stroke-teal-600 dark:stroke-teal-400" />}
       </svg>
-      <span aria-hidden="true" className="relative size-4 bg-black mask-[url(/trame.svg)] mask-contain mask-center mask-no-repeat dark:bg-white" />
+      {children ?? (
+        <span aria-hidden="true" className="relative size-4 bg-black mask-[url(/trame.svg)] mask-contain mask-center mask-no-repeat dark:bg-white" />
+      )}
       <span className="sr-only">
         Quota Trame · {percent(remaining)} restants{exhausted && " · Quota insuffisant"}
         {topup && ` · Recharges · ${percent(topup.remaining)} restants`}

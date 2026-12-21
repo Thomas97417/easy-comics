@@ -11,7 +11,7 @@ import { attemptCharge, chatCosts, imageTotals } from "../../agent/costs";
 import { providerForModel } from "../../agent/models";
 import { validatePlan } from "../../agent/validate";
 import { annotatedTurn, findThread, historyFor } from "./access";
-import { missingConnection, sealedProviderKey } from "./credentials";
+import { invalidateOpenRouterBalance, missingConnection, sealedProviderKey } from "./credentials";
 import { rememberNarrative } from "./memory";
 import { reviewedPlan } from "./review";
 import { narrativeNote } from "./tables";
@@ -56,6 +56,11 @@ async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, statu
 async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string, imageCost?: number) {
   await settle(ctx, turn, imageCost);
   const drawing = turn.status === "drawing" && turn.running;
+  const chatCost = turn.planningUsage?.cost;
+  if (drawing && imageCost) await invalidateOpenRouterBalance(ctx, turn.ownerId, turn.settings.imageModel);
+  if (turn.status === "planning" && typeof chatCost === "object" && chatCost.amount > 0) {
+    await invalidateOpenRouterBalance(ctx, turn.ownerId, turn.settings.chatModel);
+  }
   await ctx.db.patch(turn._id, {
     status: "failed", running: false, partial: undefined, error,
     planningUsage: closePlanning(turn.planningUsage),
@@ -200,6 +205,7 @@ export const complete = internalMutation({
           op.tool === "proposeChanges" && op.status === "review" && op.invalidPlan && parsed.commands.length
             ? { ...op, status: "corrected" as const, detail: "Plan final validé" } : op),
       });
+      await invalidateOpenRouterBalance(ctx, turn.ownerId, turn.settings.chatModel);
       await reportCompletion(ctx, turn, status, title);
       return true;
     }
@@ -220,6 +226,7 @@ export const complete = internalMutation({
       status: done ? "ready" : "drawing",
       step: step + 1,
     });
+    await invalidateOpenRouterBalance(ctx, turn.ownerId, turn.settings.imageModel);
     if (done) await reportCompletion(ctx, turn, "ready");
     else await schedule(ctx, id, step + 1);
     return true;

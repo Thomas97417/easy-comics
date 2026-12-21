@@ -147,7 +147,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
                 <LayersPanel
                   editor={editor}
                   layerPanel={layerPanel}
-                  account={<StudioAccount readOnly={readOnly} importImages={editor.importImages} />}
+                  account={<StudioAccount selection={agentConversations} readOnly={readOnly} importImages={editor.importImages} />}
                   open={panel === "layers"}
                   onClose={closePanel}
                   review={preview.review}

@@ -128,6 +128,7 @@ test("une image facturée mais illisible est comptée une seule fois avant repri
   await queued.shift()();
   const failed = (await state()).turns[0];
   expect(failed).toMatchObject({ status: "failed", costKnown: true, outputs: [] });
+  expect((await alice.query(agent.keys.connection, {})).balanceRevision).toBe(2);
   expect(failed.spent).toBeCloseTo(0.05);
   expect(failed.costs.images).toEqual([{ amount: 0.04, known: true }]);
   await alice.mutation(agent.turns.resume, { id });

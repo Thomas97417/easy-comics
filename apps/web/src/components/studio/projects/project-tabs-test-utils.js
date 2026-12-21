@@ -57,7 +57,7 @@ export function delayedPage() {
   };
 }
 
-export function mockClient(project, { mutation, series, chapters = [], drafts = [], queries = {} }) {
+export function mockClient(project, { action = async () => null, mutation, series, chapters = [], drafts = [], queries = {} }) {
   const projects = { page: chapters.length ? [...chapters, ...drafts] : [project], isDone: true, continueCursor: "" };
   const seriesList = { page: series ? [series] : [], isDone: true, continueCursor: "" };
   const draftList = {
@@ -76,6 +76,7 @@ export function mockClient(project, { mutation, series, chapters = [], drafts = 
   return {
     setAuth: (_, ready) => ready(!!project),
     clearAuth: () => {},
+    action,
     mutation,
     async query(reference, args) {
       return this.watchQuery(reference, args).localQueryResult();

@@ -1,5 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
+import { getFunctionName } from "convex/server";
 import { createElement } from "react";
 import { mount, project, setupProjectTabs } from "../projects/project-tabs-test-utils";
 import { AccountDropZone } from "./account-drop-zone";
@@ -29,24 +30,26 @@ function query(value) {
   };
 }
 
-async function setup(sub = subscription) {
-  const connection = query({ gemini: true, connected: false, billing: { enabled: true, subscription: sub } });
+async function setup(sub = subscription, providers = { gemini: true }, action = mock()) {
+  const connection = query({ ...providers, billing: { enabled: true, subscription: sub } });
+  const conversations = query([{ conversationKey: crypto.randomUUID(), title: "Le phare" }]);
   const thread = { ...query(null), localQueryResult: mock(() => null) };
   const mutation = mock();
   const { ui } = await mount(project, "/atelier", "L’orage", {
     queries: {
       "auth:getCurrentUser": query({ _id: "creator", name: "Camille" }),
       "agent/keys:connection": connection,
-      "agent/studio:conversations": query([{ conversationKey: crypto.randomUUID(), title: "Le phare" }]),
+      "agent/studio:conversations": conversations,
       "agent/studio:get": thread,
     },
+    action,
     mutation,
   });
   const account = await ui.findByRole("button", { name: /Camille/ });
   fireEvent.click(account);
   const popover = within(await ui.findByRole("dialog"));
   const click = (name) => fireEvent.click(popover.getByRole("button", { name }));
-  return { ui, account, popover, click, connection, thread, mutation };
+  return { ui, account, popover, click, connection, conversations, thread, mutation, action };
 }
 
 test("le compte affiche le quota et les liens de réglages sans charger la conversation active", async () => {
@@ -90,12 +93,91 @@ test("la jauge et le détail de la consommation suivent le quota du compte", asy
 });
 
 test("le compte gratuit donne accès aux réglages sans afficher de quota", async () => {
-  const { popover, account } = await setup(null);
+  const { popover, account, action } = await setup(null, { gemini: true, openai: true });
   expect(account.textContent).toContain("Trame Gratuit");
   expect(popover.queryByRole("progressbar")).toBeNull();
   expect(popover.getByRole("link", { name: "Connexions IA" })).toBeTruthy();
   expect(popover.getByRole("link", { name: "Découvrir Trame Pro" })).toBeTruthy();
+  expect(popover.getByRole("link", { name: "Facturation Google Gemini" }).href).toBe("https://aistudio.google.com/billing");
+  expect(popover.getByRole("link", { name: "Facturation OpenAI" }).href).toBe("https://platform.openai.com/settings/organization/billing/overview");
+  expect(popover.queryByText(/OpenRouter/)).toBeNull();
+  expect(action).not.toHaveBeenCalled();
   expect(popover.queryByRole("button", { name: /^(Assistant|Images)/ })).toBeNull();
+});
+
+test("le solde OpenRouter remplace l’anneau et le quota Trame reste consultable", async () => {
+  const read = mock().mockResolvedValueOnce({ remaining: 12.35, grants: 3 }).mockResolvedValueOnce({ remaining: 0 });
+  const { account, popover, click, thread, connection, conversations } = await setup(subscription, { connected: true }, read);
+  const select = (chat, images) => act(async () => conversations.set([
+    { ...conversations.localQueryResult()[0], providers: { chat, images } },
+  ]));
+  await popover.findByText("12,35 $US");
+  expect(account.querySelector("circle[pathLength]")).toBeTruthy();
+  expect(account.textContent).not.toContain("OpenRouter");
+  await select("openrouter", "openrouter");
+  await within(account).findByText("12,35 $");
+  expect(within(account).getByText("OpenRouter")).toBeTruthy();
+  expect(account.querySelector("circle[pathLength]")).toBeNull();
+  expect(popover.getByRole("progressbar", { name: /Quota Trame/ }).value).toBe(64);
+  expect(popover.getByRole("link", { name: "Crédits OpenRouter" }).href).toBe("https://openrouter.ai/settings/credits");
+  expect(popover.getByText(/Crédits offerts sous conditions · 3,00/)).toBeTruthy();
+  expect(popover.queryByText(/Facturation Google Gemini/)).toBeNull();
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(getFunctionName(read.mock.calls[0][0])).toBe("agent/openrouter:balance");
+  expect(thread.localQueryResult).not.toHaveBeenCalled();
+
+  click("Actualiser le solde OpenRouter");
+  await within(account).findByText("0,00 $");
+  expect(popover.getByText("0,00 $US")).toBeTruthy();
+  expect(popover.queryByText(/Crédits offerts/)).toBeNull();
+  await select("openai", "gemini");
+  expect(account.textContent).not.toContain("OpenRouter");
+  expect(account.querySelector("circle[pathLength]")).toBeNull();
+  await select("trame", "trame");
+  expect(account.textContent).not.toContain("OpenRouter");
+  expect(account.querySelector("circle[pathLength]")).toBeTruthy();
+  await act(async () => connection.set({ connected: false, billing: { enabled: true, subscription } }));
+  expect(account.textContent).not.toContain("OpenRouter");
+  expect(account.querySelector("circle[pathLength]")).toBeTruthy();
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+test("chaque révision OpenRouter actualise le compte fermé sans attendre la lecture précédente", async () => {
+  const slow = Promise.withResolvers();
+  const read = mock().mockResolvedValueOnce({ remaining: 10 }).mockResolvedValueOnce({ remaining: 9.99 })
+    .mockReturnValueOnce(slow.promise).mockResolvedValueOnce({ remaining: 9.91 });
+  const providers = { connected: true, keyHash: "a" };
+  const { account, connection, click, thread } = await setup(null, providers, read);
+  await within(account).findByText("10,00 $");
+  click("Fermer le compte");
+  const update = (balanceRevision) => act(async () => connection.set({ ...providers, balanceRevision }));
+  await update(1);
+  await within(account).findByText("9,99 $");
+  await act(async () => connection.set({ ...providers, balanceRevision: 1, gemini: true }));
+  expect(read).toHaveBeenCalledTimes(2);
+  await update(2);
+  expect(read).toHaveBeenCalledTimes(3);
+  expect(within(account).getByText("9,99 $")).toBeTruthy();
+  await update(3);
+  await within(account).findByText("9,91 $");
+  await act(async () => slow.resolve({ remaining: 9.95 }));
+  expect(within(account).getByText("9,91 $")).toBeTruthy();
+  expect(read).toHaveBeenCalledTimes(4);
+  expect(thread.localQueryResult).not.toHaveBeenCalled();
+});
+
+test("le compte gratuit ne présente ni faux zéro ni ancien solde après un changement de clé", async () => {
+  const read = mock().mockResolvedValueOnce(null).mockResolvedValueOnce({ remaining: 0.003 }).mockRejectedValueOnce(new Error("privé"));
+  const { account, popover, click, connection } = await setup(null, { connected: true, keyHash: "a" }, read);
+  await popover.findByText("Solde indisponible");
+  expect(account.textContent).not.toContain("$US");
+  click("Actualiser le solde OpenRouter");
+  await within(account).findByText("< 0,01 $");
+  expect(popover.getByText("0,003 $US")).toBeTruthy();
+  await act(async () => connection.set({ connected: true, keyHash: "b" }));
+  await popover.findByText("Solde indisponible");
+  expect(account.textContent).not.toContain("$US");
+  expect(popover.queryByText(/privé/)).toBeNull();
 });
 
 test("les avertissements du quota mensuel suivent le solde encore utilisable", async () => {
@@ -162,7 +244,7 @@ test("le second anneau suit les recharges sans faire disparaître le solde mensu
     packs: [{ size: "small", percent: 50, currency: "eur", amount: 500 }],
     topup: { remaining: 60, equivalent: 30, expiresAt: renewal - 1, count: 1, first: true },
   };
-  const { account, popover, connection } = await setup(sub);
+  const { account, popover, connection, conversations } = await setup(sub, { connected: true }, mock().mockResolvedValue({ remaining: 12.35 }));
   const arcs = () => [...account.querySelectorAll("circle[pathLength]")].map(arc =>
     [arc.getAttribute("r"), arc.getAttribute("stroke-dasharray")]);
   expect(arcs()).toEqual([["12", "0 100"], ["16", "60 100"]]);
@@ -173,6 +255,11 @@ test("le second anneau suit les recharges sans faire disparaître le solde mensu
   const link = popover.getByRole("link", { name: /Acheter une recharge/ });
   expect(link.target).toBe("_blank");
   expect(link.href).toContain("/settings?section=subscription#recharges");
+  await act(async () => conversations.set([
+    { ...conversations.localQueryResult()[0], providers: { chat: "trame", images: "openrouter" } },
+  ]));
+  await within(account).findByText("12,35 $");
+  expect(arcs()).toEqual([["12", "0 100"], ["16", "60 100"]]);
   await act(async () => connection.set({ billing: { enabled: true, subscription: {
     ...sub, available: 0, topup: undefined,
   } } }));

@@ -1,20 +1,26 @@
 import { ConvexError } from "convex/values";
 import {
-  connectedPersonalProvider,
-  defaultOptionsByProvider,
+  initialModelOptions,
   providerNames, providerForModel,
   type AgentProvider,
   type DirectProvider,
   type ProviderConnections,
 } from "../../agent/models";
 import { billingStatus, checkQuota } from "../billing/quota";
-import type { QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 
 export function openRouterKeyFor(ctx: QueryCtx, ownerId: string) {
   return ctx.db
     .query("agentKeys")
     .withIndex("by_owner", (q) => q.eq("ownerId", ownerId))
     .unique();
+}
+
+// Notify every open project through the existing connection query, without storing the balance.
+export async function invalidateOpenRouterBalance(ctx: MutationCtx, ownerId: string, model: string) {
+  if (providerForModel(model) !== "openrouter") return;
+  const key = await openRouterKeyFor(ctx, ownerId);
+  if (key?.sealed) await ctx.db.patch(key._id, { balanceRevision: (key.balanceRevision ?? 0) + 1 });
 }
 
 export function directKeysFor(ctx: QueryCtx, ownerId: string) {
@@ -45,13 +51,12 @@ export async function providerAccess(ctx: QueryCtx, ownerId: string) {
     openai: !!openai,
   };
   const keyPreviews = direct.length ? { gemini: gemini?.preview, openai: openai?.preview } : undefined;
-  return { connections, billing, keyHash: openrouter?.keyHash, keyPreviews };
+  return { connections, billing, keyHash: openrouter?.keyHash, balanceRevision: openrouter?.balanceRevision, keyPreviews };
 }
 
 export async function initialOptions(ctx: QueryCtx, ownerId: string) {
   const { connections } = await providerAccess(ctx, ownerId);
-  if (connections.trame) return defaultOptionsByProvider.trame;
-  return defaultOptionsByProvider[connectedPersonalProvider(connections) ?? "openrouter"];
+  return initialModelOptions(connections);
 }
 
 export async function sealedProviderKey(ctx: QueryCtx, ownerId: string, provider: AgentProvider) {

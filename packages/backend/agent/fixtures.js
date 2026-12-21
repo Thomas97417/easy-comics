@@ -57,6 +57,7 @@ export async function setup(http) {
     "./agent/director.ts": () => import("../convex/agent/director"),
     "./agent/directorWorker.ts": () => import("../convex/agent/directorWorker"),
     "./agent/oauth.ts": () => import("../convex/agent/oauth"),
+    "./agent/openrouter.ts": () => import("../convex/agent/openrouter"),
     "./agent/studio.ts": () => import("../convex/agent/studio"),
     "./agent/memory.ts": () => import("../convex/agent/memory"),
   });

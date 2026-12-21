@@ -18,6 +18,7 @@ import { Approval, ImageEstimate } from "./storyboard-approval";
 import { ReviewFooter } from "./storyboard-review";
 import type { useProposal } from "./use-proposal";
 import { StoryboardPageView } from "./storyboard-page";
+import { useTurnProvider } from "./studio-agent";
 import type { StoryboardDraft } from "./use-storyboard-draft";
 import type { OpenConnections, Turn } from "./types";
 
@@ -56,6 +57,7 @@ export function Storyboard({ draftKey, pages, sheets, webtoon, turn, plan, draft
     entry.kind === "image" ? [[entry.id, entry.source] as const] : [],
   )), [live]);
   const count = retained.filter(isImageCommand).length;
+  useTurnProvider("images", editable && count && !notes ? imageModel : undefined);
   const cases = sheets.reduce((sum, sheet) => sum + storyboardCaseCount(sheet), 0);
   const storyboard = count > 0 || cases > 0;
   const title = storyboard ? "Découpage" : "Actions sur le projet";

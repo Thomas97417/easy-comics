@@ -1,6 +1,8 @@
 "use node";
 import type { FinishInfo } from "@tanstack/ai";
+import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
+import { action } from "../_generated/server";
 import { imageModels } from "../../agent/models";
 import type { Drawing } from "../../agent/validate";
 import {
@@ -8,8 +10,39 @@ import {
   type DrawingResponse, type Reference,
 } from "./generation";
 import { openRouterError } from "./routerErrors";
+import { unseal } from "./vault";
 
 const root = "https://openrouter.ai/api/v1";
+
+export const balance = action({
+  args: {},
+  handler: async (ctx): Promise<{ remaining: number; grants?: number } | null> => {
+    const key = await ctx.runMutation(internal.agent.keys.forOpenRouterBalance, {});
+    if (!key) return null;
+    try {
+      const response = await fetch(root + "/credits", {
+        headers: { Authorization: "Bearer " + unseal(key.ownerId, key.sealed) },
+        signal: AbortSignal.timeout(7000),
+        redirect: "error",
+      });
+      if (!response.ok) return null;
+      const { data } = await response.json();
+      const remaining = remainingCredits(data?.total_credits, data?.total_usage);
+      if (remaining === undefined) return null;
+      // Grants can expire or be restricted to specific models. Keep them separate.
+      const grants = remainingCredits(data.grant_credits, data.grant_usage);
+      return { remaining, grants };
+    } catch {
+      return null;
+    }
+  },
+});
+
+function remainingCredits(credits: unknown, usage: unknown) {
+  if (typeof credits !== "number" || typeof usage !== "number") return;
+  const remaining = credits - usage;
+  if (Number.isFinite(remaining)) return remaining;
+}
 
 // Only parse the final assistant turn. Partial text and tool arguments are never plans.
 export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "content" | "finishReason">): unknown {

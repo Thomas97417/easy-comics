@@ -55,6 +55,15 @@ export const defaultOptionsByProvider: Record<AgentProvider, AgentOptions> = {
   openai: { direct: false, chatModel: "openai/gpt-6.1-sol", imageModel: "openai/gpt-image-2.6-flare" },
 };
 
+export function initialModelOptions(connections: ProviderConnections) {
+  const provider = connections.trame ? "trame" : connectedPersonalProvider(connections) ?? "openrouter";
+  return defaultOptionsByProvider[provider];
+}
+
+export function modelProviders({ chatModel, imageModel }: { chatModel: string; imageModel: string }) {
+  return { chat: providerForModel(chatModel), images: providerForModel(imageModel) };
+}
+
 export function providerForModel(model: string): AgentProvider {
   return (
     chatModels[model as keyof typeof chatModels]?.provider ??

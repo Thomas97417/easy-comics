@@ -73,6 +73,7 @@ export const agentTables = {
     ownerId: v.string(),
     sealed: v.optional(v.string()),
     keyHash: v.optional(v.string()),
+    balanceRevision: v.optional(v.number()),
     pending: v.optional(v.object({ state: v.string(), verifier: v.string(), expires: v.number() })),
   }).index("by_owner", ["ownerId"]),
   agentProviderKeys: defineTable({

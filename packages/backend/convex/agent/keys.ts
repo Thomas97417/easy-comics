@@ -8,6 +8,17 @@ import { rateLimiter } from "../rateLimits";
 import { directKeyFor, directKeysFor, missingConnection, openRouterKeyFor, providerAccess, sealedProviderKey } from "./credentials";
 import { agentProvider, directKeyPreview, directProvider } from "./tables";
 
+export const forOpenRouterBalance = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const { _id: ownerId } = await requireComicUser(ctx);
+    const key = await openRouterKeyFor(ctx, ownerId);
+    if (!key?.sealed) return null;
+    const { ok } = await rateLimiter.limit(ctx, "openRouterBalance", { key: ownerId });
+    return ok ? { ownerId, sealed: key.sealed } : null;
+  },
+});
+
 export const forDictation = internalMutation({
   args: { provider: agentProvider },
   handler: async (ctx, { provider }) => {
@@ -24,11 +35,12 @@ export const connection = query({
   args: { refresh: v.optional(v.number()) },
   handler: async (ctx) => {
     const user = await requireComicUser(ctx);
-    const { connections, keyHash, keyPreviews, billing } = await providerAccess(ctx, user._id);
+    const { connections, keyHash, balanceRevision, keyPreviews, billing } = await providerAccess(ctx, user._id);
     return {
       connected: connections.openrouter,
       billing,
       keyHash,
+      balanceRevision,
       gemini: connections.gemini || undefined,
       openai: connections.openai || undefined,
       keyPreviews,
