@@ -1,6 +1,7 @@
 import { useRef, useState, type ComponentProps, type RefObject } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { ChevronUp, LogIn } from "lucide-react";
+import { initialModelOptions, modelProviders } from "@my-better-t-app/backend/agent/models";
 import { planNames } from "@/components/subscription/access";
 import { percent, ResetTime } from "@/components/subscription/usage";
 import { UsageRing } from "@/components/subscription/usage-ring";
@@ -12,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useProfileImage } from "@/hooks/use-profile-image";
 import { money } from "@/lib/comic/agent/costs";
 import { useStudioAgent } from "../agent/studio-agent";
+import type { useAgentConversations } from "../agent/use-agent-conversations";
 import { AccountDetails } from "./account-details";
 import { AccountDropZone } from "./account-drop-zone";
 import { BalanceLabel, useOpenRouterBalance } from "./openrouter-balance";
@@ -28,17 +30,30 @@ function GuestAccount() {
   );
 }
 
-export function StudioAccount(props: Pick<ComponentProps<typeof AccountDropZone>, "readOnly" | "importImages">) {
+type Selection = Pick<ReturnType<typeof useAgentConversations>, "current" | "selected">;
+type Props = Pick<ComponentProps<typeof AccountDropZone>, "readOnly" | "importImages"> & { selection: Selection };
+
+function useAccountProviders({ current, selected }: Selection) {
+  const { connections, draft, turnProvider } = useStudioAgent();
+  const settings = draft && draft.id === selected ? draft.settings : initialModelOptions(connections);
+  const { chat, images } = { ...(current?.providers ?? modelProviders(settings)), ...turnProvider };
+  const usesTrame = chat === "trame" || images === "trame";
+  const usesOpenRouter = chat === "openrouter" || images === "openrouter";
+  return { usesTrame, usesOpenRouter, trameFirst: usesTrame && chat !== "openrouter" };
+}
+
+export function StudioAccount({ selection, ...props }: Props) {
   const bar = useRef<HTMLDivElement>(null);
   return (
     <AccountDropZone ref={bar} {...props}>
-      <AccountButton anchor={bar} />
+      <AccountButton anchor={bar} selection={selection} />
     </AccountDropZone>
   );
 }
 
-function AccountButton({ anchor }: { anchor: RefObject<HTMLDivElement | null> }) {
+function AccountButton({ anchor, selection }: { anchor: RefObject<HTMLDivElement | null>; selection: Selection }) {
   const { user, connection, isLoading, isAuthenticated } = useStudioAgent();
+  const { usesTrame, usesOpenRouter, trameFirst } = useAccountProviders(selection);
   const balance = useOpenRouterBalance();
   const avatar = useProfileImage(user?.image);
   const [open, setOpen] = useState(false);
@@ -50,33 +65,41 @@ function AccountButton({ anchor }: { anchor: RefObject<HTMLDivElement | null> })
   const name = user.name?.trim() || "Mon compte";
   const subscription = connection.billing?.subscription;
   const plan = subscription ? planNames[subscription.tier] : "Trame Gratuit";
+  const credits = usesOpenRouter ? balance.data : null;
   // An older Convex deployment has no shared balance. Its two percentages cannot be added.
-  const sub = subscription?.usage ? subscription : undefined;
+  const sub = usesTrame && subscription?.usage ? subscription : undefined;
+  const mixed = !!sub && !!credits;
+  const profile = <ProfileAvatar name={name} src={avatar}
+    className={`${mixed ? "size-7" : "size-8"} bg-accent text-sm text-accent-foreground`} />;
   const position = {
     anchor, side: "top", sideOffset: 0, align: "start", collisionPadding: 0,
     collisionAvoidance: { side: "none", align: "none" },
   } as const;
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <Tooltip disabled={(!sub && !balance.data) || open}>
+      <Tooltip disabled={(!sub && !credits) || open}>
         <TooltipTrigger delay={180} render={
           <PopoverTrigger render={<Button type="button" variant="ghost" />}
-            className="h-auto min-h-13 w-full cursor-pointer justify-start gap-2.5 rounded-xl px-2 py-1.5 text-left aria-expanded:bg-muted">
-            <ProfileAvatar name={name} src={avatar} className="size-8 bg-accent text-sm text-accent-foreground" />
+            className="h-auto min-h-13 w-full cursor-pointer justify-start gap-2 rounded-xl px-2 py-1.5 text-left aria-expanded:bg-muted">
+            {mixed ? <UsageRing subscription={sub}>{profile}</UsageRing> : profile}
             <span className="grid min-w-0 flex-1 gap-0.5">
               <span className="truncate text-[13px] font-semibold">{name}</span>
               <span className="truncate text-[11.5px] font-normal text-muted-foreground">{plan}</span>
             </span>
-            {balance.data ? <BalanceLabel remaining={balance.data.remaining} /> :
+            {credits ? <BalanceLabel remaining={credits.remaining} /> :
               sub ? <UsageRing subscription={sub} /> : <ChevronUp aria-hidden="true" className="text-muted-foreground" />}
           </PopoverTrigger>
         } />
-        {(balance.data || sub) && (
+        {(credits || sub) && (
           <TooltipContent {...position} showArrow={false} className={`${accountSurface} grid gap-1.5 px-3.5 py-3`}>
-            {balance.data && <strong className="font-semibold tabular-nums">Solde OpenRouter · {money(balance.data.remaining)}</strong>}
+            {credits && <strong className="font-semibold tabular-nums">
+              {mixed ? (trameFirst ? "Images" : "Assistant") : "Solde"} OpenRouter · {money(credits.remaining)}
+            </strong>}
             {sub && (
               <>
-                <strong className="font-semibold tabular-nums">Quota Trame · {percent(sub.remaining)} restants</strong>
+                <strong className="font-semibold tabular-nums">
+                  {mixed ? (trameFirst ? "Assistant" : "Images") : "Quota"} Trame · {percent(sub.remaining)} restants
+                </strong>
                 <ResetTime subscription={sub} />
               </>
             )}
@@ -85,7 +108,7 @@ function AccountButton({ anchor }: { anchor: RefObject<HTMLDivElement | null> })
       </Tooltip>
       <PopoverContent {...position}
         className={`${accountSurface} max-h-(--available-height) gap-0 overflow-y-auto overscroll-contain p-0 [scrollbar-width:thin]`}>
-        <AccountDetails balance={balance} />
+        <AccountDetails balance={balance} trameFirst={trameFirst} />
       </PopoverContent>
     </Popover>
   );

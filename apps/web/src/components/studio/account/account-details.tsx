@@ -14,12 +14,18 @@ const billingLinks = {
   openai: "https://platform.openai.com/settings/organization/billing/overview",
 };
 
-export function AccountDetails({ balance }: { balance: OpenRouterBalance }) {
+export function AccountDetails({ balance, trameFirst }: { balance: OpenRouterBalance; trameFirst: boolean }) {
   const { connection, connections } = useStudioAgent();
   const billing = connection?.billing;
   const sub = billing?.subscription;
   const direct = directProviders.filter((provider) => connections[provider]);
   const personal = connections.openrouter || direct.length > 0;
+  const quota = sub && (
+    <div className="px-3.5 pb-2">
+      {personal && <h3 className="mb-1 font-semibold">Quota Trame</h3>}
+      <Usage compact subscription={sub} />
+    </div>
+  );
 
   return (
     <>
@@ -29,20 +35,18 @@ export function AccountDetails({ balance }: { balance: OpenRouterBalance }) {
         </PopoverTitle>
         <PopoverClose render={<IconButton label="Fermer le compte" />}><X /></PopoverClose>
       </div>
-      {connections.openrouter && <BalanceDetails {...balance} />}
+      <div className="grid divide-y [&>*+*]:pt-3">
+        {trameFirst && quota}
+        {connections.openrouter && <BalanceDetails {...balance} />}
+        {!trameFirst && quota}
+      </div>
       {direct.length > 0 && (
-        <div className="grid px-1.5 pb-1.5">
+        <div className="grid p-1.5">
           {direct.map((provider) => (
             <a key={provider} href={billingLinks[provider]} target="_blank" rel="noreferrer" className={linkClass}>
               Facturation {providerNames[provider]} <ArrowUpRight aria-hidden="true" className="size-3.5" />
             </a>
           ))}
-        </div>
-      )}
-      {sub && (
-        <div className="px-3.5 pb-2">
-          {personal && <h3 className="mb-1 border-t pt-3 font-semibold">Quota Trame</h3>}
-          <Usage compact subscription={sub} />
         </div>
       )}
       {!sub && !personal && (

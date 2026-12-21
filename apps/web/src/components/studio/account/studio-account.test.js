@@ -31,13 +31,14 @@ function query(value) {
 
 async function setup(sub = subscription, providers = { gemini: true }, action = mock()) {
   const connection = query({ ...providers, billing: { enabled: true, subscription: sub } });
+  const conversations = query([{ conversationKey: crypto.randomUUID(), title: "Le phare" }]);
   const thread = { ...query(null), localQueryResult: mock(() => null) };
   const mutation = mock();
   const { ui } = await mount(project, "/atelier", "L’orage", {
     queries: {
       "auth:getCurrentUser": query({ _id: "creator", name: "Camille" }),
       "agent/keys:connection": connection,
-      "agent/studio:conversations": query([{ conversationKey: crypto.randomUUID(), title: "Le phare" }]),
+      "agent/studio:conversations": conversations,
       "agent/studio:get": thread,
     },
     action,
@@ -47,7 +48,7 @@ async function setup(sub = subscription, providers = { gemini: true }, action = 
   fireEvent.click(account);
   const popover = within(await ui.findByRole("dialog"));
   const click = (name) => fireEvent.click(popover.getByRole("button", { name }));
-  return { ui, account, popover, click, connection, thread, mutation, action };
+  return { ui, account, popover, click, connection, conversations, thread, mutation, action };
 }
 
 test("le compte affiche le quota et les liens de réglages sans charger la conversation active", async () => {
@@ -105,7 +106,14 @@ test("le compte gratuit donne accès aux réglages sans afficher de quota", asyn
 
 test("le solde OpenRouter remplace l’anneau et le quota Trame reste consultable", async () => {
   const read = mock().mockResolvedValueOnce({ remaining: 12.35, grants: 3 }).mockResolvedValueOnce({ remaining: 0 });
-  const { account, popover, click, thread, connection } = await setup(subscription, { connected: true }, read);
+  const { account, popover, click, thread, connection, conversations } = await setup(subscription, { connected: true }, read);
+  const select = (chat, images) => act(async () => conversations.set([
+    { ...conversations.localQueryResult()[0], providers: { chat, images } },
+  ]));
+  await popover.findByText("12,35 $US");
+  expect(account.querySelector("circle[pathLength]")).toBeTruthy();
+  expect(account.textContent).not.toContain("OpenRouter");
+  await select("openrouter", "openrouter");
   await within(account).findByText("12,35 $");
   expect(within(account).getByText("OpenRouter")).toBeTruthy();
   expect(account.querySelector("circle[pathLength]")).toBeNull();
@@ -121,6 +129,12 @@ test("le solde OpenRouter remplace l’anneau et le quota Trame reste consultabl
   await within(account).findByText("0,00 $");
   expect(popover.getByText("0,00 $US")).toBeTruthy();
   expect(popover.queryByText(/Crédits offerts/)).toBeNull();
+  await select("openai", "gemini");
+  expect(account.textContent).not.toContain("OpenRouter");
+  expect(account.querySelector("circle[pathLength]")).toBeNull();
+  await select("trame", "trame");
+  expect(account.textContent).not.toContain("OpenRouter");
+  expect(account.querySelector("circle[pathLength]")).toBeTruthy();
   await act(async () => connection.set({ connected: false, billing: { enabled: true, subscription } }));
   expect(account.textContent).not.toContain("OpenRouter");
   expect(account.querySelector("circle[pathLength]")).toBeTruthy();

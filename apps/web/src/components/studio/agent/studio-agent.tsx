@@ -1,8 +1,23 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import type { AgentOptions, ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { providerForModel, type AgentOptions, type AgentProvider, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { BillingContext, useAgentAccess } from "@/components/subscription/access";
+
+type TurnProvider = { chat: AgentProvider } | { images: AgentProvider };
+
+// Only the selected conversation can override the account indicators for a single request.
+export const TurnProviderContext = createContext<((value?: TurnProvider) => void) | undefined>(undefined);
+
+export function useTurnProvider(usage: "chat" | "images", model?: string) {
+  const setProvider = useContext(TurnProviderContext);
+  const provider = model && providerForModel(model);
+  useLayoutEffect(() => {
+    if (!setProvider || !provider) return;
+    setProvider(usage === "chat" ? { chat: provider } : { images: provider });
+    return () => setProvider(undefined);
+  }, [setProvider, usage, provider]);
+}
 
 function useAgentSession() {
   const { isLoading, isAuthenticated } = useConvexAuth();
@@ -16,7 +31,8 @@ function useAgentSession() {
   };
   // Keep draft settings until the first message creates a conversation.
   const [draft, setDraft] = useState<{ id: string; settings: AgentOptions }>();
-  return { isLoading, isAuthenticated, user, connection, connections, draft, setDraft };
+  const [turnProvider, setTurnProvider] = useState<TurnProvider>();
+  return { isLoading, isAuthenticated, user, connection, connections, draft, setDraft, turnProvider, setTurnProvider };
 }
 
 const StudioAgentContext = createContext<ReturnType<typeof useAgentSession> | null>(null);

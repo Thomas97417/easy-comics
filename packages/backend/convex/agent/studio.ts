@@ -11,7 +11,7 @@ import { contextSchema, planSchema } from "../../agent/commands";
 import { layerReferences } from "../../agent/references";
 import { maxStoryGuideLength, maxVisualCards, storyGuideName } from "../../agent/cards";
 import { checkModelSelection, imageEstimate } from "../billing/quota";
-import { maxConversationTitle, optionsSchema, providerForModel } from "../../agent/models";
+import { maxConversationTitle, modelProviders, optionsSchema, providerForModel } from "../../agent/models";
 import { storyboardLayers } from "../../agent/storyboard";
 import { findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
 import { cardLibrary, conversationCards, writableLibrary } from "./cardLibrary";
@@ -70,6 +70,7 @@ export const conversations = query({
         ? turn ?? await historyFor(ctx, thread).first() : undefined;
       return {
         conversationKey: thread?.conversationKey,
+        providers: thread && modelProviders(thread.settings),
         implicit: !thread,
         lastSelected: !archived && entry === selected,
         archivedAt: thread?.archivedAt,

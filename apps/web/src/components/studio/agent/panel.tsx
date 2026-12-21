@@ -4,7 +4,7 @@ import { toast } from "@/components/ui/toast";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { ProviderKeyPreviews } from "@my-better-t-app/backend/agent/key-preview";
 import type { AgentOptions, DirectProvider, ProviderConnections } from "@my-better-t-app/backend/agent/models";
-import { useDraftSettings, useStudioAgent } from "./studio-agent";
+import { TurnProviderContext, useDraftSettings, useStudioAgent } from "./studio-agent";
 import { Chat, type ChatProps } from "./chat";
 import { AgentConnections } from "./connections";
 import { ConversationPicker } from "./conversations/picker";
@@ -143,6 +143,7 @@ function Chats({ conversations, selected, select, draftId, start, connections, k
 }
 
 function ConversationChat({ draftSettings, ...props }: ChatProps & { draftSettings?: AgentOptions }) {
+  const { setTurnProvider } = useStudioAgent();
   const args = { draftKey: props.editor.draftKey, conversationKey: props.conversationKey };
   const thread = useQuery(api.agent.studio.get, { ...args, seriesId: props.editor.comic.targetSeries });
   const syncCards = useMutation(api.agent.studio.syncSeriesCards);
@@ -158,15 +159,17 @@ function ConversationChat({ draftSettings, ...props }: ChatProps & { draftSettin
   if (!thread || status === "LoadingFirstPage") return <AgentLoading selected={props.selected} />;
 
   return (
-    <Chat
-      {...props}
-      thread={{
-        ...thread,
-        settings: draftSettings ?? thread.settings,
-        turns: [...results].reverse(),
-        loadEarlier: status === "CanLoadMore" ? () => loadMore(10) : undefined,
-        loadingEarlier: status === "LoadingMore",
-      }}
-    />
+    <TurnProviderContext value={props.selected ? setTurnProvider : undefined}>
+      <Chat
+        {...props}
+        thread={{
+          ...thread,
+          settings: draftSettings ?? thread.settings,
+          turns: [...results].reverse(),
+          loadEarlier: status === "CanLoadMore" ? () => loadMore(10) : undefined,
+          loadingEarlier: status === "LoadingMore",
+        }}
+      />
+    </TurnProviderContext>
   );
 }
