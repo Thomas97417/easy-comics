@@ -8,6 +8,7 @@ import type { TargetProps } from "./layer-targets";
 type Tap = Point & { time: number; layerId: string };
 
 export function useLayerActivation({
+  editor,
   layers,
   selection,
   scale,
@@ -36,7 +37,14 @@ export function useLayerActivation({
   }
 
   function activate(event: MouseEvent, layer: Layer, panel?: FrameLayer) {
-    if (event.shiftKey || event.altKey || protectedLayerIds.has(layer.id) || selection.length > 1) return;
+    if (event.shiftKey || event.altKey || protectedLayerIds.has(layer.id)) return;
+    const target = panel?.id ?? layer.id;
+    const [group, nested] = editor.canvasGroupPath(target);
+    if (group) {
+      onSelect(nested?.id ?? target);
+      return;
+    }
+    if (selection.length > 1) return;
     const point = localPoint(event);
     const hits = panel ? candidates(panel, point) : [];
     if (panel && hits.length > 1) {

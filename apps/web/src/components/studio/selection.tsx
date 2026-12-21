@@ -37,6 +37,7 @@ type Props = {
   scale: number;
   showEdges?: boolean;
   resizeLabel?: string;
+  rotateLabel?: string;
   onResize?: (event: PointerEvent, handle: ResizeHandle) => void;
   onRotate?: (event: PointerEvent) => void;
 };
@@ -47,6 +48,7 @@ export function Selection({
   scale,
   showEdges,
   resizeLabel = "Redimensionner",
+  rotateLabel = "Faire pivoter le calque",
   onResize,
   onRotate,
 }: Props) {
@@ -80,7 +82,7 @@ export function Selection({
           ))}
           <div className="absolute -top-4 left-1/2 h-4 w-px bg-primary" />
           <div
-            title="Faire pivoter le calque"
+            title={rotateLabel}
             className={cn(handleClass, "-top-4 left-1/2 size-2.5 rounded-full")}
             style={{ cursor: rotationCursor({ x: 0, y: -1 }, layer.rotation) }}
             onPointerDown={onRotate}

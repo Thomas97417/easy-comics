@@ -1,4 +1,5 @@
 import { isImageCommand, type AgentCommand } from "@my-better-t-app/backend/agent/commands";
+import { newFrameIds } from "@my-better-t-app/backend/agent/cuts";
 import { storyboardLayers, type StoryboardSource } from "@my-better-t-app/backend/agent/storyboard";
 import { fitPageSettings } from "@my-better-t-app/backend/page-settings";
 import { layerLocations, panelFrame } from "../layer-stack";
@@ -36,7 +37,8 @@ export type StoryboardPage = {
 // A continuous panorama has one illustration section but several final frames.
 export function storyboardCaseCount(page: StoryboardPage) {
   return page.sections.reduce((sum, section) =>
-    sum + Number(!!section.number) + section.steps.filter(step => step.command.tool === "cutPanel").length, 0);
+    sum + Number(!!section.number) + section.steps.reduce((n, { command }) =>
+      n + (command.tool === "cutPanel" ? newFrameIds(command).length : 0), 0), 0);
 }
 
 function containingCase(sections: StoryboardSection[], box: Bounds) {
@@ -100,7 +102,11 @@ function organizePage(id: string, steps: StoryboardStep[], existing?: ComicPage,
   for (const layer of layers.values()) if (layer.frameId) owners.set(layer.id, layer.frameId);
   for (const { command } of steps) {
     if ("panelId" in command && command.panelId) owners.set(command.id, command.panelId);
-    if (command.tool === "cutPanel") owners.set(command.secondId, owners.get(command.id) ?? command.id);
+    if (command.tool === "cutPanel") {
+      const source = owners.get(command.id) ?? command.id;
+      for (const id of newFrameIds(command)) owners.set(id, source);
+      if (command.groupId) owners.set(command.groupId, source);
+    }
   }
   function owner(id: string) {
     const parent = owners.get(id);

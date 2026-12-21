@@ -1,5 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { agent, restoreMocks, routerStream, routerText, sendArgs, setup } from "./fixtures";
+import { agent, provider, requestsTo, restoreMocks, routerStream, routerText, sendArgs, setup } from "./fixtures";
 import { needsComposition } from "./composition";
 import { fonts } from "./font-guide";
 import { planRequest } from "../convex/agent/planner";
@@ -19,6 +19,38 @@ const ink = plan(
   { tool: "addSound", panelId: "sky", id: "s", preset: "crac", text: "CLAC !", font: "bangers" },
 );
 const reply = value => routerStream({ content: JSON.stringify(value) });
+
+test("l’agent découpe une illustration existante, transforme le groupe et conserve les liens sans appel image", async () => {
+  const { alice, state, queued } = await setup();
+  const context = {
+    ...JSON.parse(sendArgs.context), selection: ["sky"],
+    layers: [{ id: "sky", kind: "image", name: "Vue", locked: false, bounds: layout.commands[0].frames[0].bounds }],
+  };
+  const cut = {
+    tool: "cutPanel", id: "sky", gap: 15, columns: 3, groupId: "panorama", fixed: true,
+    cuts: [{ through: { x: .85, y: .5 }, perpendicularTo: 2, toStop: 2 }],
+    newIds: ["middle", "top", "bottom"],
+  };
+  const proposal = plan(cut, { tool: "transformGroup", id: "panorama", scale: 1.2, rotation: 8, dy: -10 });
+  const drawings = provider(proposal);
+  const id = await alice.mutation(agent.turns.send, {
+    ...sendArgs, context: JSON.stringify(context),
+    text: "Découpe cette image en trois colonnes égales, recoupe celle de droite et incline le groupe.",
+  });
+  await queued.shift()();
+  const [turn] = (await state()).turns;
+  expect(turn.status).toBe("ready");
+  expect(JSON.parse(turn.plan)).toEqual(proposal);
+  expect(drawings).toHaveLength(0);
+  const [request] = await requestsTo("/chat/completions");
+  const system = routerText(request.messages[0]);
+  const schema = JSON.parse(system.trim().split("\n").at(-1));
+  for (const field of ["newIds", "groupAfterCut", "parallelTo", "perpendicularTo", "toStop", "transformGroup", "ungroupLayers"])
+    expect(JSON.stringify(schema)).toContain(field);
+  const links = { pages: [], layers: [...cut.newIds, cut.groupId].map(alias => ({ alias, id: crypto.randomUUID() })) };
+  await alice.mutation(agent.turns.finish, { id, applied: true, links });
+  expect((await state()).turns[0].trace.links).toEqual(links);
+});
 
 test("décompose une création mêlant plusieurs métiers et garde le chemin court pour les retouches", () => {
   expect(needsComposition(text)).toBe(true);

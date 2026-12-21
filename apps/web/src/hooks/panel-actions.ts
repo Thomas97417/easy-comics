@@ -2,7 +2,7 @@ import type { LayerIndex } from "@/lib/comic/layer-index";
 import { panelFrame, removeLayerEntries } from "@/lib/comic/layer-stack";
 import { newText, type ComicPage, type LayerEntry, type Layer, type ImagePlacement } from "@/lib/comic/model";
 import type { useLayerSelection } from "./use-layer-selection";
-import { insertInPanel, isFrame, panelTarget, splitPanel } from "@/lib/comic/panels/contents";
+import { cutGroup, insertInPanel, isFrame, panelTarget, splitPanel } from "@/lib/comic/panels/contents";
 import { panelCenter, type Cut, cutPolygons } from "@/lib/comic/panels/geometry";
 import { bubblePresets } from "@/lib/comic/bubbles/presets";
 
@@ -85,13 +85,15 @@ export function panelActions(
     if (layer.kind === "effect" || layer.kind === "image") selectLayer(frameId);
   }
 
-  function cutPanel(cut: Cut, placement?: ImagePlacement) {
+  function cutPanel(cut: Cut | Cut[], placement?: ImagePlacement, groupAfterCut = true) {
     if (!frame || !canEditFrame) return;
     const parts = cutPolygons(frame, cut);
     if (!parts.length) return;
-    const next = splitPanel(page.layers, frame.id, parts, placement);
+    const group = groupAfterCut ? cutGroup(page.layers, crypto.randomUUID()) : undefined;
+    const next = splitPanel(page.layers, frame.id, parts, placement, { group });
+    if (next === page.layers) return;
     changeStack((entries) => (entries === page.layers ? next : entries));
-    selectLayer(frame.id);
+    selectLayer(group?.id ?? frame.id);
   }
 
   return { frame, panel, canEditFrame, canClip, clipSelection, attachLayer, addToPanel, addPanelText, cutPanel };
