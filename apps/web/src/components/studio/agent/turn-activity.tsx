@@ -6,6 +6,7 @@ import { providerForModel, type ProviderConnections } from "@my-better-t-app/bac
 import { TopupLink } from "@/components/subscription/topup-link";
 import { Button } from "@/components/ui/button";
 import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
+import { IllustrationProgress } from "./illustration-progress";
 import { Elapsed } from "./operation-line";
 import { TurnModel, useTurnModel } from "./turn-model";
 import { useTurnProvider } from "./studio-agent";
@@ -15,6 +16,7 @@ import type { useProposal } from "./use-proposal";
 
 type Props = {
   turn: Turn;
+  turns: Turn[];
   imageCount: number;
   target?: string;
   busy: boolean;
@@ -24,7 +26,7 @@ type Props = {
   proposal: Pick<ReturnType<typeof useProposal>, "working" | "dismiss" | "loading" | "failure" | "showing" | "showPreview" | "apply" | "review">;
 };
 
-export function TurnActivity({ turn, imageCount, target, busy, connections, openConnections, run, proposal }: Props) {
+export function TurnActivity({ turn, turns, imageCount, target, busy, connections, openConnections, run, proposal }: Props) {
   const resume = useMutation(api.agent.turns.resume);
   const failed = turn.status === "failed";
   const [choice, setChoice] = useState<{ image: boolean; model: string }>();
@@ -55,11 +57,12 @@ export function TurnActivity({ turn, imageCount, target, busy, connections, open
             {drawing && <Elapsed key={drawing.startedAt} startedAt={drawing.startedAt} />}
           </TraceLine>
           {target && <span className="pl-5 text-xs text-muted-foreground">{target}</span>}
-          <progress
-            aria-label="Progression des illustrations"
-            className="block h-1 w-full appearance-none overflow-hidden rounded-full bg-border accent-brand [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-brand"
-            value={done}
-            max={imageCount}
+          <IllustrationProgress
+            done={done}
+            total={imageCount}
+            startedAt={drawing?.startedAt}
+            model={model}
+            turns={turns}
           />
         </Trace>
       )}
