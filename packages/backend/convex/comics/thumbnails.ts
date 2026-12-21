@@ -1,4 +1,5 @@
 import { fileId, metadata, type FileId } from "../files/model";
+import { deleteFile } from "../files/storage";
 import { v, type Infer } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -12,6 +13,33 @@ export type ThumbnailTarget = { id: CoverId; source: FileId };
 
 export async function scheduleThumbnail(ctx: MutationCtx, id: CoverId, source: FileId) {
   await ctx.scheduler.runAfter(0, internal.comics.thumbnailWorker.generate, { id, source });
+}
+
+// Une republication crée un nouvel objet même si la première page est identique.
+export async function sameCover(ctx: MutationCtx, previous: FileId | undefined, next: FileId) {
+  if (!previous || previous === next) return previous === next;
+  const [a, b] = await Promise.all([ctx.db.get(previous), ctx.db.get(next)]);
+  return !!a && !!b && a.size === b.size && a.sha256 === b.sha256;
+}
+
+async function inUse(ctx: MutationCtx, id: FileId) {
+  for (const table of ["publications", "series"] as const) {
+    if (await ctx.db.query(table).withIndex("by_card_thumbnail", q => q.eq("cardThumbnail", id)).first() ||
+      await ctx.db.query(table).withIndex("by_search_thumbnail", q => q.eq("searchThumbnail", id)).first()) return true;
+  }
+  return false;
+}
+
+// Exécuter après le remplacement du chapitre et de sa série, dans la même mutation.
+export async function releaseThumbnails(ctx: MutationCtx, previous: (Doc<"publications"> | Doc<"series">)[]) {
+  const candidates = new Set(previous.flatMap(entry => [entry.cardThumbnail, entry.searchThumbnail]));
+  for (const id of candidates) {
+    if (!id || await inUse(ctx, id)) continue;
+    const file = await ctx.db.get(id);
+    if (file && !file.pending && !file.destination && file.key.startsWith("thumbnails/catalog/")) {
+      await deleteFile(ctx, id);
+    }
+  }
 }
 
 function missingSizes(entry: Doc<"series"> | Doc<"publications">) {

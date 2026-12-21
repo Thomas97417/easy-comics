@@ -6,8 +6,8 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { recordCreations } from "../comicCreations";
 import { syncSeriesCatalog } from "./seriesCatalog";
-import { normalizeSearchText } from "./shared";
-import { scheduleThumbnail } from "./thumbnails";
+import { coverSource, normalizeSearchText } from "./shared";
+import { releaseThumbnails, sameCover, scheduleThumbnail } from "./thumbnails";
 import { archiveLegacy } from "./versions";
 import { setChapterPublished, syncCreatorSearch } from "./visibility";
 
@@ -56,15 +56,28 @@ export async function updateChapter(
     await setChapterPublished(ctx, chapter, true);
     await recordCreations(ctx, project.ownerId, project.counted ? 1 : 0);
   }
-  const resetThumbnails = { cardThumbnail: undefined, searchThumbnail: undefined };
-  await ctx.db.patch(publicationId, { ...chapterContent(project, render), ...resetThumbnails });
+  const previous = coverSource(chapter);
+  const keep = await sameCover(ctx, previous, cover);
+  const thumbnails = {
+    cardThumbnail: keep ? chapter.cardThumbnail : undefined,
+    searchThumbnail: keep ? chapter.searchThumbnail : undefined,
+  };
+  const detached: (Doc<"publications"> | Doc<"series">)[] = keep ? [] : [chapter];
+  await ctx.db.patch(publicationId, { ...chapterContent(project, render), ...thumbnails });
   // Ne pas écraser une illustration choisie spécifiquement pour la série.
   if (series?.cover && (series.cover === chapter.cover || chapter.pages.includes(series.cover))) {
-    await ctx.db.patch(series._id, { cover, ...resetThumbnails, coverIsPrivate: undefined });
+    const keepSeries = series.cover === cover || (series.cover === previous && keep);
+    if (!keepSeries) detached.push(series);
+    await ctx.db.patch(series._id, {
+      cover, coverIsPrivate: undefined,
+      cardThumbnail: (keepSeries && series.cardThumbnail) || thumbnails.cardThumbnail,
+      searchThumbnail: (keepSeries && series.searchThumbnail) || thumbnails.searchThumbnail,
+    });
   }
+  await releaseThumbnails(ctx, detached);
   if (series && chapter.isPrivate) await syncSeriesCatalog(ctx, series._id);
   await syncCreatorSearch(ctx, chapter.creatorId);
-  await scheduleThumbnail(ctx, publicationId, cover);
+  if (!thumbnails.cardThumbnail || !thumbnails.searchThumbnail) await scheduleThumbnail(ctx, publicationId, cover);
   const updatedAt = await recordVersion(ctx, project, publicationId, render);
   if (notify) {
     for (const source of ["creator", "series"] as const) {

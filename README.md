@@ -127,7 +127,7 @@ L’application stocke ses fichiers dans un bucket R2 privé. Le [Worker Cloudfl
 1. Créer le bucket privé dans la juridiction choisie et configurer les liaisons `FILES` (R2) et `IMAGES` (Cloudflare Images) dans Wrangler. Depuis `packages/backend/storage`, déployer le Worker avec `bunx wrangler deploy`.
 2. Créer un secret aléatoire dédié d’au moins 32 caractères. Utiliser `bunx wrangler secret put FILES_SECRET` et saisir le secret à l’invite. Le Worker refuse les accès tant que la clé manque.
 3. Depuis `packages/backend`, enregistrer le même secret avec `bunx --bun convex env set FILES_SECRET` et l’origine HTTPS du Worker avec `bunx --bun convex env set FILES_URL`. Ces deux variables restent côté serveur. Déployer Convex avant le frontend.
-4. Vérifier la connexion avec `bunx --bun convex run files/check:connection`. La commande crée un petit objet aléatoire, contrôle sa lecture complète et partielle, son empreinte et les accès, puis le supprime. Tous les résultats doivent être vrais.
+4. Vérifier la connexion avec `bunx --bun convex run files/check:connection`. La commande crée une petite archive de test, vérifie ses accès, son empreinte et la lecture du manifeste avec et sans taille annoncée, puis la supprime. Tous les résultats doivent être vrais.
 
 Convex conserve les métadonnées dans `r2Files` et vérifie le propriétaire avant de signer un téléchargement privé de cinq minutes. Le navigateur envoie directement les fichiers à Cloudflare avec une URL de quinze minutes liée au contenu. Les réservations abandonnées expirent après une heure. Les cartes publiques et les pages publiées ont des liens réutilisables pendant six à sept jours et un cache d’un jour. Une personne qui possède déjà une URL peut encore la lire jusqu’à expiration si l’objet existe.
 
@@ -375,6 +375,8 @@ En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `r
 
 Si seul le titre change, **Mes créations** et l’atelier enregistrent une nouvelle révision dans Convex en conservant l’archive R2 et la miniature privée. L’historique permet de retrouver le titre précédent. Le titre du brouillon ou de la version consultée prévaut sur celui de l’archive jusqu’à la prochaine sauvegarde complète.
 
+Lors d’une sauvegarde complète, le navigateur envoie l’archive à R2 et indique à Convex la longueur du manifeste JSON en octets. Convex demande au Worker les quatre octets d’en-tête et le manifeste dans une seule lecture. Si le client omet la longueur, Convex lit d’abord l’en-tête. Le serveur compare la longueur réelle à celle reçue, limite le manifeste à 2 Mio et vérifie que la taille des images déclarées correspond au reste de l’archive. La validation ne transfère aucune des images du brouillon à Convex.
+
 Les aperçus, les comparaisons, les miniatures privées et la publication réutilisent une copie IndexedDB synchronisée du même compte, du même projet et de la même archive. Après un renommage, `archiveRevision` indique depuis quelle révision les pages sont inchangées. En l’absence de copie compatible, le navigateur télécharge l’archive depuis R2. Les retouches locales non synchronisées restent accessibles dans l’atelier.
 
 Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaque nouvelle version conserve sa source et son rendu dans le stockage. Les anciennes publications sont intégrées à l’historique à la demande. Lorsque la source ne peut plus être identifiée, la restauration récupère uniquement les images, dans les limites du format du projet.
@@ -467,6 +469,8 @@ Lorsqu’un créateur modifie son nom dans les paramètres de son compte, Better
 Déployer le Worker de fichiers avec les liaisons `FILES` et `IMAGES` avant les fonctions Convex. À la publication et à l’import, Convex envoie une requête signée au Worker. Celui-ci lit la couverture dans R2, utilise Cloudflare Images pour générer les formats manquants et les écrit en WebP dans R2. Seules les métadonnées reviennent à Convex. Ces opérations consomment des transformations Images.
 
 Les cartes du catalogue utilisent le format de 720 × 1 440 px maximum, adapté aux écrans haute densité. La recherche utilise le format de 160 × 224 px maximum. Les proportions sont conservées sans agrandir les petites images. Une série et un chapitre qui partagent la même couverture réutilisent les deux fichiers. Le carrousel, les fiches détaillées et le lecteur gardent les originaux.
+
+Lors d’une republication, une couverture de même taille et de même empreinte SHA-256 conserve ses miniatures. En cas de remplacement, la mutation vérifie les deux formats dans les index des chapitres et des séries avant de retirer une ancienne miniature de `thumbnails/catalog/`. Seule la perte de la dernière référence déclenche la suppression de l’objet R2 après validation de la transaction. Les couvertures originales et l’historique sont conservés.
 
 Pour un catalogue existant, y compris si les miniatures de recherche ont déjà été générées, déployer le schéma et les fonctions Convex puis lancer la commande suivante depuis `packages/backend` sur le déploiement concerné.
 

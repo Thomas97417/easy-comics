@@ -113,6 +113,8 @@ export default defineSchema({
     .index("by_owner", ["ownerId"])
     .index("by_owner_and_counted", ["ownerId", "counted"])
     .index("by_owner_and_format", ["ownerId", "webtoon"])
+    .index("by_card_thumbnail", ["cardThumbnail"])
+    .index("by_search_thumbnail", ["searchThumbnail"])
     .index("by_slug", ["slug"])
     .index("by_last_publication", ["lastPublishedAt"])
     .index("by_creator_and_last_publication", ["creatorId", "lastPublishedAt"])
@@ -162,6 +164,8 @@ export default defineSchema({
     commentCount: v.number(),
   })
     .index("by_format", ["webtoon", "isPrivate"])
+    .index("by_card_thumbnail", ["cardThumbnail"])
+    .index("by_search_thumbnail", ["searchThumbnail"])
     .index("by_visibility", ["isPrivate"])
     .index("by_creator_and_visibility", ["creatorId", "isPrivate"])
     .index("by_slug", ["slug"])

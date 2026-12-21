@@ -2,6 +2,7 @@ import { afterAll, beforeAll, afterEach, beforeEach, expect, jest, mock, spyOn, 
 import { api, internal } from "../convex/_generated/api";
 import * as env from "../convex/env";
 import { authComponent } from "../convex/auth";
+import { maxManifestSize } from "../comic-file";
 import { sha256 } from "../storage/signature";
 import { fileUrl } from "../convex/files/storage";
 import { folders } from "../convex/files/paths";
@@ -116,6 +117,61 @@ async function saveDraft(alice) {
   expect(saved.status).toBe(200);
   return { archive, id, project: await saved.json() };
 }
+
+function draftWithImage(size, declaredSize = size) {
+  const image = new Uint8Array(size);
+  const manifest = new Blob([JSON.stringify({
+    version: 1, comic: { title: "L’été", pages: [{}] }, assets: [{ type: "image/png", size: declaredSize }],
+  })]);
+  const header = new DataView(new ArrayBuffer(4));
+  header.setUint32(0, manifest.size);
+  return {
+    size: manifest.size,
+    blob: new Blob([header.buffer, manifest, image], { type: "application/octet-stream" }),
+  };
+}
+
+for (const hint of [true, false]) {
+  test("validation du manifeste sans transférer les images " + (hint ? "avec indication" : "sans indication"), async () => {
+    const { alice } = setup();
+    const { blob, size } = draftWithImage(maxManifestSize + 100);
+    const id = await upload(alice, blob, "draft", draftKey);
+    const url = "/comics/draft?draftKey=" + draftKey + "&revision=0&upload=" + id;
+    const response = await alice.fetch(url + (hint ? "&manifestSize=" + size : ""), { method: "POST" });
+    expect(response.status).toBe(200);
+    expect((await response.json()).title).toBe("L’été");
+    const reads = fetch.mock.calls.filter(([, options]) => options.method === "GET");
+    expect(reads.map(([url]) => Number(new URL(url).searchParams.get("prefix"))))
+      .toEqual(hint ? [size + 4] : [4, size + 4]);
+  });
+}
+
+test("une longueur falsifiée ou une archive tronquée est refusée et la réservation est retirée", async () => {
+  const { t, alice } = setup();
+  const { blob, size } = draftWithImage(24);
+  const reject = async (archive, hint) => {
+    const id = await upload(alice, archive, "draft", draftKey);
+    const url = "/comics/draft?draftKey=" + draftKey + "&revision=0&upload=" + id + "&manifestSize=" + hint;
+    expect((await alice.fetch(url, { method: "POST" })).status).toBe(400);
+    expect(await t.run(ctx => ctx.db.get(id))).toBeNull();
+  };
+  await reject(blob, size - 1);
+  await reject(blob, size + 1);
+  const truncated = draftWithImage(24, 25);
+  await reject(truncated.blob, truncated.size);
+  expect(await t.run(ctx => ctx.db.query("comicProjects").first())).toBeNull();
+});
+
+test("les longueurs impossibles sont refusées avant la lecture R2", async () => {
+  const { alice } = setup();
+  const { blob } = draftWithImage(maxManifestSize + 100);
+  for (const hint of ["NaN", "1.5", "0", String(maxManifestSize + 1)]) {
+    const id = await upload(alice, blob, "draft", draftKey);
+    const url = "/comics/draft?draftKey=" + draftKey + "&revision=0&upload=" + id + "&manifestSize=" + hint;
+    expect((await alice.fetch(url, { method: "POST" })).status).toBe(400);
+  }
+  expect(fetch.mock.calls.every(([, options]) => options.method === "PUT")).toBe(true);
+});
 
 test("enregistrer et publier en direct conserve le brouillon privé et expose la page du lecteur", async () => {
   const { t, alice, bob } = setup();

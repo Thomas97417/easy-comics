@@ -7,7 +7,7 @@ import { request, uploadFiles } from "./transfer";
 import type { FunctionReturnType } from "convex/server";
 import { coverPage } from "./webtoon";
 import type { Comic } from "./model";
-import { decodeComicFile, encodeComicFile } from "./project-file";
+import { decodeComicFile, encodeComicArchive } from "./project-file";
 import { localProject } from "./local-project";
 
 export type SavedProject = NonNullable<FunctionReturnType<typeof api.comicProjects.getMine>>;
@@ -18,10 +18,10 @@ export { ComicRequestError, comicActionMessage } from "./errors";
 export { request } from "./transfer";
 
 export async function saveComicDraft(comic: Comic, draftKey: string, revision: number, backup = false): Promise<SavedProject> {
-  const file = encodeComicFile(comic);
+  const { file, manifestSize } = encodeComicArchive(comic);
   const uploads = await uploadFiles("draft", [file], draftKey);
   const response = await request("/comics/draft", {
-    draftKey, revision: String(revision), ...(backup && { backup: "1" }), upload: uploads[0],
+    draftKey, revision: String(revision), ...(backup && { backup: "1" }), upload: uploads[0], manifestSize: String(manifestSize),
   }, { method: "POST" });
   return response.json();
 }

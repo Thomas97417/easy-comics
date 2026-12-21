@@ -11,6 +11,23 @@ const comic = { title: "Titre du manifeste", pages: [newPage("Locale")] };
 const cloud = { projectId: project._id, ownerId: project.ownerId, revision: project.revision, clean: true };
 const draft = { draftKey: project.draftKey, comic, cloud };
 
+test("la sauvegarde indique la taille UTF-8 du manifeste réellement envoyé", async () => {
+  const { saveComicDraft } = await import("./cloud");
+  const transfer = await import("./transfer");
+  const stage = spyOn(transfer, "uploadFiles").mockResolvedValue(["reservation"]);
+  const request = spyOn(transfer, "request").mockResolvedValue(Response.json(project));
+  try {
+    await saveComicDraft({ ...comic, title: "L’été à 🚲" }, project.draftKey, 3);
+    const file = stage.mock.calls[0][1][0];
+    const length = new DataView(await file.slice(0, 4).arrayBuffer()).getUint32(0);
+    expect(request.mock.calls[0][1]).toMatchObject({ manifestSize: String(length), upload: "reservation" });
+    expect(length).toBe(file.size - 4);
+  } finally {
+    request.mockRestore();
+    stage.mockRestore();
+  }
+});
+
 async function setup() {
   const { loadComicDraft } = await import("./cloud");
   const { versionSource } = await import("./versions");

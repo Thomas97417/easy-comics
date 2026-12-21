@@ -72,8 +72,79 @@ async function setup() {
     const bytes = await t.run(async (ctx) => (await testBlob(ctx, id)).arrayBuffer());
     return sharp(bytes).metadata();
   };
-  return { t, first, get, url, publish, search, generate, metadata };
+  async function republish(identical = false) {
+    const { projectId, source } = await t.run(async ctx => {
+      const project = await ctx.db.query("comicProjects").filter(q => q.eq(q.field("publicationId"), first._id)).unique();
+      await ctx.db.patch(project._id, { revision: 2 });
+      const updated = identical ? page : await sharp(page).resize(800).jpeg().toBuffer();
+      const source = await seedFile(ctx, new Blob([updated], { type: "image/jpeg" }));
+      return { projectId: project._id, source };
+    });
+    const result = await t.mutation(internal.comics.publishing.publish, {
+      ownerId: "artist", name: "Camille", projectId, revision: 2, baseVersion: 1, description: "", pages: [source],
+    });
+    expect(result.publicationId).toBe(first._id);
+    return source;
+  }
+  const jobs = () => t.run(ctx => ctx.db.system.query("_scheduled_functions").collect());
+  return { t, first, get, url, publish, republish, jobs, search, generate, metadata };
 }
+
+test("une republication détache les deux formats partagés et les supprime une seule fois", async () => {
+  const { t, first, get, url, generate, republish, jobs } = await setup();
+  await generate({ id: first._id, source: first.pages[0] });
+  const { cardThumbnail, searchThumbnail } = await get(first._id);
+  const links = await Promise.all([url(cardThumbnail), url(searchThumbnail)]);
+  const source = await republish();
+  expect((await get(first._id)).cardThumbnail).toBeUndefined();
+  expect((await get(first.seriesId)).searchThumbnail).toBeUndefined();
+  expect(await get(cardThumbnail)).toBeNull();
+  expect(await get(searchThumbnail)).toBeNull();
+  expect(await get(first.pages[0])).not.toBeNull();
+  const deletes = (await jobs()).filter(j => j.name === "files/storage:erase");
+  expect(deletes).toHaveLength(2);
+  for (const job of deletes) await t.action(internal.files.storage.erase, job.args[0]);
+  for (const link of links) expect((await fetch(link)).status).toBe(404);
+  expect(await generate({ id: first._id, source })).toBe(true);
+  const current = await get(first._id);
+  expect(current.cardThumbnail).toBeTruthy();
+  expect((await get(first.seriesId)).cardThumbnail).toBe(current.cardThumbnail);
+});
+
+test("une couverture identique réutilise les miniatures sans lancer de nouveau traitement", async () => {
+  const { first, get, generate, republish, jobs } = await setup();
+  await generate({ id: first._id, source: first.pages[0] });
+  const { cardThumbnail, searchThumbnail } = await get(first._id);
+  const before = await jobs();
+  const source = await republish(true);
+  expect(source).not.toBe(first.pages[0]);
+  expect(await get(first._id)).toMatchObject({ cardThumbnail, searchThumbnail });
+  expect(await get(first.seriesId)).toMatchObject({ cover: source, cardThumbnail, searchThumbnail });
+  expect(await jobs()).toHaveLength(before.length);
+});
+
+test("le dernier lien d’un autre chapitre ou d’une autre série protège chaque miniature", async () => {
+  const { t, first, get, generate, republish, publish, jobs } = await setup();
+  await generate({ id: first._id, source: first.pages[0] });
+  const { cardThumbnail, searchThumbnail } = await get(first._id);
+  const second = await publish("Autre série");
+  await t.run(async ctx => {
+    await ctx.db.patch(second._id, { cardThumbnail });
+    await ctx.db.patch(second.seriesId, { searchThumbnail });
+  });
+  await republish();
+  expect(await get(cardThumbnail)).not.toBeNull();
+  expect(await get(searchThumbnail)).not.toBeNull();
+  expect((await jobs()).filter(j => j.name === "files/storage:erase")).toHaveLength(0);
+});
+
+test("un lien de miniature atypique ne permet pas de supprimer une page originale", async () => {
+  const { t, first, get, republish, jobs } = await setup();
+  await t.run(ctx => ctx.db.patch(first._id, { searchThumbnail: first.pages[0] }));
+  await republish();
+  expect(await get(first.pages[0])).not.toBeNull();
+  expect((await jobs()).filter(j => j.name === "files/storage:erase")).toHaveLength(0);
+});
 
 test("la série et son chapitre partagent une grande miniature de carte et une petite pour la recherche", async () => {
   const { t, first, get, url, search, generate, metadata } = await setup();
