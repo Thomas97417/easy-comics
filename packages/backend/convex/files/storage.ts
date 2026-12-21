@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { sha256, sign, type LinkOptions, type Metadata, type Operation, type Preview } from "../../storage/signature";
+import type { Doc } from "../_generated/dataModel";
 import { internal } from "../_generated/api";
 import { internalAction, internalMutation, internalQuery, type ActionCtx, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { fileId, metadata, type FileId } from "./model";
@@ -21,18 +22,11 @@ export function workerLink(key: string, method: Operation, options: LinkOptions)
   return sign(process.env.FILES_URL!, process.env.FILES_SECRET!, key, method, options);
 }
 
-// Les anciennes références sont conservées en base, sans accès au stockage Convex.
-export function isR2File(ctx: QueryCtx, id?: FileId) {
-  return !!id && !!ctx.db.normalizeId("r2Files", id);
-}
-
-export async function fileInfo(ctx: QueryCtx, id: FileId) {
-  const object = ctx.db.normalizeId("r2Files", id);
-  return object ? ctx.db.get(object) : null;
-}
-
 export async function fileUrl(ctx: QueryCtx, id: FileId, published = false, preview?: Preview) {
-  const file = await fileInfo(ctx, id);
+  return storedUrl(await ctx.db.get(id), published, preview);
+}
+
+export async function storedUrl(file: Doc<"r2Files"> | null, published: boolean, preview?: Preview) {
   if (!file || file.pending) return null;
   // Les liens émis pendant le classement restent valables une fois la copie terminée.
   return workerLink(file.destination ?? file.key, "GET", {
@@ -53,14 +47,6 @@ export const resolve = internalQuery({
 
 export function resolveFile(ctx: ActionCtx, id: FileId, preview?: Preview): Promise<string | null> {
   return ctx.runQuery(internal.files.storage.resolve, { id, preview });
-}
-
-export async function readFile(ctx: ActionCtx, id: FileId) {
-  const url = await resolveFile(ctx, id);
-  if (!url) return null;
-  const result = await fetch(url, { redirect: "error" });
-  if (!result.ok) throw new Error("Lecture de l’objet R2 impossible.");
-  return result.blob();
 }
 
 export const register = internalMutation({
@@ -94,11 +80,9 @@ export const erase = internalAction({
 
 // Planifier la suppression seulement si la transaction qui détache le fichier aboutit.
 export async function deleteFile(ctx: MutationCtx, id: FileId) {
-  const object = ctx.db.normalizeId("r2Files", id);
-  if (!object) return;
-  const file = await ctx.db.get(object);
+  const file = await ctx.db.get(id);
   if (!file) return;
-  await ctx.db.delete(object);
+  await ctx.db.delete(id);
   await ctx.scheduler.runAfter(0, internal.files.storage.erase, { key: file.key });
   if (file.destination) await ctx.scheduler.runAfter(0, internal.files.storage.erase, { key: file.destination });
 }

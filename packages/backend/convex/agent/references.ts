@@ -1,39 +1,27 @@
 "use node";
-import sharp from "sharp";
 import { requestWithAnnotations } from "../../agent/annotations";
-import type { AgentProvider } from "../../agent/models";
 import { mentionedPages } from "../../agent/narrative";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../_generated/server";
-import { readFile, resolveFile } from "../files/storage";
+import { resolveFile } from "../files/storage";
 import { ProviderError, type Reference } from "./generation";
 
 type Input = { fileId: Id<"agentFiles">; label: string; page?: boolean; size?: number; draftKey?: string };
 
-export async function reference(ctx: ActionCtx, turn: Doc<"agentTurns">, provider: AgentProvider,
+export async function reference(ctx: ActionCtx, turn: Doc<"agentTurns">,
   { fileId, label, page, size, draftKey }: Input): Promise<Reference> {
-  const storage = await ctx.runQuery(internal.agent.files.lookup, {
-    ownerId: turn.ownerId, draftKey: draftKey ?? turn.draftKey, fileId,
+  const source = await ctx.runQuery(internal.agent.files.reference, {
+    ownerId: turn.ownerId, draftKey: draftKey ?? turn.draftKey, fileId, size,
   });
-  const unavailable = new ProviderError("Une image de référence n’est plus disponible.");
-  if (!storage) throw unavailable;
-  const details = { label, page, file: page ? fileId : undefined };
-  if (provider === "openrouter" || provider === "trame") {
-    const url = await resolveFile(ctx, storage, size ? { size } : undefined);
-    if (!url) throw unavailable;
-    return { ...details, url, zoom: page ? crop => resolveFile(ctx, storage, { size: 768, crop }) : undefined };
-  }
-  const blob = await readFile(ctx, storage);
-  if (!blob) throw unavailable;
-  const bytes = Buffer.from(await blob.arrayBuffer());
-  if (!size) return { ...details, mimeType: blob.type, base64: bytes.toString("base64") };
-  const jpeg = await sharp(bytes, { limitInputPixels: 40_000_000 })
-    .rotate().resize(size, size, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer();
-  return { ...details, mimeType: "image/jpeg", base64: jpeg.toString("base64") };
+  if (!source) throw new ProviderError("Une image de référence n’est plus disponible.");
+  return {
+    label, page, file: page ? fileId : undefined, url: source.url, mimeType: source.mimeType,
+    zoom: page ? crop => resolveFile(ctx, source.storage, { size: 768, crop }) : undefined,
+  };
 }
 
-export async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, provider: AgentProvider, editId?: string) {
+export async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, editId?: string) {
   const inputs: Input[] = [];
   for (const source of turn.sources) {
     if (!turn.plan || editId === source.layerId)
@@ -70,5 +58,5 @@ export async function references(ctx: ActionCtx, turn: Doc<"agentTurns">, provid
   for (const input of inputs) {
     if (input.page && !turn.plan && story.length) input.label += ` · getPagePreview ${++number}`;
   }
-  return Promise.all(inputs.map(input => reference(ctx, turn, provider, input)));
+  return Promise.all(inputs.map(input => reference(ctx, turn, input)));
 }

@@ -5,10 +5,10 @@ import { useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TabsList } from "@/components/ui/tabs";
+import { useResizeMeasurement } from "@/hooks/use-resize-measurement";
 import type { MoveTarget } from "@/lib/comic/order";
 import { useListSensors } from "../sortable-list";
 import { IconButton, StudioMenu } from "../studio-controls";
-import { useResizeMeasurement } from "../use-resize-measurement";
 import type { ProjectDialog, ProjectTab, StudioSearch } from "./project-tab";
 import { SortableProjectTab } from "./sortable-project-tab";
 

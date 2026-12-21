@@ -20,13 +20,15 @@ export function VersionPreview({ project, version, draft, onClose }: Props) {
   const images = useConvexQuery(api.comics.versions.images, version.number
     ? { projectId: project._id, versionId: version.id } : "skip");
   const saved = useProjectPreview(project, !draft);
+  const shared = !draft && !version.number && version.sourceRevision === project.revision;
   const backup = useQuery({
     queryKey: ["version-preview", project.ownerId, project._id, version.id],
     queryFn: ({ signal }) => versionSource(project, version, signal),
-    enabled: !version.number, staleTime: Infinity, gcTime: 0, retry: false,
+    enabled: !version.number && !shared, staleTime: Infinity, gcTime: 0, retry: false,
   });
   const current = draft ?? saved.source;
-  const archive = version.number ? images && { images, title: version.title, webtoon: project.webtoon } : backup.data;
+  const archive = version.number ? images && { images, title: version.title, webtoon: project.webtoon }
+    : shared ? saved.source : backup.data;
   const draftTitle = draft?.title ?? project.title;
 
   return (
@@ -38,7 +40,7 @@ export function VersionPreview({ project, version, draft, onClose }: Props) {
         count={Math.max(images?.length ?? backup.data?.pages.length ?? version.pageCount, current?.pages.length ?? project.pageCount)}
         left={{
           label: version.number ? `Version ${version.number}` : "Sauvegarde", icon: History, source: archive,
-          error: backup.isError && <p role="alert">Impossible de charger cette version.</p>,
+          error: shared ? saved.error : backup.isError && <p role="alert">Impossible de charger cette version.</p>,
         }}
         right={{ label: "Brouillon actuel", icon: PencilLine, source: current, error: saved.error }}
       />

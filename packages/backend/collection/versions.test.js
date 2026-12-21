@@ -167,3 +167,58 @@ test("les anciennes publications sans source certaine restent consultables aprè
   expect((await get(old.id)).pages).toEqual([page]);
   expect(await owner.query(api.comics.versions.images, { projectId, versionId: old.id })).toHaveLength(1);
 });
+
+test("renommer conserve l’archive, la miniature, la publication et les titres restaurables", async () => {
+  const { t, owner, other, save, publish, file, history, get } = setup();
+  const first = await save("Départ");
+  const { projectId, original } = first;
+  const { publicationId } = await publish(first);
+  const thumbnail = await file("miniature");
+  await t.run(ctx => ctx.db.patch(projectId, { thumbnail }));
+  const change = { projectId, revision: 1, title: "  Suite  " };
+  const rename = args => owner.mutation(api.comicProjects.rename, args);
+  await expect(other.mutation(api.comicProjects.rename, change)).rejects.toThrow("introuvable");
+  for (const title of [" ", "a".repeat(121)]) await expect(rename({ ...change, title })).rejects.toThrow("titre");
+  expect(await rename({ ...change, title: " Départ " })).toMatchObject({ revision: 1 });
+  expect(await rename(change)).toMatchObject({
+    title: "Suite", revision: 2, archiveRevision: 1, publishedRevision: 1, hasThumbnail: true,
+  });
+  await expect(rename(change)).rejects.toThrow("changé");
+  expect((await get(publicationId)).title).toBe("Départ");
+  expect(await get(projectId)).toMatchObject({ original, thumbnail });
+  const [version] = await history(projectId);
+  expect(version).toMatchObject({ current: false, title: "Départ", sourceRevision: 2 });
+  await owner.mutation(api.comicProjects.restore, { projectId, revision: 2, versionId: version.id });
+  expect(await get(projectId)).toMatchObject({ original, thumbnail, title: "Départ", revision: 3, publishedRevision: 3 });
+  const [backup] = await history(projectId);
+  expect(backup).toMatchObject({ title: "Suite", current: false, sourceRevision: 3 });
+  await owner.mutation(api.comicProjects.restore, { projectId, revision: 3, versionId: backup.id });
+  expect(await get(projectId)).toMatchObject({ original, thumbnail, title: "Suite", revision: 4, archiveRevision: 1 });
+  // Un ancien onglet renvoie les octets d’origine avec l’ancien titre.
+  const stale = await file("Départ");
+  expect(await t.mutation(internal.comicProjects.store, {
+    original: stale, title: "Départ", ownerId: "a", draftKey: "test", revision: 1, pageCount: 1,
+  })).toBeNull();
+  await save("Suite", 4, { pageCount: 2 });
+  const updated = await get(projectId);
+  expect(updated.revision).toBe(5);
+  expect(updated.archiveRevision).toBeUndefined();
+  expect(updated.thumbnail).toBeUndefined();
+});
+
+test("une sortie programmée garde son titre et sa source après renommage et sauvegarde", async () => {
+  const { t, owner, save, publish, file, history, get } = setup();
+  const series = await owner.mutation(api.comicSeries.create, { title: "Série", description: "", webtoon: true });
+  const first = await save("Avant", 0, { slices: [1900] });
+  const { projectId } = first;
+  const publishAt = Date.now() + 60000;
+  await publish(first, { seriesId: series._id, cover: await file("cover"), publishAt });
+  await owner.mutation(api.comicProjects.rename, { projectId, revision: 1, title: "Après" });
+  await save("Dernier", 2, { slices: [900] });
+  jest.setSystemTime(publishAt);
+  await t.mutation(internal.comics.publishing.release, { projectId });
+  const project = await get(projectId);
+  expect(project).toMatchObject({ title: "Dernier", revision: 3, publishedRevision: 1 });
+  expect((await get(project.publicationId)).title).toBe("Avant");
+  expect((await get((await history(projectId))[0].id)).original).toBe(first.original);
+});

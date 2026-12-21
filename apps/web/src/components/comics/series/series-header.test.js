@@ -46,13 +46,17 @@ test("les actions de reprise et de suivi conservent le repère de lecture et le 
 });
 
 test("les tags de la série ouvrent directement le catalogue filtré", () => {
-  const tags = ["Science-fiction", "Enquête", "Tranche de vie"];
+  const tags = ["Science-fiction", "Enquête", "Tranche de vie", "Réincarnation", "LGBTQ+", "Shōnen", "Yōkai"];
   const ui = renderHeader(null, [null], { tags });
+  expect(ui.queryByRole("link", { name: "Shōnen" })).toBeNull();
+  fireEvent.click(ui.getByRole("button", { name: "+ 2 tags" }));
   for (const tag of tags) {
     const url = new URL(ui.getByRole("link", { name: tag }).href);
     expect(url.pathname).toBe("/decouvrir");
     expect(Object.fromEntries(url.searchParams)).toEqual({ vue: "series", tags: tag });
   }
+  fireEvent.click(ui.getByRole("button", { name: "Réduire" }));
+  expect(ui.queryByRole("link", { name: "Yōkai" })).toBeNull();
 });
 
 test("les compteurs de la série sont abrégés et conservent leur valeur exacte accessible", () => {

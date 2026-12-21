@@ -4,15 +4,16 @@ import { cn } from "@/lib/utils";
 import { ThemeSwitcher } from "./theme-switcher";
 import { BrandLink } from "./brand-link";
 import { comicWidth } from "./comics/comic-layout";
-
-const links = [
-  { label: "Atelier", to: "/atelier" },
-  { label: "Mes créations", to: "/mes-creations" },
-  { label: "Découvrir", to: "/decouvrir" },
-  { label: "Notifications", to: "/notifications" },
-] as const;
+import { useDiscoverReturn } from "./comics/discover/use-discover-return";
 
 export default function SiteFooter() {
+  const discover = useDiscoverReturn({});
+  const links = [
+    { label: "Atelier", to: "/atelier" },
+    { label: "Mes créations", to: "/mes-creations" },
+    { label: "Découvrir", to: "/decouvrir", ...discover },
+    { label: "Notifications", to: "/notifications" },
+  ] as const;
   return (
     <footer className="border-t border-white/10 bg-[#151514] text-white">
       <div className={cn(comicWidth, "grid grid-cols-[1fr_auto] items-center gap-y-5 py-8 lg:grid-cols-[auto_1fr_auto] lg:py-11")}>

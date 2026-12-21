@@ -1,5 +1,5 @@
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { isSeriesTag, maxSeriesTags, type SeriesTag } from "@my-better-t-app/backend/series-tags";
+import { isSeriesTag, type SeriesTag } from "@my-better-t-app/backend/series-tags";
 import type { FunctionArgs } from "convex/server";
 
 export type SeriesSort = NonNullable<FunctionArgs<typeof api.comicSeries.list>["sort"]>;
@@ -19,7 +19,7 @@ export function isSeriesSort(value: unknown): value is SeriesSort {
 
 export function parseSeriesTags(value: unknown): SeriesTag[] {
   if (typeof value !== "string") return [];
-  return [...new Set(value.split(",").filter(isSeriesTag))].slice(0, maxSeriesTags);
+  return [...new Set(value.split(",").filter(isSeriesTag))];
 }
 
 export type FormatFilter = "webtoon" | "planches";

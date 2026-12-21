@@ -1,29 +1,23 @@
 import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { useNavigate } from "@tanstack/react-router";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useRef } from "react";
 import { useRouteList } from "@/hooks/use-route-list";
 import type { CreatorPeriod } from "@/lib/comic/creator-ranking";
 import { recentChapters } from "@/lib/comic/route-lists";
 import { formatArgs, type FormatFilter, type SeriesSort } from "@/lib/comic/series-sort";
 import { cn } from "@/lib/utils";
-import { RecentChapterCard } from "../comic-cards";
-import { ComicLoadMore } from "../comic-layout";
-import { comicList } from "../comic-list-row";
 import { CreatorRanking } from "../creators/creator-ranking";
 import { useCreatorRanking } from "../creators/use-creator-ranking";
 import { LayoutToggle, type CollectionLayout } from "../layout-toggle";
-import { publicationPortraitFrame, seriesPortraitFrame } from "../publication-portrait";
 import { ReadingFormatMenu } from "../reading-format-menu";
 import { DiscoverFeatureEmpty } from "./discover-feature";
 import { DiscoverFeatureCarousel } from "./discover-feature-carousel";
-import { DiscoverSeriesCard } from "./discover-series-card";
+import { DiscoverResults } from "./discover-results";
 import { DiscoverTabs } from "./discover-tabs";
 import { SeriesSortMenu } from "./series-sort-menu";
-import { ActiveSeriesTags, SeriesTagFilter } from "./series-tag-filter";
+import { ActiveSeriesTags, SeriesTagFilter, SeriesTagPanel } from "./series-tag-filter";
+import { useCatalogHighlights } from "./use-catalog-highlights";
 import { useSeriesCatalog } from "./use-series-catalog";
-
-const chapterGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-5 sm:gap-y-8";
-const seriesGrid = "grid grid-cols-2 items-start gap-x-3 gap-y-7 sm:gap-x-5 sm:gap-y-9 md:grid-cols-3 lg:grid-cols-4";
 
 export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recentes", tags, layout, onLayoutChange }: {
   creatorPeriod?: CreatorPeriod;
@@ -35,24 +29,29 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
   onLayoutChange: (layout: CollectionLayout) => void;
 }) {
   const chapters = useRouteList(recentChapters, series || creatorPeriod ? "skip" : formatArgs(format));
+  const chapterHighlights = useCatalogHighlights(series || creatorPeriod ? null : chapters, format);
   const catalog = useSeriesCatalog(series, sort, tags, format);
   const ranking = useCreatorRanking(creatorPeriod);
   const navigate = useNavigate({ from: "/decouvrir" });
+  const listing = useRef<HTMLDivElement>(null);
   const filtered = series && tags.length > 0;
-  function filterByTags(next: SeriesTag[]) {
-    void navigate({
+  async function filterByTags(next: SeriesTag[]) {
+    await navigate({
       search: (previous) => ({ ...previous, tags: next.join(",") || undefined }),
       resetScroll: false,
     });
+    // Depuis le panneau fixe, montrer les premiers résultats sans remonter au carrousel.
+    const element = listing.current;
+    if (element && element.getBoundingClientRect().top < 0) element.scrollIntoView({ block: "start" });
   }
   const { results, status, loadMore } = series ? catalog : chapters;
-  const loading = status === "LoadingFirstPage";
-  const highlights = creatorPeriod ? ranking : series ? catalog : null;
-  const loadingFeatured = highlights?.loadingFeatured ?? loading;
-  const featured = highlights?.featured ?? chapters.results.slice(0, 3);
+  const loading = !results.length && status !== "Exhausted";
+  const highlights = series ? catalog : chapterHighlights;
+  const { featured, loadingFeatured } = creatorPeriod ? ranking : highlights;
+  const refreshing = !creatorPeriod && highlights.refreshingFeatured;
   const hasFeature = loadingFeatured || featured.length > 0;
   const carousel = hasFeature && (
-    <DiscoverFeatureCarousel key={format} items={featured} kind={creatorPeriod ? "creator" : series ? "series" : "chapter"} />
+    <DiscoverFeatureCarousel items={featured} refreshing={refreshing} kind={creatorPeriod ? "creator" : series ? "series" : "chapter"} />
   );
   if (creatorPeriod) return (
     <>
@@ -60,9 +59,6 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
       <CreatorRanking period={creatorPeriod} ranking={ranking} hasFeature={hasFeature} />
     </>
   );
-  const grid = layout === "grid";
-  const listing = grid ? (series ? seriesGrid : chapterGrid) : comicList;
-
   return (
     <>
       {carousel}
@@ -82,41 +78,30 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
           </div>
         </div>
         {filtered && <ActiveSeriesTags tags={tags} onChange={filterByTags} />}
-        {!hasFeature && !format && <DiscoverFeatureEmpty series={series} />}
-        {!hasFeature && format && (
-          <p role="status" className="rounded-xl border bg-muted/40 py-10 text-center text-sm text-muted-foreground">
-            {format === "webtoon" ? "La communauté n’a pas encore publié de webtoon." : "Aucune œuvre en planches pour le moment."}
-          </p>
-        )}
-        {hasFeature && filtered && status === "Exhausted" && !results.length && (
-          <p role="status" className="rounded-lg border bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground">
-            Aucune série ne correspond à votre sélection. Essayez de retirer un tag.
-          </p>
-        )}
-        <div className={listing}>
-          {loading ? <CatalogLoading grid={grid} series={series} /> : results.map((item) => (
-            "chapterCount" in item
-              ? <DiscoverSeriesCard key={item._id} series={item} layout={layout} />
-              : <RecentChapterCard key={item.series?._id ?? item._id} chapter={item} layout={layout} variant="discover" />
-          ))}
+        <div ref={listing} className={cn(series && "scroll-mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6 xl:gap-8")}>
+          {series && <SeriesTagPanel tags={tags} onChange={filterByTags} />}
+          <div className="min-w-0">
+            <DiscoverResults
+              key={series ? "series" : "chapters"}
+              queryKey={JSON.stringify([format, sort, tags])}
+              emptyState={results.length || loadingFeatured || refreshing ? null : (
+                <CatalogEmpty filtered={filtered && hasFeature} series={series} format={format} />
+              )}
+              series={series} layout={layout} results={results} status={status} loadMore={loadMore}
+            />
+          </div>
         </div>
-        <ComicLoadMore status={status} onMore={loadMore} />
       </section>
     </>
   );
 }
 
-function CatalogLoading({ grid, series }: { grid: boolean; series: boolean }) {
-  if (!grid) {
-    return Array.from({ length: 4 }, (_, index) => (
-      <Skeleton key={index} aria-hidden="true" className="h-52 rounded-xl motion-reduce:animate-none lg:h-48" />
-    ));
-  }
-  return Array.from({ length: series ? 4 : 7 }, (_, index) => (
-    <div key={index} aria-hidden="true">
-      <Skeleton className={cn(series ? seriesPortraitFrame : publicationPortraitFrame, "motion-reduce:animate-none")} />
-      <Skeleton className="mx-auto mt-2 h-4 w-2/3 rounded-sm motion-reduce:animate-none" />
-      <Skeleton className={cn("mx-auto mt-1.5 h-2.5 rounded-sm motion-reduce:animate-none", series ? "w-1/2" : "w-1/4")} />
-    </div>
-  ));
+function CatalogEmpty({ filtered, series, format }: { filtered: boolean; series: boolean; format?: FormatFilter }) {
+  if (!filtered && !format) return <DiscoverFeatureEmpty series={series} />;
+  return (
+    <p role="status" className="rounded-xl border bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground">
+      {filtered ? "Aucune série ne correspond à votre sélection. Essayez de retirer un tag."
+        : format === "webtoon" ? "La communauté n’a pas encore publié de webtoon." : "Aucune œuvre en planches pour le moment."}
+    </p>
+  );
 }

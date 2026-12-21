@@ -1,14 +1,16 @@
 import { v } from "convex/values";
 import { z } from "zod";
-import { comicFileType, maxComicFileSize, maxManifestSize, maxPublicationPageSize, maxThumbnailSize } from "../../comic-file";
-import { sign, type Metadata } from "../../storage/signature";
+import {
+  comicFileType, maxComicFileSize, maxManifestSize, maxPublicationPageSize, maxThumbnailSize, readManifestSize,
+} from "../../comic-file";
+import { limitedBlob } from "../../storage/image";
+import type { Metadata } from "../../storage/signature";
 import { internal } from "../_generated/api";
-import type { Id } from "../_generated/dataModel";
 import { httpAction, internalMutation, type ActionCtx, type MutationCtx } from "../_generated/server";
 import { authComponent } from "../auth";
 import { fail, json, limitFileRequest } from "./http";
-import { metadata, purpose, type Purpose } from "./model";
-import { configured, deleteFile, discard, link } from "./storage";
+import { fileId, metadata, purpose, type FileId, type Purpose } from "./model";
+import { configured, deleteFile, discard, link, workerLink } from "./storage";
 import { findProjectByDraft } from "../comics/shared";
 import { folders, objectKey } from "./paths";
 
@@ -71,7 +73,7 @@ export const stage = internalMutation({
 });
 
 export const expire = internalMutation({
-  args: { ids: v.array(v.id("r2Files")) },
+  args: { ids: v.array(fileId) },
   handler: async (ctx, { ids }) => {
     for (const id of ids) if ((await ctx.db.get(id))?.pending) await deleteFile(ctx, id);
   },
@@ -96,30 +98,51 @@ export const consume = internalMutation({
   },
 });
 
-export async function receive(ctx: ActionCtx, ownerId: string, purpose: Purpose, ids: string[], draftKey?: string) {
-  const objects: (Metadata & { key: string; id: Id<"r2Files"> })[] =
+type Upload = Metadata & { key: string };
+
+// R2 vérifie l’empreinte sur le corps entier, même pour une lecture partielle.
+async function readPrefix({ key, contentType, sha256, size }: Upload, prefix?: number) {
+  const method = prefix === undefined ? "HEAD" : "GET";
+  const url = await workerLink(key, method, { prefix });
+  const response = await fetch(url, { method, redirect: "error" });
+  if (!response.ok || Number(response.headers.get("X-File-Size")) !== size ||
+    response.headers.get("Content-Type") !== contentType || response.headers.get("X-File-Sha256") !== sha256) {
+    await response.body?.cancel();
+    throw new Error("Fichier R2 invalide.");
+  }
+  if (prefix === undefined) return new Blob();
+  const blob = await limitedBlob(response, prefix);
+  if (blob?.size !== prefix) throw new Error("Envoi incomplet.");
+  return blob;
+}
+
+export async function validateUpload(file: Upload, purpose: Purpose, manifestSize?: number) {
+  if (purpose === "import") return readPrefix(file);
+  if (purpose !== "draft") return readPrefix(file, Math.min(file.size, 3));
+  if (file.size < 5) throw new Error("Archive incomplète.");
+  // Les clients sans indication de taille nécessitent une première lecture de quatre octets.
+  // La route vérifie ensuite le manifeste reçu et sa longueur d’après l’en-tête réel.
+  const length = manifestSize ?? await readManifestSize(await readPrefix(file, 4));
+  if (!Number.isSafeInteger(length) || length < 1 || length > maxManifestSize || length + 4 > file.size) {
+    throw new Error("Taille de manifeste invalide.");
+  }
+  return readPrefix(file, length + 4);
+}
+
+export async function receive(
+  ctx: ActionCtx, ownerId: string, purpose: Purpose, ids: string[], draftKey?: string, manifestSize?: number,
+) {
+  const objects: (Upload & { id: FileId })[] =
     await ctx.runMutation(internal.files.uploads.consume, { ownerId, purpose, ids, draftKey });
   try {
     if (objects.reduce((n, file) => n + file.size, 0) > maxComicFileSize && purpose !== "import") {
       throw new Error("Envoi trop volumineux.");
     }
-    // R2 a contrôlé l’empreinte sur le corps entier. Pour la validation métier,
-    // seuls le manifeste de l’archive ou les trois octets de signature JPEG sont utiles.
     const result = [];
     for (let i = 0; i < objects.length; i += 6) {
-      const batch = await Promise.all(objects.slice(i, i + 6).map(async ({ id, key, contentType, sha256, size }) => {
-        const method = purpose === "import" ? "HEAD" : "GET";
-        const prefix = purpose === "import" ? undefined : Math.min(size, purpose === "draft" ? maxManifestSize + 4 : 3);
-        const url = await sign(process.env.FILES_URL!, process.env.FILES_SECRET!, key, method, { prefix });
-        const r = await fetch(url, { method, redirect: "error" });
-        if (!r.ok || Number(r.headers.get("X-File-Size")) !== size ||
-          r.headers.get("Content-Type") !== contentType || r.headers.get("X-File-Sha256") !== sha256) {
-          throw new Error("Fichier R2 invalide.");
-        }
-        const blob = await r.blob();
-        if (prefix && blob.size !== prefix) throw new Error("Envoi incomplet.");
-        return { id, blob, size };
-      }));
+      const batch = await Promise.all(objects.slice(i, i + 6).map(async file => ({
+        id: file.id, size: file.size, blob: await validateUpload(file, purpose, manifestSize),
+      })));
       result.push(...batch);
     }
     return result;

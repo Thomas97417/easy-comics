@@ -23,6 +23,7 @@
     "@tanstack/ai-openrouter": "1.2.0",
     "better-auth": "catalog:",
     "convex": "catalog:",
+    "convex-helpers": "0.1.113",
     "dotenv": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

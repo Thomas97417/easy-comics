@@ -1,7 +1,9 @@
 import { v, type Infer } from "convex/values";
-import { maxSeriesTags, tagsForSeries, type SeriesTag } from "../../series-tags";
+import { stream } from "convex-helpers/server/stream";
+import { tagsForSeries, type SeriesTag } from "../../series-tags";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import schema from "../schema";
 import { normalizeSearchText } from "./creatorProfile";
 import { getViewCounter } from "./views";
 import { publicChapterCount } from "./visibility";
@@ -17,23 +19,22 @@ const sortIndexes = {
 } as const;
 
 export function rankedSeries(ctx: QueryCtx, sort: Infer<typeof seriesSort>, tags: SeriesTag[], webtoon?: boolean) {
-  const catalog = ctx.db.query("seriesCatalog");
-  const tagKey = [...tags].sort().join(",") || undefined;
+  // Les anciennes entrées par tag restent utilisables avant même la reprise du catalogue.
+  const catalog = tags.length > 1 ? stream(ctx.db, schema).query("seriesCatalog") : ctx.db.query("seriesCatalog");
+  const tagKey = tags[0];
   const index = sortIndexes[sort];
   const items = webtoon === undefined
     ? catalog.withIndex(`by_tags_and_${index}`, (q) => q.eq("tagKey", tagKey))
     : catalog.withIndex(`by_format_${index}`, (q) => q.eq("webtoon", webtoon || undefined).eq("tagKey", tagKey));
-  return items.order(sort === "anciennes" || sort === "titre" ? "asc" : "desc");
-}
-
-// Une entrée sans filtre et une par combinaison de tags (8 au maximum).
-// Chaque tri peut ainsi paginer les résultats exacts, même pour des tags rares.
-function catalogKeys(tags: SeriesTag[]) {
-  const keys: (string | undefined)[] = [undefined];
-  for (const tag of tags.slice(0, maxSeriesTags).sort()) {
-    keys.push(...keys.map((key) => key ? `${key},${tag}` : tag));
-  }
-  return keys;
+  const ordered = items.order(sort === "anciennes" || sort === "titre" ? "asc" : "desc");
+  if (!("map" in ordered)) return ordered;
+  // Le premier tag fournit l’ordre et le curseur. Vérifier les autres avant de remplir la page.
+  return ordered.map(async ({ seriesId, viewCount }) => {
+    const series = await ctx.db.get(seriesId);
+    if (!series) return null;
+    const assigned = new Set(tagsForSeries(series));
+    return tags.every((tag) => assigned.has(tag)) ? { seriesId, viewCount, series } : null;
+  });
 }
 
 function titleKey(title: string) {
@@ -69,7 +70,7 @@ export async function syncSeriesCatalog(ctx: MutationCtx, seriesId: Id<"series">
     // Pour les titres équivalents, la dernière publication reste prioritaire.
     titleTieBreak: [-series.lastPublishedAt, -series._creationTime],
   };
-  const keys = new Set(catalogKeys(tagsForSeries(series)));
+  const keys = new Set<string | undefined>([undefined, ...tagsForSeries(series)]);
   await Promise.all(entries.map((entry) => keys.delete(entry.tagKey)
     ? ctx.db.replace(entry._id, { ...values, tagKey: entry.tagKey })
     : ctx.db.delete(entry._id)));

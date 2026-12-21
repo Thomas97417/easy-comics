@@ -6,7 +6,6 @@ import type { RecentChapterData } from "./comic-cards";
 import { ComicViews } from "./comic-stats";
 
 export const publicationPortraitFrame = "aspect-[5/7] overflow-hidden rounded-xl border border-foreground/10 bg-muted";
-export const seriesPortraitFrame = cn(publicationPortraitFrame, "max-sm:aspect-[2/3]");
 export const portraitImage = "size-full min-h-0 min-w-0 object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.035]";
 
 export function PortraitCover({ cover, webtoon, series = false, wide = false, className }: {
@@ -20,7 +19,7 @@ export function PortraitCover({ cover, webtoon, series = false, wide = false, cl
   const seriesPortrait = series && !wide;
   return (
     <div className={cn(
-      seriesPortrait ? seriesPortraitFrame : publicationPortraitFrame,
+      publicationPortraitFrame,
       wide && "aspect-[4/5] sm:aspect-[16/10]",
       "relative grid place-items-center text-muted-foreground", className,
     )}>
@@ -37,12 +36,12 @@ export function PortraitCover({ cover, webtoon, series = false, wide = false, cl
 
 export function PortraitCaption({ title, list, children }: { title: string; list: boolean; children: ReactNode }) {
   return (
-    <div className={cn("@container min-w-0", !list && "mt-2.5")}>
-      <h3 className="line-clamp-2 text-[15px] leading-tight font-semibold tracking-tight text-balance wrap-anywhere group-hover:text-primary sm:text-lg">
+    <div className={cn("@container min-w-0", !list && "mt-2")}>
+      <h3 className="line-clamp-2 text-sm leading-tight font-semibold tracking-tight text-balance wrap-anywhere group-hover:text-primary sm:text-[15px]">
         {title}
       </h3>
       <p className={cn(
-        "mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground tabular-nums",
+        "mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground tabular-nums",
         "@max-[12rem]:gap-x-2 @max-[12rem]:text-[11px] @min-[13rem]:gap-x-4 @min-[13rem]:text-[13px]",
         !list && "justify-center",
       )}>

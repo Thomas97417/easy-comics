@@ -53,9 +53,16 @@ function draftToRestore(stored: LocalComicDraft | undefined, initial: LocalComic
   const { cloud } = stored;
   return cloud?.projectId === initial.cloud.projectId &&
     cloud.ownerId === initial.cloud.ownerId &&
-    (cloud.revision === initial.cloud.revision || !cloud.clean)
+    (!cloud.clean || (cloud.revision === initial.cloud.revision && stored.comic.title === initial.comic.title))
     ? stored
     : initial;
+}
+
+// L’éditeur modifie les pages de manière immuable. Une retouche change leur référence.
+function titleOnly(saved: Comic | undefined, current: Comic) {
+  return !!saved && saved.title !== current.title && saved.pages === current.pages &&
+    saved.webtoon === current.webtoon && saved.coverPageId === current.coverPageId &&
+    saved.targetSeries === current.targetSeries;
 }
 
 export function useComicProject({ storageKey = currentDraftKey, initialDraft }: ComicProjectOptions = {}) {
@@ -125,6 +132,7 @@ export function useComicProject({ storageKey = currentDraftKey, initialDraft }: 
     ready: storage !== "opening",
     cloud: cloudSave?.reference,
     isCloudCurrent: cloudSave?.comic === comic,
+    onlyTitleChanged: titleOnly(cloudSave?.comic, comic),
     saveStatus,
     savingToCloud,
     setSavingToCloud,

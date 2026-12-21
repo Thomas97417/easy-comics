@@ -39,7 +39,7 @@ export function CreatorRanking({ period, ranking, hasFeature }: {
         </nav>
       </div>
       {status === "LoadingFirstPage" ? <ComicLoading label="Chargement du classement…" /> : results.length ? (
-        <ol className="divide-y overflow-hidden rounded-xl border bg-card">
+        <ol data-discover-results="" className="divide-y overflow-hidden rounded-xl border bg-card">
           {results.map((creator) => <CreatorRow key={creator._id} creator={creator} />)}
         </ol>
       ) : (

@@ -6,6 +6,7 @@ import { DialogClose } from "@/components/ui/dialog";
 import type { Comic } from "@/lib/comic/model";
 import type { Publication, ReadingMode } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
+import { useDiscoverReturn } from "../discover/use-discover-return";
 import { EpisodeList } from "./episode-list";
 
 type Props = {
@@ -45,9 +46,10 @@ function ReadingModes({ mode, changeMode, multiple }: Pick<Props, "mode" | "chan
 }
 
 function ReaderTitle({ title, series, creator, webtoon, season }: Publication) {
+  const back = useDiscoverReturn(webtoon ? { format: "webtoon" } : {});
   return (
     <div className="flex min-w-0 items-center gap-1 sm:gap-3">
-      <Link to="/decouvrir" search={webtoon ? { format: "webtoon" } : {}} aria-label="Retour à Découvrir" title="Retour à Découvrir" className="grid size-9 shrink-0 place-items-center rounded-md hover:bg-muted">
+      <Link to="/decouvrir" {...back} aria-label="Retour à Découvrir" title="Retour à Découvrir" className="grid size-9 shrink-0 place-items-center rounded-md hover:bg-muted">
         <ArrowLeft aria-hidden="true" className="size-5" />
       </Link>
       <Link to="/" aria-label="Trame, accueil" className="hidden shrink-0 border-r pr-4 sm:block">

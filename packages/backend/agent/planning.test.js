@@ -1,5 +1,4 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import sharp from "sharp";
 import { comicFonts } from "../comic-fonts";
 import { internal } from "../convex/_generated/api";
 import { planRequest } from "../convex/agent/planner";
@@ -268,10 +267,10 @@ test("les refus 400 indiquent la cause reconnue sans exposer la réponse du four
 });
 
 test("un zoom ne lit que les pages jointes et le modèle reçoit une vraie image", async () => {
-  const page = await sharp({ create: { width: 80, height: 100, channels: 3, background: "blue" } }).png().toBuffer();
+  const zoom = async ({ x, y, width, height }) => `https://files.test/page?crop=${x},${y},${width},${height}`;
   const references = [
-    { label: "Pièce jointe", mimeType: "image/png", base64: "AAAA" },
-    { label: "Page de référence · Planche A", file: "local-reference", page: true, mimeType: "image/png", base64: page.toString("base64") },
+    { label: "Pièce jointe", mimeType: "image/png", url: "https://files.test/attachment" },
+    { label: "Page de référence · Planche A", file: "local-reference", page: true, mimeType: "image/png", url: "https://files.test/page", zoom },
   ];
   const requests = [];
   spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -289,9 +288,7 @@ test("un zoom ne lit que les pages jointes et le modèle reçoit une vraie image
   expect(requests).toHaveLength(2);
   const last = requests[1].messages.at(-1);
   const url = last.content.find((part) => part.type === "image_url").image_url.url;
-  expect(url).toStartWith("data:image/jpeg;base64,");
-  const metadata = await sharp(Buffer.from(url.split(",")[1], "base64")).metadata();
-  expect(metadata.width).toBe(metadata.height);
+  expect(url).toBe("https://files.test/page?crop=25,30,50,40");
 });
 
 test("un ancien fil peut combiner dialogue et retouche sans générer avant validation, même en mode auto", async () => {

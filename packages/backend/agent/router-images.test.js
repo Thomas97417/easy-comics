@@ -38,7 +38,7 @@ test("les références, zooms et résultats OpenRouter circulent par liens sans 
   const [turn] = (await state()).turns;
   expect(turn.status).toBe("ready");
   expect(calls).toHaveLength(1);
-  expect(storage.readFile).not.toHaveBeenCalled();
+  expect(globalThis.fetch.mock.calls.some(([url, init]) => String(url).startsWith("https://files.test/") && init?.method !== "POST")).toBe(false);
   expect(storage.storeFile).not.toHaveBeenCalled();
   const [request] = await requestsTo("/images/jobs");
   expect(JSON.stringify([chats, request])).not.toContain("base64");
