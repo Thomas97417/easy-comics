@@ -3,6 +3,7 @@ import { useConvexAuth, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode } from "react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
+import { NotificationIcon } from "@/components/comics/notification-icon";
 import { toast } from "@/components/ui/toast";
 import { agentCompletionMessages, agentConversationLink } from "@/lib/comic/agent/notifications";
 import type { ConversationKey } from "./types";
@@ -45,7 +46,10 @@ export function AgentNotifications({ children }: { children: ReactNode }) {
       type: status === "failed" ? "error" : "info",
       title: agentCompletionMessages[status],
       description: title,
-      data: { position: "bottom-left" },
+      data: {
+        position: "bottom-left",
+        icon: status === "failed" ? undefined : <NotificationIcon type={status} />,
+      },
       actionProps: {
         children: "Ouvrir",
         onClick: () => {
