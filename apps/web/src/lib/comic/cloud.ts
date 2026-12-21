@@ -27,7 +27,6 @@ export async function saveComicDraft(comic: Comic, draftKey: string, revision: n
 }
 
 export async function loadComicDraft(project: SavedProject, signal?: AbortSignal, { skipLocal = false } = {}) {
-  if (project.archiveUnavailable) throw new ComicRequestError("L’archive de ce projet est temporairement indisponible.", 404);
   if (!skipLocal) {
     const { draft } = await localProject(project, "saved", signal);
     if (draft) return draft.comic;

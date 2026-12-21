@@ -1,5 +1,5 @@
-import { isR2File, deleteFile, fileInfo, fileUrl } from "../files/storage";
-import { type FileId } from "../files/model";
+import { deleteFile, fileUrl } from "../files/storage";
+import type { FileId } from "../files/model";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -60,7 +60,7 @@ export async function beforeDraftChange(ctx: MutationCtx, project: Project, back
 // sont indépendantes de cette nouvelle révision du brouillon.
 export async function restoreVersion(ctx: MutationCtx, project: Project, versionId: string) {
   const snapshot = await version(ctx, project, versionId);
-  if (!snapshot?.original || !await fileInfo(ctx, snapshot.original)) {
+  if (!snapshot?.original || !await ctx.db.get(snapshot.original)) {
     throw new ConvexError("Cette version ne possède plus de source modifiable.");
   }
   const sameArchive = snapshot.original === project.original;
@@ -102,15 +102,14 @@ async function version(ctx: QueryCtx, project: Project, versionId: string) {
   return snapshot?.projectId === project._id ? snapshot : null;
 }
 
-function summary(ctx: QueryCtx, id: string, snapshot: Version, project: Project) {
+function summary(id: string, snapshot: Version, project: Project) {
   const { title, at, number, pageCount, description } = snapshot;
-  const editable = isR2File(ctx, snapshot.original);
-  const hasImages = snapshot.pages?.length && snapshot.pages.every(page => isR2File(ctx, page));
+  const editable = !!snapshot.original;
   return {
     id, title, at, number, pageCount, description, editable,
     current: project.original === snapshot.original && project.title === title,
     ...(editable && project.original === snapshot.original && { sourceRevision: project.revision }),
-    ...(!editable && !hasImages && { unavailable: true }),
+    ...(!editable && !snapshot.pages?.length && { unavailable: true }),
   };
 }
 
@@ -121,9 +120,9 @@ export const history = query({
     const project = await owned(ctx, projectId, user._id);
     const result = await ctx.db.query("comicVersions")
       .withIndex("by_project", q => q.eq("projectId", projectId)).order("desc").paginate(paginationOpts);
-    const page = result.page.map(item => summary(ctx, item._id, item, project));
+    const page = result.page.map(item => summary(item._id, item, project));
     const legacy = result.isDone && await legacyVersion(ctx, project);
-    if (legacy) page.push(summary(ctx, "legacy", legacy, project));
+    if (legacy) page.push(summary("legacy", legacy, project));
     return { ...result, page };
   },
 });

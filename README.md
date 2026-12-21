@@ -122,7 +122,7 @@ Configurer également les URL de retour OAuth chez chaque fournisseur en fonctio
 
 ### Fichiers et avatars avec Cloudflare R2
 
-Les nouveaux fichiers passent par un [Worker Cloudflare](packages/backend/storage/worker.ts) lié à un bucket R2 privé. La [configuration Wrangler](packages/backend/storage/wrangler.jsonc) cible le développement. Utiliser un bucket, un Worker et une clé distincts par environnement.
+L’application stocke ses fichiers dans un bucket R2 privé. Le [Worker Cloudflare](packages/backend/storage/worker.ts) gère les transferts. La [configuration Wrangler](packages/backend/storage/wrangler.jsonc) cible le développement. Utiliser un bucket, un Worker et une clé distincts par environnement.
 
 1. Créer le bucket privé dans la juridiction choisie et configurer les liaisons `FILES` (R2) et `IMAGES` (Cloudflare Images) dans Wrangler. Depuis `packages/backend/storage`, déployer le Worker avec `bunx wrangler deploy`.
 2. Créer un secret aléatoire dédié d’au moins 32 caractères. Utiliser `bunx wrangler secret put FILES_SECRET` et saisir le secret à l’invite. Le Worker refuse les accès tant que la clé manque.
@@ -133,7 +133,9 @@ Convex conserve les métadonnées dans `r2Files` et vérifie le propriétaire av
 
 Les aperçus, les téléchargements et l’insertion dans une planche partagent le [cache des images de l’agent](apps/web/src/lib/comic/agent/image-cache.ts). TanStack Query garde chaque fichier en mémoire dans l’onglet pendant dix minutes après sa dernière utilisation. Au-delà de 32 Mio de fichiers inactifs, les plus anciens sont retirés en premier. La déconnexion et le changement de compte ou de session vident ce cache et annulent les transferts en cours. Les images déjà intégrées aux brouillons restent dans les projets.
 
-L’application conserve les anciennes références `_storage` uniquement pour une éventuelle migration. Elle ne lit, ne copie et ne supprime aucun fichier de Convex Storage et n’y écrit plus, même en cas de panne ou de configuration R2 absente. Les anciennes images et archives sont indisponibles en ligne. L’atelier peut toujours ouvrir une copie locale du brouillon si elle existe. Les anciennes URL Convex déjà diffusées peuvent encore fonctionner hors de l’application. Les requêtes de données et les traitements côté serveur, notamment l’IA, peuvent encore consommer de l’egress Convex.
+Le [schéma des fichiers](packages/backend/convex/files/model.ts) accepte uniquement les identifiants de `r2Files`. Avant de déployer ce schéma sur un environnement existant, vérifier les références des projets, des versions, des publications programmées, des chapitres, des séries, des avatars de recherche et des fichiers de l’agent. Toute référence à `_storage` doit avoir été migrée ou retirée, même si Convex Storage est vide. Le déploiement ne transfère aucun fichier automatiquement.
+
+Si R2 est indisponible, les envois échouent. Les requêtes de données et les traitements côté serveur, notamment l’IA, peuvent encore consommer de l’egress Convex.
 
 Les variables `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` et `R2_SECRET_ACCESS_KEY` du composant historique restent utiles aux installations qui ont déjà des avatars S3.
 
@@ -472,7 +474,7 @@ Pour un catalogue existant, y compris si les miniatures de recherche ont déjà 
 bunx --bun convex run comics/thumbnailWorker:backfill
 ```
 
-Cette commande ignore les couvertures encore référencées dans Convex Storage. Le premier lot lance automatiquement les suivants, par groupes de 16 chapitres puis de 16 séries. La commande peut être relancée, seuls les formats manquants sont générés. Les cartes affichent la couverture d’origine en attendant leur miniature.
+Le premier lot lance automatiquement les suivants, par groupes de 16 chapitres puis de 16 séries. La commande peut être relancée, seuls les formats manquants sont générés. Les cartes affichent la couverture d’origine en attendant leur miniature.
 
 Les avatars de recherche sont des WebP carrés de 112 pixels. Ils sont générés à la première publication et à chaque changement de photo, à partir des envois sur Trame ou des photos Google et GitHub. Le navigateur peut afficher directement les autres URL de profil, sauf celles du stockage de fichiers Convex. Les profils sans photo gardent leur initiale.
 

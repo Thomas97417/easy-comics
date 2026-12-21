@@ -48,7 +48,7 @@ function remember(project: SavedProject, image: Blob) {
 export async function cacheThumbnail(client: ConvexReactClient, project: SavedProject, page: ComicPage) {
   const { pageImage } = await import("./export");
   const image = await pageImage(page, "image/jpeg", { maxSide: 600, quality: 0.85 });
-  if (!project.hasThumbnail && !project.archiveUnavailable) void upload(client, project, image).catch(() => undefined);
+  if (!project.hasThumbnail) void upload(client, project, image).catch(() => undefined);
   await remember(project, image);
   return image;
 }
@@ -60,7 +60,7 @@ export async function loadThumbnail(client: ConvexReactClient, project: SavedPro
   const local = await readThumbnail(reference(project)).catch(() => undefined);
   signal.throwIfAborted();
   if (local) {
-    if (!project.hasThumbnail && !project.archiveUnavailable) void upload(client, project, local).catch(() => undefined);
+    if (!project.hasThumbnail) void upload(client, project, local).catch(() => undefined);
     return local;
   }
   if (project.hasThumbnail) {
@@ -76,7 +76,6 @@ export async function loadThumbnail(client: ConvexReactClient, project: SavedPro
     return image;
   }
 
-  if (project.archiveUnavailable) throw new Error("Miniature indisponible.");
   const task = pending.then(async () => {
     signal.throwIfAborted();
     const comic = await loadComicDraft(project, signal);

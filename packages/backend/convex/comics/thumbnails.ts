@@ -1,4 +1,3 @@
-import { fileInfo, isR2File } from "../files/storage";
 import { fileId, metadata, type FileId } from "../files/model";
 import { v, type Infer } from "convex/values";
 import { internal } from "../_generated/api";
@@ -12,7 +11,6 @@ export type ThumbnailSize = Infer<typeof thumbnailSize>;
 export type ThumbnailTarget = { id: CoverId; source: FileId };
 
 export async function scheduleThumbnail(ctx: MutationCtx, id: CoverId, source: FileId) {
-  if (!isR2File(ctx, source)) return;
   await ctx.scheduler.runAfter(0, internal.comics.thumbnailWorker.generate, { id, source });
 }
 
@@ -32,7 +30,7 @@ export const prepare = internalQuery({
     if (!entry || coverSource(entry) !== source) return null;
     const sizes = missingSizes(entry);
     if (!sizes.length) return null;
-    const file = await fileInfo(ctx, source);
+    const file = await ctx.db.get(source);
     if (!file || file.pending) return null;
     return { sizes, key: file.destination ?? file.key, from: file.destination ? file.key : undefined };
   },
@@ -72,7 +70,7 @@ export const missing = internalQuery({
     const { page, isDone, continueCursor } = await ctx.db.query(table).paginate({ cursor, numItems: 16 });
     const targets = page.flatMap((entry) => {
       const source = coverSource(entry);
-      if (!source || !isR2File(ctx, source)) return [];
+      if (!source) return [];
       const sizes = missingSizes(entry);
       return sizes.length ? [{ id: entry._id, source, sizes }] : [];
     });

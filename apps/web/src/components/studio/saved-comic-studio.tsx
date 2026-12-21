@@ -60,8 +60,7 @@ function ProjectFile({ project, conversation }: { project: SavedProject; convers
     return (
       <StudioMessage>
         <p role={error ? "alert" : "status"}>{error ?? "Chargement des planches…"}</p>
-        {error && project.archiveUnavailable && <Link to="/mes-creations" className={buttonVariants()}>Mes créations</Link>}
-        {error && !project.archiveUnavailable && <Button onClick={() => setRetry((value) => value + 1)}>Réessayer</Button>}
+        {error && <Button onClick={() => setRetry((value) => value + 1)}>Réessayer</Button>}
       </StudioMessage>
     );
   }

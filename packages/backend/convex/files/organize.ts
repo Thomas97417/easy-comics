@@ -2,14 +2,14 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { internalAction, internalMutation, internalQuery, type MutationCtx } from "../_generated/server";
-import type { FileId } from "./model";
+import { fileId, type FileId } from "./model";
 import { folders } from "./paths";
-import { fileInfo, link } from "./storage";
+import { link } from "./storage";
 
 // À la première sauvegarde, l’ID du projet ou du chapitre n’existe pas encore.
 // La réservation et l’écriture métier sont terminées avant de déplacer le flux.
 export async function organize(ctx: MutationCtx, id: FileId, folder: string) {
-  const file = await fileInfo(ctx, id);
+  const file = await ctx.db.get(id);
   if (!file || file.pending || file.destination || !file.key.startsWith("staging/")) return;
   const destination = folder + "/" + file.key.slice("staging/".length);
   await ctx.db.patch(file._id, { destination });
@@ -23,7 +23,7 @@ export async function organizePages(ctx: MutationCtx, publicationId: Id<"publica
   await Promise.all([...ids].map(id => organize(ctx, id, folders.publication(publicationId))));
 }
 
-const ref = { id: v.id("r2Files") };
+const ref = { id: fileId };
 
 export const pending = internalQuery({
   args: ref,

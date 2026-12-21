@@ -21,18 +21,8 @@ export function workerLink(key: string, method: Operation, options: LinkOptions)
   return sign(process.env.FILES_URL!, process.env.FILES_SECRET!, key, method, options);
 }
 
-// Les anciennes références sont conservées en base, sans accès au stockage Convex.
-export function isR2File(ctx: QueryCtx, id?: FileId) {
-  return !!id && !!ctx.db.normalizeId("r2Files", id);
-}
-
-export async function fileInfo(ctx: QueryCtx, id: FileId) {
-  const object = ctx.db.normalizeId("r2Files", id);
-  return object ? ctx.db.get(object) : null;
-}
-
 export async function fileUrl(ctx: QueryCtx, id: FileId, published = false, preview?: Preview) {
-  const file = await fileInfo(ctx, id);
+  const file = await ctx.db.get(id);
   if (!file || file.pending) return null;
   // Les liens émis pendant le classement restent valables une fois la copie terminée.
   return workerLink(file.destination ?? file.key, "GET", {
@@ -94,11 +84,9 @@ export const erase = internalAction({
 
 // Planifier la suppression seulement si la transaction qui détache le fichier aboutit.
 export async function deleteFile(ctx: MutationCtx, id: FileId) {
-  const object = ctx.db.normalizeId("r2Files", id);
-  if (!object) return;
-  const file = await ctx.db.get(object);
+  const file = await ctx.db.get(id);
   if (!file) return;
-  await ctx.db.delete(object);
+  await ctx.db.delete(id);
   await ctx.scheduler.runAfter(0, internal.files.storage.erase, { key: file.key });
   if (file.destination) await ctx.scheduler.runAfter(0, internal.files.storage.erase, { key: file.destination });
 }

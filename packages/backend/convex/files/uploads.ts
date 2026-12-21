@@ -3,11 +3,10 @@ import { z } from "zod";
 import { comicFileType, maxComicFileSize, maxManifestSize, maxPublicationPageSize, maxThumbnailSize } from "../../comic-file";
 import { sign, type Metadata } from "../../storage/signature";
 import { internal } from "../_generated/api";
-import type { Id } from "../_generated/dataModel";
 import { httpAction, internalMutation, type ActionCtx, type MutationCtx } from "../_generated/server";
 import { authComponent } from "../auth";
 import { fail, json, limitFileRequest } from "./http";
-import { metadata, purpose, type Purpose } from "./model";
+import { fileId, metadata, purpose, type FileId, type Purpose } from "./model";
 import { configured, deleteFile, discard, link } from "./storage";
 import { findProjectByDraft } from "../comics/shared";
 import { folders, objectKey } from "./paths";
@@ -71,7 +70,7 @@ export const stage = internalMutation({
 });
 
 export const expire = internalMutation({
-  args: { ids: v.array(v.id("r2Files")) },
+  args: { ids: v.array(fileId) },
   handler: async (ctx, { ids }) => {
     for (const id of ids) if ((await ctx.db.get(id))?.pending) await deleteFile(ctx, id);
   },
@@ -97,7 +96,7 @@ export const consume = internalMutation({
 });
 
 export async function receive(ctx: ActionCtx, ownerId: string, purpose: Purpose, ids: string[], draftKey?: string) {
-  const objects: (Metadata & { key: string; id: Id<"r2Files"> })[] =
+  const objects: (Metadata & { key: string; id: FileId })[] =
     await ctx.runMutation(internal.files.uploads.consume, { ownerId, purpose, ids, draftKey });
   try {
     if (objects.reduce((n, file) => n + file.size, 0) > maxComicFileSize && purpose !== "import") {

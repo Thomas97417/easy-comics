@@ -107,13 +107,10 @@ test("le survol partage les miniatures visibles sans ouvrir les archives ni lire
   }
 });
 
-test("une archive indisponible ne déclenche aucun transfert, même avec une miniature en cache", async () => {
+test("une miniature R2 introuvable ne déclenche pas le téléchargement de l’archive", async () => {
   const { client, download, render } = setup();
-  const unavailable = { ...project, archiveUnavailable: true };
-  await expect(loadThumbnail(client, unavailable, signal)).rejects.toThrow("indisponible");
-  storage.readThumbnail.mockResolvedValue(image);
-  expect(await loadThumbnail(client, unavailable, signal)).toBe(image);
-  expect(client.action).not.toHaveBeenCalled();
+  client.action.mockResolvedValue(null);
+  await expect(loadThumbnail(client, { ...project, hasThumbnail: true }, signal)).rejects.toThrow("indisponible");
   expect(client.mutation).not.toHaveBeenCalled();
   expect(transfer.uploadFiles).not.toHaveBeenCalled();
   expect(download).not.toHaveBeenCalled();
