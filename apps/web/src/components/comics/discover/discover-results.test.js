@@ -38,13 +38,13 @@ function renderCatalog(columns, counts, series = false, visit = null) {
   const filters = new Map();
   const listeners = new Set();
   const client = {
-    watchQuery(_, { tags, sort, webtoon, paginationOpts: { cursor, numItems } }) {
+    watchQuery(_, { tags, excludedTags, sort, webtoon, paginationOpts: { cursor, numItems } }) {
       if (numItems !== 3) {
         expect(numItems).toBe(12);
         requests.add(cursor);
       }
-      const filtered = tags || sort || webtoon !== undefined;
-      const key = JSON.stringify([tags, sort, webtoon]);
+      const filtered = tags || excludedTags || sort || webtoon !== undefined;
+      const key = JSON.stringify([tags, excludedTags, sort, webtoon]);
       return {
         localQueryResult: () => (filtered ? filters.get(key) : pages)?.[Number(cursor)],
         onUpdate(update) {
@@ -71,8 +71,8 @@ function renderCatalog(columns, counts, series = false, visit = null) {
     more: () => within(region).queryByRole("button", { name: "Afficher la suite" }),
     resize: (count) => act(() => resize(count)),
     change: (props) => rerender(catalog(props)),
-    filteredPages({ tags, sort, webtoon }, ...counts) {
-      filters.set(JSON.stringify([tags, sort, webtoon]), counts.map((count, i) => ({
+    filteredPages({ tags, excludedTags, sort, webtoon }, ...counts) {
+      filters.set(JSON.stringify([tags, excludedTags, sort, webtoon]), counts.map((count, i) => ({
         page: pages[0].page.slice(0, count), continueCursor: String(i + 1), isDone: i === counts.length - 1,
       })));
       act(() => listeners.forEach(update => update()));
@@ -121,6 +121,24 @@ test("les changements rapides de tags gardent les cartes en place et réinitiali
     expect(grid.hasAttribute("inert")).toBe(false);
     fireEvent.click(ui.more());
     expect(ui.titles()).toHaveLength(12);
+  });
+});
+
+test("les exclusions seules et combinées filtrent aussi la une et permettent un catalogue vide", () => {
+  withDom(() => {
+    const ui = renderCatalog(4, [12], true);
+    const featured = () => within(ui.container).queryByRole("region", { name: "Séries récentes à la une" });
+    expect(featured()).toBeTruthy();
+    ui.change({ tags: ["-Action"] });
+    ui.filteredPages({ excludedTags: ["Action"] }, 0);
+    expect(ui.titles()).toEqual([]);
+    expect(featured()).toBeNull();
+    expect(within(ui.region).getByRole("status").textContent).toContain("retirer un tag");
+    ui.change({ tags: ["Humour", "-Sport"] });
+    ui.filteredPages({ excludedTags: ["Sport"] }, 0, 3);
+    ui.filteredPages({ tags: ["Humour"], excludedTags: ["Sport"] }, 2);
+    expect(ui.titles()).toEqual(["Titre 1", "Titre 2"]);
+    expect(featured()).toBeTruthy();
   });
 });
 

@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 type Props = Pick<ComponentProps<typeof DialogContent>, "initialFocus" | "finalFocus" | "portalContainer"> & {
   title: string;
-  description?: string;
+  description?: ReactNode;
   children: ReactNode;
   className?: string;
   busy?: boolean;

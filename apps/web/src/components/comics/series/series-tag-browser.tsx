@@ -1,25 +1,55 @@
 import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
-import { Search, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { Minus, Search, X } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cycleTag, type TagFilter } from "@/lib/comic/series-sort";
 import { searchSeriesTags } from "@/lib/comic/series-tag-search";
 import { cn } from "@/lib/utils";
 import { SelectedSeriesTags, type SeriesTagSelection } from "./selected-series-tags";
 import { SeriesTagCategory } from "./series-tag-category";
 
 const tagStyle = "h-auto min-h-8 max-w-full rounded-lg px-2.5 py-1 text-[13px] font-medium whitespace-normal hover:border-primary/40 pointer-coarse:min-h-10";
-const tagButton = cn(buttonVariants({ variant: "outline" }), tagStyle);
-const selectedTagButton = cn(buttonVariants(), tagStyle);
+const tagButtons = {
+  neutral: { className: cn(buttonVariants({ variant: "outline" }), tagStyle), description: "Cliquer pour inclure." },
+  included: { className: cn(buttonVariants({ variant: "secondary" }), tagStyle), description: "Inclus. Cliquer pour exclure." },
+  excluded: {
+    className: cn(buttonVariants(), tagStyle, "relative bg-destructive pr-1 pl-4 text-white hover:bg-destructive/90 dark:text-background"),
+    description: "Exclu. Cliquer pour retirer le filtre.",
+  },
+  selected: { className: cn(buttonVariants(), tagStyle), description: undefined },
+};
 
-export function SeriesTagBrowser({ value, onChange, discover = false }: SeriesTagSelection & { discover?: boolean }) {
+export function SeriesTagBrowser({ value, onChange, discover = false }: SeriesTagSelection<TagFilter> & { discover?: boolean }) {
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const anchor = useRef<{ button: HTMLButtonElement; top: number } | null>(null);
   const groups = searchSeriesTags(query);
   const searching = !!query.trim();
   const selected = new Set(value);
-  function toggle(tag: SeriesTag) {
-    onChange(selected.has(tag) ? value.filter(item => item !== tag) : [...value, tag]);
+
+  function stateOf(tag: SeriesTag) {
+    if (selected.has(tag)) return discover ? "included" : "selected";
+    return selected.has(`-${tag}`) ? "excluded" : "neutral";
+  }
+
+  // Quand la sélection en tête gagne une ligne, garder le tag sous le pointeur
+  // pour que le clic suivant porte toujours sur le même bouton.
+  useLayoutEffect(() => {
+    const previous = anchor.current;
+    anchor.current = null;
+    if (!previous?.button.isConnected || !list.current) return;
+    const bounds = list.current.getBoundingClientRect();
+    const button = previous.button.getBoundingClientRect();
+    const top = Math.max(bounds.top + 2, Math.min(previous.top, bounds.bottom - button.height - 2));
+    list.current.scrollTop += button.top - top;
+  }, [value]);
+
+  function toggle(tag: SeriesTag, button?: HTMLButtonElement) {
+    if (discover && button) anchor.current = { button, top: button.getBoundingClientRect().top };
+    if (discover) onChange(cycleTag(value, tag));
+    else onChange(selected.has(tag) ? value.filter(item => item !== tag) : [...value, tag]);
   }
 
   return (
@@ -46,25 +76,32 @@ export function SeriesTagBrowser({ value, onChange, discover = false }: SeriesTa
           </Button>
         )}
       </div>
-      <div key={query} className={cn(
+      <div key={query} ref={list} className={cn(
         "mt-3 min-h-28 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] [@media(max-height:35rem)]:[aside_&]:min-h-16",
+        discover && searching && value.length > 0 && "[&>div:only-child]:min-h-[calc(100%+2.75rem)]",
         !discover && "divide-y border-t",
       )}>
         {!groups.length && <p aria-live="polite" className="py-6 text-center text-sm text-muted-foreground">Aucun tag trouvé.</p>}
         {groups.map(({ label, tags }) => (
           <SeriesTagCategory
             key={label} label={label} discover={discover} searching={searching}
-            count={tags.filter(tag => selected.has(tag)).length} total={tags.length}
+            count={tags.filter(tag => stateOf(tag) !== "neutral").length} total={tags.length}
           >
             <div role="group" aria-label={label} className="flex flex-wrap gap-1.5 px-0.5 pt-0.5 pb-3.5">
-              {tags.map(tag => (
-                <button
-                  key={tag} type="button" className={selected.has(tag) ? selectedTagButton : tagButton}
-                  aria-pressed={selected.has(tag)} onClick={() => toggle(tag)}
-                >
-                  {tag}
-                </button>
-              ))}
+              {tags.map(tag => {
+                const state = stateOf(tag);
+                const { className, description } = tagButtons[state];
+                return (
+                  <button
+                    key={tag} type="button" className={className}
+                    aria-pressed={state !== "neutral"} aria-description={discover ? description : undefined}
+                    onClick={event => toggle(tag, event.currentTarget)}
+                  >
+                    {state === "excluded" && <Minus className="absolute left-1 size-2.5 stroke-3" aria-hidden="true" />}
+                    {tag}
+                  </button>
+                );
+              })}
             </div>
           </SeriesTagCategory>
         ))}

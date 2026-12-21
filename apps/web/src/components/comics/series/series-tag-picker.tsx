@@ -1,23 +1,25 @@
-import { seriesTags } from "@my-better-t-app/backend/series-tags";
+import { isSeriesTag, seriesTags } from "@my-better-t-app/backend/series-tags";
 import { ChevronDown, Tags } from "lucide-react";
-import { useState, type ReactElement } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogTrigger } from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import type { TagFilter } from "@/lib/comic/series-sort";
 import { ComicDialogContent } from "../comic-dialog";
 import { SelectedSeriesTags, type SeriesTagSelection } from "./selected-series-tags";
 import { SeriesTagBrowser } from "./series-tag-browser";
 
 export function SeriesTagPicker({ value, onChange, disabled }: SeriesTagSelection) {
+  const selectTags = (tags: TagFilter[]) => onChange(tags.filter(isSeriesTag));
   return (
     <fieldset className="min-w-0" disabled={disabled}>
       <legend className="mb-2 text-sm font-bold">
         Tags de la série <span className="text-xs font-medium text-muted-foreground">(facultatif)</span>
       </legend>
       <SeriesTagDialog
-        value={value} onChange={onChange} title="Tags de la série" confirm="Valider les tags"
+        value={value} onChange={selectTags} title="Tags de la série" confirm="Valider les tags"
         description="Choisissez les tags qui décrivent votre série."
         trigger={
           <Button type="button" disabled={disabled} variant="outline" className="h-10 w-full rounded-md text-[13px] font-semibold">
@@ -26,7 +28,7 @@ export function SeriesTagPicker({ value, onChange, disabled }: SeriesTagSelectio
           </Button>
         }
       />
-      <SelectedSeriesTags value={value} onChange={onChange} disabled={disabled} compact />
+      <SelectedSeriesTags value={value} onChange={selectTags} disabled={disabled} compact />
       {value.length > 1 && <PrimaryTagMenu value={value} onChange={onChange} disabled={disabled} />}
     </fieldset>
   );
@@ -60,11 +62,11 @@ function PrimaryTagMenu({ value, onChange, disabled }: SeriesTagSelection) {
   );
 }
 
-export function SeriesTagDialog({ value, onChange, trigger, title, description, confirm, discover = false }: SeriesTagSelection & {
+export function SeriesTagDialog({ value, onChange, trigger, title, description, confirm, discover = false }: SeriesTagSelection<TagFilter> & {
   discover?: boolean;
   trigger: ReactElement;
   title: string;
-  description: string;
+  description: ReactNode;
   confirm: string;
 }) {
   const [draft, setDraft] = useState(value);
@@ -77,8 +79,11 @@ export function SeriesTagDialog({ value, onChange, trigger, title, description, 
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4 sm:px-6">
           {discover && draft.length > 0 && (
-            <div className="-mt-2 mb-3 shrink-0">
-              <SelectedSeriesTags value={draft} onChange={setDraft} discover />
+            <div className="-mt-2 mb-2 flex shrink-0 items-start justify-between gap-2">
+              <SelectedSeriesTags value={draft} onChange={setDraft} compact discover />
+              <Button type="button" variant="link" className="mt-2 px-0 font-semibold" onClick={() => setDraft([])}>
+                Tout effacer
+              </Button>
             </div>
           )}
           <SeriesTagBrowser value={draft} onChange={setDraft} discover={discover} />

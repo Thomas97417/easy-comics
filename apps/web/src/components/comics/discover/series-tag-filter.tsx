@@ -1,14 +1,16 @@
-import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { Tags } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import type { TagFilter } from "@/lib/comic/series-sort";
 import { cn } from "@/lib/utils";
 import { SelectedSeriesTags } from "../series/selected-series-tags";
 import { SeriesTagBrowser } from "../series/series-tag-browser";
 import { SeriesTagDialog } from "../series/series-tag-picker";
 
-type Props = { tags: SeriesTag[]; onChange: (tags: SeriesTag[]) => void };
-const description = "Les séries doivent avoir tous les tags choisis.";
+type Props = { tags: TagFilter[]; onChange: (tags: TagFilter[]) => void };
+const description = (
+  <>1 clic pour inclure, <strong className="font-semibold text-destructive">2 pour exclure</strong>, <span className="whitespace-nowrap">3 pour annuler.</span></>
+);
 
 export function SeriesTagPanel({ tags, onChange, className }: Props & { className?: string }) {
   const column = useRef<HTMLDivElement>(null);
@@ -51,9 +53,7 @@ export function SeriesTagPanel({ tags, onChange, className }: Props & { classNam
               </Button>
             )}
           </div>
-          <p aria-live="polite" className="mt-1 text-xs leading-5 text-muted-foreground [@media(max-height:35rem)]:sr-only">
-            {tags.length > 1 ? `Les séries doivent avoir ces ${tags.length} tags.` : description}
-          </p>
+          <p className="mt-1 text-xs leading-5 text-pretty text-muted-foreground">{description}</p>
           <SelectedSeriesTags value={tags} onChange={onChange} compact discover />
         </div>
         <SeriesTagBrowser value={tags} onChange={onChange} discover />

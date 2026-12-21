@@ -1,10 +1,9 @@
-import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef } from "react";
 import { useRouteList } from "@/hooks/use-route-list";
 import type { CreatorPeriod } from "@/lib/comic/creator-ranking";
 import { recentChapters } from "@/lib/comic/route-lists";
-import { formatArgs, type FormatFilter, type SeriesSort } from "@/lib/comic/series-sort";
+import { formatArgs, type FormatFilter, type SeriesSort, type TagFilter } from "@/lib/comic/series-sort";
 import { cn } from "@/lib/utils";
 import { CreatorRanking } from "../creators/creator-ranking";
 import { useCreatorRanking } from "../creators/use-creator-ranking";
@@ -24,7 +23,7 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
   format?: FormatFilter;
   series: boolean;
   sort?: SeriesSort;
-  tags: SeriesTag[];
+  tags: TagFilter[];
   layout: CollectionLayout;
   onLayoutChange: (layout: CollectionLayout) => void;
 }) {
@@ -36,7 +35,7 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
   const listing = useRef<HTMLDivElement>(null);
   const filtered = series && tags.length > 0;
   const seriesGrid = series && layout === "grid";
-  async function filterByTags(next: SeriesTag[]) {
+  async function filterByTags(next: TagFilter[]) {
     await navigate({
       search: (previous) => ({ ...previous, tags: next.join(",") || undefined }),
       resetScroll: false,
@@ -90,7 +89,7 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
               key={series ? "series" : "chapters"}
               queryKey={JSON.stringify([format, sort, tags])}
               emptyState={results.length || loadingFeatured || refreshing ? null : (
-                <CatalogEmpty filtered={filtered && hasFeature} series={series} format={format} />
+                <CatalogEmpty filtered={filtered} series={series} format={format} />
               )}
               series={series} layout={layout} results={results} status={status} loadMore={loadMore}
             />

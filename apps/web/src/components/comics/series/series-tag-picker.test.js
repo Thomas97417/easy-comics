@@ -2,9 +2,31 @@ import { expect, test } from "bun:test";
 import { fireEvent, render, within } from "@testing-library/react/pure";
 import { createElement, useState } from "react";
 import { setupProjectDom } from "@/components/studio/projects/project-tabs-test-utils";
+import { SeriesTagFilter } from "../discover/series-tag-filter";
 import { SeriesTagPicker } from "./series-tag-picker";
 
 setupProjectDom();
+
+test("la recherche mobile suit les trois états et ne valide les exclusions qu’à la confirmation", async () => {
+  const changes = [];
+  const ui = render(createElement(SeriesTagFilter, { tags: ["Action"], onChange: tags => changes.push(tags) }));
+  fireEvent.click(ui.getByRole("button", { name: "Filtrer les séries par tags" }));
+  const dialog = within(await ui.findByRole("dialog"));
+  const input = dialog.getByRole("textbox", { name: "Rechercher un tag" });
+  const button = name => dialog.getByRole("button", { name });
+  input.focus();
+  fireEvent.input(input, { target: { value: "yokai" } });
+  fireEvent.keyUp(input, { key: "i" });
+  fireEvent.click(button("Yōkai"));
+  fireEvent.click(button("Yōkai"));
+  expect(button("Retirer l’exclusion du tag Yōkai")).toBeTruthy();
+  fireEvent.click(button("Yōkai"));
+  expect(button("Yōkai").getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(button("Exclure le tag Action"));
+  expect(changes).toEqual([]);
+  fireEvent.click(button("Voir les séries"));
+  expect(changes).toEqual([["-Action"]]);
+});
 
 test("le créateur peut rechercher, cumuler, valider et retirer des tags sans soumettre le formulaire", async () => {
   let submissions = 0;
@@ -16,6 +38,9 @@ test("le créateur peut rechercher, cumuler, valider et retirer des tags sans so
   const button = name => ui.getByRole("button", { name });
   fireEvent.click(button("Modifier les tags (2)"));
   const dialog = within(await ui.findByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Sport" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Sport" }));
+  expect(dialog.getByRole("button", { name: "Sport" }).getAttribute("aria-pressed")).toBe("false");
   for (const tag of ["Action", "Humour"]) fireEvent.click(dialog.getByRole("button", { name: tag }));
   const input = dialog.getByRole("textbox", { name: "Rechercher un tag" });
   input.focus();

@@ -17,9 +17,26 @@ export function isSeriesSort(value: unknown): value is SeriesSort {
   return typeof value === "string" && Object.hasOwn(seriesSortLabels, value);
 }
 
-export function parseSeriesTags(value: unknown): SeriesTag[] {
+// Garder l'ordre des pastilles et les liens existants. Seules les exclusions
+// portent un préfixe, par exemple « Action,-Horreur ».
+export type TagFilter = SeriesTag | `-${SeriesTag}`;
+
+export function parseSeriesTags(value: unknown): TagFilter[] {
   if (typeof value !== "string") return [];
-  return [...new Set(value.split(",").filter(isSeriesTag))];
+  const filters = new Map<SeriesTag, TagFilter>();
+  for (const token of value.split(",")) {
+    const excluded = token.startsWith("-");
+    const tag = excluded ? token.slice(1) : token;
+    if (isSeriesTag(tag)) filters.set(tag, excluded ? `-${tag}` : tag);
+  }
+  return [...filters.values()];
+}
+
+export function cycleTag(filters: TagFilter[], tag: SeriesTag): TagFilter[] {
+  const excluded: TagFilter = `-${tag}`;
+  if (filters.includes(excluded)) return filters.filter(item => item !== excluded);
+  if (filters.includes(tag)) return filters.map(item => item === tag ? excluded : item);
+  return [...filters, tag];
 }
 
 export type FormatFilter = "webtoon" | "planches";
@@ -27,9 +44,16 @@ export function formatArgs(format?: FormatFilter) {
   return format ? { webtoon: format === "webtoon" } : {};
 }
 
-export function seriesListArgs(sort: SeriesSort = "recentes", tags: SeriesTag[] = []) {
-  return {
+export function seriesCatalogArgs(sort: SeriesSort = "recentes", filters: TagFilter[] = [], format?: FormatFilter) {
+  const tags = filters.filter(isSeriesTag);
+  const excludedTags = filters.filter(tag => tag.startsWith("-")).map(tag => tag.slice(1));
+  // Les nouveautés restent indépendantes du tri et des tags requis, mais
+  // une série exclue ne doit pas non plus apparaître à la une.
+  const featured = { ...formatArgs(format), ...(excludedTags.length > 0 && { excludedTags }) };
+  const catalog = {
     ...(sort !== "recentes" && { sort }),
     ...(tags.length > 0 && { tags }),
+    ...featured,
   };
+  return { catalog, featured: catalog.sort || catalog.tags ? featured : undefined };
 }
