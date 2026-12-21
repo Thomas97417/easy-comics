@@ -1,0 +1,121 @@
+import { expect, test } from "bun:test";
+import { RouterContextProvider } from "@tanstack/react-router";
+import { act, fireEvent, render, within } from "@testing-library/react/pure";
+import { ConvexProvider } from "convex/react";
+import { createElement } from "react";
+import { DiscoverCatalog } from "./discover-catalog";
+import { catalogRouter, withDom } from "./discover-test-utils";
+
+function renderCatalog(columns, counts, series = false) {
+  const router = catalogRouter(series ? "?vue=series" : "");
+  const motion = Object.assign(new window.EventTarget(), { matches: true });
+  window.matchMedia = () => motion;
+  let resize;
+  globalThis.ResizeObserver = class {
+    constructor(update) { this.update = update; }
+    observe(grid) {
+      resize = (count) => {
+        columns = count;
+        grid.style.gridTemplateColumns = Array(count).fill("150px").join(" ");
+        this.update();
+      };
+      resize(columns);
+    }
+    disconnect() {}
+  };
+
+  let index = 0;
+  const pages = counts.map((count, i) => count === null ? undefined : ({
+    page: Array.from({ length: count }, () => ({
+      _id: String(++index), title: `Titre ${index}`, cover: null, viewCount: 0, likeCount: 0,
+      ...(series ? { chapterCount: 1 } : { pageCount: 2, commentCount: 0 }),
+    })),
+    isDone: i === counts.length - 1, continueCursor: String(i + 1),
+  }));
+  const requests = new Set();
+  const client = {
+    watchQuery(_, { paginationOpts: { cursor, numItems } }) {
+      expect(numItems).toBe(12);
+      requests.add(cursor);
+      return { localQueryResult: () => pages[Number(cursor)], onUpdate: () => () => {} };
+    },
+  };
+  const catalog = (props) => createElement(RouterContextProvider, { router },
+    createElement(ConvexProvider, { client }, createElement(DiscoverCatalog, {
+      series, tags: [], layout: "grid", onLayoutChange: () => {}, ...props,
+    })));
+  const { container, rerender } = render(catalog());
+  const region = within(container).getByRole("region", { name: series ? "Séries à suivre" : "Derniers chapitres" });
+  return {
+    region, requests,
+    titles: () => Array.from(region.querySelectorAll("h3"), (title) => title.textContent),
+    more: () => within(region).queryByRole("button", { name: "Afficher la suite" }),
+    resize: (count) => act(() => resize(count)),
+    change: (props) => rerender(catalog(props)),
+  };
+}
+
+test("pendant le chargement, seules les places manquantes sont réservées et le bouton est désactivé", () => {
+  withDom(() => {
+    const ui = renderCatalog(6, [10, null]);
+    const grid = ui.region.querySelector('[aria-busy="true"]');
+    expect(grid.children).toHaveLength(12);
+    expect(ui.titles()).toHaveLength(10);
+    expect(within(ui.region).getByRole("button", { name: "Chargement…" }).disabled).toBe(true);
+    ui.resize(4);
+    expect(grid.children).toHaveLength(8);
+    expect(grid.getAttribute("aria-busy")).toBe("false");
+    expect(ui.more()).toBeTruthy();
+  });
+});
+
+test("les chapitres complètent les rangées malgré les pages filtrées et conservent le reliquat final", () => {
+  withDom(() => {
+    const ui = renderCatalog(6, [10, 0, 12, 5]);
+    expect([...ui.requests]).toEqual([null, "1", "2"]);
+    expect(ui.titles()).toHaveLength(12);
+    fireEvent.click(ui.more());
+    expect(ui.titles()).toHaveLength(24);
+    expect(ui.requests.size).toBe(4);
+    fireEvent.click(ui.more());
+    expect(ui.titles()).toEqual(Array.from({ length: 27 }, (_, i) => `Titre ${i + 1}`));
+    expect(ui.more()).toBeNull();
+  });
+});
+
+test("la grille se redimensionne et réutilise les cartes en réserve avant la page suivante", () => {
+  withDom(() => {
+    const ui = renderCatalog(2, [12, 12, 7]);
+    expect(ui.titles()).toHaveLength(6);
+    for (const columns of [3, 4, 5, 6, 2]) {
+      ui.resize(columns);
+      expect(ui.titles()).toHaveLength(Math.max(6, columns * 2));
+    }
+    fireEvent.click(ui.more());
+    expect(ui.titles()).toHaveLength(10);
+    expect([...ui.requests]).toEqual([null]);
+    ui.resize(7);
+    expect(ui.titles()).toHaveLength(28);
+    ui.resize(5);
+    expect(ui.titles()).toHaveLength(20);
+    ui.change({ format: "webtoon" });
+    expect(ui.titles()).toHaveLength(10);
+  });
+});
+
+test("les séries gardent la pagination classique en liste et les rangées demandées au retour en grille", () => {
+  withDom(() => {
+    const ui = renderCatalog(4, [12, 12, 3], true);
+    expect(ui.titles()).toHaveLength(8);
+    fireEvent.click(ui.more());
+    expect(ui.titles()).toHaveLength(16);
+    ui.change({ layout: "list" });
+    expect(ui.titles()).toHaveLength(24);
+    fireEvent.click(ui.more());
+    expect(ui.titles()).toHaveLength(27);
+    expect(ui.more()).toBeNull();
+    ui.change({ layout: "grid" });
+    expect(ui.titles()).toHaveLength(16);
+    expect(ui.more()).toBeTruthy();
+  });
+});

@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { useResizeMeasurement } from "@/hooks/use-resize-measurement";
 import { StudioResizeHandle } from "./studio-resize-handle";
-import { useResizeMeasurement } from "./use-resize-measurement";
 import { useStudioIds } from "./studio-ids";
 
 function measureColumns(element: HTMLDivElement) {

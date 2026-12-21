@@ -1,42 +1,20 @@
 import { expect, test } from "bun:test";
-import { RouterContextProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { act, cleanup, fireEvent, render, renderHook, within } from "@testing-library/react/pure";
+import { RouterContextProvider } from "@tanstack/react-router";
+import { act, fireEvent, render, renderHook, within } from "@testing-library/react/pure";
 import { ConvexProvider } from "convex/react";
 import { getFunctionName } from "convex/server";
-import { JSDOM } from "jsdom";
 import { createElement } from "react";
 import { parseSeriesTags } from "@/lib/comic/series-sort";
 import { RecentChapterCard, SeriesCard } from "../comic-cards";
 import { DiscoverCatalog } from "./discover-catalog";
 import { DiscoverFeature } from "./discover-feature";
 import { DiscoverSeriesCard } from "./discover-series-card";
+import { catalogRouter, withDom } from "./discover-test-utils";
 import { useSeriesCatalog } from "./use-series-catalog";
 
 const series = { _id: "mars", title: "Mars", cover: null, genre: "Science-fiction", likeCount: 1, chapterCount: 2, viewCount: 0 };
 const creator = { _id: "alice", name: "Alice" };
 const publishedAt = Date.UTC(2026, 1, 3);
-
-function catalogRouter(search = "?vue=series") {
-  const root = createRootRoute();
-  const paths = ["/decouvrir", "/series/$seriesId", "/publications/$publicationId", "/createurs/$creatorId"];
-  return createRouter({
-    routeTree: root.addChildren(paths.map((path) => createRoute({ path, getParentRoute: () => root }))),
-    history: createMemoryHistory({ initialEntries: [`/decouvrir${search}`] }),
-  });
-}
-
-function withDom(run) {
-  const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost:3001/decouvrir?vue=series" });
-  const previous = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement };
-  Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement });
-  try {
-    run();
-  } finally {
-    cleanup();
-    dom.window.close();
-    Object.assign(globalThis, previous);
-  }
-}
 
 test("le carrousel attend les dimensions avant d’afficher une couverture verticale avec son fond flouté", () => {
   withDom(() => {
