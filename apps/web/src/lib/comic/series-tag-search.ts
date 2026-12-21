@@ -1,0 +1,31 @@
+import { normalizeSearchText } from "@my-better-t-app/backend/search-text";
+import { seriesTagGroups, type SeriesTag } from "@my-better-t-app/backend/series-tags";
+
+const aliases: Partial<Record<SeriesTag, string>> = {
+  Shōnen: "shounen", Shōjo: "shoujo", Yōkai: "youkai", Kaijū: "kaijuu", Yonkoma: "4-koma",
+  "Boys’ love": "bl yaoi", "Girls’ love": "gl yuri",
+  "Science-fiction": "sci-fi scifi sf", "Tranche de vie": "slice of life",
+  "Vie scolaire": "school life", "Comédie romantique": "romcom romantic comedy",
+  "D’ennemis à amoureux": "enemies to lovers", "D’amis à amoureux": "friends to lovers",
+  "Romance lente": "slow burn", "Héros surpuissant": "overpowered op mc",
+  "De faible à fort": "weak to strong", "Jeu de survie": "survival game",
+  "Arts martiaux": "martial arts", "Voyage dans le temps": "time travel",
+  "Réincarnation": "reincarnation rebirth", "Super-pouvoirs": "superpowers",
+  "Basket-ball": "basketball", "Volley-ball": "volleyball", "E-sport": "esport",
+  Humour: "comédie comedy", Drame: "drama", Horreur: "horror", Magie: "magic",
+};
+
+const index = new Map<SeriesTag, string>();
+for (const { tags } of seriesTagGroups) {
+  for (const tag of tags) index.set(tag, normalizeSearchText(`${tag} ${aliases[tag] ?? ""}`));
+}
+
+export function searchSeriesTags(query: string) {
+  const search = normalizeSearchText(query);
+  if (!search) return query.trim() ? [] : seriesTagGroups;
+  const terms = search.split(" ");
+  return seriesTagGroups.map(({ label, tags }) => ({
+    label,
+    tags: tags.filter(tag => terms.every(term => index.get(tag)!.includes(term))),
+  })).filter(group => group.tags.length);
+}

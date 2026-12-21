@@ -334,7 +334,7 @@ test("un changement de tri ne charge que la première page et conserve les nouve
 test("les tags de l’URL filtrent les pages du catalogue en conservant le tri et les séries à la une", () => {
   withDom(() => {
     const tags = parseSeriesTags("Humour,Inconnu,Humour,Enquête,Action,Romance");
-    expect(tags).toEqual(["Humour", "Enquête", "Action"]);
+    expect(tags).toEqual(["Humour", "Enquête", "Action", "Romance"]);
     expect(parseSeriesTags({ tag: "Action" })).toEqual([]);
     const requests = [];
     const client = {

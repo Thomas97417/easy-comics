@@ -4,7 +4,7 @@ import { createConvexTest } from "../testing/convex";
 import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
 import { comicFileType } from "../comic-file";
-import { maxSeriesTags, validSeriesTags } from "../series-tags";
+import { validSeriesTags } from "../series-tags";
 import { filenames } from "./manifest";
 import { edition } from "./editions";
 import { webtoonSamples } from "./webtoons";
@@ -89,7 +89,7 @@ test("les neuf séries importées ont trois tags distincts et apparaissent dans 
   expect(page).toHaveLength(9);
   for (const { tags, genre } of page) {
     expect(validSeriesTags(tags)).toBe(true);
-    expect(tags).toHaveLength(maxSeriesTags);
+    expect(tags).toHaveLength(3);
     expect(tags[0]).toBe(genre);
   }
   const matches = await t.query(api.comicSeries.list, { tags: ["Humour", "Jeunesse"], paginationOpts });

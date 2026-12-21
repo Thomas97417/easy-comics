@@ -1,55 +1,95 @@
-import { maxSeriesTags, seriesTags, type SeriesTag } from "@my-better-t-app/backend/series-tags";
-import { Check, type LucideIcon } from "lucide-react";
+import { seriesTags } from "@my-better-t-app/backend/series-tags";
+import { ChevronDown, Tags } from "lucide-react";
+import { useState, type ReactElement } from "react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Dialog, DialogClose, DialogTrigger } from "@/components/ui/dialog";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ComicDialogContent } from "../comic-dialog";
+import { SelectedSeriesTags, type SeriesTagSelection } from "./selected-series-tags";
+import { SeriesTagBrowser } from "./series-tag-browser";
 
-type Props = {
-  value: SeriesTag[];
-  onChange: (tags: SeriesTag[]) => void;
-  disabled?: boolean;
-};
-
-export function SeriesTagPicker({ value, onChange, disabled }: Props) {
+export function SeriesTagPicker({ value, onChange, disabled }: SeriesTagSelection) {
   return (
     <fieldset className="min-w-0" disabled={disabled}>
-      <legend className="mb-2 w-full">
-        <span className="flex flex-wrap items-baseline justify-between gap-1">
-          <span className="text-sm font-bold">
-            Tags de la série <span className="text-xs font-medium text-muted-foreground">(facultatif)</span>
-          </span>
-          <span role="status" className="text-xs tabular-nums text-muted-foreground">
-            {value.length} / {maxSeriesTags}<span className="sr-only"> tags sélectionnés</span>
-          </span>
-        </span>
+      <legend className="mb-2 text-sm font-bold">
+        Tags de la série <span className="text-xs font-medium text-muted-foreground">(facultatif)</span>
       </legend>
-      <SeriesTagOptions value={value} onChange={onChange} disabled={disabled} />
+      <SeriesTagDialog
+        value={value} onChange={onChange} title="Tags de la série" confirm="Valider les tags"
+        description="Choisissez les tags qui décrivent votre série."
+        trigger={
+          <Button type="button" disabled={disabled} variant="outline" className="h-10 w-full rounded-md text-[13px] font-semibold">
+            <Tags aria-hidden="true" />
+            {value.length ? `Modifier les tags (${value.length})` : "Choisir les tags"}
+          </Button>
+        }
+      />
+      <SelectedSeriesTags value={value} onChange={onChange} disabled={disabled} compact />
+      {value.length > 1 && <PrimaryTagMenu value={value} onChange={onChange} disabled={disabled} />}
     </fieldset>
   );
 }
 
-export function SeriesTagOptions({ value, onChange, disabled, icons }: Props & { icons?: Record<SeriesTag, LucideIcon> }) {
-  const full = value.length >= maxSeriesTags;
+// Le premier tag fournit le genre affiché sur les cartes et guide les suggestions de webtoons.
+function PrimaryTagMenu({ value, onChange, disabled }: SeriesTagSelection) {
   return (
-    <div className={icons ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-1.5"}>
-      {seriesTags.map((tag) => {
-        const selected = value.includes(tag);
-        const Icon = icons && (selected ? Check : icons[tag]);
-        return (
-          <Button
-            key={tag} type="button" variant={selected ? "default" : "outline"}
-            className={cn(
-              "rounded-md px-2.5 font-semibold",
-              icons && "h-9 justify-start gap-2 rounded-lg px-2 text-[13px] transition-colors max-[360px]:gap-1.5 max-[360px]:px-1.5 max-[360px]:text-xs pointer-coarse:h-10",
-              icons && !selected && "hover:border-primary/40 hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent",
-            )}
-            aria-pressed={selected} disabled={disabled || (full && !selected)}
-            onClick={() => onChange(selected ? value.filter((item) => item !== tag) : [...value, tag])}
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        disabled={disabled}
+        render={<Button type="button" variant="ghost" className="mt-1 max-w-full rounded-md px-1" />}
+      >
+        <span className="text-muted-foreground">Tag principal</span>
+        <span className="truncate font-semibold">{value[0]}</span>
+        <ChevronDown aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-60 rounded-lg border p-1">
+        <DropdownMenuRadioGroup aria-label="Tag principal" value={value[0]} onValueChange={next => {
+          const tag = value.find(item => item === next);
+          if (tag) onChange([tag, ...value.filter(item => item !== tag)]);
+        }}>
+          {value.map(tag => (
+            <DropdownMenuRadioItem key={tag} value={tag} closeOnClick className="min-h-9 cursor-pointer rounded-md data-checked:text-primary">
+              {tag}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function SeriesTagDialog({ value, onChange, trigger, title, description, confirm }: SeriesTagSelection & {
+  trigger: ReactElement;
+  title: string;
+  description: string;
+  confirm: string;
+}) {
+  const [draft, setDraft] = useState(value);
+  return (
+    <Dialog onOpenChange={open => { if (open) setDraft(value); }}>
+      <DialogTrigger render={trigger} />
+      <ComicDialogContent
+        title={title} description={description} initialFocus={interaction => interaction !== "touch"}
+        className="flex h-[min(46rem,calc(100dvh-2rem))] flex-col sm:max-w-xl"
+      >
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4 sm:px-6">
+          <SeriesTagBrowser value={draft} onChange={setDraft} />
+        </div>
+        <div className="flex items-center justify-between gap-2 border-t p-4 sm:px-6">
+          <span className="hidden text-xs text-muted-foreground sm:inline">{seriesTags.length} tags disponibles</span>
+          <DialogClose render={<Button type="button" variant="outline" className="ml-auto h-10 rounded-md px-4" />}>
+            Annuler
+          </DialogClose>
+          <DialogClose
+            render={<Button type="button" className="h-10 rounded-md px-4 font-semibold" />}
+            onClick={() => onChange(draft)}
           >
-            {Icon && <Icon aria-hidden="true" className={cn("size-4", selected ? "stroke-[2.5]" : "text-muted-foreground")} />}
-            {tag}
-          </Button>
-        );
-      })}
-    </div>
+            {confirm}
+          </DialogClose>
+        </div>
+      </ComicDialogContent>
+    </Dialog>
   );
 }
