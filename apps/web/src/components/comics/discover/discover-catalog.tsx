@@ -1,5 +1,6 @@
 import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { useNavigate } from "@tanstack/react-router";
+import { useRef } from "react";
 import { useRouteList } from "@/hooks/use-route-list";
 import type { CreatorPeriod } from "@/lib/comic/creator-ranking";
 import { recentChapters } from "@/lib/comic/route-lists";
@@ -14,7 +15,7 @@ import { DiscoverFeatureCarousel } from "./discover-feature-carousel";
 import { DiscoverResults } from "./discover-results";
 import { DiscoverTabs } from "./discover-tabs";
 import { SeriesSortMenu } from "./series-sort-menu";
-import { ActiveSeriesTags, SeriesTagFilter } from "./series-tag-filter";
+import { ActiveSeriesTags, SeriesTagFilter, SeriesTagPanel } from "./series-tag-filter";
 import { useSeriesCatalog } from "./use-series-catalog";
 
 export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recentes", tags, layout, onLayoutChange }: {
@@ -30,12 +31,16 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
   const catalog = useSeriesCatalog(series, sort, tags, format);
   const ranking = useCreatorRanking(creatorPeriod);
   const navigate = useNavigate({ from: "/decouvrir" });
+  const listing = useRef<HTMLDivElement>(null);
   const filtered = series && tags.length > 0;
-  function filterByTags(next: SeriesTag[]) {
-    void navigate({
+  async function filterByTags(next: SeriesTag[]) {
+    await navigate({
       search: (previous) => ({ ...previous, tags: next.join(",") || undefined }),
       resetScroll: false,
     });
+    // Depuis le panneau fixe, montrer les premiers résultats sans remonter au carrousel.
+    const element = listing.current;
+    if (element && element.getBoundingClientRect().top < 0) element.scrollIntoView({ block: "start" });
   }
   const { results, status, loadMore } = series ? catalog : chapters;
   const loading = !results.length && status !== "Exhausted";
@@ -71,21 +76,26 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
           </div>
         </div>
         {filtered && <ActiveSeriesTags tags={tags} onChange={filterByTags} />}
-        {!hasFeature && !format && <DiscoverFeatureEmpty series={series} />}
-        {!hasFeature && format && (
-          <p role="status" className="rounded-xl border bg-muted/40 py-10 text-center text-sm text-muted-foreground">
-            {format === "webtoon" ? "La communauté n’a pas encore publié de webtoon." : "Aucune œuvre en planches pour le moment."}
-          </p>
-        )}
-        {hasFeature && filtered && status === "Exhausted" && !results.length && (
-          <p role="status" className="rounded-lg border bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground">
-            Aucune série ne correspond à votre sélection. Essayez de retirer un tag.
-          </p>
-        )}
-        <DiscoverResults
-          key={JSON.stringify([series, format, sort, tags])}
-          series={series} layout={layout} results={results} status={status} loadMore={loadMore}
-        />
+        <div ref={listing} className={cn(series && "scroll-mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6 xl:gap-8")}>
+          {series && <SeriesTagPanel tags={tags} onChange={filterByTags} />}
+          <div className="min-w-0">
+            {!hasFeature && !format && <DiscoverFeatureEmpty series={series} />}
+            {!hasFeature && format && (
+              <p role="status" className="rounded-xl border bg-muted/40 py-10 text-center text-sm text-muted-foreground">
+                {format === "webtoon" ? "La communauté n’a pas encore publié de webtoon." : "Aucune œuvre en planches pour le moment."}
+              </p>
+            )}
+            {hasFeature && filtered && status === "Exhausted" && !results.length && (
+              <p role="status" className="rounded-lg border bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground">
+                Aucune série ne correspond à votre sélection. Essayez de retirer un tag.
+              </p>
+            )}
+            <DiscoverResults
+              key={JSON.stringify([series, format, sort, tags])}
+              series={series} layout={layout} results={results} status={status} loadMore={loadMore}
+            />
+          </div>
+        </div>
       </section>
     </>
   );

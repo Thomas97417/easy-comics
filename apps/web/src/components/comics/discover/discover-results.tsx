@@ -7,12 +7,12 @@ import { RecentChapterCard, type RecentChapterData, type SeriesCardData } from "
 import { ComicLoadMore } from "../comic-layout";
 import { comicList } from "../comic-list-row";
 import type { CollectionLayout } from "../layout-toggle";
-import { publicationPortraitFrame, seriesPortraitFrame } from "../publication-portrait";
+import { publicationPortraitFrame } from "../publication-portrait";
 import { DiscoverSeriesCard } from "./discover-series-card";
 import { DiscoverVisitContext } from "./use-discover-visit";
 
 const chapterGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-5 sm:gap-y-8";
-const seriesGrid = "grid grid-cols-2 items-start gap-x-3 gap-y-7 sm:gap-x-5 sm:gap-y-9 md:grid-cols-3 lg:grid-cols-4";
+const seriesGrid = "grid grid-cols-2 items-start gap-x-3 gap-y-6 min-[34rem]:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] sm:gap-x-4 sm:gap-y-7";
 
 type Props = {
   series: boolean;
@@ -76,7 +76,7 @@ function CatalogLoading({ grid, series, count }: { grid: boolean; series: boolea
   }
   return Array.from({ length: count }, (_, index) => (
     <div key={index} aria-hidden="true">
-      <Skeleton className={cn(series ? seriesPortraitFrame : publicationPortraitFrame, "motion-reduce:animate-none")} />
+      <Skeleton className={cn(publicationPortraitFrame, "motion-reduce:animate-none")} />
       <Skeleton className="mx-auto mt-2 h-4 w-2/3 rounded-sm motion-reduce:animate-none" />
       <Skeleton className={cn("mx-auto mt-1.5 h-2.5 rounded-sm motion-reduce:animate-none", series ? "w-1/2" : "w-1/4")} />
     </div>
