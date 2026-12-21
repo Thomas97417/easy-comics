@@ -163,19 +163,23 @@ async function seriesCardWithViews(ctx: QueryCtx, entry: Doc<"series">, detail =
 }
 
 export const list = query({
-  args: { paginationOpts: paginationOptsValidator, webtoon: v.optional(v.boolean()), sort: v.optional(seriesSort), tags: v.optional(v.array(v.string())) },
-  handler: async (ctx, { paginationOpts, webtoon, sort = "recentes", tags = [] }) => {
-    if (!validSeriesTags(tags)) throw new ConvexError(invalidSeriesTags);
-    if (webtoon === undefined && !tags.length && (sort === "recentes" || sort === "anciennes")) {
+  args: {
+    paginationOpts: paginationOptsValidator, webtoon: v.optional(v.boolean()), sort: v.optional(seriesSort),
+    tags: v.optional(v.array(v.string())), excludedTags: v.optional(v.array(v.string())),
+  },
+  handler: async (ctx, { paginationOpts, webtoon, sort = "recentes", tags = [], excludedTags = [] }) => {
+    if (!validSeriesTags(tags) || !validSeriesTags(excludedTags) || tags.some(tag => excludedTags.includes(tag))) {
+      throw new ConvexError(invalidSeriesTags);
+    }
+    if (webtoon === undefined && !tags.length && !excludedTags.length && (sort === "recentes" || sort === "anciennes")) {
       const result = await ctx.db.query("series")
         .withIndex("by_last_publication", (q) => q.gt("lastPublishedAt", undefined))
         .order(sort === "recentes" ? "desc" : "asc")
         .paginate(paginationOpts);
       return { ...result, page: await Promise.all(result.page.map((entry) => seriesCardWithViews(ctx, entry))) };
     }
-    const result = await rankedSeries(ctx, sort, tags, webtoon).paginate(
-      tags.length > 1 ? { ...paginationOpts, maximumRowsRead: 256 } : paginationOpts,
-    );
+    const ranked = rankedSeries(ctx, sort, tags, webtoon, excludedTags);
+    const result = await ranked.paginate("map" in ranked ? { ...paginationOpts, maximumRowsRead: 256 } : paginationOpts);
     const cards = await Promise.all(result.page.map(async (row) => {
       const series = "series" in row ? row.series : await ctx.db.get(row.seriesId);
       if (!series || series.lastPublishedAt === undefined || !publicChapterCount(series)) return null;

@@ -1,0 +1,23 @@
+.tag-category {
+  background: color-mix(in srgb, currentColor 11%, var(--card));
+}
+
+.tag-category::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 45%;
+  z-index: -1;
+  background: radial-gradient(circle, currentColor 0.9px, transparent 1.2px) top right / 5px 5px;
+  mask-image: radial-gradient(ellipse at top right, black, transparent 75%);
+  opacity: 0.55;
+}
+
+.tag-category-icon::before {
+  content: "";
+  position: absolute;
+  inset: 0 -3px -2px 3px;
+  background: currentColor;
+  opacity: 0.55;
+  clip-path: polygon(0 40%, 24% 38%, 16% 6%, 47% 22%, 71% 0, 74% 21%, 100% 20%, 85% 50%,
+    100% 76%, 72% 73%, 61% 100%, 43% 79%, 16% 93%, 21% 67%);
+}
