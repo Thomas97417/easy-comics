@@ -29,7 +29,7 @@ export function reviewComposition(plan: AgentPlan, result: Result) {
       const cuts = result.cutAdjustments.get(page.id) ?? 0;
       if (cuts) {
         review.report.checked += cuts;
-        review.report.adjusted.unshift(cuts === 1 ? "la diagonale (zone contrastée)" : cuts + " diagonales (zones contrastées)");
+        review.report.adjusted.unshift(cuts === 1 ? "la découpe (zone contrastée)" : cuts + " découpes (zones contrastées)");
       }
       if (review.report.checked) checks.set(page.id, review.report);
       return review.page;

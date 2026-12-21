@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
-import { indexedSelection, type LayerIndex } from "@/lib/comic/layer-index";
+import { canvasLayersFor, indexedSelection, type LayerIndex } from "@/lib/comic/layer-index";
+import { panelFrame } from "@/lib/comic/layer-stack";
 import type { ComicPage } from "@/lib/comic/model";
+import { selectionFrame } from "@/lib/comic/selection-transform";
 
 type Selection = { pageId: string; ids: string[] };
 
@@ -20,9 +22,35 @@ export function useLayerSelection(page: ComicPage, index: LayerIndex, protectedI
     [index, selectedEntryIds],
   );
   const single = selectedEntries.length === 1 ? selectedEntries[0] : undefined;
+  const canvasLayers = useMemo(() => canvasLayersFor(index, selectedEntryIds), [index, selectedEntryIds]);
+  const collective = selectedEntries.length > 1 || (single?.kind === "group" && !single.panel);
+  const bounds = useMemo(() => collective ? selectionFrame(canvasLayers) : undefined, [collective, canvasLayers]);
+  const paths = selectedEntries.map(({ id }) => index.byId.get(id)!.ancestors);
+  const openGroups = new Set(paths.flat());
+  const parentGroup = paths[0]?.filter((group) =>
+    !group.panel && !protectedIds.has(group.id) && paths.every((path) => path.includes(group)),
+  ).at(-1);
+
+  // An individually selected member opens its ancestors for clicks on siblings.
+  function canvasGroupPath(id: string) {
+    return index.byId.get(id)?.ancestors.filter((group) =>
+      !group.panel && !openGroups.has(group) && !protectedIds.has(group.id),
+    ) ?? [];
+  }
+
+  function panelOwner(id: string) {
+    const parent = index.byId.get(id)?.ancestors.at(-1);
+    return parent && panelFrame(parent)?.id === id ? parent.id : id;
+  }
 
   function selectLayer(id: string | null, pageId = page.id) {
     if (id && pageId === page.id && protectedIds.has(id)) return;
+    selectAfterChange(id, pageId);
+  }
+
+  // The outgoing preview can still protect a newly committed group. Resolve
+  // selection against the new snapshot and its active protections above.
+  function selectAfterChange(id: string | null, pageId: string) {
     setSelection(selectionFor(pageId, id));
   }
 
@@ -32,7 +60,10 @@ export function useLayerSelection(page: ComicPage, index: LayerIndex, protectedI
     setSelection({ pageId, ids: pageId === page.id ? ids.filter((id) => !protectedIds.has(id)) : ids });
   }
 
-  function selectEntry(id: string, toggle: boolean) {
+  function selectEntry(id: string, toggle: boolean, source: "canvas" | "tree" = "tree") {
+    // Shift-click on the canvas selects complete cases, including their masks.
+    const wholePanels = toggle && source === "canvas";
+    if (wholePanels) id = panelOwner(id);
     if (protectedIds.has(id)) return;
     if (!toggle) {
       selectEntries([id]);
@@ -42,7 +73,7 @@ export function useLayerSelection(page: ComicPage, index: LayerIndex, protectedI
     if (!location) return;
     setSelection((previous) => {
       const current = previous.pageId === page.id ? previous.ids.filter((id) => !protectedIds.has(id)) : [];
-      const { selectedEntryIds: ids } = indexedSelection(index, new Set(current));
+      const { selectedEntryIds: ids } = indexedSelection(index, new Set(wholePanels ? current.map(panelOwner) : current));
       if (ids.has(id)) {
         ids.delete(id);
         if (location.entry.kind === "group") {
@@ -71,7 +102,12 @@ export function useLayerSelection(page: ComicPage, index: LayerIndex, protectedI
     selectedEntries,
     selectedEntryIds,
     selectedLayers,
+    canvasLayers,
+    selectionFrame: bounds,
+    canvasGroupPath,
+    parentGroup,
     selectLayer,
+    selectAfterChange,
     selectEntries,
     selectEntry,
     selectImportedLayer,

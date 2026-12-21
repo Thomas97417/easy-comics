@@ -6,6 +6,19 @@ import { agent, draftKey, messageArgs, provider, routerStream, routerText, resto
 
 afterEach(restoreMocks);
 
+test("les résumés distinguent les fournisseurs de chaque conversation et de chaque usage", async () => {
+  const { alice } = await setup();
+  const second = { draftKey, conversationKey: crypto.randomUUID() };
+  await alice.mutation(agent.studio.createConversation, second);
+  await alice.mutation(agent.studio.configure, { draftKey, settings: { ...defaultOptions, imageModel: "trame/seedream" } });
+  await alice.mutation(agent.studio.configure, { ...second, settings: { ...defaultOptions, chatModel: "trame/flash-lite" } });
+  const list = await alice.query(agent.studio.conversations, { draftKey });
+  expect(list.map(({ providers }) => providers)).toEqual([
+    { chat: "openrouter", images: "trame" },
+    { chat: "trame", images: "openrouter" },
+  ]);
+});
+
 test("un premier envoi refusé ne laisse aucun fil et les réglages du brouillon accompagnent le nouvel essai", async () => {
   const { t, alice, queued } = await setup();
   const scope = { draftKey, conversationKey: crypto.randomUUID() };

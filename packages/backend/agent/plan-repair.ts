@@ -1,4 +1,5 @@
 import { planSchema, type AgentContext, type AgentPlan } from "./commands";
+import { newFrameIds } from "./cuts";
 
 // Only remove a redundant self-reference to a frame already defined on this page.
 // Never invent a destination, rename a layer, or turn a missing frame into a standalone drawing.
@@ -11,7 +12,7 @@ export function fillEmptyFrames(candidate: unknown, context: AgentContext) {
     if (command.tool === "createLayout") {
       for (const frame of command.frames) frames.set(frame.id, command.pageId);
     } else if (command.tool === "cutPanel" && frames.get(command.id) === command.pageId) {
-      frames.set(command.secondId, command.pageId);
+      for (const id of newFrameIds(command)) frames.set(id, command.pageId);
     } else if (command.tool === "generateImage" && frames.get(command.id) === command.pageId) {
       frames.delete(command.id);
       if (command.id === command.panelId) {
@@ -33,7 +34,8 @@ export function draftCommands(candidate: unknown): DraftCommand[] {
 // layer was meant by a missing edit target.
 export function isEdit(c: DraftCommand) {
   return c.tool === "updateLayer" || c.tool === "editImage" || c.tool === "moveLayer" || c.tool === "updatePage" ||
-    c.tool === "cutPanel" || c.tool === "removeFromPanel" || c.tool === "placeInPanel" || c.tool === "groupLayers";
+    c.tool === "cutPanel" || c.tool === "removeFromPanel" || c.tool === "placeInPanel" || c.tool === "groupLayers" ||
+    c.tool === "transformGroup" || c.tool === "ungroupLayers";
 }
 
 export function preservesRequest(before: DraftCommand[], after: AgentPlan["commands"]) {

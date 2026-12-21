@@ -3,10 +3,12 @@ import { useMutation } from "convex/react";
 import { Check, CircleAlert, Eye, Image, LoaderCircle, RotateCw, X } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { TopupLink } from "@/components/subscription/topup-link";
 import { Button } from "@/components/ui/button";
 import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { Elapsed } from "./operation-line";
 import { TurnModel, useTurnModel } from "./turn-model";
+import { useTurnProvider } from "./studio-agent";
 import { ConnectProvider } from "./connections";
 import type { OpenConnections, Turn } from "./types";
 import type { useProposal } from "./use-proposal";
@@ -26,9 +28,13 @@ export function TurnActivity({ turn, imageCount, target, busy, connections, open
   const resume = useMutation(api.agent.turns.resume);
   const failed = turn.status === "failed";
   const [choice, setChoice] = useState<{ image: boolean; model: string }>();
-  const model = choice?.image === !!turn.plan ? choice.model : turn.plan ? turn.settings.imageModel : turn.settings.chatModel;
+  const illustrating = turn.status === "drawing" || (failed && !!turn.plan);
+  const activeModel = illustrating ? turn.settings.imageModel : turn.settings.chatModel;
+  const model = failed && choice?.image === illustrating ? choice.model : activeModel;
+  const inProgress = turn.status === "drawing" || turn.status === "planning";
+  useTurnProvider(illustrating ? "images" : "chat", failed || inProgress ? model : undefined);
   const provider = providerForModel(model);
-  const { locked, insufficient } = useTurnModel(turn, model);
+  const { locked, insufficient, sub } = useTurnModel(turn, model);
   const connected = connections[provider];
   const ready = turn.status === "ready";
   const done = turn.outputs.length;
@@ -122,6 +128,7 @@ export function TurnActivity({ turn, imageCount, target, busy, connections, open
           connections={connections} busy={busy} />
       )}
       {failed && locked && <p className="text-xs text-primary">Ce modèle nécessite Trame Studio. Choisissez un autre modèle pour reprendre.</p>}
+      {failed && insufficient && !!sub?.packs?.length && <TopupLink />}
       {failed && insufficient && <p className="text-xs text-primary">Quota Trame insuffisant pour ce modèle.</p>}
       {failed && (
         <Button

@@ -6,6 +6,8 @@ import {
   Frame,
   Image,
   Layers3,
+  Ungroup,
+  Scaling,
   LayoutGrid,
   MessageSquare,
   ArrowUpDown,
@@ -18,6 +20,7 @@ import {
   Type,
 } from "lucide-react";
 import { isImageCommand, type AgentCommand } from "@my-better-t-app/backend/agent/commands";
+import { newFrameIds } from "@my-better-t-app/backend/agent/cuts";
 import { effects } from "@my-better-t-app/backend/graphic-presets";
 import { shapes } from "@my-better-t-app/backend/panel-shapes";
 import type { StoryboardStep } from "@/lib/comic/agent/storyboard";
@@ -52,12 +55,24 @@ const stepIcons = {
   moveLayer: ArrowUpDown,
   updateLayer: Frame,
   groupLayers: Layers3,
+  transformGroup: Scaling,
+  ungroupLayers: Ungroup,
 } satisfies Record<AgentCommand["tool"], typeof Image>;
 
 function description(command: AgentCommand) {
   if (command.tool === "updatePage") return describePageSettings(command.patch);
   if (command.tool === "addBubble" || command.tool === "addText") return describeLettering(command);
-  if (command.tool === "cutPanel") return `Deux cases séparées de ${command.gap} px`;
+  if (command.tool === "cutPanel") {
+    const count = newFrameIds(command).length + 1;
+    const mode = command.groupAfterCut === false ? "indépendantes" : "groupées";
+    return `${count} cases ${mode} · Espacement de ${command.gap} px`;
+  }
+  if (command.tool === "ungroupLayers") return "Conserver les cases et leurs contenus séparément";
+  if (command.tool === "transformGroup") return [
+    command.scale !== undefined && `Échelle ${Number((command.scale * 100).toFixed(2))} %`,
+    command.rotation !== undefined && `Rotation ${command.rotation}°`,
+    (command.dx !== undefined || command.dy !== undefined) && `Déplacement X ${command.dx ?? 0} px, Y ${command.dy ?? 0} px`,
+  ].filter(Boolean).join(" · ");
   if (command.tool === "placeInPanel") return command.overflow ? "Débordement autorisé" : "Limité à la case";
   if (command.tool === "removeFromPanel") return "Placer au-dessus de la case";
   if (command.tool === "moveLayer") return command.side === "above" ? "Placer devant" : "Placer derrière";

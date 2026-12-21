@@ -371,6 +371,35 @@ test("la reprise d’une ancienne demande garde les outils, le coût et la valid
   expect(queued).toHaveLength(0);
 });
 
+test("les modèles de découpe et la simulation donnent à l’agent les cadres après une jonction en T", async () => {
+  const { alice, queued } = await setup();
+  const layers = [{ id: "vue", name: "Scène", kind: "image", locked: false, bounds }];
+  const candidate = { message: "Trois cases", commands: [{
+    tool: "cutPanel", pageId: "p1", id: "vue", columns: 2, gap: 10, newIds: ["haut", "bas"],
+    cuts: [{ perpendicularTo: 1, through: { x: .75, y: .5 }, toStop: 1 }],
+  }] };
+  const requests = [];
+  spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    requests.push(await new Request(input, init).json());
+    if (requests.length === 1) return routerStream(toolCalls(
+      ["getStudioPresets", { category: "cuts" }],
+      ["proposeChanges", { plan: JSON.stringify(candidate) }],
+    ));
+    return routerStream({ content: JSON.stringify(candidate) });
+  });
+  await alice.mutation(agent.turns.send, {
+    ...sendArgs, text: "Découpe l’image en deux, puis recoupe la droite.", context: JSON.stringify({ ...context, layers, selection: ["vue"] }),
+  });
+  await queued.shift()();
+  const result = name => JSON.parse(routerText(requests[1].messages.find(m => m.tool_call_id === "call_" + name)));
+  expect(result("getStudioPresets")).toMatchObject({ groupAfterCut: true, examples: expect.any(Array) });
+  const simulation = result("proposeChanges");
+  expect(simulation).toMatchObject({ valid: true, images: 0 });
+  expect(simulation.frames.map(f => [f.id, Math.round(f.x), Math.round(f.y), Math.round(f.width), Math.round(f.height)])).toEqual([
+    ["vue", 10, 30, 115, 100], ["haut", 135, 30, 115, 45], ["bas", 135, 85, 115, 45],
+  ]);
+});
+
 test("l’agent consulte les modèles, retrouve un effet écrêté et valide un plan modifiable sans illustration", async () => {
   const { alice, state, queued } = await setup();
   const requests = [];

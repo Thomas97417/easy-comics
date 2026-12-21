@@ -46,6 +46,7 @@ export async function setup(http) {
     "./comics/publishing.ts": () => import("../convex/comics/publishing"),
     "./http.ts": () => ({ default: http }),
     "./billing/polar.ts": () => import("../convex/billing/polar"),
+    "./billing/orders.ts": () => import("../convex/billing/orders"),
     "./auth.ts": () => import("../convex/auth"),
     "./agent/turns.ts": () => import("../convex/agent/turns"),
     "./agent/keys.ts": () => import("../convex/agent/keys"),
@@ -57,6 +58,7 @@ export async function setup(http) {
     "./agent/director.ts": () => import("../convex/agent/director"),
     "./agent/directorWorker.ts": () => import("../convex/agent/directorWorker"),
     "./agent/oauth.ts": () => import("../convex/agent/oauth"),
+    "./agent/openrouter.ts": () => import("../convex/agent/openrouter"),
     "./agent/studio.ts": () => import("../convex/agent/studio"),
     "./agent/memory.ts": () => import("../convex/agent/memory"),
   });

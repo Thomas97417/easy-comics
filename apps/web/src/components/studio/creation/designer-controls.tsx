@@ -14,7 +14,7 @@ export function Designer({
   apply,
 }: {
   title: string;
-  hint: string;
+  hint: ReactNode;
   action: string;
   disabled?: boolean;
   children: ReactNode;

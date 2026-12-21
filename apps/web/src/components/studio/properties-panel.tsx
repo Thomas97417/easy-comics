@@ -1,7 +1,8 @@
-import { Layers } from "lucide-react";
+import { CornerLeftUp, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import type { LayerUpdate } from "@/lib/comic/model";
+import type { Geometry, LayerUpdate } from "@/lib/comic/model";
+import { selectionEdits } from "@/lib/comic/selection-transform";
 import { AppearanceFields } from "./appearance-fields";
 import { BubbleFields } from "./bubbles/bubble-fields";
 import { BubblePresetGallery } from "./bubbles/bubble-preset-gallery";
@@ -11,7 +12,22 @@ import { PageProperties } from "./page-properties";
 import { PropertiesHeader } from "./properties/properties-header";
 import { InsertSpace } from "./sequence-controls";
 import { TextAppearance } from "./text-appearance";
-import { AlignmentFields, TransformFields } from "./transform-fields";
+import { AlignmentFields, GeometryFields, TransformFields } from "./transform-fields";
+import { useTransformNumber } from "./number-preview";
+
+function SelectionFields({ editor, bounds }: { editor: ComicEditor; bounds: Geometry }) {
+  const edits = (patch: LayerUpdate) => selectionEdits(editor.canvasLayers, bounds, patch);
+  const onChange = (patch: LayerUpdate) => editor.updateLayers(edits(patch));
+  const number = useTransformNumber(edits, onChange);
+  return (
+    <GeometryFields
+      layer={{ ...bounds, locked: !editor.canTransformSelection }}
+      keepAspect
+      number={number}
+      onChange={onChange}
+    />
+  );
+}
 
 type Props = {
   editor: ComicEditor;
@@ -32,7 +48,7 @@ export function PropertiesPanel({
   onEditImage,
   onImport,
 }: Props) {
-  const { layer, group, page, selectedLayers } = editor;
+  const { layer, group, page, selectedLayers, parentGroup, selectionFrame } = editor;
   const entry = group ?? layer;
   const onChange = (patch: LayerUpdate) => {
     if (layer) editor.updateLayer(layer.id, patch);
@@ -43,8 +59,23 @@ export function PropertiesPanel({
       data-layer-id={entry?.id}
       key={entry?.id ?? page.id}
     >
+      {parentGroup && (
+        <Button
+          className="mx-3 mt-2 max-w-[calc(100%-1.5rem)] cursor-pointer text-xs"
+          size="sm"
+          variant="ghost"
+          onClick={() => editor.selectLayer(parentGroup.id)}
+        >
+          <CornerLeftUp /> <span className="truncate">Revenir à {parentGroup.name}</span>
+        </Button>
+      )}
       <PropertiesHeader editor={editor} />
       {entry && <PanelControls editor={editor} onImport={onImport} />}
+      {group && selectionFrame && (
+        <p className="px-4 pt-3 text-xs text-muted-foreground">
+          Double-cliquez sur un élément pour le modifier, puis appuyez sur Échap pour revenir au groupe.
+        </p>
+      )}
       {layer && (
         <>
           {layer.kind === "bubble" && (
@@ -80,6 +111,7 @@ export function PropertiesPanel({
         </div>
       )}
       {!entry && !selectedLayers.length && <PageProperties editor={editor} />}
+      {selectionFrame && <SelectionFields editor={editor} bounds={selectionFrame} />}
     </div>
   );
 }

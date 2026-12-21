@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage } from "@/lib/comic/cloud";
-import { formatComicDate } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { settingsAction } from "../settings/settings-card";
 import { useAgentAccess } from "./access";
@@ -15,9 +14,10 @@ import { SubscriptionDetails } from "./details";
 import { OfferCover, offerFrame } from "./offer";
 import { PlanModels } from "./plan-models";
 import { Plans, type Destination } from "./plans";
+import { TopupReceipt, Topups } from "./topups";
 import { Usage } from "./usage";
 
-export function SubscriptionPanel({ ownerId, checkout }: { ownerId: string; checkout?: boolean }) {
+export function SubscriptionPanel({ ownerId, checkout, recharge }: { ownerId: string; checkout?: boolean; recharge?: string }) {
   const connection = useAgentAccess(ownerId);
   const offers = useQuery(api.billing.polar.offers);
   const redirect = useAction(api.billing.polar.redirect);
@@ -25,6 +25,7 @@ export function SubscriptionPanel({ ownerId, checkout }: { ownerId: string; chec
   if (!connection || !offers) return <Skeleton className="h-52 rounded-lg" aria-label="Chargement des offres" />;
   const { billing } = connection;
   const sub = billing?.subscription;
+  const studioFactor = billing?.studioMultiplier?.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
   const pending = checkout && !sub && !offers.manageOnly;
   const showPlans = !sub && !pending && !offers.manageOnly && billing?.enabled && offers.plans.length > 0;
 
@@ -48,19 +49,20 @@ export function SubscriptionPanel({ ownerId, checkout }: { ownerId: string; chec
 
   return (
     <div className="space-y-6">
+      {recharge && <TopupReceipt checkoutId={recharge} />}
       {sub ? (
         <section className={cn(offerFrame, "@container me-1")}>
           <OfferCover tier={sub.tier} />
           <div className="flex flex-wrap items-center justify-between gap-3 border-b p-5 sm:px-6">
             <p className="text-sm">
               {sub.canceling ? "Accès jusqu’au " : "Prochaine échéance le "}
-              <strong>{formatComicDate(sub.expiresAt)}</strong>
+              <strong>{new Date(sub.expiresAt).toLocaleDateString("fr-FR", { dateStyle: "long" })}</strong>
             </p>
             {portal}
           </div>
           <div className="space-y-5 p-5 sm:p-6">
-            <section aria-label="Quota hebdomadaire" className="space-y-4">
-              <h3 className="comic-type section-title text-xl">Quota Trame de la semaine</h3>
+            <section aria-label="Quota mensuel" className="space-y-4">
+              <h3 className="comic-type section-title text-xl">Quota mensuel Trame</h3>
               <Usage subscription={sub} />
               <p className="text-sm leading-5 text-muted-foreground">
                 Le portail Polar vous permet de changer d’offre, de consulter vos factures ou de résilier.
@@ -70,7 +72,7 @@ export function SubscriptionPanel({ ownerId, checkout }: { ownerId: string; chec
           </div>
         </section>
       ) : showPlans ? (
-        <Plans plans={offers.plans} busy={busy} visit={visit} portal={portal} />
+        <Plans plans={offers.plans} studioFactor={studioFactor} busy={busy} visit={visit} portal={portal} />
       ) : (
         <div className="space-y-3 rounded-md border bg-muted/40 p-5 text-sm leading-6">
           <h2 className="comic-type section-title text-xl">Abonnement Trame</h2>
@@ -89,11 +91,15 @@ export function SubscriptionPanel({ ownerId, checkout }: { ownerId: string; chec
         </div>
       )}
 
+      {(!!sub?.packs?.length || offers.hasTopups) && <Topups subscription={sub} />}
+
       {sub?.tier === "pro" && offers.portal && (
         <section aria-label="Découvrir Trame Studio" className={cn(offerFrame, "@container me-1")}>
           <OfferCover tier="studio" />
           <div className="space-y-4 p-5 sm:p-6">
-            <h3 className="comic-type section-title text-xl">Quatre fois plus de capacité par semaine</h3>
+            <h3 className="comic-type section-title text-xl">
+              {studioFactor ? `${studioFactor} fois le quota mensuel de Pro` : "Accès aux modèles avancés"}
+            </h3>
             <PlanModels tier="studio" />
             <div className="flex flex-wrap items-center gap-3">
               <Button className={settingsAction} variant="brand" disabled={!!busy} onClick={() => void visit("portal")}>

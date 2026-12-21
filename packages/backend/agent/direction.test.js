@@ -77,6 +77,7 @@ test("Directeur conserve les annotations, compare les rendus et ne refacture ni 
   const last = (await state()).turns.at(-1);
   expect(last.direction).toMatchObject({ stage: "complete", preferAfter: true });
   expect(last.calls).toBe(2);
+  expect((await alice.query(agent.keys.connection, {})).balanceRevision).toBe(2);
   expect(last.spent).toBeCloseTo(.02);
   expect(last.costs.images).toEqual([]);
   expect(last.operations).toMatchObject([

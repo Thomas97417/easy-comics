@@ -3,7 +3,7 @@ import { LockKeyhole } from "lucide-react";
 import { isFrame } from "@/lib/comic/panels/contents";
 import { frameVertices } from "@/lib/comic/panels/picking";
 import { rotatedBounds } from "@/lib/comic/geometry";
-import type { FrameLayer, Layer } from "@/lib/comic/model";
+import type { FrameLayer, Geometry, Layer } from "@/lib/comic/model";
 import { layerPosition } from "../selection";
 
 function path(frame: FrameLayer, scale: number) {
@@ -20,13 +20,15 @@ type Props = {
   parent?: FrameLayer;
   current?: Layer;
   preview?: Layer;
+  groupPreview?: Geometry;
   previewClip?: string;
   scale: number;
 };
 
-export function PanelFocus({ parent, current, preview, previewClip, scale }: Props) {
+export function PanelFocus({ parent, current, preview, groupPreview, previewClip, scale }: Props) {
   const maskId = useId();
   const box = current?.locked && rotatedBounds(current);
+  const highlight = groupPreview ?? preview;
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 z-[9] overflow-hidden">
       {parent && (
@@ -44,7 +46,7 @@ export function PanelFocus({ parent, current, preview, previewClip, scale }: Pro
           <path d={path(current, scale)} stroke={parent ? "var(--studio-child)" : "var(--brand)"} strokeWidth="2" />
         </svg>
       )}
-      {preview && (
+      {highlight && (
         <div className="absolute inset-0" style={{ clipPath: previewClip }}>
           {isFrame(preview) && preview.polygon ? (
             <svg className="absolute inset-0 size-full">
@@ -59,7 +61,7 @@ export function PanelFocus({ parent, current, preview, previewClip, scale }: Pro
           ) : (
             <div
               className="absolute bg-blue-400/15 outline-2 -outline-offset-2 outline-blue-400"
-              style={layerPosition(preview, scale)}
+              style={layerPosition(highlight, scale)}
             />
           )}
         </div>

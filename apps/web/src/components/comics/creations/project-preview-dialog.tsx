@@ -4,31 +4,35 @@ import { comicActionMessage, loadComicDraft, type SavedProject } from "@/lib/com
 import { ComicLoading } from "../comic-layout";
 import { PagePreview, PreviewDialog } from "../page-preview";
 
-function SavedPages({ project }: { project: SavedProject }) {
+export function useProjectPreview(project: SavedProject, enabled = true) {
   const { data, isError, error, refetch } = useQuery({
     queryKey: ["project-preview", project.ownerId, project._id, project.revision],
     queryFn: ({ signal }) => loadComicDraft(project, signal),
-    staleTime: Infinity,
-    gcTime: 0,
-    retry: false,
+    enabled, staleTime: Infinity, gcTime: 0, retry: false,
   });
 
-  if (isError) {
-    return (
-      <div className="grid place-content-center justify-items-center gap-3 p-5 text-sm">
+  return {
+    source: data,
+    error: enabled && isError && (
+      <div className="grid place-content-center justify-items-center gap-3 p-3 text-center text-sm">
         <p role="alert">{comicActionMessage(error, "Impossible d’ouvrir les planches.")}</p>
         <Button className="rounded-lg" onClick={() => void refetch()}>Réessayer</Button>
       </div>
-    );
-  }
+    ),
+  };
+}
 
-  return data ? <PagePreview webtoon={data.webtoon} pages={data.pages} /> : <ComicLoading label="Chargement des planches…" />;
+function SavedPages({ project }: { project: SavedProject }) {
+  const { source, error } = useProjectPreview(project);
+  if (error) return error;
+  if (!source) return <ComicLoading label="Chargement des planches…" />;
+  return <PagePreview key={project.revision} webtoon={source.webtoon} pages={source.pages} />;
 }
 
 export function ProjectPreviewDialog({ project }: { project: SavedProject }) {
   return (
     <PreviewDialog title={project.title}>
-      <SavedPages key={project.revision} project={project} />
+      <SavedPages project={project} />
     </PreviewDialog>
   );
 }

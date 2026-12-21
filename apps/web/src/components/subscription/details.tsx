@@ -26,13 +26,21 @@ export function SubscriptionDetails() {
       </Detail>
       <Detail title="Comment fonctionne le quota Trame ?">
         <p>
-          L’assistant et les illustrations partagent un quota hebdomadaire pour tous vos projets. Studio offre quatre fois le quota de Pro.
-          Le quota se renouvelle tous les sept jours à partir de la souscription, sans cumul.
+          L’assistant et les illustrations partagent un quota mensuel pour tous vos projets.
+          À chaque renouvellement de l’abonnement, le quota revient à 100 % sans report du solde précédent.
+          Si vous changez d’offre en cours de période, la consommation déjà enregistrée est déduite du nouveau quota.
         </p>
         <p className="mt-2">
           La consommation dépend du modèle et de la demande. Les modèles avancés peuvent utiliser plus de capacité par appel. Si le solde est insuffisant, vous pouvez choisir un modèle plus économique, utiliser un fournisseur personnel ou attendre le renouvellement.
           Aucun dépassement n’est facturé.
         </p>
+      </Detail>
+      <Detail title="Comment fonctionnent les recharges ?">
+        Les abonnés Pro et Studio peuvent acheter plusieurs recharges ponctuelles. Chaque recharge est valable
+        90 jours à compter du paiement. Sa capacité reste la même si vous changez d’offre et les modèles
+        disponibles restent ceux de votre abonnement. En cas d’interruption de l’abonnement, le solde
+        redevient utilisable à la réactivation, dans la limite des 90 jours.
+        Le quota mensuel est utilisé en premier, sauf si une recharge expire avant le renouvellement.
       </Detail>
     </div>
   );

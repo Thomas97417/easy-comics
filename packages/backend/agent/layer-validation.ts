@@ -1,32 +1,22 @@
-import { cropOutline, cutPolygons, shapePoints } from "../panel-shapes";
+import { ensure } from "./plan-issue";
+export { ensure, PlanIssue } from "./plan-issue";
+import { simulateCut, changeGroup } from "./layer-geometry";
+import { transformGeometry, type FrameGeometry } from "../geometry";
+import { shapePoints } from "../panel-shapes";
 import { bubbleOptions, checkBubble } from "./bubbles";
 import type { BubbleShape } from "../bubble-style";
 import type { AgentCommand, AgentContext } from "./commands";
 
 type Snapshot = AgentContext["layers"][number];
-type Size = { width: number; height: number };
-type Target = Size &
-  Pick<Snapshot, "kind" | "parent" | "frameId" | "polygon" | "overflow" | "text"> & {
+type Size = Pick<FrameGeometry, "width" | "height"> & Partial<FrameGeometry>;
+export type Target = FrameGeometry &
+  Pick<Snapshot, "kind" | "parent" | "frameId" | "polygon" | "hidden" | "overflow" | "text"> & {
     pageId: string;
     editable: boolean;
     sound?: boolean;
     bubbleShape?: BubbleShape;
     copied?: boolean;
   };
-
-export class PlanIssue extends Error {
-  constructor(message: string, readonly reason: "invalid" | "locked" | "missing" | "page" | "duplicate" | "frame") {
-    super(message);
-  }
-}
-
-export function ensure(
-  ok: unknown,
-  message = "Découpage invalide. Précisez les cases ou les calques à modifier.",
-  reason: PlanIssue["reason"] = "invalid",
-): asserts ok {
-  if (!ok) throw new PlanIssue(message, reason);
-}
 
 // The selection is only a hint. Inherit locks even if the snapshot only marks the group.
 export function lockedLayerIds(layers: AgentContext["layers"]) {
@@ -52,12 +42,16 @@ export function lockedLayerIds(layers: AgentContext["layers"]) {
 // Internal groups use a prefix that can never be a user or provider alias.
 export function planLayers(context: AgentContext) {
   const targets = new Map<string, Target>();
+  const used = new Set(context.layers.map(layer => layer.id));
   const protectedIds = lockedLayerIds(context.layers);
   for (const layer of context.layers) {
     targets.set(layer.id, {
       pageId: context.active,
       kind: layer.kind,
       editable: !protectedIds.has(layer.id),
+      x: layer.bounds?.x ?? 0, y: layer.bounds?.y ?? 0,
+      rotation: layer.rotation ?? 0, hidden: layer.hidden,
+      flipX: !!layer.flipX, flipY: !!layer.flipY,
       width: layer.bounds?.width ?? 1,
       height: layer.bounds?.height ?? 1,
       parent: layer.parent,
@@ -70,7 +64,7 @@ export function planLayers(context: AgentContext) {
     });
   }
 
-  return function forPage(pageId: string) {
+  function forPage(pageId: string) {
     function lookup(id: string) {
       const t = targets.get(id);
       ensure(t && t.pageId === pageId, "Calque indisponible sur cette planche. Vérifiez son identifiant.", "missing");
@@ -82,8 +76,12 @@ export function planLayers(context: AgentContext) {
       return t;
     }
     function insert(id: string, kind: Target["kind"], size: Size) {
-      ensure(!targets.has(id), "Chaque nouvel élément doit avoir un identifiant unique.", "duplicate");
-      const t: Target = { pageId, kind, editable: true, width: size.width, height: size.height };
+      ensure(!used.has(id), "Chaque nouvel élément doit avoir un identifiant unique.", "duplicate");
+      used.add(id);
+      const t: Target = {
+        pageId, kind, editable: true, width: size.width, height: size.height,
+        x: size.x ?? 0, y: size.y ?? 0, rotation: size.rotation ?? 0, flipX: false, flipY: false,
+      };
       targets.set(id, t);
       return t;
     }
@@ -121,17 +119,15 @@ export function planLayers(context: AgentContext) {
       child.overflow = overflow;
     }
     function cut(c: Extract<AgentCommand, { tool: "cutPanel" }>) {
-      const frame = panel(c.id);
-      const parts = cutPolygons(frame, c);
-      ensure(parts.length === 2, "La coupe doit produire deux cases valides. Ajustez le trait ou l’espace.");
-      const [a, b] = parts.map((points) => cropOutline(frame, points));
-      const second = insert(c.secondId, frame.kind, b);
-      second.polygon = b.polygon;
-      second.copied = frame.kind === "image";
-      second.parent = owner(frame) === c.id ? lookup(frame.parent!).parent : frame.parent;
-      frame.width = a.width;
-      frame.height = a.height;
-      frame.polygon = a.polygon;
+      simulateCut(targets, c, panel(c.id), insert);
+    }
+
+    function modifyGroup(c: Extract<AgentCommand, { tool: "transformGroup" | "ungroupLayers" }>) {
+      const group = edit(c.id);
+      ensure(group.kind === "group" && !group.frameId, "Choisissez un groupe ordinaire, sans masque.");
+      const members = [...targets.values()].filter(t => t.pageId === pageId && ancestors(t).includes(c.id));
+      ensure(members.length && members.every(t => t.editable), "Groupe vide ou verrouillé.", "locked");
+      changeGroup(targets, group, members, c);
     }
     function move(c: Extract<AgentCommand, { tool: "removeFromPanel" | "moveLayer" }>) {
       const layer = edit(c.id);
@@ -180,8 +176,16 @@ export function planLayers(context: AgentContext) {
         edit(t.parent!);
       }
       if (patch.shape || patch.polygon) t.polygon = shapePoints(patch.shape, patch.polygon);
-      t.width = patch.width ?? t.width;
-      t.height = patch.height ?? t.height;
+      const before = { ...t };
+      for (const key of ["x", "y", "width", "height", "rotation", "flipX", "flipY", "hidden"] as const) {
+        if (patch[key] !== undefined) Object.assign(t, { [key]: patch[key] });
+      }
+      if (owner(t) === id) {
+        for (const child of targets.values()) {
+          if (child !== t && child.pageId === pageId && child.kind !== "group" && ancestors(child).includes(t.parent!))
+            Object.assign(child, transformGeometry(child, before, t));
+        }
+      }
       t.text = patch.text ?? t.text;
       if (patch.sound || patch.soundPreset) t.sound = true;
       if (t.sound) ensure((t.text?.length ?? 0) <= 120, "Une onomatopée contient au maximum 120 caractères.");
@@ -190,8 +194,9 @@ export function planLayers(context: AgentContext) {
         for (const parent of ancestors(t)) lookup(parent).editable = false;
       }
     }
-    return { exists: (id: string) => targets.has(id), edit, insert, panel, attach, cut, move, group, update };
-  };
+    return { exists: (id: string) => targets.has(id), edit, insert, panel, attach, cut, move, group, modifyGroup, update };
+  }
+  return { forPage, targets };
 }
 
 function validatePatch(t: Target, patch: Extract<AgentCommand, { tool: "updateLayer" }>["patch"]) {

@@ -3,9 +3,13 @@ import { SettingsPage } from "@/components/settings/settings-page";
 import type { SettingsSection } from "@/components/settings/settings-page";
 
 export const Route = createFileRoute("/settings")({
-  validateSearch: (search: Record<string, unknown>): { section?: SettingsSection; checkout?: "success" } => {
+  validateSearch: (search: Record<string, unknown>): { section?: SettingsSection; checkout?: "success"; recharge?: string } => {
     const section = search.section;
-    if (section === "subscription") return { section, checkout: search.checkout === "success" ? "success" : undefined };
+    if (section === "subscription") return {
+      section,
+      checkout: search.checkout === "success" ? "success" : undefined,
+      recharge: typeof search.recharge === "string" && search.recharge.length <= 128 ? search.recharge : undefined,
+    };
     return section === "security" || section === "appearance" ? { section } : {};
   },
   loader: ({ context, preload }) => {
@@ -24,6 +28,6 @@ export const Route = createFileRoute("/settings")({
 });
 
 function RouteComponent() {
-  const { section = "profile", checkout } = Route.useSearch();
-  return <SettingsPage section={section} checkout={checkout === "success"} />;
+  const { section = "profile", checkout, recharge } = Route.useSearch();
+  return <SettingsPage section={section} recharge={recharge} checkout={checkout === "success"} />;
 }

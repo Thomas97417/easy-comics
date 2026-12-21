@@ -28,7 +28,7 @@ function SelectionDetails({ editor }: Props) {
       const count = selectedLayers.length;
       detail = <><CompactCount count={count} /> {count === 1 ? "calque" : "calques"}</>;
     }
-    size = panelFrame(group);
+    size = panelFrame(group) ?? editor.selectionFrame;
     if (!size && selectedLayers.length) size = unionBounds(layoutLayers(selectedEntries).map(rotatedBounds));
   } else {
     if (editor.comic.webtoon) detail = "Webtoon";

@@ -11,7 +11,7 @@ import { contextSchema, planSchema } from "../../agent/commands";
 import { layerReferences } from "../../agent/references";
 import { maxStoryGuideLength, maxVisualCards, storyGuideName } from "../../agent/cards";
 import { checkModelSelection, imageEstimate } from "../billing/quota";
-import { maxConversationTitle, optionsSchema, providerForModel } from "../../agent/models";
+import { maxConversationTitle, modelProviders, optionsSchema, providerForModel } from "../../agent/models";
 import { storyboardLayers } from "../../agent/storyboard";
 import { findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
 import { cardLibrary, conversationCards, writableLibrary } from "./cardLibrary";
@@ -70,6 +70,7 @@ export const conversations = query({
         ? turn ?? await historyFor(ctx, thread).first() : undefined;
       return {
         conversationKey: thread?.conversationKey,
+        providers: thread && modelProviders(thread.settings),
         implicit: !thread,
         lastSelected: !archived && entry === selected,
         archivedAt: thread?.archivedAt,
@@ -231,7 +232,8 @@ export const messages = query({
         const sourcePlan = turn.plan ? planSchema.safeParse(JSON.parse(turn.plan)).data : undefined;
         const existing = sourcePlan?.commands.some((c) => c.tool === "updatePage" ||
           c.tool === "editImage" || c.tool === "generateImage" || c.tool === "updateLayer" || c.tool === "cutPanel" ||
-          c.tool === "moveLayer" || c.tool === "removeFromPanel" || ("panelId" in c && c.panelId));
+          c.tool === "moveLayer" || c.tool === "removeFromPanel" || c.tool === "transformGroup" ||
+          c.tool === "ungroupLayers" || ("panelId" in c && c.panelId));
         const context = pending ? contextSchema.parse(JSON.parse(turn.context))
           : existing || turn.excluded?.length || turn.operations?.some(op => "focus" in op && op.focus)
             ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined;

@@ -1,5 +1,6 @@
 import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { ArrowRight } from "lucide-react";
+import { TopupLink } from "@/components/subscription/topup-link";
 import { Button } from "@/components/ui/button";
 import { percent } from "@/components/subscription/usage";
 import { money } from "@/lib/comic/agent/costs";
@@ -24,7 +25,7 @@ type Props = {
 export function Approval({
   turn, imageModel, setImageModel, count, busy, connections, openConnections, confirm, invalid, retouch,
 }: Props) {
-  const { locked, insufficient, projectedRemaining } = useTurnModel(turn, imageModel, count);
+  const { locked, insufficient, projectedRemaining, sub } = useTurnModel(turn, imageModel, count);
   if (!count) return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 p-3 sm:px-6">
       <span className="text-xs text-muted-foreground">{invalid ? "Complétez les champs retenus." : "Aucune image à générer"}</span>
@@ -44,6 +45,7 @@ export function Approval({
           {projectedRemaining !== undefined && projectedRemaining <= lowQuotaPercent && (
             <p role="status" className="text-xs text-primary">
               {projectedRemaining === 0 ? "Cette génération pourrait épuiser le quota Trame." :
+                sub?.topup ? `Solde estimé après génération, recharges comprises · ${percent(projectedRemaining)} du quota mensuel.` :
                 `Il resterait environ ${percent(projectedRemaining)} du quota partagé avec l’assistant.`}
             </p>
           )}
@@ -52,6 +54,7 @@ export function Approval({
               Quota Trame insuffisant. Retirez des images ou sélectionnez un autre modèle ci-dessus.
             </p>
           )}
+          {insufficient && !!sub?.packs?.length && <TopupLink />}
           {retouch && <p className="text-[11px] leading-4 text-muted-foreground">Chaque retouche transmet son image source au fournisseur.</p>}
           {!connected && (
             <ConnectProvider provider={provider} openConnections={openConnections}>

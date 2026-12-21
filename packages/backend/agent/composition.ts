@@ -1,10 +1,8 @@
-import { cropOutline, cutPolygons, shapePoints } from "../panel-shapes";
+import { simulatePlan } from "./validate";
 import type { AgentCommand, AgentContext, AgentPlan } from "./commands";
-import { layoutBounds } from "./layout";
-import { fitPageSettings } from "../page-settings";
 
 export const construction: ReadonlySet<string> = new Set<AgentCommand["tool"]>([
-  "createPage", "updatePage", "createLayout", "generateImage", "editImage", "cutPanel",
+  "createPage", "updatePage", "createLayout", "generateImage", "editImage", "cutPanel", "transformGroup", "ungroupLayers",
 ]);
 
 // A long question, a dialogue correction and an image-only request do not need a second model call.
@@ -25,36 +23,13 @@ export function compositionRequest(text = "") {
   };
 }
 
-type Box = { x: number; y: number; width: number; height: number };
-type Frame = Box & { polygon?: { x: number; y: number }[] };
-
-// Give the second pass real page coordinates, including each half of a diagonal panorama.
+// The lettering pass uses the same frames, aliases and transforms as validation.
 export function frameGuide(plan: AgentPlan, context: AgentContext) {
-  const pages = new Map(context.pages.map(p => [p.id, p]));
-  const frames = new Map<string, Frame>();
-  for (const layer of context.layers) {
-    if ((layer.kind === "panel" || layer.kind === "image") && layer.bounds && !layer.rotation && !layer.flipX && !layer.flipY)
-      frames.set(layer.id, { ...layer.bounds, polygon: layer.polygon });
-  }
-  for (const c of plan.commands) {
-    if (c.tool === "createPage") pages.set(c.pageId, { ...c, id: c.pageId });
-    if (c.tool === "updatePage") pages.set(c.pageId, fitPageSettings({ ...pages.get(c.pageId)!, ...c.patch }));
-    if (c.tool === "createLayout") {
-      const preset = c.layout === "custom" ? undefined : layoutBounds(pages.get(c.pageId)!, c.layout);
-      c.frames.forEach(({ id, bounds, shape, polygon }, i) => {
-        frames.set(id, { ...(preset?.[i] ?? bounds!), polygon: shapePoints(shape, polygon) });
-      });
-    }
-    if (c.tool === "generateImage" && c.bounds && !frames.has(c.id)) frames.set(c.id, c.bounds);
-    if (c.tool !== "cutPanel") continue;
-    const frame = frames.get(c.id);
-    if (!frame) continue;
-    cutPolygons(frame, c).forEach((points, i) => {
-      const { left, top, width, height, polygon } = cropOutline(frame, points);
-      frames.set(i ? c.secondId : c.id, {
-        x: frame.x + left * frame.width, y: frame.y + top * frame.height, width, height, polygon,
-      });
-    });
-  }
-  return [...frames].map(([id, box]) => ({ id, ...box }));
+  const { targets } = simulatePlan(plan, context);
+  return [...targets].flatMap(([id, layer]) => {
+    if (id.startsWith(":") || (layer.kind !== "panel" && layer.kind !== "image") ||
+      (layer.parent && targets.get(layer.parent)?.frameId && targets.get(layer.parent)?.frameId !== id)) return [];
+    const { x, y, width, height, polygon, rotation, flipX, flipY } = layer;
+    return [{ id, x, y, width, height, polygon, rotation, flipX, flipY, pageId: layer.pageId }];
+  });
 }

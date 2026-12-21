@@ -10,7 +10,7 @@ import { internalMutation, internalQuery, mutation } from "../_generated/server"
 import { reserve, settle } from "../billing/quota";
 import { rateLimiter } from "../rateLimits";
 import { activeFor, annotatedTurn, identity, threadFor } from "./access";
-import { requireProvider, sealedProviderKey } from "./credentials";
+import { invalidateOpenRouterBalance, requireProvider, sealedProviderKey } from "./credentials";
 import { conversationArgs, currentSettings } from "./tables";
 
 // Reopen a self-contained creation on a fresh page. The source and its files stay intact.
@@ -125,6 +125,7 @@ export const finish = internalMutation({
     if (turn.status === "dismissed" || turn.status === "applied") return await settle(ctx, turn, cost);
     if (!reviewing(turn, step)) return;
     await settle(ctx, turn, cost);
+    if (called) await invalidateOpenRouterBalance(ctx, turn.ownerId, turn.settings.chatModel);
     const d = turn.direction;
     const comparing = d.stage === "comparing";
     const included = providerForModel(turn.settings.chatModel) === "trame";

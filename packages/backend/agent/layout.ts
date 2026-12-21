@@ -1,3 +1,23 @@
+import { centeredBounds } from "../geometry";
+import { panelCenter } from "../panel-pieces";
+
+type Size = { width: number; height: number };
+type Frame = Parameters<typeof panelCenter>[0];
+
+export function effectBounds(page: Size, frame?: Frame) {
+  if (!frame) return centeredBounds(page, page.width * 0.78, Math.min(page.height * 0.72, page.width * 0.8));
+  const { x, y, width, height } = frame;
+  return { x, y, width, height };
+}
+
+export function soundBounds(page: Size, frame?: Frame) {
+  if (!frame) return centeredBounds(page, 430, 180);
+  const center = panelCenter(frame);
+  const width = Math.min(frame.width * 0.78, frame.height * 1.65);
+  const height = width * 0.42;
+  return { x: center.x - width / 2, y: center.y - height / 2, width, height };
+}
+
 export function layoutBounds(page: { width: number; height: number; margin?: number }, layout: "strips" | "grid" | "split") {
   const columns = layout === "strips" ? 1 : 2;
   const rows = layout === "strips" ? 3 : layout === "grid" ? 2 : 1;
