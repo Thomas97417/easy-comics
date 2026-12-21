@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { estimatedIllustrationFraction, illustrationDurationMs } from "@/lib/comic/agent/illustration-progress";
+import { useAgentOwner } from "./studio-agent";
 import type { Turn } from "./types";
 
 type Props = {
@@ -11,8 +12,9 @@ type Props = {
 };
 
 function CurrentIllustration({ done, total, startedAt, model, turns }: Required<Props>) {
+  const owner = useAgentOwner();
   // Keep the pace stable if the reader loads older messages during generation.
-  const [durationMs] = useState(() => illustrationDurationMs(turns, model));
+  const [durationMs] = useState(() => illustrationDurationMs(turns, model, owner));
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 250);

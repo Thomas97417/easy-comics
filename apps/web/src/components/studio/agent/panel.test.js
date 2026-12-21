@@ -588,7 +588,11 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
         chat: { amount: 0.0118, known: true },
         images: [{ amount: 0.04, known: true }, { amount: 0.06, known: true }],
       },
-      operations: [1, 2].map((image) => ({ tool: "illustration", image, startedAt: 1, durationMs: 1200, status: "done" })),
+      operations: [
+        { tool: "illustration", image: 1, startedAt: 1, durationMs: 1200, status: "done" },
+        { tool: "illustration", image: 2, startedAt: 1201, durationMs: 1200, status: "done",
+          model: defaultOptions.imageModel, cost: { amount: 0.06, known: true } },
+      ],
     };
     await act(async () => {
       updateConversation(true, [{ ...result, status: "ready" }], active._id);
@@ -627,6 +631,14 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(sendButton().disabled).toBe(false);
     expect(gallery.getByRole("button", { name: "Agrandir « Illustration 1 »" })).toBe(first);
     await waitFor(() => expect(gallery.getByRole("button", second).querySelector("img")?.src).toStartWith("blob:"));
+
+    updateConversation(true, [{
+      ...active, _id: "new-turn", status: "drawing",
+      operations: [{ tool: "illustration", image: 1, status: "running", startedAt: Date.now() - 1200 }],
+    }], "new-turn");
+    const next = getByRole("progressbar", { name: "Progression des illustrations" });
+    expect(next.value).toBe(0);
+    expect(parseFloat(next.nextElementSibling.style.width)).toBeGreaterThan(35);
 
     await act(async () => {
       updateConversation(false, [
