@@ -3,6 +3,7 @@ import { useMutation } from "convex/react";
 import { Check, CircleAlert, Eye, Image, LoaderCircle, RotateCw, X } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { TopupLink } from "@/components/subscription/topup-link";
 import { Button } from "@/components/ui/button";
 import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { Elapsed } from "./operation-line";
@@ -28,7 +29,7 @@ export function TurnActivity({ turn, imageCount, target, busy, connections, open
   const [choice, setChoice] = useState<{ image: boolean; model: string }>();
   const model = choice?.image === !!turn.plan ? choice.model : turn.plan ? turn.settings.imageModel : turn.settings.chatModel;
   const provider = providerForModel(model);
-  const { locked, insufficient } = useTurnModel(turn, model);
+  const { locked, insufficient, sub } = useTurnModel(turn, model);
   const connected = connections[provider];
   const ready = turn.status === "ready";
   const done = turn.outputs.length;
@@ -122,6 +123,7 @@ export function TurnActivity({ turn, imageCount, target, busy, connections, open
           connections={connections} busy={busy} />
       )}
       {failed && locked && <p className="text-xs text-primary">Ce modèle nécessite Trame Studio. Choisissez un autre modèle pour reprendre.</p>}
+      {failed && insufficient && !!sub?.packs?.length && <TopupLink />}
       {failed && insufficient && <p className="text-xs text-primary">Quota Trame insuffisant pour ce modèle.</p>}
       {failed && (
         <Button

@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, X } from "lucide-react";
+import { TopupLink } from "@/components/subscription/topup-link";
 import { Usage } from "@/components/subscription/usage";
 import { PopoverClose, PopoverTitle } from "@/components/ui/popover";
+import { availableQuota, lowQuotaPercent } from "@/lib/comic/agent/limits";
 import { useStudioAgent } from "../agent/studio-agent";
 import { IconButton } from "../studio-controls";
 
@@ -16,13 +18,14 @@ export function AccountDetails() {
     <>
       <div className="sticky top-0 z-10 flex items-center justify-between bg-popover py-2 pr-2 pl-3.5">
         <PopoverTitle className="text-[15px] font-semibold tracking-tight">
-          {sub ? "Quota Trame" : "Mon compte IA"}
+          {sub ? "Quota mensuel Trame" : "Mon compte IA"}
         </PopoverTitle>
         <PopoverClose render={<IconButton label="Fermer le compte" />}><X /></PopoverClose>
       </div>
       {sub && (
         <div className="px-3.5 pb-2">
           <Usage compact subscription={sub} />
+          {!!sub.packs?.length && <div className="mt-3"><TopupLink featured={availableQuota(sub) <= lowQuotaPercent} /></div>}
         </div>
       )}
       {!Object.values(connections).some(Boolean) && (

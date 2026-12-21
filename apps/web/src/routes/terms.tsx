@@ -16,7 +16,7 @@ export const Route = createFileRoute("/terms")({
 function TermsPage() {
   return (
     <LegalPage
-      title={title} updated="2026-12-15" sections={sections}
+      title={title} updated="2026-12-20" sections={sections}
       related={{ to: "/policy", label: "Politique de confidentialité" }}
     />
   );
@@ -116,11 +116,19 @@ const sections = [
           La date de fin d’accès s’affiche après la résiliation.
         </p>
         <p>
-          L’assistant et les illustrations partagent un quota Trame qui se renouvelle tous
-          les sept jours à partir de la souscription, sans report. La consommation varie selon les
-          modèles et les demandes. Si le coût d’un appel reste inconnu, Trame conserve son estimation.
+          L’assistant et les illustrations partagent un quota mensuel pour tous vos projets.
+          Il revient à 100 % à chaque renouvellement de l’abonnement, sans report du solde précédent.
+          Si vous changez d’offre en cours de période, votre consommation reste déduite du nouveau quota.
+          Elle varie selon les modèles et les demandes. Si le coût d’un appel reste inconnu, Trame conserve son estimation.
           Quand le solde est insuffisant, vous pouvez attendre le renouvellement ou choisir votre
           propre fournisseur. Trame ne facture aucun dépassement.
+        </p>
+        <p>
+          Pro et Studio permettent d’acheter des recharges ponctuelles, sans renouvellement automatique.
+          Chaque recharge est utilisable avec un abonnement actif pendant 90 jours à compter du paiement,
+          y compris après un renouvellement ou un changement d’offre. Une interruption de l’abonnement
+          ne prolonge pas ce délai. Trame consomme en priorité le solde qui expire le plus tôt.
+          Un remboursement réduit la capacité de la recharge à proportion du montant remboursé.
         </p>
         <p>
           L’utilisation des modèles via Trame implique de respecter les{" "}

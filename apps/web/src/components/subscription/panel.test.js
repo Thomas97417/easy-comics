@@ -38,9 +38,10 @@ function withSettings(view) {
   }
 }
 
+const renewal = new Date(Date.now() + 31 * 86_400_000).setUTCHours(23, 30, 0, 0);
 const subscription = {
   tier: "pro", remaining: 20, usage: { chat: 14, images: 66 },
-  resetsAt: Date.now() + 86400000, expiresAt: Date.now() + 172800000,
+  resetsAt: renewal, expiresAt: renewal,
   chatAvailable: { "trame/flash": false, "trame/flash-lite": false },
   imageRates: { "trame/seedream": 10, "trame/nano-banana": 25 },
 };
@@ -62,7 +63,7 @@ test("le retour du paiement attend Polar avant d’afficher les droits et le quo
       }),
     };
     const update = (sub) => act(() => {
-      data["agent/keys:connection"] = { billing: { enabled: true, subscription: sub } };
+      data["agent/keys:connection"] = { billing: { enabled: true, studioMultiplier: 3.6, subscription: sub } };
       for (const listener of listeners) listener();
     });
     const panel = (checkout) => wrap(createElement(ConvexProvider, { client },
@@ -77,17 +78,27 @@ test("le retour du paiement attend Polar avant d’afficher les droits et le quo
     expect(ui.queryByRole("progressbar")).toBeNull();
     update(subscription);
     expect(ui.getByRole("heading", { name: "Trame Pro" })).toBeTruthy();
+    expect(ui.getByText(/Prochaine échéance/).textContent)
+      .toContain(new Date(renewal).toLocaleDateString("fr-FR", { dateStyle: "long" }));
     expect(ui.getAllByRole("progressbar")).toHaveLength(1);
-    expect(ui.getByRole("progressbar", { name: /Quota Trame/ }).value).toBe(20);
+    expect(ui.getByRole("progressbar", { name: "Quota Trame mensuel restant" }).value).toBe(20);
+    expect(ui.getByRole("status").textContent).toBe("Dernier quart du quota");
     expect(ui.getByRole("button", { name: "Gérer mon abonnement" })).toBeTruthy();
     expect(ui.getByRole("button", { name: "Passer à Trame Studio" })).toBeTruthy();
     const upgrade = ui.getByRole("region", { name: "Découvrir Trame Studio" });
+    expect(within(upgrade).getByText("3,6 fois le quota mensuel de Pro")).toBeTruthy();
     expect(within(upgrade).getByText("Claude Sonnet 5.5")).toBeTruthy();
     expect(ui.getByRole("table", { name: /Scénario et dialogues · Trame Pro/ })).toBeTruthy();
     expect(within(upgrade).getByRole("table", { name: /Illustration et retouche · Trame Studio/ })).toBeTruthy();
     expect(ui.getByText(/Réinitialisation le/).dateTime).toBe(new Date(subscription.resetsAt).toISOString());
-    update({ ...subscription, canceling: true, expiresAt: subscription.resetsAt - 1000 });
-    expect(ui.getByText(/Fin de l’abonnement/)).toBeTruthy();
+    update({ ...subscription, canceling: true });
+    expect(ui.getByText(/Fin de l’abonnement/).dateTime).toBe(new Date(renewal).toISOString());
+    expect(ui.queryByText(/Réinitialisation le/)).toBeNull();
+    const next = renewal + 28 * 86_400_000;
+    update({ ...subscription, remaining: 100, usage: { chat: 0, images: 0 }, expiresAt: next, resetsAt: next });
+    expect(ui.getByRole("progressbar").value).toBe(100);
+    expect(ui.queryByRole("status")).toBeNull();
+    expect(ui.getByText(/Réinitialisation le/).dateTime).toBe(new Date(next).toISOString());
     update({ ...subscription, tier: "studio" });
     expect(ui.getByRole("heading", { name: "Trame Studio" })).toBeTruthy();
     expect(ui.getAllByRole("table", { name: /Trame Studio/ })).toHaveLength(2);
@@ -105,7 +116,7 @@ test("Pro et Studio précèdent l’accès gratuit et le choix de Studio ouvre u
     ];
     const data = {
       "billing/polar:offers": { plans, portal: true },
-      "agent/keys:connection": { billing: { enabled: true, subscription: null } },
+      "agent/keys:connection": { billing: { enabled: true, studioMultiplier: 3.6, subscription: null } },
     };
     const calls = [];
     const client = {
@@ -121,7 +132,10 @@ test("Pro et Studio précèdent l’accès gratuit et le choix de Studio ouvre u
       .toEqual(["Trame Pro", "Trame Studio", "Trame Gratuit"]);
     expect(ui.getByText(/12,99\s*€/)).toBeTruthy();
     expect(ui.getByText(/42,99\s*€/)).toBeTruthy();
-    expect(ui.getByText("×4")).toBeTruthy();
+    expect(ui.getByText("×3,6")).toBeTruthy();
+    expect(ui.getByText(/à chaque renouvellement mensuel/)).toBeTruthy();
+    fireEvent.click(ui.getByRole("button", { name: "Comment fonctionne le quota Trame ?" }));
+    expect(ui.getByText(/sans report du solde précédent/)).toBeTruthy();
     const [proCard, studioCard] = ui.getAllByRole("article");
     expect(ui.getAllByRole("table")).toHaveLength(4);
     expect(proCard.textContent).toContain("4 modèles inclus sans clé API");
@@ -188,5 +202,80 @@ test("le lot est comparé au solde commun et le changement de fournisseur reste 
     expect(generate().disabled).toBe(true);
     expect(ui.getByText(/Quota Trame insuffisant/)).toBeTruthy();
     expect(edits).toHaveLength(1);
+  });
+});
+
+test("Studio peut recharger au prix Polar et attend la confirmation de la commande", () => {
+  withSettings((wrap) => {
+    const packs = [
+      { size: "small", amount: 899, currency: "eur", percent: 100 * 2.5 / 18 },
+      { size: "medium", amount: 1599, currency: "eur", percent: 100 * 5 / 18 },
+      { size: "large", amount: 2999, currency: "eur", percent: 100 * 10 / 18 },
+    ];
+    const data = {
+      "billing/polar:offers": { plans: [], portal: true },
+      "agent/keys:connection": { billing: { enabled: true, subscription: {
+        ...subscription, tier: "studio", packs, remaining: 100, usage: { chat: 0, images: 0 },
+      } } },
+      "billing/orders:receipt": { size: "medium", paid: false, refunded: false },
+      "billing/orders:history": {
+        page: [{ id: "one", size: "medium", amount: 1250, currency: "eur", paidAt: Date.now(),
+          expiresAt: renewal, remaining: 75, refund: "partial" }],
+        isDone: true, continueCursor: "",
+      },
+    };
+    const calls = [];
+    const listeners = new Set();
+    const client = {
+      watchQuery: (query) => ({
+        localQueryResult: () => data[getFunctionName(query)],
+        onUpdate(listener) {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      }),
+      action: (fn, args) => {
+        calls.push([getFunctionName(fn), args]);
+        return new Promise(() => {});
+      },
+    };
+    const ui = render(wrap(createElement(ConvexProvider, { client },
+      createElement(SubscriptionPanel, { ownerId: "alice", recharge: "checkout" }))));
+    expect(ui.getByText("+27,8 %")).toBeTruthy();
+    const recommended = ui.getByRole("button", { description: "Recommandée" });
+    expect(recommended).toBe(ui.getByRole("button", { name: /Acheter la Recharge M pour 15,99\s*€/ }));
+    expect(within(ui.getByText("Recommandée").closest("article")).getByRole("heading").textContent).toBe("Recharge M");
+    expect(ui.getByText("90 jours")).toBeTruthy();
+    expect(ui.getByRole("status").textContent).toContain("en attente");
+    act(() => {
+      data["billing/orders:receipt"] = { size: "medium", paid: true, refunded: false };
+      for (const listener of listeners) listener();
+    });
+    expect(ui.getByRole("status").textContent).toContain("Recharge M confirmée");
+    fireEvent.click(ui.getByRole("button", { name: "Historique des recharges" }));
+    expect(ui.getByText("Remboursement partiel")).toBeTruthy();
+    expect(ui.getByText("75 % restants")).toBeTruthy();
+    fireEvent.click(recommended);
+    expect(calls).toEqual([["billing/orders:checkout", { size: "medium" }]]);
+  });
+});
+
+test("l’achat d’une recharge débloque la génération en attente sans changer de modèle", () => {
+  withSettings((wrap) => {
+    const settings = defaultOptionsByProvider.trame;
+    const view = (available) => wrap(createElement(BillingContext.Provider, { value: { enabled: true, subscription: {
+      ...subscription, remaining: 0, available, packs: [{ size: "small" }],
+      topup: available ? { equivalent: available } : undefined,
+    } } }, createElement(Approval, {
+      turn: { settings, plan: "{}", imageQuota: 8 }, connections: { trame: true }, imageModel: settings.imageModel, count: 2,
+    })));
+    const ui = render(view(0));
+    const generate = () => ui.getByRole("button", { name: "Générer 2 images" });
+    expect(generate().disabled).toBe(true);
+    expect(ui.getByRole("link", { name: /Acheter une recharge/ })).toBeTruthy();
+    ui.rerender(view(20));
+    expect(generate().disabled).toBe(false);
+    expect(ui.queryByRole("link", { name: /Acheter une recharge/ })).toBeNull();
+    expect(ui.getByText(/recharges comprises · 4 %/)).toBeTruthy();
   });
 });

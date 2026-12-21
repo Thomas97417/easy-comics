@@ -69,7 +69,10 @@ function AccountButton({ anchor }: { anchor: RefObject<HTMLDivElement | null> })
         } />
         {sub && (
           <TooltipContent {...position} showArrow={false} className={`${accountSurface} grid gap-1.5 px-3.5 py-3`}>
-            <strong className="font-semibold tabular-nums">Quota Trame · {percent(sub.remaining)} restants</strong>
+            <strong className="font-semibold tabular-nums">Quota mensuel · {percent(sub.remaining)} restants</strong>
+            {sub.topup && <strong className="font-semibold text-teal-700 tabular-nums dark:text-teal-400">
+              Recharges · {percent(sub.topup.remaining)} restants
+            </strong>}
             <ResetTime subscription={sub} />
           </TooltipContent>
         )}
