@@ -448,7 +448,7 @@ bunx --bun convex run comicSeries:backfillCatalog
 
 La commande indexe les séries publiques par lots de 32 et programme automatiquement la suite. Relancez-la à l’ajout des filtres pour que les anciens genres reconnus soient aussi indexés comme tags. Elle ne crée pas de doublons. Les publications, les changements de visibilité ou de tags, les lectures et les mentions « J’aime » actualisent ensuite les classements dans la même transaction.
 
-Une série accepte jusqu’à trois tags de la [liste commune](packages/backend/series-tags.ts). Les filtres se cumulent. Le catalogue indexe chaque combinaison pour les six tris, soit au maximum huit entrées par série en comptant celle sans filtre.
+Une série accepte autant de tags distincts que souhaité dans la [liste commune](packages/backend/series-tags.ts). Le catalogue conserve une entrée par tag et une sans filtre pour les six tris. Une recherche combinée parcourt l’index du premier tag et vérifie les autres avant de constituer chaque page. Les anciennes entrées par combinaison sont ignorées et supprimées lors de la reprise du catalogue.
 
 ## Indexer les titres, les noms et la visibilité pour la recherche
 

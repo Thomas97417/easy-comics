@@ -19,11 +19,12 @@ const rowLink = "absolute inset-0 z-10 rounded-xl focus-visible:outline-offset-2
 function RowInfo({ item, creatorPage }: RowProps) {
   const { creator } = item;
   const series = "chapterCount" in item;
+  const compact = series && !creatorPage;
   const title = series ? item.title : item.series?.title ?? item.title;
   const date = series ? item.lastPublishedAt : item.publishedAt;
 
   return (
-    <div className="flex min-w-0 flex-col items-start gap-2 sm:gap-2.5">
+    <div className={cn("flex min-w-0 flex-col items-start gap-2", !compact && "sm:gap-2.5")}>
       <div className="flex max-w-full flex-wrap items-center gap-x-2.5 gap-y-1.5 sm:flex-nowrap">
         {series ? (
           <>
@@ -40,7 +41,9 @@ function RowInfo({ item, creatorPage }: RowProps) {
           </>
         )}
       </div>
-      <h3 className="comic-type line-clamp-2 max-w-full text-[clamp(1.25rem,3vw,2.125rem)] wrap-anywhere group-hover:text-primary">{title}</h3>
+      <h3 className={cn("comic-type line-clamp-2 max-w-full wrap-anywhere group-hover:text-primary",
+        compact ? "text-xl xl:text-2xl" : "text-[clamp(1.25rem,3vw,2.125rem)]",
+      )}>{title}</h3>
       <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground sm:text-[13px]">
         {!creatorPage && creator && (
           <span className="min-w-0 truncate">
@@ -59,7 +62,7 @@ function RowInfo({ item, creatorPage }: RowProps) {
         {date !== undefined && (
           <time className="inline-flex items-center gap-1.5" dateTime={new Date(date).toISOString()}>
             <CalendarDays aria-hidden="true" className="size-3.5" />
-            <span><span className="sr-only sm:not-sr-only">{series ? "Dernière parution le " : "Publié le "}</span>{formatComicDate(date, true)}</span>
+            <span><span className={cn("sr-only", !compact && "sm:not-sr-only")}>{series ? "Dernière parution le " : "Publié le "}</span>{formatComicDate(date, true)}</span>
           </time>
         )}
       </div>
@@ -97,18 +100,23 @@ function RowActions({ item }: { item: Item }) {
 
 export function ComicListRow({ item, creatorPage }: RowProps) {
   const series = "chapterCount" in item;
+  const compact = series && !creatorPage;
   return (
     <article title={comicStatsTitle(item)} className={cn(
       "group relative isolate grid min-w-0 grid-cols-[clamp(5rem,24vw,7.5rem)_minmax(0,1fr)] items-center gap-3 rounded-xl border bg-card p-3",
-      "hover:border-primary/40 focus-within:border-ring motion-safe:transition-colors sm:gap-5 sm:p-4 lg:gap-6 lg:pr-6",
-      "sm:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[clamp(13rem,20vw,17rem)_minmax(0,1fr)_15rem]",
+      "hover:border-primary/40 focus-within:border-ring motion-safe:transition-colors",
+      compact
+        ? "sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4 lg:grid-cols-[clamp(7rem,10vw,8rem)_minmax(0,1fr)_10.5rem] lg:pr-4"
+        : "sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-5 sm:p-4 lg:grid-cols-[clamp(13rem,20vw,17rem)_minmax(0,1fr)_15rem] lg:gap-6 lg:pr-6",
     )}>
       {!series && <ChapterSeriesLink chapter={item} className={rowLink} />}
-      <PortraitCover webtoon={item.webtoon} cover={item.cover} series={series} wide className="rounded-lg" />
+      <PortraitCover webtoon={item.webtoon} cover={item.cover} series={series} wide className={cn("rounded-lg", compact && "sm:aspect-[4/5]")} />
       <div className="contents min-w-0 sm:block">
         <RowInfo item={item} creatorPage={creatorPage} />
         {item.description?.trim() && (
-          <p className="col-span-full line-clamp-2 max-w-2xl text-[13px] leading-5 wrap-anywhere text-muted-foreground sm:mt-3 sm:text-sm sm:leading-6">
+          <p className={cn("col-span-full line-clamp-2 max-w-2xl text-[13px] leading-5 wrap-anywhere text-muted-foreground",
+            compact ? "sm:mt-2" : "sm:mt-3 sm:text-sm sm:leading-6",
+          )}>
             {item.description}
           </p>
         )}

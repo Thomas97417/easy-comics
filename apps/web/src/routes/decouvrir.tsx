@@ -1,14 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
 import { ComicCollectionPage } from "@/components/comics/comic-layout";
 import { DiscoverCatalog } from "@/components/comics/discover/discover-catalog";
-import type { CollectionLayout } from "@/components/comics/layout-toggle";
+import { DiscoverVisitContext, useDiscoverVisit } from "@/components/comics/discover/use-discover-visit";
+import { RouteListCacheContext } from "@/hooks/use-route-list";
+import type { DiscoverSearch } from "@/lib/comic/discover-history";
 import { creatorRanking, featuredSeries, recentChapters, recentSeries } from "@/lib/comic/route-lists";
-import { formatArgs, type FormatFilter, isSeriesSort, parseSeriesTags, seriesListArgs, type SeriesSort } from "@/lib/comic/series-sort";
+import { formatArgs, isSeriesSort, parseSeriesTags, seriesListArgs } from "@/lib/comic/series-sort";
 import { discoverMetadata } from "@/lib/seo/discover";
 import { publicHead } from "@/lib/seo/head";
-
-type DiscoverSearch = { format?: FormatFilter; vue?: "series" | "createurs"; periode?: "global"; tri?: SeriesSort; tags?: string };
 
 export const Route = createFileRoute("/decouvrir")({
   validateSearch: (search: Record<string, unknown>): DiscoverSearch => {
@@ -53,14 +52,18 @@ export const Route = createFileRoute("/decouvrir")({
 
 function DiscoverPage() {
   const { vue, periode, tri, tags, format } = Route.useLoaderDeps();
-  const [layout, setLayout] = useState<CollectionLayout>("grid");
+  const { visit, layout, setLayout } = useDiscoverVisit(Route.useSearch({ structuralSharing: true }));
   return (
     <ComicCollectionPage className="pt-4 pb-14 sm:pt-7 sm:pb-20">
       <h1 className="sr-only">Découvrir</h1>
-      <DiscoverCatalog
-        creatorPeriod={vue === "createurs" ? (periode === "global" ? "all" : "week") : undefined}
-        format={format} series={vue === "series"} sort={tri} tags={tags} layout={layout} onLayoutChange={setLayout}
-      />
+      <DiscoverVisitContext value={visit}>
+        <RouteListCacheContext value={visit.lists}>
+          <DiscoverCatalog
+            creatorPeriod={vue === "createurs" ? (periode === "global" ? "all" : "week") : undefined}
+            format={format} series={vue === "series"} sort={tri} tags={tags} layout={layout} onLayoutChange={setLayout}
+          />
+        </RouteListCacheContext>
+      </DiscoverVisitContext>
     </ComicCollectionPage>
   );
 }

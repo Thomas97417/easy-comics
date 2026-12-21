@@ -173,11 +173,13 @@ export const list = query({
         .paginate(paginationOpts);
       return { ...result, page: await Promise.all(result.page.map((entry) => seriesCardWithViews(ctx, entry))) };
     }
-    const result = await rankedSeries(ctx, sort, tags, webtoon).paginate(paginationOpts);
-    const cards = await Promise.all(result.page.map(async ({ seriesId, viewCount }) => {
-      const series = await ctx.db.get(seriesId);
+    const result = await rankedSeries(ctx, sort, tags, webtoon).paginate(
+      tags.length > 1 ? { ...paginationOpts, maximumRowsRead: 256 } : paginationOpts,
+    );
+    const cards = await Promise.all(result.page.map(async (row) => {
+      const series = "series" in row ? row.series : await ctx.db.get(row.seriesId);
       if (!series || series.lastPublishedAt === undefined || !publicChapterCount(series)) return null;
-      return { ...await seriesCard(ctx, series), viewCount };
+      return { ...await seriesCard(ctx, series), viewCount: row.viewCount };
     }));
     return { ...result, page: cards.filter((card) => card !== null) };
   },

@@ -1,0 +1,276 @@
+import { expect, test } from "bun:test";
+import { RouterContextProvider } from "@tanstack/react-router";
+import { act, fireEvent, render, within } from "@testing-library/react/pure";
+import { ConvexProvider } from "convex/react";
+import { createElement } from "react";
+import { RouteListCacheContext } from "@/hooks/use-route-list";
+import { DiscoverCatalog } from "./discover-catalog";
+import { catalogRouter, withDom } from "./discover-test-utils";
+import { DiscoverVisitContext } from "./use-discover-visit";
+
+function renderCatalog(columns, counts, series = false, visit = null) {
+  const router = catalogRouter(series ? "?vue=series" : "");
+  const motion = Object.assign(new window.EventTarget(), { matches: true });
+  window.matchMedia = () => motion;
+  let resize;
+  globalThis.ResizeObserver = class {
+    constructor(update) { this.update = update; }
+    observe(grid) {
+      resize = (count) => {
+        columns = count;
+        grid.style.gridTemplateColumns = Array(count).fill("150px").join(" ");
+        this.update();
+      };
+      resize(columns);
+    }
+    disconnect() {}
+  };
+
+  let index = 0;
+  const pages = counts.map((count, i) => count === null ? undefined : ({
+    page: Array.from({ length: count }, () => ({
+      _id: String(++index), title: `Titre ${index}`, cover: null, viewCount: 0, likeCount: 0,
+      ...(series ? { chapterCount: 1 } : { pageCount: 2, commentCount: 0 }),
+    })),
+    isDone: i === counts.length - 1, continueCursor: String(i + 1),
+  }));
+  const requests = new Set();
+  const filters = new Map();
+  const listeners = new Set();
+  const client = {
+    watchQuery(_, { tags, sort, webtoon, paginationOpts: { cursor, numItems } }) {
+      if (numItems !== 3) {
+        expect(numItems).toBe(12);
+        requests.add(cursor);
+      }
+      const filtered = tags || sort || webtoon !== undefined;
+      const key = JSON.stringify([tags, sort, webtoon]);
+      return {
+        localQueryResult: () => (filtered ? filters.get(key) : pages)?.[Number(cursor)],
+        onUpdate(update) {
+          listeners.add(update);
+          return () => listeners.delete(update);
+        },
+      };
+    },
+  };
+  const catalog = (props) => {
+    const listing = createElement(DiscoverCatalog, {
+      series, tags: [], layout: "grid", onLayoutChange: () => {}, ...props,
+    });
+    return createElement(RouterContextProvider, { router },
+      createElement(ConvexProvider, { client },
+        createElement(DiscoverVisitContext, { value: visit },
+          createElement(RouteListCacheContext, { value: visit?.lists }, listing))));
+  };
+  const { container, rerender, unmount } = render(catalog());
+  const region = within(container).getByRole("region", { name: series ? "Séries à suivre" : "Derniers chapitres" });
+  return {
+    region, container, requests, unmount,
+    titles: () => Array.from(region.querySelectorAll("h3"), (title) => title.textContent),
+    more: () => within(region).queryByRole("button", { name: "Afficher la suite" }),
+    resize: (count) => act(() => resize(count)),
+    change: (props) => rerender(catalog(props)),
+    filteredPages({ tags, sort, webtoon }, ...counts) {
+      filters.set(JSON.stringify([tags, sort, webtoon]), counts.map((count, i) => ({
+        page: pages[0].page.slice(0, count), continueCursor: String(i + 1), isDone: i === counts.length - 1,
+      })));
+      act(() => listeners.forEach(update => update()));
+    },
+  };
+}
+
+test("les séries réservent les emplacements au premier chargement et quand on demande la suite", () => {
+  withDom(() => {
+    const first = renderCatalog(4, [null], true);
+    expect(first.region.querySelector("[data-discover-results]").children).toHaveLength(8);
+    first.unmount();
+    const ui = renderCatalog(4, [12, null], true);
+    fireEvent.click(ui.more());
+    const grid = ui.region.querySelector("[data-discover-results]");
+    expect(ui.titles()).toHaveLength(12);
+    expect(grid.children).toHaveLength(16);
+    expect(grid.hasAttribute("inert")).toBe(false);
+    expect(grid.querySelector('[data-slot="skeleton"]')).toBeTruthy();
+  });
+});
+
+test("les changements rapides de tags gardent les cartes en place et réinitialisent les rangées à la réponse", () => {
+  withDom(() => {
+    const ui = renderCatalog(4, [12, 12], true);
+    fireEvent.click(ui.more());
+    const grid = ui.region.querySelector("[data-discover-results]");
+    const first = grid.firstElementChild;
+    const original = ui.titles();
+    expect(original).toHaveLength(16);
+    ui.change({ tags: ["Action"] });
+    expect(ui.titles()).toEqual(original);
+    expect(grid.getAttribute("aria-busy")).toBe("true");
+    expect(grid.hasAttribute("inert")).toBe(true);
+    expect(grid.querySelector('[data-slot="skeleton"]')).toBeNull();
+    expect(ui.more()).toBeNull();
+
+    const tags = ["Action", "Sport"];
+    ui.change({ tags });
+    ui.filteredPages({ tags: ["Action"] }, 1);
+    expect(ui.titles()).toEqual(original);
+    ui.filteredPages({ tags }, 0, 12);
+    expect(ui.titles()).toEqual(original.slice(0, 8));
+    expect(grid.firstElementChild).toBe(first);
+    expect(grid.getAttribute("aria-busy")).toBe("false");
+    expect(grid.hasAttribute("inert")).toBe(false);
+    fireEvent.click(ui.more());
+    expect(ui.titles()).toHaveLength(12);
+  });
+});
+
+test("en liste, une sélection vide reste affichée jusqu’à la réponse du filtre suivant", () => {
+  withDom(() => {
+    const ui = renderCatalog(4, [12], true);
+    ui.change({ layout: "list" });
+    ui.change({ layout: "list", tags: ["Sport"] });
+    expect(ui.region.querySelector('[data-slot="skeleton"]')).toBeNull();
+    expect(ui.titles()).toHaveLength(12);
+    ui.filteredPages({ tags: ["Sport"] }, 0);
+    expect(ui.titles()).toEqual([]);
+    ui.change({ layout: "list", tags: ["Action"] });
+    expect(ui.region.querySelector('[data-slot="skeleton"]')).toBeNull();
+    expect(within(ui.region).getByRole("status").textContent).toContain("Aucune série");
+    ui.filteredPages({ tags: ["Action"] }, 2);
+    expect(ui.titles()).toHaveLength(2);
+    expect(within(ui.region).queryByRole("status")).toBeNull();
+    ui.change({ layout: "list", tags: [] });
+    expect(ui.titles()).toHaveLength(12);
+  });
+});
+
+test("le tri conserve la grille des séries jusqu’à la réponse du dernier tri demandé", () => {
+  withDom(() => {
+    const ui = renderCatalog(4, [12, 12], true);
+    fireEvent.click(ui.more());
+    const grid = ui.region.querySelector("[data-discover-results]");
+    const first = grid.firstElementChild;
+    ui.change({ sort: "vues" });
+    ui.change({ sort: "titre" });
+    ui.filteredPages({ sort: "vues" }, 1);
+    expect(ui.titles()).toHaveLength(16);
+    expect(grid.hasAttribute("inert")).toBe(true);
+    expect(ui.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+    ui.filteredPages({ sort: "titre" }, 12);
+    expect(ui.titles()).toHaveLength(8);
+    expect(grid.firstElementChild).toBe(first);
+    expect(grid.hasAttribute("inert")).toBe(false);
+    expect(ui.more()).toBeTruthy();
+  });
+});
+
+for (const series of [true, false]) {
+  test(`le format des ${series ? "séries" : "chapitres"} conserve la liste, le carrousel et les états vides`, () => {
+    withDom(() => {
+      const ui = renderCatalog(4, [12], series);
+      ui.change({ layout: "list" });
+      const carousel = ui.container.querySelector("section[aria-roledescription]");
+      const grid = ui.region.querySelector("[data-discover-results]");
+      ui.change({ layout: "list", format: "webtoon" });
+      expect(ui.titles()).toHaveLength(12);
+      expect(grid.hasAttribute("inert")).toBe(true);
+      expect(carousel.isConnected).toBe(true);
+      expect(carousel.hasAttribute("inert")).toBe(true);
+      expect(ui.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+      ui.filteredPages({ webtoon: true }, 0);
+      expect(ui.titles()).toEqual([]);
+      expect(within(ui.region).getByRole("status").textContent).toContain("pas encore publié de webtoon");
+      ui.change({ layout: "list", format: "planches" });
+      expect(ui.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+      expect(within(ui.region).getByRole("status").textContent).toContain("pas encore publié de webtoon");
+      ui.filteredPages({ webtoon: false }, 2);
+      expect(ui.titles()).toHaveLength(2);
+      expect(grid.hasAttribute("inert")).toBe(false);
+      expect(within(ui.region).queryByRole("status")).toBeNull();
+    });
+  });
+}
+
+test("au retour du lecteur, les rangées et la réserve reviennent avant les réponses de Convex", () => {
+  withDom(() => {
+    const visit = { lists: new Map() };
+    const first = renderCatalog(5, [10, 12, 4], false, visit);
+    fireEvent.click(first.more());
+    const titles = first.titles();
+    expect(titles).toHaveLength(20);
+    first.unmount();
+
+    const back = renderCatalog(2, [null, null, null], false, visit);
+    expect([...back.requests]).toEqual([null, "1"]);
+    expect(back.titles()).toEqual(titles);
+    fireEvent.click(back.more());
+    expect(back.titles().slice(20)).toEqual(["Titre 21", "Titre 22"]);
+    expect([...back.requests]).toEqual([null, "1", "2"]);
+  });
+});
+
+test("pendant le chargement, seules les places manquantes sont réservées et le bouton est désactivé", () => {
+  withDom(() => {
+    const ui = renderCatalog(6, [10, null]);
+    const grid = ui.region.querySelector('[aria-busy="true"]');
+    expect(grid.children).toHaveLength(12);
+    expect(ui.titles()).toHaveLength(10);
+    expect(within(ui.region).getByRole("button", { name: "Chargement…" }).disabled).toBe(true);
+    ui.resize(4);
+    expect(grid.children).toHaveLength(8);
+    expect(grid.getAttribute("aria-busy")).toBe("false");
+    expect(ui.more()).toBeTruthy();
+  });
+});
+
+test("les chapitres complètent les rangées malgré les pages filtrées et conservent le reliquat final", () => {
+  withDom(() => {
+    const ui = renderCatalog(6, [10, 0, 12, 5]);
+    expect([...ui.requests]).toEqual([null, "1", "2"]);
+    expect(ui.titles()).toHaveLength(12);
+    fireEvent.click(ui.more());
+    expect(ui.titles()).toHaveLength(24);
+    expect(ui.requests.size).toBe(4);
+    fireEvent.click(ui.more());
+    expect(ui.titles()).toEqual(Array.from({ length: 27 }, (_, i) => `Titre ${i + 1}`));
+    expect(ui.more()).toBeNull();
+  });
+});
+
+test("la grille se redimensionne et réutilise les cartes en réserve avant la page suivante", () => {
+  withDom(() => {
+    const ui = renderCatalog(2, [12, 12, 7]);
+    expect(ui.titles()).toHaveLength(6);
+    for (const columns of [3, 4, 5, 6, 2]) {
+      ui.resize(columns);
+      expect(ui.titles()).toHaveLength(Math.max(6, columns * 2));
+    }
+    fireEvent.click(ui.more());
+    expect(ui.titles()).toHaveLength(10);
+    expect([...ui.requests]).toEqual([null]);
+    ui.resize(7);
+    expect(ui.titles()).toHaveLength(28);
+    ui.resize(5);
+    expect(ui.titles()).toHaveLength(20);
+    ui.filteredPages({ webtoon: true }, 12);
+    ui.change({ format: "webtoon" });
+    expect(ui.titles()).toHaveLength(10);
+  });
+});
+
+test("les séries gardent la pagination classique en liste et les rangées demandées au retour en grille", () => {
+  withDom(() => {
+    const ui = renderCatalog(4, [12, 12, 3], true);
+    expect(ui.titles()).toHaveLength(8);
+    fireEvent.click(ui.more());
+    expect(ui.titles()).toHaveLength(16);
+    ui.change({ layout: "list" });
+    expect(ui.titles()).toHaveLength(24);
+    fireEvent.click(ui.more());
+    expect(ui.titles()).toHaveLength(27);
+    expect(ui.more()).toBeNull();
+    ui.change({ layout: "grid" });
+    expect(ui.titles()).toHaveLength(16);
+    expect(ui.more()).toBeTruthy();
+  });
+});

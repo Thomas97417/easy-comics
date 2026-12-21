@@ -2,7 +2,9 @@ import { Link } from "@tanstack/react-router";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowUpRight, BookOpen, Eye } from "lucide-react";
+import { useState } from "react";
 import { CompactCount } from "@/components/compact-count";
+import { Button } from "@/components/ui/button";
 import { comicChapters, formatComicDate, formatComicViews } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import type { PublicationCardData } from "../comic-cards";
@@ -23,6 +25,8 @@ const seriesAction = cn(
 
 function SeriesDetails({ series }: { series: Series }) {
   const { creator, genre, tags, chapterCount, viewCount, lastPublishedAt } = series;
+  const [expanded, setExpanded] = useState(false);
+  const previewSize = 5;
   return (
     <>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -57,7 +61,7 @@ function SeriesDetails({ series }: { series: Series }) {
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium tabular-nums max-[380px]:gap-x-2 sm:text-[13px]">
         {tags?.length ? (
           <div className="flex flex-wrap gap-1.5">
-            {tags.map((tag) => (
+            {(expanded ? tags : tags.slice(0, previewSize)).map((tag) => (
               <Link
                 key={tag} to="/decouvrir" search={{ vue: "series", tags: tag, format: series.webtoon ? "webtoon" : undefined }}
                 className="rounded-md border bg-card px-2.5 py-1.5 text-xs font-semibold hover:border-primary hover:text-primary"
@@ -65,6 +69,11 @@ function SeriesDetails({ series }: { series: Series }) {
                 {tag}
               </Link>
             ))}
+            {tags.length > previewSize && (
+              <Button type="button" variant="link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                {expanded ? "Réduire" : `+ ${tags.length - previewSize} ${tags.length === previewSize + 1 ? "tag" : "tags"}`}
+              </Button>
+            )}
           </div>
         ) : genre && <span className="rounded-md border bg-card px-2.5 py-1 text-xs font-semibold wrap-anywhere">{genre}</span>}
         <span className="inline-flex items-center gap-1.5">

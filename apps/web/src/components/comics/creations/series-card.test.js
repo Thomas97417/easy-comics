@@ -100,6 +100,12 @@ test("le menu de série sépare la modification de la fiche du lien public", asy
   fireEvent.click(ui.getByRole("menuitem", { name: "Modifier la série" }));
   const dialog = within(await ui.findByRole("dialog", { name: /Modifier la série/i }));
   expect(dialog.getByLabelText("Titre de la série").value).toBe(series.title);
+  fireEvent.click(dialog.getByRole("button", { name: "Choisir les tags" }));
+  const tags = within(await ui.findByRole("dialog", { name: "Tags de la série" }));
+  fireEvent.click(tags.getByRole("button", { name: "Aventure" }));
+  fireEvent.click(tags.getByRole("button", { name: "Valider les tags" }));
+  expect(await dialog.findByRole("button", { name: "Retirer le tag Aventure" })).toBeTruthy();
+  expect(dialog.getByLabelText("Titre de la série").value).toBe(series.title);
 });
 
 test("les projets programmés ouvrent la programmation sans leur attribuer un numéro", async () => {

@@ -23,10 +23,10 @@ test("les six tris paginent tout le catalogue public, y compris les ex æquo et 
       const chapterCount = 1 + i % 4;
       const likeCount = i % 3;
       const privateChapterCount = i % 2;
-      const tags = i % 2 ? ["Humour", "Aventure", "Action"] : ["Humour"];
+      const tags = i % 2 ? ["Humour", "Aventure", "Action", "Shōnen", "Isekai"] : ["Humour"];
       const _id = await ctx.db.insert("series", {
         ...base, title, likeCount, chapterCount: chapterCount + privateChapterCount,
-        privateChapterCount, lastPublishedAt: i, tags,
+        privateChapterCount, lastPublishedAt: i, tags, webtoon: i % 3 === 0 || undefined,
       });
       if (viewCount) await ctx.db.insert("comicViewCounts", { targetId: _id, count: viewCount });
       entries.push({ _id, title, chapterCount, viewCount, likeCount, tags });
@@ -49,7 +49,7 @@ test("les six tris paginent tout le catalogue public, y compris les ex æquo et 
     titre: [...recent].sort((a, b) => a.title.localeCompare(b.title, "fr", { numeric: true, sensitivity: "base" })),
   };
   for (const [sort, order] of Object.entries(expected)) {
-    for (const tags of [[], ["Aventure"], ["Humour", "Action"], ["Action", "Humour", "Aventure"]]) {
+    for (const tags of [[], ["Aventure"], ["Humour", "Action"], ["Humour", "Shōnen", "Aventure", "Action", "Isekai"]]) {
       const filtered = order.filter((entry) => tags.every((tag) => entry.tags.includes(tag)));
       let cursor = null;
       for (let start = 0; start < filtered.length; start += 12) {
@@ -59,6 +59,20 @@ test("les six tris paginent tout le catalogue public, y compris les ex æquo et 
         cursor = result.continueCursor;
       }
     }
+  }
+  for (const webtoon of [true, false]) {
+    const matches = series.filter((_, i) => i % 2 === 0 && ((i + 1) % 3 === 0) === webtoon);
+    const result = [];
+    let cursor = null;
+    do {
+      const { page, continueCursor, isDone } = await t.query(api.comicSeries.list, {
+        sort: "anciennes", tags: ["Humour", "Isekai", "Shōnen", "Action"], webtoon,
+        paginationOpts: { cursor, numItems: 4 },
+      });
+      result.push(...page);
+      cursor = isDone ? null : continueCursor;
+    } while (cursor);
+    expect(result).toMatchObject(matches);
   }
 });
 

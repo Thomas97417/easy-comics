@@ -5,10 +5,13 @@ import {
 } from "convex/react";
 import { getFunctionName, type PaginationResult } from "convex/server";
 import { convexToJson, ConvexError, type Value } from "convex/values";
-import { useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
 import type { RouteList } from "@/lib/comic/route-lists";
 
 type State = { key: string; requests: RequestForQueries; restart?: boolean };
+type SavedList = { requests: RequestForQueries; pages: PaginationResult<unknown>[] };
+export type RouteListCache = Map<string, SavedList>;
+export const RouteListCacheContext = createContext<RouteListCache | null>(null);
 
 function invalidCursor(error: Error) {
   return error.message.includes("InvalidCursor") || (error instanceof ConvexError &&
@@ -23,7 +26,10 @@ export function useRouteList<Query extends PaginatedQueryReference>(
   type Item = PaginatedQueryItem<Query>;
   const queryClient = useContext(QueryClientContext);
   const key = JSON.stringify([getFunctionName(list.query), list.numItems, convexToJson(args as Value)]);
+  const cache = useContext(RouteListCacheContext);
+  const saved = cache?.get(key);
   function initialState(): State {
+    if (saved) return { key, requests: saved.requests };
     const requests: RequestForQueries = {};
     if (args !== "skip") requests[0] = { query: list.query, args: list.page(args) };
     return { key, requests };
@@ -40,13 +46,23 @@ export function useRouteList<Query extends PaginatedQueryReference>(
     : undefined;
   // Laisser Convex reconstruire les plages si un curseur expire ou si une page doit être divisée.
   const recovery = usePaginatedQuery(list.query, current.restart ? args : "skip", { initialNumItems: list.numItems });
+  // Au retour, réabonner toutes les pages en parallèle et conserver leur contenu
+  // jusqu’à la réponse de Convex. Ne jamais mémoriser les curseurs invalides.
+  const snapshot: PaginationResult<Item>[] = [];
+  useLayoutEffect(() => {
+    if (!cache || args === "skip") return;
+    if (current.restart) cache.delete(key);
+    else cache.set(key, { requests: current.requests, pages: snapshot });
+  });
   if (current.restart) return { ...recovery, loadMore: () => recovery.loadMore(list.numItems) };
 
   const results: Item[] = [];
   const count = Object.keys(current.requests).length;
   let last: PaginationResult<Item> | undefined;
   for (let index = 0; index < count; index++) {
-    const page: PaginationResult<Item> | Error | undefined = pages[index] ?? (index === 0 ? initialPage : undefined);
+    const page: PaginationResult<Item> | Error | undefined = pages[index]
+      ?? (saved?.pages[index] as PaginationResult<Item> | undefined)
+      ?? (index === 0 ? initialPage : undefined);
     if (page instanceof Error && !invalidCursor(page)) throw page;
     if (page instanceof Error || (page?.splitCursor && (page.pageStatus || page.page.length > list.numItems * 2))) {
       setState({ key, requests: {}, restart: true });
@@ -54,6 +70,7 @@ export function useRouteList<Query extends PaginatedQueryReference>(
     }
     last = page;
     if (!page) break;
+    if (cache) snapshot.push(page);
     results.push(...page.page);
   }
 

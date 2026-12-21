@@ -14,10 +14,14 @@ const labels = {
   creator: { title: "Créateurs à la une", previous: "Créateur précédent", next: "Créateur suivant" },
 };
 
-export function DiscoverFeatureCarousel({ items, kind }: { items: FeaturedItem[]; kind: FeatureKind }) {
+export function DiscoverFeatureCarousel({ items, kind, refreshing }: {
+  items: FeaturedItem[];
+  kind: FeatureKind;
+  refreshing?: boolean;
+}) {
   const [hovering, setHovering] = useState(false);
   const [focusedSlide, setFocusedSlide] = useState<FeaturedItem["_id"]>();
-  const reading = hovering || items.some((item) => item._id === focusedSlide);
+  const reading = refreshing || hovering || items.some((item) => item._id === focusedSlide);
   const { index, selectedManually, showSlide } = useFeaturedCarousel(items, reading);
   const item = items[index];
   const count = items.length;
@@ -26,7 +30,8 @@ export function DiscoverFeatureCarousel({ items, kind }: { items: FeaturedItem[]
   return (
     <section
       aria-label={labels[kind].title}
-      aria-busy={!item}
+      aria-busy={refreshing || !item}
+      inert={refreshing}
       aria-roledescription={hasControls ? "carrousel" : undefined}
       className={featureFrame}
       onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovering(true); }}

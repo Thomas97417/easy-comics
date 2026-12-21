@@ -3,19 +3,23 @@ import { ArrowUpRight, Menu, PencilLine, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BrandLink } from "./brand-link";
 import { comicWidth } from "./comics/comic-layout";
+import { useDiscoverReturn } from "./comics/discover/use-discover-return";
 import { NotificationMenu } from "./comics/notification-menu";
 import { HeaderSearch } from "./comics/search/header-search";
 import { Button, buttonVariants } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import UserMenu from "./user-menu";
 
-const links = [
-  { label: "Accueil", to: "/" },
-  { label: "Mes créations", to: "/mes-creations" },
-  { label: "Découvrir", to: "/decouvrir" },
-] as const;
+function useNavigationLinks() {
+  const discover = useDiscoverReturn({});
+  return [
+    { label: "Accueil", to: "/" },
+    { label: "Mes créations", to: "/mes-creations" },
+    { label: "Découvrir", to: "/decouvrir", ...discover },
+  ] as const;
+}
 
-function MobileNavigation() {
+function MobileNavigation({ links }: { links: ReturnType<typeof useNavigationLinks> }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -39,6 +43,7 @@ function MobileNavigation() {
 }
 
 export default function Header() {
+  const links = useNavigationLinks();
   return (
     <header id="haut-de-page" tabIndex={-1} className="border-b bg-background">
       <nav
@@ -76,7 +81,7 @@ export default function Header() {
             <ArrowUpRight aria-hidden="true" className="hidden size-[18px] min-[420px]:block" />
             <PencilLine aria-hidden="true" className="size-[18px] min-[420px]:hidden" />
           </Link>
-          <MobileNavigation />
+          <MobileNavigation links={links} />
         </div>
       </nav>
     </header>

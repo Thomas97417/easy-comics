@@ -5,6 +5,7 @@ import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
 import Loader from "./components/loader";
+import { createDiscoverHistory } from "./lib/comic/discover-history";
 import { prefetchLifetime } from "./lib/comic/route-lists";
 import { createPrivatePrefetch } from "./lib/route-prefetch";
 import "./index.css";
@@ -28,6 +29,7 @@ export function getRouter() {
   });
   convexQueryClient.connect(queryClient);
 
+  const discoverHistory = createDiscoverHistory();
   const router = createTanStackRouter({
     routeTree,
     scrollRestoration: true,
@@ -41,9 +43,11 @@ export function getRouter() {
     context: {
       queryClient,
       convexQueryClient,
+      discoverHistory,
       privatePrefetch: createPrivatePrefetch(convexQueryClient.convexClient, queryClient),
     },
   });
+  router.subscribe("onBeforeNavigate", discoverHistory.navigate);
 
   setupRouterSsrQueryIntegration({
     router,

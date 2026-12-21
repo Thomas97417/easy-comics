@@ -5,11 +5,12 @@ import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
 import * as env from "../convex/env";
 import { createConvexTest } from "../testing/convex";
+import { seriesTags, validSeriesTags } from "../series-tags";
 
 const originalEnv = { ...env };
 const paginationOpts = { cursor: null, numItems: 12 };
 const draft = { title: "Mars", description: "" };
-const tags = ["Aventure", "Science-fiction", "Humour"];
+const tags = ["Aventure", "Science-fiction", "Humour", "Isekai", "Shōnen", "Réincarnation", "Magie"];
 
 const origin = "http://localhost:3001";
 beforeAll(() => {
@@ -51,16 +52,33 @@ async function setup() {
   return { t, author, reader, chapter, list };
 }
 
-test("les deux créations et la modification refusent les tags inconnus, répétés ou trop nombreux", async () => {
+test("les deux créations, la modification et le catalogue refusent les tags inconnus ou répétés", async () => {
   const { t, author, chapter } = await setup();
   const { _id: seriesId } = await author.mutation(api.comicSeries.create, draft);
-  for (const invalid of [["Spam"], ["Action", "Action"], [...tags, "Action"]]) {
+  for (const invalid of [["Spam"], ["Action", "Action"], [...tags, "Magie"]]) {
+    await expect(t.query(api.comicSeries.list, { tags: invalid, paginationOpts })).rejects.toThrow("tags");
     await expect(author.mutation(api.comicSeries.create, { ...draft, tags: invalid })).rejects.toThrow("tags");
     await expect(author.mutation(api.comicSeries.setTags, { seriesId, tags: invalid })).rejects.toThrow("tags");
     const result = await t.mutation(internal.comics.publishing.publish, { ...chapter, tags: invalid });
     expect(result).toMatchObject({ status: 400 });
   }
   expect((await author.query(api.comicSeries.listMine, { paginationOpts })).page).toMatchObject([{ tags: [] }]);
+});
+
+test("tous les tags sont cumulables et le catalogue reste linéaire lors d’une modification", async () => {
+  const { t, author, chapter, list } = await setup();
+  expect(validSeriesTags(seriesTags)).toBe(true);
+  expect(seriesTags.some(tag => tag.includes(","))).toBe(false);
+  const { _id: seriesId } = await author.mutation(api.comicSeries.create, { ...draft, tags });
+  await t.mutation(internal.comics.publishing.publish, { ...chapter, seriesId });
+  const keys = () => t.run(async ctx => (await ctx.db.query("seriesCatalog").collect()).map(row => row.tagKey ?? null));
+  expect(await keys()).toHaveLength(tags.length + 1);
+  await author.mutation(api.comicSeries.setTags, { seriesId, tags: seriesTags });
+  expect(new Set(await keys())).toEqual(new Set([null, ...seriesTags]));
+  expect(await list([...seriesTags].reverse())).toMatchObject([{ _id: seriesId, tags: seriesTags }]);
+  await author.mutation(api.comicSeries.setTags, { seriesId, tags });
+  expect(await keys()).toHaveLength(tags.length + 1);
+  expect(await list([...tags, "Mecha"])).toEqual([]);
 });
 
 test("la publication HTTP associe les tags à la nouvelle série dès son premier chapitre", async () => {
@@ -74,7 +92,7 @@ test("la publication HTTP associe les tags à la nouvelle série dès son premie
     method: "POST", body: form,
   });
   expect(response.status).toBe(200);
-  expect(await list(["Humour", "Aventure"])).toMatchObject([{ title: draft.title, tags }]);
+  expect(await list(["Humour", "Aventure", "Shōnen", "Magie"])).toMatchObject([{ title: draft.title, tags }]);
   expect(await list(["Humour", "Fantasy"])).toEqual([]);
 });
 
