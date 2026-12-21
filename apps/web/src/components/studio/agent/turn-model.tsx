@@ -6,7 +6,7 @@ import {
 import { BillingContext } from "@/components/subscription/access";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { insufficientImages } from "@/lib/comic/agent/limits";
+import { availableQuota, insufficientImages } from "@/lib/comic/agent/limits";
 import { StudioMenu } from "../studio-controls";
 import { ModelChoices, useModelChoices, type Model } from "./model-choices";
 import type { Turn } from "./types";
@@ -21,8 +21,8 @@ export function useTurnModel(turn: Turn, selected: string, count = 1) {
     ? insufficientImages(sub, estimate)
     : sub.chatAvailable[selected] === false);
   const projectedRemaining = sub && !locked && !insufficient && estimate !== undefined
-    ? Math.max(0, sub.remaining - estimate) : undefined;
-  return { locked, estimate, projectedRemaining, insufficient: !locked && insufficient };
+    ? Math.max(0, availableQuota(sub) - estimate) : undefined;
+  return { locked, estimate, projectedRemaining, insufficient: !locked && insufficient, sub };
 }
 
 export function TurnModel({ image, value, change, connections, busy }: {

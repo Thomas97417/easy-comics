@@ -3,6 +3,20 @@ import { v, type Infer } from "convex/values";
 export const plan = v.union(v.literal("pro"), v.literal("studio"));
 export type Plan = Infer<typeof plan>;
 export const micros = 1_000_000;
+export const pack = v.union(v.literal("small"), v.literal("medium"), v.literal("large"));
+export type Pack = Infer<typeof pack>;
+export const packCredit = { small: 2.5 * micros, medium: 5 * micros, large: 10 * micros } satisfies Record<Pack, number>;
+
+export function packProduct(size: Pack) {
+  const ids = {
+    small: process.env.POLAR_TOPUP_SMALL_PRODUCT_ID,
+    medium: process.env.POLAR_TOPUP_MEDIUM_PRODUCT_ID,
+    large: process.env.POLAR_TOPUP_LARGE_PRODUCT_ID,
+  };
+  const id = ids[size];
+  if (id && !Object.values(products()).includes(id) && Object.values(ids).filter(value => value === id).length === 1)
+    return id;
+}
 
 export function products() {
   return {

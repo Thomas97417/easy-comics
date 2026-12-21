@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, X } from "lucide-react";
+import { TopupLink } from "@/components/subscription/topup-link";
 import { Usage } from "@/components/subscription/usage";
 import { PopoverClose, PopoverTitle } from "@/components/ui/popover";
+import { availableQuota, lowQuotaPercent } from "@/lib/comic/agent/limits";
 import { useStudioAgent } from "../agent/studio-agent";
 import { IconButton } from "../studio-controls";
 
@@ -23,6 +25,7 @@ export function AccountDetails() {
       {sub && (
         <div className="px-3.5 pb-2">
           <Usage compact subscription={sub} />
+          {!!sub.packs?.length && <div className="mt-3"><TopupLink featured={availableQuota(sub) <= lowQuotaPercent} /></div>}
         </div>
       )}
       {!Object.values(connections).some(Boolean) && (

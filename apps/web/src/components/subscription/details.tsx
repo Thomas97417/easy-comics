@@ -35,6 +35,13 @@ export function SubscriptionDetails() {
           Aucun dépassement n’est facturé.
         </p>
       </Detail>
+      <Detail title="Comment fonctionnent les recharges ?">
+        Les abonnés Pro et Studio peuvent acheter plusieurs recharges ponctuelles. Chaque recharge est valable
+        90 jours à compter du paiement. Sa capacité reste la même si vous changez d’offre et les modèles
+        disponibles restent ceux de votre abonnement. En cas d’interruption de l’abonnement, le solde
+        redevient utilisable à la réactivation, dans la limite des 90 jours.
+        Le quota mensuel est utilisé en premier, sauf si une recharge expire avant le renouvellement.
+      </Detail>
     </div>
   );
 }

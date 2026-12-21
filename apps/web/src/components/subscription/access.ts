@@ -18,7 +18,7 @@ export function useAgentAccess(ownerId?: string) {
     if (!ownerId) last.current = undefined;
     const sub = result?.billing?.subscription;
     if (!sub) return;
-    const delay = Math.min(sub.expiresAt, sub.resetsAt) - Date.now();
+    const delay = Math.min(sub.expiresAt, sub.resetsAt, sub.topup?.refreshAt ?? sub.topup?.expiresAt ?? Infinity) - Date.now();
     // A full billing month can exceed the browser's signed 32-bit timer limit.
     const timer = setTimeout(() => setRefresh(Date.now()), Math.min(2_147_483_647, Math.max(5000, delay + 250)));
     return () => clearTimeout(timer);

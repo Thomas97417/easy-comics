@@ -274,7 +274,7 @@ Les tests de l’agent se lancent avec `bun test` à la racine. Ils simulent les
 L’intégration est facultative. Le [composant Convex Polar](https://www.convex.dev/components/polar) gère les clients, les produits, le paiement hébergé, le portail et la synchronisation des abonnements. Seules les fonctions de l’atelier utilisent la clé OpenRouter de Trame. Les comptes personnels restent disponibles sans abonnement.
 
 1. Utiliser une organisation Polar de test et un déploiement Convex de développement. Créer **Trame Pro** et **Trame Studio**, chacun avec un seul prix fixe mensuel actif, sans essai. Activer les changements d’offre et la résiliation dans le portail client. Limiter les abonnements simultanés dans Polar.
-2. Créer un jeton d’organisation avec les permissions du [guide du composant](https://www.convex.dev/components/polar). Ajouter un webhook au format Polar, version `2026-10`, vers `https://<déploiement>.convex.site/polar/events`. Sélectionner `product.created`, `product.updated`, `subscription.created` et `subscription.updated`.
+2. Créer un jeton d’organisation avec les permissions du [guide du composant](https://www.convex.dev/components/polar). Ajouter un webhook au format Polar, version `2026-10`, vers `https://<déploiement>.convex.site/polar/events`. Sélectionner `product.created`, `product.updated`, `subscription.created` et `subscription.updated`. Pour les recharges, ajouter `order.paid` et `order.refunded` au même [webhook](https://polar.sh/docs/integrate/webhooks/events).
 3. Renseigner les variables suivantes sur **le déploiement Convex**. Utiliser le tableau de bord ou `bunx --bun convex env set NOM` depuis `packages/backend`. Conserver les secrets côté serveur, sans préfixe `VITE_`.
 
 | Variable | Valeur |
@@ -315,6 +315,23 @@ Pour tester un changement d’offre, passer de Pro à Studio dans le portail Pol
 Convex réserve une estimation avant chaque appel, y compris les échanges intermédiaires de l’agent. Le coût renvoyé par OpenRouter ajuste cette réservation. Si le coût reste inconnu, l’estimation est conservée. Le dernier appel peut coûter davantage que prévu, sans supplément pour l’abonné. Calibrer le budget et les [estimations par modèle](packages/backend/convex/billing/quota.ts) avant ouverture. Aucun basculement automatique sur un compte personnel n’a lieu.
 
 Avant la mise en production, faire valider l’activité par Polar selon sa [politique d’utilisation](https://polar.sh/legal/acceptable-use-policy), vérifier les [conditions OpenRouter](https://openrouter.ai/terms) et celles des modèles, puis utiliser les identifiants, produits et webhook propres à la production.
+
+#### Recharges ponctuelles pour Pro et Studio
+
+1. Dans l’organisation Polar de test, ouvrir **Catalog → New Product** et créer trois [produits](https://polar.sh/docs/features/products) en **One-time purchase** avec chacun un seul prix fixe actif et positif (**Fixed price**). Définir les prix de vente dans Polar. Éviter les remises de 100 %, les commandes à montant nul sont ignorées.
+2. Vérifier les événements du webhook ci-dessus, déployer le backend et le frontend, puis renseigner les identifiants **des produits** sur le déploiement Convex correspondant. Chaque produit doit être distinct des autres recharges et des deux abonnements. Une recharge sans identifiant ou sans tarif valide reste masquée. Si nécessaire, synchroniser le catalogue depuis `packages/backend` avec `bunx --bun convex run billing/polar:syncProducts`.
+
+| Produit suggéré | Variable Convex | Budget interne | Part de Pro (5 $) | Part de Studio (18 $) |
+| --- | --- | ---: | ---: | ---: |
+| Trame · Recharge S | `POLAR_TOPUP_SMALL_PRODUCT_ID` | 2,50 $ | 50 % | 13,9 % |
+| Trame · Recharge M | `POLAR_TOPUP_MEDIUM_PRODUCT_ID` | 5 $ | 100 % | 27,8 % |
+| Trame · Recharge L | `POLAR_TOPUP_LARGE_PRODUCT_ID` | 10 $ | 200 % | 55,6 % |
+
+Les [capacités internes](packages/backend/convex/billing/config.ts) sont identiques pour les deux offres. Le montant payé est celui de Polar. Lancer l’achat depuis **Paramètres → Abonnement → Recharges ponctuelles** avec un compte abonné et vérifié. Seules les commandes associées à une session de paiement créée par Trame sont créditées. Éviter les liens de paiement publics et les ventes directes hors de l’application.
+
+Pour tester, effectuer un achat en sandbox, vérifier l’historique et l’anneau extérieur turquoise dans l’atelier, puis rejouer `order.paid` et vérifier que le solde reste identique. Un [remboursement](https://polar.sh/docs/features/refunds) partiel réduit la capacité initiale au prorata du montant hors taxes remboursé. Un remboursement intégral retire le solde de la recharge. Vérifier `order.refunded` avant d’activer les produits de production.
+
+Chaque achat reste valable 90 jours, y compris après un renouvellement ou un changement d’offre. Un abonnement actif est nécessaire pour l’utiliser. L’expiration continue pendant une interruption. Le solde qui expire le plus tôt est consommé en premier, avec priorité au quota mensuel à date égale. L’anneau intérieur affiche le quota mensuel, l’anneau extérieur la part restante des recharges encore valides. Une recharge ne change ni les modèles inclus ni la date de renouvellement.
 
 ## Limitation des requêtes
 

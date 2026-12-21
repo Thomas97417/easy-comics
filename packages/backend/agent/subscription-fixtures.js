@@ -16,7 +16,10 @@ const env = {
 };
 
 export function setupSubscriptions() {
-  const optional = ["TRAME_WEEKLY_USD", "TRAME_WEEKLY_STUDIO_USD", "TRAME_MONTHLY_STUDIO_USD"];
+  const optional = [
+    "POLAR_TOPUP_SMALL_PRODUCT_ID", "POLAR_TOPUP_MEDIUM_PRODUCT_ID", "POLAR_TOPUP_LARGE_PRODUCT_ID",
+    "TRAME_WEEKLY_USD", "TRAME_WEEKLY_STUDIO_USD", "TRAME_MONTHLY_STUDIO_USD",
+  ];
   const saved = Object.fromEntries([...Object.keys(env), ...optional].map((key) => [key, process.env[key]]));
   beforeEach(() => {
     Object.assign(process.env, env);
@@ -44,8 +47,8 @@ const details = {
   cancelAtPeriodEnd: false, endedAt: null, metadata: {},
 };
 
-async function subscriber(overrides = {}) {
-  const fixture = await setup();
+async function subscriber(overrides = {}, http) {
+  const fixture = await setup(http);
   const { t, alice } = fixture;
   await t.mutation(components.polar.lib.insertCustomer, { userId: "alice", id: "cust" });
   const update = (patch) => t.mutation(components.polar.lib.updateSubscription, {

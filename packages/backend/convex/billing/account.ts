@@ -1,6 +1,6 @@
 import type { QueryCtx } from "../_generated/server";
 import { polar } from "./client";
-import { configured, monthlyBudget, products, type Plan } from "./config";
+import { configured, monthlyBudget, packCredit, packProduct, products, type Pack, type Plan } from "./config";
 
 // A failed renewal can still be recovered by Polar. Direct the customer to
 // their portal until the subscription ends, even when AI access is suspended.
@@ -37,16 +37,36 @@ export async function activeSubscription(ctx: QueryCtx, ownerId: string) {
   }
 }
 
-export async function monthlyOffer(ctx: QueryCtx, tier: Plan) {
-  if (!monthlyBudget(tier)) return;
-  const id = products()[tier];
+async function fixedPrice(ctx: QueryCtx, id: string, recurring: boolean) {
   const product = await polar.getProduct(ctx, { productId: id });
-  if (!product || product.isArchived || !product.isRecurring || product.recurringInterval !== "month" ||
-      (product.recurringIntervalCount ?? 1) !== 1 || product.trialInterval) return;
+  if (!product || product.isArchived || product.isRecurring !== recurring || product.trialInterval) return;
+  if (recurring ? product.recurringInterval !== "month" || (product.recurringIntervalCount ?? 1) !== 1
+    : product.recurringInterval != null) return;
   const prices = product.prices.filter((price) => !price.isArchived);
   const [price] = prices;
   if (prices.length !== 1 || price.amountType !== "fixed" || !price.priceCurrency || !price.priceAmount) return;
-  return { tier, amount: price.priceAmount, currency: price.priceCurrency };
+  if (price.priceAmount > 0) return { amount: price.priceAmount, currency: price.priceCurrency };
+}
+
+export async function monthlyOffer(ctx: QueryCtx, tier: Plan) {
+  if (!monthlyBudget(tier)) return;
+  const price = await fixedPrice(ctx, products()[tier], true);
+  if (price) return { tier, ...price };
+}
+
+export async function topupOffer(ctx: QueryCtx, size: Pack) {
+  const productId = packProduct(size);
+  if (!productId) return;
+  const price = await fixedPrice(ctx, productId, false);
+  if (price) return { productId, ...price };
+}
+
+export async function topupOffers(ctx: QueryCtx, budget: number) {
+  const offers = await Promise.all((Object.keys(packCredit) as Pack[]).map(async (size) => {
+    const price = await topupOffer(ctx, size);
+    if (price) return { size, amount: price.amount, currency: price.currency, percent: 100 * packCredit[size] / budget };
+  }));
+  return offers.filter(offer => offer !== undefined);
 }
 
 export function usageFor(ctx: QueryCtx, ownerId: string, subscriptionId: string) {

@@ -124,6 +124,13 @@ const sections = [
           propre fournisseur. Trame ne facture aucun dépassement.
         </p>
         <p>
+          Pro et Studio permettent d’acheter des recharges ponctuelles, sans renouvellement automatique.
+          Chaque recharge est utilisable avec un abonnement actif pendant 90 jours à compter du paiement,
+          y compris après un renouvellement ou un changement d’offre. Une interruption de l’abonnement
+          ne prolonge pas ce délai. Trame consomme en priorité le solde qui expire le plus tôt.
+          Un remboursement réduit la capacité de la recharge à proportion du montant remboursé.
+        </p>
+        <p>
           L’utilisation des modèles via Trame implique de respecter les{" "}
           <a href="https://openrouter.ai/terms">conditions d’OpenRouter</a> et celles du modèle choisi.
           Pour toute question de paiement ou de remboursement, consultez les{" "}

@@ -1,6 +1,6 @@
 import { ChevronDown, ImageIcon, MessageCircle, RefreshCw } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { exhaustedQuota, lowQuotaPercent } from "@/lib/comic/agent/limits";
+import { availableQuota, exhaustedQuota, lowQuotaPercent } from "@/lib/comic/agent/limits";
 import { cn } from "@/lib/utils";
 import type { Subscription } from "./access";
 
@@ -70,11 +70,12 @@ function Consumption({ usage }: { usage: Subscription["usage"] }) {
 }
 
 export function Usage({ subscription, compact = false }: { subscription: Subscription; compact?: boolean }) {
-  const { remaining, usage } = subscription;
+  const { remaining, usage, topup } = subscription;
   if (!usage) return <p role="status" className="text-muted-foreground">Quota temporairement indisponible.</p>;
-  const low = remaining <= lowQuotaPercent;
-  const warning = remaining <= 5 ? "Quota presque épuisé" : low ? "Quota faible" :
-    remaining <= 25 ? "Dernier quart du quota" : null;
+  const available = availableQuota(subscription);
+  const low = available <= lowQuotaPercent;
+  const warning = available <= 5 ? "Quota presque épuisé" : low ? "Quota faible" :
+    available <= 25 ? "Dernier quart du quota" : null;
   return (
     <div className={compact ? "space-y-1.5 text-xs" : "space-y-3 text-sm"}>
       <div className="flex items-baseline gap-1.5">
@@ -92,12 +93,28 @@ export function Usage({ subscription, compact = false }: { subscription: Subscri
         )}
       />
       <ResetTime subscription={subscription} />
+      <Consumption usage={usage} />
+      {topup && (
+        <section aria-label="Solde des recharges" className="space-y-2 border-t pt-3">
+          <div className="flex items-center justify-between gap-2 font-semibold text-teal-700 dark:text-teal-400">
+            <span>Recharges</span>
+            <span className="tabular-nums">{percent(topup.remaining)} restants</span>
+          </div>
+          <progress aria-label="Solde des recharges" value={topup.remaining} max={100}
+            className="block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-border text-teal-600 dark:text-teal-400 [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-current" />
+          <p>Équivalent à {percent(topup.equivalent)} de votre quota mensuel.</p>
+          <p className="text-muted-foreground">
+            {topup.count > 1 ? "Première expiration le " : "Expiration le "}
+            <time dateTime={new Date(topup.expiresAt).toISOString()}>{date.format(topup.expiresAt)}</time>
+          </p>
+          {topup.first && <p>La recharge qui expire avant le renouvellement est utilisée en priorité.</p>}
+        </section>
+      )}
       {exhaustedQuota(subscription) ? (
         <p role="status" className="text-pretty text-destructive">
-          {remaining === 0 ? "Quota Trame épuisé." : "Solde insuffisant pour un nouvel appel Trame."} Aucun changement automatique de fournisseur.
+          {available === 0 ? "Quota Trame épuisé." : "Solde insuffisant pour un nouvel appel Trame."} Aucun changement automatique de fournisseur.
         </p>
       ) : warning && <p role="status" className={low ? "text-destructive" : "text-primary"}>{warning}</p>}
-      <Consumption usage={usage} />
     </div>
   );
 }

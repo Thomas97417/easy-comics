@@ -16,11 +16,14 @@ export const offers = query({
   args: {},
   handler: async (ctx) => {
     const user = await requireComicUser(ctx);
-    if (!configured()) return { portal: false, plans: [] };
+    const purchase = await ctx.db.query("trameTopups")
+      .withIndex("by_owner_expiry", q => q.eq("ownerId", user._id).gt("expiresAt", 0)).first();
+    const hasTopups = purchase ? true : undefined;
+    if (!configured()) return { hasTopups, portal: false, plans: [] };
     const customer = await polar.getCustomerByUserId(ctx, user._id);
-    if (customer && await requiresPortal(ctx, user._id)) return { portal: true, plans: [], manageOnly: true };
+    if (customer && await requiresPortal(ctx, user._id)) return { hasTopups, portal: true, plans: [], manageOnly: true };
     const plans = await Promise.all([monthlyOffer(ctx, "pro"), monthlyOffer(ctx, "studio")]);
-    return { portal: !!customer, plans: plans.filter((item) => item !== undefined) };
+    return { hasTopups, portal: !!customer, plans: plans.filter((item) => item !== undefined) };
   },
 });
 

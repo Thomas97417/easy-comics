@@ -204,3 +204,78 @@ test("le lot est comparé au solde commun et le changement de fournisseur reste 
     expect(edits).toHaveLength(1);
   });
 });
+
+test("Studio peut recharger au prix Polar et attend la confirmation de la commande", () => {
+  withSettings((wrap) => {
+    const packs = [
+      { size: "small", amount: 899, currency: "eur", percent: 100 * 2.5 / 18 },
+      { size: "medium", amount: 1599, currency: "eur", percent: 100 * 5 / 18 },
+      { size: "large", amount: 2999, currency: "eur", percent: 100 * 10 / 18 },
+    ];
+    const data = {
+      "billing/polar:offers": { plans: [], portal: true },
+      "agent/keys:connection": { billing: { enabled: true, subscription: {
+        ...subscription, tier: "studio", packs, remaining: 100, usage: { chat: 0, images: 0 },
+      } } },
+      "billing/orders:receipt": { size: "medium", paid: false, refunded: false },
+      "billing/orders:history": {
+        page: [{ id: "one", size: "medium", amount: 1250, currency: "eur", paidAt: Date.now(),
+          expiresAt: renewal, remaining: 75, refund: "partial" }],
+        isDone: true, continueCursor: "",
+      },
+    };
+    const calls = [];
+    const listeners = new Set();
+    const client = {
+      watchQuery: (query) => ({
+        localQueryResult: () => data[getFunctionName(query)],
+        onUpdate(listener) {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      }),
+      action: (fn, args) => {
+        calls.push([getFunctionName(fn), args]);
+        return new Promise(() => {});
+      },
+    };
+    const ui = render(wrap(createElement(ConvexProvider, { client },
+      createElement(SubscriptionPanel, { ownerId: "alice", recharge: "checkout" }))));
+    expect(ui.getByText("+27,8 %")).toBeTruthy();
+    const recommended = ui.getByRole("button", { description: "Recommandée" });
+    expect(recommended).toBe(ui.getByRole("button", { name: /Acheter la Recharge M pour 15,99\s*€/ }));
+    expect(within(ui.getByText("Recommandée").closest("article")).getByRole("heading").textContent).toBe("Recharge M");
+    expect(ui.getByText("90 jours")).toBeTruthy();
+    expect(ui.getByRole("status").textContent).toContain("en attente");
+    act(() => {
+      data["billing/orders:receipt"] = { size: "medium", paid: true, refunded: false };
+      for (const listener of listeners) listener();
+    });
+    expect(ui.getByRole("status").textContent).toContain("Recharge M confirmée");
+    fireEvent.click(ui.getByRole("button", { name: "Historique des recharges" }));
+    expect(ui.getByText("Remboursement partiel")).toBeTruthy();
+    expect(ui.getByText("75 % restants")).toBeTruthy();
+    fireEvent.click(recommended);
+    expect(calls).toEqual([["billing/orders:checkout", { size: "medium" }]]);
+  });
+});
+
+test("l’achat d’une recharge débloque la génération en attente sans changer de modèle", () => {
+  withSettings((wrap) => {
+    const settings = defaultOptionsByProvider.trame;
+    const view = (available) => wrap(createElement(BillingContext.Provider, { value: { enabled: true, subscription: {
+      ...subscription, remaining: 0, available, packs: [{ size: "small" }],
+      topup: available ? { equivalent: available } : undefined,
+    } } }, createElement(Approval, {
+      turn: { settings, plan: "{}", imageQuota: 8 }, connections: { trame: true }, imageModel: settings.imageModel, count: 2,
+    })));
+    const ui = render(view(0));
+    const generate = () => ui.getByRole("button", { name: "Générer 2 images" });
+    expect(generate().disabled).toBe(true);
+    expect(ui.getByRole("link", { name: /Acheter une recharge/ })).toBeTruthy();
+    ui.rerender(view(20));
+    expect(generate().disabled).toBe(false);
+    expect(ui.queryByRole("link", { name: /Acheter une recharge/ })).toBeNull();
+    expect(ui.getByText(/recharges comprises · 4 %/)).toBeTruthy();
+  });
+});

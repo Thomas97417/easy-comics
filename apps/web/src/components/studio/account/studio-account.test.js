@@ -155,3 +155,27 @@ test("le survol avec des fichiers propose l’import sur la barre et respecte la
   fireEvent.drop(target, { dataTransfer });
   expect(importImages).toHaveBeenCalledTimes(1);
 });
+
+test("le second anneau suit les recharges sans faire disparaître le solde mensuel", async () => {
+  const sub = {
+    ...subscription, remaining: 0, available: 30, usage: { chat: 60, images: 40 },
+    packs: [{ size: "small", percent: 50, currency: "eur", amount: 500 }],
+    topup: { remaining: 60, equivalent: 30, expiresAt: renewal - 1, count: 1, first: true },
+  };
+  const { account, popover, connection } = await setup(sub);
+  const arcs = () => [...account.querySelectorAll("circle[pathLength]")].map(arc =>
+    [arc.getAttribute("r"), arc.getAttribute("stroke-dasharray")]);
+  expect(arcs()).toEqual([["12", "0 100"], ["16", "60 100"]]);
+  expect(account.textContent).toContain("Recharges · 60 % restants");
+  expect(popover.getByRole("progressbar", { name: "Solde des recharges" }).value).toBe(60);
+  expect(popover.getByText(/Équivalent à 30 %/)).toBeTruthy();
+  expect(popover.queryByRole("status")).toBeNull();
+  const link = popover.getByRole("link", { name: /Acheter une recharge/ });
+  expect(link.target).toBe("_blank");
+  expect(link.href).toContain("/settings?section=subscription#recharges");
+  await act(async () => connection.set({ billing: { enabled: true, subscription: {
+    ...sub, available: 0, topup: undefined,
+  } } }));
+  expect(arcs()).toEqual([["16", "0 100"]]);
+  expect(popover.getByRole("status").textContent).toContain("Quota Trame épuisé");
+});

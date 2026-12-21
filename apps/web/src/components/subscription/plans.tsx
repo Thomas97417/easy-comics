@@ -3,6 +3,7 @@ import type { FunctionReturnType } from "convex/server";
 import { ArrowRight, LoaderCircle, LockKeyhole } from "lucide-react";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Button } from "@/components/ui/button";
+import { formatPrice } from "@/lib/format-price";
 import { cn } from "@/lib/utils";
 import { planNames } from "./access";
 import { offerAction, OfferCover, offerFrame } from "./offer";
@@ -10,11 +11,6 @@ import { PlanModels } from "./plan-models";
 
 type MonthlyPlans = FunctionReturnType<typeof api.billing.polar.offers>["plans"];
 export type Destination = keyof typeof planNames | "portal";
-
-function monthlyPrice(amount: number, currency: string) {
-  const format = new Intl.NumberFormat("fr-FR", { style: "currency", currency });
-  return format.format(amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
-}
 
 export function Plans({ plans, studioFactor, busy, visit, portal }: {
   plans: MonthlyPlans;
@@ -33,7 +29,7 @@ export function Plans({ plans, studioFactor, busy, visit, portal }: {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="flex items-baseline gap-1.5 text-sm text-muted-foreground">
                   <strong className="text-[clamp(1.5rem,9cqw,1.875rem)] leading-9 tracking-tight text-foreground tabular-nums">
-                    {monthlyPrice(amount, currency)}
+                    {formatPrice(amount, currency)}
                   </strong>
                   / mois
                 </p>

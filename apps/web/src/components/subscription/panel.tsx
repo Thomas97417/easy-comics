@@ -14,9 +14,10 @@ import { SubscriptionDetails } from "./details";
 import { OfferCover, offerFrame } from "./offer";
 import { PlanModels } from "./plan-models";
 import { Plans, type Destination } from "./plans";
+import { TopupReceipt, Topups } from "./topups";
 import { Usage } from "./usage";
 
-export function SubscriptionPanel({ ownerId, checkout }: { ownerId: string; checkout?: boolean }) {
+export function SubscriptionPanel({ ownerId, checkout, recharge }: { ownerId: string; checkout?: boolean; recharge?: string }) {
   const connection = useAgentAccess(ownerId);
   const offers = useQuery(api.billing.polar.offers);
   const redirect = useAction(api.billing.polar.redirect);
@@ -48,6 +49,7 @@ export function SubscriptionPanel({ ownerId, checkout }: { ownerId: string; chec
 
   return (
     <div className="space-y-6">
+      {recharge && <TopupReceipt checkoutId={recharge} />}
       {sub ? (
         <section className={cn(offerFrame, "@container me-1")}>
           <OfferCover tier={sub.tier} />
@@ -88,6 +90,8 @@ export function SubscriptionPanel({ ownerId, checkout }: { ownerId: string; chec
           {portal}
         </div>
       )}
+
+      {(!!sub?.packs?.length || offers.hasTopups) && <Topups subscription={sub} />}
 
       {sub?.tier === "pro" && offers.portal && (
         <section aria-label="Découvrir Trame Studio" className={cn(offerFrame, "@container me-1")}>
