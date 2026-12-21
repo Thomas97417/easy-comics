@@ -1,11 +1,12 @@
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import { Check, Info, LoaderCircle, OctagonX, TriangleAlert, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import "./toast.css";
 
 type Position = "bottom-left" | "bottom-right";
-type ToastData = { position?: Position };
+type ToastData = { position?: Position; icon?: ReactNode };
 
 const statuses = {
   success: { Icon: Check, color: "bg-emerald-300" },
@@ -68,7 +69,7 @@ function Toast({ item }: { item: ToastPrimitive.Root.ToastObject<ToastData> }) {
           "data-behind:opacity-0 data-expanded:opacity-100 motion-safe:transition-opacity",
         )}
       >
-        <ToastIcon type={item.type} />
+        {item.data?.icon ?? <ToastIcon type={item.type} />}
         <div className="flex min-w-0 flex-1 items-center gap-2 max-[400px]:flex-col max-[400px]:items-start">
           <div className="min-w-0 flex-1 space-y-0.5 wrap-anywhere">
             <ToastPrimitive.Title data-slot="toast-title" className="text-sm leading-5 font-bold text-pretty" />

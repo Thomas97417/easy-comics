@@ -11,8 +11,8 @@ import { publicationPortraitFrame } from "../publication-portrait";
 import { DiscoverSeriesCard } from "./discover-series-card";
 import { DiscoverVisitContext } from "./use-discover-visit";
 
-const chapterGrid = "grid grid-cols-2 items-start gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-5 sm:gap-y-8";
-const seriesGrid = "grid grid-cols-2 items-start gap-x-3 gap-y-6 min-[34rem]:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] sm:gap-x-4 sm:gap-y-7";
+export const discoverColumns = "sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-5";
+const discoverGrid = cn("grid grid-cols-2 items-start gap-x-4 gap-y-6 sm:gap-y-8", discoverColumns);
 
 type Props = {
   series: boolean;
@@ -84,7 +84,7 @@ export function DiscoverResults(props: Props) {
       {!visible.length && (previous || status === "Exhausted") && displayed.emptyState}
       <div
         ref={ref} data-discover-results="" aria-busy={!!previous || placeholders > 0} inert={!!previous}
-        className={cn(grid ? (series ? seriesGrid : chapterGrid) : comicList,
+        className={cn(grid ? discoverGrid : comicList,
           previous && "opacity-60 transition-opacity delay-300 motion-reduce:duration-0")}
       >
         {visible.map((item) => (

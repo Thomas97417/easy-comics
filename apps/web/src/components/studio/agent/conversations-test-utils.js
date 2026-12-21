@@ -114,7 +114,7 @@ function mockConversations(draftKey, implicit, cards, series) {
           }
           memories.push(narrative);
           turns.set(conversationKey, {
-            _id: requestId, requestId, text, status: "planning", settings: settingsByConversation.get(conversationKey) ?? defaultOptions,
+            _id: crypto.randomUUID(), requestId, text, status: "planning", settings: settingsByConversation.get(conversationKey) ?? defaultOptions,
             attachments: [], outputs: [], spent: 0, costKnown: true,
           });
           const item = summaries.find((summary) => summary.conversationKey === conversationKey);
@@ -130,6 +130,7 @@ function mockConversations(draftKey, implicit, cards, series) {
         }
       }
       publish();
+      if (getFunctionName(mutation) === "agent/turns:send") return turns.get(conversationKey)._id;
     },
   };
   return {

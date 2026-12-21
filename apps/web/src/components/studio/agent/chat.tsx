@@ -21,6 +21,7 @@ import { uploadPageReference, uploadReference, type FileId } from "@/lib/comic/a
 import { BillingContext } from "@/components/subscription/access";
 import { SubscriptionAccess } from "./subscription-access";
 import { Composer } from "./composer";
+import type { PendingMessage } from "./message-exchange";
 import { Messages } from "./messages";
 import { Options } from "./options";
 import { useAgentSettings } from "./use-agent-settings";
@@ -51,6 +52,10 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   const referencesTrigger = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const [outgoing, setOutgoing] = useState<PendingMessage>();
+  // The subscription can publish the saved turn before the mutation promise settles.
+  const preview = outgoing && !thread.turns.some((turn) => turn.requestId === outgoing.requestId) ? outgoing : undefined;
+  const empty = !thread.turns.length && !preview;
   const active = thread.turns.find((t) => t._id === thread.active);
   const proposal = useProposal(props, thread.archived ? undefined : active);
   // An archived result must not apply itself to the canvas, even when restored.
@@ -120,6 +125,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       );
     } finally {
       pending.current = false;
+      setOutgoing(undefined);
       setBusy(false);
     }
   }
@@ -130,7 +136,10 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
     const ok = await run(async () => {
       const requestId = crypto.randomUUID();
       const recap = includeSeries && previous;
-      const inputs = draftImageInputs(studio.page, from === "chat" ? pictures.chat.images : pictures.batch.images);
+      const gallery = from === "chat" ? pictures.chat : pictures.batch;
+      setOutgoing({ requestId, text, annotations: studio.annotations, attachments, gallery });
+      setReferencesOpen(false);
+      const inputs = draftImageInputs(studio.page, gallery.images);
       if (attachments.length + inputs.attachments.length + Number(!!(recap && recap.image)) > maxAgentAttachments)
         throw new Error("Quatre pièces jointes maximum, y compris les images d’une autre page.");
       const context = contextSchema.parse({
@@ -201,7 +210,6 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
     if (ok) {
       if (from === "chat") pictures.clear();
       draft.clear();
-      setReferencesOpen(false);
     }
     return !!ok;
   }
@@ -219,9 +227,10 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
           openConnections={openConnections}
         />
       )}
-      {thread.turns.length > 0 && (
+      {!empty && (
         <Messages
           draftKey={draftKey}
+          pending={preview}
           replay={!active && thread.settings.director && chatConnected
             ? source => run(() => replay({ draftKey, conversationKey, source })) : undefined}
           pages={comic.pages}
@@ -277,7 +286,8 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         attachSelection={pictures.attach}
         hasStory={story.length > 0}
         includeMemory={includeMemory}
-        empty={thread.turns.length === 0}
+        empty={empty}
+        sending={!!outgoing}
         referencesOpen={referencesOpen}
         busy={busy}
         active={!!thread.active}

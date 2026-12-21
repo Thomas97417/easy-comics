@@ -5,7 +5,7 @@ import { DiscoverVisitContext, useDiscoverVisit } from "@/components/comics/disc
 import { RouteListCacheContext } from "@/hooks/use-route-list";
 import type { DiscoverSearch } from "@/lib/comic/discover-history";
 import { creatorRanking, featuredSeries, recentChapters, recentSeries } from "@/lib/comic/route-lists";
-import { formatArgs, isSeriesSort, parseSeriesTags, seriesListArgs } from "@/lib/comic/series-sort";
+import { formatArgs, isSeriesSort, parseSeriesTags, seriesCatalogArgs } from "@/lib/comic/series-sort";
 import { discoverMetadata } from "@/lib/seo/discover";
 import { publicHead } from "@/lib/seo/head";
 
@@ -32,13 +32,11 @@ export const Route = createFileRoute("/decouvrir")({
       ]);
       return;
     }
-    const filter = formatArgs(deps.format);
-    if (deps.vue !== "series") return recentChapters.loadPublic(context, filter, preload);
-    const args = { ...seriesListArgs(deps.tri, deps.tags), ...filter };
-    if (!args.sort && !args.tags) return recentSeries.loadPublic(context, args, preload);
+    if (deps.vue !== "series") return recentChapters.loadPublic(context, formatArgs(deps.format), preload);
+    const { catalog, featured } = seriesCatalogArgs(deps.tri, deps.tags, deps.format);
     await Promise.all([
-      recentSeries.loadPublic(context, args, preload),
-      featuredSeries.loadPublic(context, filter, preload),
+      recentSeries.loadPublic(context, catalog, preload),
+      featured && featuredSeries.loadPublic(context, featured, preload),
     ]);
   },
   head: ({ match }) => {

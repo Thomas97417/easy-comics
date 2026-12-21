@@ -18,9 +18,9 @@ const sortIndexes = {
   suivies: "follows", chapitres: "chapters", titre: "title",
 } as const;
 
-export function rankedSeries(ctx: QueryCtx, sort: Infer<typeof seriesSort>, tags: SeriesTag[], webtoon?: boolean) {
+export function rankedSeries(ctx: QueryCtx, sort: Infer<typeof seriesSort>, tags: SeriesTag[], webtoon?: boolean, excludedTags: SeriesTag[] = []) {
   // Les anciennes entrées par tag restent utilisables avant même la reprise du catalogue.
-  const catalog = tags.length > 1 ? stream(ctx.db, schema).query("seriesCatalog") : ctx.db.query("seriesCatalog");
+  const catalog = tags.length > 1 || excludedTags.length ? stream(ctx.db, schema).query("seriesCatalog") : ctx.db.query("seriesCatalog");
   const tagKey = tags[0];
   const index = sortIndexes[sort];
   const items = webtoon === undefined
@@ -28,12 +28,14 @@ export function rankedSeries(ctx: QueryCtx, sort: Infer<typeof seriesSort>, tags
     : catalog.withIndex(`by_format_${index}`, (q) => q.eq("webtoon", webtoon || undefined).eq("tagKey", tagKey));
   const ordered = items.order(sort === "anciennes" || sort === "titre" ? "asc" : "desc");
   if (!("map" in ordered)) return ordered;
-  // Le premier tag fournit l’ordre et le curseur. Vérifier les autres avant de remplir la page.
+  // Sans tag requis, l’entrée globale du catalogue fournit l’ordre et le curseur.
+  // Vérifier les deux listes avant de remplir la page.
   return ordered.map(async ({ seriesId, viewCount }) => {
     const series = await ctx.db.get(seriesId);
     if (!series) return null;
     const assigned = new Set(tagsForSeries(series));
-    return tags.every((tag) => assigned.has(tag)) ? { seriesId, viewCount, series } : null;
+    if (excludedTags.some(tag => assigned.has(tag)) || !tags.every(tag => assigned.has(tag))) return null;
+    return { seriesId, viewCount, series };
   });
 }
 

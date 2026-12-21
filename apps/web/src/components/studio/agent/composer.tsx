@@ -4,6 +4,7 @@ import { maxDictationSeconds } from "@my-better-t-app/backend/agent/dictation";
 import { annotationError } from "@/lib/comic/agent/annotations";
 import type { studioRequest } from "@/lib/comic/agent/studio-annotations";
 import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/components/ui/toast";
 import type { ComicPage, LayerEntry } from "@/lib/comic/model";
@@ -41,6 +42,7 @@ type Props = Pick<AgentProps, "editor"> & {
   attachSelection: (page: ComicPage, entries: LayerEntry[]) => void;
   reuseAttachments?: boolean;
   busy?: boolean;
+  sending?: boolean;
   stop?: () => void;
   submit: (text: string, attachments: ComposerAttachment[], includeMemory: boolean, includeSeries?: boolean) => Promise<boolean>;
   options: ReactNode;
@@ -65,11 +67,13 @@ export function Composer({
   attachSelection,
   reuseAttachments,
   busy,
+  sending,
   stop,
   submit,
   options,
 }: Props) {
   const [text, setText] = useState("");
+  const [unsent, setUnsent] = useState("");
   const [shareSeries, setShareSeries] = useState(false);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const defaultField = useRef<HTMLTextAreaElement>(null);
@@ -131,15 +135,24 @@ export function Composer({
         onSubmit={async (event) => {
           event.preventDefault();
           if (!canSend) return;
+          const input = field.current;
+          setText("");
+          let sent = false;
           try {
-            const sent = canShare && shareSeries ? await submit(text.trim(), attachments, includeMemory, true)
+            sent = canShare && shareSeries ? await submit(text.trim(), attachments, includeMemory, true)
               : await submit(text.trim(), attachments, includeMemory);
             if (!sent) return;
+            setUnsent("");
             setShareSeries(false);
-            setText((current) => (current === text ? "" : current));
             setAttachments([]);
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Erreur lors de l’envoi.");
+          } finally {
+            // Keep the failed request separate if the next draft is already underway.
+            if (!sent && text) {
+              if (input?.value && input.value !== text) setUnsent(text);
+              else setText(text);
+            }
           }
         }}
       >
@@ -161,7 +174,19 @@ export function Composer({
           )}
         </ComposerContext>
         <div className="flex min-h-20 flex-col overflow-y-auto rounded-xl border border-input bg-background transition-colors focus-within:border-foreground/50 [scrollbar-width:thin]">
-          <div className="shrink-0">
+          {!sending && <div className="shrink-0">
+            {unsent && (
+              <div className="px-3 pt-2 text-xs">
+                <p className="line-clamp-2 whitespace-pre-wrap text-muted-foreground">{unsent}</p>
+                <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => {
+                  setText((current) => current ? unsent + "\n" + current : unsent);
+                  setUnsent("");
+                  field.current?.focus();
+                }}>
+                  Insérer le message non envoyé
+                </Button>
+              </div>
+            )}
             {!!draft?.notes.length && <MessageAnnotations notes={draft.notes} draft={draft} />}
             {studio?.notice && <p className="px-3 pt-2 text-[11px] leading-4 text-muted-foreground">{studio.notice}</p>}
             {draft?.revisingPreview && (
@@ -182,7 +207,7 @@ export function Composer({
                 Les pièces jointes du découpage précédent seront réutilisées.
               </p>
             )}
-          </div>
+          </div>}
           <MessageField
             ref={field}
             contextId={contextId}

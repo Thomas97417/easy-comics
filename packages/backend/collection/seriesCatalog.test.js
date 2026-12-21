@@ -49,11 +49,17 @@ test("les six tris paginent tout le catalogue public, y compris les ex æquo et 
     titre: [...recent].sort((a, b) => a.title.localeCompare(b.title, "fr", { numeric: true, sensitivity: "base" })),
   };
   for (const [sort, order] of Object.entries(expected)) {
-    for (const tags of [[], ["Aventure"], ["Humour", "Action"], ["Humour", "Shōnen", "Aventure", "Action", "Isekai"]]) {
-      const filtered = order.filter((entry) => tags.every((tag) => entry.tags.includes(tag)));
+    for (const { tags, excludedTags = [] } of [
+      { tags: [] }, { tags: ["Aventure"] }, { tags: ["Humour", "Action"] },
+      { tags: ["Humour", "Shōnen", "Aventure", "Action", "Isekai"] },
+      { tags: [], excludedTags: ["Action"] },
+      { tags: ["Humour"], excludedTags: ["Sport", "Isekai"] },
+    ]) {
+      const filtered = order.filter((entry) => tags.every((tag) => entry.tags.includes(tag))
+        && excludedTags.every((tag) => !entry.tags.includes(tag)));
       let cursor = null;
       for (let start = 0; start < filtered.length; start += 12) {
-        const result = await t.query(api.comicSeries.list, { sort, tags, paginationOpts: { cursor, numItems: 12 } });
+        const result = await t.query(api.comicSeries.list, { sort, tags, excludedTags, paginationOpts: { cursor, numItems: 12 } });
         expect(result.page).toMatchObject(filtered.slice(start, start + 12));
         expect(result.isDone).toBe(start + 12 >= filtered.length);
         cursor = result.continueCursor;
@@ -73,6 +79,10 @@ test("les six tris paginent tout le catalogue public, y compris les ex æquo et 
       cursor = isDone ? null : continueCursor;
     } while (cursor);
     expect(result).toMatchObject(matches);
+    const excluded = await t.query(api.comicSeries.list, {
+      excludedTags: ["Action"], webtoon, paginationOpts: { cursor: null, numItems: 20 },
+    });
+    expect(excluded.page).toMatchObject(series.filter((_, i) => i % 2 === 1 && ((i + 1) % 3 === 0) === webtoon).reverse());
   }
 });
 
@@ -87,4 +97,27 @@ test("la reprise du catalogue utilise le genre des anciennes séries, même apr�
   const tags = ["Science-fiction"];
   const result = await t.query(api.comicSeries.list, { tags, paginationOpts: { cursor: null, numItems: 12 } });
   expect(result.page).toMatchObject([{ _id: seriesId, tags }]);
+  const excluded = await t.query(api.comicSeries.list, { excludedTags: tags, paginationOpts: { cursor: null, numItems: 12 } });
+  expect(excluded.page).toEqual([]);
+});
+
+test("les exclusions préservent les séries sans tag et refusent les filtres contradictoires ou inconnus", async () => {
+  const t = createConvexTest({ "./comicSeries.ts": () => import("../convex/comicSeries") });
+  await t.run(async ctx => {
+    for (const [i, tags] of [[], ["Humour"], ["Action"], ["Humour", "Action"]].entries()) {
+      await ctx.db.insert("series", {
+        ownerId: "author", title: "Série " + i, description: "", tags,
+        chapterCount: 1, likeCount: 0, lastPublishedAt: i + 1,
+      });
+    }
+  });
+  await t.mutation(internal.comicSeries.backfillCatalog, {});
+  const list = (excludedTags, tags) => t.query(api.comicSeries.list, {
+    tags, excludedTags, paginationOpts: { cursor: null, numItems: 12 },
+  });
+  expect((await list(["Action", "Humour"])).page.map(item => item.title)).toEqual(["Série 0"]);
+  expect((await list(["Action"], ["Humour"])).page.map(item => item.title)).toEqual(["Série 1"]);
+  await expect(list(["Action"], ["Action"])).rejects.toThrow("tags");
+  await expect(list(["Inconnu"])).rejects.toThrow("tags");
+  await expect(list(["Action", "Action"])).rejects.toThrow("tags");
 });
