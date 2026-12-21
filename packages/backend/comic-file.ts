@@ -48,9 +48,14 @@ function isManifest(value: unknown): value is ComicManifest {
 }
 
 // The archive starts with the JSON byte length, then the JSON and its original image bytes.
+export async function readManifestSize(file: Blob) {
+  if (file.size < 4) throw new Error("Taille du projet invalide.");
+  return new DataView(await file.slice(0, 4).arrayBuffer()).getUint32(0);
+}
+
 export async function inspectComicFile(file: Blob, totalSize = file.size) {
-  if (file.size < 4 || totalSize > maxComicFileSize || totalSize < file.size) throw new Error("Taille du projet invalide.");
-  const length = new DataView(await file.slice(0, 4).arrayBuffer()).getUint32(0);
+  if (totalSize > maxComicFileSize || totalSize < file.size) throw new Error("Taille du projet invalide.");
+  const length = await readManifestSize(file);
   const offset = 4 + length;
   if (length > maxManifestSize || offset > file.size) throw new Error("Projet illisible.");
   const manifest: unknown = JSON.parse(await file.slice(4, offset).text());

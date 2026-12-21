@@ -1,4 +1,4 @@
-import { discard, fileInfo } from "../files/storage";
+import { discard } from "../files/storage";
 import { fileId, metadata } from "../files/model";
 import { reserve, receive } from "../files/uploads";
 import { organize, organizePages } from "../files/organize";
@@ -51,7 +51,7 @@ export const publish = internalMutation({
     const { series, publications, filenames, seriesIds } = await planImport(ctx, ownerId, expectedName, edition(sequences));
     if (!publications.length) return { imported: false };
     await Promise.all(filenames.map(async (name) => {
-      const file = files[name] && await fileInfo(ctx, files[name]);
+      const file = files[name] && await ctx.db.get(files[name]);
       const type = name.endsWith(".comic") ? comicFileType : name.endsWith(".jpg") ? "image/jpeg" : "image/webp";
       const limit = type === comicFileType ? maxComicFileSize : maxPublicationPageSize;
       if (!file || !file.size || file.size > limit || file.contentType !== type) throw new ConvexError(`Fichier invalide : ${name}`);

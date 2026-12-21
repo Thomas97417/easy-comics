@@ -2,8 +2,9 @@ import { afterAll, beforeAll, afterEach, beforeEach, expect, jest, mock, spyOn, 
 import { api, internal } from "../convex/_generated/api";
 import * as env from "../convex/env";
 import { authComponent } from "../convex/auth";
+import { maxManifestSize } from "../comic-file";
 import { sha256 } from "../storage/signature";
-import { fileInfo, fileUrl, deleteFile } from "../convex/files/storage";
+import { fileUrl } from "../convex/files/storage";
 import { folders } from "../convex/files/paths";
 import { organize } from "../convex/files/organize";
 import { createConvexTest } from "./convex";
@@ -84,13 +85,6 @@ test("un dépôt IA est personnel, à usage unique et ne crée aucun fichier Con
   expect(await t.run(ctx => ctx.db.system.query("_storage").collect())).toHaveLength(0);
 });
 
-test("l’expiration abandonne les réservations inutilisées", async () => {
-  const { t, alice } = setup();
-  const id = await upload(alice, jpeg, "agent");
-  await t.mutation(internal.files.uploads.expire, { ids: [id] });
-  expect(await t.run(ctx => ctx.db.get(id))).toBeNull();
-});
-
 test("une copie interrompue garde la source lisible et peut être relancée", async () => {
   const { t, alice } = setup();
   const id = await upload(alice, jpeg, "publication");
@@ -113,8 +107,7 @@ test("une copie interrompue garde la source lisible et peut être relancée", as
   expect(fetch.mock.calls).toHaveLength(calls);
 });
 
-test("enregistrer et publier en direct conserve le brouillon privé et expose la page du lecteur", async () => {
-  const { t, alice, bob } = setup();
+async function saveDraft(alice) {
   const manifest = JSON.stringify({ version: 1, comic: { title: "Test", pages: [{}] }, assets: [] });
   const length = new DataView(new ArrayBuffer(4));
   length.setUint32(0, manifest.length);
@@ -122,7 +115,67 @@ test("enregistrer et publier en direct conserve le brouillon privé et expose la
   const id = await upload(alice, archive, "draft");
   const saved = await alice.fetch("/comics/draft?draftKey=" + draftKey + "&revision=0&upload=" + id, { method: "POST" });
   expect(saved.status).toBe(200);
-  const project = await saved.json();
+  return { archive, id, project: await saved.json() };
+}
+
+function draftWithImage(size, declaredSize = size) {
+  const image = new Uint8Array(size);
+  const manifest = new Blob([JSON.stringify({
+    version: 1, comic: { title: "L’été", pages: [{}] }, assets: [{ type: "image/png", size: declaredSize }],
+  })]);
+  const header = new DataView(new ArrayBuffer(4));
+  header.setUint32(0, manifest.size);
+  return {
+    size: manifest.size,
+    blob: new Blob([header.buffer, manifest, image], { type: "application/octet-stream" }),
+  };
+}
+
+for (const hint of [true, false]) {
+  test("validation du manifeste sans transférer les images " + (hint ? "avec indication" : "sans indication"), async () => {
+    const { alice } = setup();
+    const { blob, size } = draftWithImage(maxManifestSize + 100);
+    const id = await upload(alice, blob, "draft", draftKey);
+    const url = "/comics/draft?draftKey=" + draftKey + "&revision=0&upload=" + id;
+    const response = await alice.fetch(url + (hint ? "&manifestSize=" + size : ""), { method: "POST" });
+    expect(response.status).toBe(200);
+    expect((await response.json()).title).toBe("L’été");
+    const reads = fetch.mock.calls.filter(([, options]) => options.method === "GET");
+    expect(reads.map(([url]) => Number(new URL(url).searchParams.get("prefix"))))
+      .toEqual(hint ? [size + 4] : [4, size + 4]);
+  });
+}
+
+test("une longueur falsifiée ou une archive tronquée est refusée et la réservation est retirée", async () => {
+  const { t, alice } = setup();
+  const { blob, size } = draftWithImage(24);
+  const reject = async (archive, hint) => {
+    const id = await upload(alice, archive, "draft", draftKey);
+    const url = "/comics/draft?draftKey=" + draftKey + "&revision=0&upload=" + id + "&manifestSize=" + hint;
+    expect((await alice.fetch(url, { method: "POST" })).status).toBe(400);
+    expect(await t.run(ctx => ctx.db.get(id))).toBeNull();
+  };
+  await reject(blob, size - 1);
+  await reject(blob, size + 1);
+  const truncated = draftWithImage(24, 25);
+  await reject(truncated.blob, truncated.size);
+  expect(await t.run(ctx => ctx.db.query("comicProjects").first())).toBeNull();
+});
+
+test("les longueurs impossibles sont refusées avant la lecture R2", async () => {
+  const { alice } = setup();
+  const { blob } = draftWithImage(maxManifestSize + 100);
+  for (const hint of ["NaN", "1.5", "0", String(maxManifestSize + 1)]) {
+    const id = await upload(alice, blob, "draft", draftKey);
+    const url = "/comics/draft?draftKey=" + draftKey + "&revision=0&upload=" + id + "&manifestSize=" + hint;
+    expect((await alice.fetch(url, { method: "POST" })).status).toBe(400);
+  }
+  expect(fetch.mock.calls.every(([, options]) => options.method === "PUT")).toBe(true);
+});
+
+test("enregistrer et publier en direct conserve le brouillon privé et expose la page du lecteur", async () => {
+  const { t, alice, bob } = setup();
+  const { archive, id, project } = await saveDraft(alice);
   const args = "?projectId=" + project._id + "&revision=1";
   expect((await bob.fetch("/comics/draft" + args)).status).toBe(404);
   const src = (await alice.fetch("/comics/draft" + args)).headers.get("location");
@@ -155,32 +208,19 @@ test("enregistrer et publier en direct conserve le brouillon privé et expose la
   expect(await t.run(ctx => ctx.db.system.query("_storage").collect())).toHaveLength(0);
 });
 
-test("une archive Convex reste intacte et inaccessible, même si une miniature R2 est disponible", async () => {
+test("seul le propriétaire peut obtenir la miniature R2 de la révision actuelle", async () => {
   const { t, alice, bob } = setup();
-  const projectId = await t.run(async ctx => {
-    const original = await ctx.storage.store(new Blob(["ancienne archive"]));
-    return ctx.db.insert("comicProjects", {
-      ownerId: "alice", revision: 1, title: "Test", draftKey, original, updatedAt: 0, pageCount: 1,
-    });
-  });
-  const path = "/comics/draft?projectId=" + projectId + "&revision=1";
-  expect((await alice.fetch(path)).status).toBe(404);
-  expect(await alice.query(api.comicProjects.getMine, { projectId })).toMatchObject({
-    archiveUnavailable: true, hasThumbnail: false,
-  });
-  const { original } = await t.run(ctx => ctx.db.get(projectId));
-  expect(await t.query(internal.files.storage.resolve, { id: original })).toBeNull();
-  await t.mutation(internal.files.storage.remove, { ids: [original] });
-  expect(fetch).not.toHaveBeenCalled();
-  const ref = { projectId, revision: 1 };
+  const { project } = await saveDraft(alice);
+  const ref = { projectId: project._id, revision: project.revision };
+  expect(project.hasThumbnail).toBe(false);
   const id = await upload(alice, jpeg, "thumbnail");
   expect((await t.run(ctx => ctx.db.get(id))).key).toStartWith("thumbnails/projects/");
   await t.action(internal.comicProjects.uploadThumbnail, { ...ref, image: id, ownerId: "alice" });
+  expect((await alice.query(api.comicProjects.getMine, { projectId: project._id })).hasThumbnail).toBe(true);
   expect(await bob.action(api.comicProjects.getThumbnail, ref)).toBeNull();
+  expect(await alice.action(api.comicProjects.getThumbnail, { ...ref, revision: 2 })).toBeNull();
   const signed = await alice.action(api.comicProjects.getThumbnail, ref);
   expect(await (await fetch(signed)).arrayBuffer()).toEqual(await jpeg.arrayBuffer());
-  expect(await t.run(ctx => ctx.db.system.query("_storage").collect())).toHaveLength(1);
-  expect(await t.run(ctx => ctx.db.query("r2Files").collect())).toHaveLength(1);
 });
 
 test("une fausse image JPEG ne peut pas être attachée malgré une empreinte valide", async () => {
@@ -201,45 +241,27 @@ test("sans configuration R2, aucun envoi ne bascule sur le stockage Convex", asy
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test("les anciennes références restent inertes dans le catalogue, le lecteur, l’atelier et l’agent", async () => {
-  const { t, alice } = setup();
-  const { publicationId, projectId, fileId } = await t.run(async ctx => {
-    const old = await ctx.storage.store(jpeg);
-    const creatorId = await ctx.db.insert("creators", { userId: "alice", name: "Alice" });
-    const publicationId = await ctx.db.insert("publications", {
-      creatorId, title: "Test", description: "", pages: [old], cover: old, likeCount: 0, commentCount: 0,
-    });
-    const projectId = await ctx.db.insert("comicProjects", {
-      ownerId: "alice", publicationId, revision: 1, title: "Test", draftKey, original: old,
-      thumbnail: old, updatedAt: 0, pageCount: 1,
-    });
-    const fileId = await ctx.db.insert("agentFiles", { ownerId: "alice", draftKey, storage: old });
-    return { publicationId, projectId, fileId };
-  });
-  const paginationOpts = { cursor: null, numItems: 10 };
-  expect((await t.query(api.comicPublications.list, { paginationOpts })).page)
-    .toMatchObject([{ cover: null, featureCover: null }]);
-  expect(await t.query(api.comicPublications.get, { publicationId })).toMatchObject({ cover: null, pages: [null] });
-  expect((await t.query(internal.comics.thumbnails.missing, { table: "publications", cursor: null })).targets).toEqual([]);
-  expect(await alice.query(api.comicProjects.getMine, { projectId })).toMatchObject({
-    archiveUnavailable: true, hasThumbnail: false, live: { cover: null },
-  });
-  expect(await alice.action(api.comicProjects.getThumbnail, { projectId, revision: 1 })).toBeNull();
-  expect((await alice.query(api.comics.versions.history, { projectId, paginationOpts })).page)
-    .toMatchObject([{ editable: false, unavailable: true }]);
-  const response = await alice.fetch("/comics/agent?draftKey=" + draftKey + "&fileId=" + fileId);
-  expect(response.status).toBe(404);
-  expect(response.headers.has("Location")).toBe(false);
+test("le schéma et les fonctions de stockage refusent les identifiants hors R2", async () => {
+  const { t } = setup();
+  const id = await t.run(ctx => ctx.db.insert("creators", { userId: "alice", name: "Alice" }));
+  await expect(t.run(ctx => ctx.db.insert("comicProjects", {
+    ownerId: "alice", revision: 1, title: "Test", draftKey, original: id, updatedAt: 0, pageCount: 1,
+  }))).rejects.toThrow(/r2Files/);
+  await expect(t.run(ctx => ctx.db.insert("agentFiles", {
+    ownerId: "alice", draftKey, storage: id,
+  }))).rejects.toThrow(/r2Files/);
+  await expect(t.query(internal.files.storage.resolve, { id })).rejects.toThrow(/r2Files/);
+  await expect(t.mutation(internal.files.storage.remove, { ids: [id] })).rejects.toThrow(/r2Files/);
+  expect(await t.run(ctx => ctx.db.get(id))).toMatchObject({ name: "Alice" });
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test("un identifiant hors R2 est ignoré avant toute consultation de métadonnées", async () => {
-  const ctx = { db: { normalizeId: (table) => {
-    expect(table).toBe("r2Files");
-    return null;
-  } } };
-  expect(await fileInfo(ctx, "ancien")).toBeNull();
-  expect(await fileUrl(ctx, "ancien")).toBeNull();
-  await deleteFile(ctx, "ancien");
-  expect(fetch).not.toHaveBeenCalled();
+test("une réservation R2 en attente ou expirée ne fournit jamais d’URL", async () => {
+  const { t, alice } = setup();
+  const id = await upload(alice, jpeg, "agent");
+  expect(await t.query(internal.files.storage.resolve, { id })).toBeNull();
+  await t.mutation(internal.files.uploads.expire, { ids: [id] });
+  expect(await t.run(ctx => ctx.db.get(id))).toBeNull();
+  expect(await t.query(internal.files.storage.resolve, { id })).toBeNull();
+  await t.mutation(internal.files.storage.remove, { ids: [id] });
 });

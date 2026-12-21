@@ -56,7 +56,7 @@ export const run = internalAction({
       ];
       for (const { fileId, label } of inputs) {
         const size = label.startsWith("Rendu") ? 1200 : originals.length > 4 ? 480 : 900;
-        parts.push({ type: "text", content: label }, imagePart(await reference(ctx, turn, provider, { fileId, label, size })));
+        parts.push({ type: "text", content: label }, imagePart(await reference(ctx, turn, { fileId, label, size })));
       }
       // Measure this call independently, even if earlier image costs were unavailable.
       const tracker = trackPlanning({ ...turn, costKnown: true, spent: 0 }, async update => {

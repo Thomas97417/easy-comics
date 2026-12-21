@@ -1,25 +1,25 @@
 import { receive } from "./files/uploads";
 import { organize } from "./files/organize";
 import { folders } from "./files/paths";
-import { isR2File, deleteFile, discard, fileInfo, resolveFile, storeFile } from "./files/storage";
+import { deleteFile, discard, resolveFile, storeFile } from "./files/storage";
 import { fileId } from "./files/model";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import { hasJpegSignature, maxThumbnailSize } from "../comic-file";
+import { hasJpegSignature, maxComicTitleLength, maxThumbnailSize } from "../comic-file";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { action, internalAction, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
 import { syncSeriesCatalog } from "./comics/seriesCatalog";
-import { findProjectByDraft, publicationCover, requireComicUser } from "./comics/shared";
+import { comicText, findProjectByDraft, publicationCover, requireComicUser } from "./comics/shared";
 import { shareSavedCards } from "./agent/cardSeries";
-import { archiveLegacy, backupDraft, releaseOriginal, restoreVersion } from "./comics/versions";
+import { beforeDraftChange, releaseOriginal, restoreVersion } from "./comics/versions";
 import { getViewCounter } from "./comics/views";
 import { setChapterPublished } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
 
-function projectSummary(ctx: QueryCtx, project: Doc<"comicProjects">) {
+function projectSummary(project: Doc<"comicProjects">) {
   return {
     _id: project._id,
     draftKey: project.draftKey,
@@ -34,8 +34,8 @@ function projectSummary(ctx: QueryCtx, project: Doc<"comicProjects">) {
     publicationVersion: project.publicationId ? project.publicationVersion ?? 1 : undefined,
     publishedRevision: project.publishedRevision ?? (project.publicationId && project.revision === 1 ? 1 : undefined),
     revision: project.revision,
-    hasThumbnail: isR2File(ctx, project.thumbnail),
-    ...(!isR2File(ctx, project.original) && { archiveUnavailable: true }),
+    archiveRevision: project.archiveRevision,
+    hasThumbnail: !!project.thumbnail,
     updatedAt: project.updatedAt,
     publicationId: project.publicationId,
     publicationIsPrivate: project.publicationIsPrivate,
@@ -102,7 +102,7 @@ export const listMine = query({
     }
     const result = await projects.paginate(paginationOpts);
     const page = await Promise.all(result.page.map(async (project) => ({
-      ...projectSummary(ctx, project),
+      ...projectSummary(project),
       createdAt: project._creationTime,
       publication: await projectPublication(ctx, project),
     })));
@@ -166,7 +166,7 @@ async function studioProject(ctx: QueryCtx, project: Doc<"comicProjects">) {
   const publication = project.publicationId && await ctx.db.get(project.publicationId);
   const seriesId = publication?.seriesId ?? project.scheduled?.seriesId;
   return {
-    ...projectSummary(ctx, project),
+    ...projectSummary(project),
     ...(publication && { live: await publishedInfo(ctx, publication) }),
     ...(seriesId && { seriesId, chapter: publication?.chapter }),
   };
@@ -210,7 +210,7 @@ export const getOwned = internalQuery({
 });
 
 const revisionRef = { projectId: v.id("comicProjects"), revision: v.number() };
-const thumbnailInput = { ...revisionRef, image: v.union(v.bytes(), v.id("r2Files")) };
+const thumbnailInput = { ...revisionRef, image: v.union(v.bytes(), fileId) };
 
 export const saveThumbnail = mutation({
   args: thumbnailInput,
@@ -252,7 +252,7 @@ export const attachThumbnail = internalMutation({
   },
 });
 
-// Pour R2, une URL privée de cinq minutes est émise après contrôle du propriétaire.
+// Une URL privée de cinq minutes est émise après contrôle du propriétaire.
 export const getThumbnail = action({
   args: revisionRef,
   handler: async (ctx, { projectId, revision }): Promise<string | null> => {
@@ -261,6 +261,24 @@ export const getThumbnail = action({
     const project = await ctx.runQuery(internal.comicProjects.getOwned, { projectId, ownerId: user._id });
     if (!project?.thumbnail || project.revision !== revision) return null;
     return resolveFile(ctx, project.thumbnail);
+  },
+});
+
+export const rename = mutation({
+  args: { ...revisionRef, title: v.string() },
+  handler: async (ctx, { projectId, revision, title }) => {
+    const user = await requireComicUser(ctx);
+    const project = await findOwnedProject(ctx, projectId, user._id);
+    if (!project) throw new ConvexError("Projet introuvable.");
+    if (revision !== project.revision) throw new ConvexError("Le brouillon a changé. Vérifiez-le avant de le renommer.");
+    const name = comicText(title, maxComicTitleLength, "Le titre", true);
+    if (name === project.title) return projectSummary(project);
+    await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
+    await beforeDraftChange(ctx, project, true);
+    await ctx.db.patch(projectId, {
+      title: name, revision: revision + 1, archiveRevision: project.archiveRevision ?? revision, updatedAt: Date.now(),
+    });
+    return projectSummary((await ctx.db.get(projectId))!);
   },
 });
 
@@ -274,7 +292,7 @@ export const restore = mutation({
     await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
     const restored = await restoreVersion(ctx, project, versionId);
     await shareSavedCards(ctx, restored);
-    return projectSummary(ctx, restored);
+    return projectSummary(restored);
   },
 });
 
@@ -294,13 +312,13 @@ export const store = internalMutation({
     const { ownerId, draftKey, original, revision, title, pageCount } = args;
     const project = await findProjectByDraft(ctx, ownerId, draftKey);
 
-    if (project) {
+    if (project && project.title === title) {
       const [current, upload] = await Promise.all([
-        fileInfo(ctx, project.original),
-        fileInfo(ctx, original),
+        ctx.db.get(project.original),
+        ctx.db.get(original),
       ]);
       if (current && upload && current.sha256 === upload.sha256) {
-        return { project: projectSummary(ctx, project), usedUpload: false };
+        return { project: projectSummary(project), usedUpload: false };
       }
     }
 
@@ -308,27 +326,23 @@ export const store = internalMutation({
     const webtoon = args.slices ? true as const : undefined;
     if (project && project.webtoon !== webtoon) return null;
     const updates = {
-      title, pageCount, original, revision: revision + 1, updatedAt: Date.now(), thumbnail: undefined,
+      title, pageCount, original, revision: revision + 1, archiveRevision: undefined, updatedAt: Date.now(), thumbnail: undefined,
       webtoon, slices: args.slices, targetSeries: args.targetSeries,
     };
     if (project) {
-      await archiveLegacy(ctx, project);
-      if (args.backup) await backupDraft(ctx, project);
-      if (project.scheduled?.revision === project.revision && !project.scheduled.original) {
-        await ctx.db.patch(project._id, { scheduled: { ...project.scheduled, original: project.original, pageCount: project.pageCount } });
-      }
+      await beforeDraftChange(ctx, project, !!args.backup);
       await ctx.db.patch(project._id, updates);
       await organize(ctx, original, folders.project(ownerId, project._id));
       if (project.targetSeries !== updates.targetSeries) await shareSavedCards(ctx, project);
       if (project.scheduled?.revision !== project.revision && !args.backup) await releaseOriginal(ctx, project.original);
       if (project.thumbnail) await deleteFile(ctx, project.thumbnail);
-      return { project: projectSummary(ctx, (await ctx.db.get(project._id))!), usedUpload: true };
+      return { project: projectSummary((await ctx.db.get(project._id))!), usedUpload: true };
     }
     const projectId = await ctx.db.insert("comicProjects", { ownerId, draftKey, ...updates });
     await organize(ctx, original, folders.project(ownerId, projectId));
     if (args.targetSeries) await shareSavedCards(ctx, { ownerId, draftKey });
     await recordCreations(ctx, ownerId);
     const created = (await ctx.db.get(projectId))!;
-    return { project: projectSummary(ctx, created), usedUpload: true };
+    return { project: projectSummary(created), usedUpload: true };
   },
 });

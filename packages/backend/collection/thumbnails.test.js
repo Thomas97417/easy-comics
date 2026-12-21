@@ -1,14 +1,37 @@
-import { mockObjectTransfers, seedFile, publicUrl, testBlob } from "../testing/objects";
-import { afterEach, beforeEach, expect, jest, mock, test } from "bun:test";
+import { workerWithImages, seedFile, publicUrl, testBlob } from "../testing/objects";
+import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test";
 import sharp from "sharp";
 import { api, internal } from "../convex/_generated/api";
 import { setChapterPublished } from "../convex/comics/visibility";
 import { createConvexTest } from "../testing/convex";
 
 const paginationOpts = { cursor: null, numItems: 12 };
+// Seule la liaison Images est simulée. La signature, le Worker et les écritures R2
+// passent par le même parcours que lors d’une publication.
+const pixels = async stream => sharp(Buffer.from(await new Response(stream).arrayBuffer()));
+const send = workerWithImages({
+  info: async stream => (await pixels(stream)).metadata(),
+  input(stream) {
+    return {
+      transform({ width, height, fit }) {
+        expect(fit).toBe("scale-down");
+        return {
+          async output({ format, quality }) {
+            expect(format).toBe("image/webp");
+            const image = await pixels(stream);
+            const bytes = await image.resize(width, height, { fit: "inside", withoutEnlargement: true })
+              .webp({ quality }).toBuffer();
+            return { image: () => new Blob([bytes]).stream() };
+          },
+        };
+      },
+    };
+  },
+});
+
 beforeEach(() => {
   jest.useFakeTimers();
-  mockObjectTransfers();
+  spyOn(globalThis, "fetch").mockImplementation(send);
 });
 afterEach(() => {
   jest.clearAllTimers();
@@ -49,8 +72,79 @@ async function setup() {
     const bytes = await t.run(async (ctx) => (await testBlob(ctx, id)).arrayBuffer());
     return sharp(bytes).metadata();
   };
-  return { t, first, get, url, publish, search, generate, metadata };
+  async function republish(identical = false) {
+    const { projectId, source } = await t.run(async ctx => {
+      const project = await ctx.db.query("comicProjects").filter(q => q.eq(q.field("publicationId"), first._id)).unique();
+      await ctx.db.patch(project._id, { revision: 2 });
+      const updated = identical ? page : await sharp(page).resize(800).jpeg().toBuffer();
+      const source = await seedFile(ctx, new Blob([updated], { type: "image/jpeg" }));
+      return { projectId: project._id, source };
+    });
+    const result = await t.mutation(internal.comics.publishing.publish, {
+      ownerId: "artist", name: "Camille", projectId, revision: 2, baseVersion: 1, description: "", pages: [source],
+    });
+    expect(result.publicationId).toBe(first._id);
+    return source;
+  }
+  const jobs = () => t.run(ctx => ctx.db.system.query("_scheduled_functions").collect());
+  return { t, first, get, url, publish, republish, jobs, search, generate, metadata };
 }
+
+test("une republication détache les deux formats partagés et les supprime une seule fois", async () => {
+  const { t, first, get, url, generate, republish, jobs } = await setup();
+  await generate({ id: first._id, source: first.pages[0] });
+  const { cardThumbnail, searchThumbnail } = await get(first._id);
+  const links = await Promise.all([url(cardThumbnail), url(searchThumbnail)]);
+  const source = await republish();
+  expect((await get(first._id)).cardThumbnail).toBeUndefined();
+  expect((await get(first.seriesId)).searchThumbnail).toBeUndefined();
+  expect(await get(cardThumbnail)).toBeNull();
+  expect(await get(searchThumbnail)).toBeNull();
+  expect(await get(first.pages[0])).not.toBeNull();
+  const deletes = (await jobs()).filter(j => j.name === "files/storage:erase");
+  expect(deletes).toHaveLength(2);
+  for (const job of deletes) await t.action(internal.files.storage.erase, job.args[0]);
+  for (const link of links) expect((await fetch(link)).status).toBe(404);
+  expect(await generate({ id: first._id, source })).toBe(true);
+  const current = await get(first._id);
+  expect(current.cardThumbnail).toBeTruthy();
+  expect((await get(first.seriesId)).cardThumbnail).toBe(current.cardThumbnail);
+});
+
+test("une couverture identique réutilise les miniatures sans lancer de nouveau traitement", async () => {
+  const { first, get, generate, republish, jobs } = await setup();
+  await generate({ id: first._id, source: first.pages[0] });
+  const { cardThumbnail, searchThumbnail } = await get(first._id);
+  const before = await jobs();
+  const source = await republish(true);
+  expect(source).not.toBe(first.pages[0]);
+  expect(await get(first._id)).toMatchObject({ cardThumbnail, searchThumbnail });
+  expect(await get(first.seriesId)).toMatchObject({ cover: source, cardThumbnail, searchThumbnail });
+  expect(await jobs()).toHaveLength(before.length);
+});
+
+test("le dernier lien d’un autre chapitre ou d’une autre série protège chaque miniature", async () => {
+  const { t, first, get, generate, republish, publish, jobs } = await setup();
+  await generate({ id: first._id, source: first.pages[0] });
+  const { cardThumbnail, searchThumbnail } = await get(first._id);
+  const second = await publish("Autre série");
+  await t.run(async ctx => {
+    await ctx.db.patch(second._id, { cardThumbnail });
+    await ctx.db.patch(second.seriesId, { searchThumbnail });
+  });
+  await republish();
+  expect(await get(cardThumbnail)).not.toBeNull();
+  expect(await get(searchThumbnail)).not.toBeNull();
+  expect((await jobs()).filter(j => j.name === "files/storage:erase")).toHaveLength(0);
+});
+
+test("un lien de miniature atypique ne permet pas de supprimer une page originale", async () => {
+  const { t, first, get, republish, jobs } = await setup();
+  await t.run(ctx => ctx.db.patch(first._id, { searchThumbnail: first.pages[0] }));
+  await republish();
+  expect(await get(first.pages[0])).not.toBeNull();
+  expect((await jobs()).filter(j => j.name === "files/storage:erase")).toHaveLength(0);
+});
 
 test("la série et son chapitre partagent une grande miniature de carte et une petite pour la recherche", async () => {
   const { t, first, get, url, search, generate, metadata } = await setup();
@@ -60,6 +154,17 @@ test("la série et son chapitre partagent une grande miniature de carte et une p
   const job = jobs.find((entry) => entry.name === "comics/thumbnailWorker:generate");
   expect(await generate(job.args[0])).toBe(true);
   expect(await generate(job.args[0])).toBe(false);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const [urlSent, options] = fetch.mock.calls[0];
+  expect(options.method).toBe("POST");
+  expect(options.body).toBeUndefined();
+  const signed = new URL(urlSent);
+  for (const size of ["card", "search"]) {
+    expect(signed.searchParams.get(size)).toStartWith("thumbnails/catalog/");
+  }
+  signed.searchParams.delete("search");
+  expect((await send(signed, options)).status).toBe(403);
+  expect((await send(urlSent, options)).status).toBe(409);
   const { searchThumbnail, cardThumbnail } = await get(first._id);
   expect(await get(first.seriesId)).toMatchObject({ searchThumbnail, cardThumbnail });
   expect(await metadata(searchThumbnail)).toMatchObject({ format: "webp", width: 160, height: 224 });
@@ -95,6 +200,9 @@ test("les anciennes cartes utilisent l’original jusqu’à la génération du 
   const batch = await t.query(internal.comics.thumbnails.missing, { table: "publications", cursor: null });
   expect(batch.targets).toEqual([{ id: first._id, source, sizes: ["card"] }]);
   expect((await t.action(internal.comics.thumbnailWorker.backfill, {})).created).toBe(1);
+  const params = new URL(fetch.mock.calls.at(-1)[0]).searchParams;
+  expect(params.has("card")).toBe(true);
+  expect(params.has("search")).toBe(false);
   const { cardThumbnail } = await get(first._id);
   expect((await latest()).cover).toBe(await url(cardThumbnail));
   expect((await get(first._id)).searchThumbnail).toBe(searchThumbnail);
@@ -125,4 +233,48 @@ test("la reprise est idempotente et la miniature suit la visibilité du chapitre
   expect(await metadata(cardThumbnail)).toMatchObject({ width: 660, height: 283 });
   const { page } = await t.query(api.comicSeries.list, { paginationOpts });
   expect(page[0]).toMatchObject({ cover: await url(cardThumbnail), featureCover: await url(cover) });
+});
+
+test("le Worker lit la source temporaire en attendant son classement dans R2", async () => {
+  const { t, get, first, generate, metadata } = await setup();
+  const source = first.pages[0];
+  const file = await get(source);
+  const destination = "publications/story/" + crypto.randomUUID();
+  await t.run(ctx => ctx.db.patch(source, { destination }));
+  expect(await generate({ id: first._id, source })).toBe(true);
+  const url = new URL(fetch.mock.calls[0][0]);
+  expect(url.pathname).toBe("/" + destination);
+  expect(url.searchParams.get("from")).toBe(file.key);
+  expect(await metadata((await get(first._id)).cardThumbnail)).toMatchObject({ format: "webp" });
+});
+
+test("une couverture remplacée pendant le traitement ne reçoit aucune miniature obsolète", async () => {
+  const { t, get, first, generate } = await setup();
+  fetch.mockImplementationOnce(async (url, options) => {
+    const result = await send(url, options);
+    await t.run(async ctx => {
+      const cover = await seedFile(ctx, new Blob(["autre"]));
+      await ctx.db.patch(first._id, { cover });
+    });
+    return result;
+  });
+  expect(await generate({ id: first._id, source: first.pages[0] })).toBe(false);
+  expect((await get(first._id)).cardThumbnail).toBeUndefined();
+  expect((await get(first.seriesId)).searchThumbnail).toBeUndefined();
+  const jobs = await t.run(ctx => ctx.db.system.query("_scheduled_functions").collect());
+  expect(jobs.filter(job => job.name === "files/storage:erase")).toHaveLength(2);
+});
+
+test("une réponse incomplète ne crée pas de références et permet de relancer le traitement", async () => {
+  const { t, get, first, generate } = await setup();
+  const target = { id: first._id, source: first.pages[0] };
+  fetch.mockImplementationOnce(async (url, options) => {
+    const { card } = await (await send(url, options)).json();
+    return Response.json({ card }, { status: 201 });
+  });
+  await expect(generate(target)).rejects.toThrow();
+  expect((await get(first._id)).cardThumbnail).toBeUndefined();
+  const jobs = await t.run(ctx => ctx.db.system.query("_scheduled_functions").collect());
+  expect(jobs.filter(job => job.name === "files/storage:erase")).toHaveLength(2);
+  expect(await generate(target)).toBe(true);
 });

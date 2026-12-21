@@ -64,7 +64,9 @@ export const uploadComicDraft = httpAction(async (ctx, request) => {
 
   const limited = await limitFileRequest(ctx, "saveDraft", user._id);
   if (limited) return limited;
-  const staged = upload ? await receive(ctx, user._id, "draft", [upload], draftKey).catch(() => null) : null;
+  const hint = url.searchParams.get("manifestSize");
+  const staged = upload ? await receive(ctx, user._id, "draft", [upload], draftKey,
+    hint === null ? undefined : Number(hint)).catch(() => null) : null;
   if (upload && !staged) return fail("Envoi R2 invalide.", 400);
   let original: FileId | undefined = staged?.[0].id;
   let usedUpload = false;
@@ -72,7 +74,9 @@ export const uploadComicDraft = httpAction(async (ctx, request) => {
     const file = staged?.[0].blob ?? await request.blob();
     if (file.size > maxComicFileSize) return fail("Le projet dépasse 80 Mio.", 413);
     const archive = await inspectComicFile(file, staged?.[0].size).catch(() => null);
-    if (!archive) return fail("Le projet est illisible ou contient trop de pages.", 400);
+    if (!archive || (staged && archive.offset !== file.size)) {
+      return fail("Le projet est illisible ou contient trop de pages.", 400);
+    }
     const { comic } = archive.manifest;
     const title = comic.title.trim();
     if (!title || title.length > maxComicTitleLength) return fail("Donnez au projet un titre de 1 à 120 caractères.", 400);

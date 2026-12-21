@@ -1,13 +1,11 @@
 "use node";
-import { generateImage } from "@tanstack/ai";
-import { createGeminiImage } from "@tanstack/ai-gemini";
-import { createOpenaiImage } from "@tanstack/ai-openai";
+import { openaiRatios, type DirectDrawing } from "../../storage/directRequest";
 import { imageModels, providerNames, type DirectProvider } from "../../agent/models";
 import type { Drawing } from "../../agent/validate";
 import type { Doc } from "../_generated/dataModel";
 import {
-  closestRatio, drawingPrompt, imageRatios, imagePart, ProviderError, providerTimeout,
-  type DrawingResponse, type Reference,
+  closestRatio, drawingPrompt, imageRatios, ProviderError, providerTimeout,
+  type Reference,
 } from "./generation";
 
 export const geminiConfig = {
@@ -23,30 +21,18 @@ export const openaiConfig = {
   timeout: providerTimeout,
   maxRetries: 0,
 };
-const openaiSizes = { "1:1": "1024x1024", "2:3": "1024x1536", "3:2": "1536x1024" } as const;
 
-type Turn = Doc<"agentTurns">;
-
-export async function draw(key: string, turn: Turn, drawing: Drawing, references: Reference[]): Promise<DrawingResponse> {
-  const model = imageModels[turn.settings.imageModel as keyof typeof imageModels];
-  if (!model || model.provider === "openrouter" || model.provider === "trame") throw new ProviderError("Modèle d’illustration indisponible.");
-  const text = drawingPrompt(turn, drawing, references);
-  const prompt = references.length ? [{ type: "text", content: text } as const, ...references.map(imagePart)] : text;
-  const options = { prompt, threadId: turn._id, numberOfImages: 1, timeout: providerTimeout, debug: false };
-  const result = model.provider === "gemini"
-    ? await generateImage({
-        ...options,
-        adapter: createGeminiImage(model.model, key, geminiConfig),
-        size: `${closestRatio(drawing.aspect, imageRatios)}_1K`,
-        modelOptions: { store: false },
-      })
-    : await generateImage({
-        ...options,
-        adapter: createOpenaiImage(model.model, key, openaiConfig),
-        size: openaiSizes[closestRatio(drawing.aspect, ["1:1", "2:3", "3:2"])],
-        modelOptions: { quality: "medium", output_format: "png" },
-      });
-  return { base64: result.images[0]?.b64Json };
+export function drawingRequest(apiKey: string, turn: Doc<"agentTurns">, drawing: Drawing, references: Reference[]): DirectDrawing {
+  const id = turn.settings.imageModel;
+  const model = imageModels[id as keyof typeof imageModels];
+  if (!model || (model.provider !== "gemini" && model.provider !== "openai")) {
+    throw new ProviderError("Modèle d’illustration indisponible.");
+  }
+  return {
+    apiKey, model: id, prompt: drawingPrompt(turn, drawing, references),
+    aspect: closestRatio(drawing.aspect, model.provider === "openai" ? openaiRatios : imageRatios),
+    references: references.map(({ url, mimeType }) => ({ url, mimeType })),
+  };
 }
 
 export function directError(provider: DirectProvider, error: unknown) {

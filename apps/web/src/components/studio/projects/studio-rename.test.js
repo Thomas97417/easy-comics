@@ -23,7 +23,7 @@ function enter(input, value) {
 
 test("un chapitre publié change de titre dans le brouillon, même si sa série porte le même nom", async () => {
   await mockSeries();
-  const mutation = mock();
+  const mutation = mock(async () => ({ ...chapter, title: "Le retour", revision: 2 }));
   const { ui, button, selected } = await mount(chapter, url, chapter.title, { series: sameTitle, mutation });
   const dialog = await renameDialog(ui, /Chapitre 1 ·/, "Renommer le chapitre");
   const input = dialog.getByLabelText("Nom du chapitre");
@@ -36,6 +36,11 @@ test("un chapitre publié change de titre dans le brouillon, même si sa série 
   expect(button("Série · " + sameTitle.title)).toBeTruthy();
   expect(button("Publier les modifications")).toBeTruthy();
   expect(mutation).not.toHaveBeenCalled();
+  fireEvent.mouseDown(button(/Chapitre 1 ·/), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: "Enregistrer maintenant" }));
+  await waitFor(() => expect(mutation).toHaveBeenCalledTimes(1));
+  expect(getFunctionName(mutation.mock.calls[0][0])).toBe("comicProjects:rename");
+  expect(mutation.mock.calls[0][1]).toEqual({ projectId: chapter._id, revision: 1, title: "Le retour" });
 });
 
 test("renommer la série envoie uniquement son titre et garde le chapitre en ligne intact", async () => {

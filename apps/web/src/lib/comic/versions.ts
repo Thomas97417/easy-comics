@@ -5,6 +5,7 @@ import { request, type SavedProject } from "./cloud";
 import { loadImage } from "./images";
 import { fillFrame, newPage, newPanel, type Comic } from "./model";
 import { decodeComicFile } from "./project-file";
+import { localProject } from "./local-project";
 
 export type ChapterVersion = FunctionReturnType<typeof api.comics.versions.history>["page"][number];
 
@@ -32,8 +33,12 @@ export function publicationAction(project?: SavedProject | null, dirty = false) 
 }
 
 export async function versionSource(project: SavedProject, version: ChapterVersion, signal?: AbortSignal) {
+  if (version.sourceRevision === project.revision) {
+    const { draft } = await localProject(project, "saved", signal);
+    if (draft) return { ...draft.comic, title: version.title };
+  }
   const response = await request("/comics/draft", { projectId: project._id, versionId: version.id }, { signal });
-  return decodeComicFile(await response.blob());
+  return { ...await decodeComicFile(await response.blob()), title: version.title };
 }
 
 // Les anciens chapitres peuvent avoir perdu leurs calques avant le versionnement.

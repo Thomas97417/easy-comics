@@ -122,18 +122,24 @@ Configurer également les URL de retour OAuth chez chaque fournisseur en fonctio
 
 ### Fichiers et avatars avec Cloudflare R2
 
-Les nouveaux fichiers passent par un [Worker Cloudflare](packages/backend/storage/worker.ts) lié à un bucket R2 privé. La [configuration Wrangler](packages/backend/storage/wrangler.jsonc) cible le développement. Utiliser un bucket, un Worker et une clé distincts par environnement.
+L’application stocke ses fichiers dans un bucket R2 privé. Le [Worker Cloudflare](packages/backend/storage/worker.ts) gère les transferts. La [configuration Wrangler](packages/backend/storage/wrangler.jsonc) cible le développement. Utiliser un bucket, un Worker et une clé distincts par environnement.
 
-1. Créer le bucket privé dans la juridiction choisie et configurer la liaison `FILES` dans Wrangler. Depuis `packages/backend/storage`, déployer le Worker avec `bunx wrangler deploy`.
+1. Créer le bucket privé dans la juridiction choisie et configurer les liaisons `FILES` (R2) et `IMAGES` (Cloudflare Images) dans Wrangler. Depuis `packages/backend/storage`, déployer le Worker avec `bunx wrangler deploy`.
 2. Créer un secret aléatoire dédié d’au moins 32 caractères. Utiliser `bunx wrangler secret put FILES_SECRET` et saisir le secret à l’invite. Le Worker refuse les accès tant que la clé manque.
 3. Depuis `packages/backend`, enregistrer le même secret avec `bunx --bun convex env set FILES_SECRET` et l’origine HTTPS du Worker avec `bunx --bun convex env set FILES_URL`. Ces deux variables restent côté serveur. Déployer Convex avant le frontend.
-4. Vérifier la connexion avec `bunx --bun convex run files/check:connection`. La commande crée un petit objet aléatoire, contrôle sa lecture complète et partielle, son empreinte et les accès, puis le supprime. Tous les résultats doivent être vrais.
+4. Vérifier la connexion avec `bunx --bun convex run files/check:connection`. La commande crée une petite archive de test, vérifie ses accès, son empreinte et la lecture du manifeste avec et sans taille annoncée, puis la supprime. Tous les résultats doivent être vrais.
 
-Convex conserve les métadonnées dans `r2Files` et vérifie le propriétaire avant de signer un téléchargement privé de cinq minutes. Le navigateur envoie directement les fichiers à Cloudflare avec une URL de quinze minutes liée au contenu. Les réservations abandonnées expirent après une heure. Les cartes publiques et les pages publiées ont des liens réutilisables pendant six à sept jours et un cache d’un jour. Une personne qui possède déjà une URL peut encore la lire jusqu’à expiration si l’objet existe.
+Convex conserve les métadonnées dans `r2Files` et vérifie le propriétaire avant de signer un téléchargement privé de cinq minutes. Le navigateur envoie directement les fichiers à Cloudflare avec une URL de quinze minutes liée au contenu. Les réservations abandonnées expirent après une heure. Les liens publics restent valables six à sept jours. Le navigateur peut garder une image publique jusqu’à 24 heures, dans la limite de la validité du lien.
+
+Le [cache des images publiques](packages/backend/storage/publicImages.ts) utilise l’[API Cache de Cloudflare](https://developers.cloudflare.com/workers/runtime-apis/cache/). Le Worker vérifie la signature, la méthode et l’expiration à chaque requête. Seuls les `GET` complets des pages, couvertures, miniatures du catalogue et avatars publics peuvent partager une copie par objet R2 pendant une heure dans chaque centre de données. Le renouvellement quotidien du lien réutilise cette copie. Lors d’une suppression, le Worker retire la copie du centre qui traite la requête. Les copies des autres centres et celles des navigateurs peuvent subsister jusqu’à leur expiration.
+
+Pour vérifier le cache, observer l’en-tête `X-Trame-Cache` dans l’onglet Réseau du navigateur, cache navigateur désactivé. Un premier `GET` sur une image absente du cache renvoie `MISS`. Une nouvelle lecture depuis le même centre renvoie `HIT` après la mise en cache. Les liens privés, les aperçus, les lectures partielles et les requêtes `HEAD` contournent le cache partagé (`BYPASS`). Le contrôle de signature précède ce cache, y compris pour les liens déjà utilisés.
 
 Les aperçus, les téléchargements et l’insertion dans une planche partagent le [cache des images de l’agent](apps/web/src/lib/comic/agent/image-cache.ts). TanStack Query garde chaque fichier en mémoire dans l’onglet pendant dix minutes après sa dernière utilisation. Au-delà de 32 Mio de fichiers inactifs, les plus anciens sont retirés en premier. La déconnexion et le changement de compte ou de session vident ce cache et annulent les transferts en cours. Les images déjà intégrées aux brouillons restent dans les projets.
 
-L’application conserve les anciennes références `_storage` uniquement pour une éventuelle migration. Elle ne lit, ne copie et ne supprime aucun fichier de Convex Storage et n’y écrit plus, même en cas de panne ou de configuration R2 absente. Les anciennes images et archives sont indisponibles en ligne. L’atelier peut toujours ouvrir une copie locale du brouillon si elle existe. Les anciennes URL Convex déjà diffusées peuvent encore fonctionner hors de l’application. Les requêtes de données et les traitements côté serveur, notamment l’IA, peuvent encore consommer de l’egress Convex.
+Le [schéma des fichiers](packages/backend/convex/files/model.ts) accepte uniquement les identifiants de `r2Files`. Avant de déployer ce schéma sur un environnement existant, vérifier les références des projets, des versions, des publications programmées, des chapitres, des séries, des avatars de recherche et des fichiers de l’agent. Toute référence à `_storage` doit avoir été migrée ou retirée, même si Convex Storage est vide. Le déploiement ne transfère aucun fichier automatiquement.
+
+Si R2 est indisponible, les envois échouent. Les requêtes de données et les traitements côté serveur, notamment l’IA, peuvent encore consommer de l’egress Convex.
 
 Les variables `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` et `R2_SECRET_ACCESS_KEY` du composant historique restent utiles aux installations qui ont déjà des avatars S3.
 
@@ -156,13 +162,15 @@ Une publication programmée peut utiliser `staging/` jusqu’à sa parution. Év
 
 ### Agent IA de l’atelier
 
-L’agent accepte les comptes API personnels et, en option, [l’abonnement Trame via Polar](#abonnements-trame-avec-polar). Les créateurs peuvent choisir séparément le fournisseur de la conversation et celui des illustrations. Convex utilise TanStack AI pour les conversations avec Google Gemini, OpenAI et OpenRouter. Les illustrations passent par TanStack AI pour Gemini et OpenAI et par l’API dédiée aux images pour OpenRouter. La [connexion OAuth PKCE d’OpenRouter](https://openrouter.ai/docs/guides/overview/auth/oauth) revient sur `/api/openrouter`. Pour OpenRouter, configurer `SITE_URL` sur Convex avec l’origine exacte de l’application, en HTTPS en production.
+L’agent accepte les comptes API personnels et, en option, [l’abonnement Trame via Polar](#abonnements-trame-avec-polar). Les créateurs peuvent choisir séparément le fournisseur de la conversation et celui des illustrations. Convex utilise TanStack AI pour les conversations avec Google Gemini, OpenAI et OpenRouter. La [connexion OAuth PKCE d’OpenRouter](https://openrouter.ai/docs/guides/overview/auth/oauth) revient sur `/api/openrouter`. Pour OpenRouter, configurer `SITE_URL` sur Convex avec l’origine exacte de l’application, en HTTPS en production.
 
-#### Images OpenRouter et Trame
+#### Images de l’agent
 
 Déployer le Worker de fichiers avec les liaisons `FILES` et `IMAGES` avant les fonctions Convex. Le Worker utilise [Cloudflare Images](https://developers.cloudflare.com/images/optimization/binding/) pour les zooms de page et les aperçus redimensionnés des annotations et du mode Directeur. Ces opérations consomment des transformations Images. Les références en taille d’origine passent directement par R2.
 
-- Convex vérifie le propriétaire et le brouillon, puis signe les accès privés aux références pour cinq minutes. Chaque étape utilise le fournisseur choisi pour cette étape. Les intégrations directes Gemini et OpenAI conservent leur traitement d’images dans Convex.
+- Pour tous les fournisseurs, Convex vérifie le propriétaire et le brouillon, puis signe les accès privés aux références pour cinq minutes. Les fournisseurs chargent les images directement via ces liens. Le cache CDN public les exclut.
+- Avec une connexion directe, Convex transmet au Worker privé de Trame les consignes, les liens et la clé personnelle du fournisseur dans le corps d’un POST signé en HTTPS. Le Worker utilise cette clé en mémoire pour un appel à [Gemini Interactions](https://aistudio.google.com/docs/image-generation) ou à [OpenAI Images](https://developers.openai.com/api/docs/guides/image-generation). Il ne suit aucune redirection et n’enregistre ni la clé ni le contenu des diagnostics du fournisseur. Ne pas journaliser les corps des requêtes.
+- Le Worker réserve la destination R2 avant l’appel pour bloquer les envois en double. Il décode le résultat, contrôle son format et sa taille (12 Mo maximum) et remplace la réservation par l’image privée. Convex reçoit uniquement la taille, le format et l’empreinte SHA-256. En cas d’échec, Convex programme le nettoyage de la réservation après l’expiration de la commande.
 - Pour chaque illustration approuvée, Convex soumet une seule [tâche OpenRouter](https://openrouter.ai/docs/guides/overview/multimodal/image-generation#asynchronous-image-jobs) et consulte son état. Le compte doit autoriser les URL temporaires. La rétention zéro (ZDR) est incompatible avec ces tâches. Aucune nouvelle commande ni transmission en Base64 ne suit un refus.
 - OpenRouter conserve une copie temporaire de l’image et fournit une [URL signée valable 24 heures](https://openrouter.ai/docs/guides/features/zdr#signed-urls-for-generated-media). Traiter ce lien comme un secret. Convex le transmet dans le corps d’un POST signé au Worker, qui importe directement le fichier dans R2 après contrôle du format et de la taille (12 Mo maximum). Les clés OpenRouter restent dans Convex. Seuls l’identifiant R2 et les métadonnées sont conservés pour accéder à l’image.
 - Si le suivi ou l’import échoue, vérifier la facturation avant de reprendre. Une génération terminée peut être payante même si le fichier n’a pas pu être enregistré.
@@ -371,6 +379,12 @@ En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `r
 3. Ouvrir le menu du titre du chapitre ou du projet pour accéder à **Exporter** et à **Historique des versions**. Dans l’historique, comparer au brouillon ou restaurer une version. La restauration et le remplacement conservent le brouillon précédent. La publication en ligne et les sorties programmées restent inchangées.
 4. Dans **Mes créations**, le menu du projet permet de retirer un chapitre. À la remise en ligne, on peut reprendre la dernière publication ou publier les modifications.
 
+Si seul le titre change, **Mes créations** et l’atelier enregistrent une nouvelle révision dans Convex en conservant l’archive R2 et la miniature privée. L’historique permet de retrouver le titre précédent. Le titre du brouillon ou de la version consultée prévaut sur celui de l’archive jusqu’à la prochaine sauvegarde complète.
+
+Lors d’une sauvegarde complète, le navigateur envoie l’archive à R2 et indique à Convex la longueur du manifeste JSON en octets. Convex demande au Worker les quatre octets d’en-tête et le manifeste dans une seule lecture. Si le client omet la longueur, Convex lit d’abord l’en-tête. Le serveur compare la longueur réelle à celle reçue, limite le manifeste à 2 Mio et vérifie que la taille des images déclarées correspond au reste de l’archive. La validation ne transfère aucune des images du brouillon à Convex.
+
+Les aperçus, les comparaisons, les miniatures privées et la publication réutilisent une copie IndexedDB synchronisée du même compte, du même projet et de la même archive. Après un renommage, `archiveRevision` indique depuis quelle révision les pages sont inchangées. En l’absence de copie compatible, le navigateur télécharge l’archive depuis R2. Les retouches locales non synchronisées restent accessibles dans l’atelier.
+
 Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaque nouvelle version conserve sa source et son rendu dans le stockage. Les anciennes publications sont intégrées à l’historique à la demande. Lorsque la source ne peut plus être identifiée, la restauration récupère uniquement les images, dans les limites du format du projet.
 
 ## Composer une planche dans l’atelier
@@ -458,7 +472,11 @@ Lorsqu’un créateur modifie son nom dans les paramètres de son compte, Better
 
 ## Générer les miniatures du catalogue et de la recherche
 
-Convex génère deux miniatures WebP en arrière-plan à la publication et à l’import. Les cartes du catalogue utilisent le format de 720 × 1 440 px maximum, adapté aux écrans haute densité. La recherche utilise le format de 160 × 224 px maximum. Les proportions sont conservées sans agrandir les petites images. Une série et un chapitre qui partagent la même couverture réutilisent les deux fichiers. Le carrousel, les fiches détaillées et le lecteur gardent les originaux.
+Déployer le Worker de fichiers avec les liaisons `FILES` et `IMAGES` avant les fonctions Convex. À la publication et à l’import, Convex envoie une requête signée au Worker. Celui-ci lit la couverture dans R2, utilise Cloudflare Images pour générer les formats manquants et les écrit en WebP dans R2. Seules les métadonnées reviennent à Convex. Ces opérations consomment des transformations Images.
+
+Les cartes du catalogue utilisent le format de 720 × 1 440 px maximum, adapté aux écrans haute densité. La recherche utilise le format de 160 × 224 px maximum. Les proportions sont conservées sans agrandir les petites images. Une série et un chapitre qui partagent la même couverture réutilisent les deux fichiers. Le carrousel, les fiches détaillées et le lecteur gardent les originaux.
+
+Lors d’une republication, une couverture de même taille et de même empreinte SHA-256 conserve ses miniatures. En cas de remplacement, la mutation vérifie les deux formats dans les index des chapitres et des séries avant de retirer une ancienne miniature de `thumbnails/catalog/`. Seule la perte de la dernière référence déclenche la suppression de l’objet R2 après validation de la transaction. Les couvertures originales et l’historique sont conservés.
 
 Pour un catalogue existant, y compris si les miniatures de recherche ont déjà été générées, déployer le schéma et les fonctions Convex puis lancer la commande suivante depuis `packages/backend` sur le déploiement concerné.
 
@@ -466,7 +484,7 @@ Pour un catalogue existant, y compris si les miniatures de recherche ont déjà 
 bunx --bun convex run comics/thumbnailWorker:backfill
 ```
 
-Cette commande ignore les couvertures encore référencées dans Convex Storage. Le premier lot lance automatiquement les suivants, par groupes de 16 chapitres puis de 16 séries. La commande peut être relancée, seuls les formats manquants sont générés. Les cartes affichent la couverture d’origine en attendant leur miniature.
+Le premier lot lance automatiquement les suivants, par groupes de 16 chapitres puis de 16 séries. La commande peut être relancée, seuls les formats manquants sont générés. Les cartes affichent la couverture d’origine en attendant leur miniature.
 
 Les avatars de recherche sont des WebP carrés de 112 pixels. Ils sont générés à la première publication et à chaque changement de photo, à partir des envois sur Trame ou des photos Google et GitHub. Le navigateur peut afficher directement les autres URL de profil, sauf celles du stockage de fichiers Convex. Les profils sans photo gardent leur initiale.
 
