@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { ConvexProvider } from "convex/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { JSDOM } from "jsdom";
 import { act, cleanup, renderHook } from "@testing-library/react/pure";
@@ -13,6 +14,7 @@ const previous = {
 process.env.VITE_CONVEX_URL = "http://localhost:3210";
 process.env.VITE_CONVEX_SITE_URL = "http://localhost:3211";
 const { useProposal } = await import("./use-proposal");
+const { AgentImageProvider } = await import("./image-session");
 const files = await import("../../../lib/comic/agent/files");
 for (const [key, value] of Object.entries(previous)) {
   if (value === undefined) delete process.env[key];
@@ -24,7 +26,9 @@ test("refuser puis restaurer des cases conserve les identifiants, les fichiers e
   const saved = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window, document: window.document });
   const images = { b: new Blob(["quai"]), a: new Blob(["gare"]) };
-  const load = spyOn(files, "drawingBlob").mockImplementation(async (_, id) => images[id]);
+  const queries = new QueryClient();
+  const load = spyOn(files, "fetchImage").mockImplementation(async (_, id) => images[id]);
+  const prepare = spyOn(files, "drawingBlob").mockImplementation(async blob => blob);
   const page = newPage("Ouverture");
   const initialDraft = { draftKey: crypto.randomUUID(), comic: { title: "Test", pages: [page] } };
   const pageId = "suite";
@@ -48,7 +52,9 @@ test("refuser puis restaurer des cases conserve les identifiants, les fichiers e
     const { result } = renderHook(() => {
       const editor = useComicEditor({ initialDraft });
       return { editor, proposal: useProposal({ editor, visible: true, registerReview, closePanel: () => {} }, turn) };
-    }, { wrapper: ({ children }) => createElement(ConvexProvider, { client }, children) });
+    }, { wrapper: ({ children }) => createElement(ConvexProvider, { client },
+      createElement(QueryClientProvider, { client: queries },
+        createElement(AgentImageProvider, { owner: "alice", sessionId: "session" }, children))) });
     await act(async () => {});
     const original = review.pages[0];
     expect(original.layers[0].source).toBe(images.a);
@@ -70,6 +76,8 @@ test("refuser puis restaurer des cases conserve les identifiants, les fichiers e
   } finally {
     cleanup();
     load.mockRestore();
+    prepare.mockRestore();
+    queries.clear();
     window.close();
     Object.assign(globalThis, saved);
   }

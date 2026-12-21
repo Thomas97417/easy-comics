@@ -1,8 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
+import { useContext } from "react";
 import { ImageIcon } from "lucide-react";
 import { useObjectUrl } from "@/hooks/use-object-url";
-import { fetchImage, type FileId } from "@/lib/comic/agent/files";
+import type { FileId } from "@/lib/comic/agent/files";
+import { agentImageQuery } from "@/lib/comic/agent/image-cache";
 import { cn } from "@/lib/utils";
+import { AgentImageSession } from "./image-session";
 
 export function Thumbnail({
   source,
@@ -32,14 +35,8 @@ export function Thumbnail({
 }
 
 export function useSavedImage(draftKey: string, file: FileId, enabled = true) {
-  const { data, isError } = useQuery({
-    queryKey: ["agent-image", draftKey, file],
-    queryFn: ({ signal }) => fetchImage(draftKey, file, signal),
-    enabled,
-    staleTime: Infinity,
-    gcTime: 0,
-    retry: false,
-  });
+  const session = useContext(AgentImageSession);
+  const { data, isError } = useQuery(agentImageQuery(enabled ? session : null, draftKey, file));
   return { url: useObjectUrl(data), unavailable: isError };
 }
 

@@ -173,16 +173,17 @@ function RootDocument({ children }: { children: ReactNode }) {
           storageKey="vite-ui-theme"
         >
           <ConvexBetterAuthProvider client={convexQueryClient.convexClient} authClient={authClient} initialToken={token}>
-            <PrivatePrefetchSession prefetch={privatePrefetch} />
-            <AgentNotifications>
-              {isStudio || isReader ? children : (
-                <div className="grid min-h-svh grid-rows-[auto_1fr_auto]">
-                  <Header />
-                  <div className="flex min-w-0 flex-col">{children}</div>
-                  <SiteFooter />
-                </div>
-              )}
-            </AgentNotifications>
+            <PrivatePrefetchSession prefetch={privatePrefetch}>
+              <AgentNotifications>
+                {isStudio || isReader ? children : (
+                  <div className="grid min-h-svh grid-rows-[auto_1fr_auto]">
+                    <Header />
+                    <div className="flex min-w-0 flex-col">{children}</div>
+                    <SiteFooter />
+                  </div>
+                )}
+              </AgentNotifications>
+            </PrivatePrefetchSession>
           </ConvexBetterAuthProvider>
           <Toaster position={isStudio ? "bottom-left" : "bottom-right"} />
           {import.meta.env.DEV && isSettings && <TanStackRouterDevtools position="bottom-left" />}
