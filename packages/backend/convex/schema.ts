@@ -196,8 +196,21 @@ export default defineSchema({
   seriesLikes: defineTable({
     seriesId: v.id("series"),
     userId: v.string(),
+    chapterEmail: v.optional(v.object({ since: v.number(), token: v.string() })),
   }).index("by_series_and_user", ["seriesId", "userId"])
+    .index("by_user", ["userId"])
+    .index("by_email_token", ["chapterEmail.token"])
+    .index("by_user_and_email", ["userId", "chapterEmail.since"])
     .index("by_series", ["seriesId"]),
+  chapterEmailPreferences: defineTable({
+    userId: v.string(),
+    enabled: v.boolean(),
+    changedAt: v.number(),
+  }).index("by_user", ["userId"]),
+  emailUsage: defineTable({
+    day: v.number(),
+    count: v.number(),
+  }).index("by_day", ["day"]),
   creatorFollows: defineTable({
     creatorId: v.id("creators"),
     userId: v.string(),
@@ -209,7 +222,10 @@ export default defineSchema({
     body: v.string(),
   }).index("by_publication", ["publicationId"]),
   comicNotifications: defineTable(v.union(
-    v.object({ ...notificationFields, publicationId: v.id("publications"), updated: v.optional(v.literal(true)) }),
+    v.object({
+      ...notificationFields, publicationId: v.id("publications"), updated: v.optional(v.literal(true)),
+      emailQueued: v.optional(v.literal(true)),
+    }),
     v.object({
       ...notificationFields,
       agent: v.object({

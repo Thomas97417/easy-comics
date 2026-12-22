@@ -16,6 +16,7 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as PolicyRouteImport } from './routes/policy'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as MesCreationsRouteImport } from './routes/mes-creations'
+import { Route as DesabonnementRouteImport } from './routes/desabonnement'
 import { Route as DecouvrirRouteImport } from './routes/decouvrir'
 import { Route as AtelierRouteImport } from './routes/atelier'
 import { Route as AuthRouteImport } from './routes/_auth'
@@ -65,6 +66,11 @@ const NotificationsRoute = NotificationsRouteImport.update({
 const MesCreationsRoute = MesCreationsRouteImport.update({
   id: '/mes-creations',
   path: '/mes-creations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesabonnementRoute = DesabonnementRouteImport.update({
+  id: '/desabonnement',
+  path: '/desabonnement',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DecouvrirRoute = DecouvrirRouteImport.update({
@@ -147,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/atelier': typeof AtelierRoute
   '/decouvrir': typeof DecouvrirRoute
+  '/desabonnement': typeof DesabonnementRoute
   '/mes-creations': typeof MesCreationsRoute
   '/notifications': typeof NotificationsRoute
   '/policy': typeof PolicyRoute
@@ -170,6 +177,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/atelier': typeof AtelierRoute
   '/decouvrir': typeof DecouvrirRoute
+  '/desabonnement': typeof DesabonnementRoute
   '/mes-creations': typeof MesCreationsRoute
   '/notifications': typeof NotificationsRoute
   '/policy': typeof PolicyRoute
@@ -195,6 +203,7 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteWithChildren
   '/atelier': typeof AtelierRoute
   '/decouvrir': typeof DecouvrirRoute
+  '/desabonnement': typeof DesabonnementRoute
   '/mes-creations': typeof MesCreationsRoute
   '/notifications': typeof NotificationsRoute
   '/policy': typeof PolicyRoute
@@ -220,6 +229,7 @@ export interface FileRouteTypes {
     | '/'
     | '/atelier'
     | '/decouvrir'
+    | '/desabonnement'
     | '/mes-creations'
     | '/notifications'
     | '/policy'
@@ -243,6 +253,7 @@ export interface FileRouteTypes {
     | '/'
     | '/atelier'
     | '/decouvrir'
+    | '/desabonnement'
     | '/mes-creations'
     | '/notifications'
     | '/policy'
@@ -267,6 +278,7 @@ export interface FileRouteTypes {
     | '/_auth'
     | '/atelier'
     | '/decouvrir'
+    | '/desabonnement'
     | '/mes-creations'
     | '/notifications'
     | '/policy'
@@ -292,6 +304,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRouteWithChildren
   AtelierRoute: typeof AtelierRoute
   DecouvrirRoute: typeof DecouvrirRoute
+  DesabonnementRoute: typeof DesabonnementRoute
   MesCreationsRoute: typeof MesCreationsRoute
   NotificationsRoute: typeof NotificationsRoute
   PolicyRoute: typeof PolicyRoute
@@ -356,6 +369,13 @@ declare module '@tanstack/react-router' {
       path: '/mes-creations'
       fullPath: '/mes-creations'
       preLoaderRoute: typeof MesCreationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/desabonnement': {
+      id: '/desabonnement'
+      path: '/desabonnement'
+      fullPath: '/desabonnement'
+      preLoaderRoute: typeof DesabonnementRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/decouvrir': {
@@ -489,6 +509,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRouteWithChildren,
   AtelierRoute: AtelierRoute,
   DecouvrirRoute: DecouvrirRoute,
+  DesabonnementRoute: DesabonnementRoute,
   MesCreationsRoute: MesCreationsRoute,
   NotificationsRoute: NotificationsRoute,
   PolicyRoute: PolicyRoute,

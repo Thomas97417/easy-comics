@@ -66,6 +66,8 @@ export const emailCss = `
     .page > table > tbody > tr > td { padding: 18px 12px !important; }
     .content { padding: 24px 20px !important; }
     .title { font-size: 32px !important; }
+    .series-cover, .chapter-details { display: block !important; width: 100% !important; text-align: center !important; }
+    .series-cover img { width: 100% !important; max-width: 240px !important; margin: 0 auto 20px !important; }
     .action { display: block !important; padding: 14px 8px !important; font-size: 14px !important; }
   }
   @media (prefers-color-scheme: dark) {

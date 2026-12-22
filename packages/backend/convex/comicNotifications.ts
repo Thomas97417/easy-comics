@@ -32,19 +32,27 @@ export const deliver = internalMutation({
         : null;
     if (!batch) return;
 
-    await Promise.all(batch.page.map(async ({ userId }) => {
+    const alerts: Id<"comicNotifications">[] = [];
+    await Promise.all(batch.page.map(async (follow) => {
+      const { userId } = follow;
       if (userId === creator.userId) return;
       const existing = await ctx.db.query("comicNotifications")
         .withIndex("by_recipient_and_publication", (q) => q.eq("recipientId", userId).eq("publicationId", publicationId))
         .unique();
-      if (!existing) {
-        await ctx.db.insert("comicNotifications", {
-          recipientId: userId, publicationId, publishedAt, read: false, ...(updatedAt && { updated: true as const }),
-        });
-      } else if (updatedAt && existing.publishedAt < updatedAt) {
+      const id = existing?._id ?? await ctx.db.insert("comicNotifications", {
+        recipientId: userId, publicationId, publishedAt, read: false, ...(updatedAt && { updated: true as const }),
+      });
+      if (existing && updatedAt && existing.publishedAt < updatedAt) {
         await ctx.db.patch(existing._id, { publishedAt, read: false, updated: true });
       }
+      // La passe « créateur » a pu créer la notification avant la passe « série ».
+      if (updatedAt === undefined && "chapterEmail" in follow && follow.chapterEmail && follow.chapterEmail.since <= publishedAt) {
+        alerts.push(id);
+      }
     }));
+    if (alerts.length) {
+      await ctx.scheduler.runAfter(0, internal.sendEmails.sendChapterBatch, { publicationId, alerts });
+    }
     if (!batch.isDone) {
       await ctx.scheduler.runAfter(0, internal.comicNotifications.deliver, {
         publicationId, source, updatedAt, cursor: batch.continueCursor,

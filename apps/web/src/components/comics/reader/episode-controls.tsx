@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { Publication } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
 import { SeriesLike } from "../community-actions";
+import { SeriesAlert } from "../series/series-alert";
 import { EpisodeList } from "./episode-list";
 import { ChapterCommentsButton, ReaderCommentsLink } from "./reader-comments-link";
 
@@ -61,7 +62,10 @@ export function EpisodeEnd({ publication, openChapter, fullscreen, restart }: {
   const { series, nextChapter, previousChapter, viewer, commentCount, webtoon } = publication;
   const multiple = previousChapter || nextChapter;
   const like = series?.follows !== undefined && !viewer?.own && (
-    <SeriesLike seriesId={series._id} liked={!!viewer?.followedSeries} count={series.follows} />
+    <div className="flex items-center gap-2">
+      <SeriesLike seriesId={series._id} liked={!!viewer?.followedSeries} count={series.follows} />
+      {viewer?.followedSeries && <SeriesAlert seriesId={series._id} />}
+    </div>
   );
   return (
     <ChapterEnd chapter={series ? series.chapter ?? 1 : undefined}>

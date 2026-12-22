@@ -1,7 +1,4 @@
-import { Body, Button, Container, Head, Heading, Hr, Html, Img, Preview, Section, Text } from "@react-email/components";
-import { render, toPlainText } from "@react-email/render";
-
-import { emailCss, styles } from "./styles";
+import { renderTrameEmail } from "./layout";
 
 const messages = {
   verify: {
@@ -27,41 +24,5 @@ const messages = {
 };
 
 export async function renderAuthEmail(kind: keyof typeof messages, url: string, siteUrl: string) {
-  const message = messages[kind];
-  const html = await render(
-    <Html lang="fr">
-      <Head>
-        <title>{message.subject}</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="color-scheme" content="light dark" />
-        <style>{emailCss}</style>
-      </Head>
-      <Preview>{message.preview}</Preview>
-      <Body className="page" style={styles.page}>
-        <Container className="card" style={styles.card}>
-          <Img
-            src={new URL(`/email/${message.banner}`, siteUrl).href}
-            alt="Trame"
-            width="560"
-            height="144"
-            style={styles.banner}
-          />
-          <Section className="content" style={styles.content}>
-            <Heading className="title" style={styles.title}>
-              {message.title}<span style={styles.punctuation}>{message.punctuation}</span>
-            </Heading>
-            <Text className="description" style={styles.description}>{message.description}</Text>
-            <Button className="action" href={url} style={styles.action}>
-              {message.action}<span aria-hidden="true" data-skip-in-text="true" style={styles.arrow}> →</span>
-            </Button>
-            <Text className="muted" style={styles.expiry}>Ce lien est valable une heure.</Text>
-            <Hr className="divider" style={styles.divider} />
-            <Text className="muted" style={styles.notice}>{message.notice}</Text>
-          </Section>
-        </Container>
-      </Body>
-    </Html>,
-  );
-
-  return { subject: message.subject, html, text: toPlainText(html) };
+  return renderTrameEmail({ ...messages[kind], expiry: "Ce lien est valable une heure." }, url, siteUrl);
 }

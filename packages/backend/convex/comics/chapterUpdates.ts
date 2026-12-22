@@ -9,7 +9,7 @@ import { syncSeriesCatalog } from "./seriesCatalog";
 import { coverSource, normalizeSearchText } from "./shared";
 import { releaseThumbnails, sameCover, scheduleThumbnail } from "./thumbnails";
 import { archiveLegacy } from "./versions";
-import { setChapterPublished, syncCreatorSearch } from "./visibility";
+import { chapterSuppliesCover, setChapterPublished, syncCreatorSearch } from "./visibility";
 
 type Project = Doc<"comicProjects">;
 type Render = { description: string; pages: FileId[]; cover?: FileId };
@@ -65,7 +65,7 @@ export async function updateChapter(
   const detached: (Doc<"publications"> | Doc<"series">)[] = keep ? [] : [chapter];
   await ctx.db.patch(publicationId, { ...chapterContent(project, render), ...thumbnails });
   // Ne pas écraser une illustration choisie spécifiquement pour la série.
-  if (series?.cover && (series.cover === chapter.cover || chapter.pages.includes(series.cover))) {
+  if (series && chapterSuppliesCover(series, chapter)) {
     const keepSeries = series.cover === cover || (series.cover === previous && keep);
     if (!keepSeries) detached.push(series);
     await ctx.db.patch(series._id, {

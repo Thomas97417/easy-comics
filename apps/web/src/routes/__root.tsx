@@ -31,6 +31,7 @@ import { Toaster } from "@/components/ui/toast";
 import { AgentNotifications } from "@/components/studio/agent/agent-notifications";
 import { authClient, clientRouteAuth } from "@/lib/auth-client";
 import type { createDiscoverHistory } from "@/lib/comic/discover-history";
+import { followedSeriesLink } from "@/lib/comic/notifications";
 import { getToken } from "@/lib/auth-server";
 
 import Header from "../components/header";
@@ -83,6 +84,10 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
     const unmatchedPath = matches.some((match) => match.globalNotFound);
     const routeId = unmatchedPath ? undefined : matches.at(-1)?.routeId;
     const isSettings = routeId === "/settings";
+    // Les anciens e-mails doivent aussi retrouver le bon onglet après connexion.
+    if (isSettings && new URLSearchParams(location.searchStr).get("section") === "notifications") {
+      throw redirect({ ...followedSeriesLink, replace: true });
+    }
     const isAuthPage = matches.some((match) => match.routeId === "/_auth");
     const isPrivate = isSettings || routeId === "/mes-creations" || routeId === "/notifications";
     let token: string | undefined;

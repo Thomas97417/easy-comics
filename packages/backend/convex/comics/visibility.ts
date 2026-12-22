@@ -37,6 +37,10 @@ export async function syncCreatorSearch(ctx: MutationCtx, creatorId: Id<"creator
   await ctx.db.patch(creatorId, await creatorSearchFields(ctx, creatorId));
 }
 
+export function chapterSuppliesCover(series: Doc<"series">, chapter: Doc<"publications">) {
+  return series.cover !== undefined && (chapter.cover === series.cover || chapter.pages.includes(series.cover));
+}
+
 export async function setChapterPublished(ctx: MutationCtx, chapter: Doc<"publications">, published: boolean) {
   await changeCreatorVisibility(ctx, chapter, published);
   const isPrivate = published ? undefined : true;
@@ -48,12 +52,9 @@ export async function setChapterPublished(ctx: MutationCtx, chapter: Doc<"public
 
   const latest = await publicSeriesChapters(ctx, series._id).order("desc").first();
   const privateChapterCount = (series.privateChapterCount ?? 0) + (published ? -1 : 1);
-  const chapterSuppliesCover = series.cover !== undefined && (
-    chapter.cover === series.cover || chapter.pages.includes(series.cover)
-  );
   await ctx.db.patch(series._id, {
     privateChapterCount: privateChapterCount || undefined,
-    coverIsPrivate: chapterSuppliesCover ? isPrivate : series.coverIsPrivate,
+    coverIsPrivate: chapterSuppliesCover(series, chapter) ? isPrivate : series.coverIsPrivate,
     lastPublishedAt: latest?._creationTime,
     isSearchable: !!series.creatorId && !!latest,
   });
