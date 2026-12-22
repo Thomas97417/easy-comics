@@ -2,6 +2,7 @@ import { env } from "@my-better-t-app/env/web";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BellOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { followedSeriesLink } from "@/lib/comic/notifications";
 
 export const Route = createFileRoute("/desabonnement")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -27,7 +28,7 @@ function UnsubscribePage() {
       <p className="my-5 leading-6 text-muted-foreground">
         {termine ? "Vous pouvez gérer vos alertes à tout moment avec la cloche sur la fiche de la série."
           : token ? "Vous ne recevrez plus d’e-mails pour les nouveaux chapitres de cette série. Vous continuerez à la suivre dans Trame."
-          : "Ouvrez le lien du dernier e-mail reçu ou modifiez vos alertes depuis votre profil."}
+          : "Ouvrez le lien du dernier e-mail reçu ou modifiez vos alertes dans « Séries suivies »."}
       </p>
       {token && !termine && (
         <form action={action.href} method="post">
@@ -36,7 +37,9 @@ function UnsubscribePage() {
           </Button>
         </form>
       )}
-      <Link to="/settings" className="text-sm font-semibold text-primary hover:underline">Gérer mes alertes</Link>
+      <Link {...followedSeriesLink} className="text-sm font-semibold text-primary hover:underline">
+        Gérer mes alertes
+      </Link>
     </main>
   );
 }

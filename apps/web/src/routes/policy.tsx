@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { followedSeriesLink } from "@/lib/comic/notifications";
 import { publicHead } from "@/lib/seo/head";
 import { ContactLink, LegalPage } from "@/components/legal/legal-page";
 
@@ -71,9 +72,9 @@ const sections = [
         </p>
         <p>
           Si vous activez la cloche d’une série suivie, Trame enregistre ce choix et vous signale
-          les nouveaux chapitres par e-mail. Vous pouvez couper les alertes de cette série depuis sa
-          fiche ou le lien de désabonnement de chaque e-mail, et les suspendre pour toutes les séries
-          dans les <Link to="/settings">paramètres de votre profil</Link>.
+          les nouveaux chapitres par e-mail. Vous pouvez gérer chaque série ou suspendre tous les envois
+          dans l’onglet <Link {...followedSeriesLink}>Séries suivies</Link> de la page Notifications.
+          Chaque e-mail contient aussi un lien de désabonnement pour la série concernée.
         </p>
       </>
     ),

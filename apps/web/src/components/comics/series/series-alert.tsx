@@ -1,15 +1,23 @@
 import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { Bell, BellOff, BellRing } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useChapterEmails } from "@/hooks/use-chapter-emails";
+import { useChapterEmails, type ChapterEmailPreferences } from "@/hooks/use-chapter-emails";
 import { cn } from "@/lib/utils";
 
-export function SeriesAlert({ seriesId, className }: { seriesId: Id<"series">; className?: string }) {
-  const { preferences, disabled, change } = useChapterEmails(seriesId);
+type Props = {
+  seriesId: Id<"series">;
+  className?: string;
+  seriesTitle?: string;
+  preferences?: ChapterEmailPreferences;
+};
+
+export function SeriesAlert({ seriesId, className, seriesTitle, preferences: known }: Props) {
+  const { preferences, disabled, change } = useChapterEmails(seriesId, known);
   const selected = !!preferences?.subscribed;
   const paused = preferences?.enabled === false || preferences?.verified === false;
-  const Icon = paused ? BellOff : selected ? BellRing : Bell;
-  const label = paused ? "Alertes par e-mail de la série · en pause" : "Alertes par e-mail de la série";
+  const Icon = selected ? (paused ? BellOff : BellRing) : Bell;
+  const name = seriesTitle ? `Alertes par e-mail pour ${seriesTitle}` : "Alertes par e-mail de la série";
+  const label = paused ? `${name} · en pause` : name;
 
   return (
     <Button

@@ -1,8 +1,9 @@
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
-import { requireComicUser, seriesLike } from "./comics/shared";
+import { requireComicUser, seriesCover, seriesLike } from "./comics/shared";
 import { publicChapterCount } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
 
@@ -21,6 +22,31 @@ export const preferences = query({
       seriesId && seriesLike(ctx, seriesId, user._id),
     ]);
     return { enabled: preference?.enabled ?? true, subscribed: !!like?.chapterEmail, verified: user.emailVerified };
+  },
+});
+
+export const followedSeries = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    if (!user) return { page: [], isDone: true, continueCursor: "" };
+    // L’ordre des suivis reste stable quand une cloche change d’état.
+    const follows = await ctx.db.query("seriesLikes")
+      .withIndex("by_user", q => q.eq("userId", user._id))
+      .order("desc").paginate(paginationOpts);
+    const rows = await Promise.all(follows.page.map(async ({ seriesId, chapterEmail }) => {
+      const series = await ctx.db.get(seriesId);
+      if (!series || !publicChapterCount(series)) return null;
+      const [creator, cover] = await Promise.all([
+        series.creatorId ? ctx.db.get(series.creatorId) : null,
+        series.coverIsPrivate ? null : seriesCover(ctx, series, "search"),
+      ]);
+      return {
+        _id: seriesId, title: series.title, creator: creator?.name ?? null, cover,
+        own: series.ownerId === user._id, subscribed: !!chapterEmail,
+      };
+    }));
+    return { ...follows, page: rows.filter(row => row !== null) };
   },
 });
 
@@ -51,7 +77,7 @@ export const setSeries = mutation({
       }
       if (!user.emailVerified) throw new ConvexError("Vérifiez votre adresse e-mail pour recevoir les alertes.");
       if ((await emailPreference(ctx, user._id))?.enabled === false) {
-        throw new ConvexError("Réactivez les alertes par e-mail dans les paramètres de votre profil.");
+        throw new ConvexError("Réactivez les alertes par e-mail dans l’onglet « Séries suivies » des notifications.");
       }
     }
     await rateLimiter.limit(ctx, "reaction", { key: user._id, throws: true });

@@ -77,7 +77,7 @@ Les e-mails chargent les illustrations de `apps/web/public/email/` depuis `SITE_
 
 #### Alertes de nouveaux chapitres
 
-Chaque lecteur peut activer les alertes avec la cloche d’une série suivie. Le suivi seul ne déclenche aucun e-mail. **Paramètres → Profil → Alertes par e-mail** suspend ou reprend les envois sans perdre la sélection. Arrêter de suivre une série efface son alerte.
+Chaque lecteur peut activer les alertes avec la cloche d’une série suivie. Le suivi seul ne déclenche aucun e-mail. **Notifications → Séries suivies** regroupe les séries et leurs cloches. Le raccourci des paramètres et le lien « Gérer mes alertes » des e-mails ouvrent directement cet onglet. L’interrupteur général suspend ou reprend les envois sans perdre la sélection. Arrêter de suivre une série efface son alerte.
 
 Les parutions immédiates et programmées utilisent la même file Resend que les messages d’authentification. Seules les adresses vérifiées reçoivent les alertes. Les corrections, les imports et le suivi d’un auteur seul ne déclenchent aucun envoi. Le lien dans l’e-mail ouvre une confirmation publique, sans connexion. Le désabonnement en un clic des messageries fonctionne par POST. Les images et le désabonnement utilisent les actions HTTP Convex. Vérifier que `VITE_CONVEX_SITE_URL` désigne le même déploiement que le backend.
 

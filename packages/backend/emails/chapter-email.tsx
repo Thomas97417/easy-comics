@@ -53,7 +53,7 @@ export function renderChapterEmail(chapter: Chapter, siteUrl: string, convexSite
         Vous avez activé les alertes par e-mail pour « <span style={{ overflowWrap: "anywhere" }}>{seriesTitle}</span> ».
         <br />
         <Link href={unsubscribe} style={linkStyle}>Me désabonner de cette série</Link>
-        {" · "}<Link href={new URL("/settings", siteUrl).href} style={linkStyle}>Gérer mes alertes</Link>
+        {" · "}<Link href={new URL("/notifications?vue=series", siteUrl).href} style={linkStyle}>Gérer mes alertes</Link>
         <br />Trame · TOMAlab · contact@trame.com
       </>
     ),

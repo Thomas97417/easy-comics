@@ -1,5 +1,4 @@
 import DeleteAccountCard from "./delete-account-card";
-import { ChapterEmails } from "./chapter-emails";
 import ProfileImageCard from "./profile-image-card";
 import { SettingsPanel, SettingsRow } from "./settings-card";
 import UpdateEmailCard from "./update-email-card";
@@ -23,7 +22,6 @@ export function ProfilePanel({ active, image, name, email }: {
         <SettingsRow title="Adresse e-mail" description="Adresse utilisée pour vous connecter à Trame.">
           <UpdateEmailCard key={email} email={email} />
         </SettingsRow>
-        {active && <ChapterEmails />}
       </SettingsPanel>
       {active && <DeleteAccountCard />}
     </div>

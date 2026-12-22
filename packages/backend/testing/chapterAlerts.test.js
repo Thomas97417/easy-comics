@@ -28,6 +28,37 @@ test("les alertes exigent un suivi et une adresse vérifiée, la pause conserve 
   expect((await prefs()).subscribed).toBe(false);
 });
 
+test("les suivis sont paginés par lecteur sans exposer de jeton ni déplacer les séries à chaque clic", async () => {
+  const { t, reader, follow, bell, seriesId, creatorId } = await setup();
+  const bob = reader("bob");
+  const list = (cursor = null) => bob.query(settings.followedSeries, { paginationOpts: { cursor, numItems: 1 } });
+  await follow("bob");
+  await follow("camille");
+  await bell("camille");
+  const other = await t.run(async ctx => {
+    const id = await ctx.db.insert("series", {
+      ownerId: "alice", creatorId, title: "Lune", description: "", chapterCount: 1, likeCount: 1,
+    });
+    await ctx.db.insert("seriesLikes", { userId: "bob", seriesId: id });
+    return id;
+  });
+  const first = await list();
+  expect(first.page).toEqual([{ _id: other, title: "Lune", creator: "alice", own: false, cover: null, subscribed: false }]);
+  expect(first.isDone).toBe(false);
+  expect((await list(first.continueCursor)).page[0].subscribed).toBe(false);
+  await bell("bob");
+  expect((await list()).page).toEqual(first.page);
+  expect((await list(first.continueCursor)).page).toEqual([
+    { _id: seriesId, title: "L’envol", creator: "alice", own: false, cover: null, subscribed: true },
+  ]);
+  const args = { paginationOpts: { cursor: null, numItems: 12 } };
+  expect((await t.query(settings.followedSeries, args)).page).toEqual([]);
+  expect((await reader("camille").query(settings.followedSeries, args)).page.map(row => row._id)).toEqual([seriesId]);
+  await t.run(ctx => ctx.db.patch(other, { privateChapterCount: 1 }));
+  await follow("bob", false);
+  expect((await bob.query(settings.followedSeries, args)).page).toEqual([]);
+});
+
 test("une parution envoie un seul e-mail malgré le double suivi, les reprises et les corrections", async () => {
   const { t, reader, follow, bell, creatorId, publish, flush, sent } = await setup();
   await reader("bob").mutation(api.comicInteractions.follow, { creatorId, following: true });
@@ -46,6 +77,8 @@ test("une parution envoie un seul e-mail malgré le double suivi, les reprises e
   expect(email.subject).toContain("L’envol");
   expect(email.text).toContain("Chapitre 2 · Le retour");
   expect(email.html).toContain(site + "/email/train.jpg");
+  expect(email.html).toContain(site + "/notifications?vue=series");
+  expect(email.text).toContain(site + "/notifications?vue=series");
   expect(email.html).toContain(site + "/publications/" + publicationId);
   expect(email.text).not.toContain("une heure");
   expect(await reader("camille").query(api.comicNotifications.hasUnread, {})).toBe(true);

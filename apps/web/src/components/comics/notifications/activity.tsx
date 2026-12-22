@@ -1,0 +1,50 @@
+import { Link } from "@tanstack/react-router";
+import { useConvexAuth } from "convex/react";
+import { Bell, Check } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { ComicEmpty, ComicLoading, ComicLoadMore, comicButton } from "@/components/comics/comic-layout";
+import { NotificationSummary } from "@/components/comics/notification-summary";
+import { useMarkNotificationRead } from "@/hooks/use-mark-notification-read";
+import { useRouteList } from "@/hooks/use-route-list";
+import { notifications } from "@/lib/comic/route-lists";
+import { notificationLink } from "@/lib/comic/notifications";
+import { cn } from "@/lib/utils";
+
+export function Activity() {
+  const { isAuthenticated } = useConvexAuth();
+  const { results, status, loadMore } = useRouteList(notifications, isAuthenticated ? {} : "skip");
+  const markAsRead = useMarkNotificationRead();
+
+  return (
+    <>
+      {status === "LoadingFirstPage" ? <ComicLoading label="Chargement des notifications…" /> : results.length ? (
+        <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+          {results.map((item) => (
+            <li key={item._id} className={cn("flex items-center gap-2 pr-2 sm:gap-4 sm:pr-4", !item.read && "bg-accent/50")}>
+              <Link
+                {...notificationLink(item)}
+                onClick={() => { if (!item.read) markAsRead(item._id); }}
+                className="flex min-w-0 flex-1 items-start gap-3 p-3.5 focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
+              >
+                <NotificationSummary notification={item} />
+              </Link>
+              {!item.read && (
+                <Button
+                  type="button" variant="ghost" size="icon" className="rounded-lg"
+                  aria-label="Marquer comme lue" title="Marquer comme lue" onClick={() => markAsRead(item._id)}
+                ><Check aria-hidden="true" /></Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ComicEmpty
+          icon={Bell} title="Aucune notification"
+          detail="Retrouvez ici les validations de l’atelier et les nouveautés des créateurs et des séries que vous suivez."
+          action={<Link to="/decouvrir" className={cn(buttonVariants(), comicButton)}>Découvrir les BD</Link>}
+        />
+      )}
+      <ComicLoadMore status={status} onMore={loadMore} />
+    </>
+  );
+}

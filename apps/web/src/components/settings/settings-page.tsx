@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
-import { ChevronRight, CreditCard, Monitor, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowUpRight, Bell, ChevronRight, CreditCard, Monitor, ShieldCheck, UserRound } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { followedSeriesLink } from "@/lib/comic/notifications";
 import { AppearancePanel } from "./appearance-panel";
 import { AgentAccess } from "./agent-access";
 import ChangePasswordCard from "./change-password-card";
@@ -15,7 +16,7 @@ import "./settings.css";
 const sections = {
   profile: {
     label: "Profil",
-    description: "Gérez votre photo, votre nom, votre adresse e-mail et vos alertes.",
+    description: "Gérez votre photo, votre nom et votre adresse e-mail.",
     Icon: UserRound,
   },
   security: {
@@ -37,6 +38,7 @@ const sections = {
 
 export type SettingsSection = keyof typeof sections;
 const sectionIds = Object.keys(sections) as SettingsSection[];
+const navLink = "settings-nav-link flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-xs font-semibold sm:max-md:flex-col md:gap-2 md:text-sm lg:justify-start lg:px-3";
 
 export function SettingsPage({ section, checkout, recharge }: { section: SettingsSection; checkout?: boolean; recharge?: string }) {
   const user = useCurrentUser();
@@ -46,7 +48,7 @@ export function SettingsPage({ section, checkout, recharge }: { section: Setting
   return (
     <main className="mx-auto grid w-full max-w-[76rem] items-start gap-5 px-5 py-7 sm:px-8 sm:py-10 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-8 lg:px-10 xl:gap-10">
       <nav aria-label="Rubriques des paramètres" className="border-b pb-3 lg:border-b-0 lg:pb-0 lg:sticky lg:top-6">
-        <ul className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-1">
+        <ul className="grid grid-cols-2 gap-1 sm:grid-cols-5 lg:grid-cols-1">
           {sectionIds.map((id) => {
             const { label, Icon } = sections[id];
             return (
@@ -58,7 +60,7 @@ export function SettingsPage({ section, checkout, recharge }: { section: Setting
                   activeOptions={{ exact: true, includeSearch: true }}
                   aria-current={section === id ? "page" : undefined}
                   data-selected={section === id}
-                  className="settings-nav-link flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-xs font-semibold sm:flex-row sm:gap-2.5 sm:px-3 sm:text-sm lg:justify-start"
+                  className={navLink}
                 >
                   <Icon aria-hidden="true" className="size-[17px] shrink-0" />
                   {label}
@@ -67,6 +69,13 @@ export function SettingsPage({ section, checkout, recharge }: { section: Setting
               </li>
             );
           })}
+          <li className="col-span-2 sm:col-span-1">
+            <Link {...followedSeriesLink} className={navLink}>
+              <Bell aria-hidden="true" className="size-[17px] shrink-0" />
+              Notifications
+              <ArrowUpRight aria-hidden="true" className="ml-auto hidden size-4 lg:block" />
+            </Link>
+          </li>
         </ul>
       </nav>
 

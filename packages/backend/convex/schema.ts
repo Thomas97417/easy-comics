@@ -198,6 +198,7 @@ export default defineSchema({
     userId: v.string(),
     chapterEmail: v.optional(v.object({ since: v.number(), token: v.string() })),
   }).index("by_series_and_user", ["seriesId", "userId"])
+    .index("by_user", ["userId"])
     .index("by_email_token", ["chapterEmail.token"])
     .index("by_user_and_email", ["userId", "chapterEmail.since"])
     .index("by_series", ["seriesId"]),
