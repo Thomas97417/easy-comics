@@ -5,6 +5,7 @@ import { styles } from "./styles";
 type Chapter = {
   publicationId: string;
   seriesTitle: string;
+  hasSeriesCover: boolean;
   title: string;
   chapter: number;
   creator: string;
@@ -15,7 +16,7 @@ const linkStyle = { color: "inherit", textDecoration: "underline" };
 export function renderChapterEmail(chapter: Chapter, siteUrl: string, convexSite: string, token: string) {
   const { publicationId, seriesTitle, title, creator } = chapter;
   const url = new URL(`/publications/${publicationId}`, siteUrl).href;
-  const cover = new URL(`/email/cover?id=${publicationId}`, convexSite).href;
+  const cover = chapter.hasSeriesCover && new URL(`/email/cover?id=${publicationId}`, convexSite).href;
   const unsubscribe = new URL(`/desabonnement?token=${token}`, siteUrl).href;
   const label = `Chapitre ${chapter.chapter}`;
   return renderTrameEmail({
@@ -24,19 +25,25 @@ export function renderChapterEmail(chapter: Chapter, siteUrl: string, convexSite
     banner: "train.jpg",
     title: "Nouveau chapitre",
     punctuation: " !",
-    description: (
-      <Row style={{ tableLayout: "fixed", margin: "22px 0 24px" }}>
-        <Column width="106" valign="top">
-          <Link href={url}>
-            <Img src={cover} alt="Couverture" width="90" style={{ width: "90px", maxHeight: "180px", objectFit: "cover", borderRadius: "5px" }} />
-          </Link>
-        </Column>
-        <Column style={{ overflowWrap: "anywhere", wordBreak: "break-word" }}>
-          <Text className="description" style={{ ...styles.description, margin: 0, fontSize: "20px", fontWeight: 800 }}>
+    description: (action) => (
+      <Row style={{ tableLayout: "fixed", margin: "22px 0 0" }}>
+        {cover && (
+          <Column className="series-cover" width="47%" valign="middle">
+            <Link href={url} data-skip-in-text="true">
+              <Img
+                src={cover} alt={`Couverture de la série ${seriesTitle}`} width="208"
+                style={{ width: "90%", maxWidth: "208px", height: "auto", maxHeight: "360px", objectFit: "contain", borderRadius: "6px" }}
+              />
+            </Link>
+          </Column>
+        )}
+        <Column className="chapter-details" valign="middle" style={{ overflowWrap: "anywhere", wordBreak: "break-word" }}>
+          <Text className="description" style={{ ...styles.description, margin: 0, fontSize: "23px", lineHeight: "28px", fontWeight: 800 }}>
             {seriesTitle}
           </Text>
-          <Text className="description" style={{ ...styles.description, margin: "5px 0" }}>{label} · {title}</Text>
-          <Text className="muted" style={styles.notice}>Par {creator}</Text>
+          <Text className="description" style={{ ...styles.description, margin: "8px 0 5px" }}>{label} · {title}</Text>
+          <Text className="muted" style={{ ...styles.notice, margin: "0 0 20px" }}>Par {creator}</Text>
+          {action}
         </Column>
       </Row>
     ),

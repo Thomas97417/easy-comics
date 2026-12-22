@@ -1,11 +1,14 @@
 import { Resend } from "@convex-dev/resend";
 import { v } from "convex/values";
 import { components, internal } from "../_generated/api";
-import { internalMutation, internalQuery } from "../_generated/server";
+import type { Doc } from "../_generated/dataModel";
+import { internalMutation, internalQuery, type QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
 import { emailPreference } from "../chapterAlerts";
-import { publicationCover, seriesLike } from "../comics/shared";
+import { coverSource, seriesLike } from "../comics/shared";
+import { chapterSuppliesCover } from "../comics/visibility";
 import { EMAIL_FROM } from "../env";
+import { storedUrl } from "../files/storage";
 import { alertBudget, countEmails, dayMs } from "./quota";
 
 export const resend = new Resend(components.resend, { testMode: false });
@@ -19,6 +22,15 @@ export const enqueueAuth = internalMutation({
   },
 });
 
+// La fiche peut utiliser un chapitre de remplacement. Le mail ne doit jamais dévoiler la nouvelle planche.
+async function mailCover(ctx: QueryCtx, series: Doc<"series">, chapter: Doc<"publications">) {
+  if (!series.cover || series.coverIsPrivate || chapterSuppliesCover(series, chapter)) return null;
+  const id = coverSource(series, "card");
+  if (!id || id === chapter.cardThumbnail) return null;
+  const file = await ctx.db.get(id);
+  return file?.pending ? null : file;
+}
+
 export const chapter = internalQuery({
   args: { publicationId: v.id("publications") },
   handler: async (ctx, { publicationId }) => {
@@ -29,18 +41,20 @@ export const chapter = internalQuery({
     return {
       publicationId, title: publication.title, chapter: publication.chapter,
       seriesTitle: series.title, creator: creator.name,
+      hasSeriesCover: !!(await mailCover(ctx, series, publication)),
     };
   },
 });
 
-// Les liens R2 expirent. Résoudre la miniature publique à l’ouverture du message.
+// Les liens R2 expirent. Revérifier la couverture de série à l’ouverture, même pour les anciens mails.
 export const cover = internalQuery({
   args: { id: v.string() },
   handler: async (ctx, { id }) => {
     const publicationId = ctx.db.normalizeId("publications", id);
     const publication = publicationId && await ctx.db.get(publicationId);
-    if (!publication || publication.isPrivate) return null;
-    return publicationCover(ctx, publication, "card");
+    if (!publication?.seriesId || publication.isPrivate) return null;
+    const series = await ctx.db.get(publication.seriesId);
+    return series ? storedUrl(await mailCover(ctx, series, publication), true) : null;
   },
 });
 

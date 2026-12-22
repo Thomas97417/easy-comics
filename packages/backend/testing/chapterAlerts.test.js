@@ -3,6 +3,7 @@ import { api, internal } from "../convex/_generated/api";
 import { authComponent } from "../convex/auth";
 import { dayMs } from "../convex/mail/quota";
 import { from, settings, setup, site, user } from "./chapterAlertFixtures";
+import { publicUrl, seedFile } from "./objects";
 
 test("les alertes exigent un suivi et une adresse vérifiée, la pause conserve les cloches", async () => {
   const { reader, t, follow, seriesId, bell } = await setup();
@@ -53,9 +54,53 @@ test("une parution envoie un seul e-mail malgré le double suivi, les reprises e
   }
   await flush();
   expect(sent()).toHaveLength(1);
-  expect((await t.fetch("/email/cover?id=" + publicationId)).status).toBe(302);
-  await t.run(ctx => ctx.db.patch(publicationId, { isPrivate: true }));
+  // Sans couverture initiale, la publication a fourni sa propre image à la série.
+  expect(email.html).not.toContain("/email/cover");
   expect((await t.fetch("/email/cover?id=" + publicationId)).status).toBe(404);
+});
+
+test("le mail affiche uniquement la couverture publique de la série et la revérifie à l’ouverture", async () => {
+  const { t, seriesId, follow, bell, publish, flush, sent } = await setup();
+  await follow("bob");
+  await bell("bob");
+  const cover = await t.run(async ctx => {
+    const cover = await seedFile(ctx, new Blob(["affiche de la série"]));
+    await ctx.db.patch(seriesId, { cover });
+    return cover;
+  });
+  const { publicationId } = await publish();
+  await flush();
+  const path = "/email/cover?id=" + publicationId;
+  const [email] = sent();
+  expect(email.html).toContain(process.env.CONVEX_SITE_URL + path);
+  expect(email.html).toContain('alt="Couverture de la série L’envol"');
+  expect(email.html).toContain('width="208"');
+  expect(email.html).toContain(site + "/publications/" + publicationId);
+  expect(email.text.split(site + "/publications/" + publicationId)).toHaveLength(2);
+  const getCover = () => t.fetch(path);
+  const response = await getCover();
+  expect(response.status).toBe(302);
+  expect(response.headers.get("location")).toBe(await t.run(ctx => publicUrl(ctx, cover)));
+
+  const thumbnail = await t.run(ctx => seedFile(ctx, new Blob(["miniature de la série"])));
+  await t.run(ctx => ctx.db.patch(seriesId, { cardThumbnail: thumbnail }));
+  expect((await getCover()).headers.get("location")).toBe(await t.run(ctx => publicUrl(ctx, thumbnail)));
+  await t.run(ctx => ctx.db.patch(seriesId, { coverIsPrivate: true }));
+  expect((await getCover()).status).toBe(404);
+  expect((await t.query(internal.mail.outbox.chapter, { publicationId })).hasSeriesCover).toBe(false);
+  await t.run(ctx => ctx.db.patch(seriesId, { coverIsPrivate: undefined, cover: undefined }));
+  expect((await getCover()).status).toBe(404);
+  await t.run(async ctx => {
+    const chapter = await ctx.db.get(publicationId);
+    await ctx.db.patch(publicationId, { cover: undefined });
+    await ctx.db.patch(seriesId, { cover: chapter.pages[0] });
+  });
+  expect((await getCover()).status).toBe(404);
+  await t.run(async ctx => {
+    await ctx.db.patch(seriesId, { cover });
+    await ctx.db.patch(publicationId, { isPrivate: true });
+  });
+  expect((await getCover()).status).toBe(404);
 });
 
 test("le lien de désabonnement est individuel, à usage limité à l’inscription, sans effet au préchargement", async () => {
