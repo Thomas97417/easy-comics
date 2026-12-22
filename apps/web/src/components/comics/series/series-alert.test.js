@@ -1,8 +1,7 @@
-import { expect, spyOn, test } from "bun:test";
-import * as effects from "@base-ui/utils/useIsoLayoutEffect";
+import { expect, test } from "bun:test";
 import { act, fireEvent } from "@testing-library/react/pure";
 import { getFunctionName } from "convex/server";
-import { createElement, useLayoutEffect } from "react";
+import { createElement } from "react";
 import { ChapterEmails } from "@/components/settings/chapter-emails";
 import { renderWithRouter, setupReaderTests } from "../reader/reader-test-utils";
 import { SeriesHeader } from "./series-header";
@@ -46,18 +45,33 @@ function header(convex, viewer = { liked: true, own: false }) {
   return renderWithRouter(createElement(SeriesHeader, { series, chapters: [], hasMore: false }), convex);
 }
 
-test("la cloche d’une série suivie laisse choisir explicitement les e-mails", async () => {
-  using layout = spyOn(effects, "useIsoLayoutEffect").mockImplementation(useLayoutEffect);
+test("chaque clic sur la cloche bascule les alertes de la série sans ouvrir de panneau", async () => {
   const convex = client();
   const ui = header(convex);
-  fireEvent.click(ui.getByRole("button", { name: /Alertes par e-mail de la série · désactivées/ }));
-  const toggle = await ui.findByRole("switch", { name: "Me prévenir par e-mail" });
+  const bell = ui.getByRole("button", { name: "Alertes par e-mail de la série", pressed: false });
   expect(convex.writes).toEqual([]);
-  await act(async () => fireEvent.click(toggle));
+  await act(async () => fireEvent.click(bell));
   expect(convex.writes).toEqual([["chapterAlerts:setSeries", { seriesId: "mars", subscribed: true }]]);
-  expect(toggle.getAttribute("aria-checked")).toBe("true");
-  expect(ui.getByRole("link", { name: "Gérer toutes mes alertes" }).getAttribute("href")).toBe("/settings");
-  await act(async () => ui.unmount());
+  expect(bell.getAttribute("aria-pressed")).toBe("true");
+  expect(ui.queryByRole("dialog")).toBeNull();
+  expect(ui.queryByRole("switch", { name: "Me prévenir par e-mail" })).toBeNull();
+
+  await act(async () => fireEvent.click(bell));
+  expect(convex.writes).toHaveLength(2);
+  expect(convex.writes[1]).toEqual(["chapterAlerts:setSeries", { seriesId: "mars", subscribed: false }]);
+  expect(bell.getAttribute("aria-pressed")).toBe("false");
+});
+
+test("la cloche bloque l’activation pendant une pause ou sans adresse vérifiée", () => {
+  for (const prefs of [{ enabled: false }, { verified: false }]) {
+    const convex = client(prefs);
+    const ui = header(convex);
+    const bell = ui.getByRole("button", { name: /Alertes par e-mail/, pressed: false });
+    expect(bell.disabled).toBe(true);
+    fireEvent.click(bell);
+    expect(convex.writes).toEqual([]);
+    ui.unmount();
+  }
 });
 
 test("l’interrupteur du profil met toutes les alertes en pause sans toucher aux séries", async () => {
@@ -70,7 +84,7 @@ test("l’interrupteur du profil met toutes les alertes en pause sans toucher au
   expect(ui.getByText(/Alertes en pause/)).toBeTruthy();
   ui.unmount();
   const page = header(convex);
-  expect(page.getByRole("button", { name: /Alertes par e-mail de la série · en pause/ })).toBeTruthy();
+  expect(page.getByRole("button", { name: /Alertes par e-mail de la série · en pause/, pressed: true })).toBeTruthy();
 });
 
 test("la cloche reste réservée aux lecteurs qui suivent la série", () => {
