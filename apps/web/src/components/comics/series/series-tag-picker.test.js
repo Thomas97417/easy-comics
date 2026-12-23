@@ -2,27 +2,27 @@ import { expect, test } from "bun:test";
 import { fireEvent, render, within } from "@testing-library/react/pure";
 import { createElement, useState } from "react";
 import { setupProjectDom } from "@/components/studio/projects/project-tabs-test-utils";
-import { watchTagCounts, withTagCounts } from "../discover/discover-test-utils";
+import { watchTagPage, withTagCombinations } from "../discover/discover-test-utils";
 import { SeriesTagFilter } from "../discover/series-tag-filter";
 import { SeriesTagPicker } from "./series-tag-picker";
 import { SeriesTagSourceContext } from "./use-series-tag-counts";
 
 setupProjectDom();
 
-test("sur mobile, ajouter un tag réutilise les cartes mais retirer un filtre peut nécessiter un nouveau décompte", async () => {
+test("sur mobile, ajouter ou retirer un filtre réutilise les cartes et les mêmes combinaisons", async () => {
   const requests = new Set();
   const source = {
     filters: { tags: ["Action"], webtoon: false }, status: "Exhausted",
     results: [{ tags: ["Action", "Sport"] }, { tags: ["Action"] }],
   };
-  const ui = render(withTagCounts(createElement(SeriesTagSourceContext, { value: source },
+  const ui = render(withTagCombinations(createElement(SeriesTagSourceContext, { value: source },
     createElement(SeriesTagFilter, { tags: ["Action"], format: "planches", onChange: () => {} })),
-  ({ tags, excludedTags, webtoon }) => {
-    requests.add(JSON.stringify([tags, excludedTags, webtoon]));
-    if (webtoon === undefined) return watchTagCounts({ Action: 6, Sport: 4 });
-    expect(webtoon).toBe(false);
-    expect(excludedTags).toEqual(["Action"]);
-    return watchTagCounts({ Sport: 2 });
+  args => {
+    requests.add(JSON.stringify(args));
+    return watchTagPage([
+      { tags: ["Action", "Sport"], count: 1 }, { tags: ["Action"], count: 1 },
+      { tags: ["Sport"], count: 2 }, { tags: ["Sport"], webtoon: true, count: 1 },
+    ]);
   }));
   fireEvent.click(ui.getByRole("button", { name: "Filtrer les séries par tags" }));
   const dialog = within(await ui.findByRole("dialog"));
@@ -36,19 +36,17 @@ test("sur mobile, ajouter un tag réutilise les cartes mais retirer un filtre pe
   expect(requests.size).toBe(1);
   fireEvent.click(button("Action"));
   expect(button("Sport").title).toBe("2 séries");
-  expect(requests.size).toBe(2);
+  expect(requests.size).toBe(1);
 });
 
 test("la recherche mobile suit les trois états et ne valide les exclusions qu’à la confirmation", async () => {
   const changes = [];
-  const ui = render(withTagCounts(createElement(SeriesTagFilter, {
+  const ui = render(withTagCombinations(createElement(SeriesTagFilter, {
     tags: ["Action"], format: "planches", onChange: tags => changes.push(tags),
-  }), ({ tags, excludedTags, webtoon }) => {
-    if (webtoon === undefined) return watchTagCounts({ Action: 4, Yōkai: 5 });
-    expect(webtoon).toBe(false);
-    if (excludedTags) return watchTagCounts({ Action: 2 });
-    return watchTagCounts({ Action: tags?.includes("Yōkai") ? 1 : 3, Yōkai: 1 });
-  }));
+  }), () => watchTagPage([
+    { tags: ["Action", "Yōkai"], count: 1 }, { tags: ["Action"], count: 2 },
+    { tags: ["Yōkai"], webtoon: true, count: 4 },
+  ])));
   fireEvent.click(ui.getByRole("button", { name: "Filtrer les séries par tags" }));
   const dialog = within(await ui.findByRole("dialog"));
   const input = dialog.getByRole("textbox", { name: "Rechercher un tag" });

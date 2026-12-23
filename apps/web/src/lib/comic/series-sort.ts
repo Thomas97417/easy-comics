@@ -1,5 +1,5 @@
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { isSeriesTag, type SeriesTag } from "@my-better-t-app/backend/series-tags";
+import { isSeriesTag, type SeriesCriteria, type SeriesTag } from "@my-better-t-app/backend/series-tags";
 import type { FunctionArgs } from "convex/server";
 
 export type SeriesSort = NonNullable<FunctionArgs<typeof api.comicSeries.list>["sort"]>;
@@ -44,10 +44,11 @@ export function formatArgs(format?: FormatFilter) {
   return format ? { webtoon: format === "webtoon" } : {};
 }
 
-export function seriesFilterArgs(filters: TagFilter[], format?: FormatFilter) {
+export function seriesFilterArgs(filters: TagFilter[], format?: FormatFilter, criteria: SeriesCriteria = {}) {
   const tags = filters.filter(isSeriesTag);
   const excludedTags = filters.filter(tag => tag.startsWith("-")).map(tag => tag.slice(1));
   return {
+    ...criteria,
     ...formatArgs(format),
     ...(tags.length > 0 && { tags }),
     ...(excludedTags.length > 0 && { excludedTags }),
@@ -56,25 +57,18 @@ export function seriesFilterArgs(filters: TagFilter[], format?: FormatFilter) {
 
 export type SeriesFilters = ReturnType<typeof seriesFilterArgs>;
 
-export function filterSeries<T extends { webtoon?: boolean; tags: SeriesTag[] }>(
-  series: T[], { webtoon, tags, excludedTags }: SeriesFilters,
-) {
-  if (webtoon === undefined && !tags && !excludedTags) return series;
-  return series.filter(card =>
-    (webtoon === undefined || !!card.webtoon === webtoon) &&
-    (!tags || tags.every(tag => card.tags.includes(tag))) &&
-    !card.tags.some(tag => excludedTags?.includes(tag)));
-}
-
 // Une sélection mobile peut restreindre les résultats déjà chargés, ou au contraire les élargir.
 export function coversSeriesFilters(loaded: SeriesFilters, requested: SeriesFilters) {
   return (loaded.webtoon === undefined || loaded.webtoon === requested.webtoon) &&
+    (!loaded.releaseStatus || loaded.releaseStatus === requested.releaseStatus) &&
+    (loaded.minChapters ?? 1) <= (requested.minChapters ?? 1) &&
+    (loaded.maxChapters ?? Infinity) >= (requested.maxChapters ?? Infinity) &&
     !loaded.tags?.some(tag => !requested.tags?.includes(tag)) &&
     !loaded.excludedTags?.some(tag => !requested.excludedTags?.includes(tag));
 }
 
-export function seriesCatalogArgs(sort: SeriesSort = "recentes", filters: TagFilter[] = [], format?: FormatFilter) {
-  const { tags, ...featured } = seriesFilterArgs(filters, format);
+export function seriesCatalogArgs(sort: SeriesSort = "recentes", filters: TagFilter[] = [], format?: FormatFilter, criteria?: SeriesCriteria) {
+  const { tags, ...featured } = seriesFilterArgs(filters, format, criteria);
   // Les nouveautés restent indépendantes du tri et des tags requis, mais
   // une série exclue ne doit pas non plus apparaître à la une.
   const catalog = {

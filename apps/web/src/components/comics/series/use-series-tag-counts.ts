@@ -1,34 +1,39 @@
-import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
+import { countSeriesTags, hasSeriesCriteria, type SeriesCriteria, type SeriesTag } from "@my-better-t-app/backend/series-tags";
 import type { PaginationStatus } from "convex/react";
 import { createContext, useContext, useState } from "react";
 import { useCompleteRouteList } from "@/hooks/use-route-list";
-import { seriesTagCounts } from "@/lib/comic/route-lists";
-import { coversSeriesFilters, filterSeries, type SeriesFilters } from "@/lib/comic/series-sort";
+import { recentSeries, seriesTagCombinations, seriesTagCounts } from "@/lib/comic/route-lists";
+import { coversSeriesFilters, type SeriesFilters } from "@/lib/comic/series-sort";
 import type { SeriesCardData } from "../comic-cards";
 
 export type TagCounts = ReadonlyMap<SeriesTag, number>;
-type TagSource = { filters: SeriesFilters; results: SeriesCardData[]; status: PaginationStatus };
+type TagSource = { filters: SeriesFilters; criteria: SeriesCriteria; results: SeriesCardData[]; status: PaginationStatus };
 export const SeriesTagSourceContext = createContext<TagSource | null>(null);
 
-export function useSeriesTagCounts(args: SeriesFilters | "skip"): TagCounts | undefined {
+export function useDiscoverTagCounts(selection: SeriesFilters) {
   const source = useContext(SeriesTagSourceContext);
-  // Attendre la première page avant de demander un décompte en plus des cartes.
-  const covered = source && args !== "skip" && coversSeriesFilters(source.filters, args);
-  const local = covered && source.status === "Exhausted";
-  // Garder l'abonnement global déjà ouvert pendant un changement de tri ou le retrait du dernier tag.
-  const [keepUsage, setKeepUsage] = useState(false);
-  const waiting = covered && source.status === "LoadingFirstPage" && !keepUsage;
-  const query = local || waiting ? "skip" : args;
-  const usage = !!source && query !== "skip" && !query.tags && !query.excludedTags && query.webtoon === undefined;
-  if (usage !== keepUsage) setKeepUsage(usage);
-  const rows = useCompleteRouteList(seriesTagCounts, query);
+  const filters = { ...selection, ...source?.criteria };
+  const unfiltered = source && coversSeriesFilters(source.filters, {});
+  const complete = unfiltered && source.status === "Exhausted" && source.results.length <= recentSeries.numItems;
+  // Garder les mêmes pages pendant les changements de filtre, de tri et de format.
+  const [subscribed, setSubscribed] = useState(false);
+  const waiting = unfiltered && source.status === "LoadingFirstPage" && !subscribed;
+  const subscribe = !complete && !waiting;
+  if (subscribe !== subscribed) setSubscribed(subscribe);
+  const groups = useCompleteRouteList(seriesTagCombinations, subscribe ? {} : "skip");
+  const rows = complete ? source.results : groups;
+  if (!rows) return;
+  const usage = countSeriesTags(rows);
+  if (!filters.tags && !filters.excludedTags && filters.webtoon === undefined && !hasSeriesCriteria(filters)) return { usage, matches: usage };
+  const covered = source?.status === "Exhausted" && coversSeriesFilters(source.filters, filters);
+  return { usage, matches: countSeriesTags(covered ? source.results : rows, filters) };
+}
+
+// L'en-tête n'a besoin que des totaux par tag, sans les combinaisons.
+export function useSeriesTagCounts(active: boolean): TagCounts | undefined {
+  const rows = useCompleteRouteList(seriesTagCounts, active ? {} : "skip");
+  if (!rows) return;
   const counts = new Map<SeriesTag, number>();
-  if (local) {
-    for (const card of filterSeries(source.results, args)) {
-      for (const tag of new Set(card.tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    }
-  } else if (rows) {
-    for (const { tag, count } of rows) counts.set(tag, (counts.get(tag) ?? 0) + count);
-  } else return;
+  for (const { tag, count } of rows) counts.set(tag, (counts.get(tag) ?? 0) + count);
   return counts;
 }

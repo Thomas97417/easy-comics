@@ -5,16 +5,19 @@ import { getFunctionName } from "convex/server";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
 
-export function watchTagCounts(counts = {}, continueCursor = "") {
-  const page = Object.entries(counts).map(([tag, count]) => ({ tag, count }));
+export function watchTagCounts(counts = {}) {
+  return watchTagPage(Object.entries(counts).map(([tag, count]) => ({ tag, count })));
+}
+
+export function watchTagPage(page = [], continueCursor = "") {
   const result = { page, continueCursor, isDone: !continueCursor };
   return { localQueryResult: () => result, onUpdate: () => () => {} };
 }
 
-export function withTagCounts(children, read) {
+export function withTagCombinations(children, read) {
   const client = {
     watchQuery(query, args) {
-      if (getFunctionName(query) !== "comicSeries:tagCounts") throw new Error(getFunctionName(query));
+      if (getFunctionName(query) !== "comicSeries:tagCombinations") throw new Error(getFunctionName(query));
       return read(args);
     },
   };

@@ -1,17 +1,19 @@
+import { filterSeries, hasSeriesCriteria, type SeriesCriteria } from "@my-better-t-app/backend/series-tags";
 import { useContext, useEffect, useLayoutEffect, useState } from "react";
 import { useRouteList } from "@/hooks/use-route-list";
 import { featuredSeries, recentSeries } from "@/lib/comic/route-lists";
-import { filterSeries, type FormatFilter, seriesCatalogArgs, type SeriesSort, type TagFilter } from "@/lib/comic/series-sort";
+import { type FormatFilter, seriesCatalogArgs, type SeriesSort, type TagFilter } from "@/lib/comic/series-sort";
 import { useCatalogHighlights } from "./use-catalog-highlights";
 import { DiscoverVisitContext } from "./use-discover-visit";
 
-export function useSeriesCatalog(enabled: boolean, sort: SeriesSort, tags: TagFilter[] = [], format?: FormatFilter) {
-  const args = seriesCatalogArgs(sort, tags, format);
+export function useSeriesCatalog(enabled: boolean, sort: SeriesSort, tags: TagFilter[] = [], format?: FormatFilter, criteria: SeriesCriteria = {}) {
+  const args = seriesCatalogArgs(sort, tags, format, criteria);
+  const restricted = hasSeriesCriteria(criteria);
   // Garder l'abonnement public quand la première page contient déjà tout le catalogue.
   // Un lien filtré reste ciblé et une nouvelle publication peut rétablir la pagination.
   const visit = useContext(DiscoverVisitContext);
   const [keepFullCatalog, setKeepFullCatalog] = useState(visit?.fullCatalog ?? false);
-  const unfiltered = enabled && sort === "recentes" && (keepFullCatalog || (!tags.length && !format));
+  const unfiltered = enabled && sort === "recentes" && (keepFullCatalog || (!tags.length && !format && !restricted));
   const filters = unfiltered ? {} : args.catalog;
   const page = useRouteList(recentSeries, enabled ? filters : "skip");
   const complete = unfiltered && page.status === "Exhausted" && page.results.length <= recentSeries.numItems;
@@ -28,10 +30,10 @@ export function useSeriesCatalog(enabled: boolean, sort: SeriesSort, tags: TagFi
     : latest;
   const { status, results, loadMore } = latest;
   // La limite de lectures peut couper une page avant la première nouveauté autorisée.
-  const incomplete = !!args.featured?.excludedTags && status === "CanLoadMore" && results.length < featuredSeries.numItems;
+  const incomplete = (restricted || !!args.featured?.excludedTags) && status === "CanLoadMore" && results.length < featuredSeries.numItems;
   useEffect(() => {
     if (incomplete) loadMore();
   }, [incomplete, loadMore]);
-  const highlights = useCatalogHighlights(enabled ? source : null, format, args.catalog.excludedTags);
-  return { ...catalog, ...highlights, tagSource: { filters, results: page.results, status: page.status } };
+  const highlights = useCatalogHighlights(enabled ? source : null, format, args.catalog.excludedTags, criteria);
+  return { ...catalog, ...highlights, tagSource: { filters, criteria, results: page.results, status: page.status } };
 }

@@ -4,10 +4,11 @@ import { v } from "convex/values";
 import { seriesTags } from "../series-tags";
 import { agentTables } from "./agent/tables";
 import { billingTables } from "./billing/tables";
-import { releaseInfo } from "./comics/seriesInfo";
+import { releaseInfo, seriesStatus } from "./comics/seriesInfo";
 import { readingTables } from "./comics/reading";
 
 const notificationFields = { recipientId: v.string(), publishedAt: v.number(), read: v.boolean() };
+const seriesTagList = v.array(v.union(...seriesTags.map((tag) => v.literal(tag))));
 
 export default defineSchema({
   r2Files,
@@ -95,7 +96,9 @@ export default defineSchema({
     counted: v.optional(v.literal(true)),
     slug: v.optional(v.string()),
     genre: v.optional(v.string()),
-    tags: v.optional(v.array(v.union(...seriesTags.map((tag) => v.literal(tag))))),
+    tags: v.optional(seriesTagList),
+    // Absent avant la reprise, null pour une série sans contribution aux compteurs.
+    tagCombination: v.optional(v.union(v.id("seriesTagCombinations"), v.null())),
     title: v.string(),
     searchText: v.optional(v.string()),
     isSearchable: v.optional(v.boolean()),
@@ -117,10 +120,19 @@ export default defineSchema({
     .index("by_search_thumbnail", ["searchThumbnail"])
     .index("by_slug", ["slug"])
     .index("by_last_publication", ["lastPublishedAt"])
+    .index("by_combination_and_publication", ["tagCombination", "lastPublishedAt"])
     .index("by_creator_and_last_publication", ["creatorId", "lastPublishedAt"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
+  seriesTagCombinations: defineTable({
+    tags: seriesTagList,
+    webtoon: v.optional(v.literal(true)),
+    releaseStatus: v.optional(seriesStatus),
+    chapterCount: v.optional(v.number()),
+    count: v.number(),
+  }).index("by_details", ["chapterCount", "releaseStatus", "webtoon", "tags"]),
   seriesCatalog: defineTable({
     webtoon: v.optional(v.literal(true)),
+    releaseStatus: v.optional(seriesStatus),
     seriesId: v.id("series"),
     tagKey: v.optional(v.string()),
     lastPublishedAt: v.number(),
@@ -132,6 +144,8 @@ export default defineSchema({
     titleTieBreak: v.array(v.number()),
   })
     .index("by_series", ["seriesId"])
+    .index("by_status_publication", ["releaseStatus", "tagKey", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_status_chapters", ["releaseStatus", "tagKey", "chapterCount", "lastPublishedAt", "seriesCreatedAt"])
     .index("by_tags_and_publication", ["tagKey", "lastPublishedAt", "seriesCreatedAt"])
     .index("by_tags_and_views", ["tagKey", "viewCount", "lastPublishedAt", "seriesCreatedAt"])
     .index("by_tags_and_follows", ["tagKey", "likeCount", "lastPublishedAt", "seriesCreatedAt"])

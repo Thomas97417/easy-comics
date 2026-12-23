@@ -1,17 +1,18 @@
 import { expect, test } from "bun:test";
 import { seriesTagGroups, seriesTags } from "@my-better-t-app/backend/series-tags";
-import { fireEvent, render, within } from "@testing-library/react/pure";
+import { act, fireEvent, render, within } from "@testing-library/react/pure";
 import { createElement, useState } from "react";
 import { cycleTag, parseSeriesTags, seriesCatalogArgs } from "@/lib/comic/series-sort";
 import { searchSeriesTags } from "@/lib/comic/series-tag-search";
 import { setupReaderTests } from "../reader/reader-test-utils";
-import { watchTagCounts, withTagCounts } from "./discover-test-utils";
+import { SeriesTagSourceContext } from "../series/use-series-tag-counts";
+import { watchTagPage, withTagCombinations } from "./discover-test-utils";
 import { ActiveSeriesTags, SeriesTagPanel } from "./series-tag-filter";
 
 setupReaderTests();
 
 test("le panneau se limite au bas de la colonne à l’approche du pied de page", () => {
-  const ui = render(withTagCounts(createElement(SeriesTagPanel, { tags: [], onChange: () => {} }), () => watchTagCounts()));
+  const ui = render(withTagCombinations(createElement(SeriesTagPanel, { tags: [], onChange: () => {} }), () => watchTagPage()));
   const column = ui.getByRole("complementary").parentElement;
   const bottom = () => column.style.getPropertyValue("--column-bottom");
   column.getBoundingClientRect = () => ({ bottom: window.innerHeight + 200 });
@@ -56,8 +57,7 @@ test("tous les tags sont accessibles en un clic et la sélection précède la re
       tags.length > 0 && createElement("section", { "aria-label": "Mobile" }, createElement(ActiveSeriesTags, { tags, onChange })));
   }
 
-  const counts = Object.fromEntries(seriesTags.map(tag => [tag, 1]));
-  const ui = render(withTagCounts(createElement(Filters), () => watchTagCounts(counts)));
+  const ui = render(withTagCombinations(createElement(Filters), () => watchTagPage([{ tags: seriesTags, count: 1 }])));
   const panel = within(ui.getByRole("complementary", { name: "Filtrer les séries par tags" }));
   const button = name => panel.getByRole("button", { name });
   const selection = panel.getByRole("group", { name: "Tags sélectionnés" });
@@ -94,12 +94,17 @@ test("les compteurs cumulent les pages, conservent les tags actifs et suivent le
     const [tags, onChange] = useState([]);
     return createElement(SeriesTagPanel, { tags, onChange, format: "webtoon" });
   }
-  const ui = render(withTagCounts(createElement(Filters), ({ tags, excludedTags, webtoon, paginationOpts }) => {
-    if (webtoon === undefined) return watchTagCounts({ Action: 5, Humour: 8, Aventure: 2 });
-    expect(webtoon).toBe(true);
-    if (tags) return watchTagCounts({ Action: 3, Humour: 1 });
-    if (excludedTags) return watchTagCounts({ Humour: 2, Aventure: 1 });
-    return paginationOpts.cursor ? watchTagCounts({ Humour: 1, Action: 2 }) : watchTagCounts({ Humour: 2, Action: 1, Aventure: 1 }, "suite");
+  const queries = new Set();
+  const ui = render(withTagCombinations(createElement(Filters), args => {
+    queries.add(JSON.stringify(args));
+    return args.paginationOpts.cursor ? watchTagPage([
+      { tags: ["Humour"], webtoon: true, count: 1 }, { tags: ["Action"], webtoon: true, count: 2 },
+      { tags: ["Humour"], count: 5 }, { tags: ["Action"], count: 2 },
+    ]) : watchTagPage([
+      { tags: ["Action", "Humour"], webtoon: true, count: 1 },
+      { tags: ["Humour", "Aventure"], webtoon: true, count: 1 },
+      { tags: ["Aventure"], count: 1 },
+    ], "suite");
   }));
   const genres = within(ui.getByRole("group", { name: "Genres" }));
   const button = name => genres.getByRole("button", { name });
@@ -114,15 +119,81 @@ test("les compteurs cumulent les pages, conservent les tags actifs et suivent le
   expect(button("Humour").title).toBe("2 séries");
   fireEvent.click(button("Action"));
   expect(button("Humour").title).toBe("3 séries");
+  expect(queries.size).toBe(2);
 });
 
 test("un lien vers un tag qui n’est plus utilisé permet toujours de retirer le filtre", () => {
   const changes = [];
-  const ui = render(withTagCounts(createElement(SeriesTagPanel, {
+  const ui = render(withTagCombinations(createElement(SeriesTagPanel, {
     tags: ["-Sport"], onChange: next => changes.push(next),
-  }), () => watchTagCounts({ Action: 2 })));
+  }), () => watchTagPage([{ tags: ["Action"], count: 2 }])));
   const button = ui.getByRole("button", { name: "Sport" });
   expect(button.title).toBe("0 série");
   fireEvent.click(button);
   expect(changes).toEqual([[]]);
+});
+
+test("1 000 combinaisons distinctes gardent quatre abonnements même en changeant les filtres", () => {
+  const rows = Array.from({ length: 1000 }, (_, i) => ({
+    tags: ["Sport", ...seriesTags.slice(0, 10).filter((_, bit) => (i & (1 << bit)) !== 0)],
+    chapterCount: i + 1, releaseStatus: i >= 750 ? "Terminée" : "En cours",
+    webtoon: i >= 500 || undefined, count: 1,
+  }));
+  const pages = Array.from({ length: 4 }, (_, i) => ({
+    page: rows.slice(256 * i, 256 * (i + 1)), isDone: i === 3, continueCursor: String(i + 1),
+  }));
+  let ready = false;
+  const listeners = new Set();
+  const subscriptions = [];
+  function read({ paginationOpts, ...filters }) {
+    expect(filters).toEqual({});
+    expect(paginationOpts.numItems).toBe(256);
+    const index = Number(paginationOpts.cursor);
+    return {
+      localQueryResult: () => (index === 3 && !ready ? undefined : pages[index]),
+      onUpdate(update) {
+        subscriptions.push(index);
+        listeners.add(update);
+        return () => listeners.delete(update);
+      },
+    };
+  }
+  function Filters() {
+    const [tags, onChange] = useState([]);
+    const [format, setFormat] = useState();
+    const [criteria, setCriteria] = useState({});
+    const value = { filters: {}, status: "CanLoadMore", results: [], criteria };
+    return createElement(SeriesTagSourceContext.Provider, { value },
+      createElement("button", { onClick: () => setFormat("webtoon") }, "Webtoons"),
+      createElement("button", { onClick: () => setCriteria({ releaseStatus: "Terminée" }) }, "Terminées"),
+      createElement("button", { onClick: () => setCriteria({ ...criteria, minChapters: 751, maxChapters: 800 }) }, "751 à 800"),
+      createElement(SeriesTagPanel, { tags, onChange, format }));
+  }
+  const ui = render(withTagCombinations(createElement(Filters), read));
+  const refresh = () => act(() => listeners.forEach(update => update()));
+  const button = name => ui.getByRole("button", { name });
+  expect(ui.getByText("Chargement des tags…")).toBeTruthy();
+  expect(ui.queryByRole("button", { name: "Action" })).toBeNull();
+  ready = true;
+  refresh();
+  expect(button("Action").title).toBe("500 séries");
+  fireEvent.click(button("Action"));
+  expect(button("Sport").title).toBe("500 séries");
+  fireEvent.click(button("Aventure"));
+  expect(button("Sport").title).toBe("250 séries");
+  fireEvent.click(button("Aventure"));
+  expect(button("Sport").title).toBe("250 séries");
+  expect(button("Aventure").title).toBe("0 série");
+  fireEvent.click(button("Webtoons"));
+  expect(button("Sport").title).toBe("125 séries");
+  // Une publication dans un groupe déjà affiché met à jour le total sans réabonnement.
+  const last = pages[3];
+  pages[3] = { ...last, page: last.page.map((row, i) => i === 1 ? { ...row, count: 2 } : row) };
+  refresh();
+  expect(button("Sport").title).toBe("126 séries");
+  fireEvent.click(button("Terminées"));
+  expect(button("Sport").title).toBe("63 séries");
+  fireEvent.click(button("751 à 800"));
+  expect(button("Sport").title).toBe("13 séries");
+  expect(subscriptions).toEqual([0, 1, 2, 3]);
 });

@@ -19,7 +19,7 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
   const [debounced, setDebounced] = useState("");
   const text = value.trim();
   const active = !!mobile || open;
-  const counts = useSeriesTagCounts(active ? {} : "skip");
+  const counts = useSeriesTagCounts(active);
   const visible = active && (!!text || !!counts?.size);
 
   useEffect(() => {

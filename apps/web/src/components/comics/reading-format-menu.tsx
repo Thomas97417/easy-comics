@@ -28,14 +28,14 @@ export function ReadingFormatMenu({ format, onChange, compact = false }: {
           format && "border-brand/40 bg-accent text-accent-foreground dark:border-brand/50",
         )} />}
       >
-        <selected.icon aria-hidden="true" className={compact ? "@max-[36rem]:hidden" : undefined} />
-        {compact && !format ? (
+        <selected.icon aria-hidden="true" className={compact ? "@min-[22rem]:@max-[41rem]:hidden" : undefined} />
+        {compact ? (
           <>
-            <span className="@max-[36rem]:hidden">{selected.label}</span>
-            <span className="@min-[36rem]:hidden">Formats</span>
+            <span className="@max-[41rem]:hidden">{selected.label}</span>
+            <span className="@max-[22rem]:hidden @min-[41rem]:hidden">{format ? selected.label : "Formats"}</span>
           </>
         ) : selected.label}
-        <ChevronDown aria-hidden="true" className="ml-auto opacity-65" />
+        <ChevronDown aria-hidden="true" className={cn("ml-auto opacity-65", compact && "@max-[22rem]:hidden")} />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-60 rounded-xl border p-1.5">
         <DropdownMenuRadioGroup

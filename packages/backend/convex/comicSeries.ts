@@ -2,13 +2,15 @@ import { fileUrl } from "./files/storage";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
-import { invalidSeriesTags, tagsForSeries, validSeriesTags, type SeriesTag } from "../series-tags";
+import { countSeriesTags, invalidSeriesTags, tagsForSeries, validSeriesTags } from "../series-tags";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
-import { catalogFilters, catalogPage, rankedSeries, seriesSort, syncSeriesCatalog } from "./comics/seriesCatalog";
+import { syncSeriesCatalog } from "./comics/seriesCatalog";
+import { catalogFilters, catalogPage, rankedSeries, seriesSort, validateCatalogFilters } from "./comics/seriesCatalogFilters";
+import { pendingTagCombinations, syncTagCombination, tagCombinationPage } from "./comics/tagCombinations";
 import {
   chapterSeries, comicText, creatorRelationship, findProjectByDraft, normalizeSearchText, publicationCard,
   publicCreatorSeries, requireComicUser, seriesCard, seriesLike,
@@ -173,15 +175,18 @@ export const list = query({
   },
 });
 
+export const tagCombinations = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: (ctx, { paginationOpts }) => tagCombinationPage(ctx, paginationOpts),
+});
+
+// La recherche n'a besoin que des totaux. Conserver les filtres pour les clients déjà ouverts.
 export const tagCounts = query({
   args: catalogFilters,
-  handler: async (ctx, filters) => {
-    // Compter par lots sans charger les couvertures, les créateurs ni les statistiques des cartes.
-    const result = await catalogPage(ctx, filters);
-    const counts = new Map<SeriesTag, number>();
-    for (const { series } of result.page) {
-      for (const tag of new Set(tagsForSeries(series))) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    }
+  handler: async (ctx, { paginationOpts, ...filters }) => {
+    validateCatalogFilters(filters);
+    const result = await tagCombinationPage(ctx, paginationOpts);
+    const counts = countSeriesTags(result.page, filters);
     return { ...result, page: Array.from(counts, ([tag, count]) => ({ tag, count })) };
   },
 });
@@ -219,10 +224,21 @@ export const backfillCatalog = internalMutation({
   args: { cursor: v.optional(v.string()) },
   handler: async (ctx, { cursor }) => {
     const result = await ctx.db.query("series").paginate({ cursor: cursor ?? null, numItems: 32 });
-    await Promise.all(result.page.map(({ _id }) => syncSeriesCatalog(ctx, _id)));
+    // Deux séries du lot peuvent incrémenter le même compteur.
+    for (const { _id } of result.page) await syncSeriesCatalog(ctx, _id);
     if (!result.isDone) {
       await ctx.scheduler.runAfter(0, internal.comicSeries.backfillCatalog, { cursor: result.continueCursor });
     }
+  },
+});
+
+export const backfillTagCombinations = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const pending = await pendingTagCombinations(ctx).take(65);
+    for (const series of pending.slice(0, 64)) await syncTagCombination(ctx, series);
+    if (pending.length > 64) await ctx.scheduler.runAfter(0, internal.comicSeries.backfillTagCombinations, {});
+    return { indexed: Math.min(pending.length, 64), hasMore: pending.length > 64 };
   },
 });
 

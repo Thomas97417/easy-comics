@@ -19,12 +19,12 @@ const styles = {
 export function SeriesTagButton({ tag, state, count, onToggle }: {
   tag: SeriesTag;
   state: keyof typeof styles;
-  count?: number | null;
+  count?: number;
   onToggle: (tag: SeriesTag, button: HTMLButtonElement) => void;
 }) {
   const { className, hint } = styles[state];
   const disabled = count === 0 && state === "neutral";
-  const series = count == null ? undefined : comicSeriesCount(count);
+  const series = count === undefined ? undefined : comicSeriesCount(count);
   return (
     <button
       type="button" className={className} aria-pressed={state !== "neutral"} disabled={disabled} title={series}
@@ -35,7 +35,7 @@ export function SeriesTagButton({ tag, state, count, onToggle }: {
       {tag}
       {count !== undefined && (
         <span aria-hidden="true" className="min-w-5 rounded-md bg-current/10 px-1 text-[11px] leading-5 font-semibold tabular-nums">
-          {count === null ? "…" : compactNumber.format(count)}
+          {compactNumber.format(count)}
         </span>
       )}
     </button>

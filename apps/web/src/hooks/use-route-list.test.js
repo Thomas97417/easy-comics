@@ -107,6 +107,24 @@ test("un curseur invalide relance la pagination native de Convex", () => {
   });
 });
 
+test("un filtre sélectif garde sa page complète quand la division est facultative", () => {
+  withList(({ result, rerender, update, subscriptions }) => {
+    rerender({ minChapters: 50 });
+    const [filtered] = subscriptions();
+    update(filtered, {
+      page: ["A", "B"], isDone: false, continueCursor: "next",
+      pageStatus: "SplitRecommended", splitCursor: "middle",
+    });
+    expect(result.current.results).toEqual(["A", "B"]);
+    expect(subscriptions()).toEqual([filtered]);
+    act(() => result.current.loadMore());
+    const second = { minChapters: 50, paginationOpts: { cursor: "next", numItems: 12 } };
+    expect(subscriptions()).toEqual([filtered, second]);
+    update(second, { page: ["C"], isDone: true, continueCursor: "" });
+    expect(result.current.results).toEqual(["A", "B", "C"]);
+  }, recentSeries);
+});
+
 test("une page partielle à diviser est confiée à la pagination native", () => {
   withList(({ result, first, update, subscriptions }) => {
     update(first, {
@@ -118,5 +136,5 @@ test("une page partielle à diviser est confiée à la pagination native", () =>
     expect(reset.paginationOpts.id).toBeNumber();
     update(reset, { page: ["A", "B"], isDone: true, continueCursor: "" });
     expect(result.current.results).toEqual(["A", "B"]);
-  });
+  }, recentSeries);
 });

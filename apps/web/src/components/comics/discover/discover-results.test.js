@@ -6,7 +6,7 @@ import { getFunctionName } from "convex/server";
 import { createElement } from "react";
 import { RouteListCacheContext } from "@/hooks/use-route-list";
 import { DiscoverCatalog } from "./discover-catalog";
-import { catalogRouter, watchTagCounts, withDom } from "./discover-test-utils";
+import { catalogRouter, watchTagPage, withDom } from "./discover-test-utils";
 import { DiscoverVisitContext } from "./use-discover-visit";
 
 function renderCatalog(columns, counts, series = false, visit = null, { cards = [], tags = [] } = {}) {
@@ -43,7 +43,9 @@ function renderCatalog(columns, counts, series = false, visit = null, { cards = 
     watchQuery(query, args) {
       queries.add(JSON.stringify([getFunctionName(query), args]));
       const { tags, excludedTags, sort, webtoon, paginationOpts: { cursor, numItems } } = args;
-      if (getFunctionName(query) === "comicSeries:tagCounts") return watchTagCounts({ Action: 13, Sport: 2 });
+      if (getFunctionName(query) === "comicSeries:tagCombinations") return watchTagPage([
+        { tags: ["Action"], count: 11 }, { tags: ["Action", "Sport"], count: 2 },
+      ]);
       if (numItems !== 3) {
         expect(numItems).toBe(12);
         requests.add(cursor);
@@ -117,6 +119,43 @@ test("un catalogue complet filtre les séries, la une et les compteurs avec un s
   });
 });
 
+test("les critères filtrent localement les cartes, la une et les compteurs d’un catalogue complet", () => {
+  withDom(() => {
+    const ui = renderCatalog(4, [4], true, null, { cards: [
+      { tags: ["Action"], chapterCount: 50, releaseInfo: { status: "Terminée" } },
+      { tags: ["Action", "Sport"], chapterCount: 49, releaseInfo: { status: "Terminée" } },
+      { tags: ["Sport"], chapterCount: 50, releaseInfo: { status: "En pause" } },
+      { tags: [], chapterCount: 51 },
+    ] });
+    const criteria = { releaseStatus: "Terminée", minChapters: 50, maxChapters: 50 };
+    ui.change({ criteria });
+    expect(ui.titles()).toEqual(["Titre 1"]);
+    expect(within(ui.region).getByRole("button", { name: "Action" }).title).toBe("1 série");
+    expect(within(ui.region).getByRole("button", { name: "Sport" }).title).toBe("0 série");
+    const featured = within(ui.container).getByRole("region", { name: "Séries récentes à la une" });
+    expect(within(featured).queryByRole("group", { name: "Navigation de la mise en avant" })).toBeNull();
+    ui.change({ criteria: { releaseStatus: "En cours" } });
+    expect(ui.titles()).toEqual(["Titre 4"]);
+    ui.change({ criteria: { minChapters: 50 }, tags: ["-Sport"] });
+    expect(ui.titles()).toEqual(["Titre 1", "Titre 4"]);
+    ui.change({ criteria: { minChapters: 60 } });
+    expect(within(ui.region).getByRole("status").textContent).toContain("nombre de chapitres");
+    expect(ui.queries.size).toBe(1);
+  });
+});
+
+test("le catalogue paginé garde ses groupes en changeant les critères et n’envoie que les filtres validés", () => {
+  withDom(() => {
+    const ui = renderCatalog(4, [12, 12], true);
+    ui.change({ criteria: { minChapters: 50 } });
+    ui.change({ criteria: { releaseStatus: "En pause", maxChapters: 10 } });
+    const queries = [...ui.queries].map(key => JSON.parse(key));
+    expect(queries.filter(([name]) => name === "comicSeries:tagCombinations")).toHaveLength(1);
+    expect(queries.filter(([name]) => name === "comicSeries:list").map(([, { paginationOpts, ...rest }]) => rest))
+      .toEqual([{}, { minChapters: 50 }, { releaseStatus: "En pause", maxChapters: 10 }]);
+  });
+});
+
 test("la reprise de la pagination réactive les requêtes ciblées et ne montre aucun total partiel", () => {
   withDom(() => {
     const ui = renderCatalog(4, [2], true, null, { cards: [{ tags: ["Action"] }, { tags: ["Sport"] }] });
@@ -124,10 +163,10 @@ test("la reprise de la pagination réactive les requêtes ciblées et ne montre 
     ui.change({ tags: ["Action"], layout: "list" });
     expect(count()).toBe("0 série");
     ui.updateFirstPage({ isDone: false });
-    expect(count()).toBe("");
+    expect(count()).toBe("2 séries");
     ui.filteredPages({ tags: ["Action"] }, 1, 12);
     expect(count()).toBe("2 séries");
-    expect([...ui.queries].some(key => key.includes("tagCounts") && key.includes("Action"))).toBe(true);
+    expect([...ui.queries].filter(key => key.includes("tagCombinations"))).toHaveLength(1);
   });
 });
 
@@ -138,7 +177,7 @@ test("un résultat filtré complet évite le recomptage même si le catalogue es
     ui.change({ tags: ["Action"] });
     ui.filteredPages({ tags: ["Action"] }, 1);
     expect(within(ui.region).getByRole("button", { name: "Sport" }).title).toBe("1 série");
-    expect([...ui.queries].filter(key => key.includes("tagCounts"))).toHaveLength(1);
+    expect([...ui.queries].filter(key => key.includes("tagCombinations"))).toHaveLength(1);
   });
 });
 
@@ -151,7 +190,7 @@ test("le tri d’un catalogue paginé conserve le champ et les compteurs globaux
     expect(input.isConnected).toBe(true);
     expect(panel.getByRole("button", { name: "Action" }).title).toBe("13 séries");
     ui.filteredPages({ sort: "titre" }, 12, 1);
-    expect([...ui.queries].filter(key => key.includes("tagCounts"))).toHaveLength(1);
+    expect([...ui.queries].filter(key => key.includes("tagCombinations"))).toHaveLength(1);
   });
 });
 

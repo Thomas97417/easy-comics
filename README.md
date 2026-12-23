@@ -455,23 +455,35 @@ bunx --bun convex run comics/migrateSeries:linkStandaloneChapters
 
 Relancer la commande tant que `hasMore` vaut `true`. Chaque passage traite jusqu’à 32 BD et conserve leurs dates, leurs liens et leurs interactions.
 
-## Préparer les tris et les filtres par tags de la page Découvrir
+## Préparer les tris et les filtres de la page Découvrir
 
-Sur un déploiement qui contient déjà des séries, lancer cette commande depuis `packages/backend` après la mise à jour des fonctions Convex et avant de publier le frontend.
+Sur chaque déploiement qui contient déjà des séries, lancer cette commande depuis `packages/backend` après la mise à jour des fonctions Convex et avant de publier le frontend. **La relancer une fois pour les filtres par statut et nombre de chapitres, même si les tags ont déjà été indexés.**
 
 ```bash
 bunx --bun convex run comicSeries:backfillCatalog
 ```
 
-La commande indexe les séries publiques par lots de 32 et programme automatiquement la suite. Relancez-la à l’ajout des filtres pour que les anciens genres reconnus soient aussi indexés comme tags. Elle ne crée pas de doublons. Les publications, les changements de visibilité ou de tags, les lectures et les mentions « J’aime » actualisent ensuite les classements dans la même transaction.
+La commande met à jour le catalogue et les compteurs par lots de 32 séries publiques, sans doublons, et programme automatiquement la suite. Les anciens genres reconnus sont aussi indexés comme tags. Pendant la reprise, les compteurs peuvent nécessiter la lecture des séries publiées. Les publications, les changements de visibilité, de statut ou de tags, les lectures et les mentions « J’aime » actualisent ensuite les classements dans la même transaction.
 
-Une série accepte autant de tags distincts que souhaité dans la [liste commune](packages/backend/series-tags.ts). Le catalogue conserve une entrée par tag et une sans filtre pour les six tris. Une recherche combinée parcourt l’index du premier tag et vérifie les autres avant de constituer chaque page. Les anciennes entrées par combinaison sont ignorées et supprimées lors de la reprise du catalogue.
+Pour réparer uniquement les liens manquants vers les compteurs sur un catalogue à jour, la commande suivante traite jusqu’à 64 séries par transaction et programme automatiquement la suite. Elle ne met pas à niveau les groupes déjà associés à une série.
 
-Dans **Découvrir → Séries**, chaque tag indique le nombre de séries publiques qui le portent parmi les résultats du filtre actuel. Les compteurs tiennent compte du format, des inclusions et des exclusions. Sur mobile, ils suivent la sélection avant validation. Les tags sont classés par nombre total de séries publiques dans chaque catégorie pour conserver leur position pendant la sélection. Les créateurs gardent accès à toute la liste.
+```bash
+bunx --bun convex run comicSeries:backfillTagCombinations
+```
 
-Si la première page des séries récentes sans filtre contient tout le catalogue, Découvrir garde cet abonnement et filtre les cartes, les nouveautés et les compteurs dans le navigateur. Dès que la pagination reprend, Convex filtre à nouveau les séries. Une liste filtrée complète suffit aussi pour recompter les tags de cette sélection ou d’une sélection plus restrictive.
+Dans **Découvrir → Séries → Filtres**, le statut et les bornes inclusives du nombre de chapitres publics sont validés ensemble avec « Appliquer ». Une série sans statut est considérée en cours. Les paramètres `statut`, `minChapitres` et `maxChapitres` permettent de partager la sélection. Deux bornes identiques recherchent un nombre exact.
 
-La recherche principale propose les cinq tags les plus utilisés à l’ouverture, puis les tags correspondant à la saisie. Elle partage avec Découvrir la requête paginée `comicSeries:tagCounts`, utilisée quand les cartes disponibles ne couvrent pas tous les résultats à compter. Déployer cette requête avec le frontend. Si le catalogue est déjà indexé, les compteurs ne nécessitent aucune reprise supplémentaire.
+Une série accepte les tags distincts de la [liste commune](packages/backend/series-tags.ts). Le catalogue conserve une entrée par tag et une sans tag pour les six tris. Convex utilise les index de statut et de chapitres quand le tri le permet. Pour les autres tris, il peut parcourir plusieurs lignes du catalogue avant de remplir une page. Il vérifie le format, le statut et le nombre de chapitres sur ces lignes avant de charger les fiches et de vérifier les tags restants.
+
+Pour une plage de chapitres triée par date, la requête commence par vérifier quelques lignes de l’index des chapitres. Si les résultats sont nombreux, elle parcourt aussi le classement chronologique. Chaque date écartée fait avancer la recherche par chapitres. Dès que la page est remplie ou que tous les candidats sont connus, la lecture du classement s’arrête. Les séries de même longueur sont déjà classées par date dans l’index des chapitres, ce qui permet de fusionner les groupes à la demande. Les deux parcours utilisent le même curseur de date, y compris en cas d’égalité. Cette optimisation réutilise les index existants sans migration supplémentaire.
+
+Chaque tag indique le nombre de séries publiques qui le portent parmi les résultats du filtre actuel. Les compteurs tiennent compte du statut, du nombre de chapitres publics, du format, des inclusions et des exclusions. Sur mobile, ils suivent la sélection des tags avant validation. Les tags sont classés par nombre total de séries publiques dans chaque catégorie pour conserver leur position pendant la sélection. Les créateurs gardent accès à toute la liste.
+
+Si la première page des séries récentes sans filtre contient tout le catalogue, Découvrir garde cet abonnement et filtre les cartes, les nouveautés et les compteurs dans le navigateur. Pour un catalogue paginé, Convex continue à chercher les cartes. Le panneau s’abonne à `comicSeries:tagCombinations` par pages de 256 groupes indépendantes des filtres. Une fois toutes les pages reçues, le navigateur refait les calculs à chaque sélection.
+
+La table `seriesTagCombinations` regroupe les séries publiques par ensemble de tags, format, statut et nombre de chapitres publics. Chaque série avec des tags contribue à un seul groupe. Un changement de ces critères actualise les groupes concernés dans la même transaction, y compris à la publication d’un chapitre. Les vues et les mentions « J’aime » ne modifient pas ces compteurs. Si chaque série a une combinaison différente, le premier chargement peut comporter autant de groupes que de séries, sans les titres, résumés, identifiants ni couvertures.
+
+La recherche principale propose les cinq tags les plus utilisés à l’ouverture, puis les tags correspondant à la saisie. Elle utilise `comicSeries:tagCounts` pour ne recevoir que les totaux par tag de chaque page.
 
 ## Indexer les titres, les noms et la visibilité pour la recherche
 
