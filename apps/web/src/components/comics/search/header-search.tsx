@@ -8,16 +8,19 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useSeriesTagCounts } from "../series/use-series-tag-counts";
 import { SearchResults, searchGroups } from "./search-results";
 
-const label = "Rechercher une série, un chapitre ou un créateur";
+const label = "Rechercher une série, un tag, un chapitre ou un créateur";
 
 function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement | null>; close: () => void } }) {
   const [value, setValue] = useState("");
   const [open, setOpen] = useState(false);
   const [debounced, setDebounced] = useState("");
   const text = value.trim();
-  const visible = !!text && (!!mobile || open);
+  const active = !!mobile || open;
+  const counts = useSeriesTagCounts(active ? {} : "skip");
+  const visible = active && (!!text || !!counts?.size);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(text), 200);
@@ -26,19 +29,19 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
 
   const result = useQuery({
     query: api.comicSearch.suggestions,
-    args: visible && text === debounced ? { text } : "skip",
+    args: active && text && text === debounced ? { text } : "skip",
   });
   // Toujours filtrer la dernière réponse complète pour pouvoir élargir la recherche en effaçant.
   const data = result.status === "success" ? result.data : undefined;
   const [previous, setPrevious] = useState(data);
-  const suggestions = visible && result.status === "pending" ? previous : data;
+  const suggestions = active && text && result.status === "pending" ? previous : data;
   if (suggestions !== previous) setPrevious(suggestions);
-  const pendingText = result.status === "pending" ? text : undefined;
-  const groups = useMemo(() => suggestions ? searchGroups(suggestions, pendingText) : [], [suggestions, pendingText]);
+  const status = !text ? "success" : result.status === "success" && !counts ? "pending" : result.status;
+  const groups = useMemo(() => searchGroups(text, counts, suggestions, status === "pending"), [text, counts, suggestions, status]);
   const results = visible && (
     <SearchResults
       groups={groups}
-      status={result.status}
+      status={status}
       onSelect={() => {
         setOpen(false);
         setValue("");
@@ -49,7 +52,7 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
 
   return (
     <Autocomplete.Root
-      inline={!!mobile} items={groups} filteredItems={groups} autoHighlight="always" openOnInputClick={!!text}
+      inline={!!mobile} items={groups} filteredItems={groups} autoHighlight="always" openOnInputClick
       value={value} open={visible}
       onValueChange={(next) => {
         setValue(next);
@@ -65,13 +68,13 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
         <Autocomplete.Input
           ref={mobile?.input}
           aria-label={label}
-          placeholder="Rechercher…"
+          placeholder="Titre, tag, créateur…"
           maxLength={maxComicTitleLength}
           autoComplete="off"
           enterKeyHint="search"
           onKeyDown={(event) => {
             // Le classement de Convex peut encore changer la première suggestion.
-            if (event.key === "Enter" && result.status === "pending") event.preventBaseUIHandler();
+            if (event.key === "Enter" && status === "pending") event.preventBaseUIHandler();
           }}
           render={<Input className="h-10 rounded-full bg-muted/50 px-9 text-base md:text-sm" />}
         />

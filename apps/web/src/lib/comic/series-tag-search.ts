@@ -29,3 +29,16 @@ export function searchSeriesTags(query: string) {
     tags: tags.filter(tag => terms.every(term => index.get(tag)!.includes(term))),
   })).filter(group => group.tags.length);
 }
+
+export function suggestSeriesTags(query: string, counts: ReadonlyMap<SeriesTag, number>) {
+  const search = normalizeSearchText(query);
+  return searchSeriesTags(query).flatMap(group => group.tags)
+    .map(tag => {
+      const label = normalizeSearchText(tag);
+      const rank = label === search ? 0 : label.startsWith(search) ? 1 : 2;
+      return { tag, count: counts.get(tag) ?? 0, rank };
+    })
+    .filter(({ count }) => count > 0)
+    .sort((a, b) => a.rank - b.rank || b.count - a.count || a.tag.localeCompare(b.tag, "fr"))
+    .slice(0, 5);
+}

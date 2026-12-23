@@ -131,11 +131,17 @@ test("seul l’auteur peut modifier les tags et les filtres suivent visibilité,
   expect(await list(tags)).toEqual([]);
   expect(await list(["Humour"], "suivies")).toMatchObject([{ tags: change.tags, likeCount: 1 }]);
   const visibility = (published) => author.mutation(api.comicProjects.setPublished, { projectId: chapter.projectId, published });
+  const counts = async () => (await t.query(api.comicSeries.tagCounts, { paginationOpts })).page;
+  const updated = [{ tag: "Sport", count: 1 }, { tag: "Humour", count: 1 }];
+  expect(await counts()).toEqual(updated);
   await visibility(false);
+  expect(await counts()).toEqual([]);
   expect(await list(change.tags)).toEqual([]);
   await visibility(true);
+  expect(await counts()).toEqual(updated);
   expect(await list(change.tags)).toMatchObject([{ _id: seriesId }]);
   await author.mutation(api.comicSeries.setTags, { seriesId, tags: [] });
+  expect(await counts()).toEqual([]);
   expect(await list(["Sport"])).toEqual([]);
   expect(await list([], "titre")).toMatchObject([{ title: change.title, tags: [] }]);
 });

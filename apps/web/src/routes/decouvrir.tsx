@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
+import type { PaginationResult } from "convex/server";
 import { ComicCollectionPage } from "@/components/comics/comic-layout";
 import { DiscoverCatalog } from "@/components/comics/discover/discover-catalog";
 import { DiscoverVisitContext, useDiscoverVisit } from "@/components/comics/discover/use-discover-visit";
 import { RouteListCacheContext } from "@/hooks/use-route-list";
 import type { DiscoverSearch } from "@/lib/comic/discover-history";
-import { creatorRanking, featuredSeries, recentChapters, recentSeries } from "@/lib/comic/route-lists";
-import { formatArgs, isSeriesSort, parseSeriesTags, seriesCatalogArgs } from "@/lib/comic/series-sort";
+import { creatorRanking, featuredSeries, recentChapters, recentSeries, seriesTagCounts } from "@/lib/comic/route-lists";
+import { formatArgs, isSeriesSort, parseSeriesTags, seriesCatalogArgs, seriesFilterArgs } from "@/lib/comic/series-sort";
 import { discoverMetadata } from "@/lib/seo/discover";
 import { publicHead } from "@/lib/seo/head";
 
@@ -34,10 +35,17 @@ export const Route = createFileRoute("/decouvrir")({
     }
     if (deps.vue !== "series") return recentChapters.loadPublic(context, formatArgs(deps.format), preload);
     const { catalog, featured } = seriesCatalogArgs(deps.tri, deps.tags, deps.format);
+    const filtered = deps.tags.length > 0 || !!deps.format;
     await Promise.all([
       recentSeries.loadPublic(context, catalog, preload),
+      import.meta.env.SSR && filtered && seriesTagCounts.loadPublic(context, {}, preload),
       featured && featuredSeries.loadPublic(context, featured, preload),
     ]);
+    // Au survol, ne pas précharger les compteurs. En SSR, réutiliser les cartes comme dans le navigateur.
+    if (import.meta.env.SSR) {
+      const page = context.queryClient.getQueryData<PaginationResult<unknown>>(recentSeries.firstPage(catalog).queryKey);
+      if (!page?.isDone) await seriesTagCounts.loadPublic(context, seriesFilterArgs(deps.tags, deps.format), preload);
+    }
   },
   head: ({ match }) => {
     const page = discoverMetadata(match.search);

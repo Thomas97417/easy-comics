@@ -1,18 +1,18 @@
 import { Tags } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import type { TagFilter } from "@/lib/comic/series-sort";
+import type { FormatFilter, TagFilter } from "@/lib/comic/series-sort";
 import { cn } from "@/lib/utils";
 import { SelectedSeriesTags } from "../series/selected-series-tags";
-import { SeriesTagBrowser } from "../series/series-tag-browser";
+import { DiscoverTagBrowser } from "../series/series-tag-browser";
 import { SeriesTagDialog } from "../series/series-tag-picker";
 
-type Props = { tags: TagFilter[]; onChange: (tags: TagFilter[]) => void };
+type Props = { tags: TagFilter[]; onChange: (tags: TagFilter[]) => void; format?: FormatFilter };
 const description = (
   <>1 clic pour inclure, <strong className="font-semibold text-destructive">2 pour exclure</strong>, <span className="whitespace-nowrap">3 pour annuler.</span></>
 );
 
-export function SeriesTagPanel({ tags, onChange, className }: Props & { className?: string }) {
+export function SeriesTagPanel({ tags, onChange, format, className }: Props & { className?: string }) {
   const column = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = column.current;
@@ -56,16 +56,16 @@ export function SeriesTagPanel({ tags, onChange, className }: Props & { classNam
           <p className="mt-1 text-xs leading-5 text-pretty text-muted-foreground">{description}</p>
           <SelectedSeriesTags value={tags} onChange={onChange} compact discover />
         </div>
-        <SeriesTagBrowser value={tags} onChange={onChange} discover />
+        <DiscoverTagBrowser value={tags} onChange={onChange} format={format} />
       </aside>
     </div>
   );
 }
 
-export function SeriesTagFilter({ tags, onChange }: Props) {
+export function SeriesTagFilter({ tags, onChange, format }: Props) {
   return (
     <SeriesTagDialog
-      value={tags} onChange={onChange} title="Filtrer par tags" description={description} confirm="Voir les séries" discover
+      value={tags} onChange={onChange} title="Filtrer par tags" description={description} confirm="Voir les séries" discover format={format}
       trigger={
         <Button
           aria-label="Filtrer les séries par tags" type="button" variant={tags.length ? "secondary" : "outline"}

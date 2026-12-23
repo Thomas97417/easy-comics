@@ -467,6 +467,12 @@ La commande indexe les séries publiques par lots de 32 et programme automatique
 
 Une série accepte autant de tags distincts que souhaité dans la [liste commune](packages/backend/series-tags.ts). Le catalogue conserve une entrée par tag et une sans filtre pour les six tris. Une recherche combinée parcourt l’index du premier tag et vérifie les autres avant de constituer chaque page. Les anciennes entrées par combinaison sont ignorées et supprimées lors de la reprise du catalogue.
 
+Dans **Découvrir → Séries**, chaque tag indique le nombre de séries publiques qui le portent parmi les résultats du filtre actuel. Les compteurs tiennent compte du format, des inclusions et des exclusions. Sur mobile, ils suivent la sélection avant validation. Les tags sont classés par nombre total de séries publiques dans chaque catégorie pour conserver leur position pendant la sélection. Les créateurs gardent accès à toute la liste.
+
+Si la première page des séries récentes sans filtre contient tout le catalogue, Découvrir garde cet abonnement et filtre les cartes, les nouveautés et les compteurs dans le navigateur. Dès que la pagination reprend, Convex filtre à nouveau les séries. Une liste filtrée complète suffit aussi pour recompter les tags de cette sélection ou d’une sélection plus restrictive.
+
+La recherche principale propose les cinq tags les plus utilisés à l’ouverture, puis les tags correspondant à la saisie. Elle partage avec Découvrir la requête paginée `comicSeries:tagCounts`, utilisée quand les cartes disponibles ne couvrent pas tous les résultats à compter. Déployer cette requête avec le frontend. Si le catalogue est déjà indexé, les compteurs ne nécessitent aucune reprise supplémentaire.
+
 ## Indexer les titres, les noms et la visibilité pour la recherche
 
 Après la mise à jour des fonctions Convex, lancer une fois cette commande depuis `packages/backend` sur chaque déploiement qui contient déjà des séries, des chapitres ou des créateurs.

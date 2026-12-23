@@ -24,6 +24,10 @@ export function comicChapters(count: number, numbers = fullNumber) {
   return `${numbers.format(count)} ${count > 1 ? "chapitres" : "chapitre"}`;
 }
 
+export function comicSeriesCount(count: number) {
+  return `${fullNumber.format(count)} ${count > 1 ? "séries" : "série"}`;
+}
+
 export function formatComicViews(count: number | undefined, numbers = fullNumber) {
   if (count === undefined) return "Vues indisponibles";
   return `${numbers.format(count)} ${count > 1 ? "vues" : "vue"}`;

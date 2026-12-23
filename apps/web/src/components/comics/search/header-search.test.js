@@ -2,9 +2,10 @@ import { afterEach, expect, jest, test } from "bun:test";
 import { RouterContextProvider } from "@tanstack/react-router";
 import { act, fireEvent, render } from "@testing-library/react/pure";
 import { ConvexProvider } from "convex/react";
+import { getFunctionName } from "convex/server";
 import { createElement } from "react";
 import { setupProjectDom } from "@/components/studio/projects/project-tabs-test-utils";
-import { catalogRouter } from "../discover/discover-test-utils";
+import { catalogRouter, watchTagCounts } from "../discover/discover-test-utils";
 import { HeaderSearch } from "./header-search";
 
 setupProjectDom();
@@ -14,12 +15,13 @@ afterEach(() => {
   Object.assign(globalThis, { NodeFilter, KeyboardEvent });
 });
 
-function renderSearch() {
+function renderSearch(counts = {}) {
   Object.assign(globalThis, { NodeFilter: window.NodeFilter, KeyboardEvent: window.KeyboardEvent });
   const answers = new Map();
   const listeners = new Map();
   const client = {
-    watchQuery(_, { text }) {
+    watchQuery(query, { text }) {
+      if (getFunctionName(query) === "comicSeries:tagCounts") return watchTagCounts(counts);
       return {
         localQueryResult() {
           const answer = answers.get(text);
@@ -54,6 +56,43 @@ function renderSearch() {
     },
   };
 }
+
+test("ouvrir le champ propose les tags les plus utilisés et la saisie privilégie les préfixes et accepte les alias", () => {
+  const ui = renderSearch({ "One-shot": 19, Shōnen: 2, Shōjo: 1, Action: 5, Sport: 4, Aventure: 3 });
+  fireEvent.mouseDown(ui.input, { button: 0 });
+  fireEvent.click(ui.input);
+  expect(ui.getByText("Tags les plus utilisés")).toBeTruthy();
+  expect(ui.getAllByRole("option").map(item => item.textContent)).toEqual([
+    "One-shot19 séries", "Action5 séries", "Sport4 séries", "Aventure3 séries", "Shōnen2 séries",
+  ]);
+  ui.type("sho");
+  expect(ui.getAllByRole("option").map(item => item.textContent)).toEqual(["Shōnen2 séries", "Shōjo1 série", "One-shot19 séries"]);
+  ui.type("shounen");
+  ui.debounce();
+  ui.respond("shounen", []);
+  const option = ui.getByRole("option");
+  expect(option.textContent).toBe("Shōnen2 séries");
+  expect(decodeURIComponent(option.getAttribute("href"))).toBe("/decouvrir?vue=series&tags=Shōnen#series");
+  const clicks = [];
+  option.addEventListener("click", event => { event.preventDefault(); clicks.push(option.href); });
+  fireEvent.keyDown(ui.input, { key: "Enter" });
+  expect(clicks).toHaveLength(1);
+});
+
+test("les tags utilisés complètent les titres et les créateurs sans suggérer de tag vide", () => {
+  const ui = renderSearch({ Fantasy: 4 });
+  ui.type("fan");
+  ui.debounce();
+  ui.respond("fan", {
+    series: [{ _id: "1", title: "Fantômes" }], chapters: [{ _id: "2", title: "La fanfare" }],
+    creators: [{ _id: "3", name: "Fanny" }],
+  });
+  expect(ui.getByText("Tags")).toBeTruthy();
+  expect(ui.getByText("Fantasy")).toBeTruthy();
+  expect(ui.queryByText("Fantastique")).toBeNull();
+  expect(ui.getAllByRole("option")).toHaveLength(4);
+  expect(ui.getAllByRole("option")[0].textContent).toBe("Fantômes");
+});
 
 test("les suggestions restent visibles pendant la saisie et jusqu’à la réponse de Convex", () => {
   const ui = renderSearch();

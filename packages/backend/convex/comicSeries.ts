@@ -2,13 +2,13 @@ import { fileUrl } from "./files/storage";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
-import { invalidSeriesTags, tagsForSeries, validSeriesTags } from "../series-tags";
+import { invalidSeriesTags, tagsForSeries, validSeriesTags, type SeriesTag } from "../series-tags";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
-import { rankedSeries, seriesSort, syncSeriesCatalog } from "./comics/seriesCatalog";
+import { catalogFilters, catalogPage, rankedSeries, seriesSort, syncSeriesCatalog } from "./comics/seriesCatalog";
 import {
   chapterSeries, comicText, creatorRelationship, findProjectByDraft, normalizeSearchText, publicationCard,
   publicCreatorSeries, requireComicUser, seriesCard, seriesLike,
@@ -163,29 +163,26 @@ async function seriesCardWithViews(ctx: QueryCtx, entry: Doc<"series">, detail =
 }
 
 export const list = query({
-  args: {
-    paginationOpts: paginationOptsValidator, webtoon: v.optional(v.boolean()), sort: v.optional(seriesSort),
-    tags: v.optional(v.array(v.string())), excludedTags: v.optional(v.array(v.string())),
+  args: { ...catalogFilters, sort: v.optional(seriesSort) },
+  handler: async (ctx, { sort, ...filters }) => {
+    const result = await catalogPage(ctx, filters, sort);
+    const page = await Promise.all(result.page.map(async ({ series, viewCount }) => viewCount === undefined
+      ? seriesCardWithViews(ctx, series)
+      : { ...await seriesCard(ctx, series), viewCount }));
+    return { ...result, page };
   },
-  handler: async (ctx, { paginationOpts, webtoon, sort = "recentes", tags = [], excludedTags = [] }) => {
-    if (!validSeriesTags(tags) || !validSeriesTags(excludedTags) || tags.some(tag => excludedTags.includes(tag))) {
-      throw new ConvexError(invalidSeriesTags);
+});
+
+export const tagCounts = query({
+  args: catalogFilters,
+  handler: async (ctx, filters) => {
+    // Compter par lots sans charger les couvertures, les créateurs ni les statistiques des cartes.
+    const result = await catalogPage(ctx, filters);
+    const counts = new Map<SeriesTag, number>();
+    for (const { series } of result.page) {
+      for (const tag of new Set(tagsForSeries(series))) counts.set(tag, (counts.get(tag) ?? 0) + 1);
     }
-    if (webtoon === undefined && !tags.length && !excludedTags.length && (sort === "recentes" || sort === "anciennes")) {
-      const result = await ctx.db.query("series")
-        .withIndex("by_last_publication", (q) => q.gt("lastPublishedAt", undefined))
-        .order(sort === "recentes" ? "desc" : "asc")
-        .paginate(paginationOpts);
-      return { ...result, page: await Promise.all(result.page.map((entry) => seriesCardWithViews(ctx, entry))) };
-    }
-    const ranked = rankedSeries(ctx, sort, tags, webtoon, excludedTags);
-    const result = await ranked.paginate("map" in ranked ? { ...paginationOpts, maximumRowsRead: 256 } : paginationOpts);
-    const cards = await Promise.all(result.page.map(async (row) => {
-      const series = "series" in row ? row.series : await ctx.db.get(row.seriesId);
-      if (!series || series.lastPublishedAt === undefined || !publicChapterCount(series)) return null;
-      return { ...await seriesCard(ctx, series), viewCount: row.viewCount };
-    }));
-    return { ...result, page: cards.filter((card) => card !== null) };
+    return { ...result, page: Array.from(counts, ([tag, count]) => ({ tag, count })) };
   },
 });
 

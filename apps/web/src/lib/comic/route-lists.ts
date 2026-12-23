@@ -50,6 +50,7 @@ export const ownSeries = list(api.comicSeries.listMine, 12);
 export const notifications = list(api.comicNotifications.listMine, 20);
 export const recentChapters = publicList(api.comicPublications.latestBySeries, 12);
 export const recentSeries = publicList(api.comicSeries.list, 12);
+export const seriesTagCounts = publicList(api.comicSeries.tagCounts, 256);
 export const featuredSeries = publicList(api.comicSeries.list, 3);
 export const creatorRanking = publicList(api.comicCreators.ranking, 10);
 export const seriesChapters = publicList(api.comicSeries.chapters, 12);

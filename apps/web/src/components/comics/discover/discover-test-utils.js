@@ -1,6 +1,25 @@
 import { createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { cleanup } from "@testing-library/react/pure";
+import { ConvexProvider } from "convex/react";
+import { getFunctionName } from "convex/server";
 import { JSDOM } from "jsdom";
+import { createElement } from "react";
+
+export function watchTagCounts(counts = {}, continueCursor = "") {
+  const page = Object.entries(counts).map(([tag, count]) => ({ tag, count }));
+  const result = { page, continueCursor, isDone: !continueCursor };
+  return { localQueryResult: () => result, onUpdate: () => () => {} };
+}
+
+export function withTagCounts(children, read) {
+  const client = {
+    watchQuery(query, args) {
+      if (getFunctionName(query) !== "comicSeries:tagCounts") throw new Error(getFunctionName(query));
+      return read(args);
+    },
+  };
+  return createElement(ConvexProvider, { client }, children);
+}
 
 export function catalogRouter(search = "?vue=series") {
   const root = createRootRoute();

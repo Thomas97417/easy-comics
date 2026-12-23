@@ -3,26 +3,39 @@ import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { comicSearchFilter, normalizeSearchText } from "@my-better-t-app/backend/search-text";
 import { Link, linkOptions } from "@tanstack/react-router";
 import type { FunctionReturnType } from "convex/server";
-import { ArrowUpRight, BookOpen, Layers3, UserRound } from "lucide-react";
+import { ArrowUpRight, BookOpen, Layers3, Tags, UserRound } from "lucide-react";
 import { ProfileAvatar, Thumbnail } from "@/components/thumbnail";
+import { comicSeriesCount } from "@/lib/comic/format";
+import { suggestSeriesTags } from "@/lib/comic/series-tag-search";
 import { cn } from "@/lib/utils";
+import type { TagCounts } from "../series/use-series-tag-counts";
 
 type Suggestions = FunctionReturnType<typeof api.comicSearch.suggestions>;
 
-export function searchGroups({ series, chapters, creators }: Suggestions, pendingText?: string) {
-  if (pendingText !== undefined) {
-    const { matchesNormalized } = comicSearchFilter(pendingText);
+export function searchGroups(text: string, counts: TagCounts | undefined, suggestions: Suggestions | undefined, pending: boolean) {
+  let { series, chapters, creators } = suggestions ?? { series: [], chapters: [], creators: [] };
+  if (pending) {
+    const { matchesNormalized } = comicSearchFilter(text);
     const matches = (label: string) => matchesNormalized(normalizeSearchText(label));
     series = series.filter(({ title }) => matches(title));
     chapters = chapters.filter(({ title }) => matches(title));
     creators = creators.filter(({ name }) => matches(name));
   }
+  const tags = counts ? suggestSeriesTags(text, counts) : [];
   return [
     {
       value: "Séries", icon: Layers3, coverSize: "mx-1 h-12 w-9 sm:mx-1.5 sm:h-16 sm:w-12",
       items: series.map(({ _id, title, webtoon, creator, cover }) => ({
         value: _id, label: title, detail: [webtoon && "Webtoon", creator].filter(Boolean).join(" · "), image: cover,
         link: linkOptions({ to: "/series/$seriesId", params: { seriesId: _id } }),
+      })),
+    },
+    {
+      value: text ? "Tags" : "Tags les plus utilisés", icon: Tags, coverSize: undefined,
+      items: tags.map(({ tag, count }) => ({
+        value: `tag:${tag}`, label: tag, detail: comicSeriesCount(count), image: null,
+        // Parcourir les suggestions ne doit pas précharger un catalogue par tag survolé.
+        link: linkOptions({ to: "/decouvrir", search: { vue: "series", tags: tag }, hash: "series", preload: false }),
       })),
     },
     {
@@ -82,10 +95,10 @@ export function SearchResults({ groups, status, onSelect }: Props) {
                     className={cn("rounded-md bg-accent text-accent-foreground ring-1 ring-foreground/5", coverSize)}
                     fallback={<Icon className="size-5" />}
                   />
-                ) : (
+                ) : coverSize === null ? (
                   <ProfileAvatar name={item.label} src={item.image} className="size-11 text-lg sm:size-14" />
-                )}
-                <span className="min-w-0 flex-1">
+                ) : null}
+                <span className={cn("min-w-0 flex-1", coverSize === undefined && "flex items-center justify-between gap-2")}>
                   <span className="block truncate text-sm font-bold">{item.label}</span>
                   {item.detail && <span className="block truncate text-xs text-muted-foreground">{item.detail}</span>}
                 </span>

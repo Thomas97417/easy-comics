@@ -18,6 +18,7 @@ export type DiscoverVisit = {
   index: number;
   layout?: CollectionLayout;
   visible?: number;
+  fullCatalog?: boolean;
   position?: Position;
   lists: RouteListCache;
   readers: Set<string>;

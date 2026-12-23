@@ -6,10 +6,10 @@ import { Dialog, DialogClose, DialogTrigger } from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { TagFilter } from "@/lib/comic/series-sort";
+import type { FormatFilter, TagFilter } from "@/lib/comic/series-sort";
 import { ComicDialogContent } from "../comic-dialog";
 import { SelectedSeriesTags, type SeriesTagSelection } from "./selected-series-tags";
-import { SeriesTagBrowser } from "./series-tag-browser";
+import { DiscoverTagBrowser, SeriesTagBrowser } from "./series-tag-browser";
 
 export function SeriesTagPicker({ value, onChange, disabled }: SeriesTagSelection) {
   const selectTags = (tags: TagFilter[]) => onChange(tags.filter(isSeriesTag));
@@ -62,8 +62,9 @@ function PrimaryTagMenu({ value, onChange, disabled }: SeriesTagSelection) {
   );
 }
 
-export function SeriesTagDialog({ value, onChange, trigger, title, description, confirm, discover = false }: SeriesTagSelection<TagFilter> & {
+export function SeriesTagDialog({ value, onChange, trigger, title, description, confirm, discover = false, format }: SeriesTagSelection<TagFilter> & {
   discover?: boolean;
+  format?: FormatFilter;
   trigger: ReactElement;
   title: string;
   description: ReactNode;
@@ -86,10 +87,11 @@ export function SeriesTagDialog({ value, onChange, trigger, title, description, 
               </Button>
             </div>
           )}
-          <SeriesTagBrowser value={draft} onChange={setDraft} discover={discover} />
+          {discover ? <DiscoverTagBrowser value={draft} onChange={setDraft} format={format} />
+            : <SeriesTagBrowser value={draft} onChange={setDraft} />}
         </div>
         <div className="flex items-center justify-between gap-2 border-t p-4 sm:px-6">
-          <span className="hidden text-xs text-muted-foreground sm:inline">{seriesTags.length} tags disponibles</span>
+          {!discover && <span className="hidden text-xs text-muted-foreground sm:inline">{seriesTags.length} tags disponibles</span>}
           <DialogClose render={<Button type="button" variant="outline" className="ml-auto h-10 rounded-md px-4" />}>
             Annuler
           </DialogClose>

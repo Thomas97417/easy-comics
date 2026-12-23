@@ -1,6 +1,7 @@
-import { v, type Infer } from "convex/values";
+import { paginationOptsValidator } from "convex/server";
+import { ConvexError, v, type Infer, type ObjectType } from "convex/values";
 import { stream } from "convex-helpers/server/stream";
-import { tagsForSeries, type SeriesTag } from "../../series-tags";
+import { invalidSeriesTags, tagsForSeries, validSeriesTags, type SeriesTag } from "../../series-tags";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import schema from "../schema";
@@ -17,6 +18,37 @@ const sortIndexes = {
   recentes: "publication", anciennes: "publication", vues: "views",
   suivies: "follows", chapitres: "chapters", titre: "title",
 } as const;
+
+export const catalogFilters = {
+  paginationOpts: paginationOptsValidator, webtoon: v.optional(v.boolean()),
+  tags: v.optional(v.array(v.string())), excludedTags: v.optional(v.array(v.string())),
+};
+
+// Les cartes et les compteurs doivent appliquer exactement les mêmes règles de visibilité et de filtrage.
+export async function catalogPage(ctx: QueryCtx, {
+  paginationOpts, webtoon, tags = [], excludedTags = [],
+}: ObjectType<typeof catalogFilters>, sort: Infer<typeof seriesSort> = "recentes") {
+  if (!validSeriesTags(tags) || !validSeriesTags(excludedTags) || tags.some(tag => excludedTags.includes(tag))) {
+    throw new ConvexError(invalidSeriesTags);
+  }
+  if (webtoon === undefined && !tags.length && !excludedTags.length && (sort === "recentes" || sort === "anciennes")) {
+    const result = await ctx.db.query("series")
+      .withIndex("by_last_publication", (q) => q.gt("lastPublishedAt", undefined))
+      .order(sort === "recentes" ? "desc" : "asc")
+      .paginate(paginationOpts);
+    const page = result.page.filter(series => publicChapterCount(series) > 0)
+      .map(series => ({ series, viewCount: undefined }));
+    return { ...result, page };
+  }
+  const ranked = rankedSeries(ctx, sort, tags, webtoon, excludedTags);
+  const result = await ranked.paginate("map" in ranked ? { ...paginationOpts, maximumRowsRead: 256 } : paginationOpts);
+  const entries = await Promise.all(result.page.map(async (row) => {
+    const series = "series" in row ? row.series : await ctx.db.get(row.seriesId);
+    if (!series || series.lastPublishedAt === undefined || publicChapterCount(series) < 1) return null;
+    return { series, viewCount: row.viewCount };
+  }));
+  return { ...result, page: entries.filter(entry => entry !== null) };
+}
 
 export function rankedSeries(ctx: QueryCtx, sort: Infer<typeof seriesSort>, tags: SeriesTag[], webtoon?: boolean, excludedTags: SeriesTag[] = []) {
   // Les anciennes entrées par tag restent utilisables avant même la reprise du catalogue.

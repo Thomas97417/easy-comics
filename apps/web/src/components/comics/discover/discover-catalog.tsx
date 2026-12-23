@@ -9,6 +9,7 @@ import { CreatorRanking } from "../creators/creator-ranking";
 import { useCreatorRanking } from "../creators/use-creator-ranking";
 import { LayoutToggle, type CollectionLayout } from "../layout-toggle";
 import { ReadingFormatMenu } from "../reading-format-menu";
+import { SeriesTagSourceContext } from "../series/use-series-tag-counts";
 import { DiscoverFeatureEmpty } from "./discover-feature";
 import { DiscoverFeatureCarousel } from "./discover-feature-carousel";
 import { discoverColumns, DiscoverResults } from "./discover-results";
@@ -60,9 +61,12 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
     </>
   );
   return (
-    <>
+    <SeriesTagSourceContext value={catalog.tagSource}>
       {carousel}
-      <section aria-label={series ? "Séries à suivre" : "Derniers chapitres"} aria-busy={loading} className={cn(hasFeature && "mt-5 sm:mt-9")}>
+      <section
+        id={series ? "series" : undefined} aria-label={series ? "Séries à suivre" : "Derniers chapitres"}
+        aria-busy={loading} className={cn("scroll-mt-4", hasFeature && "mt-5 sm:mt-9")}
+      >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-5">
           <DiscoverTabs />
           <div className="@container flex min-w-0 items-center justify-end gap-2 max-md:w-full max-[360px]:gap-1 md:flex-1 [&>button]:transition-colors">
@@ -70,7 +74,7 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
               format={format} compact={series}
               onChange={(format) => void navigate({ search: (previous) => ({ ...previous, format }), resetScroll: false })}
             />
-            {series && <SeriesTagFilter tags={tags} onChange={filterByTags} />}
+            {series && <SeriesTagFilter tags={tags} format={format} onChange={filterByTags} />}
             {series && <SeriesSortMenu sort={sort} />}
             <div className="rounded-lg border bg-card p-1">
               <LayoutToggle label={series ? "Affichage des séries" : "Affichage des chapitres"} value={layout} onChange={onLayoutChange} />
@@ -83,7 +87,7 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
           series && (seriesGrid ? discoverColumns : "lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6 xl:gap-8"),
         )}>
           {/* Les filtres occupent deux colonnes pour garder la largeur des cartes de chapitres. */}
-          {series && <SeriesTagPanel tags={tags} onChange={filterByTags} className={seriesGrid ? "-col-start-3 -col-end-1" : "col-start-2"} />}
+          {series && <SeriesTagPanel tags={tags} format={format} onChange={filterByTags} className={seriesGrid ? "-col-start-3 -col-end-1" : "col-start-2"} />}
           <div className={cn("min-w-0", seriesGrid && "lg:col-start-1 lg:-col-end-3")}>
             <DiscoverResults
               key={series ? "series" : "chapters"}
@@ -96,7 +100,7 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
           </div>
         </div>
       </section>
-    </>
+    </SeriesTagSourceContext>
   );
 }
 

@@ -5,12 +5,13 @@ import { createElement, useState } from "react";
 import { cycleTag, parseSeriesTags, seriesCatalogArgs } from "@/lib/comic/series-sort";
 import { searchSeriesTags } from "@/lib/comic/series-tag-search";
 import { setupReaderTests } from "../reader/reader-test-utils";
+import { watchTagCounts, withTagCounts } from "./discover-test-utils";
 import { ActiveSeriesTags, SeriesTagPanel } from "./series-tag-filter";
 
 setupReaderTests();
 
 test("le panneau se limite au bas de la colonne à l’approche du pied de page", () => {
-  const ui = render(createElement(SeriesTagPanel, { tags: [], onChange: () => {} }));
+  const ui = render(withTagCounts(createElement(SeriesTagPanel, { tags: [], onChange: () => {} }), () => watchTagCounts()));
   const column = ui.getByRole("complementary").parentElement;
   const bottom = () => column.style.getPropertyValue("--column-bottom");
   column.getBoundingClientRect = () => ({ bottom: window.innerHeight + 200 });
@@ -55,7 +56,8 @@ test("tous les tags sont accessibles en un clic et la sélection précède la re
       tags.length > 0 && createElement("section", { "aria-label": "Mobile" }, createElement(ActiveSeriesTags, { tags, onChange })));
   }
 
-  const ui = render(createElement(Filters));
+  const counts = Object.fromEntries(seriesTags.map(tag => [tag, 1]));
+  const ui = render(withTagCounts(createElement(Filters), () => watchTagCounts(counts)));
   const panel = within(ui.getByRole("complementary", { name: "Filtrer les séries par tags" }));
   const button = name => panel.getByRole("button", { name });
   const selection = panel.getByRole("group", { name: "Tags sélectionnés" });
@@ -63,7 +65,7 @@ test("tous les tags sont accessibles en un clic et la sélection précède la re
   expect(selection.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   for (const { label, tags } of seriesTagGroups) {
     const category = panel.getByRole("group", { name: label });
-    expect(within(category).getAllByRole("button").map(button => button.textContent)).toEqual([...tags]);
+    expect(within(category).getAllByRole("button").map(button => button.firstChild.textContent)).toEqual([...tags]);
   }
   expect(button("Enquête").getAttribute("aria-pressed")).toBe("true");
   for (const tag of ["Action", "Science-fiction", "Aventure", "Isekai"]) fireEvent.click(button(tag));
@@ -85,4 +87,42 @@ test("tous les tags sont accessibles en un clic et la sélection précède la re
   fireEvent.click(button("Isekai"));
   fireEvent.click(button("Tout effacer"));
   expect(ui.queryByRole("group", { name: "Tags sélectionnés" })).toBeNull();
+});
+
+test("les compteurs cumulent les pages, conservent les tags actifs et suivent les inclusions, exclusions et formats", () => {
+  function Filters() {
+    const [tags, onChange] = useState([]);
+    return createElement(SeriesTagPanel, { tags, onChange, format: "webtoon" });
+  }
+  const ui = render(withTagCounts(createElement(Filters), ({ tags, excludedTags, webtoon, paginationOpts }) => {
+    if (webtoon === undefined) return watchTagCounts({ Action: 5, Humour: 8, Aventure: 2 });
+    expect(webtoon).toBe(true);
+    if (tags) return watchTagCounts({ Action: 3, Humour: 1 });
+    if (excludedTags) return watchTagCounts({ Humour: 2, Aventure: 1 });
+    return paginationOpts.cursor ? watchTagCounts({ Humour: 1, Action: 2 }) : watchTagCounts({ Humour: 2, Action: 1, Aventure: 1 }, "suite");
+  }));
+  const genres = within(ui.getByRole("group", { name: "Genres" }));
+  const button = name => genres.getByRole("button", { name });
+  expect(genres.getAllByRole("button").map(b => b.textContent)).toEqual(["Humour3", "Action3", "Aventure1"]);
+  expect(ui.queryByRole("button", { name: "Shōnen" })).toBeNull();
+  fireEvent.click(button("Action"));
+  expect(button("Humour").title).toBe("1 série");
+  expect(button("Aventure").disabled).toBe(true);
+  fireEvent.click(button("Action"));
+  expect(button("Action").title).toBe("0 série");
+  expect(button("Action").disabled).toBe(false);
+  expect(button("Humour").title).toBe("2 séries");
+  fireEvent.click(button("Action"));
+  expect(button("Humour").title).toBe("3 séries");
+});
+
+test("un lien vers un tag qui n’est plus utilisé permet toujours de retirer le filtre", () => {
+  const changes = [];
+  const ui = render(withTagCounts(createElement(SeriesTagPanel, {
+    tags: ["-Sport"], onChange: next => changes.push(next),
+  }), () => watchTagCounts({ Action: 2 })));
+  const button = ui.getByRole("button", { name: "Sport" });
+  expect(button.title).toBe("0 série");
+  fireEvent.click(button);
+  expect(changes).toEqual([[]]);
 });
