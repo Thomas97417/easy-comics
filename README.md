@@ -412,6 +412,14 @@ Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaqu
 4. Pour des calques déjà en place, sélectionnez la case et les calques avec Maj + clic, puis choisissez **Réunir dans une case**. Vous pouvez aussi glisser un calque dans une case déjà groupée depuis la liste des calques.
 5. Les boutons **Ajouter une onomatopée** et **Effets et trames** de la barre d’outils ouvrent les galeries. Si une case est sélectionnée, décochez **Limiter à la case sélectionnée** pour créer sur la page entière. Un double-clic sur le résultat rouvre les réglages.
 
+### Organiser le livre et les doubles pages
+
+1. Dans **Pages → Vue d’ensemble**, le **Chemin de fer** affiche toutes les miniatures et signale les pages vides. Glissez une page pour la déplacer ou cliquez dessus pour l’ouvrir. Au clavier, placez le focus sur sa poignée, appuyez sur **Espace**, déplacez-la avec les flèches et confirmez avec **Espace**. Le bouton **Annuler** rétablit l’ordre précédent.
+2. Ouvrez le menu du titre du projet ou du chapitre, puis **Paramètres du projet**. Choisissez **Gauche à droite** ou **Droite à gauche**. Activez **Première page seule** pour associer les pages 2 et 3, puis 4 et 5. Sans cette option, les paires commencent aux pages 1 et 2. Ces réglages sont aussi disponibles dans le chemin de fer et sont enregistrés avec le projet.
+3. Cliquez sur l’icône du livre ouvert en haut du canevas pour basculer en **Double page**. Cliquez sur l’une des deux planches pour y travailler. Les flèches passent d’une paire à l’autre. Une page sans vis-à-vis reste seule. Pour les webtoons, le chemin de fer organise les séquences et la lecture reste verticale.
+4. **Importer un panorama** cadre la même image sur les deux pages et place un calque modifiable au-dessus de chaque pile. Le trait central indique la reliure. Une seule annulation retire les deux calques. Ils restent ensuite indépendants si vous les recadrez ou réorganisez les pages.
+5. **Aperçu** reprend la disposition du canevas. En lecture de droite à gauche, la flèche gauche avance. **Exporter → Double page PNG** assemble les deux planches sans le repère. Le PDF garde les pages individuelles dans leur ordre logique et indique au lecteur le sens de lecture et la disposition en double page si elle est active. Certains lecteurs PDF ignorent ces préférences.
+
 ### Régler une image
 
 Sélectionnez un calque image et ouvrez **Propriétés → Réglages de l’image**. Déplacez un curseur ou saisissez une valeur pour la luminosité, le contraste, la saturation, la teinte ou le flou. **Niveaux** permet de fixer les points noir et blanc. L’interrupteur **Noir et blanc** retire les couleurs.

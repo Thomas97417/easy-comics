@@ -109,6 +109,8 @@ export type Comic = {
   title: string;
   pages: ComicPage[];
   webtoon?: true;
+  readingDirection?: "ltr" | "rtl";
+  firstPageAlone?: boolean;
   coverPageId?: string;
   targetSeries?: string;
 };

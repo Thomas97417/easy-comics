@@ -1,8 +1,9 @@
 import { sequenceSlices } from "@my-better-t-app/backend/comic-file";
 import type { Comic, ComicPage } from "./model";
 import { paintPage, preparePage } from "./paint";
+import { pageSpread, rightToLeft, type PageSpread } from "./spreads";
 
-export type ExportFormat = "png" | "jpg" | "pdf" | "zip";
+export type ExportFormat = "png" | "jpg" | "pdf" | "zip" | "spread";
 
 export async function pageImage(
   page: ComicPage,
@@ -16,6 +17,10 @@ export async function pageImage(
   canvas.width = Math.max(1, Math.round(page.width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
   if (!paintPage(canvas, page, top, height)) throw new Error("Canevas indisponible");
+  return encodeImage(canvas, type, options?.quality);
+}
+
+function encodeImage(canvas: HTMLCanvasElement, type: string, quality = 0.96) {
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
@@ -23,9 +28,26 @@ export async function pageImage(
         else reject(new Error("Format d’image indisponible"));
       },
       type,
-      options?.quality ?? 0.96,
+      quality,
     );
   });
+}
+
+export async function spreadImage({ left, right, width, height }: PageSpread) {
+  const output = document.createElement("canvas");
+  output.width = width;
+  output.height = height;
+  const context = output.getContext("2d");
+  if (!context) throw new Error("Canevas indisponible");
+  const sheet = document.createElement("canvas");
+  for (const page of [left, right]) {
+    await preparePage(page);
+    sheet.width = page.width;
+    sheet.height = page.height;
+    if (!paintPage(sheet, page)) throw new Error("Canevas indisponible");
+    context.drawImage(sheet, page === left ? 0 : left.width, 0);
+  }
+  return encodeImage(output, "image/png");
 }
 
 export async function* episodeImages(page: ComicPage, limit?: number) {
@@ -48,10 +70,16 @@ export async function episodeZip(comic: Comic, limit?: number) {
   return new Blob([Uint8Array.from(zipSync(files, { level: 0 }))], { type: "application/zip" });
 }
 
-async function comicPdf(comic: Comic) {
-  const { PDFDocument } = await import("pdf-lib");
+export async function comicPdf(comic: Comic, spreadMode: boolean) {
+  const { PDFDocument, PDFName, ReadingDirection } = await import("pdf-lib");
   const pdf = await PDFDocument.create();
   pdf.setTitle(comic.title);
+  const rtl = rightToLeft(comic);
+  if (rtl) pdf.catalog.getOrCreateViewerPreferences().setReadingDirection(ReadingDirection.R2L);
+  if (spreadMode && comic.pages.length > 1) {
+    const firstOnRight = !!comic.firstPageAlone !== rtl;
+    pdf.catalog.set(PDFName.of("PageLayout"), PDFName.of(firstOnRight ? "TwoPageRight" : "TwoPageLeft"));
+  }
   for (const page of comic.pages) {
     const image = await pageImage(page, "image/jpeg");
     const embedded = await pdf.embedJpg(await image.arrayBuffer());
@@ -62,16 +90,26 @@ async function comicPdf(comic: Comic) {
   return new Blob([Uint8Array.from(await pdf.save())], { type: "application/pdf" });
 }
 
-export async function exportComic(comic: Comic, page: ComicPage, format: ExportFormat, limit?: number) {
-  const blob = format === "zip" ? await episodeZip(comic, limit) :
-    format === "pdf"
-      ? await comicPdf(comic)
-      : await pageImage(page, format === "png" ? "image/png" : "image/jpeg");
-  const title = format === "pdf" || format === "zip" ? comic.title : `${comic.title} – ${page.name}`;
+export async function exportComic(comic: Comic, page: ComicPage, format: ExportFormat, options: { limit?: number; spreadMode?: boolean } = {}) {
+  let title = comic.title;
+  let blob: Blob;
+  if (format === "spread") {
+    const pair = pageSpread(comic, page.id);
+    if (!pair) throw new Error("Double page indisponible");
+    blob = await spreadImage(pair);
+    title += ` – ${pair.left.name} + ${pair.right.name}`;
+  } else if (format === "pdf") {
+    blob = await comicPdf(comic, !!options.spreadMode);
+  } else if (format === "zip") {
+    blob = await episodeZip(comic, options.limit);
+  } else {
+    blob = await pageImage(page, format === "png" ? "image/png" : "image/jpeg");
+    title += ` – ${page.name}`;
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")}.${format}`;
+  link.download = `${title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")}.${format === "spread" ? "png" : format}`;
   document.body.append(link);
   link.click();
   link.remove();

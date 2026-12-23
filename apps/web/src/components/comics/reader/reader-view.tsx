@@ -29,6 +29,7 @@ export function ReaderView({
   const { previousChapter, nextChapter } = publication ?? {};
   const count = chapter.pages.length;
   const vertical = chapter.webtoon;
+  const rtl = !vertical && "readingDirection" in chapter && chapter.readingDirection === "rtl";
   const continuous = mode === "scroll";
   const reader = useRef<HTMLElement>(null);
   const [headerHidden, setHeaderHidden] = useState(false);
@@ -64,9 +65,21 @@ export function ReaderView({
     else if (target) openChapter?.(target._id, direction === -1);
   }
 
-  const input = useReaderInput({ reader, scrollView: sharedScroll ? viewport : undefined, fullscreen, toggleFullscreen, turn, goTo, count, zoom, changeZoom });
+  function turnBySide(side: -1 | 1, byScreen = false) {
+    turn(rtl && !byScreen ? (side === -1 ? 1 : -1) : side, byScreen);
+  }
+  const input = useReaderInput({ reader, scrollView: sharedScroll ? viewport : undefined, fullscreen, toggleFullscreen, turn: turnBySide, goTo, count, zoom, changeZoom });
   const start = continuous ? 0 : position.first;
   const end = continuous ? count : position.last + 1;
+  const pair = mode === "spread" && end - start === 2 && !("_id" in chapter)
+    ? chapter.pages.slice(start, end) : null;
+  const sheetStyle = {
+    "--scale": zoom / 100,
+    "--pair-width": pair && pair[0].width + pair[1].width,
+    "--pair-height": pair && Math.max(pair[0].height, pair[1].height),
+    "--left-width": pair?.[rtl ? 1 : 0].width,
+    "--right-width": pair?.[rtl ? 0 : 1].width,
+  } as CSSProperties;
   const upcoming = publication?.pages[end];
   const ending = end === count && chapterEnd;
   // La fin d’une BD reste hors de la zone mesurée pour le zoom et le marque-page.
@@ -110,12 +123,11 @@ export function ReaderView({
               if (sharedScroll) updateHeader(event.currentTarget);
             }}
           >
-            <div id={sharedScroll ? "haut-de-page" : undefined} className="reader-sheets" data-mode={mode} style={{ "--scale": zoom / 100 } as CSSProperties}>
-              {chapter.pages.slice(start, end).map((_, offset) => (
-                <Fragment key={start + offset}>
-                  {renderPage(start + offset, mode === "page" && zoom <= 100 ? turn : undefined)}
-                </Fragment>
-              ))}
+            <div id={sharedScroll ? "haut-de-page" : undefined} className="reader-sheets" data-mode={mode} data-pair={pair ? "" : undefined} style={sheetStyle}>
+              {chapter.pages.slice(start, end).map((_, offset) => {
+                const index = rtl && mode === "spread" ? end - offset - 1 : start + offset;
+                return <Fragment key={index}>{renderPage(index, mode === "page" && zoom <= 100 ? turnBySide : undefined)}</Fragment>;
+              })}
             </div>
             {vertical && <>{ending}<EpisodeProgress /></>}
             {sharedScroll && (
@@ -124,11 +136,11 @@ export function ReaderView({
               </div>
             )}
           </div>
-          {!vertical && !details?.inDetails && <TurnButton side direction={-1} target={previous} turn={turn} />}
-          {!vertical && !details?.inDetails && <TurnButton side direction={1} target={next} turn={turn} />}
+          {!vertical && !details?.inDetails && <TurnButton side rtl={rtl} direction={-1} target={previous} turn={turn} />}
+          {!vertical && !details?.inDetails && <TurnButton side rtl={rtl} direction={1} target={next} turn={turn} />}
         </div>
         {!vertical && <ReaderControls
-          count={count} comments={publication?.commentCount} details={details} position={position} goTo={goTo}
+          rtl={rtl} count={count} comments={publication?.commentCount} details={details} position={position} goTo={goTo}
           previous={previous} next={next} turn={turn} zoom={zoom} changeZoom={changeZoom} fullscreen={fullscreen}
         />}
       </section>

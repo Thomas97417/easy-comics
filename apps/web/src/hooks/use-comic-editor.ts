@@ -9,6 +9,7 @@ import { panelTarget, insertInPanel } from "@/lib/comic/panels/contents";
 import { fillFrame, layoutPanels, newImage, newPage, newPanel, newText } from "@/lib/comic/model";
 import type { Comic, ComicPage, Layout } from "@/lib/comic/model";
 import { moveById, renumberPages } from "@/lib/comic/order";
+import { pageSpread, panoramaLayers } from "@/lib/comic/spreads";
 import type { MoveTarget } from "@/lib/comic/order";
 import { fitPageSettings } from "@my-better-t-app/backend/page-settings";
 import { noProtection, preservesProtectedEdits, protectedLayers } from "@/lib/comic/protected-edits";
@@ -17,7 +18,7 @@ import { extendSequence, importSequences, newSequence, sequencePanels, spaceBefo
 import { useComicLayers } from "./use-comic-layers";
 import { useComicProject, type ComicProject, type ComicProjectOptions } from "./use-comic-project";
 
-export type ImageImportTarget = { layerId?: string; inside?: boolean; point?: { x: number; y: number } };
+export type ImageImportTarget = { layerId?: string; pageId?: string; inside?: boolean; point?: { x: number; y: number } };
 
 export function useComicEditor(options?: ComicProjectOptions) {
   return useComicDraftEditor(useComicProject(options));
@@ -26,6 +27,7 @@ export function useComicEditor(options?: ComicProjectOptions) {
 export function useComicDraftEditor(project: ComicProject, protection: EditProtection = noProtection) {
   const { comic, draftKey } = project;
   const [pageId, setPageId] = useState(comic.pages[0].id);
+  const [spreadDraft, setSpreadDraft] = useState<string>();
   const page = comic.pages.find((item) => item.id === pageId) ?? comic.pages[0];
   const targets = protection.get(page.id);
   const protectedLayerIds = useMemo(() => protectedLayers(page, targets), [page, targets]);
@@ -113,6 +115,29 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     changePageOrder((pages) => moveById(pages, id, target));
   }
 
+  async function importPanorama(file: File) {
+    const pair = pageSpread(comic, page.id);
+    if (!pair || protection.has(pair.left.id) || protection.has(pair.right.id)) return;
+    try {
+      const image = await loadImage(file);
+      if (latest.current.comic !== comic || latest.current.draftKey !== draftKey) {
+        toast.warning("Le projet a changé pendant l’import. Réessayez.");
+        return;
+      }
+      const halves = panoramaLayers(pair, file, image);
+      edit(current => ({
+        ...current,
+        pages: current.pages.map(item => {
+          const half = halves.get(item.id);
+          return half ? { ...item, layers: [...item.layers, half] } : item;
+        }),
+      }));
+      layers.selectImportedLayer(halves.get(page.id)!.id);
+    } catch {
+      toast.error("Impossible de lire l’image panoramique.");
+    }
+  }
+
   async function importImages(files: File[], target: ImageImportTarget = {}) {
     if (!files.length || (target.layerId && protectedLayerIds.has(target.layerId))) return;
     const results = await Promise.allSettled(
@@ -159,11 +184,17 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
       });
       layers.selectImportedLayer(target.layerId);
     } else {
+      const destination = target.pageId ? comic.pages.find(item => item.id === target.pageId) : page;
+      if (!destination || latest.current.draftKey !== draftKey) return;
       const added = images.map(({ file, image }, index) =>
-        newImage(page, file, image, target.point, index * 24),
+        newImage(destination, file, image, target.point, index * 24),
       );
-      changePage((current) => ({ ...current, layers: [...current.layers, ...added] }));
-      layers.selectImportedLayer(added[added.length - 1].id);
+      changePage((current) => ({ ...current, layers: [...current.layers, ...added] }), destination.id);
+      if (destination === page) layers.selectImportedLayer(added[added.length - 1].id);
+      else {
+        setPageId(destination.id);
+        layers.selectLayer(added[added.length - 1].id, destination.id);
+      }
     }
   }
 
@@ -203,6 +234,11 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     canUndo: !!project.previousDraft && allowHistory(project, project.previousDraft),
     canRedo: !!project.nextDraft && allowHistory(project, project.nextDraft),
     selectPage,
+    spreadMode: !comic.webtoon && spreadDraft === draftKey,
+    setSpreadMode: (enabled: boolean) => setSpreadDraft(enabled ? draftKey : undefined),
+    setReading: (patch: Pick<Comic, "readingDirection" | "firstPageAlone">) =>
+      edit(current => current.webtoon ? current : { ...current, ...patch }),
+    importPanorama,
     addPage,
     addSequence: (template: SequenceTemplate) => appendPage(newSequence(comic.pages.length, template)),
     addSequenceLayout: (template: SequenceTemplate) => layers.appendLayers(sequencePanels(page, template)),

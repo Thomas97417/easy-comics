@@ -62,6 +62,7 @@ function draftToRestore(stored: LocalComicDraft | undefined, initial: LocalComic
 function titleOnly(saved: Comic | undefined, current: Comic) {
   return !!saved && saved.title !== current.title && saved.pages === current.pages &&
     saved.webtoon === current.webtoon && saved.coverPageId === current.coverPageId &&
+    saved.readingDirection === current.readingDirection && saved.firstPageAlone === current.firstPageAlone &&
     saved.targetSeries === current.targetSeries;
 }
 

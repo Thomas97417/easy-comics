@@ -1,4 +1,4 @@
-import { BotMessageSquare, Eye, FileText, Smartphone, Layers3, SlidersHorizontal } from "lucide-react";
+import { BookOpen, BotMessageSquare, Eye, FileText, Smartphone, Layers3, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { ComicPage } from "@/lib/comic/model";
@@ -94,6 +94,13 @@ export function WorkspaceHeader({
             />
           )}
           <div className="order-last flex w-full shrink-0 items-center justify-end gap-1 min-[520px]:order-none min-[520px]:w-auto">
+            {!editor.comic.webtoon && (
+              <Button variant="ghost" aria-pressed={editor.spreadMode} aria-label="Afficher en double page"
+                title="Afficher en double page" className="h-8 cursor-pointer rounded-lg px-2 text-muted-foreground aria-pressed:bg-accent aria-pressed:text-primary"
+                onClick={() => editor.setSpreadMode(!editor.spreadMode)}>
+                <BookOpen /> <span className="hidden @min-[660px]:inline">Double page</span>
+              </Button>
+            )}
             {!imageAdjustment && <PageSettingsMenu key={original.id + reviewing} editor={editor} />}
             {editor.comic.webtoon ? (
               <IconButton label="Repère d’écran mobile" aria-pressed={guide} className={guide ? "bg-accent text-primary" : ""} onClick={toggleGuide}>

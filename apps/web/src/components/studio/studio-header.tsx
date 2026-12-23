@@ -19,7 +19,7 @@ import type { RenameTarget } from "./projects/studio-rename";
 import { StudioCloudSave } from "./studio-cloud-save";
 import { StudioSaveStatus } from "./studio-save-status";
 
-export type StudioDialog = "adapt" | "preview" | "shortcuts" | "export" | RenameTarget;
+export type StudioDialog = "adapt" | "preview" | "shortcuts" | "export" | "settings" | RenameTarget;
 
 export function StudioHeader({
   editor,
