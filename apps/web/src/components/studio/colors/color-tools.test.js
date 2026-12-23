@@ -61,7 +61,7 @@ test("une nuance prélevée est réutilisable dans une palette personnelle indé
   fireEvent.click(pick("Ajouter aux favoris"));
   fireEvent.click(pick("Nouvelle palette"));
   enter(picker.getByLabelText("Nom de la palette"), "Horizon");
-  expect(picker.getByLabelText("Palette de couleurs").value).toBe("Horizon");
+  expect(picker.getByRole("combobox", { name: "Palette de couleurs" }).textContent).toContain("Horizon");
   expect(paper.textContent).toBe(original);
   fireEvent.click(pick("Appliquer"));
   expect(paper.textContent).toBe("#019ADE");
@@ -74,8 +74,28 @@ test("une nuance prélevée est réutilisable dans une palette personnelle indé
   expect(readColorPreferences("autre-compte").palettes).toEqual([]);
   fireEvent.click(paper);
   const reopened = within(await ui.findByRole("dialog", { name: "Couleur du papier" }));
-  expect(reopened.getByLabelText("Palette de couleurs").value).toBe("Horizon");
+  expect(reopened.getByRole("combobox", { name: "Palette de couleurs" }).textContent).toContain("Horizon");
   const palette = within(reopened.getByRole("region", { name: "Palettes de couleurs" }));
   fireEvent.click(palette.getByRole("button", { name: "#019ADE" }));
   expect(reopened.getByLabelText("Code hexadécimal").value).toBe("#019ade");
+});
+
+test("changer de palette garde le sélecteur ouvert et ne rajoute aucune ligne au champ de couleur", async () => {
+  const { ui, button } = await mount();
+  const paper = button("Couleur du papier");
+  const field = ui.getByText("Couleur du papier").parentElement;
+  const rows = [...field.children];
+  fireEvent.click(paper);
+  const picker = within(await ui.findByRole("dialog", { name: "Couleur du papier" }));
+  const select = picker.getByRole("combobox", { name: "Palette de couleurs" });
+  expect(select.textContent).toContain("Comics");
+  fireEvent.click(select);
+  const manga = await ui.findByRole("option", { name: "Manga" });
+  fireEvent.pointerDown(manga);
+  fireEvent.click(manga);
+  expect(select.textContent).toContain("Manga");
+  expect(picker.getByRole("button", { name: "#171717" })).toBeTruthy();
+  expect(readColorPreferences().selected).toBe("Manga");
+  expect([...field.children]).toEqual(rows);
+  expect(paper.getAttribute("aria-expanded")).toBe("true");
 });

@@ -2,6 +2,7 @@ import { Check, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ColorPreferences, Palette } from "@/lib/comic/color-preferences";
 import { colorPalettes } from "@/lib/comic/colors";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,20 @@ type Props = Selection & {
   save: (patch: Partial<ColorPreferences>) => void;
   used: string[];
 };
+
+function PaletteGroup({ label, palettes }: { label: string; palettes: Palette[] }) {
+  if (!palettes.length) return null;
+  return (
+    <SelectGroup>
+      <SelectLabel className="py-1.5 text-[11px] font-medium">{label}</SelectLabel>
+      {palettes.map(({ name }) => (
+        <SelectItem key={name} value={name} className="cursor-pointer rounded-md">
+          <span className="truncate">{name}</span>
+        </SelectItem>
+      ))}
+    </SelectGroup>
+  );
+}
 
 export function Palettes({ color, select, preferences, save, used }: Props) {
   const { palettes, selected } = preferences;
@@ -93,15 +108,15 @@ export function Palettes({ color, select, preferences, save, used }: Props) {
       )}
       {!mode && (
         <div className="flex items-center gap-1">
-          <select aria-label="Palette de couleurs" className="h-8 min-w-0 flex-1 cursor-pointer truncate rounded-md bg-muted px-2"
-            value={current.name} onChange={event => save({ selected: event.target.value })}>
-            <optgroup label="Atelier">
-              {presets.map(item => <option key={item.name}>{item.name}</option>)}
-            </optgroup>
-            {!!palettes.length && <optgroup label="Mes palettes">
-              {palettes.map(item => <option key={item.name}>{item.name}</option>)}
-            </optgroup>}
-          </select>
+          <Select value={current.name} onValueChange={name => { if (name) save({ selected: name }); }}>
+            <SelectTrigger aria-label="Palette de couleurs" className="min-w-0 flex-1 cursor-pointer rounded-md bg-muted">
+              <SelectValue className="min-w-0"><span className="truncate">{current.name}</span></SelectValue>
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false} className="rounded-lg p-1 shadow-lg">
+              <PaletteGroup label="Atelier" palettes={presets} />
+              <PaletteGroup label="Mes palettes" palettes={palettes} />
+            </SelectContent>
+          </Select>
           {active && <>
             <IconButton label="Renommer la palette" onClick={() => { setName(active.name); setMode("rename"); }}><Pencil /></IconButton>
             <IconButton label="Supprimer la palette" onClick={() => setMode("delete")}><Trash2 /></IconButton>
