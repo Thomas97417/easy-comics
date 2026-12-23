@@ -6,20 +6,16 @@ import { mount, setupProjectTabs } from "./project-tabs-test-utils";
 
 setupProjectTabs();
 
-const copy = "Copier la sélection";
-const paste = "Coller la sélection";
-
 test("copier plusieurs calques entre pages garde la sélection à la copie et crée une seule étape d’historique", async () => {
   const { ui, button } = await mount();
-  expect(button(copy).disabled).toBe(true);
-  expect(button(paste).disabled).toBe(true);
+  expect(fireEvent.keyDown(window, { key: "c", ctrlKey: true })).toBe(true);
   expect(fireEvent.keyDown(window, { key: "v", ctrlKey: true })).toBe(true);
   fireEvent.click(button("Ajouter un texte"));
   const text = ui.getByRole("textbox", { name: "Contenu du texte" });
   text.focus();
   expect(fireEvent.keyDown(text, { key: "c", ctrlKey: true })).toBe(true);
-  expect(button(paste).disabled).toBe(true);
   text.blur();
+  expect(fireEvent.keyDown(window, { key: "v", ctrlKey: true })).toBe(true);
   fireEvent.keyDown(window, { key: "c", metaKey: true });
   text.focus();
   expect(fireEvent.keyDown(text, { key: "v", metaKey: true })).toBe(true);
@@ -28,7 +24,8 @@ test("copier plusieurs calques entre pages garde la sélection à la copie et cr
   fireEvent.click(button("Ajouter un texte"));
   fireEvent.keyDown(window, { key: "a", ctrlKey: true });
   expect(fireEvent.keyDown(window, { key: "c", ctrlKey: true })).toBe(false);
-  expect(button(paste).disabled).toBe(false);
+  const toolbar = within(ui.getByRole("group", { name: "Actions sur les calques" }));
+  expect(toolbar.queryByRole("button", { name: /Copier|Coller/ })).toBeNull();
   expect(fireEvent.keyDown(window, { key: "v", ctrlKey: true, isComposing: true })).toBe(true);
   fireEvent.click(button("Supprimer la sélection"));
   expect(button(/Ouverture.*0 calques/)).toBeTruthy();
@@ -53,7 +50,7 @@ test("une case copiée depuis son cadre reste disponible après fermeture du pro
   await writeDraft(currentDraftKey, { draftKey: crypto.randomUUID(), comic: { title: "L’orage", pages: [page] } });
   const { ui, router, selected, button } = await mount();
   fireEvent.click(button("Fenêtre"));
-  fireEvent.click(button(copy));
+  fireEvent.keyDown(window, { key: "c", metaKey: true });
   expect(button("Annuler").disabled).toBe(true);
   fireEvent.click(button("Nouveau projet"));
   fireEvent.click(await ui.findByRole("button", { name: "Créer le projet" }));
@@ -63,7 +60,7 @@ test("une case copiée depuis son cadre reste disponible après fermeture du pro
   expect(button("Dialogue").getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(button("Fermer L’orage"));
   await waitFor(() => expect(ui.getAllByRole("tab")).toHaveLength(1));
-  fireEvent.click(button(paste));
+  fireEvent.keyDown(window, { key: "v", metaKey: true });
   await waitFor(async () => expect((await readDraft(key)).comic.pages[0].layers).toHaveLength(2));
   const [a, b] = (await readDraft(key)).comic.pages[0].layers;
   expect(a).toMatchObject({ name: "Dialogue", panel: true });

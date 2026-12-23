@@ -1,6 +1,4 @@
 import {
-  ClipboardPaste,
-  Copy,
   CopyPlus,
   FolderPlus,
   ListChecks,
@@ -17,8 +15,6 @@ import type { LayerActions } from "./use-layer-panel";
 
 const toolbarActions = [
   "selectAll",
-  "copy",
-  "paste",
   "group",
   "ungroup",
   "duplicate",
@@ -37,8 +33,6 @@ export function LayerToolbar({
 }) {
   const icons = {
     selectAll: ListChecks,
-    copy: Copy,
-    paste: ClipboardPaste,
     group: FolderPlus,
     ungroup: Ungroup,
     duplicate: CopyPlus,
@@ -50,7 +44,7 @@ export function LayerToolbar({
     <div
       role="group"
       aria-label="Actions sur les calques"
-      className="mb-2 grid shrink-0 grid-cols-8 items-center gap-px [@media(max-height:540px)]:mb-1"
+      className="mb-2 grid shrink-0 grid-cols-6 items-center gap-1 [@media(max-height:540px)]:mb-1"
     >
       {toolbarActions.map((name) => {
         const shortcut = layerShortcuts[name];
