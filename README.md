@@ -412,6 +412,18 @@ Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaqu
 4. Pour des calques déjà en place, sélectionnez la case et les calques avec Maj + clic, puis choisissez **Réunir dans une case**. Vous pouvez aussi glisser un calque dans une case déjà groupée depuis la liste des calques.
 5. Les boutons **Ajouter une onomatopée** et **Effets et trames** de la barre d’outils ouvrent les galeries. Si une case est sélectionnée, décochez **Limiter à la case sélectionnée** pour créer sur la page entière. Un double-clic sur le résultat rouvre les réglages.
 
+### Régler une image
+
+Sélectionnez un calque image et ouvrez **Propriétés → Réglages de l’image**. Déplacez un curseur ou saisissez une valeur pour la luminosité, le contraste, la saturation, la teinte ou le flou. **Niveaux** permet de fixer les points noir et blanc. L’interrupteur **Noir et blanc** retire les couleurs.
+
+Cliquez sur **Original** pour comparer, puis cliquez de nouveau pour revenir au résultat. La flèche de réinitialisation efface les réglages du calque en une seule opération annulable. Le projet garde l’image source intacte et applique les réglages aux aperçus et aux exports.
+
+### Prélever et réutiliser des couleurs
+
+1. Ouvrez un champ de couleur dans les propriétés ou dans les réglages d’un effet. Choisissez une nuance, saisissez son code hexadécimal ou cliquez sur **Pipette** pour prélever une couleur sur la page ou la séquence active. Les flèches déplacent la pipette d’un pixel, **Maj** accélère le déplacement et **Entrée** valide le prélèvement.
+2. Choisissez un nuancier prédéfini ou **Cette page** pour retrouver les couleurs du papier et des calques. L’étoile ajoute la couleur aux favoris. **Nouvelle palette** crée un nuancier nommé à partir de la couleur choisie. Pour le compléter, choisissez une autre nuance puis cliquez sur **Ajouter cette couleur**.
+3. Cliquez sur **Appliquer** pour modifier la planche ou appuyez sur **Échap** pour fermer le sélecteur. Les palettes personnelles, les favoris et les huit dernières couleurs appliquées sont disponibles entre projets dans ce navigateur, séparément pour chaque compte et pour le mode invité.
+
 ### Copier des calques entre pages et projets
 
 1. Sélectionnez un calque, une case ou un groupe. Utilisez Maj + clic pour en sélectionner plusieurs. Copier le cadre d’une case inclut tout son contenu. Pour copier une bulle seule, sélectionnez-la dans la case.

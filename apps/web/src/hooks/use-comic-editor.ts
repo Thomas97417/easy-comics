@@ -138,7 +138,7 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
         const panel = panelTarget(current.layers, frameId);
         if (!panel?.editable) return current;
         const added = images.map(({file}, i) => ({
-          ...fillFrame(panel.frame, file), id: ids[i], border: 0, radius: 0, polygon: undefined,
+          ...fillFrame(panel.frame, file), id: ids[i], border: 0, radius: 0, polygon: undefined, adjustments: undefined,
           name: file.name, fill: "transparent", opacity: 100, hidden: false,
           fit: i === 0 && panel.frame.kind === "panel" && !panel.group ? "cover" as const : "contain" as const,
         }));

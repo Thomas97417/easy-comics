@@ -2,6 +2,7 @@ import { CreationContext, CreationDialog, type CreationTool } from "./creation/c
 import { Activity, useEffect, useId, useRef, useState } from "react";
 import { useComicProject, type ComicProject, type ComicProjectOptions } from "@/hooks/use-comic-project";
 import { StudioIdContext } from "./studio-ids";
+import { ColorPageContext } from "./colors/color-page";
 import { useProjectTab } from "./projects/project-tab";
 import { LayersPanel } from "./layers-panel";
 import { NumberPreviewProvider } from "./number-preview";
@@ -134,7 +135,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
     },
   });
 
-  return (
+  const content = (
     <StudioAnnotationContext value={annotations}>
       <CreationContext value={setCreation}>
         <StudioHeader editor={editor} openDialog={setDialog} />
@@ -253,4 +254,5 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
       </CreationContext>
     </StudioAnnotationContext>
   );
+  return <ColorPageContext value={preview.page}>{content}</ColorPageContext>;
 }

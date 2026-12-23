@@ -62,46 +62,7 @@ export function FontSizeField(props: Pick<NumberProps, "label" | "value" | "onCo
   return <NumberField {...props} suffix="px" min={6} max={640} />;
 }
 
-export function ColorField({
-  label,
-  value,
-  disabled,
-  onCommit,
-}: {
-  label: string;
-  value: string;
-  disabled?: boolean;
-  onCommit: (color: string) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  return (
-    <label
-      className={cn(
-        "relative flex h-8 min-w-0 items-center gap-2 rounded-[7px] bg-muted px-2 text-[10px] font-medium text-muted-foreground focus-within:ring-1 focus-within:ring-ring",
-        disabled && "opacity-50",
-      )}
-    >
-      <span
-        className="size-4 shrink-0 rounded-[4px] border border-foreground/10"
-        style={{ backgroundColor: draft ?? value }}
-      />
-      <span className="truncate">{(draft ?? value).toUpperCase()}</span>
-      <input
-        type="color"
-        aria-label={label}
-        disabled={disabled}
-        value={draft ?? value}
-        className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default"
-        onInput={(event) => setDraft(event.currentTarget.value)}
-        onChange={(event) => {
-          onCommit(event.currentTarget.value);
-          setDraft(null);
-        }}
-        onBlur={() => setDraft(null)}
-      />
-    </label>
-  );
-}
+export { ColorField } from "./colors/color-field";
 
 export function ChoiceTrigger({ label, disabled, children, popover }: {
   label: string; disabled?: boolean; children: ReactNode; popover?: boolean;

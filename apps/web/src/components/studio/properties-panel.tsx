@@ -9,6 +9,7 @@ import { BubblePresetGallery } from "./bubbles/bubble-preset-gallery";
 import { PanelControls } from "./creation/panel-controls";
 import type { TextFieldDraft } from "./inspector-fields";
 import { PageProperties } from "./page-properties";
+import { ImageAdjustments } from "./properties/image-adjustments";
 import { PropertiesHeader } from "./properties/properties-header";
 import { InsertSpace } from "./sequence-controls";
 import { TextAppearance } from "./text-appearance";
@@ -78,6 +79,7 @@ export function PropertiesPanel({
       )}
       {layer && (
         <>
+          {layer.kind === "image" && <ImageAdjustments layer={layer} onChange={onChange} />}
           {layer.kind === "bubble" && (
             <BubblePresetGallery layer={layer} onChange={onChange} onPreview={textDraft?.bubble.onChange} />
           )}

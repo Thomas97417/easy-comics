@@ -5,6 +5,7 @@ import type { Point } from "./geometry";
 import type { EffectStyle, SoundStyle } from "./graphics/styles";
 import type { BubbleStyle } from "./bubbles/style";
 import type { ComicFont } from "./fonts";
+import type { ImageAdjustments } from "./image-adjustments";
 
 export { centeredBounds, layoutBounds, type Geometry };
 
@@ -27,6 +28,7 @@ export type ImagePlacement = Omit<Geometry, "rotation">;
 export type ImageLayer = LayerBase & {
   kind: "image";
   source: string | Blob;
+  adjustments?: ImageAdjustments;
   fit: "cover" | "contain";
   radius: number;
   polygon?: Point[];
@@ -72,7 +74,7 @@ export type Layer = FrameLayer | TextLayer | EffectLayer;
 export type LayerKind = Layer["kind"];
 export type LayerUpdate = Partial<
   Omit<LayerBase, "id" | "locked"> &
-    Pick<ImageLayer, "fit" | "radius" | "imagePlacement" | "polygon"> &
+    Pick<ImageLayer, "fit" | "radius" | "imagePlacement" | "polygon" | "adjustments"> &
     { effect: EffectStyle; sound: SoundStyle } &
     Pick<BubbleLayer, "bubbleStyle" | "dialogueBreak" | "secondFontSize"> &
     TextOptions
