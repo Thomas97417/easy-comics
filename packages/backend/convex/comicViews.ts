@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation } from "./_generated/server";
-import { updateCatalogCount } from "./comics/seriesCatalog";
-import { expireChapterView, initializeChapterViews, recordChapterView, viewWindowMs } from "./comics/views";
+import { syncSeriesCatalog, updateCatalogCount } from "./comics/seriesCatalog";
+import { expireChapterView, indexPublication, initializeChapterViews, recordChapterView, viewWindowMs } from "./comics/views";
 import { rateLimiter } from "./rateLimits";
 
 const cleanupBatchSize = 256;
@@ -25,8 +25,10 @@ export const record = mutation({
     // La clé visiteur vient du navigateur. Le plafond porte sur le chapitre, après déduplication.
     const { ok } = await rateLimiter.limit(ctx, "chapterView", { key: publicationId });
     if (!ok) return null;
+    const indexed = await indexPublication(ctx, publication);
     const series = await recordChapterView(ctx, publication);
-    if (series) await updateCatalogCount(ctx, series.seriesId, { viewCount: series.count });
+    if (series && indexed) await syncSeriesCatalog(ctx, series.seriesId);
+    else if (series) await updateCatalogCount(ctx, series.seriesId, { viewCount: series.count });
     await ctx.db.insert("recentChapterViews", { publicationId, visitorKey });
     return null;
   },

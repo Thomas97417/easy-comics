@@ -19,9 +19,11 @@ export const Route = createFileRoute("/decouvrir")({
     const format = search.format === "webtoon" || search.format === "planches" ? search.format : undefined;
     if (search.vue !== "series") return format ? { format } : {};
     const tags = parseSeriesTags(search.tags);
+    const criteria = parseSeriesCriteria(search);
     return {
       vue: "series", ...(format && { format }),
-      ...criteriaSearch(parseSeriesCriteria(search)),
+      ...criteriaSearch(criteria),
+      ...(format === "webtoon" && (criteria.minPages || criteria.maxPages) ? { format: undefined } : {}),
       ...(isSeriesSort(search.tri) && search.tri !== "recentes" && { tri: search.tri }),
       ...(tags.length > 0 && { tags: tags.join(",") }),
     };

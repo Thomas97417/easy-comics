@@ -28,6 +28,10 @@ export async function syncSeriesCatalog(ctx: MutationCtx, seriesId: Id<"series">
     return;
   }
   const views = await getViewCounter(ctx, seriesId);
+  const tags = tagsForSeries(series);
+  if (views?.weeklyCount && JSON.stringify(views.weeklyTags) !== JSON.stringify(tags)) {
+    await ctx.db.patch(views._id, { weeklyTags: tags });
+  }
   const values = {
     seriesId,
     webtoon: series.webtoon,
@@ -37,11 +41,12 @@ export async function syncSeriesCatalog(ctx: MutationCtx, seriesId: Id<"series">
     viewCount: views?.count ?? 0,
     likeCount: series.likeCount,
     chapterCount: publicChapterCount(series),
+    publicPageCount: series.publicPageCount,
     titleKey: titleKey(series.title),
     // Pour les titres équivalents, la dernière publication reste prioritaire.
     titleTieBreak: [-series.lastPublishedAt, -series._creationTime],
   };
-  const keys = new Set<string | undefined>([undefined, ...tagsForSeries(series)]);
+  const keys = new Set<string | undefined>([undefined, ...tags]);
   await Promise.all(entries.map((entry) => keys.delete(entry.tagKey)
     ? ctx.db.replace(entry._id, { ...values, tagKey: entry.tagKey })
     : ctx.db.delete(entry._id)));

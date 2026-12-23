@@ -1,22 +1,28 @@
 export const maxSeriesNotes = 2400;
 export const seriesStatuses = ["En cours", "En pause", "Terminée"] as const;
 export type SeriesStatus = typeof seriesStatuses[number];
-export type SeriesCriteria = { releaseStatus?: SeriesStatus; minChapters?: number; maxChapters?: number };
+export type SeriesCriteria = { releaseStatus?: SeriesStatus; minChapters?: number; maxChapters?: number; minPages?: number; maxPages?: number };
 
-export function validChapterRange({ minChapters: min, maxChapters: max }: SeriesCriteria) {
+export function validChapterRange({ minChapters, maxChapters }: SeriesCriteria) {
+  return validRange(minChapters, maxChapters);
+}
+
+export function validRange(min?: number, max?: number) {
   return [min, max].every(value => value === undefined || (Number.isSafeInteger(value) && value >= 1))
     && (min === undefined || max === undefined || min <= max);
 }
 
-export function hasSeriesCriteria({ releaseStatus, minChapters, maxChapters }: SeriesCriteria) {
-  return !!releaseStatus || minChapters !== undefined || maxChapters !== undefined;
+export function hasSeriesCriteria({ releaseStatus, minChapters, maxChapters, minPages, maxPages }: SeriesCriteria) {
+  return !!releaseStatus || minChapters !== undefined || maxChapters !== undefined || minPages !== undefined || maxPages !== undefined;
 }
 
 export function matchesSeriesCriteria(
-  status: SeriesStatus | undefined, chapters: number, { releaseStatus, minChapters, maxChapters }: SeriesCriteria,
+  status: SeriesStatus | undefined, chapters: number, { releaseStatus, minChapters, maxChapters, minPages, maxPages }: SeriesCriteria, pages?: number,
 ) {
   return (!releaseStatus || (status ?? "En cours") === releaseStatus) &&
-    (minChapters === undefined || chapters >= minChapters) && (maxChapters === undefined || chapters <= maxChapters);
+    (minChapters === undefined || chapters >= minChapters) && (maxChapters === undefined || chapters <= maxChapters)
+    && (minPages === undefined || (pages !== undefined && pages >= minPages))
+    && (maxPages === undefined || (pages !== undefined && pages <= maxPages));
 }
 
 // Les libellés des tags sont aussi utilisés en base et dans les liens de Découvrir.
@@ -107,7 +113,7 @@ export function tagsForSeries({ tags, genre }: { tags?: SeriesTag[]; genre?: str
 }
 
 type TaggedSeries = {
-  tags: SeriesTag[]; webtoon?: boolean; chapterCount: number;
+  tags: SeriesTag[]; webtoon?: boolean; chapterCount: number; publicPageCount?: number;
   releaseInfo?: { status: SeriesStatus }; releaseStatus?: SeriesStatus;
 };
 type Filters = SeriesCriteria & { webtoon?: boolean; tags?: string[]; excludedTags?: string[] };
@@ -118,7 +124,7 @@ export function filterSeries<T extends TaggedSeries>(series: T[], filters: Filte
   if (webtoon === undefined && !tags && !excludedTags && !hasSeriesCriteria(filters)) return series;
   return series.filter(card =>
     (webtoon === undefined || !!card.webtoon === webtoon) &&
-    matchesSeriesCriteria(card.releaseStatus ?? card.releaseInfo?.status, card.chapterCount, filters) &&
+    matchesSeriesCriteria(card.releaseStatus ?? card.releaseInfo?.status, card.chapterCount, filters, card.publicPageCount) &&
     (!tags || tags.every(tag => card.tags.some(assigned => assigned === tag))) &&
     !card.tags.some(tag => excludedTags?.includes(tag)));
 }

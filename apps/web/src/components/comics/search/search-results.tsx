@@ -1,9 +1,10 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { comicSearchFilter, normalizeSearchText } from "@my-better-t-app/backend/search-text";
+import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { Link, linkOptions } from "@tanstack/react-router";
 import type { FunctionReturnType } from "convex/server";
-import { ArrowUpRight, BookOpen, Layers3, Tags, UserRound } from "lucide-react";
+import { ArrowUpRight, BookOpen, Layers3, Plus, Tags, UserRound } from "lucide-react";
 import { ProfileAvatar, Thumbnail } from "@/components/thumbnail";
 import { comicSeriesCount } from "@/lib/comic/format";
 import { suggestSeriesTags } from "@/lib/comic/series-tag-search";
@@ -33,7 +34,7 @@ export function searchGroups(text: string, counts: TagCounts | undefined, sugges
     {
       value: text ? "Tags" : "Tags les plus utilisés", icon: Tags, coverSize: undefined,
       items: tags.map(({ tag, count }) => ({
-        value: `tag:${tag}`, label: tag, detail: comicSeriesCount(count), image: null,
+        tag, value: `tag:${tag}`, label: tag, detail: comicSeriesCount(count), image: null,
         // Parcourir les suggestions ne doit pas précharger un catalogue par tag survolé.
         link: linkOptions({ to: "/decouvrir", search: { vue: "series", tags: tag }, hash: "series", preload: false }),
       })),
@@ -66,13 +67,15 @@ type Props = {
   groups: ReturnType<typeof searchGroups>;
   status: keyof typeof messages;
   onSelect: () => void;
+  onTag: (tag: SeriesTag) => void;
+  hideMessage?: boolean;
 };
 
-export function SearchResults({ groups, status, onSelect }: Props) {
+export function SearchResults({ groups, status, onSelect, onTag, hideMessage }: Props) {
   return (
     <>
       <Autocomplete.Status className="px-3 py-3 text-sm text-muted-foreground empty:hidden">
-        {!groups.length && messages[status]}
+        {!groups.length && !hideMessage && messages[status]}
       </Autocomplete.Status>
       <Autocomplete.List
         aria-busy={status === "pending"}
@@ -86,7 +89,12 @@ export function SearchResults({ groups, status, onSelect }: Props) {
             {items.map((item) => (
               <Autocomplete.Item
                 key={item.value} value={item}
-                render={<Link {...item.link} tabIndex={-1} onClick={onSelect} />}
+                render={<Link {...item.link} tabIndex={-1} onClick={event => {
+                  if ("tag" in item && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                    event.preventDefault();
+                    onTag(item.tag);
+                  } else onSelect();
+                }} />}
                 className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-1.5 data-highlighted:bg-muted"
               >
                 {coverSize ? (
@@ -102,7 +110,9 @@ export function SearchResults({ groups, status, onSelect }: Props) {
                   <span className="block truncate text-sm font-bold">{item.label}</span>
                   {item.detail && <span className="block truncate text-xs text-muted-foreground">{item.detail}</span>}
                 </span>
-                <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                {"tag" in item
+                  ? <Plus aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                  : <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
               </Autocomplete.Item>
             ))}
           </Autocomplete.Group>

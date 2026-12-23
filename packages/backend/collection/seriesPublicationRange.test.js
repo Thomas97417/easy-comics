@@ -5,12 +5,13 @@ import { createConvexTest } from "../testing/convex";
 const setup = () => createConvexTest({ "./comicSeries.ts": () => import("../convex/comicSeries") });
 
 async function add(ctx, i, chapterCount, lastPublishedAt = i + 1, webtoon = undefined) {
+  const publicPageCount = webtoon ? undefined : chapterCount * 8;
   const seriesId = await ctx.db.insert("series", {
-    ownerId: "a", title: "Test", description: "", likeCount: 0, chapterCount, lastPublishedAt, webtoon,
+    ownerId: "a", title: "Test", description: "", likeCount: 0, chapterCount, lastPublishedAt, webtoon, publicPageCount,
     releaseInfo: { status: "Terminée", frequency: "" },
   });
   const row = {
-    seriesId, releaseStatus: "Terminée", chapterCount, lastPublishedAt, seriesCreatedAt: i, webtoon,
+    seriesId, releaseStatus: "Terminée", chapterCount, lastPublishedAt, seriesCreatedAt: i, webtoon, publicPageCount,
     viewCount: 0, likeCount: 0, titleKey: "test", titleTieBreak: [-lastPublishedAt, -i],
   };
   await ctx.db.insert("seriesCatalog", row);
@@ -44,6 +45,19 @@ test("1 000 séries, quatre résultats en fin de classement ne lisent que quatre
   expect(four.reads).toBe(8);
   expect(four.queries).toBe(5);
 
+  // Le critère sélectif peut être celui des pages ou celui des chapitres.
+  for (const [filters, expectedReads] of [
+    [{ minPages: 800 }, 8],
+    [{ minPages: 10, minChapters: 100 }, 12],
+    [{ minPages: 800, minChapters: 2 }, 13],
+    [{ minPages: 800, maxPages: 800, maxChapters: 100 }, 13],
+  ]) {
+    const combined = await read(t, filters);
+    expect(combined.page).toEqual(four.page);
+    expect(combined.isDone).toBe(true);
+    expect(combined.reads).toBe(expectedReads);
+  }
+
   // La une n'affiche que trois cartes. La quatrième reste accessible avec le curseur.
   const highlights = await read(t, { minChapters: 100 }, "recentes", 3);
   expect(highlights.page).toEqual(four.page.slice(0, 3));
@@ -58,6 +72,12 @@ test("1 000 séries, quatre résultats en fin de classement ne lisent que quatre
     expect(result.reads).toBeLessThan(50);
     expect(result.pageStatus).not.toBe("SplitRequired");
   }
+  for (const filters of [{ minChapters: 80, minPages: 10 }, { minChapters: 2, minPages: 640 }]) {
+    const combined = await read(t, filters);
+    expect(combined.page).toEqual(ids.slice(28, 40).reverse());
+    expect(combined.reads).toBeLessThan(75);
+  }
+
   // Pour une plage très large, le classement remplit la page sans charger tous les candidats.
   const dense = await read(t, { maxChapters: 200 });
   expect(dense.page).toEqual(ids.slice(-12).reverse());
@@ -96,8 +116,12 @@ test("dates ex æquo, groupes aux deux bornes et changement de parcours en plein
     for (const filters of [
       { minChapters: 5, maxChapters: 13 }, { minChapters: 5, maxChapters: 12, webtoon: false },
       { minChapters: 7, maxChapters: 10, releaseStatus: "Terminée", webtoon: true },
+      { minChapters: 5, maxChapters: 11, minPages: 56, maxPages: 80, releaseStatus: "Terminée" },
+      { minChapters: 5, maxChapters: 13, minPages: 72, maxPages: 72 },
     ]) {
       const expected = rows.filter(row => row.chapterCount >= filters.minChapters && row.chapterCount <= filters.maxChapters
+        && (filters.minPages === undefined || row.publicPageCount >= filters.minPages)
+        && (filters.maxPages === undefined || row.publicPageCount <= filters.maxPages)
         && (filters.webtoon === undefined || !!row.webtoon === filters.webtoon)).map(row => row.seriesId);
       if (sort === "recentes") expected.reverse();
       const ids = [];

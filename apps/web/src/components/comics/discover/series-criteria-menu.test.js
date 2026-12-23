@@ -33,7 +33,7 @@ test("aucune requête pendant la saisie, validation des bornes et retrait indép
   }
   const ui = render(createElement(Filters));
   const open = async () => {
-    fireEvent.click(ui.getByRole("button", { name: "Filtrer par statut et nombre de chapitres" }));
+    fireEvent.click(ui.getByRole("button", { name: "Filtrer par statut, nombre de chapitres et nombre de pages" }));
     return within(await ui.findByRole("dialog"));
   };
   let menu = await open();
@@ -68,4 +68,25 @@ test("aucune requête pendant la saisie, validation des bornes et retrait indép
   fireEvent.click(menu.getByRole("button", { name: "Réinitialiser" }));
   fireEvent.click(apply());
   expect(ui.queryByRole("group", { name: "Filtres actifs" })).toBeNull();
+});
+
+test("les pages ont leurs bornes et leur retrait conserve les chapitres", async () => {
+  const changes = [];
+  const ui = render(createElement(SeriesCriteriaMenu, {
+    value: { minChapters: 2 }, onChange: next => changes.push(next),
+  }));
+  fireEvent.click(ui.getByRole("button", { name: "Filtrer par statut, nombre de chapitres et nombre de pages" }));
+  const menu = within(await ui.findByRole("dialog"));
+  for (const [label, value] of [["Minimum de pages", "50"], ["Maximum de pages", "80"]]) {
+    const field = menu.getByLabelText(label);
+    field.focus();
+    fireEvent.input(field, { target: { value } });
+    fireEvent.keyUp(field, { key: value.at(-1) });
+  }
+  expect(changes).toEqual([]);
+  fireEvent.click(menu.getByRole("button", { name: "Appliquer" }));
+  expect(criteriaSearch(changes[0])).toEqual({ minChapitres: 2, minPages: 50, maxPages: 80 });
+  const active = render(createElement(ActiveSeriesCriteria, { value: changes[0], onChange: next => changes.push(next) }));
+  fireEvent.click(active.getByRole("button", { name: "Retirer le filtre 50 à 80 pages" }));
+  expect(criteriaSearch(changes[1])).toEqual({ minChapitres: 2 });
 });

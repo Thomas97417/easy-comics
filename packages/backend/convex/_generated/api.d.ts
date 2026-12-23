@@ -61,6 +61,7 @@ import type * as comicPublications from "../comicPublications.js";
 import type * as comicReading from "../comicReading.js";
 import type * as comicSearch from "../comicSearch.js";
 import type * as comicSeries from "../comicSeries.js";
+import type * as comicTags from "../comicTags.js";
 import type * as comicViews from "../comicViews.js";
 import type * as comics_avatarSync from "../comics/avatarSync.js";
 import type * as comics_avatarWorker from "../comics/avatarWorker.js";
@@ -164,6 +165,7 @@ declare const fullApi: ApiFromModules<{
   comicReading: typeof comicReading;
   comicSearch: typeof comicSearch;
   comicSeries: typeof comicSeries;
+  comicTags: typeof comicTags;
   comicViews: typeof comicViews;
   "comics/avatarSync": typeof comics_avatarSync;
   "comics/avatarWorker": typeof comics_avatarWorker;

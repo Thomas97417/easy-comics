@@ -105,6 +105,7 @@ export default defineSchema({
     description: v.string(),
     chapterCount: v.number(),
     privateChapterCount: v.optional(v.number()),
+    publicPageCount: v.optional(v.number()),
     likeCount: v.number(),
     cover: v.optional(fileId),
     cardThumbnail: v.optional(fileId),
@@ -127,12 +128,14 @@ export default defineSchema({
     tags: seriesTagList,
     webtoon: v.optional(v.literal(true)),
     releaseStatus: v.optional(seriesStatus),
+    publicPageCount: v.optional(v.number()),
     chapterCount: v.optional(v.number()),
     count: v.number(),
-  }).index("by_details", ["chapterCount", "releaseStatus", "webtoon", "tags"]),
+  }).index("by_details_pages", ["chapterCount", "releaseStatus", "webtoon", "tags", "publicPageCount"]),
   seriesCatalog: defineTable({
     webtoon: v.optional(v.literal(true)),
     releaseStatus: v.optional(seriesStatus),
+    publicPageCount: v.optional(v.number()),
     seriesId: v.id("series"),
     tagKey: v.optional(v.string()),
     lastPublishedAt: v.number(),
@@ -144,6 +147,8 @@ export default defineSchema({
     titleTieBreak: v.array(v.number()),
   })
     .index("by_series", ["seriesId"])
+    .index("by_tags_and_pages", ["tagKey", "publicPageCount", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_status_pages", ["releaseStatus", "tagKey", "publicPageCount", "lastPublishedAt", "seriesCreatedAt"])
     .index("by_status_publication", ["releaseStatus", "tagKey", "lastPublishedAt", "seriesCreatedAt"])
     .index("by_status_chapters", ["releaseStatus", "tagKey", "chapterCount", "lastPublishedAt", "seriesCreatedAt"])
     .index("by_tags_and_publication", ["tagKey", "lastPublishedAt", "seriesCreatedAt"])
@@ -164,6 +169,7 @@ export default defineSchema({
     title: v.string(),
     searchText: v.optional(v.string()),
     description: v.string(),
+    catalogIndexed: v.optional(v.literal(true)),
     // Les déploiements existants peuvent encore contenir des chapitres à rattacher.
     seriesId: v.optional(v.id("series")),
     chapter: v.optional(v.number()),
@@ -190,7 +196,8 @@ export default defineSchema({
     targetId: v.union(v.id("publications"), v.id("series")),
     count: v.number(),
     weeklyCount: v.optional(v.number()),
-  }).index("by_target", ["targetId"]),
+    weeklyTags: v.optional(seriesTagList),
+  }).index("by_target", ["targetId"]).index("by_weekly_tags", ["weeklyTags"]),
   creatorViewCounts: defineTable({
     creatorId: v.id("creators"),
     count: v.number(),

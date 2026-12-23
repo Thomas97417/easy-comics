@@ -42,7 +42,10 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
   const seriesGrid = series && layout === "grid";
   function filterByCriteria(next: SeriesCriteria) {
     void navigate({
-      search: ({ statut, minChapitres, maxChapitres, ...previous }) => ({ ...previous, ...criteriaSearch(next) }),
+      search: ({ statut, minChapitres, maxChapitres, minPages, maxPages, ...previous }) => ({
+        ...previous, ...criteriaSearch(next),
+        ...(previous.format === "webtoon" && (next.minPages || next.maxPages) ? { format: undefined } : {}),
+      }),
       resetScroll: false,
     });
   }
@@ -82,7 +85,10 @@ export function DiscoverCatalog({ creatorPeriod, format, series, sort = "recente
           <div className="@container flex min-w-0 items-center justify-end gap-2 max-md:w-full max-[380px]:gap-1 md:flex-1 [&>button]:transition-colors">
             <ReadingFormatMenu
               format={format} compact={series}
-              onChange={(format) => void navigate({ search: (previous) => ({ ...previous, format }), resetScroll: false })}
+              onChange={(format) => void navigate({
+                search: (previous) => ({ ...previous, format, ...(format === "webtoon" && { minPages: undefined, maxPages: undefined }) }),
+                resetScroll: false,
+              })}
             />
             {series && <SeriesCriteriaMenu value={criteria} onChange={filterByCriteria} />}
             {series && <SeriesTagFilter tags={tags} format={format} onChange={filterByTags} />}
@@ -120,7 +126,7 @@ function CatalogEmpty({ filtered, series, format, restricted }: { filtered: bool
   if (!restricted && !filtered && !format) return <DiscoverFeatureEmpty series={series} />;
   return (
     <p role="status" className="rounded-xl border bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground">
-      {restricted ? "Aucune série ne correspond à ces filtres. Essayez de modifier le statut ou le nombre de chapitres."
+      {restricted ? "Aucune série ne correspond à ces filtres. Essayez de modifier le statut, le nombre de chapitres ou de pages."
         : filtered ? "Aucune série ne correspond à votre sélection. Essayez de retirer un tag."
         : format === "webtoon" ? "La communauté n’a pas encore publié de webtoon." : "Aucune œuvre en planches pour le moment."}
     </p>

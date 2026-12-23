@@ -12,6 +12,7 @@ export default function SiteFooter() {
     { label: "Atelier", to: "/atelier" },
     { label: "Mes créations", to: "/mes-creations" },
     { label: "Découvrir", to: "/decouvrir", ...discover },
+    { label: "Tags", to: "/tags", preload: false },
     { label: "Notifications", to: "/notifications" },
   ] as const;
   return (

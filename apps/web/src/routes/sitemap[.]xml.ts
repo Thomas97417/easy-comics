@@ -2,6 +2,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { env } from "@my-better-t-app/env/web";
 import { createFileRoute } from "@tanstack/react-router";
 import { ConvexHttpClient } from "convex/browser";
+import { tagTotals } from "@/lib/comic/tag-directory";
 import { sitemapPaths, sitemapXml } from "@/lib/seo/sitemap";
 
 // Partager la lecture entre les requêtes simultanées, sans mémoriser le domaine demandé.
@@ -10,7 +11,8 @@ let cache: { paths: Promise<string[]>; expires: number } | undefined;
 function publicPaths() {
   if (cache && cache.expires > Date.now()) return cache.paths;
   const client = new ConvexHttpClient(env.VITE_CONVEX_URL);
-  const paths = sitemapPaths((cursor) => client.query(api.comicPublications.sitemap, { cursor }));
+  const paths = tagTotals(cursor => client.query(api.comicSeries.tagCounts, { paginationOpts: { cursor, numItems: 256 } }))
+    .then(tags => sitemapPaths(cursor => client.query(api.comicPublications.sitemap, { cursor }), tags.keys()));
   cache = { paths, expires: Date.now() + 60_000 };
   paths.catch(() => {
     if (cache?.paths === paths) cache = undefined;

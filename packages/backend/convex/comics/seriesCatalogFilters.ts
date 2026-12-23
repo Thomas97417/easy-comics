@@ -2,14 +2,14 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v, type Infer, type ObjectType } from "convex/values";
 import { stream } from "convex-helpers/server/stream";
 import {
-  hasSeriesCriteria, invalidSeriesTags, matchesSeriesCriteria, tagsForSeries, validChapterRange, validSeriesTags,
+  hasSeriesCriteria, invalidSeriesTags, matchesSeriesCriteria, tagsForSeries, validChapterRange, validRange, validSeriesTags,
   type SeriesTag,
 } from "../../series-tags";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import schema from "../schema";
 import { seriesStatus } from "./seriesInfo";
-import { publicationsInRange } from "./seriesPublicationRange";
+import { publicationsInRange, type LengthRange, type IndexedRange } from "./seriesPublicationRange";
 import { publicChapterCount } from "./visibility";
 
 export const seriesSort = v.union(
@@ -26,6 +26,7 @@ const sortIndexes = {
 export const catalogFilters = {
   paginationOpts: paginationOptsValidator, webtoon: v.optional(v.boolean()),
   tags: v.optional(v.array(v.string())), excludedTags: v.optional(v.array(v.string())),
+  minPages: v.optional(v.number()), maxPages: v.optional(v.number()),
   releaseStatus: v.optional(seriesStatus), minChapters: v.optional(v.number()), maxChapters: v.optional(v.number()),
 };
 type Filters = ObjectType<typeof catalogFilters>;
@@ -35,6 +36,7 @@ export function validateCatalogFilters({ tags = [], excludedTags = [], ...criter
     throw new ConvexError(invalidSeriesTags);
   }
   if (!validChapterRange(criteria)) throw new ConvexError("Nombre de chapitres invalide.");
+  if (!validRange(criteria.minPages, criteria.maxPages)) throw new ConvexError("Nombre de pages invalide.");
   return { tags, excludedTags };
 }
 
@@ -48,22 +50,37 @@ export function rankedSeries(ctx: QueryCtx, sort: Sort, tags: SeriesTag[], webto
 }
 
 async function filteredPage(ctx: QueryCtx, filters: Filters, sort: Sort, tags: SeriesTag[], excludedTags: SeriesTag[]) {
-  const { paginationOpts, webtoon, releaseStatus, minChapters, maxChapters } = filters;
+  const { paginationOpts, webtoon, releaseStatus, minChapters, maxChapters, minPages, maxPages } = filters;
   const tag = tags[0];
   // Les anciennes lignes sans statut restent utilisables pendant la reprise.
   const legacy = releaseStatus && await ctx.db.query("seriesCatalog")
     .withIndex("by_status_publication", q => q.eq("releaseStatus", undefined).eq("tagKey", tag)).first();
   const status = legacy ? undefined : releaseStatus;
   const index = sortIndexes[sort];
+  const pages = minPages !== undefined || maxPages !== undefined;
   const min = minChapters ?? 1;
   const max = maxChapters ?? Number.MAX_SAFE_INTEGER;
-  const dateRange = index === "publication" && (min > 1 || maxChapters !== undefined) && min !== max;
-  const checkSeries = tags.length > 1 || excludedTags.length > 0 || !!legacy || dateRange;
+  const chapters: LengthRange = { field: "chapterCount", min, max };
+  const ranges: LengthRange[] = [];
+  if (index === "publication") {
+    if (min > 1 || maxChapters !== undefined) ranges.push(chapters);
+    if (pages) ranges.push({ field: "publicPageCount", min: minPages ?? 1, max: maxPages ?? Number.MAX_SAFE_INTEGER });
+  }
+  // Une longueur fixe donne directement l'ordre chronologique. Pour deux
+  // critères, laisser les deux index concourir, même si l'un des deux est exact.
+  const [first] = ranges;
+  const fixed = first && ranges.length === 1 && first.min === first.max ? first : undefined;
+  const dateRange = ranges.length > 0 && !fixed;
+  const checkSeries = tags.length > 1 || excludedTags.length > 0 || !!legacy || dateRange || pages;
   const catalog = checkSeries ? stream(ctx.db, schema).query("seriesCatalog") : ctx.db.query("seriesCatalog");
   const direction = sort === "anciennes" || sort === "titre" ? "asc" : "desc";
-  const chapterIndex = index === "chapters" || (index === "publication" && min === max);
-  const statusIndex = status && (chapterIndex || index === "publication");
-  function byChapters() {
+  const lengthIndex = index === "chapters" ? chapters : fixed;
+  const statusIndex = status && (!!lengthIndex || index === "publication");
+  function byLength({ field, min, max }: LengthRange) {
+    if (field === "publicPageCount") return status
+      ? catalog.withIndex("by_status_pages", q => q.eq("releaseStatus", status).eq("tagKey", tag)
+          .gte("publicPageCount", min).lte("publicPageCount", max))
+      : catalog.withIndex("by_tags_and_pages", q => q.eq("tagKey", tag).gte("publicPageCount", min).lte("publicPageCount", max));
     if (status) return catalog.withIndex("by_status_chapters", q =>
       q.eq("releaseStatus", status).eq("tagKey", tag).gte("chapterCount", min).lte("chapterCount", max));
     if (webtoon !== undefined) return catalog.withIndex("by_format_chapters", q =>
@@ -71,7 +88,7 @@ async function filteredPage(ctx: QueryCtx, filters: Filters, sort: Sort, tags: S
     return catalog.withIndex("by_tags_and_chapters", q => q.eq("tagKey", tag).gte("chapterCount", min).lte("chapterCount", max));
   }
   function orderedRows() {
-    if (chapterIndex) return byChapters();
+    if (lengthIndex) return byLength(lengthIndex);
     if (index === "publication" && status) return catalog.withIndex("by_status_publication", q =>
       q.eq("releaseStatus", status).eq("tagKey", tag));
     return webtoon === undefined
@@ -81,11 +98,11 @@ async function filteredPage(ctx: QueryCtx, filters: Filters, sort: Sort, tags: S
   async function match(row: Doc<"seriesCatalog">) {
     // Écarter les candidats sur la ligne de classement avant toute lecture de la série.
     if (webtoon !== undefined && !!row.webtoon !== webtoon) return null;
-    const criteria = row.releaseStatus ? filters : { minChapters, maxChapters };
-    if (!matchesSeriesCriteria(row.releaseStatus, row.chapterCount, criteria)) return null;
+    const criteria = row.releaseStatus ? filters : { minChapters, maxChapters, minPages, maxPages };
+    if (!matchesSeriesCriteria(row.releaseStatus, row.chapterCount, criteria, row.publicPageCount)) return null;
     const series = await ctx.db.get(row.seriesId);
     if (!series || series.lastPublishedAt === undefined || publicChapterCount(series) < 1) return null;
-    if (!row.releaseStatus && !matchesSeriesCriteria(series.releaseInfo?.status, publicChapterCount(series), filters)) return null;
+    if (!row.releaseStatus && !matchesSeriesCriteria(series.releaseInfo?.status, publicChapterCount(series), filters, series.publicPageCount)) return null;
     if (tags.length > 1 || excludedTags.length) {
       const assigned = new Set(tagsForSeries(series));
       if (excludedTags.some(tag => assigned.has(tag)) || !tags.every(tag => assigned.has(tag))) return null;
@@ -97,8 +114,12 @@ async function filteredPage(ctx: QueryCtx, filters: Filters, sort: Sort, tags: S
   const ordered = orderedRows().order(direction);
   if ("map" in ordered) {
     if (dateRange) {
-      const chapters = byChapters().order(direction);
-      if ("map" in chapters) return publicationsInRange(ordered, chapters, min, max).map(match).paginate(opts);
+      const indexes: IndexedRange[] = [];
+      for (const range of ranges) {
+        const rows = byLength(range).order(direction);
+        if ("map" in rows) indexes.push({ ...range, rows });
+      }
+      return publicationsInRange(ordered, indexes).map(match).paginate(opts);
     }
     return ordered.map(match).paginate(opts);
   }
@@ -106,7 +127,7 @@ async function filteredPage(ctx: QueryCtx, filters: Filters, sort: Sort, tags: S
   // N'appliquer en complément que les conditions qui ne figurent pas dans l'index
   // de tri. Un filtre simple ne doit pas diviser la page dès la première ligne rejetée.
   let rows = ordered;
-  if (!chapterIndex && (min > 1 || maxChapters !== undefined)) {
+  if (!lengthIndex && (min > 1 || maxChapters !== undefined)) {
     rows = rows.filter(q => q.and(q.gte(q.field("chapterCount"), min), q.lte(q.field("chapterCount"), max)));
   }
   if (statusIndex && webtoon !== undefined) rows = rows.filter(q => q.eq(q.field("webtoon"), webtoon || undefined));
@@ -119,6 +140,9 @@ async function filteredPage(ctx: QueryCtx, filters: Filters, sort: Sort, tags: S
 export async function catalogPage(ctx: QueryCtx, filters: Filters, sort: Sort = "recentes") {
   const { tags, excludedTags } = validateCatalogFilters(filters);
   const { paginationOpts, webtoon } = filters;
+  if (webtoon && (filters.minPages !== undefined || filters.maxPages !== undefined)) {
+    return { page: [], isDone: true, continueCursor: "[]" };
+  }
   if (tags.length > 1 || excludedTags.length || hasSeriesCriteria(filters)) {
     return filteredPage(ctx, filters, sort, tags, excludedTags);
   }

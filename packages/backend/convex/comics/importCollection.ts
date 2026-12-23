@@ -3,6 +3,7 @@ import { fileId, metadata } from "../files/model";
 import { reserve, receive } from "../files/uploads";
 import { organize, organizePages } from "../files/organize";
 import { folders } from "../files/paths";
+import type { Id } from "../_generated/dataModel";
 import { internal } from "../_generated/api";
 import { ConvexError, v } from "convex/values";
 import { edition, sequenceMetadata } from "../../collection/editions";
@@ -59,6 +60,7 @@ export const publish = internalMutation({
 
     // L’import de l’historique ne doit pas notifier les abonnés pour chaque planche.
     const creatorId = await ensureCreator(ctx, ownerId, expectedName);
+    const pageTotals = new Map<Id<"series">, number>();
     for (const { chapters, ...album } of series) {
       const cover = files[`${album.slug}.webp`];
       const seriesId = await ctx.db.insert("series", {
@@ -69,7 +71,6 @@ export const publish = internalMutation({
       });
       await organize(ctx, cover, folders.series(seriesId));
       await scheduleThumbnail(ctx, seriesId, cover);
-      await syncSeriesCatalog(ctx, seriesId);
       seriesIds.set(album.slug, seriesId);
     }
     for (const story of publications) {
@@ -83,13 +84,13 @@ export const publish = internalMutation({
       if (webtoon && seriesSlug) {
         await ctx.db.patch(seriesId, { chapterCount: chapter, lastPublishedAt: Date.now(), isSearchable: true });
       }
-      if (!seriesSlug || webtoon) await syncSeriesCatalog(ctx, seriesId);
+      pageTotals.set(seriesId, (pageTotals.get(seriesId) ?? 0) + story.pages.length);
       const pages = story.pages.map(key => files[key]);
       const original = files[`${slug}.comic`];
       const publicationId = await ctx.db.insert("publications", {
         creatorId, slug, title, genre, description, webtoon, seriesId, chapter: chapter ?? 1,
         searchText: normalizeSearchText(title),
-        pages, pageInfo,
+        pages, pageInfo, catalogIndexed: true,
         cover, likeCount: 0, commentCount: 0,
       });
       await scheduleThumbnail(ctx, publicationId, cover);
@@ -99,6 +100,11 @@ export const publish = internalMutation({
         pageCount, webtoon, slices, original, revision: 1, updatedAt: Date.now(),
       });
       await organize(ctx, original, folders.project(ownerId, projectId));
+    }
+    for (const [id, count] of pageTotals) {
+      const album = await ctx.db.get(id);
+      if (album && !album.webtoon) await ctx.db.patch(id, { publicPageCount: (album.publicPageCount ?? 0) + count });
+      await syncSeriesCatalog(ctx, id);
     }
     await recordCreations(ctx, ownerId);
     await syncCreatorSearch(ctx, creatorId);

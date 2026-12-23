@@ -63,6 +63,8 @@ export function coversSeriesFilters(loaded: SeriesFilters, requested: SeriesFilt
     (!loaded.releaseStatus || loaded.releaseStatus === requested.releaseStatus) &&
     (loaded.minChapters ?? 1) <= (requested.minChapters ?? 1) &&
     (loaded.maxChapters ?? Infinity) >= (requested.maxChapters ?? Infinity) &&
+    (loaded.minPages ?? 0) <= (requested.minPages ?? 0) &&
+    (loaded.maxPages ?? Infinity) >= (requested.maxPages ?? Infinity) &&
     !loaded.tags?.some(tag => !requested.tags?.includes(tag)) &&
     !loaded.excludedTags?.some(tag => !requested.excludedTags?.includes(tag));
 }

@@ -1,3 +1,4 @@
+import { tagsForSeries } from "../../series-tags";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -46,6 +47,36 @@ export async function initializeChapterViews(
   return active.length;
 }
 
+// Le compteur de la série est déjà lu à chaque nouvelle vue. Ses tags ne sont
+// nécessaires que tant qu'au moins une lecture publique date de moins de sept jours.
+async function adjustSeriesViews(ctx: MutationCtx, seriesId: Id<"series">, weeklyDelta: number, lifetimeDelta = 0) {
+  const counter = await getViewCounter(ctx, seriesId);
+  const count = (counter?.count ?? 0) + lifetimeDelta;
+  const weeklyCount = Math.max(0, (counter?.weeklyCount ?? 0) + weeklyDelta);
+  let weeklyTags = weeklyCount ? counter?.weeklyTags : undefined;
+  if (weeklyCount && !weeklyTags) {
+    const series = await ctx.db.get(seriesId);
+    weeklyTags = series ? tagsForSeries(series) : [];
+  }
+  if (counter) await ctx.db.patch(counter._id, { count, weeklyCount, weeklyTags });
+  else await ctx.db.insert("comicViewCounts", { targetId: seriesId, count, weeklyCount, weeklyTags });
+  return count;
+}
+
+export async function indexPublication(ctx: MutationCtx, chapter: Doc<"publications">) {
+  if (chapter.catalogIndexed || !chapter.seriesId) return false;
+  await ctx.db.patch(chapter._id, { catalogIndexed: true });
+  if (!chapter.isPrivate) {
+    const series = await ctx.db.get(chapter.seriesId);
+    if (!series) return false;
+    if (!series.webtoon) await ctx.db.patch(series._id, { publicPageCount: (series.publicPageCount ?? 0) + chapter.pages.length });
+    const counter = await getViewCounter(ctx, chapter._id);
+    const weekly = counter && await initializeChapterViews(ctx, chapter, counter);
+    if (weekly) await adjustSeriesViews(ctx, series._id, weekly);
+  }
+  return true;
+}
+
 export async function recordChapterView(ctx: MutationCtx, chapter: Doc<"publications">) {
   const counter = await getViewCounter(ctx, chapter._id);
   if (counter) {
@@ -58,10 +89,7 @@ export async function recordChapterView(ctx: MutationCtx, chapter: Doc<"publicat
   await scheduleExpiry(ctx, chapter._id, Date.now());
 
   if (chapter.seriesId) {
-    const series = await getViewCounter(ctx, chapter.seriesId);
-    const count = (series?.count ?? 0) + 1;
-    if (series) await ctx.db.patch(series._id, { count });
-    else await ctx.db.insert("comicViewCounts", { targetId: chapter.seriesId, count });
+    const count = await adjustSeriesViews(ctx, chapter.seriesId, 1, 1);
     return { seriesId: chapter.seriesId, count };
   }
 }
@@ -71,7 +99,10 @@ export async function expireChapterView(ctx: MutationCtx, publicationId: Id<"pub
   if (!counter?.weeklyCount) return;
   await ctx.db.patch(counter._id, { weeklyCount: counter.weeklyCount - 1 });
   const chapter = await ctx.db.get(publicationId);
-  if (chapter && !chapter.isPrivate) await adjustCreatorViews(ctx, chapter.creatorId, 0, -1);
+  if (chapter && !chapter.isPrivate) {
+    await adjustCreatorViews(ctx, chapter.creatorId, 0, -1);
+    if (chapter.catalogIndexed && chapter.seriesId) await adjustSeriesViews(ctx, chapter.seriesId, -1);
+  }
 }
 
 export async function changeCreatorVisibility(ctx: MutationCtx, chapter: Doc<"publications">, published: boolean) {
@@ -79,5 +110,6 @@ export async function changeCreatorVisibility(ctx: MutationCtx, chapter: Doc<"pu
   if (!counter) return;
   const weeklyCount = await initializeChapterViews(ctx, chapter, counter);
   const sign = published ? 1 : -1;
+  if (chapter.seriesId && weeklyCount) await adjustSeriesViews(ctx, chapter.seriesId, sign * weeklyCount);
   await adjustCreatorViews(ctx, chapter.creatorId, sign * counter.count, sign * weeklyCount);
 }

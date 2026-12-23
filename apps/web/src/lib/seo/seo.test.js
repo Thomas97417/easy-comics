@@ -56,13 +56,13 @@ test("le sitemap déduplique les séries et créateurs entre les lots, y compris
   const chapter = { _id: "p1", seriesId: "s1", creatorId: "c1" };
   const paths = await sitemapPaths(async (cursor) => cursor === null
     ? { page: [chapter], next: "suite" }
-    : { page: [{ ...chapter, _id: "p2" }, { _id: "p3", creatorId: "c1" }], next: null });
+    : { page: [{ ...chapter, _id: "p2" }, { _id: "p3", creatorId: "c1" }], next: null }, ["Shōnen", "Action"]);
   const xml = sitemapXml(origin, paths, null);
   const dom = new JSDOM(xml, { contentType: "application/xml" });
   const urls = Array.from(dom.window.document.querySelectorAll("loc"), (el) => el.textContent);
   expect(urls).toEqual([
     "/", "/atelier", "/decouvrir", "/decouvrir?vue=series", "/decouvrir?vue=createurs",
-    "/decouvrir?vue=createurs&periode=global", "/terms", "/policy",
+    "/decouvrir?vue=createurs&periode=global", "/tags", "/terms", "/policy", "/tags/shonen", "/tags/action",
     "/publications/p1", "/createurs/c1", "/series/s1", "/publications/p2", "/publications/p3",
   ].map((path) => origin + path));
   dom.window.close();

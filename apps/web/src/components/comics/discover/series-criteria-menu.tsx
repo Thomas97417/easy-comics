@@ -1,11 +1,11 @@
-import { hasSeriesCriteria, seriesStatuses, validChapterRange, type SeriesCriteria, type SeriesStatus } from "@my-better-t-app/backend/series-tags";
+import { hasSeriesCriteria, seriesStatuses, type SeriesCriteria, type SeriesStatus } from "@my-better-t-app/backend/series-tags";
 import { Check, SlidersHorizontal, X } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Popover, PopoverClose, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
-import { chapterBound, chapterRangeLabel } from "@/lib/comic/series-criteria";
+import { chapterRangeLabel, pageRangeLabel } from "@/lib/comic/series-criteria";
 import { cn } from "@/lib/utils";
+import { SeriesRangeFields, useSeriesRange } from "./series-range-fields";
 
 type Props = { value: SeriesCriteria; onChange: (value: SeriesCriteria) => void };
 
@@ -15,7 +15,7 @@ export function SeriesCriteriaMenu({ value, onChange }: Props) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        aria-label="Filtrer par statut et nombre de chapitres"
+        aria-label="Filtrer par statut, nombre de chapitres et nombre de pages" title="Statut, chapitres et pages"
         render={<Button type="button" variant="outline" className={cn(
           "h-[2.875rem] gap-2 rounded-lg px-3 text-sm font-semibold @max-[32rem]:gap-1 @max-[32rem]:px-2 @max-[32rem]:text-[13px]",
           active && "border-brand/40 bg-accent text-accent-foreground dark:border-brand/50",
@@ -24,8 +24,8 @@ export function SeriesCriteriaMenu({ value, onChange }: Props) {
         <SlidersHorizontal aria-hidden="true" className="@max-[22rem]:hidden" />
         Filtres
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} collisionPadding={12}
-        className="max-h-[min(90dvh,var(--available-height))] w-[min(22rem,calc(100vw-1.5rem))] gap-4 overflow-y-auto rounded-xl p-4 text-sm">
+      <PopoverContent align="end" sideOffset={8} collisionPadding={12} collisionAvoidance={{ side: "shift" }}
+        className="max-h-[calc(100dvh-1.5rem)] w-[min(22rem,calc(100vw-1.5rem))] gap-4 overflow-y-auto rounded-xl p-4 text-sm">
         <div className="flex items-center justify-between">
           <PopoverTitle className="text-base font-bold">Filtrer les séries</PopoverTitle>
           <PopoverClose aria-label="Fermer les filtres" render={<Button variant="ghost" size="icon" className="-mr-1 rounded-lg" />}>
@@ -41,16 +41,16 @@ export function SeriesCriteriaMenu({ value, onChange }: Props) {
 function CriteriaForm({ value, onChange }: Props) {
   const name = useId();
   const [status, setStatus] = useState<SeriesStatus | undefined>(value.releaseStatus);
-  const [min, setMin] = useState(value.minChapters?.toString() ?? "");
-  const [max, setMax] = useState(value.maxChapters?.toString() ?? "");
-  const minChapters = chapterBound(min);
-  const maxChapters = chapterBound(max);
-  const error = (min && !minChapters) || (max && !maxChapters) ? "Saisissez des nombres entiers à partir de 1."
-    : !validChapterRange({ minChapters, maxChapters }) ? "Le minimum ne peut pas dépasser le maximum." : undefined;
+  const chapters = useSeriesRange(value.minChapters, value.maxChapters);
+  const pages = useSeriesRange(value.minPages, value.maxPages);
+  const error = chapters.error || pages.error;
   return (
-    <form className="space-y-5" onSubmit={event => {
+    <form className="space-y-4" onSubmit={event => {
       event.preventDefault();
-      if (!error) onChange({ releaseStatus: status, minChapters, maxChapters });
+      if (!error) onChange({
+        releaseStatus: status, minChapters: chapters.lower, maxChapters: chapters.upper,
+        minPages: pages.lower, maxPages: pages.upper,
+      });
     }}>
       <fieldset>
         <legend className="mb-2 font-semibold">Statut</legend>
@@ -67,35 +67,11 @@ function CriteriaForm({ value, onChange }: Props) {
           ))}
         </div>
       </fieldset>
-      <fieldset>
-        <legend className="mb-2 font-semibold">Chapitres publics</legend>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="text-xs font-medium text-muted-foreground">Minimum
-            <Input inputMode="numeric" placeholder="1" value={min} onChange={event => setMin(event.target.value)}
-              aria-invalid={!!error} className="mt-1 h-10 rounded-lg text-base text-foreground md:text-sm" />
-          </label>
-          <label className="text-xs font-medium text-muted-foreground">Maximum
-            <Input inputMode="numeric" placeholder="Sans limite" value={max} onChange={event => setMax(event.target.value)}
-              aria-invalid={!!error} className="mt-1 h-10 rounded-lg text-base text-foreground md:text-sm" />
-          </label>
-        </div>
-        {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
-        <div className="mt-2 flex gap-1.5">
-          {[1, 10, 25, 50, 100].map(n => {
-            const selected = n === 1 ? max === "1" && (!min || min === "1") : minChapters === n && !max;
-            return (
-              <Button key={n} type="button" variant={selected ? "secondary" : "outline"} aria-pressed={selected}
-                aria-label={n === 1 ? "Un seul chapitre" : `Au moins ${n} chapitres`} className="min-w-0 flex-1 rounded-md px-1"
-                onClick={() => { setMin(selected ? "" : String(n)); setMax(n === 1 && !selected ? "1" : ""); }}>
-                {n === 1 ? "1 seul" : `${n}+`}
-              </Button>
-            );
-          })}
-        </div>
-      </fieldset>
+      <SeriesRangeFields range={chapters} />
+      <SeriesRangeFields range={pages} pages />
       <div className="flex items-center justify-between gap-2 border-t pt-4">
         <Button type="button" variant="ghost" className="h-10 rounded-lg text-sm" onClick={() => {
-          setStatus(undefined); setMin(""); setMax("");
+          setStatus(undefined); chapters.reset(); pages.reset();
         }}>Réinitialiser</Button>
         <Button type="submit" className="h-10 rounded-lg px-5 text-sm font-semibold" disabled={!!error}>Appliquer</Button>
       </div>
@@ -105,10 +81,11 @@ function CriteriaForm({ value, onChange }: Props) {
 
 export function ActiveSeriesCriteria({ value, onChange }: Props) {
   if (!hasSeriesCriteria(value)) return null;
-  const { releaseStatus, minChapters, maxChapters } = value;
+  const { releaseStatus, minChapters, maxChapters, minPages, maxPages } = value;
   const chips = [
-    { label: releaseStatus, remaining: { minChapters, maxChapters } },
-    { label: chapterRangeLabel(value), remaining: { releaseStatus } },
+    { label: releaseStatus, remaining: { minChapters, maxChapters, minPages, maxPages } },
+    { label: chapterRangeLabel(value), remaining: { releaseStatus, minPages, maxPages } },
+    { label: pageRangeLabel(value), remaining: { releaseStatus, minChapters, maxChapters } },
   ];
   return (
     <div role="group" aria-label="Filtres actifs" className="mb-4 flex flex-wrap gap-2">

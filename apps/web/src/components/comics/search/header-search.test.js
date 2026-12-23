@@ -201,3 +201,35 @@ for (const [response, message] of [[[], "Aucun résultat"], [new Error(), "Reche
     expect(ui.queryByText("Thomas")).toBeNull();
   });
 }
+
+test("ajouter deux tags garde le champ ouvert et prépare un seul lien de recherche", () => {
+  const ui = renderSearch({ Action: 4, "Tranche de vie": 2, Aventure: 1 });
+  ui.type("act");
+  fireEvent.click(ui.getByText("Action"));
+  expect(ui.input.value).toBe("tag:Action ");
+  expect(ui.queryByText("Action")).toBeNull();
+  fireEvent.click(ui.getByText("Tranche de vie"));
+  expect(ui.input.value).toBe('tag:Action tag:"Tranche de vie" ');
+  const link = () => decodeURIComponent(ui.getByRole("link", { name: "Voir les séries" }).getAttribute("href"));
+  expect(link().replaceAll("+", " ")).toContain("tags=Action,Tranche de vie");
+  fireEvent.click(ui.getByRole("button", { name: "Retirer tag:Action" }));
+  expect(link().replaceAll("+", " ")).toContain("tags=Tranche de vie");
+  ui.type("tag:action chapitres:>=50");
+  expect(link()).toContain("minChapitres=50");
+  ui.type("chapitres:>=50 chapitres:<5");
+  expect(ui.getByRole("alert")).toBeTruthy();
+  expect(ui.queryByRole("link", { name: "Voir les séries" })).toBeNull();
+});
+
+test("Entrée soumet la combinaison sans ajouter le tag suggéré sous le pointeur", () => {
+  const ui = renderSearch({ Action: 2, Aventure: 1 });
+  ui.type("tag:Action pages:>=5");
+  const link = ui.getByRole("link", { name: "Voir les séries" });
+  const clicks = [];
+  link.addEventListener("click", event => { event.preventDefault(); clicks.push(link.href); });
+  fireEvent.mouseMove(ui.getByRole("option"));
+  fireEvent.keyDown(ui.input, { key: "Enter" });
+  expect(clicks).toHaveLength(1);
+  expect(clicks[0]).toContain("minPages=5");
+  expect(clicks[0]).not.toContain("Aventure");
+});
