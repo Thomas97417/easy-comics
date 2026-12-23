@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { useLayerClipboard } from "./layer-clipboard";
 import type { LayerActionName } from "./layer-shortcuts";
 
 type LayerAction = { disabled: boolean; pressed?: boolean; run: () => void };
 export type LayerActions = Record<LayerActionName, LayerAction>;
 
-export function useLayerPanel(editor: ComicEditor) {
+export function useLayerPanel(editor: ComicEditor, onPaste?: () => void) {
+  const clipboard = useLayerClipboard(editor, onPaste);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const { selectedEntries, selectedEntryIds, layerIndex, protectedLayerIds } = editor;
   const { locations, groupIds, inheritedLocks } = layerIndex;
@@ -39,6 +41,7 @@ export function useLayerPanel(editor: ComicEditor) {
   }
 
   const actions: LayerActions = {
+    ...clipboard,
     selectAll: {
       disabled: !selectable.length,
       pressed: selectable.length > 0 && selectable.every((id) => selectedEntryIds.has(id)),

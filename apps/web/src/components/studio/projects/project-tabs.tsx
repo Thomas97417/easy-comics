@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { memo, useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { LayerClipboardProvider } from "@/components/studio/layer-clipboard";
 import { Dialog } from "@/components/ui/dialog";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useEventCallback } from "@/hooks/use-event-callback";
@@ -118,14 +119,16 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
         tabs={tabs} panels={panels} active={active} onOpen={open} onClose={close} openDialog={setDialog}
         onMove={(id, target) => setTabs((previous) => moveById(previous, id, target))}
       />
-      {panels.map((tab) => (
-        <ProjectPanel
-          key={tab.id} id={tab.id} ownerId={ownerId}
-          correction={tab === active ? correction : undefined} setCorrection={setCorrection} search={tab.search} active={tab === active}
-          conversation={tab === active ? target.conversation : undefined}
-          update={update} openProject={open}
-        />
-      ))}
+      <LayerClipboardProvider>
+        {panels.map((tab) => (
+          <ProjectPanel
+            key={tab.id} id={tab.id} ownerId={ownerId}
+            correction={tab === active ? correction : undefined} setCorrection={setCorrection} search={tab.search} active={tab === active}
+            conversation={tab === active ? target.conversation : undefined}
+            update={update} openProject={open}
+          />
+        ))}
+      </LayerClipboardProvider>
       {closing?.info && (
         <CloseProject title={closing.info.title} onClose={() => void close(closing, true)} onCancel={() => setClosingId(undefined)} />
       )}

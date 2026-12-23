@@ -70,7 +70,10 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
   const { editor, readOnly } = preview;
   const annotations = useStudioAnnotationMode(preview.page, preview.showing
     ? [...preview.showing.pages, ...editor.comic.pages] : editor.comic.pages, openChat);
-  const layerPanel = useLayerPanel(editor);
+  const layerPanel = useLayerPanel(editor, () => {
+    setTool("select");
+    setPanel(null);
+  });
   const textDraft = useStudioTextDraft(editor, preview.page, !agent && !readOnly);
   const fileInput = useRef<HTMLInputElement>(null);
   const importLayer = useRef<{ layerId?: string; inside?: boolean }>({});

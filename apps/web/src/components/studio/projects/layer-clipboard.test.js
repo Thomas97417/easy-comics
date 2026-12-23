@@ -1,0 +1,76 @@
+import { expect, test } from "bun:test";
+import { fireEvent, waitFor, within } from "@testing-library/react/pure";
+import { newPage, newPanel, newText } from "@/lib/comic/model";
+import { currentDraftKey, draftStorageKey, readDraft, writeDraft } from "@/lib/comic/storage";
+import { mount, setupProjectTabs } from "./project-tabs-test-utils";
+
+setupProjectTabs();
+
+const copy = "Copier la sélection";
+const paste = "Coller la sélection";
+
+test("copier plusieurs calques entre pages garde la sélection à la copie et crée une seule étape d’historique", async () => {
+  const { ui, button } = await mount();
+  expect(button(copy).disabled).toBe(true);
+  expect(button(paste).disabled).toBe(true);
+  expect(fireEvent.keyDown(window, { key: "v", ctrlKey: true })).toBe(true);
+  fireEvent.click(button("Ajouter un texte"));
+  const text = ui.getByRole("textbox", { name: "Contenu du texte" });
+  text.focus();
+  expect(fireEvent.keyDown(text, { key: "c", ctrlKey: true })).toBe(true);
+  expect(button(paste).disabled).toBe(true);
+  text.blur();
+  fireEvent.keyDown(window, { key: "c", metaKey: true });
+  text.focus();
+  expect(fireEvent.keyDown(text, { key: "v", metaKey: true })).toBe(true);
+  expect(button(/Ouverture.*1 calque/)).toBeTruthy();
+  text.blur();
+  fireEvent.click(button("Ajouter un texte"));
+  fireEvent.keyDown(window, { key: "a", ctrlKey: true });
+  expect(fireEvent.keyDown(window, { key: "c", ctrlKey: true })).toBe(false);
+  expect(button(paste).disabled).toBe(false);
+  expect(fireEvent.keyDown(window, { key: "v", ctrlKey: true, isComposing: true })).toBe(true);
+  fireEvent.click(button("Supprimer la sélection"));
+  expect(button(/Ouverture.*0 calques/)).toBeTruthy();
+  fireEvent.click(button(/Interlude.*calque/));
+  fireEvent.keyDown(window, { key: "v", ctrlKey: true });
+  const selected = () => within(ui.getByRole("list", { name: "Calques" })).getAllByRole("button", { pressed: true });
+  expect(selected()).toHaveLength(2);
+  fireEvent.keyDown(window, { key: "v", ctrlKey: true, repeat: true });
+  expect(button(/Interlude.*2 calques/)).toBeTruthy();
+  fireEvent.click(button("Annuler"));
+  expect(button(/Interlude.*0 calques/)).toBeTruthy();
+  fireEvent.click(button("Rétablir"));
+  expect(selected()).toHaveLength(2);
+});
+
+test("une case copiée depuis son cadre reste disponible après fermeture du projet source", async () => {
+  const page = newPage("Ouverture");
+  const frame = { ...newPanel(page), name: "Fenêtre" };
+  const speech = newText(page, "bubble");
+  const panel = { kind: "group", panel: true, id: "scene", name: "Dialogue", locked: false, layers: [frame, speech] };
+  page.layers = [{ kind: "group", id: "g", name: "Acte", locked: false, layers: [panel] }];
+  await writeDraft(currentDraftKey, { draftKey: crypto.randomUUID(), comic: { title: "L’orage", pages: [page] } });
+  const { ui, router, selected, button } = await mount();
+  fireEvent.click(button("Fenêtre"));
+  fireEvent.click(button(copy));
+  expect(button("Annuler").disabled).toBe(true);
+  fireEvent.click(button("Nouveau projet"));
+  fireEvent.click(await ui.findByRole("button", { name: "Créer le projet" }));
+  const tab = await selected("Sans titre");
+  const key = draftStorageKey(router.state.location.search.brouillon);
+  expect(fireEvent.keyDown(tab, { key: "v", metaKey: true })).toBe(false);
+  expect(button("Dialogue").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(button("Fermer L’orage"));
+  await waitFor(() => expect(ui.getAllByRole("tab")).toHaveLength(1));
+  fireEvent.click(button(paste));
+  await waitFor(async () => expect((await readDraft(key)).comic.pages[0].layers).toHaveLength(2));
+  const [a, b] = (await readDraft(key)).comic.pages[0].layers;
+  expect(a).toMatchObject({ name: "Dialogue", panel: true });
+  expect(a.layers.map(({ kind }) => kind)).toEqual(["panel", "bubble"]);
+  expect(a.layers[0].id).not.toBe(frame.id);
+  expect(a.layers[0].x).toBe(frame.x);
+  expect(b.layers[1].id).not.toBe(a.layers[1].id);
+  expect(b.layers[1].x).toBe(speech.x + 20);
+  expect((await readDraft(currentDraftKey)).comic.pages[0]).toEqual(page);
+});

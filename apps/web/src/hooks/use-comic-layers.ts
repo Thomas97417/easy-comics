@@ -86,10 +86,11 @@ export function useComicLayers(page: ComicPage, changePage: ChangePage, protecte
     updateLayers([{ id, patch }]);
   }
 
-  function appendLayers(added: Layer[]) {
+  function appendLayers(added: LayerEntry[], select: "last" | "all" = "last") {
     if (!added.length) return;
     changeStack((entries) => [...entries, ...added]);
-    selectLayer(added.at(-1)?.id ?? null);
+    if (select === "all") selectEntries(added.map(({ id }) => id));
+    else selectLayer(added.at(-1)!.id);
   }
 
   function duplicate(ids: ReadonlySet<string>) {

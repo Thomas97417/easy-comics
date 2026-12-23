@@ -1,4 +1,4 @@
-import { Copy, Ellipsis, Eye, EyeOff, Trash2 } from "lucide-react";
+import { CopyPlus, Ellipsis, Eye, EyeOff, Trash2 } from "lucide-react";
 import { memo } from "react";
 import {
   DropdownMenu,
@@ -91,7 +91,7 @@ export const LayerRow = memo(function LayerRow({
         />
         <StudioMenu align="end">
           <DropdownMenuItem disabled={locked} onClick={() => duplicateLayer(item.id)}>
-            <Copy /> Dupliquer le calque
+            <CopyPlus /> Dupliquer le calque
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <MoveMenuItems

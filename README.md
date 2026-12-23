@@ -412,6 +412,14 @@ Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaqu
 4. Pour des calques déjà en place, sélectionnez la case et les calques avec Maj + clic, puis choisissez **Réunir dans une case**. Vous pouvez aussi glisser un calque dans une case déjà groupée depuis la liste des calques.
 5. Les boutons **Ajouter une onomatopée** et **Effets et trames** de la barre d’outils ouvrent les galeries. Si une case est sélectionnée, décochez **Limiter à la case sélectionnée** pour créer sur la page entière. Un double-clic sur le résultat rouvre les réglages.
 
+### Copier des calques entre pages et projets
+
+1. Sélectionnez un calque, une case ou un groupe. Utilisez Maj + clic pour en sélectionner plusieurs. Copier le cadre d’une case inclut tout son contenu. Pour copier une bulle seule, sélectionnez-la dans la case.
+2. Dans **Calques**, cliquez sur **Copier la sélection** (Ctrl/Cmd + C). Ouvrez la page ou la séquence de destination, dans le même projet ou dans un autre onglet de l’atelier.
+3. Cliquez sur **Coller la sélection** (Ctrl/Cmd + V). Les copies apparaissent au premier plan et restent sélectionnées. Si la sélection dépasse les dimensions d’un autre format, elle est réduite en conservant ses proportions. **Annuler** retire le collage entier.
+
+Le presse-papiers de l’atelier reste disponible après la fermeture de l’onglet source. Il se vide lorsque vous quittez ou rechargez l’atelier. Dans les champs de texte, les raccourcis conservent leur fonction habituelle.
+
 ### Sélectionner des calques superposés
 
 - **Cliquez dans une case** pour la sélectionner en orange. Faites-la glisser pour déplacer son contenu avec elle.
