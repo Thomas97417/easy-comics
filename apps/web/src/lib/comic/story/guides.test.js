@@ -5,7 +5,7 @@ import { cardBox } from "./plan";
 const card = { id: "moving", x: 0, y: 0 };
 const size = { width: 1200, height: 900 };
 function targets(others, scale = 1) {
-  return storyGuideTargets([card, ...others], card, { x: 350, y: 300, scale }, size);
+  return storyGuideTargets([card, ...others], [card], { x: 350, y: 300, scale }, size);
 }
 
 test("les bords et les centres de cartes de tailles différentes s’alignent sur deux axes, même hors de l’origine", () => {

@@ -1,46 +1,38 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useResizeMeasurement } from "@/hooks/use-resize-measurement";
-import type { Point, ResizeHandle } from "@/lib/comic/geometry";
-import type { GuideTargets } from "@/lib/comic/smart-guides";
-import { canvasPoint, frameBeats, zoomCamera, type Camera } from "@/lib/comic/story/canvas";
-import { snapCard, storyGuideTargets } from "@/lib/comic/story/guides";
-import { beatTitle, cardBox, cardHeight, cardWidth, type Beat } from "@/lib/comic/story/plan";
+import { frameBeats, zoomCamera, type Camera } from "@/lib/comic/story/canvas";
+import { beatTitle, cardBox, cardHeight, cardWidth } from "@/lib/comic/story/plan";
+import { applyPreview } from "@/lib/comic/story/selection";
 import { readLocalValue, writeLocalValue } from "@/lib/local-storage";
 import { CanvasGuides } from "../../canvas-guides";
 import { IconButton } from "../../studio-controls";
 import { CanvasTools } from "./canvas-tools";
 import { CardTypeMenu } from "./card-type-menu";
+import { SelectionOverlay } from "./card-selection";
 import { Starter } from "./starter";
-import { StoryMap, type CardPreview } from "./story-map";
+import { StoryMap } from "./story-map";
 import type { Board } from "./use-board";
+import { useStoryGestures } from "./use-story-gestures";
 
-type Gesture = Point & { camera: Camera; pointer: number };
-type CardDrag = Gesture & { kind: "card"; beat: Beat; handle?: ResizeHandle; targets?: GuideTargets };
-type Drag = CardDrag | (Gesture & ({ kind: "pan" } | { kind: "link"; beat: Beat }));
 const snappingKey = "trame:story:smart-guides";
 const sizeOf = (element: HTMLDivElement) => ({ width: element.clientWidth, height: element.clientHeight });
 
 export function StoryCanvas({ board }: { board: Board }) {
   const { plan, selected, linking, frame } = board;
   const [canvas, size] = useResizeMeasurement(sizeOf, { width: 0, height: 0 });
-  const drag = useRef<Drag | null>(null);
-  const moved = useRef(false);
   const empty = !plan.beats.length;
   const placedFirst = useRef(false);
   const [snapping, setSnapping] = useState(() => readLocalValue(snappingKey) !== "off");
-  const [moving, move] = useState<CardPreview>();
-  const [placement, setPlacement] = useState<Point & { from?: string; choosing: boolean }>();
+  const [camera, view] = useState<Camera>({ scale: 1, x: 0, y: 0 });
+  const { drag, moved, moving, marquee, placement, setPlacement, place, start, update, finish, click, keyDown } =
+    useStoryGestures({ board, canvas, size, camera, view, snapping });
+  const beats = moving ? applyPreview(plan.beats, moving) : plan.beats;
+  const ids = marquee?.ids ?? (moving?.patches.size ? new Set(moving.patches.keys()) : board.selectedIds);
   const origin = placement?.from ? plan.beats.find(b => b.id === placement.from) : undefined;
   const thread = placement?.from ? plan.threads.find(t => t.id === origin?.thread) : board.thread ?? plan.threads[0];
-  const [camera, view] = useState<Camera>({ scale: 1, x: 0, y: 0 });
   const center = { x: size.width / 2, y: size.height / 2 };
   const zoom = (factor: number) => view(old => zoomCamera(old, factor, center));
-
-  function place(event: Pick<MouseEvent, "clientX" | "clientY">, from?: Beat, choosing = true) {
-    if (choosing) board.linkFrom(undefined);
-    setPlacement({ ...canvasPoint(camera, canvas.current!.getBoundingClientRect(), event), from: from?.id, choosing });
-  }
 
   // Ne pas recentrer une première carte que l’auteur vient de placer lui-même.
   useLayoutEffect(() => {
@@ -48,7 +40,7 @@ export function StoryCanvas({ board }: { board: Board }) {
     placedFirst.current = false;
   }, [size, frame, empty]);
   useLayoutEffect(() => {
-    if (!selected || !size.width || !size.height) return;
+    if (!board.centerSelection || !selected || !size.width || !size.height) return;
     view(old => {
       const { width, height } = cardBox(selected);
       const x = selected.x + width / 2;
@@ -60,65 +52,14 @@ export function StoryCanvas({ board }: { board: Board }) {
       const scale = Math.min(Math.max(old.scale, .85), Math.max(.12, fit));
       return { x: center.x - x * scale, y: center.y - y * scale, scale };
     });
-  }, [selected?.id, size]);
+  }, [selected?.id, size, board.centerSelection]);
 
-  function start(event: PointerEvent, beat?: Beat, action?: "link" | ResizeHandle) {
-    event.stopPropagation();
-    if (event.button !== 0 || drag.current) return;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    moved.current = false;
-    const gesture = { x: event.clientX, y: event.clientY, camera, pointer: event.pointerId };
-    if (!beat) drag.current = { ...gesture, kind: "pan" };
-    else if (action === "link") drag.current = { ...gesture, kind: "link", beat };
-    else drag.current = { ...gesture, kind: "card", beat, handle: action };
-  }
-  function cardChange(d: CardDrag, event: PointerEvent) {
-    const { scale } = d.camera;
-    const delta = { x: (event.clientX - d.x) / scale, y: (event.clientY - d.y) / scale };
-    const enabled = snapping && !event.altKey;
-    if (enabled) d.targets ??= storyGuideTargets(plan.beats, d.beat, d.camera, size);
-    return snapCard(d.beat, delta, d.handle, scale, enabled ? d.targets : undefined);
-  }
-  function update(event: PointerEvent) {
-    const d = drag.current;
-    if (!d || d.pointer !== event.pointerId) return;
-    const dx = event.clientX - d.x;
-    const dy = event.clientY - d.y;
-    if (!moved.current && Math.hypot(dx, dy) < 4) return;
-    moved.current = true;
-    if (d.kind === "pan") return view({ ...d.camera, x: d.camera.x + dx, y: d.camera.y + dy });
-    if (d.kind === "link") {
-      place(event, d.beat, false);
-    } else {
-      const { patch, guides } = cardChange(d, event);
-      move({ beat: { ...d.beat, ...patch }, guides });
-    }
-  }
-  function finish(event: PointerEvent) {
-    const d = drag.current;
-    if (!d || d.pointer !== event.pointerId) return;
-    drag.current = null;
-    move(undefined);
-    setPlacement(undefined);
-    if (event.type === "pointercancel" || !moved.current || d.kind === "pan") return;
-    if (d.kind === "link") {
-      const hit = document.elementFromPoint(event.clientX, event.clientY);
-      if (!hit || !canvas.current?.contains(hit)) return;
-      const target = hit.closest<HTMLElement>("[data-beat]")?.dataset.beat;
-      if (target) board.select(target, d.beat);
-      else place(event, d.beat);
-    } else {
-      const { patch } = cardChange(d, event);
-      const box = cardBox(d.beat);
-      if (patch.x !== box.x || patch.y !== box.y ||
-        ("width" in patch && (patch.width !== box.width || patch.height !== box.height))) board.patch(d.beat.id, patch);
-    }
-  }
   return (
     <>
-      <div ref={canvas} role="group" aria-label="Trame narrative" className="absolute inset-0 overflow-hidden select-none"
-        style={empty ? undefined : { cursor: linking ? "crosshair" : "grab", touchAction: "none" }}
+      <div ref={canvas} role="group" aria-label="Trame narrative" tabIndex={-1} className="absolute inset-0 overflow-hidden select-none"
+        style={empty ? undefined : { cursor: linking || board.selecting ? "crosshair" : "grab", touchAction: "none" }}
         onPointerDown={empty ? undefined : e => start(e)} onPointerMove={update} onPointerUp={finish} onPointerCancel={finish}
+        onLostPointerCapture={finish} onKeyDown={keyDown}
         onClick={e => {
           if (empty || moved.current || (e.target as Element).closest("[data-beat], button")) return;
           if (linking) place(e, linking);
@@ -135,13 +76,10 @@ export function StoryCanvas({ board }: { board: Board }) {
         }}>
         {empty ? <Starter board={board} /> : <div className="absolute top-0 left-0 origin-top-left"
           style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.scale})` }}>
-          <StoryMap board={board} moving={moving}
-            drag={start} pulling={placement && origin ? { ...placement, from: origin } : undefined} click={(id, port) => {
-              if (moved.current) { moved.current = false; return; }
-              if (port && !linking) { board.focus(id); board.linkFrom(id); }
-              else board.select(id);
-            }} />
+          <StoryMap board={board} beats={beats} ids={ids} moving={moving} sweeping={!!marquee}
+            drag={start} pulling={placement && origin ? { ...placement, from: origin } : undefined} click={click} />
         </div>}
+        <SelectionOverlay beats={beats} ids={ids} camera={camera} marquee={marquee} />
         {moving && <CanvasGuides guides={moving.guides} scale={camera.scale} origin={camera} />}
       </div>
       {placement?.choosing && thread && (

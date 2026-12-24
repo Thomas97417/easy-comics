@@ -1,5 +1,5 @@
 import { resizeFromSize, type Point, type ResizeHandle } from "../geometry";
-import { guideTargets, snapLayerPosition, type GuideTargets, type SmartGuide } from "../smart-guides";
+import { guideTargets, snapLayerPosition, snapSelectionMove, type GuideTargets, type SmartGuide } from "../smart-guides";
 import { solveSnap } from "../smart-guides/solve";
 import { projectBounds } from "../smart-guides/targets";
 import { transformCard, wireLabel, type Camera, type Size } from "./canvas";
@@ -18,10 +18,11 @@ export function wireLabelCovered(x: number, y: number, guides: SmartGuide[]) {
   });
 }
 
-export function storyGuideTargets(beats: Beat[], moving: Beat, camera: Camera, size: Size) {
+export function storyGuideTargets(beats: Beat[], moving: Beat[], camera: Camera, size: Size) {
   const { x, y, scale } = camera;
+  const excluded = new Set(moving.map(beat => beat.id));
   const visible = beats.flatMap(beat => {
-    if (beat.id === moving.id) return [];
+    if (excluded.has(beat.id)) return [];
     const box = cardFrame(beat);
     if (size.width && size.height && (
       x + box.x * scale >= size.width || x + (box.x + box.width) * scale <= 0 ||
@@ -30,6 +31,11 @@ export function storyGuideTargets(beats: Beat[], moving: Beat, camera: Camera, s
     return [{ bounds: box, layer: box }];
   });
   return guideTargets(visible);
+}
+
+export function snapCards(cards: Beat[], delta: Point, scale: number, targets?: GuideTargets) {
+  if (!targets) return { offset: { x: Math.round(delta.x), y: Math.round(delta.y) }, guides: [] };
+  return snapSelectionMove(cards.map(cardFrame), delta, targets, scale);
 }
 
 export function snapCard(

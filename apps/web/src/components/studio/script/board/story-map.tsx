@@ -1,32 +1,31 @@
-import { useId, type PointerEvent } from "react";
+import { useId, type MouseEvent, type PointerEvent } from "react";
 import { Link2, Plus } from "lucide-react";
 import type { ResizeHandle } from "@/lib/comic/geometry";
-import type { SmartGuide } from "@/lib/comic/smart-guides";
 import { wire, wireLabel } from "@/lib/comic/story/canvas";
 import { wireLabelCovered } from "@/lib/comic/story/guides";
 import { beatTitle, cardBox, type Beat } from "@/lib/comic/story/plan";
+import type { CardPreview } from "@/lib/comic/story/selection";
 import { cn } from "@/lib/utils";
 import { CardCorners } from "./card-size";
 import { colors, symbols } from "./palette";
 import type { Board } from "./use-board";
 
-export type CardPreview = { beat: Beat; guides: SmartGuide[] };
-
 type Props = {
   board: Board;
+  beats: Beat[];
+  ids: ReadonlySet<string>;
+  sweeping: boolean;
   moving?: CardPreview;
   drag: (event: PointerEvent, beat: Beat, action?: "link" | ResizeHandle) => void;
-  click: (id: string, port?: boolean) => void;
+  click: (event: MouseEvent, id: string, port?: boolean) => void;
   pulling?: { from: Beat; x: number; y: number };
 };
 
-export function StoryMap({ board, moving, drag, click, pulling }: Props) {
+export function StoryMap({ board, beats, ids, sweeping, moving, drag, click, pulling }: Props) {
   const marker = useId();
   const { plan, thread, selected, linking, editor, trail } = board;
-  const beats = moving ? plan.beats.map(b => b.id === moving.beat.id ? moving.beat : b) : plan.beats;
   const byId = new Map(beats.map(b => [b.id, b]));
-  const connected = new Set(plan.links.flatMap(l =>
-    l.from === selected?.id ? [l.to] : l.to === selected?.id ? [l.from] : []));
+  const connected = new Set(plan.links.flatMap(l => ids.has(l.from) ? [l.to] : ids.has(l.to) ? [l.from] : []));
   const threads = new Map(plan.threads.map(t => [t.id, t]));
   const directions = new Set(plan.links.map(l => JSON.stringify([l.from, l.to])));
   const source = pulling && cardBox(pulling.from);
@@ -46,8 +45,8 @@ export function StoryMap({ board, moving, drag, click, pulling }: Props) {
           const { path, x, y, labelFits } = wire(a, b, directions.has(JSON.stringify([b.id, a.id])));
           const color = colors[threads.get(a.thread)!.color];
           const followed = trail.some((id, i) => id === b.id && trail[i - 1] === a.id);
-          const hot = followed || selected && (a.id === selected.id || b.id === selected.id);
-          const dim = (selected && !hot) || (thread && a.thread !== thread.id && b.thread !== thread.id);
+          const hot = followed || ids.has(a.id) || ids.has(b.id);
+          const dim = (ids.size > 0 && !hot) || (thread && a.thread !== thread.id && b.thread !== thread.id);
           const label = labelFits && (hot || link.relation !== "Puis") && (!moving || !wireLabelCovered(x, y, moving.guides));
           return (
             <g key={JSON.stringify([link.from, link.to])} opacity={dim ? .22 : 1}>
@@ -73,19 +72,20 @@ export function StoryMap({ board, moving, drag, click, pulling }: Props) {
         const Icon = symbols[beat.type];
         const page = editor.comic.pages.find(p => p.id === beat.pageId);
         const anchor = board.series ? beat.chapter && "Ch. " + beat.chapter : page?.name;
-        const active = beat.id === selected?.id;
-        const dragging = beat.id === moving?.beat.id;
+        const active = ids.has(beat.id);
+        const dragging = moving?.patches.has(beat.id);
         const { width, height } = cardBox(beat);
         const dim = !linking && !pulling && !active && !dragging && !trail.includes(beat.id) && (thread && thread.id !== beat.thread ||
-          selected && !connected.has(beat.id));
+          ids.size > 0 && !connected.has(beat.id));
         return (
           <div key={beat.id} data-beat={beat.id} className={cn("group absolute transition-opacity",
             dim && "opacity-45 hover:opacity-100", active && "z-10", dragging && "z-20")}
             style={{ left: beat.x, top: beat.y, width, height }}>
             <button type="button" aria-label={`Carte · ${beatTitle(beat)}`} aria-pressed={active}
-              onPointerDown={event => drag(event, beat)} onClick={() => click(beat.id)}
+              onPointerDown={event => drag(event, beat)} onClick={event => click(event, beat.id)}
               className={cn("flex size-full touch-none flex-col rounded-xl border bg-card px-3.5 py-3 text-left shadow-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
-                linking || pulling ? "cursor-crosshair hover:ring-2 hover:ring-primary" : "cursor-grab hover:border-muted-foreground active:cursor-grabbing")}
+                linking || pulling ? "cursor-crosshair hover:ring-2 hover:ring-primary" :
+                  board.selecting && !active ? "cursor-cell" : "cursor-grab hover:border-muted-foreground active:cursor-grabbing")}
               style={{ borderColor: active ? color : undefined,
                 boxShadow: active ? `0 0 0 3px ${color}36, 0 10px 24px #0002` : undefined,
                 backgroundImage: `linear-gradient(125deg, ${color}16, transparent 70%)` }}>
@@ -104,11 +104,11 @@ export function StoryMap({ board, moving, drag, click, pulling }: Props) {
                 {beat.character && <span className="ml-auto truncate text-muted-foreground">{beat.character}</span>}
               </span>
             </button>
-            {active && !linking && !pulling && !trail.length && (
+            {active && selected?.id === beat.id && !board.selecting && !sweeping && !linking && !pulling && !trail.length && (
               <CardCorners beat={beat} original={selected} color={color} drag={drag} />
             )}
             <button type="button" title="Tirer vers une carte pour les relier ou dans le vide pour en créer une" aria-label={`Relier · ${beatTitle(beat)}`}
-              onPointerDown={event => drag(event, beat, "link")} onClick={() => click(beat.id, true)}
+              onPointerDown={event => drag(event, beat, "link")} onClick={event => click(event, beat.id, true)}
               className="absolute top-1/2 -right-3 flex size-6 -translate-y-1/2 cursor-crosshair touch-none items-center justify-center rounded-full bg-card">
               <span className="grid size-3 place-items-center rounded-full border-2 border-card transition-all group-hover:size-6 group-focus-within:size-6"
                 style={{ backgroundColor: color }}>

@@ -14,7 +14,7 @@ export type Anchor = (typeof anchors)[number];
 export type Bounds = Omit<Geometry, "rotation">;
 export type Range = { from: number; to: number };
 export type Projection = { start: number; end: number; crossStart: number; crossEnd: number };
-export type GuideItem = Geometry & { id: string; kind: LayerKind | "card" };
+export type GuideItem = Geometry & { id: string; kind: LayerKind | "card"; hidden?: boolean };
 export type Reference = Projection & Pick<GuideItem, "id" | "kind"> & { geometry: Geometry };
 
 export function roundGuideValue(value: number) {

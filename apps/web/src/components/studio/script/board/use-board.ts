@@ -23,18 +23,33 @@ export function useBoard(editor: ComicEditor) {
   const [frame, setFrame] = useState(0);
   const thread = plan.threads.find(item => item.id === threadId);
   const linking = plan.beats.find(item => item.id === source);
-  const selected = plan.beats.find(beat => beat.id === author.focus);
+  const [selecting, setSelecting] = useState(false);
+  const selection = plan.beats.filter(beat => author.focusIds.has(beat.id));
+  const selectedIds = new Set(selection.map(beat => beat.id));
+  const selected = selection.length === 1 ? selection[0] : undefined;
+  const [centerSelection, setCenterSelection] = useState(true);
   const change = (update: PlanChange) => series ? author.series.change(update) : editor.updatePlan("chapter", update);
   const patch = (id: string, value: Partial<Beat>) => change(current => patchBeat(current, id, value));
   const redraw = () => setFrame(n => n + 1);
 
-  function focus(id?: string, targetThread?: string) {
+  function selectCards(ids: ReadonlySet<string>, targetThread?: string, center = false) {
+    setCenterSelection(center);
     setTrail([]);
     setSearching(false);
     linkFrom(undefined);
     editThread(undefined);
-    author.setFocus(id);
-    if (thread && id && (targetThread ?? plan.beats.find(b => b.id === id)?.thread) !== thread.id) pickThread(undefined);
+    author.setFocusIds(ids);
+    if (thread && (targetThread ? targetThread !== thread.id :
+      plan.beats.some(b => ids.has(b.id) && b.thread !== thread.id))) pickThread(undefined);
+  }
+  function focus(id?: string, targetThread?: string) {
+    setSelecting(false);
+    selectCards(new Set(id ? [id] : []), targetThread, true);
+  }
+  function toggleCard(id: string) {
+    const ids = new Set(selectedIds);
+    if (!ids.delete(id)) ids.add(id);
+    selectCards(ids);
   }
   function read(path?: string[]) {
     const options = thread ? plan.beats.filter(b => b.thread === thread.id) : plan.beats;
@@ -97,6 +112,8 @@ export function useBoard(editor: ComicEditor) {
   }
   return {
     editor, author, plan, series, history, change, patch, selected, focus, select, linking, linkFrom, thread, pickThread,
+    selection, selectedIds, selectCards, toggleCard, selecting, setSelecting, centerSelection,
+    selectAll: () => selectCards(new Set(plan.beats.map(beat => beat.id))),
     searching, search, read, trail: selected && trail.at(-1) === selected.id ? trail : [],
     editing: plan.threads.find(t => t.id === editing), editThread, updateThread, addThread, add, unlink, ask, frame, redraw,
     remove: (beat: Beat) => { change(current => removeBeat(current, beat.id)); focus(); },

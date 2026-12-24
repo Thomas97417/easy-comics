@@ -12,13 +12,14 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
   const tab = useContext(ProjectTabContext);
   const series = useSeriesPlan(editor, opened, tab?.ownerId);
   const [view, setView] = useState<StoryView>("chapter");
-  const [focus, setFocus] = useState<string>();
+  const [focusIds, setFocusIds] = useState<ReadonlySet<string>>(() => new Set());
+  const focus = focusIds.size === 1 ? focusIds.values().next().value : undefined;
   const [prompt, setPrompt] = useState<{ draftKey: string; text: string }>();
   const chapter = chapterPlan(editor.comic);
 
   function show(next: StoryView, id?: string) {
     setView(next);
-    setFocus(id);
+    setFocusIds(new Set(id ? [id] : []));
   }
 
   function collect(text: string) {
@@ -44,7 +45,7 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
     openAgent(pageId);
   }
 
-  return { series, chapter, view, show, focus, setFocus, collect, develop, ask,
+  return { series, chapter, view, show, focus, focusIds, setFocusIds, collect, develop, ask,
     prompt: prompt?.draftKey === editor.draftKey ? prompt : undefined,
     clearPrompt: () => setPrompt(undefined),
   };
