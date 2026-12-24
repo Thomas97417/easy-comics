@@ -64,6 +64,58 @@ test("suivre un embranchement, revenir au choix et retrouver une carte par son c
   expect(dialog.getByLabelText("Titre de la carte").value).toBe("Le secret");
 });
 
+test("un double-clic dans le vide crée une carte indépendante sur le fil actif après zoom et déplacement", async () => {
+  window.PointerEvent ??= window.MouseEvent;
+  const { dialog, click } = await open(await mount());
+  click("Utiliser cette trame");
+  fireEvent.click(dialog.getByRole("button", { name: "Le secret", pressed: false }));
+  click("Cadrer toute la trame");
+  click("Zoomer");
+  const canvas = dialog.getByRole("group", { name: "Trame narrative" });
+  canvas.getBoundingClientRect = () => ({ left: 20, top: 40 });
+  const body = within(document.body);
+  fireEvent.doubleClick(dialog.getByRole("button", { name: "Carte · Le secret" }));
+  expect(body.queryByRole("menu")).toBeNull();
+  fireEvent.pointerDown(canvas, { button: 0, clientX: 100, clientY: 100 });
+  fireEvent.pointerMove(canvas, { clientX: 150, clientY: 125 });
+  fireEvent.pointerUp(canvas, { clientX: 150, clientY: 125 });
+  const point = { clientX: 820, clientY: 565, button: 0 };
+  fireEvent.pointerDown(canvas, point);
+  fireEvent.pointerUp(canvas, point);
+  fireEvent.click(canvas, point);
+  expect(body.queryByRole("menu")).toBeNull();
+  fireEvent.doubleClick(canvas, point);
+  const menu = within(await body.findByRole("menu", { name: "Type de la nouvelle carte" }));
+  expect(menu.getByText("Le secret")).toBeTruthy();
+  fireEvent.click(menu.getByRole("menuitem", { name: "Tournant" }));
+  expect(dialog.getByText("5 cartes · 4 liens")).toBeTruthy();
+  expect(dialog.getByRole("button", { name: "Le secret", pressed: true })).toBeTruthy();
+  await waitFor(async () => {
+    const { beats, links } = (await readDraft(currentDraftKey)).comic.plot;
+    expect(beats[4]).toMatchObject({ type: "Tournant", thread: beats[2].thread, x: 494, y: 333 });
+    expect(links.some(l => l.from === beats[4].id || l.to === beats[4].id)).toBe(false);
+  });
+  click("Annuler");
+  expect(dialog.getByText("4 cartes · 4 liens")).toBeTruthy();
+});
+
+test("le double-clic permet de commencer une série vide sans modèle et sans lien", async () => {
+  const { dialog, tab } = await open(await mount());
+  tab("Série");
+  const body = within(document.body);
+  const canvas = dialog.getByRole("group", { name: "Trame narrative" });
+  fireEvent.doubleClick(dialog.getByRole("button", { name: "Trois actes" }));
+  expect(body.queryByRole("menu")).toBeNull();
+  fireEvent.doubleClick(canvas, { clientX: 320, clientY: 200 });
+  fireEvent.click(await body.findByRole("menuitem", { name: "Indice" }));
+  expect(dialog.getByText("1 carte · 0 lien")).toBeTruthy();
+  await waitFor(async () => {
+    const { beats, links } = (await readDraft(currentDraftKey)).comic.seriesPlot;
+    expect(beats).toMatchObject([{ type: "Indice", x: 214, y: 133, thread: "main" }]);
+    expect(links).toEqual([]);
+  });
+});
+
 test("lâcher un fil dans le vide propose les types et crée la carte et son lien en une seule action", async () => {
   window.PointerEvent ??= window.MouseEvent;
   const { dialog, click } = await open(await mount());

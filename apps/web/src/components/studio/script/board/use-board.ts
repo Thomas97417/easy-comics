@@ -28,13 +28,13 @@ export function useBoard(editor: ComicEditor) {
   const patch = (id: string, value: Partial<Beat>) => change(current => patchBeat(current, id, value));
   const redraw = () => setFrame(n => n + 1);
 
-  function focus(id?: string) {
+  function focus(id?: string, targetThread?: string) {
     setTrail([]);
     setSearching(false);
     linkFrom(undefined);
     editThread(undefined);
     author.setFocus(id);
-    if (thread && id && plan.beats.find(b => b.id === id)?.thread !== thread.id) pickThread(undefined);
+    if (thread && id && (targetThread ?? plan.beats.find(b => b.id === id)?.thread) !== thread.id) pickThread(undefined);
   }
   function read(path?: string[]) {
     const options = thread ? plan.beats.filter(b => b.thread === thread.id) : plan.beats;
@@ -68,7 +68,7 @@ export function useBoard(editor: ComicEditor) {
       const updated = { ...current, beats: [...current.beats, beat] };
       return after ? connect(updated, { from: after.id, to: beat.id, relation: resolve ? "Résout" : "Puis" }) : updated;
     });
-    focus(beat.id);
+    focus(beat.id, beat.thread);
   }
   function addThread() {
     if (plan.threads.length >= maxThreads) return;

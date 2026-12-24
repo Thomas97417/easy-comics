@@ -8,7 +8,6 @@ import { BeatInspector } from "./beat-inspector";
 import { colors } from "./palette";
 import { Overview } from "./overview";
 import { CardIndex, ThreadReader } from "./reader";
-import { Starter } from "./starter";
 import { StoryCanvas } from "./story-canvas";
 import { useBoard, type Board } from "./use-board";
 
@@ -73,7 +72,7 @@ export function StoryBoard({ editor }: { editor: ComicEditor }) {
       <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,34%)] md:grid-cols-[minmax(0,1fr)_300px] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="@container relative isolate min-h-0 overflow-hidden bg-surround"
           style={{ backgroundImage: "radial-gradient(circle, color-mix(in srgb,var(--foreground) 12%,transparent) 1px, transparent 1px)", backgroundSize: "20px 20px" }}>
-          {plan.beats.length ? <StoryCanvas board={board} /> : <Starter board={board} />}
+          <StoryCanvas board={board} />
           {!!plan.beats.length && <span className="pointer-events-none absolute right-4 bottom-5 text-[11px] text-muted-foreground @max-[540px]:hidden">
             {plan.beats.length} carte{plan.beats.length > 1 && "s"} · {plan.links.length} lien{plan.links.length > 1 && "s"}
           </span>}

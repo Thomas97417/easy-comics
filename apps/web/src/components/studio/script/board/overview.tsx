@@ -101,6 +101,7 @@ export function Overview({ board }: { board: Board }) {
       ) : (
         <div className="space-y-2 border-t pt-4 text-xs leading-relaxed text-muted-foreground">
           <h4 className="flex items-center gap-2 font-semibold text-foreground"><Waypoints className="size-4 text-primary" /> Les fils du récit</h4>
+          <p>Double-clique dans le vide pour créer une carte sans lien.</p>
           <p>Tire le point coloré vers une carte pour les relier, ou dans le vide pour créer la suite.</p>
           <p>Les indices sans réponse et les scènes à placer apparaîtront ici.</p>
         </div>

@@ -2,10 +2,12 @@ import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { BookOpen, Focus, Minus, Plus, Search, Workflow, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useResizeMeasurement } from "@/hooks/use-resize-measurement";
+import type { Point } from "@/lib/comic/geometry";
 import { canvasPoint, frameBeats, zoomCamera, type Camera } from "@/lib/comic/story/canvas";
 import { arrange, beatTitle, cardHeight, cardWidth, type Beat } from "@/lib/comic/story/plan";
 import { IconButton } from "../../studio-controls";
 import { CardTypeMenu } from "./card-type-menu";
+import { Starter } from "./starter";
 import { StoryMap } from "./story-map";
 import type { Board } from "./use-board";
 
@@ -17,20 +19,26 @@ export function StoryCanvas({ board }: { board: Board }) {
   const [canvas, size] = useResizeMeasurement(sizeOf, { width: 0, height: 0 });
   const drag = useRef<Drag | null>(null);
   const moved = useRef(false);
+  const empty = !plan.beats.length;
+  const placedFirst = useRef(false);
   const [moving, move] = useState<Beat>();
-  const [pulling, pull] = useState<{ from: Beat; x: number; y: number; dropped?: boolean }>();
-  const origin = pulling?.dropped && plan.beats.find(b => b.id === pulling.from.id);
+  const [placement, setPlacement] = useState<Point & { from?: string; choosing: boolean }>();
+  const origin = placement?.from ? plan.beats.find(b => b.id === placement.from) : undefined;
+  const thread = placement?.from ? plan.threads.find(t => t.id === origin?.thread) : board.thread ?? plan.threads[0];
   const [camera, view] = useState<Camera>({ scale: 1, x: 0, y: 0 });
   const center = { x: size.width / 2, y: size.height / 2 };
   const zoom = (factor: number) => view(old => zoomCamera(old, factor, center));
 
-  function extend(from: Beat, event: Pick<MouseEvent, "clientX" | "clientY">, dropped = false) {
-    if (dropped) board.linkFrom(undefined);
-    pull({ from, ...canvasPoint(camera, canvas.current!.getBoundingClientRect(), event), dropped });
+  function place(event: Pick<MouseEvent, "clientX" | "clientY">, from?: Beat, choosing = true) {
+    if (choosing) board.linkFrom(undefined);
+    setPlacement({ ...canvasPoint(camera, canvas.current!.getBoundingClientRect(), event), from: from?.id, choosing });
   }
 
-  // Une modification de texte ou un déplacement ne doit pas recadrer le document.
-  useLayoutEffect(() => { view(frameBeats(plan.beats, size)); }, [size, frame]);
+  // Ne pas recentrer une première carte que l’auteur vient de placer lui-même.
+  useLayoutEffect(() => {
+    if (!placedFirst.current) view(frameBeats(plan.beats, size));
+    placedFirst.current = false;
+  }, [size, frame, empty]);
   useLayoutEffect(() => {
     if (!selected) return;
     view(old => {
@@ -60,7 +68,7 @@ export function StoryCanvas({ board }: { board: Board }) {
     moved.current = true;
     if (!d.beat) return view({ ...d.camera, x: d.camera.x + dx, y: d.camera.y + dy });
     if (d.port) {
-      extend(d.beat, event);
+      place(event, d.beat, false);
     } else {
       move({ ...d.beat, x: Math.round(d.beat.x + dx / camera.scale), y: Math.round(d.beat.y + dy / camera.scale) });
     }
@@ -70,14 +78,14 @@ export function StoryCanvas({ board }: { board: Board }) {
     if (!d || d.pointer !== event.pointerId) return;
     drag.current = null;
     move(undefined);
-    pull(undefined);
+    setPlacement(undefined);
     if (event.type === "pointercancel" || !moved.current || !d.beat) return;
     if (d.port) {
       const hit = document.elementFromPoint(event.clientX, event.clientY);
       if (!hit || !canvas.current?.contains(hit)) return;
       const target = hit.closest<HTMLElement>("[data-beat]")?.dataset.beat;
       if (target) board.select(target, d.beat);
-      else extend(d.beat, event, true);
+      else place(event, d.beat);
     } else {
       board.patch(d.beat.id, {
         x: Math.round(d.beat.x + (event.clientX - d.x) / camera.scale),
@@ -87,34 +95,40 @@ export function StoryCanvas({ board }: { board: Board }) {
   }
   return (
     <>
-      <div ref={canvas} role="group" aria-label="Trame narrative" className="absolute inset-0 touch-none overflow-hidden select-none"
-        style={{ cursor: linking ? "crosshair" : "grab" }}
-        onPointerDown={e => start(e)} onPointerMove={update} onPointerUp={finish} onPointerCancel={finish}
+      <div ref={canvas} role="group" aria-label="Trame narrative" className="absolute inset-0 overflow-hidden select-none"
+        style={empty ? undefined : { cursor: linking ? "crosshair" : "grab", touchAction: "none" }}
+        onPointerDown={empty ? undefined : e => start(e)} onPointerMove={update} onPointerUp={finish} onPointerCancel={finish}
         onClick={e => {
-          if (moved.current || (e.target as Element).closest("button")) return;
-          if (linking) extend(linking, e, true);
+          if (empty || moved.current || (e.target as Element).closest("button")) return;
+          if (linking) place(e, linking);
           else board.focus();
         }}
+        onDoubleClick={e => {
+          if (linking || placement || (!empty && moved.current) || (e.target as Element).closest("[data-beat], button, svg, h3, p")) return;
+          place(e);
+        }}
         onWheel={e => {
+          if (empty) return;
           const box = e.currentTarget.getBoundingClientRect();
           view(prev => zoomCamera(prev, Math.exp(-e.deltaY * .002), { x: e.clientX - box.left, y: e.clientY - box.top }));
         }}>
-        <div className="absolute top-0 left-0 origin-top-left"
+        {empty ? <Starter board={board} /> : <div className="absolute top-0 left-0 origin-top-left"
           style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.scale})` }}>
           <StoryMap board={board} beats={moving ? plan.beats.map(b => b.id === moving.id ? moving : b) : plan.beats}
-            drag={start} pulling={pulling?.dropped && !origin ? undefined : pulling} click={(id, port) => {
+            drag={start} pulling={placement && origin ? { ...placement, from: origin } : undefined} click={(id, port) => {
               if (moved.current) { moved.current = false; return; }
               if (port && !linking) { board.focus(id); board.linkFrom(id); }
               else board.select(id);
             }} />
-        </div>
+        </div>}
       </div>
-      {origin && pulling && (
-        <CardTypeMenu point={{ x: camera.x + pulling.x * camera.scale, y: camera.y + pulling.y * camera.scale }}
-          thread={plan.threads.find(t => t.id === origin.thread)!} dismiss={() => pull(undefined)}
+      {placement?.choosing && thread && (
+        <CardTypeMenu point={{ x: camera.x + placement.x * camera.scale, y: camera.y + placement.y * camera.scale }}
+          thread={thread} dismiss={() => setPlacement(undefined)}
           choose={type => {
-            pull(undefined);
-            board.add(origin, type, { x: Math.round(pulling.x - cardWidth / 2), y: Math.round(pulling.y - cardHeight / 2) });
+            placedFirst.current = empty;
+            setPlacement(undefined);
+            board.add(origin, type, { x: Math.round(placement.x - cardWidth / 2), y: Math.round(placement.y - cardHeight / 2) });
           }} />
       )}
       {linking && (
@@ -123,7 +137,7 @@ export function StoryCanvas({ board }: { board: Board }) {
           <IconButton label="Annuler le lien" onClick={() => board.linkFrom(undefined)}><X /></IconButton>
         </div>
       )}
-      <div className="absolute bottom-3 left-3 z-10 flex items-center rounded-lg border bg-card p-0.5 shadow-sm">
+      {!empty && <div className="absolute bottom-3 left-3 z-10 flex items-center rounded-lg border bg-card p-0.5 shadow-sm">
         <IconButton label="Dézoomer" onClick={() => zoom(.8)}><Minus /></IconButton>
         <span className="w-12 text-center text-[11px] tabular-nums">{Math.round(camera.scale * 100)} %</span>
         <IconButton label="Zoomer" onClick={() => zoom(1.25)}><Plus /></IconButton>
@@ -136,7 +150,7 @@ export function StoryCanvas({ board }: { board: Board }) {
           onClick={() => board.trail.length ? board.focus(selected?.id) : board.read()}>
           <BookOpen /><span className="@max-[414px]:hidden">Suivre le fil</span>
         </Button>
-      </div>
+      </div>}
     </>
   );
 }
