@@ -1,9 +1,13 @@
 import { expect, test } from "bun:test";
+import { seriesTags } from "@my-better-t-app/backend/series-tags";
 import { JSDOM } from "jsdom";
+import { Route as tagRoute } from "../../routes/tags.$slug";
+import { tagPath, tagSlug } from "../comic/tag-directory";
 import { chapterMetadata, creatorMetadata, seriesMetadata } from "./catalog";
 import { discoverMetadata } from "./discover";
 import { publicHead } from "./head";
 import { sitemapPaths, sitemapXml } from "./sitemap";
+import { tagDescriptions } from "./tag-descriptions";
 
 const origin = "https://trame.example";
 const match = { context: { siteOrigin: origin, unmatchedPath: false }, status: "success" };
@@ -50,6 +54,28 @@ test("le catalogue ignore les paramètres étrangers et les pages en erreur gard
   expect(publicHead(match, page).links[0].href).toBe(origin + "/decouvrir?vue=series");
   expect(publicHead({ ...match, context: { ...match.context, unmatchedPath: true } }, page)).toEqual({});
   expect(publicHead({ ...match, status: "error" }, page)).toEqual({});
+});
+
+test("chaque page de tag conserve sa description unique dans les métadonnées et le JSON-LD", async () => {
+  expect(Object.keys(tagDescriptions).sort()).toEqual([...seriesTags].sort());
+  const queryClient = { fetchQuery: async () => ({ page: [series] }) };
+  const descriptions = new Set();
+  for (const tag of seriesTags) {
+    const loaderData = await tagRoute.options.loader({
+      params: { slug: tagSlug(tag) }, context: { ...match.context, queryClient },
+    });
+    const text = tagDescriptions[tag];
+    expect(text.trim().length).toBeGreaterThan(0);
+    expect(loaderData.description).toBe(text);
+    const { meta, scripts, links } = tagRoute.options.head({ match, loaderData });
+    expect(links[0].href).toBe(origin + tagPath(tag));
+    for (const name of ["description", "og:description", "twitter:description"]) {
+      expect(meta.find(entry => (entry.name ?? entry.property) === name).content).toBe(text);
+    }
+    expect(JSON.parse(scripts[0].children).description).toBe(text);
+    descriptions.add(text);
+  }
+  expect(descriptions.size).toBe(seriesTags.length);
 });
 
 test("le sitemap déduplique les séries et créateurs entre les lots, y compris les chapitres sans série", async () => {

@@ -497,7 +497,9 @@ tag:Action tag:Aventure -tag:Horreur statut:"En cours" chapitres:>=1 pages:>=5
 
 Les tags inclus doivent tous être présents. Utiliser des guillemets pour les tags en plusieurs mots. Les comparaisons acceptent `<`, `<=`, `=`, `>=` et `>`. Les filtres sont interprétés dans le navigateur avant validation.
 
-La page `/tags` répertorie les tags des séries publiques. Chaque tag utilisé possède une page dédiée, par exemple `/tags/action`, référencée dans le sitemap. Les tags inconnus ou sans série publique renvoient une erreur 404. Après la reprise, l’annuaire lit le nombre de séries par tag dans un document de `tagTotals`. Toute modification des tags ou de la visibilité d’une série met à jour ces nombres dans la même transaction.
+La page `/tags` répertorie les tags des séries publiques. Chaque tag utilisé possède une page dédiée, par exemple `/tags/action`, référencée dans le sitemap. Les tags inconnus ou sans série publique renvoient une erreur 404. Les [descriptions des tags](apps/web/src/lib/seo/tag-descriptions) sont classées par catégorie. Chaque texte apparaît sous le titre de la page, dans les métadonnées de référencement et de partage et dans les données structurées. Lors de l’ajout d’un tag, rédiger une description originale de 165 caractères au maximum pour éviter sa troncature.
+
+Après la reprise, l’annuaire lit le nombre de séries par tag dans un document de `tagTotals`. Toute modification des tags ou de la visibilité d’une série met à jour ces nombres dans la même transaction.
 
 Le classement populaire attribue les lectures publiques des sept derniers jours à chacun des tags actuels de la série. La première visite de `/tags` lit les compteurs des séries actives par lots de 512 et enregistre le classement complet dans un document de `weeklyTagCache`. Ce résultat, même vide, est partagé pendant six heures à compter de la fin du calcul. Les visites suivantes ne prolongent pas cette durée. Seule la première visite après expiration relance le calcul. Le survol du lien, une nouvelle lecture et son expiration sept jours plus tard ne modifient pas le cache.
 

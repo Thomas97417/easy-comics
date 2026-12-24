@@ -15,22 +15,25 @@ export const Route = createFileRoute("/tags/$slug")({
   loader: async ({ context, params }) => {
     const tag = tagFromSlug(params.slug);
     if (!tag || context.unmatchedPath) throw notFound();
-    const result = await context.queryClient.fetchQuery({
-      ...recentSeries.firstPage({ tags: [tag] }), staleTime: 30_000,
-    });
+    const [result, { tagDescriptions }] = await Promise.all([
+      context.queryClient.fetchQuery({
+        ...recentSeries.firstPage({ tags: [tag] }), staleTime: 30_000,
+      }),
+      import("@/lib/seo/tag-descriptions"),
+    ]);
     const cards = result.page as SeriesCardData[];
     if (!cards.length) throw notFound();
     return {
-      tag, first: cards.slice(0, 3).map(card => card.title),
+      tag, description: tagDescriptions[tag],
       urls: cards.map(card => new URL(seriesPath(card._id), context.siteOrigin).href),
     };
   },
   head: ({ match, loaderData }) => {
     if (!loaderData) return { meta: [{ title: "Tag introuvable — Trame" }] };
-    const { tag, first, urls } = loaderData;
+    const { tag, description, urls } = loaderData;
     return publicHead(match, {
       path: tagPath(tag), title: `${tag} — BD, mangas et webtoons à lire en ligne sur Trame`,
-      description: `Découvrez les séries du tag « ${tag} » sur Trame, dont ${first.join(", ")}. Lisez leurs chapitres publics en ligne.`,
+      description,
       schema: { "@type": "CollectionPage", name: tag, mainEntity: {
         "@type": "ItemList", itemListElement: urls.map((url, i) => ({ "@type": "ListItem", position: i + 1, url })),
       } },
@@ -41,7 +44,7 @@ export const Route = createFileRoute("/tags/$slug")({
 });
 
 function TagSeries() {
-  const { tag } = Route.useLoaderData();
+  const { tag, description } = Route.useLoaderData();
   const { results, loadMore, status } = useRouteList(recentSeries, { tags: [tag] });
   return (
     <main>
@@ -51,6 +54,7 @@ function TagSeries() {
           <SlidersHorizontal /> Affiner la recherche
         </Link>
       }>
+        <p className="max-w-2xl text-pretty leading-relaxed text-muted-foreground">{description}</p>
         <Link to="/tags" preload={false} className="inline-flex items-center gap-2 text-sm font-semibold hover:text-primary">
           <ArrowLeft className="size-4" /> Tous les tags
         </Link>
