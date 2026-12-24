@@ -2,17 +2,20 @@ import { fileUrl } from "./files/storage";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
-import { invalidSeriesTags, tagsForSeries, validSeriesTags } from "../series-tags";
+import { countSeriesTags, invalidSeriesTags, tagsForSeries, validSeriesTags } from "../series-tags";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { recordCreations } from "./comicCreations";
-import { rankedSeries, seriesSort, syncSeriesCatalog } from "./comics/seriesCatalog";
+import { syncSeriesCatalog } from "./comics/seriesCatalog";
+import { catalogFilters, catalogPage, rankedSeries, seriesSort, validateCatalogFilters } from "./comics/seriesCatalogFilters";
+import { pendingTagCombinations, syncTagCombination, tagCombinationPage } from "./comics/tagCombinations";
 import {
   chapterSeries, comicText, creatorRelationship, findProjectByDraft, normalizeSearchText, publicationCard,
   publicCreatorSeries, requireComicUser, seriesCard, seriesLike,
 } from "./comics/shared";
+import { pendingUsage, usageTotals } from "./comics/tagTotals";
 import { releaseInfo } from "./comics/seriesInfo";
 import { legacyCards } from "./agent/cardSeries";
 import { mergedGuide, saveGuide, seriesGuide } from "./agent/seriesGuide";
@@ -163,29 +166,35 @@ async function seriesCardWithViews(ctx: QueryCtx, entry: Doc<"series">, detail =
 }
 
 export const list = query({
-  args: {
-    paginationOpts: paginationOptsValidator, webtoon: v.optional(v.boolean()), sort: v.optional(seriesSort),
-    tags: v.optional(v.array(v.string())), excludedTags: v.optional(v.array(v.string())),
+  args: { ...catalogFilters, sort: v.optional(seriesSort) },
+  handler: async (ctx, { sort, ...filters }) => {
+    const result = await catalogPage(ctx, filters, sort);
+    const page = await Promise.all(result.page.map(async ({ series, viewCount }) => viewCount === undefined
+      ? seriesCardWithViews(ctx, series)
+      : { ...await seriesCard(ctx, series), viewCount }));
+    return { ...result, page };
   },
-  handler: async (ctx, { paginationOpts, webtoon, sort = "recentes", tags = [], excludedTags = [] }) => {
-    if (!validSeriesTags(tags) || !validSeriesTags(excludedTags) || tags.some(tag => excludedTags.includes(tag))) {
-      throw new ConvexError(invalidSeriesTags);
+});
+
+export const tagCombinations = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: (ctx, { paginationOpts }) => tagCombinationPage(ctx, paginationOpts),
+});
+
+// La recherche n'a besoin que des totaux. Conserver les filtres pour les clients déjà ouverts.
+export const tagCounts = query({
+  args: catalogFilters,
+  handler: async (ctx, { paginationOpts, ...filters }) => {
+    validateCatalogFilters(filters);
+    const global = Object.keys(filters).length === 0;
+    if (global && !(await pendingUsage(ctx).first()) && !(await pendingTagCombinations(ctx).first())) {
+      // Un ancien client peut encore demander la suite après la fin de la reprise.
+      const page = paginationOpts.cursor === null ? await usageTotals(ctx) : [];
+      return { page, isDone: true, continueCursor: "" };
     }
-    if (webtoon === undefined && !tags.length && !excludedTags.length && (sort === "recentes" || sort === "anciennes")) {
-      const result = await ctx.db.query("series")
-        .withIndex("by_last_publication", (q) => q.gt("lastPublishedAt", undefined))
-        .order(sort === "recentes" ? "desc" : "asc")
-        .paginate(paginationOpts);
-      return { ...result, page: await Promise.all(result.page.map((entry) => seriesCardWithViews(ctx, entry))) };
-    }
-    const ranked = rankedSeries(ctx, sort, tags, webtoon, excludedTags);
-    const result = await ranked.paginate("map" in ranked ? { ...paginationOpts, maximumRowsRead: 256 } : paginationOpts);
-    const cards = await Promise.all(result.page.map(async (row) => {
-      const series = "series" in row ? row.series : await ctx.db.get(row.seriesId);
-      if (!series || series.lastPublishedAt === undefined || !publicChapterCount(series)) return null;
-      return { ...await seriesCard(ctx, series), viewCount: row.viewCount };
-    }));
-    return { ...result, page: cards.filter((card) => card !== null) };
+    const result = await tagCombinationPage(ctx, paginationOpts);
+    const counts = countSeriesTags(result.page, filters);
+    return { ...result, page: Array.from(counts, ([tag, count]) => ({ tag, count })) };
   },
 });
 
@@ -222,10 +231,21 @@ export const backfillCatalog = internalMutation({
   args: { cursor: v.optional(v.string()) },
   handler: async (ctx, { cursor }) => {
     const result = await ctx.db.query("series").paginate({ cursor: cursor ?? null, numItems: 32 });
-    await Promise.all(result.page.map(({ _id }) => syncSeriesCatalog(ctx, _id)));
+    // Deux séries du lot peuvent incrémenter le même compteur.
+    for (const { _id } of result.page) await syncSeriesCatalog(ctx, _id);
     if (!result.isDone) {
       await ctx.scheduler.runAfter(0, internal.comicSeries.backfillCatalog, { cursor: result.continueCursor });
     }
+  },
+});
+
+export const backfillTagCombinations = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const pending = await pendingTagCombinations(ctx).take(65);
+    for (const series of pending.slice(0, 64)) await syncTagCombination(ctx, series);
+    if (pending.length > 64) await ctx.scheduler.runAfter(0, internal.comicSeries.backfillTagCombinations, {});
+    return { indexed: Math.min(pending.length, 64), hasMore: pending.length > 64 };
   },
 });
 

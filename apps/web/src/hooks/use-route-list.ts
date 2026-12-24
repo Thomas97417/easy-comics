@@ -64,7 +64,12 @@ export function useRouteList<Query extends PaginatedQueryReference>(
       ?? (saved?.pages[index] as PaginationResult<Item> | undefined)
       ?? (index === 0 ? initialPage : undefined);
     if (page instanceof Error && !invalidCursor(page)) throw page;
-    if (page instanceof Error || (page?.splitCursor && (page.pageStatus || page.page.length > list.numItems * 2))) {
+    // Un filtre sélectif peut recommander une division même si la page est complète.
+    // Garder son abonnement, sauf si Convex exige la division ou si la page a trop grandi.
+    if (page instanceof Error || (page?.splitCursor && (
+      page.pageStatus === "SplitRequired" || (page.pageStatus === "SplitRecommended" && !list.allowSparsePages)
+      || page.page.length > list.numItems * 2
+    ))) {
       setState({ key, requests: {}, restart: true });
       break;
     }

@@ -18,6 +18,7 @@ function list<Query extends PaginatedQueryReference>(query: Query, numItems: num
 
 export type RouteList<Query extends PaginatedQueryReference> = ReturnType<typeof list<Query>> & {
   firstPage?: (args: PaginatedQueryArgs<Query>) => { queryKey: QueryKey };
+  allowSparsePages?: boolean;
 };
 
 // Les listes privées restent dans les abonnements de la session, hors du cache SSR.
@@ -49,8 +50,10 @@ export const studioDrafts = list(api.comicSeries.studioDrafts, 12);
 export const ownSeries = list(api.comicSeries.listMine, 12);
 export const notifications = list(api.comicNotifications.listMine, 20);
 export const recentChapters = publicList(api.comicPublications.latestBySeries, 12);
-export const recentSeries = publicList(api.comicSeries.list, 12);
-export const featuredSeries = publicList(api.comicSeries.list, 3);
+export const recentSeries = { ...publicList(api.comicSeries.list, 12), allowSparsePages: true };
+export const seriesTagCounts = list(api.comicSeries.tagCounts, 256);
+export const seriesTagCombinations = publicList(api.comicSeries.tagCombinations, 256);
+export const featuredSeries = { ...publicList(api.comicSeries.list, 3), allowSparsePages: true };
 export const creatorRanking = publicList(api.comicCreators.ranking, 10);
 export const seriesChapters = publicList(api.comicSeries.chapters, 12);
 export const creatorSeries = publicList(api.comicSeries.listByCreator, 15);

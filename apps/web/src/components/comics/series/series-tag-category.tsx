@@ -42,12 +42,6 @@ export function SeriesTagCategory({ label, count, total, discover, searching, ch
           <Icon className="size-[18px] -rotate-6 text-foreground" aria-hidden="true" />
         </span>
         <span className="text-[13px] font-bold text-foreground">{label}</span>
-        <span aria-hidden="true" className={cn(
-          "ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
-          count ? "bg-secondary text-secondary-foreground" : "bg-card/85 text-muted-foreground",
-        )}>
-          {count ? `${count} / ${total}` : total}
-        </span>
       </h3>
       {children}
     </div>

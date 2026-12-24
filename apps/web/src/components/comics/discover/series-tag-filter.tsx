@@ -1,18 +1,19 @@
 import { Tags } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import type { TagFilter } from "@/lib/comic/series-sort";
+import type { FormatFilter, TagFilter } from "@/lib/comic/series-sort";
 import { cn } from "@/lib/utils";
+import { CollectionsLink } from "../collections-link";
 import { SelectedSeriesTags } from "../series/selected-series-tags";
-import { SeriesTagBrowser } from "../series/series-tag-browser";
+import { DiscoverTagBrowser } from "../series/series-tag-browser";
 import { SeriesTagDialog } from "../series/series-tag-picker";
 
-type Props = { tags: TagFilter[]; onChange: (tags: TagFilter[]) => void };
+type Props = { tags: TagFilter[]; onChange: (tags: TagFilter[]) => void; format?: FormatFilter };
 const description = (
   <>1 clic pour inclure, <strong className="font-semibold text-destructive">2 pour exclure</strong>, <span className="whitespace-nowrap">3 pour annuler.</span></>
 );
 
-export function SeriesTagPanel({ tags, onChange, className }: Props & { className?: string }) {
+export function SeriesTagPanel({ tags, onChange, format, className }: Props & { className?: string }) {
   const column = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = column.current;
@@ -45,27 +46,22 @@ export function SeriesTagPanel({ tags, onChange, className }: Props & { classNam
         className="sticky top-5 flex h-(--panel-height) max-h-[calc(var(--column-bottom,100dvh)-1.25rem)] flex-col overflow-y-auto rounded-xl border bg-card px-4 pt-4 pb-2 [@media(max-height:35rem)]:pt-2"
       >
         <div className="mb-3 shrink-0">
-          <div className="flex min-h-7 items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
             <h2 className="comic-type section-title text-[1.375rem]">Filtrer par tags</h2>
-            {tags.length > 0 && (
-              <Button type="button" variant="link" className="h-7 px-0 font-semibold" onClick={() => onChange([])}>
-                Tout effacer
-              </Button>
-            )}
+            <CollectionsLink />
           </div>
-          <p className="mt-1 text-xs leading-5 text-pretty text-muted-foreground">{description}</p>
-          <SelectedSeriesTags value={tags} onChange={onChange} compact discover />
+          <p className="text-xs leading-5 text-pretty text-muted-foreground">{description}</p>
         </div>
-        <SeriesTagBrowser value={tags} onChange={onChange} discover />
+        <DiscoverTagBrowser value={tags} onChange={onChange} format={format} />
       </aside>
     </div>
   );
 }
 
-export function SeriesTagFilter({ tags, onChange }: Props) {
+export function SeriesTagFilter({ tags, onChange, format }: Props) {
   return (
     <SeriesTagDialog
-      value={tags} onChange={onChange} title="Filtrer par tags" description={description} confirm="Voir les séries" discover
+      value={tags} onChange={onChange} title="Filtrer par tags" description={description} confirm="Voir les séries" discover format={format}
       trigger={
         <Button
           aria-label="Filtrer les séries par tags" type="button" variant={tags.length ? "secondary" : "outline"}

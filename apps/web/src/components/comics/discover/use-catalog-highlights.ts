@@ -1,3 +1,4 @@
+import type { SeriesCriteria } from "@my-better-t-app/backend/series-tags";
 import type { PaginationStatus } from "convex/react";
 import { useState } from "react";
 import { featuredSeries } from "@/lib/comic/route-lists";
@@ -6,9 +7,9 @@ import type { RecentChapterData, SeriesCardData } from "../comic-cards";
 
 // Conserver la dernière sélection à la une, sauf si les exclusions changent.
 export function useCatalogHighlights<T extends SeriesCardData | RecentChapterData>(
-  source: { results: T[]; status: PaginationStatus } | null, format?: FormatFilter, excludedTags?: string[],
+  source: { results: T[]; status: PaginationStatus } | null, format?: FormatFilter, excludedTags?: string[], criteria?: SeriesCriteria,
 ) {
-  const exclusions = excludedTags?.join(",");
+  const exclusions = JSON.stringify([excludedTags, criteria]);
   const [saved, setLast] = useState<{ format?: FormatFilter; exclusions?: string; featured: T[] } | null>(null);
   const last = saved?.exclusions === exclusions ? saved : null;
   const featured = source?.results.slice(0, featuredSeries.numItems) ?? [];

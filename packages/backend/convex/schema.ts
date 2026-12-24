@@ -4,10 +4,11 @@ import { v } from "convex/values";
 import { seriesTags } from "../series-tags";
 import { agentTables } from "./agent/tables";
 import { billingTables } from "./billing/tables";
-import { releaseInfo } from "./comics/seriesInfo";
+import { releaseInfo, seriesStatus } from "./comics/seriesInfo";
 import { readingTables } from "./comics/reading";
 
 const notificationFields = { recipientId: v.string(), publishedAt: v.number(), read: v.boolean() };
+const seriesTagList = v.array(v.union(...seriesTags.map((tag) => v.literal(tag))));
 
 export default defineSchema({
   r2Files,
@@ -95,13 +96,16 @@ export default defineSchema({
     counted: v.optional(v.literal(true)),
     slug: v.optional(v.string()),
     genre: v.optional(v.string()),
-    tags: v.optional(v.array(v.union(...seriesTags.map((tag) => v.literal(tag))))),
+    tags: v.optional(seriesTagList),
+    // Absent avant la reprise, null pour une série sans contribution aux compteurs.
+    tagCombination: v.optional(v.union(v.id("seriesTagCombinations"), v.null())),
     title: v.string(),
     searchText: v.optional(v.string()),
     isSearchable: v.optional(v.boolean()),
     description: v.string(),
     chapterCount: v.number(),
     privateChapterCount: v.optional(v.number()),
+    publicPageCount: v.optional(v.number()),
     likeCount: v.number(),
     cover: v.optional(fileId),
     cardThumbnail: v.optional(fileId),
@@ -117,10 +121,31 @@ export default defineSchema({
     .index("by_search_thumbnail", ["searchThumbnail"])
     .index("by_slug", ["slug"])
     .index("by_last_publication", ["lastPublishedAt"])
+    .index("by_combination_and_publication", ["tagCombination", "lastPublishedAt"])
     .index("by_creator_and_last_publication", ["creatorId", "lastPublishedAt"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
+  weeklyTagCache: defineTable({
+    totals: v.bytes(),
+    expiresAt: v.number(),
+    refreshingSince: v.optional(v.number()),
+  }),
+  tagTotals: defineTable({
+    bucket: v.number(),
+    totals: v.bytes(),
+  }).index("by_bucket", ["bucket"]),
+  seriesTagCombinations: defineTable({
+    summed: v.optional(v.literal(true)),
+    tags: seriesTagList,
+    webtoon: v.optional(v.literal(true)),
+    releaseStatus: v.optional(seriesStatus),
+    publicPageCount: v.optional(v.number()),
+    chapterCount: v.optional(v.number()),
+    count: v.number(),
+  }).index("by_summed", ["summed"]).index("by_details_pages", ["chapterCount", "releaseStatus", "webtoon", "tags", "publicPageCount"]),
   seriesCatalog: defineTable({
     webtoon: v.optional(v.literal(true)),
+    releaseStatus: v.optional(seriesStatus),
+    publicPageCount: v.optional(v.number()),
     seriesId: v.id("series"),
     tagKey: v.optional(v.string()),
     lastPublishedAt: v.number(),
@@ -132,6 +157,10 @@ export default defineSchema({
     titleTieBreak: v.array(v.number()),
   })
     .index("by_series", ["seriesId"])
+    .index("by_tags_and_pages", ["tagKey", "publicPageCount", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_status_pages", ["releaseStatus", "tagKey", "publicPageCount", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_status_publication", ["releaseStatus", "tagKey", "lastPublishedAt", "seriesCreatedAt"])
+    .index("by_status_chapters", ["releaseStatus", "tagKey", "chapterCount", "lastPublishedAt", "seriesCreatedAt"])
     .index("by_tags_and_publication", ["tagKey", "lastPublishedAt", "seriesCreatedAt"])
     .index("by_tags_and_views", ["tagKey", "viewCount", "lastPublishedAt", "seriesCreatedAt"])
     .index("by_tags_and_follows", ["tagKey", "likeCount", "lastPublishedAt", "seriesCreatedAt"])
@@ -150,6 +179,7 @@ export default defineSchema({
     title: v.string(),
     searchText: v.optional(v.string()),
     description: v.string(),
+    catalogIndexed: v.optional(v.literal(true)),
     // Les déploiements existants peuvent encore contenir des chapitres à rattacher.
     seriesId: v.optional(v.id("series")),
     chapter: v.optional(v.number()),
@@ -176,7 +206,10 @@ export default defineSchema({
     targetId: v.union(v.id("publications"), v.id("series")),
     count: v.number(),
     weeklyCount: v.optional(v.number()),
-  }).index("by_target", ["targetId"]),
+    weeklyTags: v.optional(seriesTagList),
+    // Ancien format, jusqu’au changement de tags ou à l’expiration de la dernière vue.
+    countedTags: v.optional(seriesTagList),
+  }).index("by_target", ["targetId"]).index("by_weekly_series", ["weeklyTags", "countedTags"]),
   creatorViewCounts: defineTable({
     creatorId: v.id("creators"),
     count: v.number(),

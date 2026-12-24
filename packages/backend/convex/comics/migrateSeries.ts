@@ -4,7 +4,7 @@ import { recordCreations } from "../comicCreations";
 import { syncSeriesCatalog } from "./seriesCatalog";
 import { createSeriesForFirstChapter } from "./shared";
 import { scheduleThumbnail } from "./thumbnails";
-import { getViewCounter } from "./views";
+import { getViewCounter, indexPublication } from "./views";
 import { syncCreatorSearch } from "./visibility";
 
 const batchSize = 32;
@@ -33,8 +33,9 @@ export const linkStandaloneChapters = internalMutation({
       });
       const views = await getViewCounter(ctx, _id);
       if (views) await ctx.db.insert("comicViewCounts", { targetId: seriesId, count: views.count });
-      await syncSeriesCatalog(ctx, seriesId);
       await ctx.db.patch(_id, { seriesId, chapter: 1 });
+      await indexPublication(ctx, { ...publication, seriesId });
+      await syncSeriesCatalog(ctx, seriesId);
       if (!publication.cardThumbnail || !publication.searchThumbnail) await scheduleThumbnail(ctx, _id, cover ?? pages[0]);
     }
 

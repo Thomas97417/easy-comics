@@ -1,9 +1,14 @@
 import { expect, test } from "bun:test";
+import { seriesTags } from "@my-better-t-app/backend/series-tags";
 import { JSDOM } from "jsdom";
+import { Route as tagRoute } from "../../routes/tags.$slug";
+import { Route as collectionsRoute } from "../../routes/tags.index";
+import { tagPath, tagSlug } from "../comic/tag-directory";
 import { chapterMetadata, creatorMetadata, seriesMetadata } from "./catalog";
 import { discoverMetadata } from "./discover";
 import { publicHead } from "./head";
 import { sitemapPaths, sitemapXml } from "./sitemap";
+import { tagDescriptions } from "./tag-descriptions";
 
 const origin = "https://trame.example";
 const match = { context: { siteOrigin: origin, unmatchedPath: false }, status: "success" };
@@ -52,17 +57,48 @@ test("le catalogue ignore les paramètres étrangers et les pages en erreur gard
   expect(publicHead({ ...match, status: "error" }, page)).toEqual({});
 });
 
+test("Collections conserve /tags comme adresse canonique et de partage", () => {
+  const { meta, scripts, links } = collectionsRoute.options.head({ match });
+  const title = meta.find(entry => entry.title).title;
+  expect(title).toStartWith("Collections");
+  expect(links).toEqual([{ rel: "canonical", href: origin + "/tags" }]);
+  expect(meta.find(entry => entry.property === "og:url").content).toBe(origin + "/tags");
+  expect(JSON.parse(scripts[0].children)).toMatchObject({ name: title, url: origin + "/tags" });
+});
+
+test("chaque page de tag conserve sa description unique dans les métadonnées et le JSON-LD", async () => {
+  expect(Object.keys(tagDescriptions).sort()).toEqual([...seriesTags].sort());
+  const queryClient = { fetchQuery: async () => ({ page: [series] }) };
+  const descriptions = new Set();
+  for (const tag of seriesTags) {
+    const loaderData = await tagRoute.options.loader({
+      params: { slug: tagSlug(tag) }, context: { ...match.context, queryClient },
+    });
+    const text = tagDescriptions[tag];
+    expect(text.trim().length).toBeGreaterThan(0);
+    expect(loaderData.description).toBe(text);
+    const { meta, scripts, links } = tagRoute.options.head({ match, loaderData });
+    expect(links[0].href).toBe(origin + tagPath(tag));
+    for (const name of ["description", "og:description", "twitter:description"]) {
+      expect(meta.find(entry => (entry.name ?? entry.property) === name).content).toBe(text);
+    }
+    expect(JSON.parse(scripts[0].children).description).toBe(text);
+    descriptions.add(text);
+  }
+  expect(descriptions.size).toBe(seriesTags.length);
+});
+
 test("le sitemap déduplique les séries et créateurs entre les lots, y compris les chapitres sans série", async () => {
   const chapter = { _id: "p1", seriesId: "s1", creatorId: "c1" };
   const paths = await sitemapPaths(async (cursor) => cursor === null
     ? { page: [chapter], next: "suite" }
-    : { page: [{ ...chapter, _id: "p2" }, { _id: "p3", creatorId: "c1" }], next: null });
+    : { page: [{ ...chapter, _id: "p2" }, { _id: "p3", creatorId: "c1" }], next: null }, ["Shōnen", "Action"]);
   const xml = sitemapXml(origin, paths, null);
   const dom = new JSDOM(xml, { contentType: "application/xml" });
   const urls = Array.from(dom.window.document.querySelectorAll("loc"), (el) => el.textContent);
   expect(urls).toEqual([
     "/", "/atelier", "/decouvrir", "/decouvrir?vue=series", "/decouvrir?vue=createurs",
-    "/decouvrir?vue=createurs&periode=global", "/terms", "/policy",
+    "/decouvrir?vue=createurs&periode=global", "/tags", "/terms", "/policy", "/tags/shonen", "/tags/action",
     "/publications/p1", "/createurs/c1", "/series/s1", "/publications/p2", "/publications/p3",
   ].map((path) => origin + path));
   dom.window.close();
