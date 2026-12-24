@@ -1,5 +1,6 @@
 import { normalizeSearchText } from "@my-better-t-app/backend/search-text";
 import { seriesStatuses, validRange, type SeriesCriteria, type SeriesTag } from "@my-better-t-app/backend/series-tags";
+import { comicChapters, comicPages } from "./format";
 import { criteriaSearch, positiveBound } from "./series-criteria";
 import { exactSeriesTag } from "./series-tag-search";
 import type { TagFilter } from "./series-sort";
@@ -14,9 +15,21 @@ export function tagToken(tag: SeriesTag, exclude = false) {
   return `${exclude ? "-" : ""}tag:${quote(tag)}`;
 }
 
+export function catalogTokenLabel(token: string) {
+  const [key, value] = token.replaceAll('"', "").split(":");
+  if (key === "-tag") return `Sans ${value}`;
+  if (key === "chapitres" || key === "pages") {
+    const [, op, n] = number.exec(value)!;
+    const count = key === "pages" ? comicPages(Number(n)) : comicChapters(Number(n));
+    return op === "=" ? count : `${op.replace(">=", "≥").replace("<=", "≤")} ${count}`;
+  }
+  return value;
+}
+
 export function parseCatalogSearch(input: string) {
   let rest = input.trim();
   const active = operator.test(rest);
+  let text = active ? "" : rest;
   const tags = new Map<SeriesTag, TagFilter>();
   const criteria: SeriesCriteria = {};
   const tokens: string[] = [];
@@ -25,6 +38,7 @@ export function parseCatalogSearch(input: string) {
   while (active && rest) {
     const prefix = operator.exec(rest);
     if (!prefix) {
+      text = rest;
       pending = "tag";
       break;
     }
@@ -75,7 +89,7 @@ export function parseCatalogSearch(input: string) {
   }
   const query = active && !pending ? "" : rest.replace(/^["«]|["»]$/g, "");
   const search = { vue: "series" as const, ...(tags.size > 0 && { tags: [...tags.values()].join(",") }), ...criteriaSearch(criteria) };
-  return { active, tokens, pending, error, query, tags, search, ready: active && !error && !pending && !!tokens.length };
+  return { active, tokens, pending, error, text, query, tags, criteria, search, ready: active && !error && !pending && !!tokens.length };
 }
 
 export type CatalogSearch = ReturnType<typeof parseCatalogSearch>;

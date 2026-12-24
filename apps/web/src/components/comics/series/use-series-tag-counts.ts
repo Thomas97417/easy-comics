@@ -29,9 +29,12 @@ export function useDiscoverTagCounts(selection: SeriesFilters) {
   return { usage, matches: countSeriesTags(covered ? source.results : rows, filters) };
 }
 
-// L'en-tête n'a besoin que des totaux par tag, sans les combinaisons.
-export function useSeriesTagCounts(active: boolean): TagCounts | undefined {
-  const rows = useCompleteRouteList(seriesTagCounts, active ? {} : "skip");
+// N’abonner la recherche aux mêmes groupes que Découvrir qu’après une sélection.
+// Les tags suivants et la saisie ne changent pas les arguments de cet abonnement.
+export function useSeriesTagCounts(active: boolean, filters?: SeriesFilters): TagCounts | undefined {
+  const rows = useCompleteRouteList(seriesTagCounts, active && !filters ? {} : "skip");
+  const groups = useCompleteRouteList(seriesTagCombinations, active && filters ? {} : "skip");
+  if (filters) return groups && countSeriesTags(groups, filters);
   if (!rows) return;
   const counts = new Map<SeriesTag, number>();
   for (const { tag, count } of rows) counts.set(tag, (counts.get(tag) ?? 0) + count);

@@ -489,7 +489,9 @@ bunx --bun convex run comicSeries:backfillTagCombinations
 
 Dans **Découvrir → Séries → Filtres**, le statut et les bornes inclusives de chapitres et de pages sont validés ensemble avec « Appliquer ». Une série sans statut est considérée en cours. Les paramètres `statut`, `minChapitres`, `maxChapitres`, `minPages` et `maxPages` permettent de partager la sélection. Deux bornes identiques recherchent un nombre exact. Le total de pages additionne les planches des chapitres publics de la série. Ce filtre exclut les webtoons car leur découpage technique ne correspond pas à des pages.
 
-La barre de recherche permet de cumuler les tags et les critères avant de valider avec Entrée ou « Voir les séries ». Cette recherche sélectionne les séries d’action et d’aventure en cours et exclut le tag « Horreur ».
+Dans la barre de recherche, chaque tag choisi apparaît sous forme de pastille. La croix retire une pastille. Quand le champ est vide, Retour arrière retire la dernière. La flèche ou la touche Entrée ouvre les séries correspondantes dans **Découvrir**.
+
+Les filtres avancés restent accessibles dans **Découvrir** et par saisie directe. Une fois la commande complète, appuyer sur Espace la transforme en pastille. Cette recherche sélectionne les séries d’action et d’aventure en cours et exclut le tag « Horreur ».
 
 ```text
 tag:Action tag:Aventure -tag:Horreur statut:"En cours" chapitres:>=1 pages:>=5
@@ -517,7 +519,7 @@ Si la première page des séries récentes sans filtre contient tout le catalogu
 
 La table `seriesTagCombinations` regroupe les séries publiques par ensemble de tags, format, statut, nombre de chapitres publics et total de pages. Chaque série avec des tags contribue à un seul groupe. Un changement de ces critères actualise les groupes concernés dans la même transaction, y compris à la publication d’un chapitre. Les vues et les mentions « J’aime » ne modifient pas ces compteurs. Si chaque série a une combinaison différente, le premier chargement peut comporter autant de groupes que de séries, sans les titres, résumés, identifiants ni couvertures.
 
-La recherche principale propose les cinq tags les plus utilisés à l’ouverture, puis les tags correspondant à la saisie. Elle utilise les mêmes totaux sans filtre que l’annuaire et le sitemap via `comicSeries:tagCounts`. Les requêtes avec filtres continuent à utiliser les combinaisons.
+La recherche principale propose les cinq tags les plus utilisés à l’ouverture, puis les tags correspondant à la saisie. Elle utilise les mêmes totaux sans filtre que l’annuaire et le sitemap via `comicSeries:tagCounts`. Dès la première pastille, elle s’abonne à `comicSeries:tagCombinations`. Tant que la barre reste ouverte avec une sélection, le navigateur recalcule les tags associés et leurs compteurs à partir des mêmes groupes. La saisie libre continue de chercher les séries, les chapitres et les créateurs dans tout le catalogue.
 
 ## Indexer les titres, les noms et la visibilité pour la recherche
 

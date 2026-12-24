@@ -6,6 +6,7 @@ import { Link, linkOptions } from "@tanstack/react-router";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowUpRight, BookOpen, Layers3, Plus, Tags, UserRound } from "lucide-react";
 import { ProfileAvatar, Thumbnail } from "@/components/thumbnail";
+import type { CatalogSearch } from "@/lib/comic/catalog-search";
 import { comicSeriesCount } from "@/lib/comic/format";
 import { suggestSeriesTags } from "@/lib/comic/series-tag-search";
 import { cn } from "@/lib/utils";
@@ -13,7 +14,8 @@ import type { TagCounts } from "../series/use-series-tag-counts";
 
 type Suggestions = FunctionReturnType<typeof api.comicSearch.suggestions>;
 
-export function searchGroups(text: string, counts: TagCounts | undefined, suggestions: Suggestions | undefined, pending: boolean) {
+export function searchGroups(draft: CatalogSearch, counts: TagCounts, suggestions: Suggestions | undefined, pending: boolean, related: boolean) {
+  const text = draft.text || draft.query;
   let { series, chapters, creators } = suggestions ?? { series: [], chapters: [], creators: [] };
   if (pending) {
     const { matchesNormalized } = comicSearchFilter(text);
@@ -22,7 +24,7 @@ export function searchGroups(text: string, counts: TagCounts | undefined, sugges
     chapters = chapters.filter(({ title }) => matches(title));
     creators = creators.filter(({ name }) => matches(name));
   }
-  const tags = counts ? suggestSeriesTags(text, counts) : [];
+  const tags = suggestSeriesTags(text, counts);
   return [
     {
       value: "Séries", icon: Layers3, coverSize: "mx-1 h-12 w-9 sm:mx-1.5 sm:h-16 sm:w-12",
@@ -32,11 +34,14 @@ export function searchGroups(text: string, counts: TagCounts | undefined, sugges
       })),
     },
     {
-      value: text ? "Tags" : "Tags les plus utilisés", icon: Tags, coverSize: undefined,
+      value: text ? "Tags" : related ? "Tags associés" : "Tags les plus utilisés", icon: Tags, coverSize: undefined,
       items: tags.map(({ tag, count }) => ({
         tag, value: `tag:${tag}`, label: tag, detail: comicSeriesCount(count), image: null,
         // Parcourir les suggestions ne doit pas précharger un catalogue par tag survolé.
-        link: linkOptions({ to: "/decouvrir", search: { vue: "series", tags: tag }, hash: "series", preload: false }),
+        link: linkOptions({
+          to: "/decouvrir", hash: "series", preload: false,
+          search: { ...draft.search, tags: [...draft.tags.values(), draft.pending === "-tag" ? `-${tag}` : tag].join(",") },
+        }),
       })),
     },
     {
@@ -95,7 +100,7 @@ export function SearchResults({ groups, status, onSelect, onTag, hideMessage }: 
                     onTag(item.tag);
                   } else onSelect();
                 }} />}
-                className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-1.5 data-highlighted:bg-muted"
+                className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-1.5 hover:bg-muted data-highlighted:bg-muted"
               >
                 {coverSize ? (
                   <Thumbnail
