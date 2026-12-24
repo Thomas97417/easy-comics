@@ -45,18 +45,25 @@ test("les actions de reprise et de suivi conservent le repère de lecture et le 
   expect(ui.getByRole("link", { name: /Aimer et suivre 2/ }).getAttribute("href")).toContain("/sign-in");
 });
 
-test("les tags de la série ouvrent directement le catalogue filtré", () => {
-  const tags = ["Science-fiction", "Enquête", "Tranche de vie", "Réincarnation", "LGBTQ+", "Shōnen", "Yōkai"];
-  const ui = renderHeader(null, [null], { tags });
+test("les tags visibles et dépliés de la série ouvrent leur collection", () => {
+  const collections = {
+    "Science-fiction": "science-fiction", Enquête: "enquete", "Tranche de vie": "tranche-de-vie",
+    Réincarnation: "reincarnation", "LGBTQ+": "lgbtq-plus", Shōnen: "shonen", Yōkai: "yokai",
+  };
+  const ui = renderHeader(null, [null], { tags: Object.keys(collections) });
+  expect(ui.getByRole("link", { name: "Enquête" }).getAttribute("href")).toBe("/tags/enquete");
   expect(ui.queryByRole("link", { name: "Shōnen" })).toBeNull();
   fireEvent.click(ui.getByRole("button", { name: "+ 2 tags" }));
-  for (const tag of tags) {
-    const url = new URL(ui.getByRole("link", { name: tag }).href);
-    expect(url.pathname).toBe("/decouvrir");
-    expect(Object.fromEntries(url.searchParams)).toEqual({ vue: "series", tags: tag });
+  for (const [tag, slug] of Object.entries(collections)) {
+    expect(ui.getByRole("link", { name: tag }).getAttribute("href")).toBe(`/tags/${slug}`);
   }
   fireEvent.click(ui.getByRole("button", { name: "Réduire" }));
   expect(ui.queryByRole("link", { name: "Yōkai" })).toBeNull();
+});
+
+test("un webtoon ouvre la même collection sans filtre de format", () => {
+  const ui = renderHeader(null, [null], { webtoon: true, tags: ["Action"] });
+  expect(ui.getByRole("link", { name: "Action" }).getAttribute("href")).toBe("/tags/action");
 });
 
 test("les compteurs de la série sont abrégés et conservent leur valeur exacte accessible", () => {

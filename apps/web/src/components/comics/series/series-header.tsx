@@ -6,6 +6,7 @@ import { useState } from "react";
 import { CompactCount } from "@/components/compact-count";
 import { Button } from "@/components/ui/button";
 import { comicChapters, comicPages, formatComicDate, formatComicViews } from "@/lib/comic/format";
+import { tagSlug } from "@/lib/comic/tag-directory";
 import { cn } from "@/lib/utils";
 import type { PublicationCardData } from "../comic-cards";
 import { comicHeadline, comicWidth } from "../comic-layout";
@@ -64,8 +65,8 @@ function SeriesDetails({ series }: { series: Series }) {
           <div className="flex flex-wrap gap-1.5">
             {(expanded ? tags : tags.slice(0, previewSize)).map((tag) => (
               <Link
-                key={tag} to="/decouvrir" search={{ vue: "series", tags: tag, format: series.webtoon ? "webtoon" : undefined }}
-                className="rounded-md border bg-card px-2.5 py-1.5 text-xs font-semibold hover:border-primary hover:text-primary"
+                key={tag} to="/tags/$slug" params={{ slug: tagSlug(tag) }} preload={false}
+                className="rounded-md border bg-card px-2.5 py-1.5 text-xs font-semibold hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-primary"
               >
                 {tag}
               </Link>
