@@ -7,18 +7,9 @@ import { emptyPlan } from "@/lib/comic/story/plan";
 import { currentDraftKey, readDraft } from "@/lib/comic/storage";
 import { parseSeries, readSeries } from "@/lib/comic/story/local-series";
 import { chapters, mockSeries, mount, series, setupProjectTabs } from "../projects/project-tabs-test-utils";
+import { openBoard as open } from "./board-test-utils";
 
 setupProjectTabs();
-
-async function open({ button, ui }) {
-  fireEvent.click(button("Scénario et dialogues"));
-  const dialog = within(await ui.findByRole("dialog", { name: "Scénario et dialogues" }));
-  return {
-    dialog,
-    click: name => fireEvent.click(dialog.getByRole("button", { name })),
-    tab: name => fireEvent.click(dialog.getByRole("tab", { name })),
-  };
-}
 
 test("relier les cartes, écrire depuis la planche et développer une idée de série dans le chapitre", async () => {
   const { dialog, click, tab } = await open(await mount());

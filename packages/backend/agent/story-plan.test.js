@@ -25,6 +25,9 @@ test("la carte privée d’une série protège le propriétaire, les liens et le
   await expect(save(alice, 0, { ...plan, summary: "Autre" })).rejects.toThrow("autre chapitre");
   await expect(save(alice, 1, { ...plan, links: [{ from: "a", to: "b", relation: "Puis" }] })).rejects.toThrow("les fils");
   expect((await get(alice)).plot).toEqual(plan);
+  const resized = { ...plan, beats: [{ ...plan.beats[0], width: 415, height: 190 }] };
+  expect(await save(alice, 1, resized)).toBe(2);
+  expect((await get(alice)).plot).toEqual(resized);
 });
 
 test("l’agent reçoit les extraits choisis dans le contexte de planification et séparés du message", async () => {

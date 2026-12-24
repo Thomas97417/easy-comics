@@ -11,8 +11,13 @@ export const emptyPlan: StoryPlan = {
 };
 export const cardWidth = 212;
 export const cardHeight = 134;
-export const stepX = cardWidth + 104;
-export const stepY = cardHeight + 68;
+const gapX = 104, gapY = 68;
+export const stepX = cardWidth + gapX;
+export const stepY = cardHeight + gapY;
+
+export function cardBox({ x, y, width = cardWidth, height = cardHeight }: Pick<Beat, "x" | "y" | "width" | "height">) {
+  return { x, y, width, height };
+}
 
 export function chapterPlan(comic: Comic): StoryPlan {
   return { ...(comic.plot ?? emptyPlan), summary: comic.scenario ?? "" };
@@ -28,9 +33,12 @@ export function nextBeat(plan: StoryPlan, source?: Beat, patch: Partial<Beat> = 
   const thread = patch.thread ?? source?.thread ?? plan.threads[0].id;
   const lane = plan.threads.findIndex(item => item.id === thread);
   const last = source ?? plan.beats.filter(item => item.thread === thread).sort((a, b) => b.x - a.x)[0];
-  const x = last ? last.x + stepX : 0;
+  const x = last ? last.x + cardBox(last).width + gapX : 0;
   let y = last?.y ?? lane * stepY;
-  while (plan.beats.some(beat => Math.abs(x - beat.x) < cardWidth + 20 && Math.abs(y - beat.y) < cardHeight + 20)) y += stepY;
+  const occupied = plan.beats.map(cardBox).filter(b => x < b.x + b.width + 20 && x + cardWidth + 20 > b.x);
+  for (const box of occupied.sort((a, b) => a.y - b.y)) {
+    if (y < box.y + box.height + 20 && y + cardHeight + 20 > box.y) y = box.y + box.height + gapY;
+  }
   return { id: crypto.randomUUID(), title: "", type: "Idée", body: "", character: "", x, y, thread, ...patch };
 }
 
@@ -64,8 +72,24 @@ export function arrange(plan: StoryPlan): StoryPlan {
     lanes.set(beat.thread, column + 1);
     remaining.delete(beat.id);
   }
+  const widths: number[] = [];
+  const heights = new Map<string, number>();
+  for (const beat of plan.beats) {
+    const column = columns.get(beat.id)!;
+    const { width, height } = cardBox(beat);
+    widths[column] = Math.max(widths[column] ?? 0, width);
+    heights.set(beat.thread, Math.max(heights.get(beat.thread) ?? 0, height));
+  }
+  const left = [0];
+  for (const width of widths) left.push(left.at(-1)! + width + gapX);
+  const top = new Map<string, number>();
+  let y = 0;
+  for (const thread of plan.threads) {
+    top.set(thread.id, y);
+    y += (heights.get(thread.id) ?? cardHeight) + gapY;
+  }
   return { ...plan, beats: plan.beats.map(b => ({
-    ...b, x: columns.get(b.id)! * stepX, y: plan.threads.findIndex(t => t.id === b.thread) * stepY,
+    ...b, x: left[columns.get(b.id)!], y: top.get(b.thread)!,
   })) };
 }
 

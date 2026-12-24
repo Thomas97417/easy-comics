@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { beatTitle, connect } from "@/lib/comic/story/plan";
 import { TextField } from "../../inspector-fields";
 import { IconButton } from "../../studio-controls";
+import { CardDimensions } from "./card-size";
 import { Choice } from "./choices";
 import type { Board } from "./use-board";
 
@@ -114,6 +115,7 @@ export function BeatInspector({ board, beat }: Props) {
       <TextField multiline commitOnPause label="Déroulé de la carte" value={beat.body} maxLength={6000}
         placeholder="Que se passe-t-il ? Qu’est-ce qui change ?"
         className="field-sizing-content min-h-28 max-h-80 text-[13px]" onCommit={body => patch({ body })} />
+      <CardDimensions beat={beat} patch={patch} />
       <Destination board={board} beat={beat} />
       <Connections board={board} beat={beat} />
       <div className="flex flex-wrap gap-1 border-t pt-3">

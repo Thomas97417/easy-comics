@@ -2,16 +2,16 @@ import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { BookOpen, Focus, Minus, Plus, Search, Workflow, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useResizeMeasurement } from "@/hooks/use-resize-measurement";
-import type { Point } from "@/lib/comic/geometry";
-import { canvasPoint, frameBeats, zoomCamera, type Camera } from "@/lib/comic/story/canvas";
-import { arrange, beatTitle, cardHeight, cardWidth, type Beat } from "@/lib/comic/story/plan";
+import type { Point, ResizeHandle } from "@/lib/comic/geometry";
+import { canvasPoint, frameBeats, transformCard, zoomCamera, type Camera } from "@/lib/comic/story/canvas";
+import { arrange, beatTitle, cardBox, cardHeight, cardWidth, type Beat } from "@/lib/comic/story/plan";
 import { IconButton } from "../../studio-controls";
 import { CardTypeMenu } from "./card-type-menu";
 import { Starter } from "./starter";
 import { StoryMap } from "./story-map";
 import type { Board } from "./use-board";
 
-type Drag = { x: number; y: number; beat?: Beat; port?: boolean; camera: Camera; pointer: number };
+type Drag = Point & { beat?: Beat; action?: "link" | ResizeHandle; camera: Camera; pointer: number };
 const sizeOf = (element: HTMLDivElement) => ({ width: element.clientWidth, height: element.clientHeight });
 
 export function StoryCanvas({ board }: { board: Board }) {
@@ -40,24 +40,26 @@ export function StoryCanvas({ board }: { board: Board }) {
     placedFirst.current = false;
   }, [size, frame, empty]);
   useLayoutEffect(() => {
-    if (!selected) return;
+    if (!selected || !size.width || !size.height) return;
     view(old => {
-      const x = selected.x + cardWidth / 2;
-      const y = selected.y + cardHeight / 2;
-      const offScreen = Math.abs(old.x + x * old.scale - center.x) + cardWidth * old.scale / 2 > center.x - 12 ||
-        Math.abs(old.y + y * old.scale - center.y) + cardHeight * old.scale / 2 > center.y - 20;
+      const { width, height } = cardBox(selected);
+      const x = selected.x + width / 2;
+      const y = selected.y + height / 2;
+      const offScreen = Math.abs(old.x + x * old.scale - center.x) + width * old.scale / 2 > center.x - 12 ||
+        Math.abs(old.y + y * old.scale - center.y) + height * old.scale / 2 > center.y - 20;
       if (!offScreen && old.scale >= .64) return old;
-      const scale = Math.max(old.scale, .85);
+      const fit = Math.min((size.width - 40) / width, (size.height - 80) / height);
+      const scale = Math.min(Math.max(old.scale, .85), Math.max(.12, fit));
       return { x: center.x - x * scale, y: center.y - y * scale, scale };
     });
   }, [selected?.id, size]);
 
-  function start(event: PointerEvent, beat?: Beat, port = false) {
+  function start(event: PointerEvent, beat?: Beat, action?: Drag["action"]) {
     event.stopPropagation();
     if (event.button !== 0 || drag.current) return;
     event.currentTarget.setPointerCapture?.(event.pointerId);
     moved.current = false;
-    drag.current = { x: event.clientX, y: event.clientY, beat, port, camera, pointer: event.pointerId };
+    drag.current = { x: event.clientX, y: event.clientY, beat, action, camera, pointer: event.pointerId };
   }
   function update(event: PointerEvent) {
     const d = drag.current;
@@ -67,10 +69,11 @@ export function StoryCanvas({ board }: { board: Board }) {
     if (!moved.current && Math.hypot(dx, dy) < 4) return;
     moved.current = true;
     if (!d.beat) return view({ ...d.camera, x: d.camera.x + dx, y: d.camera.y + dy });
-    if (d.port) {
+    if (d.action === "link") {
       place(event, d.beat, false);
     } else {
-      move({ ...d.beat, x: Math.round(d.beat.x + dx / camera.scale), y: Math.round(d.beat.y + dy / camera.scale) });
+      const delta = { x: dx / d.camera.scale, y: dy / d.camera.scale };
+      move({ ...d.beat, ...transformCard(d.beat, delta, d.action) });
     }
   }
   function finish(event: PointerEvent) {
@@ -80,17 +83,18 @@ export function StoryCanvas({ board }: { board: Board }) {
     move(undefined);
     setPlacement(undefined);
     if (event.type === "pointercancel" || !moved.current || !d.beat) return;
-    if (d.port) {
+    if (d.action === "link") {
       const hit = document.elementFromPoint(event.clientX, event.clientY);
       if (!hit || !canvas.current?.contains(hit)) return;
       const target = hit.closest<HTMLElement>("[data-beat]")?.dataset.beat;
       if (target) board.select(target, d.beat);
       else place(event, d.beat);
     } else {
-      board.patch(d.beat.id, {
-        x: Math.round(d.beat.x + (event.clientX - d.x) / camera.scale),
-        y: Math.round(d.beat.y + (event.clientY - d.y) / camera.scale),
-      });
+      const delta = { x: (event.clientX - d.x) / d.camera.scale, y: (event.clientY - d.y) / d.camera.scale };
+      const patch = transformCard(d.beat, delta, d.action);
+      const box = cardBox(d.beat);
+      if (patch.x !== box.x || patch.y !== box.y ||
+        ("width" in patch && (patch.width !== box.width || patch.height !== box.height))) board.patch(d.beat.id, patch);
     }
   }
   return (
@@ -99,7 +103,7 @@ export function StoryCanvas({ board }: { board: Board }) {
         style={empty ? undefined : { cursor: linking ? "crosshair" : "grab", touchAction: "none" }}
         onPointerDown={empty ? undefined : e => start(e)} onPointerMove={update} onPointerUp={finish} onPointerCancel={finish}
         onClick={e => {
-          if (empty || moved.current || (e.target as Element).closest("button")) return;
+          if (empty || moved.current || (e.target as Element).closest("[data-beat], button")) return;
           if (linking) place(e, linking);
           else board.focus();
         }}
@@ -108,7 +112,7 @@ export function StoryCanvas({ board }: { board: Board }) {
           place(e);
         }}
         onWheel={e => {
-          if (empty) return;
+          if (empty || drag.current) return;
           const box = e.currentTarget.getBoundingClientRect();
           view(prev => zoomCamera(prev, Math.exp(-e.deltaY * .002), { x: e.clientX - box.left, y: e.clientY - box.top }));
         }}>

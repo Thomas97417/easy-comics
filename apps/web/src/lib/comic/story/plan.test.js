@@ -4,9 +4,9 @@ import { adaptWebtoon } from "../adapt-webtoon";
 import { newPage, newText } from "../model";
 import { decodeComicFile, encodeComicFile } from "../project-file";
 import { legacyPlan, planContext } from "./context";
-import { arrange, connect, openQuestions, removeBeat } from "./plan";
+import { arrange, connect, nextBeat, openQuestions, removeBeat } from "./plan";
 import { fromPages, patterns, startPattern } from "./templates";
-import { wire, zoomCamera } from "./canvas";
+import { frameBeats, transformCard, wire, zoomCamera } from "./canvas";
 
 test("une trame croisée se range, repère un indice abandonné et conserve les embranchements", () => {
   for (const pattern of patterns) expect(plotSchema.safeParse({ ...startPattern(pattern), summary: "" }).success).toBe(true);
@@ -24,14 +24,46 @@ test("une trame croisée se range, repère un indice abandonné et conserve les 
   expect(zoomCamera({ x: 10, y: 30, scale: .5 }, 2, { x: 30, y: 50 })).toEqual({ x: -10, y: 10, scale: 1 });
 });
 
+test("les quatre coins conservent le coin opposé, même à la taille minimale", () => {
+  const beat = { x: 25, y: 35, width: 300, height: 200 };
+  for (const x of [-1, 1]) for (const y of [-1, 1]) {
+    const box = transformCard(beat, { x: -500 * x, y: -500 * y }, { x, y });
+    expect(box).toMatchObject({ width: 160, height: 110 });
+    expect(box.x + (x < 0 ? box.width : 0)).toBe(x < 0 ? 325 : 25);
+    expect(box.y + (y < 0 ? box.height : 0)).toBe(y < 0 ? 235 : 35);
+  }
+});
+
+test("les dimensions guident les liens, le cadrage, le rangement et la création de la suite", () => {
+  const plan = { ...startPattern(patterns[0]), summary: "" };
+  Object.assign(plan.beats[0], { width: 420, height: 300 });
+  Object.assign(plan.beats[2], { width: 480, height: 250 });
+  const sorted = arrange(plan);
+  const [first, obstacle, clue, end] = sorted.beats;
+  expect(obstacle.x).toBe(524);
+  expect(end.x).toBe(1108);
+  expect(clue.y).toBe(368);
+  expect(wire(first, obstacle).path).toStartWith("M420 150 ");
+  expect(wire(first, obstacle).labelFits).toBe(true);
+  expect(wire({ ...first, width: 470 }, obstacle).labelFits).toBe(false);
+  expect(wire(obstacle, clue).path).toEndWith("764 368");
+  expect(frameBeats([first], { width: 290, height: 555 }).scale).toBe(.5);
+  expect(nextBeat({ ...plan, beats: [first] }, first).x).toBe(524);
+  expect(nextBeat(sorted, first).y).toBe(202);
+  expect(plotSchema.safeParse(sorted).success).toBe(true);
+  expect(plotSchema.safeParse({ ...sorted, beats: sorted.beats.map(b => ({ ...b, width: -1 })) }).success).toBe(false);
+});
+
 test("l’archive conserve les cartes, l’adaptation remappe leurs pages et les textes restent indépendants", async () => {
   const page = { ...newPage("Page 1"), scene: "La gare" };
   const comic = { title: "L’orage", pages: [page], seriesPlot: { ...startPattern(patterns[2]), summary: "Série" } };
   comic.plot = { ...startPattern(patterns[0]) };
   Object.assign(comic.plot, fromPages(comic, comic.plot.threads[0].id));
+  Object.assign(comic.plot.beats[0], { width: 320, height: 250 });
   const loaded = await decodeComicFile(encodeComicFile(comic));
   expect(loaded.seriesPlot).toEqual(comic.seriesPlot);
   expect(loaded.plot.beats[0].pageId).toBe(page.id);
+  expect(loaded.plot.beats[0]).toMatchObject({ width: 320, height: 250 });
   const webtoon = adaptWebtoon(loaded, "whole");
   expect(webtoon.plot.beats[0].pageId).toBe(webtoon.pages[0].id);
   expect(webtoon.pages[0].scene).toBe("La gare");

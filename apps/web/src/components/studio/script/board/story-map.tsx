@@ -1,15 +1,17 @@
 import { useId, type PointerEvent } from "react";
 import { Link2, Plus } from "lucide-react";
-import { wire } from "@/lib/comic/story/canvas";
-import { beatTitle, cardHeight, cardWidth, type Beat } from "@/lib/comic/story/plan";
+import type { ResizeHandle } from "@/lib/comic/geometry";
+import { wire, wireLabel } from "@/lib/comic/story/canvas";
+import { beatTitle, cardBox, type Beat } from "@/lib/comic/story/plan";
 import { cn } from "@/lib/utils";
+import { CardCorners } from "./card-size";
 import { colors, symbols } from "./palette";
 import type { Board } from "./use-board";
 
 type Props = {
   board: Board;
   beats: Beat[];
-  drag: (event: PointerEvent, beat: Beat, port?: boolean) => void;
+  drag: (event: PointerEvent, beat: Beat, action?: "link" | ResizeHandle) => void;
   click: (id: string, port?: boolean) => void;
   pulling?: { from: Beat; x: number; y: number };
 };
@@ -22,6 +24,7 @@ export function StoryMap({ board, beats, drag, click, pulling }: Props) {
     l.from === selected?.id ? [l.to] : l.to === selected?.id ? [l.from] : []));
   const threads = new Map(plan.threads.map(t => [t.id, t]));
   const directions = new Set(plan.links.map(l => JSON.stringify([l.from, l.to])));
+  const source = pulling && cardBox(pulling.from);
 
   return (
     <>
@@ -35,7 +38,7 @@ export function StoryMap({ board, beats, drag, click, pulling }: Props) {
           const a = byId.get(link.from);
           const b = byId.get(link.to);
           if (!a || !b) return null;
-          const { path, x, y } = wire(a, b, directions.has(JSON.stringify([b.id, a.id])));
+          const { path, x, y, labelFits } = wire(a, b, directions.has(JSON.stringify([b.id, a.id])));
           const color = colors[threads.get(a.thread)!.color];
           const followed = trail.some((id, i) => id === b.id && trail[i - 1] === a.id);
           const hot = followed || selected && (a.id === selected.id || b.id === selected.id);
@@ -44,18 +47,18 @@ export function StoryMap({ board, beats, drag, click, pulling }: Props) {
             <g key={JSON.stringify([link.from, link.to])} opacity={dim ? .22 : 1}>
               <path d={path} fill="none" stroke={color} strokeWidth={followed ? 5 : hot ? 3 : 2}
                 strokeDasharray={link.relation === "En parallèle" ? "6 5" : undefined} markerEnd={`url(#${marker})`} />
-              {(hot || link.relation !== "Puis") && (
+              {labelFits && (hot || link.relation !== "Puis") && (
                 <g transform={`translate(${x} ${y})`}>
-                  <rect x="-41" y="-10" width="82" height="20" rx="10" className="fill-card" stroke={color} strokeOpacity=".65" />
+                  <rect x={-wireLabel.width / 2} y={-wireLabel.height / 2} {...wireLabel} rx="10" className="fill-card" stroke={color} strokeOpacity=".65" />
                   <text textAnchor="middle" y="3.5" className="fill-foreground text-[10px] font-medium">{link.relation}</text>
                 </g>
               )}
             </g>
           );
         })}
-        {pulling && (
+        {pulling && source && (
           <path fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeDasharray="5 4"
-            d={`M${pulling.from.x + cardWidth} ${pulling.from.y + cardHeight / 2} Q${pulling.x} ${pulling.from.y + cardHeight / 2} ${pulling.x} ${pulling.y}`} />
+            d={`M${source.x + source.width} ${source.y + source.height / 2} Q${pulling.x} ${source.y + source.height / 2} ${pulling.x} ${pulling.y}`} />
         )}
       </svg>
       {beats.map(beat => {
@@ -65,11 +68,12 @@ export function StoryMap({ board, beats, drag, click, pulling }: Props) {
         const page = editor.comic.pages.find(p => p.id === beat.pageId);
         const anchor = board.series ? beat.chapter && "Ch. " + beat.chapter : page?.name;
         const active = beat.id === selected?.id;
+        const { width, height } = cardBox(beat);
         const dim = !linking && !pulling && !active && !trail.includes(beat.id) && (thread && thread.id !== beat.thread ||
           selected && !connected.has(beat.id));
         return (
           <div key={beat.id} data-beat={beat.id} className={cn("group absolute transition-opacity", dim && "opacity-45 hover:opacity-100", active && "z-10")}
-            style={{ left: beat.x, top: beat.y, width: cardWidth, height: cardHeight }}>
+            style={{ left: beat.x, top: beat.y, width, height }}>
             <button type="button" aria-label={`Carte · ${beatTitle(beat)}`} aria-pressed={active}
               onPointerDown={event => drag(event, beat)} onClick={() => click(beat.id)}
               className={cn("flex size-full touch-none flex-col rounded-xl border bg-card px-3.5 py-3 text-left shadow-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
@@ -77,12 +81,13 @@ export function StoryMap({ board, beats, drag, click, pulling }: Props) {
               style={{ borderColor: active ? color : undefined,
                 boxShadow: active ? `0 0 0 3px ${color}36, 0 10px 24px #0002` : undefined,
                 backgroundImage: `linear-gradient(125deg, ${color}16, transparent 70%)` }}>
-              <span className="flex w-full items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                <Icon className="size-3.5" style={{ color }} /> {beat.type}
+              <span className="flex w-full shrink-0 items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <Icon className="size-3.5 shrink-0" style={{ color }} /> {beat.type}
                 <span className="ml-auto max-w-24 truncate">{anchor || (beat.pageId ? "À replacer" : "")}</span>
               </span>
               <strong className="mt-1.5 w-full truncate text-sm font-semibold">{beat.title || "Sans titre"}</strong>
-              <span className="mt-0.5 line-clamp-2 w-full text-xs leading-4 wrap-anywhere text-muted-foreground">
+              <span className="mt-0.5 line-clamp-2 w-full text-xs leading-4 whitespace-pre-line wrap-anywhere text-muted-foreground"
+                style={{ WebkitLineClamp: Math.max(1, Math.floor((height - 92) / 16)) }}>
                 {beat.body || page?.scene || "Développer cette piste…"}
               </span>
               <span className="mt-auto flex w-full items-center gap-1.5 truncate text-[10px] font-medium">
@@ -91,8 +96,11 @@ export function StoryMap({ board, beats, drag, click, pulling }: Props) {
                 {beat.character && <span className="ml-auto truncate text-muted-foreground">{beat.character}</span>}
               </span>
             </button>
+            {active && !linking && !pulling && !trail.length && (
+              <CardCorners beat={beat} original={selected} color={color} drag={drag} />
+            )}
             <button type="button" title="Tirer vers une carte pour les relier ou dans le vide pour en créer une" aria-label={`Relier · ${beatTitle(beat)}`}
-              onPointerDown={event => drag(event, beat, true)} onClick={() => click(beat.id, true)}
+              onPointerDown={event => drag(event, beat, "link")} onClick={() => click(beat.id, true)}
               className="absolute top-1/2 -right-3 flex size-6 -translate-y-1/2 cursor-crosshair touch-none items-center justify-center rounded-full bg-card">
               <span className="grid size-3 place-items-center rounded-full border-2 border-card transition-all group-hover:size-6 group-focus-within:size-6"
                 style={{ backgroundColor: color }}>
