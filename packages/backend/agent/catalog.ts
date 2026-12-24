@@ -1,4 +1,4 @@
-// The agent menu and subscription page follow the catalog order.
+// Catalog order determines the subscription page order and breaks usage ties in the agent menu.
 // Keep IDs stable because conversations persist them.
 export const trameChat = {
   "trame/flash-lite": {

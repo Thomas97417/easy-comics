@@ -7,6 +7,10 @@ const levels = {
   Élevée: { bars: 3, color: "bg-primary" },
 } satisfies Record<ModelUsage, { bars: number; color: string }>;
 
+export function usageLevel(usage?: ModelUsage) {
+  return usage ? levels[usage].bars : 0;
+}
+
 export function ModelUsageIndicator({ usage, compact = false }: { usage: ModelUsage; compact?: boolean }) {
   const { bars, color } = levels[usage];
   const description = "Consommation estimée · " + usage;
