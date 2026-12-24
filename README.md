@@ -424,6 +424,8 @@ Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaqu
 
 Dans la barre du haut de l’atelier, ouvrez **Scénario**, à côté d’**Aperçu**. Les trois onglets permettent de passer d’une intrigue de série aux répliques d’une page.
 
+**Rattacher un projet à une série.** Dans un brouillon indépendant, cliquez sur **Rattacher à une série** à côté d’**Exporter** (icône de maillons sur petit écran). Sélectionnez une série du même format ou choisissez **Créer une série** et saisissez son titre. Le projet reste ouvert et privé. Si la série n’a pas encore de trame, celle de l’onglet **Série** est reprise. Un brouillon local reste sur cet appareil, sauf si vous cochez **Enregistrer aussi le projet sur mon compte**.
+
 Le panneau d’écriture est replié à l’ouverture. Utilisez **Scénario général** ou **Scénario de la série** en haut à droite pour le déplier. Il se superpose à la trame, à droite sur ordinateur et en bas sur mobile. Cliquez sur une carte pour ouvrir ses détails sans déplacer le schéma ni changer le zoom. Le même bouton permet de les replier sans perdre la sélection.
 
 **Changer de chapitre.** Pour un projet rattaché à une série, les flèches autour de **Chapitre** ouvrent le chapitre précédent ou suivant. Le chevron affiche les chapitres et brouillons de la série et propose **Nouveau chapitre**. Depuis **Série**, double-cliquez sur une carte avec un **Chapitre prévu** pour l’ouvrir. Si plusieurs brouillons correspondent au prochain numéro, choisissez-en un dans la liste. Chaque projet ouvert conserve le zoom et la position de sa trame pendant la session. Depuis **Pages et dialogues**, les flèches gardent cette vue.

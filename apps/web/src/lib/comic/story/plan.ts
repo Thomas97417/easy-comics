@@ -10,6 +10,13 @@ export const emptyPlan: StoryPlan = {
   threads: [{ id: "main", name: "Fil principal", color: "coral" }],
   beats: [], links: [], summary: "",
 };
+
+export function hasStoryContent(plan?: StoryPlan) {
+  const initial = emptyPlan.threads[0];
+  return !!plan && (!!plan.summary.trim() || !!plan.beats.length ||
+    plan.threads.some(t => t.id !== initial.id || t.name !== initial.name || t.color !== initial.color));
+}
+
 export const cardWidth = 212;
 export const cardHeight = 134;
 const gapX = 104, gapY = 68;

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import type { StudioSave } from "@/hooks/use-studio-save";
 import { downloadBlob } from "@/lib/comic/export";
 import { scriptText } from "@/lib/comic/script";
 import { planText } from "@/lib/comic/story/plan";
@@ -12,6 +13,7 @@ import { ChapterNavigation } from "./chapter-navigation";
 import { Manuscript } from "./manuscript";
 import type { Locate } from "./script-page";
 import { ScriptHeading, ScriptWindow } from "./script-window";
+import { SeriesAttachment } from "./series-attachment";
 import { useStory } from "./story-studio";
 import { ChapterJump, useChapterNavigation } from "./use-chapter-navigation";
 
@@ -21,8 +23,9 @@ const views = [
   { id: "pages", label: "Pages et dialogues", Icon: MessagesSquare },
 ] as const;
 
-export function ScriptEditor({ editor, onLocate, onClose }: {
+export function ScriptEditor({ editor, save, onLocate, onClose }: {
   editor: ComicEditor;
+  save: StudioSave;
   onLocate: Locate;
   onClose: () => void;
 }) {
@@ -56,9 +59,9 @@ export function ScriptEditor({ editor, onLocate, onClose }: {
           const tab = views.find(t => t.id === value);
           if (tab && tab.id !== view) show(tab.id);
         }} className="min-h-0 flex-1 gap-0">
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-3">
+          <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-3">
             <ScriptHeading title={title} />
-            <TabsList aria-label="Vues du scénario" className="rounded-lg max-md:order-last max-md:w-full">
+            <TabsList aria-label="Vues du scénario" className="rounded-lg max-md:order-last max-md:col-span-2 max-md:w-full">
               {views.map(({ id, label, Icon }) => id === "chapter" && navigation ?
                 <ChapterNavigation key={id} editor={editor} navigation={navigation} /> : (
                 <TabsTrigger key={id} value={id} aria-label={label}
@@ -69,10 +72,13 @@ export function ScriptEditor({ editor, onLocate, onClose }: {
                 </TabsTrigger>
               ))}
             </TabsList>
-            <Button variant="outline" aria-label="Exporter (.txt)" title="Exporter le scénario au format texte"
-              className="mr-8 cursor-pointer justify-self-end rounded-md max-sm:absolute max-sm:top-2 max-sm:right-2 max-sm:px-1.5" onClick={download}>
-              <Download /><span className="max-lg:hidden">Exporter (.txt)</span>
-            </Button>
+            <div className="mr-8 flex items-center justify-self-end gap-2">
+              <SeriesAttachment editor={editor} save={save} />
+              <Button variant="outline" aria-label="Exporter (.txt)" title="Exporter le scénario au format texte"
+                className="cursor-pointer rounded-md max-sm:px-1.5" onClick={download}>
+                <Download /><span className={navigation ? "max-lg:hidden" : "max-xl:hidden"}>Exporter (.txt)</span>
+              </Button>
+            </div>
           </header>
           {views.map(({ id }) => (
             <TabsContent key={id} value={id} className="flex min-h-0 min-w-0 flex-col [&[hidden]]:hidden">

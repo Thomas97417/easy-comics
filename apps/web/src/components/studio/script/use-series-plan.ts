@@ -5,7 +5,7 @@ import { parseSeries, readSeries, subscribeToSeries, writeSeries } from "@/lib/c
 import { toast } from "@/components/ui/toast";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { comicActionMessage } from "@/lib/comic/errors";
-import { emptyPlan, type PlanChange, type StoryPlan } from "@/lib/comic/story/plan";
+import { emptyPlan, hasStoryContent, type PlanChange, type StoryPlan } from "@/lib/comic/story/plan";
 
 type History = {
   key: string;
@@ -25,6 +25,7 @@ export function useSeriesPlan(editor: ComicEditor, opened: boolean, ownerId?: st
   const series = useQuery(api.comicSeries.getMine, isAuthenticated && seriesId ? { seriesId } : "skip");
   const save = useMutation(api.comicSeries.saveStoryPlan);
   const [history, setHistory] = useState<History>();
+  const [attached, setAttached] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const cloud = series?.plotRevision !== undefined;
@@ -54,6 +55,20 @@ export function useSeriesPlan(editor: ComicEditor, opened: boolean, ownerId?: st
     });
   }
 
+  // Seul un rattachement explicite peut amorcer une trame partagée. Ne jamais
+  // réimporter la copie du fichier au gré des réouvertures du chapitre.
+  useEffect(() => {
+    if (!shared || series._id !== attached) return;
+    setAttached(undefined);
+    const source = editor.comic.seriesPlot;
+    if (!source || !hasStoryContent(source)) return;
+    if (hasStoryContent(plan) || dirty || (cloud && hasStoryContent(local?.plan))) {
+      toast.info("La série possède déjà une trame. Celle du projet reste dans le fichier du chapitre.");
+      return;
+    }
+    change(() => source);
+  }, [attached, shared, series, editor.comic.seriesPlot, plan, dirty, cloud, local]);
+
   async function commit() {
     if (!active || saving || !dirty || !shared || conflict) return;
     const saved = active.current;
@@ -80,7 +95,7 @@ export function useSeriesPlan(editor: ComicEditor, opened: boolean, ownerId?: st
   const undo = active?.past.at(-1);
   const redo = active?.future[0];
   return {
-    plan, change, series, project, shared, seriesId, dirty, saving, commit, error, conflict, cloud,
+    plan, change, series, project, shared, seriesId, dirty, saving, commit, error, conflict, cloud, setAttached,
     importable: (cloud && local?.plan) || editor.comic.seriesPlot,
     chapter: project?.chapter ?? (series ? series.chapterCount + 1 : undefined),
     loading: (!!projectId && project === undefined) || (!!seriesId && isAuthenticated && series === undefined),

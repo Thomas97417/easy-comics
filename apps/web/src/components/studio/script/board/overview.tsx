@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Lightbulb, Sparkles, Unlink, Waypoints } from "lucide-react";
 import { threadColors } from "@my-better-t-app/backend/story-plan";
 import { Button } from "@/components/ui/button";
-import { beatTitle, openQuestions, type StoryThread } from "@/lib/comic/story/plan";
+import { beatTitle, hasStoryContent, openQuestions, type StoryThread } from "@/lib/comic/story/plan";
 import { TextField } from "../../inspector-fields";
 import { colorNames, colors } from "./palette";
 import type { Board } from "./use-board";
@@ -65,7 +65,7 @@ export function Overview({ board }: { board: Board }) {
         className="field-sizing-content min-h-40 max-h-80 text-[13px]"
         placeholder={series ? "Thème, enjeux, évolution des personnages, fin envisagée…" : "L’intrigue, les enjeux, le point de bascule…"}
         onCommit={summary => series ? board.change(current => ({ ...current, summary })) : editor.setScenario(summary)} />
-      {series && author.series.shared && author.series.importable && !plan.summary && !plan.beats.length && (
+      {series && author.series.shared && hasStoryContent(author.series.importable) && !hasStoryContent(plan) && (
         <Button variant="outline" className="w-full cursor-pointer rounded-md"
           onClick={() => board.change(() => author.series.importable!)}>Importer la trame locale</Button>
       )}

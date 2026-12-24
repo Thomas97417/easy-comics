@@ -1,6 +1,7 @@
 import { CreationContext, CreationDialog, type CreationTool } from "./creation/creation-dialog";
 import { Activity, useEffect, useId, useRef, useState } from "react";
 import { useComicProject, type ComicProject, type ComicProjectOptions } from "@/hooks/use-comic-project";
+import { useStudioSave } from "@/hooks/use-studio-save";
 import { StudioIdContext } from "./studio-ids";
 import { ColorPageContext } from "./colors/color-page";
 import { useProjectTab } from "./projects/project-tab";
@@ -41,7 +42,7 @@ export function ComicStudio({ conversation, ...options }: Props) {
       <Activity mode={tab && !tab.active ? "hidden" : "visible"}>
         <StudioAgentProvider>
           <NumberPreviewProvider>
-            <StudioEditor project={project} conversation={conversation} />
+            <StudioEditor project={project} conversation={conversation} ownerId={tab?.ownerId} />
           </NumberPreviewProvider>
         </StudioAgentProvider>
       </Activity>
@@ -49,7 +50,7 @@ export function ComicStudio({ conversation, ...options }: Props) {
   );
 }
 
-function StudioEditor({ project, conversation }: { project: ComicProject; conversation?: string | null }) {
+function StudioEditor({ project, conversation, ownerId }: { project: ComicProject; conversation?: string | null; ownerId?: string }) {
   const [creation, setCreation] = useState<CreationTool | null>(null);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
@@ -72,6 +73,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
   });
   const preview = useStudioReview(project, agentConversations);
   const { editor, readOnly } = preview;
+  const save = useStudioSave(editor, ownerId);
   const story = useStoryStudio(editor, dialog === "script", () => setDialog("script"), pageId => {
     if (pageId) preview.locate(pageId, []);
     if (!agentConversations.current && !agentConversations.draftId) agentConversations.start();
@@ -147,7 +149,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
   const content = (
     <StudioAnnotationContext value={annotations}>
       <CreationContext value={setCreation}>
-        <StudioHeader editor={editor} openDialog={setDialog} />
+        <StudioHeader editor={editor} save={save} openDialog={setDialog} />
         <MangaEditorContext value={manga}>
           <TraceCanvasProvider page={preview.page} onVisit={({ pageId, layerIds, reviewId }) => {
             preview.locate(pageId, layerIds, reviewId);
@@ -246,6 +248,7 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
           <StudioDialogs
             key={typeof dialog === "string" ? dialog : dialog.rename}
             editor={editor}
+            save={save}
             dialog={dialog}
             onLocate={(pageId, ids) => {
               preview.locate(pageId, ids);
