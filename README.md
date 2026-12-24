@@ -473,6 +473,14 @@ bunx --bun convex run comicTags:backfill
 
 Elle traite les publications par lots de 32, programme les lots suivants et marque les chapitres traités pour éviter tout double comptage. Attendre la fin des lots avant de publier le frontend. Cette opération lit les publications existantes et initialise les totaux de pages et de lectures récentes des séries. Les changements de visibilité et les nouvelles publications mettent ensuite ces totaux à jour au fil de l’eau.
 
+Pour accélérer l’annuaire sur un déploiement qui possède déjà des compteurs de tags ou de lectures, exécuter une fois la commande suivante depuis `packages/backend` après la mise à jour des fonctions Convex. Si les deux reprises précédentes sont déjà terminées, seule cette commande est nécessaire.
+
+```bash
+bunx --bun convex run comicTags:backfillTotals
+```
+
+La commande additionne les effectifs des groupes de tags par lots de 128, programme la suite automatiquement et peut être relancée sans doublon. Elle conserve les compteurs de séries déjà calculés et retire les anciens totaux de popularité répartis sur 16 documents. Elle ne relit ni les séries ni les chapitres et laisse intactes les lectures. Pendant la reprise, l’annuaire continue à compter les séries à partir du catalogue.
+
 Pour réparer uniquement les liens manquants vers les compteurs sur un catalogue à jour, la commande suivante traite jusqu’à 64 séries par transaction et programme automatiquement la suite. Elle ne met pas à niveau les groupes déjà associés à une série.
 
 ```bash
@@ -489,7 +497,13 @@ tag:Action tag:Aventure -tag:Horreur statut:"En cours" chapitres:>=1 pages:>=5
 
 Les tags inclus doivent tous être présents. Utiliser des guillemets pour les tags en plusieurs mots. Les comparaisons acceptent `<`, `<=`, `=`, `>=` et `>`. Les filtres sont interprétés dans le navigateur avant validation.
 
-La page `/tags` répertorie les tags des séries publiques. Chaque tag utilisé possède une page dédiée, par exemple `/tags/action`, référencée dans le sitemap. Les tags inconnus ou sans série publique renvoient une erreur 404. Le classement sur sept jours attribue chaque lecture publique comptabilisée à chacun des tags actuels de la série. L’annuaire additionne les compteurs des séries actives par lots, sans relire l’historique des visites. Les lectures qui expirent mettent également à jour le compteur de la série.
+La page `/tags` répertorie les tags des séries publiques. Chaque tag utilisé possède une page dédiée, par exemple `/tags/action`, référencée dans le sitemap. Les tags inconnus ou sans série publique renvoient une erreur 404. Après la reprise, l’annuaire lit le nombre de séries par tag dans un document de `tagTotals`. Toute modification des tags ou de la visibilité d’une série met à jour ces nombres dans la même transaction.
+
+Le classement populaire attribue les lectures publiques des sept derniers jours à chacun des tags actuels de la série. La première visite de `/tags` lit les compteurs des séries actives par lots de 512 et enregistre le classement complet dans un document de `weeklyTagCache`. Ce résultat, même vide, est partagé pendant six heures à compter de la fin du calcul. Les visites suivantes ne prolongent pas cette durée. Seule la première visite après expiration relance le calcul. Le survol du lien, une nouvelle lecture et son expiration sept jours plus tard ne modifient pas le cache.
+
+Un verrou réserve le calcul à une seule visite. Les autres visiteurs attendent jusqu’à environ trois secondes avant de recevoir le dernier classement disponible. Si le calcul échoue, l’annuaire conserve le dernier résultat et la visite suivante peut réessayer. En cas d’interruption brutale, le verrou expire après une minute. Les compteurs de séries restent indépendants de ce délai.
+
+Chaque paire identifiant de tag et compteur occupe huit octets dans les deux tables. La clé des tags et le format binaire sont persistants. Toute modification de ces règles ou tout renommage de tag en base nécessite une migration des totaux et une invalidation du cache.
 
 Une série accepte les tags distincts de la [liste commune](packages/backend/series-tags.ts). Le catalogue conserve une entrée par tag et une sans tag pour les six tris. Convex utilise les index de statut, de chapitres et de pages quand le tri le permet. Pour les autres tris, il peut parcourir plusieurs lignes du catalogue avant de remplir une page. Il vérifie le format, le statut, le nombre de pages et de chapitres sur ces lignes avant de charger les fiches et de vérifier les tags restants.
 
@@ -501,7 +515,7 @@ Si la première page des séries récentes sans filtre contient tout le catalogu
 
 La table `seriesTagCombinations` regroupe les séries publiques par ensemble de tags, format, statut, nombre de chapitres publics et total de pages. Chaque série avec des tags contribue à un seul groupe. Un changement de ces critères actualise les groupes concernés dans la même transaction, y compris à la publication d’un chapitre. Les vues et les mentions « J’aime » ne modifient pas ces compteurs. Si chaque série a une combinaison différente, le premier chargement peut comporter autant de groupes que de séries, sans les titres, résumés, identifiants ni couvertures.
 
-La recherche principale propose les cinq tags les plus utilisés à l’ouverture, puis les tags correspondant à la saisie. Elle utilise `comicSeries:tagCounts` pour ne recevoir que les totaux par tag de chaque page.
+La recherche principale propose les cinq tags les plus utilisés à l’ouverture, puis les tags correspondant à la saisie. Elle utilise les mêmes totaux sans filtre que l’annuaire et le sitemap via `comicSeries:tagCounts`. Les requêtes avec filtres continuent à utiliser les combinaisons.
 
 ## Indexer les titres, les noms et la visibilité pour la recherche
 

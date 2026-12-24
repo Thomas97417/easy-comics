@@ -124,14 +124,24 @@ export default defineSchema({
     .index("by_combination_and_publication", ["tagCombination", "lastPublishedAt"])
     .index("by_creator_and_last_publication", ["creatorId", "lastPublishedAt"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
+  weeklyTagCache: defineTable({
+    totals: v.bytes(),
+    expiresAt: v.number(),
+    refreshingSince: v.optional(v.number()),
+  }),
+  tagTotals: defineTable({
+    bucket: v.number(),
+    totals: v.bytes(),
+  }).index("by_bucket", ["bucket"]),
   seriesTagCombinations: defineTable({
+    summed: v.optional(v.literal(true)),
     tags: seriesTagList,
     webtoon: v.optional(v.literal(true)),
     releaseStatus: v.optional(seriesStatus),
     publicPageCount: v.optional(v.number()),
     chapterCount: v.optional(v.number()),
     count: v.number(),
-  }).index("by_details_pages", ["chapterCount", "releaseStatus", "webtoon", "tags", "publicPageCount"]),
+  }).index("by_summed", ["summed"]).index("by_details_pages", ["chapterCount", "releaseStatus", "webtoon", "tags", "publicPageCount"]),
   seriesCatalog: defineTable({
     webtoon: v.optional(v.literal(true)),
     releaseStatus: v.optional(seriesStatus),
@@ -197,7 +207,9 @@ export default defineSchema({
     count: v.number(),
     weeklyCount: v.optional(v.number()),
     weeklyTags: v.optional(seriesTagList),
-  }).index("by_target", ["targetId"]).index("by_weekly_tags", ["weeklyTags"]),
+    // Ancien format, jusqu’au changement de tags ou à l’expiration de la dernière vue.
+    countedTags: v.optional(seriesTagList),
+  }).index("by_target", ["targetId"]).index("by_weekly_series", ["weeklyTags", "countedTags"]),
   creatorViewCounts: defineTable({
     creatorId: v.id("creators"),
     count: v.number(),

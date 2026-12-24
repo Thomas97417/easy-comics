@@ -29,8 +29,8 @@ export async function syncSeriesCatalog(ctx: MutationCtx, seriesId: Id<"series">
   }
   const views = await getViewCounter(ctx, seriesId);
   const tags = tagsForSeries(series);
-  if (views?.weeklyCount && JSON.stringify(views.weeklyTags) !== JSON.stringify(tags)) {
-    await ctx.db.patch(views._id, { weeklyTags: tags });
+  if (views?.weeklyCount && JSON.stringify(views.weeklyTags ?? views.countedTags) !== JSON.stringify(tags)) {
+    await ctx.db.patch(views._id, { weeklyTags: tags, countedTags: undefined });
   }
   const values = {
     seriesId,

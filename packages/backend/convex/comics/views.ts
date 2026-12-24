@@ -53,12 +53,18 @@ async function adjustSeriesViews(ctx: MutationCtx, seriesId: Id<"series">, weekl
   const counter = await getViewCounter(ctx, seriesId);
   const count = (counter?.count ?? 0) + lifetimeDelta;
   const weeklyCount = Math.max(0, (counter?.weeklyCount ?? 0) + weeklyDelta);
-  let weeklyTags = weeklyCount ? counter?.weeklyTags : undefined;
-  if (weeklyCount && !weeklyTags) {
+  // Une lecture ordinaire ne doit pas déplacer une série d'une plage de l'index
+  // à l'autre pendant que le classement est en cours de calcul.
+  if (weeklyCount && counter && (counter.weeklyTags ?? counter.countedTags)) {
+    await ctx.db.patch(counter._id, { count, weeklyCount });
+    return count;
+  }
+  let weeklyTags;
+  if (weeklyCount) {
     const series = await ctx.db.get(seriesId);
     weeklyTags = series ? tagsForSeries(series) : [];
   }
-  if (counter) await ctx.db.patch(counter._id, { count, weeklyCount, weeklyTags });
+  if (counter) await ctx.db.patch(counter._id, { count, weeklyCount, weeklyTags, countedTags: undefined });
   else await ctx.db.insert("comicViewCounts", { targetId: seriesId, count, weeklyCount, weeklyTags });
   return count;
 }

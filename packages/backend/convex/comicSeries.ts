@@ -15,6 +15,7 @@ import {
   chapterSeries, comicText, creatorRelationship, findProjectByDraft, normalizeSearchText, publicationCard,
   publicCreatorSeries, requireComicUser, seriesCard, seriesLike,
 } from "./comics/shared";
+import { pendingUsage, usageTotals } from "./comics/tagTotals";
 import { releaseInfo } from "./comics/seriesInfo";
 import { legacyCards } from "./agent/cardSeries";
 import { mergedGuide, saveGuide, seriesGuide } from "./agent/seriesGuide";
@@ -185,6 +186,12 @@ export const tagCounts = query({
   args: catalogFilters,
   handler: async (ctx, { paginationOpts, ...filters }) => {
     validateCatalogFilters(filters);
+    const global = Object.keys(filters).length === 0;
+    if (global && !(await pendingUsage(ctx).first()) && !(await pendingTagCombinations(ctx).first())) {
+      // Un ancien client peut encore demander la suite après la fin de la reprise.
+      const page = paginationOpts.cursor === null ? await usageTotals(ctx) : [];
+      return { page, isDone: true, continueCursor: "" };
+    }
     const result = await tagCombinationPage(ctx, paginationOpts);
     const counts = countSeriesTags(result.page, filters);
     return { ...result, page: Array.from(counts, ([tag, count]) => ({ tag, count })) };

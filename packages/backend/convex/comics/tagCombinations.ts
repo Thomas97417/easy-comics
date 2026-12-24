@@ -2,6 +2,7 @@ import type { PaginationOptions } from "convex/server";
 import { tagsForSeries } from "../../series-tags";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { changeTagUsage } from "./tagTotals";
 import { publicChapterCount } from "./visibility";
 
 function publicTags(series: Doc<"series">) {
@@ -24,7 +25,9 @@ export async function syncTagCombination(ctx: MutationCtx, series: Doc<"series">
   const group = tags.length ? await ctx.db.query("seriesTagCombinations")
     .withIndex("by_details_pages", q => q.eq("chapterCount", chapterCount).eq("releaseStatus", releaseStatus)
       .eq("webtoon", webtoon).eq("tags", tags).eq("publicPageCount", publicPageCount)).unique() : null;
-  const details = { tags, webtoon, releaseStatus, chapterCount, publicPageCount };
+  // Un ancien groupe encore en attente sera ajouté avec son effectif à la reprise.
+  await changeTagUsage(ctx, previous?.summed ? previous.tags : [], !group || group.summed ? tags : []);
+  const details = { tags, webtoon, releaseStatus, chapterCount, publicPageCount, summed: true as const };
   // Pour une combinaison unique, une publication ne nécessite qu'une mise à jour en place.
   if (previous?.count === 1 && tags.length && !group) {
     await ctx.db.patch(previous._id, details);

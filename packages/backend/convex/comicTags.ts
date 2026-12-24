@@ -1,24 +1,52 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { SeriesTag } from "../series-tags";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, query } from "./_generated/server";
+import { action, internalMutation, query } from "./_generated/server";
 import { syncSeriesCatalog } from "./comics/seriesCatalog";
+import { refresh, snapshot } from "./comics/tagPopularity";
+import { migrateTagTotals } from "./comics/tagTotals";
 import { indexPublication } from "./comics/views";
 
-// Seules les séries lues ces sept derniers jours ont des tags dans cet index.
-// Les pages de résultats ne contiennent ni série ni identifiant de visiteur.
+// Lecture du dernier classement publié, compatible avec les pages déjà ouvertes.
+// Aucun abonnement à cette requête ne déclenche de recalcul à l’expiration.
 export const weekly = query({
-  args: { paginationOpts: paginationOptsValidator },
+  args: { paginationOpts: v.optional(paginationOptsValidator) },
   handler: async (ctx, { paginationOpts }) => {
-    const result = await ctx.db.query("comicViewCounts")
-      .withIndex("by_weekly_tags", q => q.gt("weeklyTags", undefined)).paginate(paginationOpts);
-    const totals = new Map<SeriesTag, number>();
-    for (const row of result.page) {
-      for (const tag of new Set(row.weeklyTags)) totals.set(tag, (totals.get(tag) ?? 0) + (row.weeklyCount ?? 0));
+    const result = await snapshot(ctx);
+    return { ...result, page: paginationOpts?.cursor ? [] : result.page, isDone: true, continueCursor: "" };
+  },
+});
+
+export const popular = action({
+  args: {},
+  handler: async (ctx): Promise<{ tag: SeriesTag; count: number }[]> => {
+    const read = () => ctx.runQuery(api.comicTags.weekly, {});
+    const current = await read();
+    if (current.expiresAt > Date.now()) return current.page;
+
+    const lease = await ctx.runMutation(internal.comics.tagPopularity.claim, {});
+    if (lease !== null) {
+      const updated = await refresh(ctx, lease, current.page);
+      if (updated) return updated;
     }
-    return { ...result, page: Array.from(totals, ([tag, count]) => ({ tag, count })) };
+    // Une visite simultanée attend brièvement la publication du même résultat.
+    for (const delay of [0, 50, 100, 200, 400, 800, 1600]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+      const latest = await read();
+      if (latest.expiresAt > Date.now()) return latest.page;
+    }
+    return current.page;
+  },
+});
+
+export const backfillTotals = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const result = await migrateTagTotals(ctx);
+    if (result.hasMore) await ctx.scheduler.runAfter(0, internal.comicTags.backfillTotals, {});
+    return result;
   },
 });
 
