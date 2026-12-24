@@ -149,7 +149,6 @@ export function Messages({
                 <p className="whitespace-pre-wrap" aria-busy="true">{turn.partial}</p>
               )}
               {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
-              <GeneratedImages draftKey={draftKey} outputs={turn.outputs} />
               {hasActions && plan && (
                 <Storyboard
                   sheets={sheets}
@@ -167,6 +166,11 @@ export function Messages({
                   openConnections={openConnections}
                 />
               )}
+              <GeneratedImages
+                draftKey={draftKey}
+                turn={turn}
+                generationTotal={current && turn.status === "drawing" ? count : 0}
+              />
               <TurnSummary turn={turn} />
               <DirectorReview turn={turn} director={current ? proposal.director : undefined} />
               {replay && turn.status === "applied" && !turn.excluded?.length && !!turn.outputs.length &&
@@ -179,9 +183,7 @@ export function Messages({
               )}
               {current && (
                 <TurnActivity
-                  target={targets.get(turn.outputs.length + 1)}
                   turn={turn}
-                  turns={turns}
                   imageCount={count}
                   busy={busy}
                   connections={connections}

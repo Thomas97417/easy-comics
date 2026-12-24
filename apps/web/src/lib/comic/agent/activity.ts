@@ -71,7 +71,7 @@ export function activitySteps(
   operations: Operation[] = [], activity: string[] = [], imageCosts: Charge[] = [],
   locations?: (ActivityStep["location"] | null)[],
 ): ActivityStep[] {
-  // The current illustration has its own progress bar next to the storyboard.
+  // The current illustration has its own card next to the storyboard.
   const steps = operations.flatMap((op, index): ActivityStep[] => {
     if (op.tool === "illustration" && op.status === "running") return [];
     // Historical staged plans kept their original alert after a successful repair.
