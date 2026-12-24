@@ -5,7 +5,6 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { TopupLink } from "@/components/subscription/topup-link";
 import { Button } from "@/components/ui/button";
-import { IllustrationProgress } from "./illustration-progress";
 import { TurnModel, useTurnModel } from "./turn-model";
 import { useTurnProvider } from "./studio-agent";
 import { ConnectProvider } from "./connections";
@@ -14,9 +13,7 @@ import type { useProposal } from "./use-proposal";
 
 type Props = {
   turn: Turn;
-  turns: Turn[];
   imageCount: number;
-  target?: string;
   busy: boolean;
   connections: ProviderConnections;
   openConnections: OpenConnections;
@@ -24,7 +21,7 @@ type Props = {
   proposal: Pick<ReturnType<typeof useProposal>, "working" | "dismiss" | "loading" | "failure" | "showing" | "showPreview" | "apply" | "review">;
 };
 
-export function TurnActivity({ turn, turns, imageCount, target, busy, connections, openConnections, run, proposal }: Props) {
+export function TurnActivity({ turn, imageCount, busy, connections, openConnections, run, proposal }: Props) {
   const resume = useMutation(api.agent.turns.resume);
   const failed = turn.status === "failed";
   const [choice, setChoice] = useState<{ image: boolean; model: string }>();
@@ -38,24 +35,12 @@ export function TurnActivity({ turn, turns, imageCount, target, busy, connection
   const connected = connections[provider];
   const ready = turn.status === "ready";
   const done = turn.outputs.length;
-  const drawing = turn.operations?.find((op) =>
-    op.tool === "illustration" && op.image === done + 1 && op.status === "running");
   const error = ready ? proposal.failure : failed ? turn.error : undefined;
   const hasChanges = ready && proposal.review?.count !== 0;
-  if (turn.status === "planning" || (ready && !proposal.apply)) return null;
+  if (inProgress || (ready && !proposal.apply)) return null;
 
   return (
     <div className="space-y-2.5">
-      {turn.status === "drawing" && done < imageCount && (
-        <IllustrationProgress
-          image={done + 1}
-          total={imageCount}
-          target={target}
-          startedAt={drawing?.startedAt}
-          model={model}
-          turns={turns}
-        />
-      )}
       {error && (
         <div
           role="alert"

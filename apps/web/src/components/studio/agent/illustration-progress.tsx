@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Image, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { estimatedIllustrationFraction, illustrationDurationMs } from "@/lib/comic/agent/illustration-progress";
 import { Elapsed } from "./operation-line";
@@ -33,9 +33,9 @@ function IllustrationEstimate({ image, startedAt, model, turns }: Illustration &
       aria-label={`Progression estimée de l’image ${image}`}
       aria-valuenow={percent}
       title="Progression estimée"
-      className="flex items-center gap-1 text-lg font-medium tabular-nums"
+      className="flex items-center gap-0.5 text-sm font-medium tabular-nums"
     >
-      <span className="text-4xl font-semibold tracking-tight">{percent}</span> %
+      <span className="text-[clamp(1.5rem,20cqw,2.25rem)] leading-none font-semibold tracking-tight">{percent}</span> %
     </span>
   );
 }
@@ -44,20 +44,22 @@ type Props = Illustration & { startedAt?: number; total: number; target?: string
 
 export function IllustrationProgress({ total, target, startedAt, ...props }: Props) {
   return (
-    <Card className="gap-0 rounded-xl border py-0 ring-0">
-      <div className="illustration-preview relative isolate grid h-24 place-items-center overflow-hidden bg-accent">
+    <Card className="@container size-full gap-0 rounded-md border py-0 ring-0">
+      <div className="illustration-preview relative isolate flex min-h-0 flex-1 flex-col items-center justify-center gap-1 overflow-hidden bg-accent">
         <span aria-hidden className="illustration-sheen absolute inset-0 -z-10" />
-        {startedAt === undefined ? <Sparkles aria-hidden className="size-7" /> : (
+        {startedAt === undefined ? <Sparkles aria-hidden className="size-6" /> : (
           <IllustrationEstimate key={startedAt} startedAt={startedAt} {...props} />
         )}
+        <span aria-hidden className="text-[11px] leading-4 font-medium">
+          {total === 1 ? "Génération…" : `Image ${props.image} sur ${total}`}
+        </span>
       </div>
-      <div className="flex items-start gap-2 px-3 py-2.5 leading-4">
-        <Image aria-hidden className="size-4 shrink-0 text-primary" />
-        <div role="status" className="min-w-0 flex-1">
-          <p className="font-medium">
+      <div className="flex min-h-6 items-center gap-1 px-1.5 py-1 text-[clamp(10px,8cqw,11px)] leading-4">
+        <div role="status" className="min-w-0 flex-1 truncate" title={target}>
+          <span className="sr-only">
             {total === 1 ? "Génération de l’image…" : `Génération de l’image ${props.image} sur ${total}…`}
-          </p>
-          {target && <p className="mt-0.5 text-[11px] text-muted-foreground">{target}</p>}
+          </span>
+          {target && <span>{target}</span>}
         </div>
         {startedAt !== undefined && <Elapsed key={startedAt} startedAt={startedAt} />}
       </div>

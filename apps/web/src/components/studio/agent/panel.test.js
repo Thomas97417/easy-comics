@@ -562,13 +562,18 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(mutation).not.toHaveBeenCalled();
     mutation.mockRestore();
     const reply = getByRole("article", { name: "Réponse de l’agent" });
-    const gallery = within(within(reply).getByRole("list", illustrations));
+    const grid = within(reply).getByRole("list", illustrations);
+    const gallery = within(grid);
+    const storyboard = within(reply).getByRole("button", { name: "Ouvrir le découpage" });
+    expect(storyboard.compareDocumentPosition(grid) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const first = gallery.getByRole("button", { name: "Agrandir « Illustration 1 »" });
     const second = { name: "Agrandir « Illustration 2 »" };
     await waitFor(() => expect(first.querySelector("img")?.src).toStartWith("blob:"));
     expect(gallery.queryByRole("button", second)).toBeNull();
-    const progress = getByRole("progressbar", { name: "Progression estimée de l’image 2" });
+    const progress = gallery.getByRole("progressbar", { name: "Progression estimée de l’image 2" });
+    expect(gallery.getAllByRole("listitem")).toEqual([first.closest("li"), progress.closest("li")]);
     const card = within(progress.closest('[data-slot="card"]'));
+    expect(card.getByText("Image 2 sur 2")).toBeTruthy();
     const activity = card.getByRole("status");
     expect(activity.textContent).toContain("Génération de l’image 2 sur 2…");
     expect(activity.textContent).toContain("Page 1 · Case 2");
@@ -599,9 +604,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       updateConversation(true, [{ ...result, status: "ready" }], active._id);
     });
     expect(progress.isConnected).toBe(false);
+    expect(gallery.getAllByRole("listitem")).toHaveLength(2);
+    expect(gallery.getByRole("button", second).closest("li")).toBe(grid.lastElementChild);
     const total = within(reply).getByText("Coût · 0,1118 $US");
-    const storyboard = within(reply).getByRole("button", { name: "Ouvrir le découpage" });
-    expect(storyboard.compareDocumentPosition(total) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(grid.compareDocumentPosition(total) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const details = within(reply).getByRole("button", { name: "2 étapes effectuées" });
     expect(details.getAttribute("aria-expanded")).toBe("false");
     await act(async () => fireEvent.click(details));
@@ -637,7 +643,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       ...active, _id: "new-turn", status: "drawing",
       operations: [{ tool: "illustration", image: 1, status: "running", startedAt: Date.now() - 1200 }],
     }], "new-turn");
-    const next = getByRole("progressbar", { name: "Progression estimée de l’image 1" });
+    const firstSlot = within(getByRole("list", illustrations));
+    expect(firstSlot.getAllByRole("listitem")).toHaveLength(1);
+    expect(firstSlot.queryByRole("button")).toBeNull();
+    const next = firstSlot.getByRole("progressbar", { name: "Progression estimée de l’image 1" });
     expect(Number(next.getAttribute("aria-valuenow"))).toBeGreaterThan(70);
 
     await act(async () => {
