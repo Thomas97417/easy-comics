@@ -1,31 +1,9 @@
-import { motion, newEffect, newSound, sounds, tones, type EffectPreset } from "@/lib/comic/graphics/styles";
+import { motion, newEffect, tones, type EffectPreset } from "@/lib/comic/graphics/styles";
 import type { ComicPage } from "@/lib/comic/model";
 import { ComicSurface } from "../comic-surface";
 import { tileClass } from "./designer-controls";
 
 const paper: ComicPage = { id: "sample", name: "", background: "#ffffff", layers: [], width: 430, height: 180 };
-const samples = sounds.map((preset) => {
-  const layer = newSound(paper, preset);
-  return { ...paper, layers: [{ ...layer, rotation: 0 }] };
-});
-
-export function SoundPresets({ select }: { select: (preset: (typeof sounds)[number]) => void }) {
-  return (
-    <div className="grid grid-cols-3 gap-2">
-      {sounds.map((preset, index) => (
-        <button
-          type="button"
-          className={tileClass}
-          aria-label={`Style ${preset.text}`}
-          onClick={() => select(preset)}
-          key={preset.text}
-        >
-          <ComicSurface page={samples[index]} previewWidth={240} className="w-full rounded-md" />
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function effectSample(preset: EffectPreset) {
   const layer = newEffect(paper, preset);

@@ -1,5 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { comicFonts } from "../comic-fonts";
+import { soundExamples } from "../sound-catalog";
 import { internal } from "../convex/_generated/api";
 import { planRequest } from "../convex/agent/planner";
 import { readRouterPlan } from "../convex/agent/openrouter";
@@ -411,7 +412,7 @@ test("l’agent consulte les modèles, retrouve un effet écrêté et valide un 
     message: "Tonnerre !",
     commands: [
       { tool: "updateLayer", pageId, id: "tone", patch: { effect: { density: 34, color: null }, opacity: 65 } },
-      { tool: "addSound", pageId, id: "boom", panelId: "frame", preset: "boum", text: "BAM", sound: { bend: 30 } },
+      { tool: "addSound", pageId, id: "boom", panelId: "frame", preset: "fantasy-tonnerre", text: "KRRRROUM…", sound: { bend: 30 } },
       { tool: "addEffect", pageId, id: "rain", panelId: "frame", effect: { pattern: "rain", angle: -72 } },
       { tool: "moveLayer", pageId, id: "rain", targetId: "boom", side: "below" },
     ],
@@ -437,9 +438,25 @@ test("l’agent consulte les modèles, retrouve un effet écrêté et valide un 
   expect(toolResult("inspectLayer")).toMatchObject({
     editable: true, layer: { kind: "effect", effect }, panel: { panelId: "frame", frontToBack: ["tone"] },
   });
-  expect(toolResult("getStudioPresets").presets.boum).toMatchObject({ text: "BOUM !", sound: { depth: 12 } });
+  const { presets } = toolResult("getStudioPresets");
+  const ids = soundExamples.map(({ id }) => id);
+  expect(Object.keys(presets)).toEqual(ids);
+  expect(ids).toHaveLength(48);
+  for (const { id, category, label, preset } of soundExamples) {
+    expect(presets[id]).toMatchObject({ category, label, font: preset.font, color: preset.color, sound: preset.sound });
+    expect(presets[id].text).toBeUndefined();
+  }
+  const commands = routerPlanSchema(requests[0]).properties.commands.items.anyOf;
+  const add = commands.find(c => c.properties.tool.enum[0] === "addSound");
+  const patch = commands.find(c => c.properties.tool.enum[0] === "updateLayer").properties.patch.properties;
+  expect(add.required).toContain("text");
+  expect(add.required).not.toContain("preset");
+  expect(add.properties.preset.anyOf[0].enum).toEqual(ids);
+  expect(patch.soundPreset.anyOf[0].enum).toEqual(ids);
+  expect(routerText(requests[0].messages[0])).toContain("texte libre obligatoire");
   expect(toolResult("proposeChanges")).toMatchObject({ valid: true, commands: 4, images: 0 });
   expect(JSON.parse(turn.plan).commands[0].patch.effect).toEqual({ density: 34 });
+  expect(JSON.parse(turn.plan).commands[1]).toEqual(result.commands[1]);
   expect(turn.storyboardSource.layers.find(layer => layer.id === "tone").frameId).toBe("frame");
 });
 

@@ -1,7 +1,8 @@
 "use node";
 import { toolDefinition } from "@tanstack/ai";
 import { z } from "zod";
-import { effects, effectOpacity, soundPresets } from "../../graphic-presets";
+import { effects, effectOpacity } from "../../graphic-presets";
+import { soundGuide } from "../../agent/sound-guide";
 import { shapes } from "../../panel-shapes";
 import { bubbles } from "../../agent/bubbles";
 import { fonts } from "../../agent/font-guide";
@@ -62,7 +63,7 @@ export function studioTools(
       if (category === "fonts") return { fonts };
       if (category === "shapes") return { shapes };
       if (category === "cuts") return cutPresets;
-      if (category === "sounds") return { presets: soundPresets };
+      if (category === "sounds") return { presets: soundGuide };
       return { effects: effects.map(({ name, style }) => ({ name, effect: style, opacity: effectOpacity(style.pattern) })) };
     }),
     toolDefinition({

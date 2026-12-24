@@ -45,3 +45,12 @@
 @import "@fontsource/bubblegum-sans/latin-400.css";
 @import "@fontsource/lora/latin-500.css";
 @import "@fontsource/playfair-display/latin-700.css";
+
+/* Load only the kana slice when a manga sound uses Japanese lettering. */
+@font-face {
+  font-family: "Zen Kaku Gothic New";
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-119-700-normal.woff2") format("woff2");
+  unicode-range: U+30A1-30E1, U+30E3-30ED, U+30EF-30F0, U+30F2-30F4, U+30FB-30FE;
+}

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { ComicFont } from "@/lib/comic/fonts";
-import { motion, newEffect, newSound, sounds, type SoundLayer } from "@/lib/comic/graphics/styles";
+import { defaultSoundCategory } from "@/lib/comic/graphics/sound-catalog";
+import { motion, newEffect, newSound, type SoundLayer } from "@/lib/comic/graphics/styles";
 import { rotatedBounds } from "@/lib/comic/geometry";
 import type { ComicPage, EffectLayer, LayerEntry } from "@/lib/comic/model";
 import type { panelTarget } from "@/lib/comic/panels/contents";
@@ -47,12 +48,13 @@ export function GraphicsDesigner({
   const edit = tool === "editSound" || tool === "editEffect";
   const sound = tool === "sound" || tool === "editSound";
   const target = (edit || editor.canEditFrame) && !frame?.hidden ? frame : undefined;
-  const [custom, setCustom] = useState(edit);
+  const defaultCategory = defaultSoundCategory(editor.comic.webtoon);
+  const defaultPreset = defaultCategory.examples[0].preset;
   const [inside, setInside] = useState(!!target);
   const [draft, change] = useState<Graphic>(() => {
     if (edit && layer?.kind === "effect") return layer;
     if (edit && layer?.kind === "text" && layer.sound) return { ...layer, sound: layer.sound };
-    return sound ? newSound(page, sounds[0], target) : newEffect(page, motion[0], target);
+    return sound ? newSound(page, defaultPreset, target) : newEffect(page, motion[0], target);
   });
   const [previewFont, setPreviewFont] = useState<ComicFont | null>(null);
   const artwork = draft.kind === "text" && previewFont ? { ...draft, font: previewFont } : draft;
@@ -76,7 +78,7 @@ export function GraphicsDesigner({
       title={sound ? "Onomatopées" : "Effets et trames"}
       hint={
         sound
-          ? "Choisissez un style et écrivez votre son. Le texte s’ajuste au cadre."
+          ? "Choisissez un exemple ou écrivez votre son. Le texte s’ajuste au cadre."
           : "Choisissez un motif, puis ajustez son intensité."
       }
       action={edit ? "Appliquer" : inside ? "Ajouter dans la case" : "Ajouter à la page"}
@@ -101,7 +103,7 @@ export function GraphicsDesigner({
                 const next = newEffect(page, motion[0], nextFrame);
                 change({ ...next, name: draft.name, opacity: draft.opacity, effect: draft.effect });
               } else {
-                const { width, height, x, y, rotation, fontSize } = newSound(page, sounds[0], nextFrame);
+                const { width, height, x, y, rotation, fontSize } = newSound(page, defaultPreset, nextFrame);
                 change({ ...draft, width, height, x, y, rotation, fontSize });
               }
             }}
@@ -113,8 +115,8 @@ export function GraphicsDesigner({
         <SoundControls
           layer={draft}
           change={change}
-          custom={custom}
-          onText={() => setCustom(true)}
+          edit={edit}
+          defaultCategory={defaultCategory}
           onPreviewFont={setPreviewFont}
         />
       ) : (
