@@ -98,8 +98,9 @@ const command = z.discriminatedUnion("tool", [
   z.strictObject({ tool: z.literal("addBubble"), ...label, preset, ...bubbleOptions }),
   z.strictObject({ tool: z.literal("addText"), ...label }),
   z.strictObject({
-    tool: z.literal("addSound"), ...graphic, ...lettering, text: text.max(120),
-    preset: soundPreset.optional(), sound: sound.partial().optional(),
+    tool: z.literal("addSound"), ...graphic,
+    text: text.max(120).describe("Bruitage libre à écrire pour cette scène, indépendant du style visuel."),
+    preset: soundPreset.optional(), ...lettering, sound: sound.partial().optional(),
   }),
   z.strictObject({
     tool: z.literal("addEffect"), ...graphic, effect: effect.partial().required({ pattern: true }),

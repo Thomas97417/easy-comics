@@ -5,7 +5,8 @@ import { frameGuide } from "../../agent/composition";
 import { bubbles } from "../../agent/bubbles";
 import { fonts } from "../../agent/font-guide";
 import { pagePresets } from "../../agent/pages";
-import { effects, effectOpacity, soundPresets } from "../../graphic-presets";
+import { effects, effectOpacity } from "../../graphic-presets";
+import { soundGuide } from "../../agent/sound-guide";
 import { shapes } from "../../panel-shapes";
 import { cutPresets } from "../../agent/cuts";
 import type { Doc } from "../_generated/dataModel";
@@ -44,7 +45,7 @@ export async function planInStages(
     return { ...first.meta, ...first.plan };
   }
   const second = await stage("lettering", lettering, {
-    structure: first.plan, cadres: frameGuide(first.plan, context), sounds: soundPresets, bubbles, fonts,
+    structure: first.plan, cadres: frameGuide(first.plan, context), sounds: soundGuide, bubbles, fonts,
     effects: effects.map(({ name, style }) => ({ name, effect: style, opacity: effectOpacity(style.pattern) })),
   }, first.plan);
   operations.push({ tool: "proposeChanges", status: "done", startedAt: Date.now(), detail: planDetail(second.plan) });
