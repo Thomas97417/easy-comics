@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FileText, Maximize2, X } from "lucide-react";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { clamp } from "@/lib/comic/geometry";
@@ -62,7 +62,7 @@ function MessageImageTrigger({
       className={cn(
         "group relative max-w-full rounded-md border text-left transition-colors enabled:cursor-zoom-in hover:border-brand/50",
         illustration
-          ? "block aspect-[4/3] w-full overflow-hidden bg-muted"
+          ? "block size-full overflow-hidden bg-muted"
           : "inline-flex items-center gap-2 bg-background/90 p-1 hover:bg-background",
         removable && "min-w-0 border-transparent bg-transparent hover:bg-accent",
       )}
@@ -91,23 +91,25 @@ function MessageImageTrigger({
 export function ImageGallery({
   images,
   kind,
+  pending,
   className,
   remove,
   busy,
 }: {
   images: ImageGalleryItem[];
   kind: ImageGalleryKind;
+  pending?: ReactNode;
   className?: string;
   remove?: (index: number) => void;
   busy?: boolean;
 }) {
   const [selected, setSelected] = useState(0);
-  if (!images.length) return null;
+  if (!images.length && !pending) return null;
 
   const last = images.length - 1;
   const index = Math.min(selected, last);
   const illustrations = kind === "illustrations";
-  const { source, title } = images[index];
+  const preview = images[index];
   function move(direction: -1 | 1) {
     setSelected((current) => clamp(Math.min(current, last) + direction, 0, last));
   }
@@ -117,7 +119,7 @@ export function ImageGallery({
       <ul
         aria-label={illustrations ? "Illustrations générées" : "Pièces jointes"}
         data-draft-images={!!remove || undefined}
-        className={cn(illustrations ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-1.5", className)}
+        className={cn(illustrations ? "grid grid-cols-2 gap-2 *:aspect-[4/3] *:w-full" : "flex flex-wrap gap-1.5", className)}
       >
         {images.map((image, position) => (
           <li
@@ -144,12 +146,15 @@ export function ImageGallery({
             )}
           </li>
         ))}
+        {pending && <li className="min-w-0">{pending}</li>}
       </ul>
-      <MessageImagePreview
-        source={source}
-        title={title}
-        navigation={last > 0 ? { index, count: images.length, kind, move } : undefined}
-      />
+      {preview && (
+        <MessageImagePreview
+          source={preview.source}
+          title={preview.title}
+          navigation={last > 0 ? { index, count: images.length, kind, move } : undefined}
+        />
+      )}
     </Dialog>
   );
 }

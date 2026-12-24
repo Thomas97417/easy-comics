@@ -1,7 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { toast } from "@/components/ui/toast";
-import { rememberIllustrationDurations } from "@/lib/comic/agent/illustration-progress";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { ProviderKeyPreviews } from "@my-better-t-app/backend/agent/key-preview";
 import type { AgentOptions, DirectProvider, ProviderConnections } from "@my-better-t-app/backend/agent/models";
@@ -144,7 +143,7 @@ function Chats({ conversations, selected, select, draftId, start, connections, k
 }
 
 function ConversationChat({ draftSettings, ...props }: ChatProps & { draftSettings?: AgentOptions }) {
-  const { setTurnProvider, user } = useStudioAgent();
+  const { setTurnProvider } = useStudioAgent();
   const args = { draftKey: props.editor.draftKey, conversationKey: props.conversationKey };
   const thread = useQuery(api.agent.studio.get, { ...args, seriesId: props.editor.comic.targetSeries });
   const syncCards = useMutation(api.agent.studio.syncSeriesCards);
@@ -157,10 +156,6 @@ function ConversationChat({ draftSettings, ...props }: ChatProps & { draftSettin
     }
   }, [args.draftKey, props.selected, seriesId, pendingCard, syncCards]);
   const { results, status, loadMore } = usePaginatedQuery(api.agent.studio.messages, args, { initialNumItems: 10 });
-  const owner = user?._id;
-  useEffect(() => {
-    if (owner) rememberIllustrationDurations(results, owner);
-  }, [owner, results]);
   if (!thread || status === "LoadingFirstPage") return <AgentLoading selected={props.selected} />;
 
   return (
