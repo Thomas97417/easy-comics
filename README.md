@@ -240,7 +240,9 @@ L’agent peut modifier les calques déverrouillés de la planche active. Indiqu
 
 L’agent peut découper une case, dessiner son contour, y placer des calques sous un masque d’écrêtage et changer leur ordre. Les effets, trames et onomatopées restent modifiables dans l’atelier. On peut préciser la direction des traits, la densité des points, la courbure des lettres ou la couleur du contour, sans relancer la génération de l’illustration.
 
-> Dans la deuxième case, dirige les rayons vers le poing et ajoute un « CRAC ! » rouge à contour noir qui dépasse du cadre. Garde le visage et le dialogue bien dégagés.
+Pour une onomatopée, donnez à l’agent le texte exact ou laissez-le imaginer le bruitage de la scène, dans la limite de 120 caractères. Il peut personnaliser les 48 styles de l’atelier ou définir directement le lettrage. Vous pouvez aussi lui demander de réécrire un son en conservant son apparence.
+
+> Dans la deuxième case, fais entendre le freinage du train sur les rails mouillés. Invente un son qui s’étire puis s’interrompt brusquement. Incline les lettres dans le sens du mouvement et laisse le visage dégagé.
 
 Le menu **Police** propose 50 polices réparties en 10 groupes. Recherchez un nom ou une catégorie, même sans les accents. Les aperçus se chargent à mesure qu’ils apparaissent dans le menu. Survolez un nom ou utilisez les flèches du clavier pour essayer une police sur la planche. Appuyez sur Échap pour conserver la police d’origine.
 
@@ -411,6 +413,8 @@ Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaqu
 3. Utilisez **Ajouter dans la case** pour superposer des images, du texte, des bulles ou des effets. Le contour masque automatiquement ce qui dépasse. Sur un calque, cochez **Autoriser le débordement** pour le faire passer devant le cadre. **Voir la case** permet de revenir au cadre, **Sortir de la case** détache le calque.
 4. Pour des calques déjà en place, sélectionnez la case et les calques avec Maj + clic, puis choisissez **Réunir dans une case**. Vous pouvez aussi glisser un calque dans une case déjà groupée depuis la liste des calques.
 5. Les boutons **Ajouter une onomatopée** et **Effets et trames** de la barre d’outils ouvrent les galeries. Si une case est sélectionnée, décochez **Limiter à la case sélectionnée** pour créer sur la page entière. Un double-clic sur le résultat rouvre les réglages.
+
+Dans **Onomatopées**, le menu **Exemples** regroupe les modèles par format (BD, comics, manga, webtoon) et par univers (jeunesse, fantasy, horreur, science-fiction). Choisissez une vignette pour reprendre son texte et son style. Dès que vous écrivez votre propre son, **Garder mon texte** se coche automatiquement. Décochez cette option pour reprendre le texte du prochain exemple.
 
 ### Sélectionner des calques superposés
 

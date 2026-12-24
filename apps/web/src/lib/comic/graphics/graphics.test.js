@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
+import { soundExamples } from "@my-better-t-app/backend/sound-catalog";
 import { newPage, newPanel } from "../model";
 import { insertInPanel } from "../panels/contents";
 import { shapes } from "../panels/geometry";
 import { paintStack } from "../panels/paint";
 import { paintEffect } from "./paint-effect";
 import { paintSound } from "./paint-sound";
+import { matchesSoundPreset } from "./sound-catalog";
 import { effects, newEffect, newSound, sounds } from "./styles";
 
 const page = newPage("Essai");
@@ -47,10 +49,13 @@ test("les huit effets sont distincts et reproductibles sur toutes les tranches",
   expect(new Set(patterns).size).toBe(8);
 });
 
-test("les six styles adaptent le texte saisi à la case et dessinent le relief avant les lettres", () => {
-  for (const preset of sounds) {
+test("tous les exemples adaptent le texte saisi à la case et dessinent le relief avant les lettres", () => {
+  const presets = soundExamples.map(example => example.preset);
+  expect(presets).toEqual(expect.arrayContaining(sounds));
+  for (const preset of presets) {
     const { ctx, calls } = recorder();
     const layer = { ...newSound(page, preset, frame), text: "ÉCLAT!" };
+    expect(matchesSoundPreset(layer, preset)).toBe(true);
     paintSound(ctx, layer);
     const letters = calls.filter(([op]) => op === "fillText").map(([, char]) => char);
     expect(letters.slice(-6).join("")).toBe(layer.text);

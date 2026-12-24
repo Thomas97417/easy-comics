@@ -2,6 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { agent, provider, requestsTo, restoreMocks, routerStream, routerText, sendArgs, setup } from "./fixtures";
 import { needsComposition } from "./composition";
 import { fonts } from "./font-guide";
+import { soundGuide } from "./sound-guide";
 import { planRequest } from "../convex/agent/planner";
 import { defaultOptions } from "./models";
 
@@ -16,7 +17,7 @@ const layout = plan(
 );
 const ink = plan(
   { tool: "addEffect", panelId: "sea", id: "dots", effect: { pattern: "dots" }, opacity: 22 },
-  { tool: "addSound", panelId: "sky", id: "s", preset: "crac", text: "CLAC !", font: "bangers" },
+  { tool: "addSound", panelId: "sky", id: "s", text: "Fffshhh !", font: "bangers", sound: { slant: 30 } },
 );
 const reply = value => routerStream({ content: JSON.stringify(value) });
 
@@ -87,6 +88,12 @@ test("corrige seulement la finition invalide et soumet le plan complet avant tou
   expect(stageData(0).fonts).toBeUndefined();
   expect(stageData(1).fonts).toEqual(fonts);
   expect(stageData(2).fonts).toEqual(fonts);
+  expect(stageData(0).sounds).toBeUndefined();
+  for (const i of [1, 2]) {
+    expect(stageData(i).sounds).toEqual(soundGuide);
+    expect(JSON.stringify(stageData(i).sounds)).not.toMatch(/"text"|CRAC!|Chut…/);
+    expect(routerText(requests[i].messages[0])).toContain("texte libre obligatoire");
+  }
   expect(routerText(requests[2].messages[0])).toContain("Corrige cette étape");
   expect(turn.operations.map(op => op.tool)).toEqual([
     "getStudioPresets", "planArtwork", "planLettering", "repairPlan", "proposeChanges",

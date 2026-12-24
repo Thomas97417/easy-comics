@@ -562,19 +562,19 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(mutation).not.toHaveBeenCalled();
     mutation.mockRestore();
     const reply = getByRole("article", { name: "Réponse de l’agent" });
-    const gallery = within(within(reply).getByRole("list", illustrations));
+    const grid = within(reply).getByRole("list", illustrations);
+    const gallery = within(grid);
+    const storyboard = within(reply).getByRole("button", { name: "Ouvrir le découpage" });
+    expect(storyboard.compareDocumentPosition(grid) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const first = gallery.getByRole("button", { name: "Agrandir « Illustration 1 »" });
     const second = { name: "Agrandir « Illustration 2 »" };
     await waitFor(() => expect(first.querySelector("img")?.src).toStartWith("blob:"));
     expect(gallery.queryByRole("button", second)).toBeNull();
-    expect(getByText("Génération de l’image 2 sur 2…")).toBeTruthy();
-    const progress = getByRole("progressbar", { name: "Progression des illustrations" });
-    expect(progress.max).toBe(2);
-    expect(progress.value).toBe(1);
-    expect(progress.nextElementSibling.style.left).toBe("50%");
-    const activity = progress.closest('[role="status"]');
-    expect(activity.textContent).toMatch(/\d+ s/);
-    expect(activity.textContent).not.toContain("%");
+    const progress = gallery.getByRole("status", { name: "Génération en cours" });
+    expect(gallery.getAllByRole("listitem")).toEqual([first.closest("li"), progress.closest("li")]);
+    expect(progress.textContent).toBe("Image 2 sur 2");
+    expect(within(progress.parentElement).getByText(/^\d+ s$/)).toBeTruthy();
+    expect(grid.textContent).not.toMatch(/%|Page 1|Case 2/);
     expect(getByRole("button", { name: /^Références · Mémoire narrative/ })).toBeTruthy();
     expect(mode.disabled).toBe(true);
     await act(async () => fireEvent.click(stopButton()));
@@ -598,9 +598,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       updateConversation(true, [{ ...result, status: "ready" }], active._id);
     });
     expect(progress.isConnected).toBe(false);
+    expect(gallery.getAllByRole("listitem")).toHaveLength(2);
+    expect(gallery.getByRole("button", second).closest("li")).toBe(grid.lastElementChild);
     const total = within(reply).getByText("Coût · 0,1118 $US");
-    const storyboard = within(reply).getByRole("button", { name: "Ouvrir le découpage" });
-    expect(storyboard.compareDocumentPosition(total) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(grid.compareDocumentPosition(total) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const details = within(reply).getByRole("button", { name: "2 étapes effectuées" });
     expect(details.getAttribute("aria-expanded")).toBe("false");
     await act(async () => fireEvent.click(details));
@@ -636,9 +637,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       ...active, _id: "new-turn", status: "drawing",
       operations: [{ tool: "illustration", image: 1, status: "running", startedAt: Date.now() - 1200 }],
     }], "new-turn");
-    const next = getByRole("progressbar", { name: "Progression des illustrations" });
-    expect(next.value).toBe(0);
-    expect(parseFloat(next.nextElementSibling.style.width)).toBeGreaterThan(35);
+    const firstSlot = within(getByRole("list", illustrations));
+    expect(firstSlot.getAllByRole("listitem")).toHaveLength(1);
+    expect(firstSlot.queryByRole("button")).toBeNull();
+    expect(firstSlot.getByRole("status").textContent).toBe("Image 1 sur 2");
 
     await act(async () => {
       updateConversation(false, [
