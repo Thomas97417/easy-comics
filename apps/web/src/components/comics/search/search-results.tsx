@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import type { TagCounts } from "../series/use-series-tag-counts";
 
 type Suggestions = FunctionReturnType<typeof api.comicSearch.suggestions>;
+const topTags = "Tags les plus utilisés";
 
 export function searchGroups(draft: CatalogSearch, counts: TagCounts, suggestions: Suggestions | undefined, pending: boolean, related: boolean) {
   const text = draft.text || draft.query;
@@ -34,7 +35,7 @@ export function searchGroups(draft: CatalogSearch, counts: TagCounts, suggestion
       })),
     },
     {
-      value: text ? "Tags" : related ? "Tags associés" : "Tags les plus utilisés", icon: Tags, coverSize: undefined,
+      value: text ? "Tags" : related ? "Tags associés" : topTags, icon: Tags, coverSize: undefined,
       items: tags.map(({ tag, count }) => ({
         tag, value: `tag:${tag}`, label: tag, detail: comicSeriesCount(count), image: null,
         // Parcourir les suggestions ne doit pas précharger un catalogue par tag survolé.
@@ -82,15 +83,28 @@ export function SearchResults({ groups, status, onSelect, onTag, hideMessage }: 
       <Autocomplete.Status className="px-3 py-3 text-sm text-muted-foreground empty:hidden">
         {!groups.length && !hideMessage && messages[status]}
       </Autocomplete.Status>
+      {groups[0]?.value === topTags && (
+        <div className="flex items-center justify-between gap-2 px-3 text-xs font-bold">
+          <span className="flex items-center gap-2 text-primary">
+            <Tags className="size-4 shrink-0" aria-hidden="true" /> {topTags}
+          </span>
+          <Link to="/tags" preload={false} onClick={onSelect}
+            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-sm hover:text-primary focus-visible:outline-2 pointer-coarse:min-h-11">
+            Collections <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
       <Autocomplete.List
         aria-busy={status === "pending"}
         className="max-h-[min(70dvh,var(--available-height,55dvh)-1.5rem)] overflow-y-auto overscroll-contain"
       >
         {groups.map(({ value, items, icon: Icon, coverSize }) => (
-          <Autocomplete.Group key={value} className="not-first:mt-1 not-first:border-t not-first:pt-1">
-            <Autocomplete.GroupLabel className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-primary">
-              <Icon className="size-4" aria-hidden="true" /> {value}
-            </Autocomplete.GroupLabel>
+          <Autocomplete.Group key={value} aria-label={value === topTags ? value : undefined} className="not-first:mt-1 not-first:border-t not-first:pt-1">
+            {value !== topTags && (
+              <Autocomplete.GroupLabel className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-primary">
+                <Icon className="size-4" aria-hidden="true" /> {value}
+              </Autocomplete.GroupLabel>
+            )}
             {items.map((item) => (
               <Autocomplete.Item
                 key={item.value} value={item}

@@ -6,8 +6,8 @@ import { tagDirectory, tagTotals } from "@/lib/comic/tag-directory";
 import { publicHead } from "@/lib/seo/head";
 
 const metadata = {
-  path: "/tags", title: "Tags de BD, mangas et webtoons — Trame",
-  description: "Explorez les séries de Trame par genre, thème ou personnage. Retrouvez les tags les plus lus des sept derniers jours et le nombre de séries par tag.",
+  path: "/tags", title: "Collections de BD, mangas et webtoons — Trame",
+  description: "Explorez les collections de Trame par genre, thème ou personnage. Découvrez les plus lues des sept derniers jours et le nombre de séries dans chaque collection.",
 };
 
 export const Route = createFileRoute("/tags/")({

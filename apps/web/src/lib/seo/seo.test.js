@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { seriesTags } from "@my-better-t-app/backend/series-tags";
 import { JSDOM } from "jsdom";
 import { Route as tagRoute } from "../../routes/tags.$slug";
+import { Route as collectionsRoute } from "../../routes/tags.index";
 import { tagPath, tagSlug } from "../comic/tag-directory";
 import { chapterMetadata, creatorMetadata, seriesMetadata } from "./catalog";
 import { discoverMetadata } from "./discover";
@@ -54,6 +55,15 @@ test("le catalogue ignore les paramètres étrangers et les pages en erreur gard
   expect(publicHead(match, page).links[0].href).toBe(origin + "/decouvrir?vue=series");
   expect(publicHead({ ...match, context: { ...match.context, unmatchedPath: true } }, page)).toEqual({});
   expect(publicHead({ ...match, status: "error" }, page)).toEqual({});
+});
+
+test("Collections conserve /tags comme adresse canonique et de partage", () => {
+  const { meta, scripts, links } = collectionsRoute.options.head({ match });
+  const title = meta.find(entry => entry.title).title;
+  expect(title).toStartWith("Collections");
+  expect(links).toEqual([{ rel: "canonical", href: origin + "/tags" }]);
+  expect(meta.find(entry => entry.property === "og:url").content).toBe(origin + "/tags");
+  expect(JSON.parse(scripts[0].children)).toMatchObject({ name: title, url: origin + "/tags" });
 });
 
 test("chaque page de tag conserve sa description unique dans les métadonnées et le JSON-LD", async () => {

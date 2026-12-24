@@ -56,7 +56,7 @@ function TagSeries() {
       }>
         <p className="max-w-2xl text-pretty leading-relaxed text-muted-foreground">{description}</p>
         <Link to="/tags" preload={false} className="inline-flex items-center gap-2 text-sm font-semibold hover:text-primary">
-          <ArrowLeft className="size-4" /> Tous les tags
+          <ArrowLeft className="size-4" /> Toutes les collections
         </Link>
       </ComicPageIntro>
       <section className={cn(comicWidth, "py-8 sm:py-12")}>

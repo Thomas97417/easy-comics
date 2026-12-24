@@ -9,7 +9,7 @@ import { tagSlug, type TagSummary } from "@/lib/comic/tag-directory";
 import { cn } from "@/lib/utils";
 import { ComicPageIntro, comicWidth } from "../comic-layout";
 
-const sorts = ["Plus utilisés", "Plus lus sur 7 jours", "A à Z"] as const;
+const sorts = ["Nombre de séries", "Lectures sur 7 jours", "A à Z"] as const;
 
 export function TagDirectory({ items }: { items: TagSummary[] }) {
   const [query, setQuery] = useState("");
@@ -21,13 +21,13 @@ export function TagDirectory({ items }: { items: TagSummary[] }) {
   if (sort === sorts[2]) results.sort((a, b) => a.tag.localeCompare(b.tag, "fr"));
   return (
     <main>
-      <ComicPageIntro title="Explorer les tags">
+      <ComicPageIntro title="Collections">
         <p className="max-w-xl text-pretty text-muted-foreground">Retrouvez les séries par genre, thème ou personnage.</p>
       </ComicPageIntro>
       <div className={cn(comicWidth, "space-y-10 py-8 sm:py-12")}>
         {popular.length > 0 && <section>
-          <h2 className="comic-type section-title mb-4 flex items-center gap-2 text-3xl">
-            <TrendingUp className="text-primary" /> Les plus lus sur 7 jours
+          <h2 className="comic-type section-title mb-4 flex items-center gap-2 text-2xl text-balance sm:text-3xl">
+            <TrendingUp className="text-primary" /> Les plus lues sur 7 jours
           </h2>
           <div className="grid gap-3 md:grid-cols-3">
             {popular.map(({ tag, views }, i) => (
@@ -44,14 +44,14 @@ export function TagDirectory({ items }: { items: TagSummary[] }) {
         </section>}
         <section>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-            <h2 className="comic-type section-title text-3xl">Tous les tags <span className="text-primary">({results.length})</span></h2>
+            <h2 className="comic-type section-title text-2xl sm:text-3xl">Toutes les collections <span className="text-primary">({results.length})</span></h2>
             <label className="relative max-sm:w-full">
               <Search className="absolute top-3 left-3 size-4 text-muted-foreground" />
-              <Input value={query} onChange={e => setQuery(e.target.value)} type="search" aria-label="Rechercher un tag"
-                className="h-10 rounded-lg pl-9 sm:w-72" placeholder="Rechercher un tag…" />
+              <Input value={query} onChange={e => setQuery(e.target.value)} type="search" aria-label="Rechercher une collection"
+                className="h-10 rounded-lg pl-9 sm:w-72" placeholder="Rechercher une collection…" />
             </label>
           </div>
-          <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Trier les tags">
+          <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Trier les collections">
             {sorts.map(label => <Button key={label} type="button" onClick={() => setSort(label)} aria-pressed={sort === label}
               className="rounded-lg" variant={sort === label ? "secondary" : "outline"}>{label}</Button>)}
           </div>
@@ -67,7 +67,7 @@ export function TagDirectory({ items }: { items: TagSummary[] }) {
               </Link>
             ))}
           </div>
-          {!results.length && <p role="status" className="py-6 text-muted-foreground">{items.length ? "Aucun tag ne correspond à cette recherche." : "Aucun tag utilisé pour le moment."}</p>}
+          {!results.length && <p role="status" className="py-6 text-muted-foreground">{items.length ? "Aucune collection ne correspond à cette recherche." : "Aucune collection pour le moment."}</p>}
         </section>
       </div>
     </main>

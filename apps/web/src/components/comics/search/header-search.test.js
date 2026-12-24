@@ -68,10 +68,14 @@ test("ouvrir le champ propose les tags les plus utilisés et la saisie privilég
   fireEvent.mouseDown(ui.input, { button: 0 });
   fireEvent.click(ui.input);
   expect(ui.getByText("Tags les plus utilisés")).toBeTruthy();
+  const collections = ui.getByRole("link", { name: "Collections" });
+  expect(collections.getAttribute("href")).toBe("/tags");
+  expect(ui.getByRole("listbox").contains(collections)).toBe(false);
   expect(ui.getAllByRole("option").map(item => item.textContent)).toEqual([
     "One-shot19 séries", "Action5 séries", "Sport4 séries", "Aventure3 séries", "Shōnen2 séries",
   ]);
   ui.type("sho");
+  expect(ui.queryByRole("link", { name: "Collections" })).toBeNull();
   expect(ui.getAllByRole("option").map(item => item.textContent)).toEqual(["Shōnen2 séries", "Shōjo1 série", "One-shot19 séries"]);
   ui.type("shounen");
   ui.debounce();
@@ -220,6 +224,7 @@ test("ajouter deux tags garde le champ ouvert et prépare un seul lien de recher
   expect(ui.getByRole("search").textContent).toBe("Action");
   expect(ui.queryByText("Ajouter un filtre")).toBeNull();
   expect(ui.getByText("Tags associés")).toBeTruthy();
+  expect(ui.queryByRole("link", { name: "Collections" })).toBeNull();
   expect(ui.getByRole("option").textContent).toBe("Tranche de vie1 série");
   fireEvent.click(ui.getByText("Tranche de vie"));
   expect(ui.input.value).toBe("");

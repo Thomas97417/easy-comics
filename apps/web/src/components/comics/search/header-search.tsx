@@ -8,7 +8,12 @@ import { SearchBar, searchLabel } from "./search-bar";
 import { SearchResults } from "./search-results";
 import { useSearchSuggestions } from "./use-search-suggestions";
 
-function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement | null>; close: () => void } }) {
+type FieldProps = {
+  portal?: RefObject<HTMLDivElement | null>;
+  mobile?: { input: RefObject<HTMLInputElement | null>; close: () => void };
+};
+
+function SearchField({ mobile, portal }: FieldProps) {
   const [value, setValue] = useState("");
   const [chips, setChips] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
@@ -68,7 +73,7 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
       <SearchBar input={input} clear={clear} chips={chips} draft={draft} pending={status === "pending"} mobile={!!mobile}
         remove={index => update(chips.filter((_, i) => i !== index), value)} close={close} />
       {mobile ? results : results && (
-        <Autocomplete.Portal>
+        <Autocomplete.Portal container={portal}>
           <Autocomplete.Positioner sideOffset={10} collisionPadding={16} className="z-50 data-anchor-hidden:hidden">
             <Autocomplete.Popup className="w-96 rounded-2xl border-2 border-brand-foreground bg-popover p-1.5 text-popover-foreground shadow-[4px_4px_0_var(--brand-foreground)] dark:border-black dark:shadow-black">
               {results}
@@ -83,11 +88,13 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
 export function HeaderSearch() {
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  // Placer le lien Collections juste après le champ dans l’ordre de tabulation.
+  const desktop = useRef<HTMLDivElement>(null);
 
   return (
     <>
-      <div className="ml-auto hidden min-w-0 max-w-sm flex-1 md:block">
-        <SearchField />
+      <div ref={desktop} className="ml-auto hidden min-w-0 max-w-sm flex-1 md:block">
+        <SearchField portal={desktop} />
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger
