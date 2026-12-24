@@ -4,13 +4,14 @@ import { cn } from "@/lib/utils";
 
 type Props = Pick<ComponentProps<typeof DialogContent>, "initialFocus" | "finalFocus" | "portalContainer"> & {
   title: string;
+  titleAction?: ReactNode;
   description?: ReactNode;
   children: ReactNode;
   className?: string;
   busy?: boolean;
 };
 
-export function ComicDialogContent({ title, description, children, className, busy, ...dialogProps }: Props) {
+export function ComicDialogContent({ title, titleAction, description, children, className, busy, ...dialogProps }: Props) {
   return (
     <DialogContent
       {...dialogProps}
@@ -21,9 +22,10 @@ export function ComicDialogContent({ title, description, children, className, bu
         className,
       )}
     >
-      <DialogHeader className="gap-1.5 border-b py-5 pr-16 pl-5 sm:pl-6">
+      <DialogHeader className={cn("gap-1.5 border-b py-5 pr-16 pl-5 sm:pl-6", titleAction && "flex-row flex-wrap items-center justify-between")}>
         <DialogTitle className="comic-type text-2xl sm:text-3xl">{title}</DialogTitle>
-        {description && <DialogDescription className="line-clamp-2 text-sm wrap-anywhere">{description}</DialogDescription>}
+        {titleAction}
+        {description && <DialogDescription className="line-clamp-2 w-full text-sm wrap-anywhere">{description}</DialogDescription>}
       </DialogHeader>
       {children}
     </DialogContent>

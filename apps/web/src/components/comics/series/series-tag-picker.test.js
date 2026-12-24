@@ -27,6 +27,7 @@ test("sur mobile, ajouter ou retirer un filtre réutilise les cartes et les mêm
   fireEvent.click(ui.getByRole("button", { name: "Filtrer les séries par tags" }));
   const dialog = within(await ui.findByRole("dialog"));
   const button = name => dialog.getByRole("button", { name });
+  expect(dialog.getByRole("link", { name: "Collections" }).getAttribute("href")).toBe("/tags");
   expect(button("Action").title).toBe("2 séries");
   fireEvent.click(button("Sport"));
   expect(button("Action").title).toBe("1 série");
@@ -77,6 +78,7 @@ test("le créateur peut rechercher, cumuler, valider et retirer des tags sans so
   const button = name => ui.getByRole("button", { name });
   fireEvent.click(button("Modifier les tags (2)"));
   const dialog = within(await ui.findByRole("dialog"));
+  expect(dialog.queryByRole("link", { name: "Collections" })).toBeNull();
   fireEvent.click(dialog.getByRole("button", { name: "Sport" }));
   fireEvent.click(dialog.getByRole("button", { name: "Sport" }));
   expect(dialog.getByRole("button", { name: "Sport" }).getAttribute("aria-pressed")).toBe("false");

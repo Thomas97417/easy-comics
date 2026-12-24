@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import type { FormatFilter, TagFilter } from "@/lib/comic/series-sort";
 import { cn } from "@/lib/utils";
+import { CollectionsLink } from "../collections-link";
 import { SelectedSeriesTags } from "../series/selected-series-tags";
 import { DiscoverTagBrowser } from "../series/series-tag-browser";
 import { SeriesTagDialog } from "../series/series-tag-picker";
@@ -45,16 +46,11 @@ export function SeriesTagPanel({ tags, onChange, format, className }: Props & { 
         className="sticky top-5 flex h-(--panel-height) max-h-[calc(var(--column-bottom,100dvh)-1.25rem)] flex-col overflow-y-auto rounded-xl border bg-card px-4 pt-4 pb-2 [@media(max-height:35rem)]:pt-2"
       >
         <div className="mb-3 shrink-0">
-          <div className="flex min-h-7 items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
             <h2 className="comic-type section-title text-[1.375rem]">Filtrer par tags</h2>
-            {tags.length > 0 && (
-              <Button type="button" variant="link" className="h-7 px-0 font-semibold" onClick={() => onChange([])}>
-                Tout effacer
-              </Button>
-            )}
+            <CollectionsLink />
           </div>
-          <p className="mt-1 text-xs leading-5 text-pretty text-muted-foreground">{description}</p>
-          <SelectedSeriesTags value={tags} onChange={onChange} compact discover />
+          <p className="text-xs leading-5 text-pretty text-muted-foreground">{description}</p>
         </div>
         <DiscoverTagBrowser value={tags} onChange={onChange} format={format} />
       </aside>

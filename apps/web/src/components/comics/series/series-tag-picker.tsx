@@ -7,6 +7,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { FormatFilter, TagFilter } from "@/lib/comic/series-sort";
+import { CollectionsLink } from "../collections-link";
 import { ComicDialogContent } from "../comic-dialog";
 import { SelectedSeriesTags, type SeriesTagSelection } from "./selected-series-tags";
 import { DiscoverTagBrowser, SeriesTagBrowser } from "./series-tag-browser";
@@ -75,18 +76,11 @@ export function SeriesTagDialog({ value, onChange, trigger, title, description, 
     <Dialog onOpenChange={open => { if (open) setDraft(value); }}>
       <DialogTrigger render={trigger} />
       <ComicDialogContent
-        title={title} description={description} initialFocus={interaction => interaction !== "touch"}
+        title={title} titleAction={discover && <CollectionsLink />} description={description}
+        initialFocus={interaction => interaction !== "touch"}
         className="flex h-[min(46rem,calc(100dvh-2rem))] flex-col sm:max-w-xl"
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4 sm:px-6">
-          {discover && draft.length > 0 && (
-            <div className="-mt-2 mb-2 flex shrink-0 items-start justify-between gap-2">
-              <SelectedSeriesTags value={draft} onChange={setDraft} compact discover />
-              <Button type="button" variant="link" className="mt-2 px-0 font-semibold" onClick={() => setDraft([])}>
-                Tout effacer
-              </Button>
-            </div>
-          )}
           {discover ? <DiscoverTagBrowser value={draft} onChange={setDraft} format={format} />
             : <SeriesTagBrowser value={draft} onChange={setDraft} />}
         </div>

@@ -16,8 +16,20 @@ type Counts = { usage: TagCounts; matches: TagCounts };
 
 export function DiscoverTagBrowser({ value, onChange, format }: Selection & { format?: FormatFilter }) {
   const counts = useDiscoverTagCounts(seriesFilterArgs(value, format));
-  if (!counts) return <p role="status" className="py-6 text-center text-sm text-muted-foreground">Chargement des tags…</p>;
-  return <SeriesTagBrowser value={value} onChange={onChange} discover={counts} />;
+  return (
+    <>
+      {value.length > 0 && (
+        <div className="-mt-2 mb-2 flex shrink-0 items-start justify-between gap-2">
+          <SelectedSeriesTags value={value} onChange={onChange} compact discover />
+          <Button type="button" variant="link" className="mt-2 px-0 font-semibold" onClick={() => onChange([])}>
+            Tout effacer
+          </Button>
+        </div>
+      )}
+      {counts ? <SeriesTagBrowser value={value} onChange={onChange} discover={counts} />
+        : <p role="status" className="py-6 text-center text-sm text-muted-foreground">Chargement des tags…</p>}
+    </>
+  );
 }
 
 export function SeriesTagBrowser({ value, onChange, discover }: Selection & { discover?: Counts }) {

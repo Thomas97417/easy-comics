@@ -10,6 +10,7 @@ import type { CatalogSearch } from "@/lib/comic/catalog-search";
 import { comicSeriesCount } from "@/lib/comic/format";
 import { suggestSeriesTags } from "@/lib/comic/series-tag-search";
 import { cn } from "@/lib/utils";
+import { CollectionsLink } from "../collections-link";
 import type { TagCounts } from "../series/use-series-tag-counts";
 
 type Suggestions = FunctionReturnType<typeof api.comicSearch.suggestions>;
@@ -88,10 +89,7 @@ export function SearchResults({ groups, status, onSelect, onTag, hideMessage }: 
           <span className="flex items-center gap-2 text-primary">
             <Tags className="size-4 shrink-0" aria-hidden="true" /> {topTags}
           </span>
-          <Link to="/tags" preload={false} onClick={onSelect}
-            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-sm hover:text-primary focus-visible:outline-2 pointer-coarse:min-h-11">
-            Collections <ArrowUpRight className="size-3.5" aria-hidden="true" />
-          </Link>
+          <CollectionsLink onClick={onSelect} />
         </div>
       )}
       <Autocomplete.List

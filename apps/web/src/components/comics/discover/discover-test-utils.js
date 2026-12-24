@@ -1,4 +1,4 @@
-import { createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } from "@tanstack/react-router";
 import { cleanup } from "@testing-library/react/pure";
 import { ConvexProvider } from "convex/react";
 import { getFunctionName } from "convex/server";
@@ -21,12 +21,13 @@ export function withTagCombinations(children, read) {
       return read(args);
     },
   };
-  return createElement(ConvexProvider, { client }, children);
+  return createElement(RouterContextProvider, { router: catalogRouter() },
+    createElement(ConvexProvider, { client }, children));
 }
 
 export function catalogRouter(search = "?vue=series") {
   const root = createRootRoute();
-  const paths = ["/decouvrir", "/series/$seriesId", "/publications/$publicationId", "/createurs/$creatorId"];
+  const paths = ["/decouvrir", "/tags", "/series/$seriesId", "/publications/$publicationId", "/createurs/$creatorId"];
   return createRouter({
     routeTree: root.addChildren(paths.map((path) => createRoute({ path, getParentRoute: () => root }))),
     history: createMemoryHistory({ initialEntries: [`/decouvrir${search}`] }),

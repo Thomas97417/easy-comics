@@ -59,6 +59,8 @@ test("tous les tags sont accessibles en un clic et la sélection précède la re
 
   const ui = render(withTagCombinations(createElement(Filters), () => watchTagPage([{ tags: seriesTags, count: 1 }])));
   const panel = within(ui.getByRole("complementary", { name: "Filtrer les séries par tags" }));
+  const collections = panel.getByRole("link", { name: "Collections" });
+  expect(collections.getAttribute("href")).toBe("/tags");
   const button = name => panel.getByRole("button", { name });
   const selection = panel.getByRole("group", { name: "Tags sélectionnés" });
   const search = panel.getByRole("textbox", { name: "Rechercher un tag" });
@@ -87,6 +89,7 @@ test("tous les tags sont accessibles en un clic et la sélection précède la re
   fireEvent.click(button("Isekai"));
   fireEvent.click(button("Tout effacer"));
   expect(ui.queryByRole("group", { name: "Tags sélectionnés" })).toBeNull();
+  expect(panel.getByRole("link", { name: "Collections" })).toBe(collections);
 });
 
 test("les compteurs cumulent les pages, conservent les tags actifs et suivent les inclusions, exclusions et formats", () => {
