@@ -46,7 +46,7 @@ export function CardCorners({ color, beat, original, drag }: CornerProps) {
           onPointerDown={event => drag(event, beat, handle)} />
       ))}
       {(width !== initial.width || height !== initial.height) && (
-        <span className="absolute -top-8 left-1/2 -translate-x-1/2 rounded-md border bg-popover px-2 py-1 text-[11px] whitespace-nowrap shadow-sm">
+        <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 rounded-md border bg-popover px-2 py-1 text-[11px] whitespace-nowrap shadow-sm">
           {width} × {height} px
         </span>
       )}

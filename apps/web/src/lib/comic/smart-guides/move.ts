@@ -4,6 +4,7 @@ import type { GuideTargets } from "./candidates";
 import { selectionGeometry } from "./selection";
 import { solveSnap } from "./solve";
 import { isFrame, roundGuideValue } from "./targets";
+import type { GuideItem } from "./targets";
 
 type Options = {
   targets: GuideTargets;
@@ -45,7 +46,7 @@ function snapPosition(
   );
 }
 
-export function snapLayerPosition(layer: Layer, position: Point, targets: GuideTargets, scale: number) {
+export function snapLayerPosition(layer: GuideItem, position: Point, targets: GuideTargets, scale: number) {
   const { geometry, guides } = snapPosition(layer, position, {
     targets, excluded: new Set([layer.id]), scale, matchGutters: isFrame(layer),
   });

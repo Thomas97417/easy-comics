@@ -149,14 +149,14 @@ test("lâcher un fil dans le vide propose les types et crée la carte et son lie
   expect(body.queryByRole("menu")).toBeNull();
 });
 
-test("dans une série, le déplacement reste libre et deux clics suffisent pour étendre un fil", async () => {
+test("dans une série, Alt permet un déplacement libre et deux clics suffisent pour étendre un fil", async () => {
   window.PointerEvent ??= window.MouseEvent;
   const { dialog, click, tab } = await open(await mount());
   tab("Série");
   click("Utiliser cette trame");
   const canvas = dialog.getByRole("group", { name: "Trame narrative" });
   const card = dialog.getByRole("button", { name: "Carte · La promesse" });
-  const end = { clientX: 250, clientY: 400 };
+  const end = { clientX: 250, clientY: 400, altKey: true };
   fireEvent.pointerDown(card, { button: 0, clientX: 250, clientY: 200 });
   fireEvent.pointerMove(card, end);
   fireEvent.pointerUp(card, end);
