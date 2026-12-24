@@ -80,7 +80,7 @@ export function useSeriesPlan(editor: ComicEditor, opened: boolean, ownerId?: st
   const undo = active?.past.at(-1);
   const redo = active?.future[0];
   return {
-    plan, change, series, shared, seriesId, dirty, saving, commit, error, conflict, cloud,
+    plan, change, series, project, shared, seriesId, dirty, saving, commit, error, conflict, cloud,
     importable: (cloud && local?.plan) || editor.comic.seriesPlot,
     chapter: project?.chapter ?? (series ? series.chapterCount + 1 : undefined),
     loading: (!!projectId && project === undefined) || (!!seriesId && isAuthenticated && series === undefined),

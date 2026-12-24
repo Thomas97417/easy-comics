@@ -24,9 +24,16 @@ export function StoryCanvas({ board }: { board: Board }) {
   const [canvas, size] = useResizeMeasurement(sizeOf, { width: 0, height: 0 });
   const controls = useRef<HTMLDivElement>(null);
   const empty = !plan.beats.length;
-  const manualFrame = useRef<{ id: number; size?: Size } | null>(null);
+  const scope = board.series ? "series" : "chapter";
+  const { cameras } = board.author;
+  const [saved] = useState(() => cameras.current[scope]);
+  const manualFrame = useRef<{ id: number; size?: Size } | null>(saved ? { id: frame, size: saved.size } : null);
   const [snapping, setSnapping] = useState(() => readLocalValue(snappingKey) !== "off");
-  const [camera, setCamera] = useState<Camera>({ scale: 1, x: 0, y: 0 });
+  const [camera, setCamera] = useState<Camera>(saved?.camera ?? { scale: 1, x: 0, y: 0 });
+  useLayoutEffect(() => {
+    if (empty) delete cameras.current[scope];
+    else cameras.current[scope] = { camera, size };
+  }, [cameras, scope, camera, size, empty]);
   function view(next: SetStateAction<Camera>) {
     manualFrame.current = { id: frame, size };
     setCamera(next);

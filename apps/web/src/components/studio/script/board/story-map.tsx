@@ -1,4 +1,4 @@
-import { useId, type MouseEvent, type PointerEvent } from "react";
+import { useContext, useId, type MouseEvent, type PointerEvent } from "react";
 import { Link2, Plus } from "lucide-react";
 import type { ResizeHandle } from "@/lib/comic/geometry";
 import { wire, wireLabel } from "@/lib/comic/story/canvas";
@@ -7,6 +7,7 @@ import { beatTitle, cardBox, type Beat } from "@/lib/comic/story/plan";
 import type { CardPreview } from "@/lib/comic/story/selection";
 import { cn } from "@/lib/utils";
 import { CardContent } from "../content/card-content";
+import { ChapterJump } from "../use-chapter-navigation";
 import { CardCorners } from "./card-size";
 import { colors, symbols } from "./palette";
 import type { Board } from "./use-board";
@@ -24,6 +25,7 @@ type Props = {
 
 export function StoryMap({ board, beats, ids, sweeping, moving, drag, click, pulling }: Props) {
   const marker = useId();
+  const jump = useContext(ChapterJump);
   const { plan, thread, selected, linking, editor, trail } = board;
   const byId = new Map(beats.map(b => [b.id, b]));
   const connected = new Set(plan.links.flatMap(l => ids.has(l.from) ? [l.to] : ids.has(l.to) ? [l.from] : []));
@@ -73,6 +75,7 @@ export function StoryMap({ board, beats, ids, sweeping, moving, drag, click, pul
         const Icon = symbols[beat.type];
         const page = editor.comic.pages.find(p => p.id === beat.pageId);
         const anchor = board.series ? beat.chapter && "Ch. " + beat.chapter : page?.name;
+        const chapter = board.series && jump && !linking && !board.selecting ? beat.chapter : undefined;
         const active = ids.has(beat.id);
         const dragging = moving?.patches.has(beat.id);
         const { width, height } = cardBox(beat);
@@ -83,6 +86,12 @@ export function StoryMap({ board, beats, ids, sweeping, moving, drag, click, pul
             dim && "opacity-45 hover:opacity-100", active && "z-10", dragging && "z-20")}
             style={{ left: beat.x, top: beat.y, width, height }}>
             <button type="button" aria-label={`Carte · ${beatTitle(beat)}`} aria-pressed={active}
+              title={chapter ? `Double-cliquer pour ouvrir le chapitre ${chapter}` : undefined}
+              onDoubleClick={event => {
+                if (!chapter || event.shiftKey || event.metaKey || event.ctrlKey) return;
+                event.stopPropagation();
+                jump?.(chapter);
+              }}
               onPointerDown={event => drag(event, beat)} onClick={event => click(event, beat.id)}
               className={cn("flex size-full touch-none flex-col rounded-xl border bg-card px-3.5 py-3 text-left shadow-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
                 linking || pulling ? "cursor-crosshair hover:ring-2 hover:ring-primary" :

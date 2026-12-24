@@ -1,9 +1,23 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { BrandLink } from "@/components/brand-link";
 import { buttonVariants } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { ProjectTabContext } from "./projects/project-tab";
+import { ScriptHeading, ScriptWindow } from "./script/script-window";
 
 export function StudioMessage({ children }: { children: ReactNode }) {
+  const script = useContext(ProjectTabContext)?.script;
+  if (script) return (
+    <Dialog open onOpenChange={open => { if (!open) script.complete(); }}>
+      <ScriptWindow>
+        <header className="border-b px-4 py-3"><ScriptHeading title="Changement de chapitre" /></header>
+        <div className="grid flex-1 place-items-center bg-surround text-center">
+          <div className="space-y-4">{children}</div>
+        </div>
+      </ScriptWindow>
+    </Dialog>
+  );
   return (
     <>
       <header className="flex items-center border-b px-2.5 sm:px-5"><BrandLink compact /></header>

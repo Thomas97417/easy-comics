@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useContext } from "react";
 import { maxComicPages } from "@my-better-t-app/backend/comic-file";
 import { beatTypes, relations, type Beat } from "@my-better-t-app/backend/story-plan";
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, FilePlus2, Link2, Plus, Sparkles, Trash2, Unlink } from "lucide-react";
@@ -8,6 +8,7 @@ import { TextField } from "../../inspector-fields";
 import { IconButton } from "../../studio-controls";
 import { CardDimensions } from "./card-size";
 import { Choice } from "./choices";
+import { ChapterJump } from "../use-chapter-navigation";
 import type { Board } from "./use-board";
 
 type Props = { board: Board; beat: Beat };
@@ -15,6 +16,7 @@ const CardEditor = lazy(() => import("../content/card-editor"));
 
 function Destination({ board, beat }: Props) {
   const { editor, author } = board;
+  const jump = useContext(ChapterJump);
   const { pages, webtoon } = editor.comic;
   const page = pages.find(p => p.id === beat.pageId);
   const unit = webtoon ? "Séquence" : "Page";
@@ -22,12 +24,17 @@ function Destination({ board, beat }: Props) {
   if (board.series) return (
     <div className="space-y-2">
       <span>Chapitre prévu</span>
-      <TextField label="Chapitre prévu" value={beat.chapter?.toString() ?? ""} placeholder="N° de chapitre" maxLength={4}
-        onCommit={value => {
-          const chapter = value.trim() ? Number(value) : undefined;
-          if (chapter === undefined || Number.isInteger(chapter) && chapter > 0 && chapter <= 9999)
-            board.patch(beat.id, { chapter });
-        }} />
+      <div className="flex items-center gap-1">
+        <TextField label="Chapitre prévu" value={beat.chapter?.toString() ?? ""} placeholder="N° de chapitre" maxLength={4}
+          onCommit={value => {
+            const chapter = value.trim() ? Number(value) : undefined;
+            if (chapter === undefined || Number.isInteger(chapter) && chapter > 0 && chapter <= 9999)
+              board.patch(beat.id, { chapter });
+          }} />
+        {jump && beat.chapter && <IconButton label={`Ouvrir le chapitre ${beat.chapter}`} onClick={() => jump(beat.chapter!)}>
+          <ArrowUpRight />
+        </IconButton>}
+      </div>
       <Button variant="outline" className="w-full cursor-pointer rounded-md" onClick={() => author.develop(beat)}>
         {author.chapter.beats.some(b => b.seriesBeatId === beat.id) ? "Voir la carte du chapitre" : "Développer dans ce chapitre"}
         <ArrowUpRight />

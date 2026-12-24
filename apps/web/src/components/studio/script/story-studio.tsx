@@ -1,9 +1,11 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import { maxBeats } from "@my-better-t-app/backend/story-plan";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { toast } from "@/components/ui/toast";
 import { chapterPlan, nextBeat, type Beat, type Scope } from "@/lib/comic/story/plan";
+import type { Camera, Size } from "@/lib/comic/story/canvas";
 import { ProjectTabContext } from "../projects/project-tab";
+import { useStudioChapterLists } from "../projects/use-studio-chapter-lists";
 import { useSeriesPlan } from "./use-series-plan";
 
 export type StoryView = Scope | "pages";
@@ -11,7 +13,9 @@ export type StoryView = Scope | "pages";
 export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript: () => void, openAgent: (pageId?: string) => void) {
   const tab = useContext(ProjectTabContext);
   const series = useSeriesPlan(editor, opened, tab?.ownerId);
+  const chapterLists = useStudioChapterLists(series.series?._id, editor.draftKey, tab?.ownerId);
   const [view, setView] = useState<StoryView>("chapter");
+  const cameras = useRef<Partial<Record<Scope, { camera: Camera; size: Size }>>>({});
   const [focusIds, setFocusIds] = useState<ReadonlySet<string>>(() => new Set());
   const focus = focusIds.size === 1 ? focusIds.values().next().value : undefined;
   const [prompt, setPrompt] = useState<{ draftKey: string; text: string }>();
@@ -21,6 +25,15 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
     setView(next);
     setFocusIds(new Set(id ? [id] : []));
   }
+
+  // Le projet peut être téléchargé ou déjà ouvert. Attendre la restauration de son brouillon.
+  const request = tab?.script;
+  useLayoutEffect(() => {
+    if (!request || !editor.ready) return;
+    show(request.view);
+    openScript();
+    request.complete();
+  }, [request, editor.ready]);
 
   function collect(text: string) {
     if (chapter.beats.length >= maxBeats) return toast.error("La carte du chapitre est pleine.");
@@ -45,7 +58,7 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
     openAgent(pageId);
   }
 
-  return { series, chapter, view, show, focus, focusIds, setFocusIds, collect, develop, ask,
+  return { series, chapterLists, chapter, view, show, cameras, focus, focusIds, setFocusIds, collect, develop, ask,
     prompt: prompt?.draftKey === editor.draftKey ? prompt : undefined,
     clearPrompt: () => setPrompt(undefined),
   };

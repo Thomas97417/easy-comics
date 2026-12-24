@@ -17,6 +17,7 @@ import { StoryStudio, useStoryStudio } from "./script/story-studio";
 import { StudioHeader } from "./studio-header";
 import type { StudioDialog } from "./studio-header";
 import { StudioLayout } from "./studio-layout";
+import { StudioMessage } from "./studio-message";
 import { MangaEditorContext, useMangaEditor } from "./bubbles/use-manga-editor";
 import { useImagePlacement } from "./use-image-placement";
 import { useLayerPanel } from "./use-layer-panel";
@@ -33,6 +34,7 @@ export function ComicStudio({ conversation, ...options }: Props) {
   const project = useComicProject(options);
   const tab = useProjectTab(project, options.storageKey);
   const id = useId();
+  if (tab?.script && !project.ready) return <StudioMessage><p role="status">Ouverture du brouillon…</p></StudioMessage>;
   // Garder les sauvegardes actives, suspendre les raccourcis et les effets du canevas masqué.
   return (
     <StudioIdContext value={id}>
