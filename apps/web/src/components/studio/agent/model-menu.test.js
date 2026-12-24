@@ -115,6 +115,17 @@ test("les choix de dictée, chat et image restent indépendants et modifiables d
   expect(openConnections).toHaveBeenCalledTimes(1);
 });
 
+test.each([
+  ["Conversation", ["Économique", "Économique", "Standard", "Élevée", "Élevée", "Élevée", "Élevée"]],
+  ["Illustration", ["Économique", "Standard", "Standard", "Standard", "Élevée", "Élevée"]],
+])("%s classe les modèles par consommation au sein de chaque groupe", async (label, expected) => {
+  const { section, ui } = await openMenu(false, "studio");
+  fireEvent.click(section(new RegExp("^" + label)));
+  expect(ui.getByText("OpenRouter · Compte personnel")).toBeTruthy();
+  const models = ui.getAllByRole("menuitemradio", { name: /OpenRouter/ });
+  expect(models.map((row) => within(row).getByRole("img").textContent)).toEqual(expected);
+});
+
 test("la consommation estimée suit le modèle choisi et reste distincte de la dictée", async () => {
   const { section, option } = await openMenu(false, "pro");
   const indicator = (row) => within(row).getByRole("img", { name: /Consommation estimée/ });

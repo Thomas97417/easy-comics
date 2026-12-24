@@ -42,7 +42,7 @@ export function setupReaderTests() {
 
 export function renderWithRouter(children, client = {}) {
   const root = createRootRoute();
-  const routes = ["/", "/decouvrir", "/publications/$publicationId", "/series/$seriesId", "/createurs/$creatorId"];
+  const routes = ["/", "/decouvrir", "/tags/$slug", "/publications/$publicationId", "/series/$seriesId", "/createurs/$creatorId"];
   const router = createRouter({
     routeTree: root.addChildren(routes.map((path) => createRoute({ path, getParentRoute: () => root }))),
     history: createMemoryHistory({ initialEntries: ["/publications/test"] }),

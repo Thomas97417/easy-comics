@@ -5,7 +5,8 @@ import { ArrowUpRight, BookOpen, Eye } from "lucide-react";
 import { useState } from "react";
 import { CompactCount } from "@/components/compact-count";
 import { Button } from "@/components/ui/button";
-import { comicChapters, formatComicDate, formatComicViews } from "@/lib/comic/format";
+import { comicChapters, comicPages, formatComicDate, formatComicViews } from "@/lib/comic/format";
+import { tagSlug } from "@/lib/comic/tag-directory";
 import { cn } from "@/lib/utils";
 import type { PublicationCardData } from "../comic-cards";
 import { comicHeadline, comicWidth } from "../comic-layout";
@@ -64,8 +65,8 @@ function SeriesDetails({ series }: { series: Series }) {
           <div className="flex flex-wrap gap-1.5">
             {(expanded ? tags : tags.slice(0, previewSize)).map((tag) => (
               <Link
-                key={tag} to="/decouvrir" search={{ vue: "series", tags: tag, format: series.webtoon ? "webtoon" : undefined }}
-                className="rounded-md border bg-card px-2.5 py-1.5 text-xs font-semibold hover:border-primary hover:text-primary"
+                key={tag} to="/tags/$slug" params={{ slug: tagSlug(tag) }} preload={false}
+                className="rounded-md border bg-card px-2.5 py-1.5 text-xs font-semibold hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-primary"
               >
                 {tag}
               </Link>
@@ -77,6 +78,7 @@ function SeriesDetails({ series }: { series: Series }) {
             )}
           </div>
         ) : genre && <span className="rounded-md border bg-card px-2.5 py-1 text-xs font-semibold wrap-anywhere">{genre}</span>}
+        {series.publicPageCount !== undefined && <span>{comicPages(series.publicPageCount)}</span>}
         <span className="inline-flex items-center gap-1.5">
           <BookOpen className="size-4 text-muted-foreground" aria-hidden="true" /><CompactCount count={chapterCount} format={comicChapters} />
         </span>

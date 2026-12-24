@@ -1,5 +1,29 @@
 export const maxSeriesNotes = 2400;
 export const seriesStatuses = ["En cours", "En pause", "Terminée"] as const;
+export type SeriesStatus = typeof seriesStatuses[number];
+export type SeriesCriteria = { releaseStatus?: SeriesStatus; minChapters?: number; maxChapters?: number; minPages?: number; maxPages?: number };
+
+export function validChapterRange({ minChapters, maxChapters }: SeriesCriteria) {
+  return validRange(minChapters, maxChapters);
+}
+
+export function validRange(min?: number, max?: number) {
+  return [min, max].every(value => value === undefined || (Number.isSafeInteger(value) && value >= 1))
+    && (min === undefined || max === undefined || min <= max);
+}
+
+export function hasSeriesCriteria({ releaseStatus, minChapters, maxChapters, minPages, maxPages }: SeriesCriteria) {
+  return !!releaseStatus || minChapters !== undefined || maxChapters !== undefined || minPages !== undefined || maxPages !== undefined;
+}
+
+export function matchesSeriesCriteria(
+  status: SeriesStatus | undefined, chapters: number, { releaseStatus, minChapters, maxChapters, minPages, maxPages }: SeriesCriteria, pages?: number,
+) {
+  return (!releaseStatus || (status ?? "En cours") === releaseStatus) &&
+    (minChapters === undefined || chapters >= minChapters) && (maxChapters === undefined || chapters <= maxChapters)
+    && (minPages === undefined || (pages !== undefined && pages >= minPages))
+    && (maxPages === undefined || (pages !== undefined && pages <= maxPages));
+}
 
 // Les libellés des tags sont aussi utilisés en base et dans les liens de Découvrir.
 export const seriesTagGroups = [
@@ -86,4 +110,29 @@ export function validSeriesTags(tags: unknown[]): tags is SeriesTag[] {
 // Les premières séries importées ne contiennent qu’un genre.
 export function tagsForSeries({ tags, genre }: { tags?: SeriesTag[]; genre?: string }) {
   return tags ?? (isSeriesTag(genre) ? [genre] : []);
+}
+
+type TaggedSeries = {
+  tags: SeriesTag[]; webtoon?: boolean; chapterCount: number; publicPageCount?: number;
+  releaseInfo?: { status: SeriesStatus }; releaseStatus?: SeriesStatus;
+};
+type Filters = SeriesCriteria & { webtoon?: boolean; tags?: string[]; excludedTags?: string[] };
+
+// Les cartes et les combinaisons de tags suivent les mêmes règles, y compris pour les planches.
+export function filterSeries<T extends TaggedSeries>(series: T[], filters: Filters) {
+  const { webtoon, tags, excludedTags } = filters;
+  if (webtoon === undefined && !tags && !excludedTags && !hasSeriesCriteria(filters)) return series;
+  return series.filter(card =>
+    (webtoon === undefined || !!card.webtoon === webtoon) &&
+    matchesSeriesCriteria(card.releaseStatus ?? card.releaseInfo?.status, card.chapterCount, filters, card.publicPageCount) &&
+    (!tags || tags.every(tag => card.tags.some(assigned => assigned === tag))) &&
+    !card.tags.some(tag => excludedTags?.includes(tag)));
+}
+
+export function countSeriesTags(rows: (TaggedSeries & { count?: number })[], filters: Filters = {}) {
+  const counts = new Map<SeriesTag, number>();
+  for (const { tags, count = 1 } of filterSeries(rows, filters)) {
+    for (const tag of new Set(tags)) counts.set(tag, (counts.get(tag) ?? 0) + count);
+  }
+  return counts;
 }

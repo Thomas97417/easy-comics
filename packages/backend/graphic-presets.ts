@@ -1,3 +1,5 @@
+import type { ComicFont } from "./comic-fonts";
+
 export type EffectStyle = {
   pattern: "speed" | "focus" | "burst" | "rain" | "dots" | "fade" | "lines" | "cross";
   color: string;
@@ -41,9 +43,9 @@ export function effectOpacity(pattern: EffectStyle["pattern"]) {
   return tones.some((t) => t.style.pattern === pattern) ? 55 : 90;
 }
 
-function sound<Font extends string>(
+export function sound(
   text: string,
-  font: Font,
+  font: ComicFont,
   color: string,
   outline: string,
   shadow: string,
@@ -60,6 +62,8 @@ function sound<Font extends string>(
     sound: { bend, taper, slant, depth, shadow },
   };
 }
+
+export type SoundPreset = ReturnType<typeof sound>;
 
 export const soundPresets = {
   boum: sound("BOUM !", "bangers", "#ffda37", "#1a1328", "#f44730", 18, 8, 8, 12),

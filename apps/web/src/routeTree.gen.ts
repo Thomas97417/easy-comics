@@ -21,7 +21,9 @@ import { Route as DecouvrirRouteImport } from './routes/decouvrir'
 import { Route as AtelierRouteImport } from './routes/atelier'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as TagsIndexRouteImport } from './routes/tags.index'
 import { Route as WebtoonsSlugRouteImport } from './routes/webtoons.$slug'
+import { Route as TagsSlugRouteImport } from './routes/tags.$slug'
 import { Route as SeriesSeriesIdRouteImport } from './routes/series.$seriesId'
 import { Route as PublicationsPublicationIdRouteImport } from './routes/publications.$publicationId'
 import { Route as CreateursCreatorIdRouteImport } from './routes/createurs.$creatorId'
@@ -92,9 +94,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TagsIndexRoute = TagsIndexRouteImport.update({
+  id: '/tags/',
+  path: '/tags/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WebtoonsSlugRoute = WebtoonsSlugRouteImport.update({
   id: '/webtoons/$slug',
   path: '/webtoons/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TagsSlugRoute = TagsSlugRouteImport.update({
+  id: '/tags/$slug',
+  path: '/tags/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SeriesSeriesIdRoute = SeriesSeriesIdRouteImport.update({
@@ -170,7 +182,9 @@ export interface FileRoutesByFullPath {
   '/createurs/$creatorId': typeof CreateursCreatorIdRoute
   '/publications/$publicationId': typeof PublicationsPublicationIdRoute
   '/series/$seriesId': typeof SeriesSeriesIdRoute
+  '/tags/$slug': typeof TagsSlugRoute
   '/webtoons/$slug': typeof WebtoonsSlugRoute
+  '/tags/': typeof TagsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
@@ -194,7 +208,9 @@ export interface FileRoutesByTo {
   '/createurs/$creatorId': typeof CreateursCreatorIdRoute
   '/publications/$publicationId': typeof PublicationsPublicationIdRoute
   '/series/$seriesId': typeof SeriesSeriesIdRoute
+  '/tags/$slug': typeof TagsSlugRoute
   '/webtoons/$slug': typeof WebtoonsSlugRoute
+  '/tags': typeof TagsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
@@ -220,7 +236,9 @@ export interface FileRoutesById {
   '/createurs/$creatorId': typeof CreateursCreatorIdRoute
   '/publications/$publicationId': typeof PublicationsPublicationIdRoute
   '/series/$seriesId': typeof SeriesSeriesIdRoute
+  '/tags/$slug': typeof TagsSlugRoute
   '/webtoons/$slug': typeof WebtoonsSlugRoute
+  '/tags/': typeof TagsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
@@ -246,7 +264,9 @@ export interface FileRouteTypes {
     | '/createurs/$creatorId'
     | '/publications/$publicationId'
     | '/series/$seriesId'
+    | '/tags/$slug'
     | '/webtoons/$slug'
+    | '/tags/'
     | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -270,7 +290,9 @@ export interface FileRouteTypes {
     | '/createurs/$creatorId'
     | '/publications/$publicationId'
     | '/series/$seriesId'
+    | '/tags/$slug'
     | '/webtoons/$slug'
+    | '/tags'
     | '/api/auth/$'
   id:
     | '__root__'
@@ -295,7 +317,9 @@ export interface FileRouteTypes {
     | '/createurs/$creatorId'
     | '/publications/$publicationId'
     | '/series/$seriesId'
+    | '/tags/$slug'
     | '/webtoons/$slug'
+    | '/tags/'
     | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
@@ -316,7 +340,9 @@ export interface RootRouteChildren {
   CreateursCreatorIdRoute: typeof CreateursCreatorIdRoute
   PublicationsPublicationIdRoute: typeof PublicationsPublicationIdRoute
   SeriesSeriesIdRoute: typeof SeriesSeriesIdRoute
+  TagsSlugRoute: typeof TagsSlugRoute
   WebtoonsSlugRoute: typeof WebtoonsSlugRoute
+  TagsIndexRoute: typeof TagsIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -406,11 +432,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tags/': {
+      id: '/tags/'
+      path: '/tags'
+      fullPath: '/tags/'
+      preLoaderRoute: typeof TagsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/webtoons/$slug': {
       id: '/webtoons/$slug'
       path: '/webtoons/$slug'
       fullPath: '/webtoons/$slug'
       preLoaderRoute: typeof WebtoonsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tags/$slug': {
+      id: '/tags/$slug'
+      path: '/tags/$slug'
+      fullPath: '/tags/$slug'
+      preLoaderRoute: typeof TagsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/series/$seriesId': {
@@ -521,7 +561,9 @@ const rootRouteChildren: RootRouteChildren = {
   CreateursCreatorIdRoute: CreateursCreatorIdRoute,
   PublicationsPublicationIdRoute: PublicationsPublicationIdRoute,
   SeriesSeriesIdRoute: SeriesSeriesIdRoute,
+  TagsSlugRoute: TagsSlugRoute,
   WebtoonsSlugRoute: WebtoonsSlugRoute,
+  TagsIndexRoute: TagsIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

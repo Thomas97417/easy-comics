@@ -11,8 +11,8 @@ import { effectBounds, soundBounds } from "@my-better-t-app/backend/agent/layout
 import {
   effectOpacity,
   type EffectPreset,
+  type SoundPreset,
   type SoundStyle,
-  type sounds,
 } from "@my-better-t-app/backend/graphic-presets";
 export {
   motion,
@@ -37,16 +37,24 @@ export function newEffect(page: ComicPage, preset: EffectPreset, frame?: FrameLa
   };
 }
 
-export function newSound(page: ComicPage, preset: (typeof sounds)[number], frame?: FrameLayer): SoundLayer {
-  const box = soundBounds(page, frame);
+export function soundAppearance(preset: SoundPreset, height: number) {
+  return {
+    font: preset.font,
+    color: preset.color,
+    sound: preset.sound,
+    textStroke: { ...preset.textStroke, width: Math.max(1, Math.round(height * 0.03)) },
+  };
+}
+
+export function newSound(page: ComicPage, preset: SoundPreset, frame?: FrameLayer, box = soundBounds(page, frame)): SoundLayer {
   return {
     ...newText(page, "text"),
     ...box,
-    ...preset,
+    ...soundAppearance(preset, box.height),
     kind: "text",
-    name: preset.text,
+    text: preset.text,
+    name: preset.text.slice(0, 60),
     rotation: (frame?.rotation ?? 0) - 7,
     fontSize: Math.min(640, box.height),
-    textStroke: { ...preset.textStroke, width: Math.max(1, Math.round(box.height * 0.03)) },
   };
 }

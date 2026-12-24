@@ -2,14 +2,52 @@ import { expect, test } from "bun:test";
 import { fireEvent, render, within } from "@testing-library/react/pure";
 import { createElement, useState } from "react";
 import { setupProjectDom } from "@/components/studio/projects/project-tabs-test-utils";
+import { watchTagPage, withTagCombinations } from "../discover/discover-test-utils";
 import { SeriesTagFilter } from "../discover/series-tag-filter";
 import { SeriesTagPicker } from "./series-tag-picker";
+import { SeriesTagSourceContext } from "./use-series-tag-counts";
 
 setupProjectDom();
 
+test("sur mobile, ajouter ou retirer un filtre réutilise les cartes et les mêmes combinaisons", async () => {
+  const requests = new Set();
+  const source = {
+    filters: { tags: ["Action"], webtoon: false }, status: "Exhausted",
+    results: [{ tags: ["Action", "Sport"] }, { tags: ["Action"] }],
+  };
+  const ui = render(withTagCombinations(createElement(SeriesTagSourceContext, { value: source },
+    createElement(SeriesTagFilter, { tags: ["Action"], format: "planches", onChange: () => {} })),
+  args => {
+    requests.add(JSON.stringify(args));
+    return watchTagPage([
+      { tags: ["Action", "Sport"], count: 1 }, { tags: ["Action"], count: 1 },
+      { tags: ["Sport"], count: 2 }, { tags: ["Sport"], webtoon: true, count: 1 },
+    ]);
+  }));
+  fireEvent.click(ui.getByRole("button", { name: "Filtrer les séries par tags" }));
+  const dialog = within(await ui.findByRole("dialog"));
+  const button = name => dialog.getByRole("button", { name });
+  expect(dialog.getByRole("link", { name: "Collections" }).getAttribute("href")).toBe("/tags");
+  expect(button("Action").title).toBe("2 séries");
+  fireEvent.click(button("Sport"));
+  expect(button("Action").title).toBe("1 série");
+  fireEvent.click(button("Sport"));
+  expect(button("Sport").title).toBe("0 série");
+  fireEvent.click(button("Sport"));
+  expect(requests.size).toBe(1);
+  fireEvent.click(button("Action"));
+  expect(button("Sport").title).toBe("2 séries");
+  expect(requests.size).toBe(1);
+});
+
 test("la recherche mobile suit les trois états et ne valide les exclusions qu’à la confirmation", async () => {
   const changes = [];
-  const ui = render(createElement(SeriesTagFilter, { tags: ["Action"], onChange: tags => changes.push(tags) }));
+  const ui = render(withTagCombinations(createElement(SeriesTagFilter, {
+    tags: ["Action"], format: "planches", onChange: tags => changes.push(tags),
+  }), () => watchTagPage([
+    { tags: ["Action", "Yōkai"], count: 1 }, { tags: ["Action"], count: 2 },
+    { tags: ["Yōkai"], webtoon: true, count: 4 },
+  ])));
   fireEvent.click(ui.getByRole("button", { name: "Filtrer les séries par tags" }));
   const dialog = within(await ui.findByRole("dialog"));
   const input = dialog.getByRole("textbox", { name: "Rechercher un tag" });
@@ -18,7 +56,9 @@ test("la recherche mobile suit les trois états et ne valide les exclusions qu�
   fireEvent.input(input, { target: { value: "yokai" } });
   fireEvent.keyUp(input, { key: "i" });
   fireEvent.click(button("Yōkai"));
+  expect(button("Yōkai").title).toBe("1 série");
   fireEvent.click(button("Yōkai"));
+  expect(button("Yōkai").title).toBe("0 série");
   expect(button("Retirer l’exclusion du tag Yōkai")).toBeTruthy();
   fireEvent.click(button("Yōkai"));
   expect(button("Yōkai").getAttribute("aria-pressed")).toBe("false");
@@ -38,6 +78,7 @@ test("le créateur peut rechercher, cumuler, valider et retirer des tags sans so
   const button = name => ui.getByRole("button", { name });
   fireEvent.click(button("Modifier les tags (2)"));
   const dialog = within(await ui.findByRole("dialog"));
+  expect(dialog.queryByRole("link", { name: "Collections" })).toBeNull();
   fireEvent.click(dialog.getByRole("button", { name: "Sport" }));
   fireEvent.click(dialog.getByRole("button", { name: "Sport" }));
   expect(dialog.getByRole("button", { name: "Sport" }).getAttribute("aria-pressed")).toBe("false");

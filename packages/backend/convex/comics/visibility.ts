@@ -1,6 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { changeCreatorVisibility } from "./views";
+import { changeCreatorVisibility, indexPublication } from "./views";
 
 export function publicChapterCount(series: Doc<"series">) {
   return series.chapterCount - (series.privateChapterCount ?? 0);
@@ -42,6 +42,7 @@ export function chapterSuppliesCover(series: Doc<"series">, chapter: Doc<"public
 }
 
 export async function setChapterPublished(ctx: MutationCtx, chapter: Doc<"publications">, published: boolean) {
+  await indexPublication(ctx, chapter);
   await changeCreatorVisibility(ctx, chapter, published);
   const isPrivate = published ? undefined : true;
   await ctx.db.patch(chapter._id, { isPrivate });
@@ -54,6 +55,7 @@ export async function setChapterPublished(ctx: MutationCtx, chapter: Doc<"public
   const privateChapterCount = (series.privateChapterCount ?? 0) + (published ? -1 : 1);
   await ctx.db.patch(series._id, {
     privateChapterCount: privateChapterCount || undefined,
+    publicPageCount: series.webtoon ? undefined : (series.publicPageCount ?? 0) + (published ? 1 : -1) * chapter.pages.length,
     coverIsPrivate: chapterSuppliesCover(series, chapter) ? isPrivate : series.coverIsPrivate,
     lastPublishedAt: latest?._creationTime,
     isSearchable: !!series.creatorId && !!latest,

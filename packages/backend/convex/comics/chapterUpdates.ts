@@ -8,6 +8,7 @@ import { recordCreations } from "../comicCreations";
 import { syncSeriesCatalog } from "./seriesCatalog";
 import { coverSource, normalizeSearchText } from "./shared";
 import { releaseThumbnails, sameCover, scheduleThumbnail } from "./thumbnails";
+import { indexPublication } from "./views";
 import { archiveLegacy } from "./versions";
 import { chapterSuppliesCover, setChapterPublished, syncCreatorSearch } from "./visibility";
 
@@ -75,7 +76,15 @@ export async function updateChapter(
     });
   }
   await releaseThumbnails(ctx, detached);
-  if (series && chapter.isPrivate) await syncSeriesCatalog(ctx, series._id);
+  if (series) {
+    const indexed = !chapter.isPrivate && await indexPublication(ctx, chapter);
+    const delta = render.pages.length - chapter.pages.length;
+    if (delta && !series.webtoon) {
+      const current = await ctx.db.get(series._id);
+      await ctx.db.patch(series._id, { publicPageCount: (current?.publicPageCount ?? 0) + delta });
+    }
+    if (indexed || chapter.isPrivate || (delta && !series.webtoon)) await syncSeriesCatalog(ctx, series._id);
+  }
   await syncCreatorSearch(ctx, chapter.creatorId);
   if (!thumbnails.cardThumbnail || !thumbnails.searchThumbnail) await scheduleThumbnail(ctx, publicationId, cover);
   const updatedAt = await recordVersion(ctx, project, publicationId, render);

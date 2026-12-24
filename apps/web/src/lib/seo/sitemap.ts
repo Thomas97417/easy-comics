@@ -1,12 +1,15 @@
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
+import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
+import { tagPath } from "@/lib/comic/tag-directory";
 import { chapterPath, creatorPath, seriesPath } from "./catalog";
 import { discoverPages } from "./discover";
 
 type Batch = FunctionReturnType<typeof api.comicPublications.sitemap>;
 
-export async function sitemapPaths(read: (cursor: string | null) => Promise<Batch>) {
-  const paths = new Set(["/", "/atelier", ...discoverPages.map(({ path }) => path), "/terms", "/policy"]);
+export async function sitemapPaths(read: (cursor: string | null) => Promise<Batch>, tags: Iterable<SeriesTag> = []) {
+  const paths = new Set(["/", "/atelier", ...discoverPages.map(({ path }) => path), "/tags", "/terms", "/policy"]);
+  for (const tag of tags) paths.add(tagPath(tag));
   let cursor: string | null = null;
   do {
     const { page, next } = await read(cursor);

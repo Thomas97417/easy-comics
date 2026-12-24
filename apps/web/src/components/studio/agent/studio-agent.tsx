@@ -52,10 +52,6 @@ export function useStudioAgent() {
   return session;
 }
 
-export function useAgentOwner() {
-  return useContext(StudioAgentContext)?.user?._id;
-}
-
 export function useDraftSettings(id?: string) {
   const { draft, setDraft } = useStudioAgent();
   return {

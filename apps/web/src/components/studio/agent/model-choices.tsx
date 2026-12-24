@@ -5,7 +5,7 @@ import { providerNames, studioOnly, type AgentProvider, type ModelUsage, type Pr
 import { BillingContext } from "@/components/subscription/access";
 import { DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { ModelUsageIndicator } from "./model-usage";
+import { ModelUsageIndicator, usageLevel } from "./model-usage";
 
 export type Choice<T extends string> = {
   value: T;
@@ -68,7 +68,12 @@ export function ModelChoices<T extends string>({ choices, value, onSelect, disab
   closeOnClick?: boolean;
 }) {
   const [expanded, setExpanded] = useState<T>();
-  const ordered = [...choices].sort((a, b) => Number(!!a.unavailable) - Number(!!b.unavailable));
+  const groups = [...new Set(choices.map((choice) => choice.group))];
+  const ordered = [...choices].sort((a, b) =>
+    Number(!!a.unavailable) - Number(!!b.unavailable) ||
+    groups.indexOf(a.group) - groups.indexOf(b.group) ||
+    usageLevel(a.usage) - usageLevel(b.usage)
+  );
   return (
     <DropdownMenuRadioGroup
       id={id} aria-label={label} value={value} onValueChange={onSelect} disabled={disabled}

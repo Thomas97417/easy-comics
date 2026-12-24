@@ -240,7 +240,9 @@ L’agent peut modifier les calques déverrouillés de la planche active. Indiqu
 
 L’agent peut découper une case, dessiner son contour, y placer des calques sous un masque d’écrêtage et changer leur ordre. Les effets, trames et onomatopées restent modifiables dans l’atelier. On peut préciser la direction des traits, la densité des points, la courbure des lettres ou la couleur du contour, sans relancer la génération de l’illustration.
 
-> Dans la deuxième case, dirige les rayons vers le poing et ajoute un « CRAC ! » rouge à contour noir qui dépasse du cadre. Garde le visage et le dialogue bien dégagés.
+Pour une onomatopée, donnez à l’agent le texte exact ou laissez-le imaginer le bruitage de la scène, dans la limite de 120 caractères. Il peut personnaliser les 48 styles de l’atelier ou définir directement le lettrage. Vous pouvez aussi lui demander de réécrire un son en conservant son apparence.
+
+> Dans la deuxième case, fais entendre le freinage du train sur les rails mouillés. Invente un son qui s’étire puis s’interrompt brusquement. Incline les lettres dans le sens du mouvement et laisse le visage dégagé.
 
 Le menu **Police** propose 50 polices réparties en 10 groupes. Recherchez un nom ou une catégorie, même sans les accents. Les aperçus se chargent à mesure qu’ils apparaissent dans le menu. Survolez un nom ou utilisez les flèches du clavier pour essayer une police sur la planche. Appuyez sur Échap pour conserver la police d’origine.
 
@@ -412,6 +414,8 @@ Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaqu
 4. Pour des calques déjà en place, sélectionnez la case et les calques avec Maj + clic, puis choisissez **Réunir dans une case**. Vous pouvez aussi glisser un calque dans une case déjà groupée depuis la liste des calques.
 5. Les boutons **Ajouter une onomatopée** et **Effets et trames** de la barre d’outils ouvrent les galeries. Si une case est sélectionnée, décochez **Limiter à la case sélectionnée** pour créer sur la page entière. Un double-clic sur le résultat rouvre les réglages.
 
+Dans **Onomatopées**, le menu **Exemples** regroupe les modèles par format (BD, comics, manga, webtoon) et par univers (jeunesse, fantasy, horreur, science-fiction). Choisissez une vignette pour reprendre son texte et son style. Dès que vous écrivez votre propre son, **Garder mon texte** se coche automatiquement. Décochez cette option pour reprendre le texte du prochain exemple.
+
 ### Organiser le livre et les doubles pages
 
 1. Dans **Pages → Vue d’ensemble**, le **Chemin de fer** affiche toutes les miniatures et signale les pages vides. Glissez une page pour la déplacer ou cliquez dessus pour l’ouvrir. Au clavier, placez le focus sur sa poignée, appuyez sur **Espace**, déplacez-la avec les flèches et confirmez avec **Espace**. Le bouton **Annuler** rétablit l’ordre précédent.
@@ -512,17 +516,71 @@ bunx --bun convex run comics/migrateSeries:linkStandaloneChapters
 
 Relancer la commande tant que `hasMore` vaut `true`. Chaque passage traite jusqu’à 32 BD et conserve leurs dates, leurs liens et leurs interactions.
 
-## Préparer les tris et les filtres par tags de la page Découvrir
+## Préparer les tris et les filtres de la page Découvrir
 
-Sur un déploiement qui contient déjà des séries, lancer cette commande depuis `packages/backend` après la mise à jour des fonctions Convex et avant de publier le frontend.
+Sur chaque déploiement qui contient déjà des séries, lancer cette commande depuis `packages/backend` après la mise à jour des fonctions Convex et avant de publier le frontend. **La relancer une fois pour les filtres par statut et nombre de chapitres, même si les tags ont déjà été indexés.**
 
 ```bash
 bunx --bun convex run comicSeries:backfillCatalog
 ```
 
-La commande indexe les séries publiques par lots de 32 et programme automatiquement la suite. Relancez-la à l’ajout des filtres pour que les anciens genres reconnus soient aussi indexés comme tags. Elle ne crée pas de doublons. Les publications, les changements de visibilité ou de tags, les lectures et les mentions « J’aime » actualisent ensuite les classements dans la même transaction.
+La commande met à jour le catalogue et les compteurs par lots de 32 séries publiques, sans doublons, et programme automatiquement la suite. Les anciens genres reconnus sont aussi indexés comme tags. Pendant la reprise, les compteurs peuvent nécessiter la lecture des séries publiées. Les publications, les changements de visibilité, de statut ou de tags, les lectures et les mentions « J’aime » actualisent ensuite les classements dans la même transaction.
 
-Une série accepte autant de tags distincts que souhaité dans la [liste commune](packages/backend/series-tags.ts). Le catalogue conserve une entrée par tag et une sans filtre pour les six tris. Une recherche combinée parcourt l’index du premier tag et vérifie les autres avant de constituer chaque page. Les anciennes entrées par combinaison sont ignorées et supprimées lors de la reprise du catalogue.
+Pour activer le filtre par pages et les tags populaires sur des données existantes, attendre la fin de la reprise du catalogue, puis lancer **une fois** cette commande depuis `packages/backend`, même si les tags ont déjà été indexés.
+
+```bash
+bunx --bun convex run comicTags:backfill
+```
+
+Elle traite les publications par lots de 32, programme les lots suivants et marque les chapitres traités pour éviter tout double comptage. Attendre la fin des lots avant de publier le frontend. Cette opération lit les publications existantes et initialise les totaux de pages et de lectures récentes des séries. Les changements de visibilité et les nouvelles publications mettent ensuite ces totaux à jour au fil de l’eau.
+
+Pour accélérer l’annuaire sur un déploiement qui possède déjà des compteurs de tags ou de lectures, exécuter une fois la commande suivante depuis `packages/backend` après la mise à jour des fonctions Convex. Si les deux reprises précédentes sont déjà terminées, seule cette commande est nécessaire.
+
+```bash
+bunx --bun convex run comicTags:backfillTotals
+```
+
+La commande additionne les effectifs des groupes de tags par lots de 128, programme la suite automatiquement et peut être relancée sans doublon. Elle conserve les compteurs de séries déjà calculés et retire les anciens totaux de popularité répartis sur 16 documents. Elle ne relit ni les séries ni les chapitres et laisse intactes les lectures. Pendant la reprise, l’annuaire continue à compter les séries à partir du catalogue.
+
+Pour réparer uniquement les liens manquants vers les compteurs sur un catalogue à jour, la commande suivante traite jusqu’à 64 séries par transaction et programme automatiquement la suite. Elle ne met pas à niveau les groupes déjà associés à une série.
+
+```bash
+bunx --bun convex run comicSeries:backfillTagCombinations
+```
+
+Dans **Découvrir → Séries → Filtres**, le statut et les bornes inclusives de chapitres et de pages sont validés ensemble avec « Appliquer ». Une série sans statut est considérée en cours. Les paramètres `statut`, `minChapitres`, `maxChapitres`, `minPages` et `maxPages` permettent de partager la sélection. Deux bornes identiques recherchent un nombre exact. Le total de pages additionne les planches des chapitres publics de la série. Ce filtre exclut les webtoons car leur découpage technique ne correspond pas à des pages.
+
+Dans la barre de recherche, chaque tag choisi apparaît sous forme de pastille. La croix retire une pastille. Quand le champ est vide, Retour arrière retire la dernière. La flèche ou la touche Entrée ouvre les séries correspondantes dans **Découvrir**.
+
+Les filtres avancés restent accessibles dans **Découvrir** et par saisie directe. Une fois la commande complète, appuyer sur Espace la transforme en pastille. Cette recherche sélectionne les séries d’action et d’aventure en cours et exclut le tag « Horreur ».
+
+```text
+tag:Action tag:Aventure -tag:Horreur statut:"En cours" chapitres:>=1 pages:>=5
+```
+
+Les tags inclus doivent tous être présents. Utiliser des guillemets pour les tags en plusieurs mots. Les comparaisons acceptent `<`, `<=`, `=`, `>=` et `>`. Les filtres sont interprétés dans le navigateur avant validation.
+
+La page **Collections** (`/tags`) est accessible depuis le panneau « Filtrer par tags » de **Découvrir**, à l’ouverture de la recherche à droite de « Tags les plus utilisés » et dans le pied de page. Elle regroupe les séries publiques par tag. Chaque tag utilisé possède une page dédiée, par exemple `/tags/action`, référencée dans le sitemap. Les tags inconnus ou sans série publique renvoient une erreur 404. Les [descriptions des tags](apps/web/src/lib/seo/tag-descriptions) sont classées par catégorie. Chaque texte apparaît sous le titre de la page, dans les métadonnées de référencement et de partage et dans les données structurées. Lors de l’ajout d’un tag, rédiger une description originale de 165 caractères au maximum pour éviter sa troncature.
+
+Après la reprise, l’annuaire lit le nombre de séries par tag dans un document de `tagTotals`. Toute modification des tags ou de la visibilité d’une série met à jour ces nombres dans la même transaction.
+
+Le classement populaire attribue les lectures publiques des sept derniers jours à chacun des tags actuels de la série. La première visite de `/tags` lit les compteurs des séries actives par lots de 512 et enregistre le classement complet dans un document de `weeklyTagCache`. Ce résultat, même vide, est partagé pendant six heures à compter de la fin du calcul. Les visites suivantes ne prolongent pas cette durée. Seule la première visite après expiration relance le calcul. Le survol du lien, une nouvelle lecture et son expiration sept jours plus tard ne modifient pas le cache.
+
+Un verrou réserve le calcul à une seule visite. Les autres visiteurs attendent jusqu’à environ trois secondes avant de recevoir le dernier classement disponible. Si le calcul échoue, l’annuaire conserve le dernier résultat et la visite suivante peut réessayer. En cas d’interruption brutale, le verrou expire après une minute. Les compteurs de séries restent indépendants de ce délai.
+
+Chaque paire identifiant de tag et compteur occupe huit octets dans les deux tables. La clé des tags et le format binaire sont persistants. Toute modification de ces règles ou tout renommage de tag en base nécessite une migration des totaux et une invalidation du cache.
+
+Une série accepte les tags distincts de la [liste commune](packages/backend/series-tags.ts). Le catalogue conserve une entrée par tag et une sans tag pour les six tris. Convex utilise les index de statut, de chapitres et de pages quand le tri le permet. Pour les autres tris, il peut parcourir plusieurs lignes du catalogue avant de remplir une page. Il vérifie le format, le statut, le nombre de pages et de chapitres sur ces lignes avant de charger les fiches et de vérifier les tags restants.
+
+Pour une plage de chapitres triée par date, la requête commence par vérifier quelques lignes de l’index des chapitres. Si les résultats sont nombreux, elle parcourt aussi le classement chronologique. Chaque date écartée fait avancer la recherche par chapitres. Dès que la page est remplie ou que tous les candidats sont connus, la lecture du classement s’arrête. Les séries de même longueur sont déjà classées par date dans l’index des chapitres, ce qui permet de fusionner les groupes à la demande. Les deux parcours utilisent le même curseur de date, y compris en cas d’égalité. Les plages de pages triées par date utilisent le même mécanisme avec les index de pages. Quand les deux filtres sont actifs, la requête avance dans les deux index. Elle peut ainsi s’arrêter dès que le critère le plus restrictif donne tous ses candidats.
+
+Chaque tag indique le nombre de séries publiques qui le portent parmi les résultats du filtre actuel. Les compteurs tiennent compte du statut, du nombre de chapitres publics, du total de pages, du format, des inclusions et des exclusions. Sur mobile, ils suivent la sélection des tags avant validation. Les tags sont classés par nombre total de séries publiques dans chaque catégorie pour conserver leur position pendant la sélection. Les créateurs gardent accès à toute la liste.
+
+Si la première page des séries récentes sans filtre contient tout le catalogue, Découvrir garde cet abonnement et filtre les cartes, les nouveautés et les compteurs dans le navigateur. Pour un catalogue paginé, Convex continue à chercher les cartes. Le panneau s’abonne à `comicSeries:tagCombinations` par pages de 256 groupes indépendantes des filtres. Une fois toutes les pages reçues, le navigateur refait les calculs à chaque sélection.
+
+La table `seriesTagCombinations` regroupe les séries publiques par ensemble de tags, format, statut, nombre de chapitres publics et total de pages. Chaque série avec des tags contribue à un seul groupe. Un changement de ces critères actualise les groupes concernés dans la même transaction, y compris à la publication d’un chapitre. Les vues et les mentions « J’aime » ne modifient pas ces compteurs. Si chaque série a une combinaison différente, le premier chargement peut comporter autant de groupes que de séries, sans les titres, résumés, identifiants ni couvertures.
+
+La recherche principale propose les cinq tags les plus utilisés à l’ouverture, puis les tags correspondant à la saisie. Elle utilise les mêmes totaux sans filtre que l’annuaire et le sitemap via `comicSeries:tagCounts`. Dès la première pastille, elle s’abonne à `comicSeries:tagCombinations`. Tant que la barre reste ouverte avec une sélection, le navigateur recalcule les tags associés et leurs compteurs à partir des mêmes groupes. La saisie libre continue de chercher les séries, les chapitres et les créateurs dans tout le catalogue.
 
 ## Indexer les titres, les noms et la visibilité pour la recherche
 

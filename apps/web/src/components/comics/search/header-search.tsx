@@ -1,89 +1,79 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
-import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
-import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { useQuery_experimental as useQuery } from "convex/react";
-import { Search, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Search } from "lucide-react";
+import { useMemo, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
-import { SearchResults, searchGroups } from "./search-results";
+import { parseCatalogSearch, tagToken } from "@/lib/comic/catalog-search";
+import { SearchBar, searchLabel } from "./search-bar";
+import { SearchResults } from "./search-results";
+import { useSearchSuggestions } from "./use-search-suggestions";
 
-const label = "Rechercher une série, un chapitre ou un créateur";
+type FieldProps = {
+  portal?: RefObject<HTMLDivElement | null>;
+  mobile?: { input: RefObject<HTMLInputElement | null>; close: () => void };
+};
 
-function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement | null>; close: () => void } }) {
+function SearchField({ mobile, portal }: FieldProps) {
   const [value, setValue] = useState("");
+  const [chips, setChips] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
-  const [debounced, setDebounced] = useState("");
-  const text = value.trim();
-  const visible = !!text && (!!mobile || open);
+  const localInput = useRef<HTMLInputElement>(null);
+  const clear = useRef<HTMLButtonElement>(null);
+  const input = mobile?.input ?? localInput;
+  const active = !!mobile || open;
+  const selection = useMemo(() => parseCatalogSearch(chips.join(" ")), [chips]);
+  const draft = useMemo(() => value ? parseCatalogSearch([...chips, value].join(" ")) : selection, [chips, value, selection]);
+  const { groups, status } = useSearchSuggestions(active, draft, selection);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(text), 200);
-    return () => clearTimeout(timer);
-  }, [text]);
+  function close() {
+    setOpen(false);
+    setValue("");
+    setChips([]);
+    mobile?.close();
+  }
 
-  const result = useQuery({
-    query: api.comicSearch.suggestions,
-    args: visible && text === debounced ? { text } : "skip",
-  });
-  // Toujours filtrer la dernière réponse complète pour pouvoir élargir la recherche en effaçant.
-  const data = result.status === "success" ? result.data : undefined;
-  const [previous, setPrevious] = useState(data);
-  const suggestions = visible && result.status === "pending" ? previous : data;
-  if (suggestions !== previous) setPrevious(suggestions);
-  const pendingText = result.status === "pending" ? text : undefined;
-  const groups = useMemo(() => suggestions ? searchGroups(suggestions, pendingText) : [], [suggestions, pendingText]);
-  const results = visible && (
-    <SearchResults
-      groups={groups}
-      status={result.status}
-      onSelect={() => {
-        setOpen(false);
-        setValue("");
-        mobile?.close();
-      }}
-    />
+  function update(next: string[], rest = "") {
+    // Réinitialiser aussi la ligne active de l’autocomplétion avant de remplacer les suggestions.
+    if (!rest) clear.current?.click();
+    setChips(next);
+    setValue(rest);
+    setOpen(true);
+    input.current?.focus();
+  }
+
+  function type(next: string) {
+    // Une commande reste modifiable jusqu’au séparateur, notamment pendant la saisie des nombres.
+    if (/\s$/.test(next)) {
+      const completed = parseCatalogSearch([...chips, next].join(" "));
+      if (completed.ready) return update(completed.tokens);
+    }
+    setValue(next);
+    setOpen(!!next.trim() || !!chips.length);
+  }
+
+  const showResults = groups.length > 0 || !!draft.error || !!draft.text || !!(draft.pending?.endsWith("tag") && draft.query);
+  const results = active && showResults && (
+    <div className="max-h-[min(74dvh,var(--available-height,76dvh)-1.5rem)] overflow-y-auto overscroll-contain">
+      {draft.error && <p role="alert" className="px-3 py-2 text-sm text-destructive">{draft.error}</p>}
+      <SearchResults groups={groups} status={status} onSelect={close} hideMessage={!!draft.error}
+        onTag={tag => update([...draft.tokens, tagToken(tag, draft.pending === "-tag")])}
+      />
+    </div>
   );
 
   return (
     <Autocomplete.Root
-      inline={!!mobile} items={groups} filteredItems={groups} autoHighlight="always" openOnInputClick={!!text}
-      value={value} open={visible}
-      onValueChange={(next) => {
-        setValue(next);
-        setOpen(!!next.trim());
-      }}
+      inline={!!mobile} items={groups} filteredItems={groups} autoHighlight={draft.ready ? false : "always"} openOnInputClick
+      highlightItemOnHover={!draft.ready} value={value} open={active} onValueChange={type}
       onOpenChange={(next, details) => {
         if (!next && details.event instanceof KeyboardEvent && details.event.key === "Enter") return;
         setOpen(next);
       }}
     >
-      <div role="search" className={cn("relative", mobile && "mr-11")}>
-        <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Autocomplete.Input
-          ref={mobile?.input}
-          aria-label={label}
-          placeholder="Rechercher…"
-          maxLength={maxComicTitleLength}
-          autoComplete="off"
-          enterKeyHint="search"
-          onKeyDown={(event) => {
-            // Le classement de Convex peut encore changer la première suggestion.
-            if (event.key === "Enter" && result.status === "pending") event.preventBaseUIHandler();
-          }}
-          render={<Input className="h-10 rounded-full bg-muted/50 px-9 text-base md:text-sm" />}
-        />
-        <Autocomplete.Clear
-          aria-label="Effacer la recherche"
-          render={<Button type="button" variant="ghost" size="icon" className="absolute top-1 right-1 rounded-full text-muted-foreground" />}
-        >
-          <X aria-hidden="true" className="size-4" />
-        </Autocomplete.Clear>
-      </div>
-      {mobile ? results : (
-        <Autocomplete.Portal>
+      <SearchBar input={input} clear={clear} chips={chips} draft={draft} pending={status === "pending"} mobile={!!mobile}
+        remove={index => update(chips.filter((_, i) => i !== index), value)} close={close} />
+      {mobile ? results : results && (
+        <Autocomplete.Portal container={portal}>
           <Autocomplete.Positioner sideOffset={10} collisionPadding={16} className="z-50 data-anchor-hidden:hidden">
             <Autocomplete.Popup className="w-96 rounded-2xl border-2 border-brand-foreground bg-popover p-1.5 text-popover-foreground shadow-[4px_4px_0_var(--brand-foreground)] dark:border-black dark:shadow-black">
               {results}
@@ -98,15 +88,17 @@ function SearchField({ mobile }: { mobile?: { input: RefObject<HTMLInputElement 
 export function HeaderSearch() {
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  // Placer le lien Collections juste après le champ dans l’ordre de tabulation.
+  const desktop = useRef<HTMLDivElement>(null);
 
   return (
     <>
-      <div className="ml-auto hidden min-w-0 max-w-sm flex-1 md:block">
-        <SearchField />
+      <div ref={desktop} className="ml-auto hidden min-w-0 max-w-sm flex-1 md:block">
+        <SearchField portal={desktop} />
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger
-          aria-label={label}
+          aria-label={searchLabel}
           render={<Button type="button" variant="ghost" size="icon" className="ml-auto size-10 rounded-full md:hidden" />}
         >
           <Search className="size-5" aria-hidden="true" />
@@ -115,7 +107,7 @@ export function HeaderSearch() {
           initialFocus={input}
           className="top-3 grid-cols-[minmax(0,1fr)] translate-y-0 gap-2 rounded-2xl border p-2 sm:max-w-md [&>[data-slot=dialog-close]]:size-10"
         >
-          <DialogTitle className="sr-only">{label}</DialogTitle>
+          <DialogTitle className="sr-only">{searchLabel}</DialogTitle>
           <SearchField mobile={{ input, close: () => setOpen(false) }} />
         </DialogContent>
       </Dialog>

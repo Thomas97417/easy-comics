@@ -108,7 +108,7 @@ async function publishNow(
   const chapter = (series?.chapterCount ?? 0) + 1;
   await shareDraftCards(ctx, project, seriesId);
   const publicationId = await ctx.db.insert("publications", {
-    ...chapterContent(project, args), creatorId, webtoon: project.webtoon,
+    ...chapterContent(project, args), catalogIndexed: true, creatorId, webtoon: project.webtoon,
     seriesId, chapter, season: args.season, likeCount: 0, commentCount: 0,
   });
   await syncCreatorSearch(ctx, creatorId);
@@ -118,6 +118,7 @@ async function publishNow(
   if (series) {
     await ctx.db.patch(series._id, {
       chapterCount: chapter,
+      publicPageCount: project.webtoon ? undefined : (series.publicPageCount ?? 0) + args.pages.length,
       creatorId,
       isSearchable: true,
       cover: series.cover ?? cover,
@@ -125,6 +126,7 @@ async function publishNow(
     });
     await ctx.scheduler.runAfter(0, internal.comicNotifications.deliver, { publicationId, source: "series", cursor: null });
   }
+  if (!series && !project.webtoon) await ctx.db.patch(seriesId, { publicPageCount: args.pages.length });
   await syncSeriesCatalog(ctx, seriesId);
   await ctx.scheduler.runAfter(0, internal.comicNotifications.deliver, { publicationId, source: "creator", cursor: null });
   return publicationId;

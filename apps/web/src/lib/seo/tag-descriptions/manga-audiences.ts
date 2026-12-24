@@ -1,0 +1,17 @@
+export const mangaAudiences = {
+  "Manga": "Du découpage nerveux d’un combat au silence d’un visage en gros plan, explorez les multiples façons de raconter une histoire en manga.",
+  "Manhwa": "Découvrez le manhwa, la bande dessinée coréenne, à travers des récits qui jouent aussi bien avec la page qu’avec le défilement vertical du webtoon.",
+  "Manhua": "Le manhua désigne la bande dessinée de langue chinoise. Explorez ses univers, des légendes d’arts martiaux aux histoires de la vie moderne.",
+  "Global manga": "Les auteurs de global manga s’approprient les codes de la BD japonaise pour raconter, aux quatre coins du monde, des histoires ancrées dans leur culture.",
+  "Kodomo": "Des aventures à hauteur d’enfant, des animaux complices et des gags en images… Le manga kodomo s’adresse en premier lieu aux jeunes lecteurs.",
+  "Shōnen": "À l’origine, le manga shōnen s’adresse aux jeunes garçons et aux adolescents. Sport, humour, aventure et amitié y occupent une large place.",
+  "Shōjo": "Destiné à l’origine aux adolescentes, le shōjo explore aussi bien les émois du premier amour que les aventures fantastiques et les grandes fresques historiques.",
+  "Seinen": "Le seinen réunit des mangas pensés à l’origine pour un public masculin adulte, de la chronique intime au thriller politique en passant par la comédie.",
+  "Josei": "Le josei s’adresse d’abord aux femmes adultes. Amours, ambitions professionnelles et choix de vie s’y racontent à travers des parcours singuliers.",
+  "Jeunesse": "Des premières lectures en autonomie aux aventures à partager en famille, ces BD jeunesse invitent les enfants à explorer le monde en images.",
+  "Young adult": "Quitter sa ville, choisir son avenir, trouver sa place dans un groupe… Les récits young adult accompagnent les grands tournants de la fin de l’adolescence.",
+  "Gekiga": "Le gekiga donne au manga un ton dramatique. Ombres marquées, silences et cadrages serrés font sentir la tension des vies ordinaires.",
+  "Yonkoma": "Quatre cases pour installer une situation, la faire évoluer et surprendre le lecteur. Le yonkoma joue sur ce rythme bref, souvent pour faire rire.",
+  "One-shot": "Envie de lire une histoire complète en un seul volume ? Le one-shot raconte une aventure autonome, de la première rencontre au dénouement.",
+  "Anthologie": "Une anthologie rassemble plusieurs récits sous une même couverture. D’une histoire courte à l’autre, le dessin, la voix ou le point de vue peuvent changer.",
+};

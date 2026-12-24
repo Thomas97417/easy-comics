@@ -95,10 +95,46 @@ test("la reprise du catalogue utilise le genre des anciennes séries, même apr�
   await t.mutation(internal.comicSeries.backfillCatalog, {});
   await t.mutation(internal.comicSeries.backfillCatalog, {});
   const tags = ["Science-fiction"];
+  const counts = await t.query(api.comicSeries.tagCounts, { paginationOpts: { cursor: null, numItems: 12 } });
+  expect(counts.page).toEqual([{ tag: "Science-fiction", count: 1 }]);
   const result = await t.query(api.comicSeries.list, { tags, paginationOpts: { cursor: null, numItems: 12 } });
   expect(result.page).toMatchObject([{ _id: seriesId, tags }]);
   const excluded = await t.query(api.comicSeries.list, { excludedTags: tags, paginationOpts: { cursor: null, numItems: 12 } });
   expect(excluded.page).toEqual([]);
+});
+
+test("les compteurs portent sur toutes les séries publiques compatibles, une seule fois par série", async () => {
+  const t = createConvexTest({ "./comicSeries.ts": () => import("../convex/comicSeries") });
+  await t.run(async ctx => {
+    const base = { ownerId: "a", title: "Test", description: "", likeCount: 0, chapterCount: 8, lastPublishedAt: 1 };
+    for (const data of [
+      { tags: ["Aventure", "Shōnen"], privateChapterCount: 7 },
+      { tags: ["Aventure", "Shōnen", "Magie"], webtoon: true },
+      { tags: ["Aventure", "Magie"], webtoon: true },
+      { tags: ["Magie"] },
+      { tags: [] },
+      { tags: ["Sport"], privateChapterCount: 8, lastPublishedAt: undefined },
+      { tags: ["Sport"], chapterCount: 0, lastPublishedAt: undefined },
+    ]) await ctx.db.insert("series", { ...base, ...data });
+  });
+  await t.mutation(internal.comicSeries.backfillCatalog, {});
+  async function counts(args) {
+    const totals = {};
+    let cursor = null;
+    do {
+      const batch = await t.query(api.comicSeries.tagCounts, { ...args, paginationOpts: { cursor, numItems: 2 } });
+      for (const { tag, count } of batch.page) totals[tag] = (totals[tag] ?? 0) + count;
+      cursor = batch.isDone ? null : batch.continueCursor;
+    } while (cursor);
+    return totals;
+  }
+  expect(await counts({})).toEqual({ Aventure: 3, Shōnen: 2, Magie: 3 });
+  expect(await counts({ webtoon: false })).toEqual({ Aventure: 1, Shōnen: 1, Magie: 1 });
+  expect(await counts({ tags: ["Aventure", "Shōnen"] })).toEqual({ Aventure: 2, Shōnen: 2, Magie: 1 });
+  expect(await counts({ webtoon: true, tags: ["Magie"], excludedTags: ["Shōnen"] })).toEqual({ Aventure: 1, Magie: 1 });
+  expect(await counts({ excludedTags: ["Aventure"] })).toEqual({ Magie: 1 });
+  expect(await counts({ tags: ["Sport"] })).toEqual({});
+  await expect(counts({ tags: ["Action"], excludedTags: ["Action"] })).rejects.toThrow("tags");
 });
 
 test("les exclusions préservent les séries sans tag et refusent les filtres contradictoires ou inconnus", async () => {

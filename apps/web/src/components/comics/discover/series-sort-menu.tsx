@@ -14,10 +14,10 @@ export function SeriesSortMenu({ sort }: { sort: SeriesSort }) {
         aria-label={`Trier les séries, ${seriesSortLabels[sort]}`}
         render={<Button type="button" variant="outline" className="h-[2.875rem] min-w-0 gap-2 rounded-lg px-3 text-sm font-semibold max-sm:grow @max-[30rem]:gap-1 @max-[30rem]:px-2 @max-[30rem]:text-[13px]" />}
       >
-        <ArrowDownWideNarrow aria-hidden="true" className="@min-[21rem]:@max-[30rem]:hidden" />
-        <span className="truncate @max-[26rem]:hidden">{seriesSortLabels[sort]}</span>
-        <span className="@max-[21rem]:hidden @min-[26rem]:hidden">Trier</span>
-        <ChevronDown aria-hidden="true" className="ml-auto text-muted-foreground @max-[21rem]:hidden" />
+        <ArrowDownWideNarrow aria-hidden="true" className="@min-[26rem]:@max-[32rem]:hidden" />
+        <span className="truncate @max-[32rem]:hidden">{seriesSortLabels[sort]}</span>
+        <span className="@max-[26rem]:hidden @min-[32rem]:hidden">Trier</span>
+        <ChevronDown aria-hidden="true" className="ml-auto text-muted-foreground @max-[26rem]:hidden" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48 rounded-lg border p-1">
         <DropdownMenuRadioGroup

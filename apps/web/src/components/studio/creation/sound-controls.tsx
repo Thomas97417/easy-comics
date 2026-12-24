@@ -1,51 +1,61 @@
+import { useId, useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import type { ComicFont } from "@/lib/comic/fonts";
-import type { SoundLayer, SoundStyle } from "@/lib/comic/graphics/styles";
+import type { SoundCategory } from "@/lib/comic/graphics/sound-catalog";
+import { soundAppearance, type SoundLayer, type SoundStyle } from "@/lib/comic/graphics/styles";
 import { FontField } from "../font-field";
 import { ColorField } from "../inspector-fields";
 import { Control } from "./designer-controls";
-import { SoundPresets } from "./graphic-presets";
+import { SoundPresets } from "./sound-presets";
 
 export function SoundControls({
   layer,
   change,
-  custom,
-  onText,
+  edit,
+  defaultCategory,
   onPreviewFont,
 }: {
   layer: SoundLayer;
   change: (layer: SoundLayer) => void;
-  custom: boolean;
-  onText: () => void;
+  edit: boolean;
+  defaultCategory: SoundCategory;
   onPreviewFont: (font: ComicFont | null) => void;
 }) {
   const { sound, text } = layer;
+  const textId = useId();
+  const [keepText, setKeepText] = useState(edit && !!text.trim());
   const stroke = layer.textStroke ?? { enabled: true, width: 4, color: "#17131d" };
   function update(patch: Partial<SoundStyle>) {
     change({ ...layer, sound: { ...sound, ...patch } });
   }
   return (
     <>
-      <label className="block space-y-1.5 font-semibold">
-        <span>Votre son</span>
+      <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5">
+        <label htmlFor={textId} className="font-semibold">Votre son</label>
         <Input
-          aria-label="Votre son"
-          className="h-10 rounded-lg text-base"
+          id={textId}
+          className="col-span-2 row-start-2 h-10 rounded-lg text-base font-semibold"
           value={text}
           maxLength={120}
           onChange={(event) => {
-            onText();
+            setKeepText(!!event.target.value.trim());
             change({ ...layer, text: event.target.value });
           }}
         />
-      </label>
+        <label className="flex cursor-pointer items-center gap-2 font-medium">
+          <Checkbox checked={keepText} disabled={!text.trim()} onCheckedChange={setKeepText} />
+          Garder mon texte
+        </label>
+      </div>
       <SoundPresets
+        layer={layer}
+        defaultCategory={defaultCategory}
         select={(preset) =>
           change({
             ...layer,
-            ...preset,
-            text: custom && text.trim() ? text : preset.text,
-            textStroke: { ...preset.textStroke, width: Math.max(1, Math.round(layer.height * 0.03)) },
+            ...soundAppearance(preset, layer.height),
+            text: keepText ? text : preset.text,
           })
         }
       />

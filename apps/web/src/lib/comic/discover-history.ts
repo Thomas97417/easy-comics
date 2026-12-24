@@ -2,8 +2,9 @@ import type { ParsedLocation, RouterEvents } from "@tanstack/react-router";
 import type { CollectionLayout } from "@/components/comics/layout-toggle";
 import type { RouteListCache } from "@/hooks/use-route-list";
 import type { FormatFilter, SeriesSort } from "./series-sort";
+import type { SeriesCriteriaSearch } from "./series-criteria";
 
-export type DiscoverSearch = {
+export type DiscoverSearch = SeriesCriteriaSearch & {
   format?: FormatFilter;
   vue?: "series" | "createurs";
   periode?: "global";
@@ -18,6 +19,7 @@ export type DiscoverVisit = {
   index: number;
   layout?: CollectionLayout;
   visible?: number;
+  fullCatalog?: boolean;
   position?: Position;
   lists: RouteListCache;
   readers: Set<string>;

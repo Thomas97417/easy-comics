@@ -1,9 +1,9 @@
 import type { AgentCommand } from "@my-better-t-app/backend/agent/commands";
-import { soundPresets } from "@my-better-t-app/backend/graphic-presets";
+import { soundStyles } from "@my-better-t-app/backend/sound-catalog";
 import { shapePoints } from "@my-better-t-app/backend/panel-shapes";
 import { bubblePresets, presetAppearance } from "../bubbles/presets";
 import { editBubble } from "./bubbles";
-import { effects, effectOpacity, newEffect, newSound } from "../graphics/styles";
+import { effects, effectOpacity, newEffect, newSound, soundAppearance } from "../graphics/styles";
 import { newText, type ComicPage, type FrameLayer, type Layer } from "../model";
 import { isFrame } from "../panels/contents";
 
@@ -36,13 +36,13 @@ export function applyAppearance(page: ComicPage, layer: Layer, changes: Patch): 
   }
   if (updated.kind === "text" && (sound || soundPreset)) {
     if (soundPreset) {
-      const style = soundPresets[soundPreset];
+      const style = soundAppearance(soundStyles[soundPreset], updated.height);
       updated.font = patch.font ?? style.font;
       updated.color = patch.color ?? style.color;
-      updated.textStroke = { ...style.textStroke, width: Math.max(1, Math.round(updated.height * 0.03)) };
+      updated.textStroke = style.textStroke;
       updated.sound = style.sound;
     }
-    updated.sound = { ...(updated.sound ?? soundPresets.boum.sound), ...sound };
+    updated.sound = { ...(updated.sound ?? soundStyles.boum.sound), ...sound };
   }
   if ((updated.kind === "text" || updated.kind === "bubble") && textStroke) {
     const old = updated.textStroke ?? { enabled: true, color: "#17131d", width: 4 };
@@ -57,15 +57,9 @@ export function applyAppearance(page: ComicPage, layer: Layer, changes: Patch): 
 
 export function createArtwork(page: ComicPage, command: Addition, frame?: FrameLayer): Layer {
   if (command.tool === "addSound") {
-    const { id, pageId, panelId, tool, bounds, preset = "boum", ...options } = command;
-    const layer = newSound(page, soundPresets[preset], frame);
-    const height = bounds?.height ?? layer.height;
-    const stroke = { ...layer.textStroke!, width: Math.max(1, Math.round(height * 0.03)) };
-    return applyAppearance(
-      page,
-      { ...layer, name: command.text.slice(0, 60), textStroke: stroke, fontSize: Math.min(height, 640) },
-      { ...bounds, ...options },
-    );
+    const { id, pageId, panelId, tool, bounds, text, preset = "boum", ...options } = command;
+    const layer = newSound(page, { ...soundStyles[preset], text }, frame, bounds);
+    return applyAppearance(page, layer, options);
   }
   const { id, pageId, panelId, tool, bounds, ...options } = command;
   if (command.tool === "addEffect") {

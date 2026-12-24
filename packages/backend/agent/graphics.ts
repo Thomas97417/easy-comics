@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { effects, soundPresets } from "../graphic-presets";
+import { effects } from "../graphic-presets";
+import { soundExamples, soundStyles } from "../sound-catalog";
 import { shapes, validPolygon } from "../panel-shapes";
 
 export const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
@@ -19,7 +20,9 @@ export const effect = z.strictObject({
   centerX: percent,
   centerY: percent,
 });
-export const soundPreset = z.enum(Object.keys(soundPresets) as (keyof typeof soundPresets)[]);
+// Validate historical plans too, but only offer visual style IDs to the model.
+export const soundPreset = z.enum(Object.keys(soundStyles) as (keyof typeof soundStyles)[])
+  .meta({ enum: soundExamples.map(({ id }) => id) });
 export const sound = z.strictObject({
   bend: z.number().min(-60).max(60),
   taper: z.number().min(-65).max(65),

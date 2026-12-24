@@ -1,4 +1,5 @@
 import { ImageGallery, type ImageGalleryItem } from "./image-gallery";
+import { IllustrationProgress } from "./illustration-progress";
 import type { Turn } from "./types";
 
 export function MessageAttachments({ draftKey, turn }: { draftKey: string; turn: Turn }) {
@@ -22,12 +23,25 @@ export function MessageAttachments({ draftKey, turn }: { draftKey: string; turn:
   return <ImageGallery images={images} kind="attachments" />;
 }
 
-export function GeneratedImages({ draftKey, outputs }: { draftKey: string; outputs: Turn["outputs"] }) {
-  const images = outputs.map<ImageGalleryItem>((file, index) => ({
+export function GeneratedImages({ draftKey, turn, generationTotal }: {
+  draftKey: string;
+  turn: Turn;
+  generationTotal: number;
+}) {
+  const images = turn.outputs.map<ImageGalleryItem>((file, index) => ({
     id: `${file}:${index}`,
     source: { kind: "saved", draftKey, file },
     title: `Illustration ${index + 1}`,
     variant: "illustration",
   }));
-  return <ImageGallery images={images} kind="illustrations" />;
+  const image = images.length + 1;
+  const pending = image <= generationTotal && (
+    <IllustrationProgress
+      image={image}
+      total={generationTotal}
+      startedAt={turn.operations?.find((op) =>
+        op.tool === "illustration" && op.image === image && op.status === "running")?.startedAt}
+    />
+  );
+  return <ImageGallery images={images} kind="illustrations" pending={pending} />;
 }

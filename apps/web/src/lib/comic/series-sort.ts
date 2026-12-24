@@ -1,5 +1,5 @@
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { isSeriesTag, type SeriesTag } from "@my-better-t-app/backend/series-tags";
+import { isSeriesTag, type SeriesCriteria, type SeriesTag } from "@my-better-t-app/backend/series-tags";
 import type { FunctionArgs } from "convex/server";
 
 export type SeriesSort = NonNullable<FunctionArgs<typeof api.comicSeries.list>["sort"]>;
@@ -44,15 +44,38 @@ export function formatArgs(format?: FormatFilter) {
   return format ? { webtoon: format === "webtoon" } : {};
 }
 
-export function seriesCatalogArgs(sort: SeriesSort = "recentes", filters: TagFilter[] = [], format?: FormatFilter) {
+export function seriesFilterArgs(filters: TagFilter[], format?: FormatFilter, criteria: SeriesCriteria = {}) {
   const tags = filters.filter(isSeriesTag);
   const excludedTags = filters.filter(tag => tag.startsWith("-")).map(tag => tag.slice(1));
+  return {
+    ...criteria,
+    ...formatArgs(format),
+    ...(tags.length > 0 && { tags }),
+    ...(excludedTags.length > 0 && { excludedTags }),
+  };
+}
+
+export type SeriesFilters = ReturnType<typeof seriesFilterArgs>;
+
+// Une sélection mobile peut restreindre les résultats déjà chargés, ou au contraire les élargir.
+export function coversSeriesFilters(loaded: SeriesFilters, requested: SeriesFilters) {
+  return (loaded.webtoon === undefined || loaded.webtoon === requested.webtoon) &&
+    (!loaded.releaseStatus || loaded.releaseStatus === requested.releaseStatus) &&
+    (loaded.minChapters ?? 1) <= (requested.minChapters ?? 1) &&
+    (loaded.maxChapters ?? Infinity) >= (requested.maxChapters ?? Infinity) &&
+    (loaded.minPages ?? 0) <= (requested.minPages ?? 0) &&
+    (loaded.maxPages ?? Infinity) >= (requested.maxPages ?? Infinity) &&
+    !loaded.tags?.some(tag => !requested.tags?.includes(tag)) &&
+    !loaded.excludedTags?.some(tag => !requested.excludedTags?.includes(tag));
+}
+
+export function seriesCatalogArgs(sort: SeriesSort = "recentes", filters: TagFilter[] = [], format?: FormatFilter, criteria?: SeriesCriteria) {
+  const { tags, ...featured } = seriesFilterArgs(filters, format, criteria);
   // Les nouveautés restent indépendantes du tri et des tags requis, mais
   // une série exclue ne doit pas non plus apparaître à la une.
-  const featured = { ...formatArgs(format), ...(excludedTags.length > 0 && { excludedTags }) };
   const catalog = {
     ...(sort !== "recentes" && { sort }),
-    ...(tags.length > 0 && { tags }),
+    ...(tags && { tags }),
     ...featured,
   };
   return { catalog, featured: catalog.sort || catalog.tags ? featured : undefined };

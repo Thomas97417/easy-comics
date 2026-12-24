@@ -1,0 +1,18 @@
+export const moods = {
+  "Absurde": "Un tribunal juge un lundi pour mauvaise conduite et tout le monde trouve ça normal. L’humour absurde pousse une idée impossible jusqu’au bout de sa logique.",
+  "Burlesque": "Une chaise glisse, un plateau s’envole et le dîner vire au désastre. Le burlesque fait rire avec les corps, les objets et le rythme des catastrophes.",
+  "Gag": "Quelques cases suffisent pour préparer une chute. Dans ces BD à gags, un regard ou un détail du décor peut faire basculer toute la scène.",
+  "Humour noir": "Rire dans les situations les plus sinistres, c’est le pari de l’humour noir. Ces BD manient l’ironie et le mauvais esprit jusque dans les moments les plus graves.",
+  "Parodie": "La parodie reprend les codes d’un genre pour mieux s’en amuser. Une prophétie mal comprise peut transformer la plus noble des épopées en joyeux fiasco.",
+  "Satire": "De la campagne électorale à la réunion de bureau, la satire force le trait pour faire ressortir les absurdités de la vie en société.",
+  "Décalé": "Un fantôme timide, un chevalier qui déteste les chevaux… Dans ces BD au ton décalé, les personnages surprennent en déjouant les attentes du lecteur.",
+  "Feel good": "Une main tendue au bon moment, un petit projet qui aboutit, des voisins qui s’entraident… Ces BD feel good font la part belle aux joies partagées.",
+  "Iyashikei": "L’iyashikei est un genre de manga qui invite à souffler. Le bruit de la pluie, une tasse de thé et le rythme des saisons y prennent toute leur place.",
+  "Poétique": "Un paysage répond à une émotion, une image revient comme un refrain. Ces bandes dessinées poétiques jouent avec les échos entre les mots et les dessins.",
+  "Onirique": "Un escalier débouche sur la mer et les visages se confondent. Ces récits oniriques empruntent aux rêves leurs métamorphoses et leurs étranges raccourcis.",
+  "Contemplatif": "Regarder la lumière descendre le long d’un mur ou un train traverser une vallée… Les BD contemplatives laissent le temps au regard de parcourir chaque case.",
+  "Mélancolique": "Une vieille chanson ou un endroit retrouvé après des années réveille le souvenir de ce qui a changé. Ces récits mélancoliques mêlent douceur et regret.",
+  "Sombre": "Le danger s’attarde même dans les moments de répit. Ces BD à l’atmosphère sombre suivent des personnages aux prises avec des choix lourds de conséquences.",
+  "Tragédie": "Une décision irrévocable entraîne la suivante. Dans ces tragédies, les personnages avancent vers une issue qu’ils tentent de toutes leurs forces d’éviter.",
+  "Expérimental": "Une page à lire dans plusieurs sens, des cases sans bord ou une histoire racontée en couleurs… Ces BD expérimentales réinventent la façon de suivre un récit.",
+};

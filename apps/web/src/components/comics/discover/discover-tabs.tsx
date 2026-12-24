@@ -17,8 +17,8 @@ export function DiscoverTabs() {
           key={label}
           from="/decouvrir"
           to="/decouvrir"
-          search={({ format, tri, tags, periode }) => vue === "createurs" ? { vue, periode }
-            : vue === "series" ? { vue, format, tri, tags } : { format }}
+          search={({ format, periode, ...series }) => vue === "createurs" ? { vue, periode }
+            : vue === "series" ? { ...series, vue, format } : { format }}
           activeOptions={{ exact: true, includeSearch: true }}
           resetScroll={false}
           className="comic-type section-title min-h-11 whitespace-nowrap text-muted-foreground before:opacity-40 before:grayscale hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:before:opacity-100 aria-[current=page]:before:grayscale-0 motion-safe:transition-colors"
