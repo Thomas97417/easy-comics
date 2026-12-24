@@ -60,43 +60,51 @@ test("un stockage illisible ou bloqué laisse fonctionner l’estimation de la c
   expect(illustrationDurationMs(turns, model, "alice")).toBe(10_000);
 });
 
-test("l’estimation ralentit, reste dans la case en cours et repart au changement d’image", () => {
+test("une retouche seule indique la case sans afficher de compteur de lot", () => {
+  const ui = render(createElement(IllustrationProgress, {
+    image: 1, total: 1, target: "Page 1 · Case 3 · Retouche", model, turns: [], startedAt: Date.now(),
+  }));
+  expect(ui.getByText("Génération de l’image…")).toBeTruthy();
+  expect(ui.getByText("Page 1 · Case 3 · Retouche")).toBeTruthy();
+  expect(ui.getByRole("progressbar").textContent).toContain("%");
+});
+
+test("le pourcentage estimé ralentit, plafonne à 90 % et repart pour chaque image", () => {
   jest.useFakeTimers();
   try {
     const advance = (ms) => act(() => jest.advanceTimersByTime(ms));
     const startedAt = Date.now();
-    const view = (done, start, turns = []) => createElement(IllustrationProgress, {
-      done, total: 4, startedAt: start, model, turns,
+    const view = (image, start, turns = []) => createElement(IllustrationProgress, {
+      image, total: 4, startedAt: start, model, turns,
     });
-    const ui = render(view(0, startedAt));
-    const bar = ui.getByRole("progressbar", { name: "Progression des illustrations" });
-    const width = () => parseFloat(bar.nextElementSibling.style.width);
-    expect(width()).toBe(0);
+    const ui = render(view(1, startedAt));
+    const progress = (image) => ui.getByRole("progressbar", { name: `Progression estimée de l’image ${image}` });
+    const check = (image, value) => {
+      const estimate = progress(image);
+      expect(estimate.getAttribute("aria-valuenow")).toBe(String(value));
+      expect(estimate.textContent).toBe(`${value} %`);
+    };
+    check(1, 0);
     advance(5000);
-    const first = width();
-    expect(first).toBeGreaterThan(0);
+    check(1, 35);
     const history = [{ _id: "a", operations: [completed(10_000)] }];
-    ui.rerender(view(0, startedAt, history));
-    expect(width()).toBe(first);
+    ui.rerender(view(1, startedAt, history));
+    check(1, 35);
     advance(5000);
-    expect(width()).toBeGreaterThan(first);
-    expect(width() - first).toBeLessThan(first);
-    expect(bar.value).toBe(0);
+    check(1, 57);
 
-    ui.rerender(view(1, undefined, history));
-    expect(bar.value).toBe(1);
-    expect(bar.nextElementSibling).toBeNull();
-    ui.rerender(view(1, Date.now() - 5000, history));
-    expect(bar.nextElementSibling.style.left).toBe("25%");
-    expect(width()).toBeGreaterThan(first);
+    ui.rerender(view(2, undefined, history));
+    expect(ui.getByRole("status").textContent).toContain("Génération de l’image 2 sur 4…");
+    expect(ui.queryByRole("progressbar")).toBeNull();
+    expect(jest.getTimerCount()).toBe(0);
+    ui.rerender(view(2, Date.now() - 5000, history));
+    check(2, 57);
     advance(180_000);
-    expect(width()).toBeCloseTo(22.5);
-    expect(width()).toBeLessThanOrEqual(22.5);
-    expect(bar.value).toBe(1);
-    ui.rerender(view(1, Date.now() + 500, history));
-    expect(width()).toBe(0);
+    check(2, 90);
+    ui.rerender(view(2, Date.now() + 500, history));
+    check(2, 0);
     advance(1500);
-    expect(width()).toBeGreaterThan(0);
+    check(2, 16);
     ui.unmount();
     expect(jest.getTimerCount()).toBe(0);
   } finally {

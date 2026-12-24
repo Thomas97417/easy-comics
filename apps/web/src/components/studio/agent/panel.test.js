@@ -567,14 +567,15 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const second = { name: "Agrandir « Illustration 2 »" };
     await waitFor(() => expect(first.querySelector("img")?.src).toStartWith("blob:"));
     expect(gallery.queryByRole("button", second)).toBeNull();
-    expect(getByText("Génération de l’image 2 sur 2…")).toBeTruthy();
-    const progress = getByRole("progressbar", { name: "Progression des illustrations" });
-    expect(progress.max).toBe(2);
-    expect(progress.value).toBe(1);
-    expect(progress.nextElementSibling.style.left).toBe("50%");
-    const activity = progress.closest('[role="status"]');
-    expect(activity.textContent).toMatch(/\d+ s/);
-    expect(activity.textContent).not.toContain("%");
+    const progress = getByRole("progressbar", { name: "Progression estimée de l’image 2" });
+    const card = within(progress.closest('[data-slot="card"]'));
+    const activity = card.getByRole("status");
+    expect(activity.textContent).toContain("Génération de l’image 2 sur 2…");
+    expect(activity.textContent).toContain("Page 1 · Case 2");
+    expect(activity.contains(progress)).toBe(false);
+    expect(card.getByText(/^\d+ s$/)).toBeTruthy();
+    expect(progress.textContent).toMatch(/\d+ %/);
+    expect(queryByRole("progressbar", { name: "Progression des illustrations" })).toBeNull();
     expect(getByRole("button", { name: /^Références · Mémoire narrative/ })).toBeTruthy();
     expect(mode.disabled).toBe(true);
     await act(async () => fireEvent.click(stopButton()));
@@ -636,9 +637,8 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       ...active, _id: "new-turn", status: "drawing",
       operations: [{ tool: "illustration", image: 1, status: "running", startedAt: Date.now() - 1200 }],
     }], "new-turn");
-    const next = getByRole("progressbar", { name: "Progression des illustrations" });
-    expect(next.value).toBe(0);
-    expect(parseFloat(next.nextElementSibling.style.width)).toBeGreaterThan(35);
+    const next = getByRole("progressbar", { name: "Progression estimée de l’image 1" });
+    expect(Number(next.getAttribute("aria-valuenow"))).toBeGreaterThan(70);
 
     await act(async () => {
       updateConversation(false, [

@@ -1,13 +1,11 @@
 import { useState } from "react";
 import { useMutation } from "convex/react";
-import { Check, CircleAlert, Eye, Image, LoaderCircle, RotateCw, X } from "lucide-react";
+import { Check, CircleAlert, Eye, LoaderCircle, RotateCw, X } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { TopupLink } from "@/components/subscription/topup-link";
 import { Button } from "@/components/ui/button";
-import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { IllustrationProgress } from "./illustration-progress";
-import { Elapsed } from "./operation-line";
 import { TurnModel, useTurnModel } from "./turn-model";
 import { useTurnProvider } from "./studio-agent";
 import { ConnectProvider } from "./connections";
@@ -40,31 +38,23 @@ export function TurnActivity({ turn, turns, imageCount, target, busy, connection
   const connected = connections[provider];
   const ready = turn.status === "ready";
   const done = turn.outputs.length;
-  const drawing = turn.operations?.find((op) => op.tool === "illustration" && op.status === "running");
+  const drawing = turn.operations?.find((op) =>
+    op.tool === "illustration" && op.image === done + 1 && op.status === "running");
   const error = ready ? proposal.failure : failed ? turn.error : undefined;
   const hasChanges = ready && proposal.review?.count !== 0;
   if (turn.status === "planning" || (ready && !proposal.apply)) return null;
 
   return (
     <div className="space-y-2.5">
-      {turn.status === "drawing" && (
-        <Trace role="status">
-          <TraceLine status="running" className="w-full font-medium">
-            <TraceIcon className="text-primary"><Image /></TraceIcon>
-            <TraceTitle className="flex-1">
-              {imageCount === 1 ? "Génération de l’image…" : `Génération de l’image ${done + 1} sur ${imageCount}…`}
-            </TraceTitle>
-            {drawing && <Elapsed key={drawing.startedAt} startedAt={drawing.startedAt} />}
-          </TraceLine>
-          {target && <span className="pl-5 text-xs text-muted-foreground">{target}</span>}
-          <IllustrationProgress
-            done={done}
-            total={imageCount}
-            startedAt={drawing?.startedAt}
-            model={model}
-            turns={turns}
-          />
-        </Trace>
+      {turn.status === "drawing" && done < imageCount && (
+        <IllustrationProgress
+          image={done + 1}
+          total={imageCount}
+          target={target}
+          startedAt={drawing?.startedAt}
+          model={model}
+          turns={turns}
+        />
       )}
       {error && (
         <div
