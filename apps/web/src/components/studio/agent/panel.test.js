@@ -570,17 +570,11 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const second = { name: "Agrandir « Illustration 2 »" };
     await waitFor(() => expect(first.querySelector("img")?.src).toStartWith("blob:"));
     expect(gallery.queryByRole("button", second)).toBeNull();
-    const progress = gallery.getByRole("progressbar", { name: "Progression estimée de l’image 2" });
+    const progress = gallery.getByRole("status", { name: "Génération en cours" });
     expect(gallery.getAllByRole("listitem")).toEqual([first.closest("li"), progress.closest("li")]);
-    const card = within(progress.closest('[data-slot="card"]'));
-    expect(card.getByText("Image 2 sur 2")).toBeTruthy();
-    const activity = card.getByRole("status");
-    expect(activity.textContent).toContain("Génération de l’image 2 sur 2…");
-    expect(activity.textContent).toContain("Page 1 · Case 2");
-    expect(activity.contains(progress)).toBe(false);
-    expect(card.getByText(/^\d+ s$/)).toBeTruthy();
-    expect(progress.textContent).toMatch(/\d+ %/);
-    expect(queryByRole("progressbar", { name: "Progression des illustrations" })).toBeNull();
+    expect(progress.textContent).toBe("Image 2 sur 2");
+    expect(within(progress.parentElement).getByText(/^\d+ s$/)).toBeTruthy();
+    expect(grid.textContent).not.toMatch(/%|Page 1|Case 2/);
     expect(getByRole("button", { name: /^Références · Mémoire narrative/ })).toBeTruthy();
     expect(mode.disabled).toBe(true);
     await act(async () => fireEvent.click(stopButton()));
@@ -646,8 +640,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const firstSlot = within(getByRole("list", illustrations));
     expect(firstSlot.getAllByRole("listitem")).toHaveLength(1);
     expect(firstSlot.queryByRole("button")).toBeNull();
-    const next = firstSlot.getByRole("progressbar", { name: "Progression estimée de l’image 1" });
-    expect(Number(next.getAttribute("aria-valuenow"))).toBeGreaterThan(70);
+    expect(firstSlot.getByRole("status").textContent).toBe("Image 1 sur 2");
 
     await act(async () => {
       updateConversation(false, [

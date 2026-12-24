@@ -169,7 +169,7 @@ export function Messages({
               <GeneratedImages
                 draftKey={draftKey}
                 turn={turn}
-                generation={current && turn.status === "drawing" ? { total: count, targets, turns } : undefined}
+                generationTotal={current && turn.status === "drawing" ? count : 0}
               />
               <TurnSummary turn={turn} />
               <DirectorReview turn={turn} director={current ? proposal.director : undefined} />
