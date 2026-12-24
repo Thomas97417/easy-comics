@@ -172,6 +172,8 @@ export const removeUser = internalMutation({
   handler: async (ctx, { ownerId }) => {
     const notes = await ctx.db.query("seriesNotes").withIndex("by_owner", (q) => q.eq("ownerId", ownerId)).take(128);
     await Promise.all(notes.map((note) => ctx.db.delete(note._id)));
+    const plots = await ctx.db.query("seriesPlots").withIndex("by_owner", q => q.eq("ownerId", ownerId)).take(8);
+    await Promise.all(plots.map(plot => ctx.db.delete(plot._id)));
     const projects = await ctx.db.query("comicProjects").withIndex("by_owner_and_schedule", (q) =>
       q.eq("ownerId", ownerId).gt("scheduled.at", undefined)).take(2);
     for (const project of projects) {
@@ -179,7 +181,7 @@ export const removeUser = internalMutation({
       await ctx.scheduler.cancel(project.scheduled.job);
       await clearRelease(ctx, project);
     }
-    if (notes.length === 128 || projects.length === 2) {
+    if (notes.length === 128 || plots.length === 8 || projects.length === 2) {
       await ctx.scheduler.runAfter(0, internal.comics.publishing.removeUser, { ownerId });
     }
   },

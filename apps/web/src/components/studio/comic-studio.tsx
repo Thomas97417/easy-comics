@@ -13,6 +13,7 @@ import { StudioSidebar } from "./agent/sidebar";
 import { TraceCanvasProvider } from "./agent/trace-canvas";
 import { useAgentConversations } from "./agent/use-agent-conversations";
 import { StudioDialogs } from "./studio-dialogs";
+import { StoryStudio, useStoryStudio } from "./script/story-studio";
 import { StudioHeader } from "./studio-header";
 import type { StudioDialog } from "./studio-header";
 import { StudioLayout } from "./studio-layout";
@@ -69,6 +70,12 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
   });
   const preview = useStudioReview(project, agentConversations);
   const { editor, readOnly } = preview;
+  const story = useStoryStudio(editor, dialog === "script", () => setDialog("script"), pageId => {
+    if (pageId) preview.locate(pageId, []);
+    if (!agentConversations.current && !agentConversations.draftId) agentConversations.start();
+    setDialog(null);
+    openChat();
+  });
   const annotations = useStudioAnnotationMode(preview.page, preview.showing
     ? [...preview.showing.pages, ...editor.comic.pages] : editor.comic.pages, openChat);
   const layerPanel = useLayerPanel(editor, () => {
@@ -238,6 +245,14 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
             key={typeof dialog === "string" ? dialog : dialog.rename}
             editor={editor}
             dialog={dialog}
+            onLocate={(pageId, ids) => {
+              preview.locate(pageId, ids);
+              setTool("select");
+              setImageEditId(null);
+              setAgent(false);
+              closePanel();
+              setDialog(null);
+            }}
             onClose={() => setDialog(null)}
           />
         )}
@@ -254,5 +269,5 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
       </CreationContext>
     </StudioAnnotationContext>
   );
-  return <ColorPageContext value={preview.page}>{content}</ColorPageContext>;
+  return <StoryStudio value={story}><ColorPageContext value={preview.page}>{content}</ColorPageContext></StoryStudio>;
 }

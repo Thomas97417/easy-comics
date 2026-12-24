@@ -1,4 +1,5 @@
 import { maxSeriesNotes } from "../series-tags";
+import { planContextSchema } from "../story-plan";
 import { maxWebtoonGap, maxSequenceHeight, webtoonWidth } from "../comic-file";
 import { maximumPageMargin, maximumCoverOffset } from "../page-settings";
 import { z } from "zod";
@@ -137,6 +138,7 @@ export const contextSchema = z.strictObject({
   webtoon: z.literal(true).optional(),
   coverPageId: id.optional(),
   seriesNotes: z.string().max(maxSeriesNotes).optional(),
+  storyPlan: planContextSchema.optional(),
   previousEpisodes: z.array(z.strictObject({
     chapter: z.number().int().positive().optional(),
     title: z.string().max(120), description: z.string().max(600),

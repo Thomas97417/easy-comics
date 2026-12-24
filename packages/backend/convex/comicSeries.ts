@@ -2,6 +2,7 @@ import { fileUrl } from "./files/storage";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import { maxComicTitleLength, maxSynopsisLength } from "../comic-file";
+import { plotSchema, type StoryPlan } from "../story-plan";
 import { invalidSeriesTags, tagsForSeries, validSeriesTags } from "../series-tags";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -135,7 +136,39 @@ export const getMine = query({
   handler: async (ctx, { seriesId }) => {
     const user = await authComponent.safeGetAuthUser(ctx);
     const series = user && await chapterSeries(ctx, seriesId, user._id);
-    return series ? ownedSeries(ctx, series) : null;
+    if (!series) return null;
+    const plot = await seriesPlot(ctx, series._id);
+    return {
+      ...await ownedSeries(ctx, series), plotRevision: plot?.revision ?? 0,
+      plot: plot ? JSON.parse(plot.data) as StoryPlan : undefined,
+    };
+  },
+});
+
+// Le plan de travail reste distinct des résumés publics et des fiches de l’agent.
+function seriesPlot(ctx: QueryCtx, seriesId: Id<"series">) {
+  return ctx.db.query("seriesPlots").withIndex("by_series", q => q.eq("seriesId", seriesId)).unique();
+}
+
+export const saveStoryPlan = mutation({
+  args: { seriesId: v.id("series"), revision: v.number(), data: v.string() },
+  handler: async (ctx, { seriesId, revision, data }) => {
+    const user = await requireComicUser(ctx);
+    const series = await chapterSeries(ctx, seriesId, user._id);
+    if (!series) throw new ConvexError("Série introuvable.");
+    if (new TextEncoder().encode(data).length > 500_000) throw new ConvexError("La trame de la série est trop volumineuse.");
+    let value: unknown;
+    try { value = JSON.parse(data); } catch { throw new ConvexError("Trame illisible."); }
+    const result = plotSchema.safeParse(value);
+    if (!result.success || result.data.beats.some(beat => beat.pageId !== undefined))
+      throw new ConvexError("Vérifiez les cartes et les fils de la série.");
+    const previous = await seriesPlot(ctx, seriesId);
+    if ((previous?.revision ?? 0) !== revision) throw new ConvexError("La trame de la série a changé dans un autre chapitre.");
+    await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
+    const update = { revision: revision + 1, data: JSON.stringify(result.data) };
+    if (previous) await ctx.db.patch(previous._id, update);
+    else await ctx.db.insert("seriesPlots", { ...update, seriesId, ownerId: user._id });
+    return update.revision;
   },
 });
 

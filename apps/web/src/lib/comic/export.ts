@@ -106,10 +106,14 @@ export async function exportComic(comic: Comic, page: ComicPage, format: ExportF
     blob = await pageImage(page, format === "png" ? "image/png" : "image/jpeg");
     title += ` – ${page.name}`;
   }
+  downloadBlob(blob, title, format === "spread" ? "png" : format);
+}
+
+export function downloadBlob(blob: Blob, title: string, extension: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")}.${format === "spread" ? "png" : format}`;
+  link.download = `${title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")}.${extension}`;
   document.body.append(link);
   link.click();
   link.remove();

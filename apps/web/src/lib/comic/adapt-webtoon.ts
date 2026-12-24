@@ -53,11 +53,18 @@ function adaptPage(page: ComicPage, rtl: boolean, available: number) {
 
 export function adaptWebtoon(comic: Comic, order: "ltr" | "rtl" | "whole"): Comic {
   const pages: ComicPage[] = [];
+  const firstSequence = new Map<string, string>();
   comic.pages.forEach((page, index) => {
     const capacity = maxComicPages - pages.length - (comic.pages.length - index - 1);
-    pages.push(...adaptPage(page, order === "rtl", order === "whole" ? 1 : capacity));
+    const parts: ComicPage[] = adaptPage(page, order === "rtl", order === "whole" ? 1 : capacity);
+    if (page.scene) parts[0].scene = page.scene;
+    firstSequence.set(page.id, parts[0].id);
+    pages.push(...parts);
   });
   pages[pages.length - 1].gapAfter = 0;
   const suffix = " · Webtoon";
-  return { title: comic.title.slice(0, maxComicTitleLength - suffix.length) + suffix, webtoon: true, pages };
+  const plot = comic.plot && { ...comic.plot, beats: comic.plot.beats.map(beat =>
+    beat.pageId ? { ...beat, pageId: firstSequence.get(beat.pageId) } : beat) };
+  return { title: comic.title.slice(0, maxComicTitleLength - suffix.length) + suffix,
+    scenario: comic.scenario, plot, seriesPlot: comic.seriesPlot, webtoon: true, pages };
 }

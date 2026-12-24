@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { ChangeEvent, KeyboardEvent, ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -121,6 +121,10 @@ export function TextField({
   id,
   label,
   value,
+  placeholder,
+  autoFocus,
+  commitOnPause,
+  maxLength,
   editable = true,
   multiline,
   className,
@@ -131,6 +135,10 @@ export function TextField({
   id?: string;
   label: string;
   value: string;
+  placeholder?: string;
+  autoFocus?: boolean;
+  commitOnPause?: boolean;
+  maxLength?: number;
   editable?: boolean;
   multiline?: boolean;
   className?: string;
@@ -146,17 +154,27 @@ export function TextField({
     else setLocalDraft(value);
     onPreview?.(value);
   }
+  function commit() {
+    if (draft !== null && editable) onCommit(draft);
+    setDraft(null);
+  }
+  const save = useEffectEvent(commit);
+  useEffect(() => {
+    if (!commitOnPause || draft === null) return;
+    const timer = window.setTimeout(() => save(), 1500);
+    return () => window.clearTimeout(timer);
+  }, [commitOnPause, draft]);
   const attributes = {
     id,
+    autoFocus,
+    placeholder,
+    maxLength,
     "aria-label": label,
     disabled: !editable,
     value: draft ?? value,
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setDraft(event.currentTarget.value),
-    onBlur: () => {
-      if (draft !== null) onCommit(draft);
-      setDraft(null);
-    },
+    onBlur: commit,
     onKeyDown: (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       if (event.key === "Enter" && !multiline) event.currentTarget.blur();
       if (event.key === "Escape") setDraft(null);

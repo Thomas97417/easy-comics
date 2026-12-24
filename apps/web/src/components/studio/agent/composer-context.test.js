@@ -46,6 +46,7 @@ test("seul un clic sur une suggestion liée au dessin le joint, même sans mémo
   });
   window.HTMLElement.prototype.attachEvent = () => {};
   window.HTMLElement.prototype.detachEvent = () => {};
+  window.PointerEvent ??= window.MouseEvent;
   const globals = { window, document: window.document, Element: window.Element, HTMLElement: window.HTMLElement };
   const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
   Object.assign(process.env, env);
@@ -167,6 +168,29 @@ test("seul un clic sur une suggestion liée au dessin le joint, même sans mémo
     expect(sent[2].sources).toEqual([{ layerId: image.id, file: "fichier" }]);
     expect(JSON.parse(sent[2].context).selection).toEqual([image.id]);
     expect(ui.queryByRole("list", { name: "Pièces jointes" })).toBeNull();
+
+    comic.scenario = "La route est coupée.";
+    thread.supportsStoryPlan = true;
+    fireEvent.click(button("Sélectionner l’image"));
+    const request = "Vérifie la cohérence du chapitre.";
+    typeMessage(request);
+    await act(async () => fireEvent.click(button("Envoyer")));
+    expect(sent[3].text).toBe(request);
+    expect(JSON.parse(sent[3].context).storyPlan).toEqual({ chapter: comic.scenario, pages: expect.stringContaining(page.name) });
+    expect(sent[3].narrative).toBeUndefined();
+
+    thread.supportsStoryPlan = false;
+    fireEvent.click(button("Sélectionner la bulle"));
+    typeMessage(request);
+    expect(ui.getByText(/Notes de scénario privées/).textContent).toContain(comic.scenario);
+    await act(async () => fireEvent.click(button("Envoyer")));
+    expect(sent[4].text).toContain(comic.scenario);
+    expect(JSON.parse(sent[4].context).storyPlan).toBeUndefined();
+    fireEvent.click(ui.getByRole("switch", { name: "Joindre les extraits du scénario" }));
+    typeMessage(request);
+    await act(async () => fireEvent.click(button("Envoyer")));
+    expect(sent[5].text).toBe(request);
+    expect(JSON.parse(sent[5].context).storyPlan).toBeUndefined();
   } finally {
     upload.mockRestore();
     cleanup();

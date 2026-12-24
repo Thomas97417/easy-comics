@@ -1,5 +1,14 @@
 import { arrayMove } from "@dnd-kit/sortable";
-import type { ComicPage } from "./model";
+import type { ComicPage, Layer, LayerEntry } from "./model";
+
+// Garder les contenus d’une même case ensemble avant de passer à la suivante.
+export function readingOrder(stack: LayerEntry[], visible?: Set<Layer>, rtl = false): Layer[] {
+  const blocks = stack.map(entry => entry.kind === "group" ? readingOrder(entry.layers, visible, rtl)
+    : !visible || visible.has(entry) ? [entry] : []);
+  return blocks.filter(block => block.length)
+    .sort(([a], [b]) => a.y - b.y || (rtl ? b.x - a.x : a.x - b.x))
+    .flat();
+}
 
 export type MoveTarget = string | -1 | 1;
 

@@ -4,6 +4,7 @@ import { AdaptDialog } from "./adapt-dialog";
 import { ProjectSettings } from "./book/reading-settings";
 import { layerShortcuts, shortcutText } from "./layer-shortcuts";
 import { StudioRename } from "./projects/studio-rename";
+import { ScriptEditor } from "./script/script-editor";
 import { StudioExport } from "./studio-export";
 import { StudioPreview } from "./studio-preview";
 import type { StudioDialog } from "./studio-header";
@@ -11,6 +12,7 @@ import type { StudioDialog } from "./studio-header";
 type Props = {
   editor: ComicEditor;
   dialog: StudioDialog;
+  onLocate: (pageId: string, ids: string[]) => void;
   onClose: () => void;
 };
 
@@ -30,9 +32,10 @@ const shortcuts = [
   ["Déplacer la vue", "H"],
 ];
 
-export function StudioDialogs({ editor, dialog, onClose }: Props) {
+export function StudioDialogs({ editor, dialog, onLocate, onClose }: Props) {
   if (typeof dialog === "object") return <StudioRename target={dialog} editor={editor} onClose={onClose} />;
   if (dialog === "export") return <StudioExport editor={editor} onClose={onClose} />;
+  if (dialog === "script") return <ScriptEditor key={editor.draftKey} editor={editor} onLocate={onLocate} onClose={onClose} />;
   if (dialog === "preview") {
     return <StudioPreview comic={editor.comic} startPageId={editor.page.id} startSpread={editor.spreadMode} onClose={onClose} />;
   }

@@ -1,0 +1,59 @@
+import { createContext, useContext, useState } from "react";
+import { maxBeats } from "@my-better-t-app/backend/story-plan";
+import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { toast } from "@/components/ui/toast";
+import { chapterPlan, nextBeat, type Beat, type Scope } from "@/lib/comic/story/plan";
+import { ProjectTabContext } from "../projects/project-tab";
+import { useSeriesPlan } from "./use-series-plan";
+
+export type StoryView = Scope | "pages";
+
+export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript: () => void, openAgent: (pageId?: string) => void) {
+  const tab = useContext(ProjectTabContext);
+  const series = useSeriesPlan(editor, opened, tab?.ownerId);
+  const [view, setView] = useState<StoryView>("chapter");
+  const [focus, setFocus] = useState<string>();
+  const [prompt, setPrompt] = useState<{ draftKey: string; text: string }>();
+  const chapter = chapterPlan(editor.comic);
+
+  function show(next: StoryView, id?: string) {
+    setView(next);
+    setFocus(id);
+  }
+
+  function collect(text: string) {
+    if (chapter.beats.length >= maxBeats) return toast.error("La carte du chapitre est pleine.");
+    const beat = nextBeat(chapter, undefined, { title: "Piste de l’agent", body: text.slice(0, 6000) });
+    editor.updatePlan("chapter", plan => ({ ...plan, beats: [...plan.beats, beat] }));
+    show("chapter", beat.id);
+    openScript();
+  }
+
+  function develop(idea: Beat) {
+    const linked = chapter.beats.find(b => b.seriesBeatId === idea.id);
+    if (linked) return show("chapter", linked.id);
+    if (chapter.beats.length >= maxBeats) return toast.error("La carte du chapitre est pleine.");
+    const { title, body, character, type } = idea;
+    const beat = nextBeat(chapter, undefined, { title, body, character, type, seriesBeatId: idea.id });
+    editor.updatePlan("chapter", plan => ({ ...plan, beats: [...plan.beats, beat] }));
+    show("chapter", beat.id);
+  }
+
+  function ask(text: string, pageId?: string) {
+    setPrompt({ draftKey: editor.draftKey, text });
+    openAgent(pageId);
+  }
+
+  return { series, chapter, view, show, focus, setFocus, collect, develop, ask,
+    prompt: prompt?.draftKey === editor.draftKey ? prompt : undefined,
+    clearPrompt: () => setPrompt(undefined),
+  };
+}
+
+export const StoryStudio = createContext<ReturnType<typeof useStoryStudio> | null>(null);
+
+export function useStory() {
+  const studio = useContext(StoryStudio);
+  if (!studio) throw new Error("Éditeur de scénario indisponible.");
+  return studio;
+}

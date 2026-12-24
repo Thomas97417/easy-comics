@@ -10,6 +10,8 @@ import { fillFrame, layoutPanels, newImage, newPage, newPanel, newText } from "@
 import type { Comic, ComicPage, Layout } from "@/lib/comic/model";
 import { moveById, renumberPages } from "@/lib/comic/order";
 import { pageSpread, panoramaLayers } from "@/lib/comic/spreads";
+import { editScriptLine, newScriptLayer, type ScriptLine } from "@/lib/comic/script";
+import { changePlan, patchBeat, type PlanChange, type Scope } from "@/lib/comic/story/plan";
 import type { MoveTarget } from "@/lib/comic/order";
 import { fitPageSettings } from "@my-better-t-app/backend/page-settings";
 import { noProtection, preservesProtectedEdits, protectedLayers } from "@/lib/comic/protected-edits";
@@ -228,6 +230,26 @@ export function useComicDraftEditor(project: ComicProject, protection: EditProte
     ...layers,
     page,
     protectedLayerIds,
+    protectedIdsFor: (target: ComicPage) => target === page ? protectedLayerIds : protectedLayers(target, protection.get(target.id)),
+    setScenario: (scenario: string) => edit(current =>
+      (current.scenario ?? "") === scenario ? current : { ...current, scenario: scenario || undefined }),
+    updatePlan: (scope: Scope, update: PlanChange) => edit(current => changePlan(current, scope, update)),
+    stageBeat: (id: string) => {
+      if (comic.pages.length >= maxComicPages) return;
+      const next = comic.webtoon ? newSequence(comic.pages.length) : newPage(`Page ${comic.pages.length + 1}`, page);
+      edit(current => changePlan({ ...current, pages: [...current.pages, next] }, "chapter",
+        plan => patchBeat(plan, id, { pageId: next.id })));
+      return next.id;
+    },
+    setScene: (id: string, scene: string) => changePage(current =>
+      (current.scene ?? "") === scene ? current : { ...current, scene: scene || undefined }, id),
+    editScriptLine: (id: string, line: ScriptLine, field: "speaker" | "text", value: string) =>
+      changePage(current => editScriptLine(current, line, field, value), id),
+    addScriptLine: (target: ComicPage, kind: "bubble" | "text") => {
+      const layer = newScriptLayer(target, kind);
+      changePage(current => ({ ...current, layers: [...current.layers, layer] }), target.id);
+      return layer.id;
+    },
     isPageProtected: (id: string) => protection.has(id),
     undo: () => project.undo(allowHistory),
     redo: () => project.redo(allowHistory),

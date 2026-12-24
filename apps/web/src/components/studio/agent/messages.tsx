@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
+import { StoryStudio } from "../script/story-studio";
 import { Check, ChevronUp, LoaderCircle, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
@@ -87,6 +88,7 @@ export function Messages({
   openConnections,
 }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
+  const author = useContext(StoryStudio);
   const keepLatestInView = useRef(true);
   const messages = pending ? [...turns, pending] : turns;
   const latest = messages.at(-1)?.requestId ?? turns.at(-1)?._id;
@@ -149,6 +151,11 @@ export function Messages({
                 <p className="whitespace-pre-wrap" aria-busy="true">{turn.partial}</p>
               )}
               {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
+              {author && plan && !plan.commands.length && (
+                <Button variant="link" className="h-auto cursor-pointer p-0 text-[11px]" onClick={() => author.collect(plan.message)}>
+                  + Garder comme idée du chapitre
+                </Button>
+              )}
               <GeneratedImages draftKey={draftKey} outputs={turn.outputs} />
               {hasActions && plan && (
                 <Storyboard

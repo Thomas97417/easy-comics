@@ -82,6 +82,12 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
+  seriesPlots: defineTable({
+    seriesId: v.id("series"),
+    ownerId: v.string(),
+    revision: v.number(),
+    data: v.string(),
+  }).index("by_series", ["seriesId"]).index("by_owner", ["ownerId"]),
   seriesNotes: defineTable({
     seriesId: v.id("series"),
     ownerId: v.string(),
