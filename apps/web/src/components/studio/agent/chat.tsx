@@ -21,6 +21,7 @@ import { uploadPageReference, uploadReference, type FileId } from "@/lib/comic/a
 import { BillingContext } from "@/components/subscription/access";
 import { SubscriptionAccess } from "./subscription-access";
 import { Composer } from "./composer";
+import { usePlanSharing } from "../script/agent-context";
 import type { PendingMessage } from "./message-exchange";
 import { Messages } from "./messages";
 import { Options } from "./options";
@@ -79,6 +80,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   const story = useMemo(() => storyPages(comic, studio.page.id), [comic, studio.page.id]);
   const change = useAgentSettings(draftKey, conversationKey, thread.settings, onDraftSettings);
   const seriesId = thread.series?.id;
+  const sharing = usePlanSharing(comic, studio.page, draft.notes, !!thread.supportsStoryPlan, seriesId);
   const previous = useQuery(api.comicSeries.previousEpisodes, connected && visible && seriesId
     ? { seriesId, draftKey } : "skip");
   const chatConnected = connections[chatProvider];
@@ -137,7 +139,9 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       const requestId = crypto.randomUUID();
       const recap = includeSeries && previous;
       const gallery = from === "chat" ? pictures.chat : pictures.batch;
-      setOutgoing({ requestId, text, annotations: studio.annotations, attachments, gallery });
+      const storyInput = from === "chat" ? sharing?.read(text) : undefined;
+      const message = text + (storyInput?.suffix ?? "");
+      setOutgoing({ requestId, text: message, annotations: studio.annotations, attachments, gallery });
       setReferencesOpen(false);
       const inputs = draftImageInputs(studio.page, gallery.images);
       if (attachments.length + inputs.attachments.length + Number(!!(recap && recap.image)) > maxAgentAttachments)
@@ -146,7 +150,10 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         ...readProject(comic, studio.page, inputs.selected,
           !!thread.supportsPageSettings, !!thread.supportsBubbleSettings),
         ...(recap && { previousEpisodes: recap.episodes }),
+        storyPlan: storyInput?.context,
       });
+      if (context.storyPlan && JSON.stringify(context).length > 100_000)
+        throw new Error("Contexte trop long. Désactivez les extraits du scénario ou simplifiez la page.");
       proposal.origin.current = { requestId, comic, revision: editor.cloud?.revision };
       const uploaded: { file: FileId; page?: ComicPage; pageName?: string }[] = await Promise.all(
         [...attachments, ...inputs.attachments].map(async (item) => {
@@ -195,7 +202,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
           chatModel: thread.settings.chatModel, imageModel: thread.settings.imageModel,
           director: !!thread.settings.director,
         },
-        text,
+        text: message,
         context: JSON.stringify(context),
         narrative,
         attachments: uploaded.map(({ file }) => file),
@@ -277,6 +284,8 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       )}
       <Composer
         editor={editor}
+        sharing={sharing}
+        receivePrompt={!!props.selected && visible}
         previous={previous}
         connected={connected}
         dictation={dictation}

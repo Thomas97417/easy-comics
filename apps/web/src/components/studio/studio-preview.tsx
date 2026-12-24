@@ -36,12 +36,12 @@ function PreviewSurface({ page, gap, continuous }: { page: ComicPage; gap: numbe
   );
 }
 
-type Props = { comic: Comic; startPageId: string; onClose: () => void };
+type Props = { comic: Comic; startPageId: string; startSpread?: boolean; onClose: () => void };
 
-function PreviewReader({ comic, startPageId, screen }: Omit<Props, "onClose"> & { screen: ReturnType<typeof useReaderFullscreen> }) {
-  const [mode, changeMode] = useState<ReadingMode>(comic.webtoon ? "scroll" : "page");
+function PreviewReader({ comic, startPageId, startSpread, screen }: Omit<Props, "onClose"> & { screen: ReturnType<typeof useReaderFullscreen> }) {
+  const [mode, changeMode] = useState<ReadingMode>(comic.webtoon ? "scroll" : startSpread && comic.pages.length > 1 ? "spread" : "page");
   const index = comic.webtoon ? 0 : Math.max(0, comic.pages.findIndex((page) => page.id === startPageId));
-  const reading = useReaderPosition(mode, comic.pages.length, screen.fullscreen, false, { index, mode, zoom: 100 }, comic.webtoon);
+  const reading = useReaderPosition(mode, comic.pages.length, screen.fullscreen, false, { index, mode, zoom: 100 }, comic.webtoon, comic.firstPageAlone);
   return (
     <section ref={screen.reader}>
       <ReaderView
@@ -73,7 +73,7 @@ function PreviewReader({ comic, startPageId, screen }: Omit<Props, "onClose"> & 
   );
 }
 
-export function StudioPreview({ comic, startPageId, onClose }: Props) {
+export function StudioPreview({ comic, startPageId, startSpread, onClose }: Props) {
   const screen = useReaderFullscreen(startPageId);
   return (
     <Dialog open onOpenChange={(open, details) => {
@@ -90,7 +90,7 @@ export function StudioPreview({ comic, startPageId, onClose }: Props) {
         initialFocus={() => screen.reader.current?.querySelector<HTMLElement>(".reader-viewport") ?? null}
         className="inset-0 block h-dvh max-w-none translate-none overflow-y-auto overscroll-contain bg-background p-0 text-base text-foreground sm:max-w-none">
         <DialogTitle className="sr-only">Aperçu de {comic.title}</DialogTitle>
-        <PreviewReader comic={comic} startPageId={startPageId} screen={screen} />
+        <PreviewReader comic={comic} startPageId={startPageId} startSpread={startSpread} screen={screen} />
       </DialogContent>
     </Dialog>
   );

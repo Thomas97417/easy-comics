@@ -7,12 +7,13 @@ import {
 import type { OwnedSeries } from "@/lib/comic/cloud";
 import { newChapterSearch } from "@/lib/comic/studio-session";
 import { StudioMenu } from "../studio-controls";
-import { ProjectTabContext } from "./project-tab";
+import { ProjectTabContext, type StudioSearch } from "./project-tab";
 import { StudioChapterDrafts } from "./studio-chapter-drafts";
-import { useStudioChapterLists } from "./use-studio-chapter-lists";
+import { useStory } from "../script/story-studio";
+import type { StudioChapterLists } from "./use-studio-chapter-lists";
 
 type Props = {
-  children: ReactNode;
+  children?: ReactNode;
   series: OwnedSeries;
   projectId?: string;
   chapter?: number;
@@ -22,10 +23,11 @@ type Props = {
   scheduled: boolean;
 };
 
-export function StudioChapterMenu({ children, series, projectId, chapter, title, scheduled, draftKey, pageCount }: Props) {
+export function StudioChapterMenu(props: Props) {
+  const { series, chapter, title, scheduled } = props;
   const tab = useContext(ProjectTabContext);
   const [open, setOpen] = useState(false);
-  const lists = useStudioChapterLists(series._id, draftKey, tab?.ownerId);
+  const { chapterLists: lists } = useStory();
   const nextChapter = series.chapterCount + 1;
   const number = chapter ?? nextChapter;
   const draft = scheduled ? "Programmé" : "Brouillon";
@@ -51,57 +53,70 @@ export function StudioChapterMenu({ children, series, projectId, chapter, title,
         <ChevronDown className="size-3.5 text-muted-foreground" />
       </DropdownMenuTrigger>
       {/* L’éditeur masqué suspend les animations. Démonter le menu avant le changement d’onglet. */}
-      {open && (
-        <StudioMenu className="flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden">
-          <DropdownMenuGroup className="studio-scroll-area min-h-0 overflow-y-auto">
-            {children}
-            <DropdownMenuLabel className="truncate">{series.title}</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {!lists && <p role="status" className="p-2 text-xs text-muted-foreground">Chargement des chapitres…</p>}
-            {lists?.chapters.results.map((item) => {
-              const current = item.projectId === projectId;
-              return (
-                <DropdownMenuItem
-                  key={item.projectId}
-                  aria-current={current || undefined}
-                  className="gap-2.5 aria-current:bg-muted aria-current:font-semibold"
-                  onClick={() => { if (!current) tab?.openProject({ projet: item.projectId }); }}
-                >
-                  <span className="shrink-0 text-muted-foreground tabular-nums">Ch. {item.chapter}</span>
-                  <span className="min-w-0 flex-1 wrap-anywhere">{current ? title : item.title}</span>
-                  {item.isPrivate && <LockKeyhole aria-label="Privé" className="size-3.5 text-muted-foreground" />}
-                  {current && <Check className="size-4 text-primary" aria-label="Chapitre actif" />}
-                </DropdownMenuItem>
-              );
-            })}
-            {scheduled && (
-              <DropdownMenuItem aria-current="true" className="bg-muted font-semibold">
-                <span className="shrink-0 text-muted-foreground">Ch. {number}</span>
-                <span className="min-w-0 flex-1 wrap-anywhere">{title}</span>
-                <span className="text-[11px] text-muted-foreground">{draft}</span>
-                <Check className="size-4 text-primary" aria-label="Chapitre actif" />
-              </DropdownMenuItem>
-            )}
-            {lists && (lists.chapters.status === "CanLoadMore" || lists.chapters.status === "LoadingMore") && (
-              <DropdownMenuItem closeOnClick={false} disabled={lists.chapters.status === "LoadingMore"} onClick={lists.chapters.loadMore}>
-                {lists.chapters.status === "LoadingMore" ? "Chargement…" : "Afficher plus de chapitres"}
-              </DropdownMenuItem>
-            )}
-            {lists && <StudioChapterDrafts
-              series={series} drafts={lists.drafts} local={lists.local}
-              current={chapter === undefined && !scheduled ? { draftKey, projectId, title, pageCount } : undefined}
-            />}
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator className="my-1 shrink-0" />
-          <DropdownMenuItem
-            className="shrink-0 font-semibold"
-            onClick={() => tab?.openProject(newChapterSearch(series))}
-          >
-            <Plus aria-hidden="true" className="text-primary" /> Nouveau chapitre
-            <span aria-hidden="true" className="ml-auto font-medium text-muted-foreground">Ch. {nextChapter}</span>
-          </DropdownMenuItem>
-        </StudioMenu>
-      )}
+      {open && <ChapterMenuContent {...props} lists={lists} onChoose={target => tab?.openProject(target)} />}
     </DropdownMenu>
+  );
+}
+
+type ContentProps = Props & {
+  lists?: StudioChapterLists;
+  onChoose: (target: StudioSearch) => void;
+  onCurrent?: () => void;
+};
+
+export function ChapterMenuContent({ children, series, projectId, chapter, title, scheduled, draftKey, pageCount,
+  lists, onChoose, onCurrent }: ContentProps) {
+  const nextChapter = series.chapterCount + 1;
+  const number = chapter ?? nextChapter;
+  return (
+    <StudioMenu className="flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden">
+      <DropdownMenuGroup className="studio-scroll-area min-h-0 overflow-y-auto">
+        {children}
+        <DropdownMenuLabel className="truncate">{series.title}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {!lists && <p role="status" className="p-2 text-xs text-muted-foreground">Chargement des chapitres…</p>}
+        {lists?.chapters.results.map((item) => {
+          const current = item.projectId === projectId;
+          return (
+            <DropdownMenuItem
+              key={item.projectId}
+              aria-current={current || undefined}
+              className="gap-2.5 aria-current:bg-muted aria-current:font-semibold"
+              onClick={() => current ? onCurrent?.() : onChoose({ projet: item.projectId })}
+            >
+              <span className="shrink-0 text-muted-foreground tabular-nums">Ch. {item.chapter}</span>
+              <span className="min-w-0 flex-1 wrap-anywhere">{current ? title : item.title}</span>
+              {item.isPrivate && <LockKeyhole aria-label="Privé" className="size-3.5 text-muted-foreground" />}
+              {current && <Check className="size-4 text-primary" aria-label="Chapitre actif" />}
+            </DropdownMenuItem>
+          );
+        })}
+        {scheduled && (
+          <DropdownMenuItem aria-current="true" onClick={onCurrent} className="bg-muted font-semibold">
+            <span className="shrink-0 text-muted-foreground">Ch. {number}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">{title}</span>
+            <span className="text-[11px] text-muted-foreground">Programmé</span>
+            <Check className="size-4 text-primary" aria-label="Chapitre actif" />
+          </DropdownMenuItem>
+        )}
+        {lists && (lists.chapters.status === "CanLoadMore" || lists.chapters.status === "LoadingMore") && (
+          <DropdownMenuItem closeOnClick={false} disabled={lists.chapters.status === "LoadingMore"} onClick={lists.chapters.loadMore}>
+            {lists.chapters.status === "LoadingMore" ? "Chargement…" : "Afficher plus de chapitres"}
+          </DropdownMenuItem>
+        )}
+        {lists && <StudioChapterDrafts
+          series={series} lists={lists} onChoose={onChoose} onCurrent={onCurrent}
+          current={chapter === undefined && !scheduled ? { draftKey, projectId, title, pageCount } : undefined}
+        />}
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator className="my-1 shrink-0" />
+      <DropdownMenuItem
+        className="shrink-0 font-semibold"
+        onClick={() => onChoose(newChapterSearch(series))}
+      >
+        <Plus aria-hidden="true" className="text-primary" /> Nouveau chapitre
+        <span aria-hidden="true" className="ml-auto font-medium text-muted-foreground">Ch. {nextChapter}</span>
+      </DropdownMenuItem>
+    </StudioMenu>
   );
 }

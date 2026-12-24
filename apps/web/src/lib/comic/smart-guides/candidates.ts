@@ -15,6 +15,7 @@ export type SmartGuide = AlignmentGuide | SpacingGuide | DimensionGuide;
 
 type AxisTargets = {
   page: Projection;
+  snapToPage: boolean;
   inset: number;
   layers: Reference[];
   spacing: SpacingTarget[];
@@ -52,7 +53,7 @@ export function nearbyCandidates(
 
   for (const axis of axes) {
     const moving = projectBounds(bounds, axis);
-    const { page, inset, layers, spacing, gutters } = targets[axis];
+    const { page, snapToPage, inset, layers, spacing, gutters } = targets[axis];
     if (inset > 0) {
       for (const anchor of [0, 1] as const) {
         const position = anchor === 0 ? page.start + inset : page.end - inset;
@@ -60,7 +61,7 @@ export function nearbyCandidates(
           candidates.push({ kind: "alignment", axis, anchor, position, reference: page, proximity: 0 });
       }
     }
-    const references = [page, ...layers];
+    const references = snapToPage ? [page, ...layers] : layers;
     for (const reference of references) {
       const proximity = Math.max(
         reference.crossStart - moving.crossEnd,

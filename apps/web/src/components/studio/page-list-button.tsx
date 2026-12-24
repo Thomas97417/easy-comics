@@ -7,7 +7,7 @@ import { ComicSurface } from "./comic-surface";
 
 export type PageChange = "new" | "modified";
 
-export function PageThumbnail({ page, className }: { page: ComicPage; className?: string }) {
+export function PageThumbnail({ page, className, previewWidth = 92 }: { page: ComicPage; className?: string; previewWidth?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -30,7 +30,7 @@ export function PageThumbnail({ page, className }: { page: ComicPage; className?
       {visible && (
         <ComicSurface
           page={page}
-          previewWidth={92}
+          previewWidth={previewWidth}
           className="max-h-full max-w-full border border-foreground/10 shadow-xs"
         />
       )}

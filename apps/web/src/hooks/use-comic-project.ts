@@ -18,6 +18,7 @@ export type ComicProjectOptions = { storageKey?: string; initialDraft?: LocalCom
 
 type Action =
   | { type: "change"; update: (comic: Comic) => Comic }
+  | { type: "attach"; draftKey: string; source: Comic; linked: Comic }
   | { type: "restore"; draft: Draft }
   | { type: "undo" | "redo"; allow?: HistoryGuard };
 
@@ -31,6 +32,13 @@ function updateHistory(history: History, action: Action): History {
     case "change": {
       const comic = action.update(current.comic);
       return comic === current.comic ? history : addToHistory(history, { ...current, comic });
+    }
+    case "attach": {
+      // Annuler un dessin ou une saisie ne doit pas détacher le projet de sa série.
+      const link = (draft: Draft) => draft.draftKey !== action.draftKey ? draft : {
+        ...draft, comic: draft.comic === action.source ? action.linked : { ...draft.comic, targetSeries: action.linked.targetSeries },
+      };
+      return { current: link(current), past: past.map(link), future: future.map(link) };
     }
     case "undo": {
       const previous = past.at(-1);
@@ -62,7 +70,9 @@ function draftToRestore(stored: LocalComicDraft | undefined, initial: LocalComic
 function titleOnly(saved: Comic | undefined, current: Comic) {
   return !!saved && saved.title !== current.title && saved.pages === current.pages &&
     saved.webtoon === current.webtoon && saved.coverPageId === current.coverPageId &&
-    saved.targetSeries === current.targetSeries;
+    saved.readingDirection === current.readingDirection && saved.firstPageAlone === current.firstPageAlone &&
+    saved.targetSeries === current.targetSeries && saved.scenario === current.scenario &&
+    saved.plot === current.plot && saved.seriesPlot === current.seriesPlot;
 }
 
 export function useComicProject({ storageKey = currentDraftKey, initialDraft }: ComicProjectOptions = {}) {
@@ -139,6 +149,7 @@ export function useComicProject({ storageKey = currentDraftKey, initialDraft }: 
     recordCloudSave: (key: string, snapshot: Comic, reference: CloudRevision) =>
       setCloudSaves((previous) => ({ ...previous, [key]: { reference, comic: snapshot } })),
     change: (update: (comic: Comic) => Comic) => dispatch({ type: "change", update }),
+    attachSeries: (linked: Comic) => dispatch({ type: "attach", draftKey, source: comic, linked }),
     undo: (allow?: HistoryGuard) => dispatch({ type: "undo", allow }),
     redo: (allow?: HistoryGuard) => dispatch({ type: "redo", allow }),
     previousDraft: history.past.at(-1),

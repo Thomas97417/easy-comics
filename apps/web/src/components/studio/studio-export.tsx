@@ -6,6 +6,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { ExportFormat } from "@/lib/comic/export";
+import { pageSpread } from "@/lib/comic/spreads";
 
 type ExportOption = {
   format: ExportFormat;
@@ -28,6 +29,8 @@ export function StudioExport({ editor, onClose }: { editor: ComicEditor; onClose
       formats.push({ format: "zip", name: "Chapitre ZIP", scope: `JPEG ≤ ${limit} px`, Icon: Download, limit });
     }
   } else {
+    const spread = editor.spreadMode && pageSpread(comic, page.id);
+    if (spread) formats.push({ format: "spread", name: "Double page PNG", scope: `${spread.width} × ${spread.height} px`, Icon: FileImage });
     formats.push({ format: "pdf", name: "Document PDF", scope: "Toutes les pages", Icon: FileText });
   }
 
@@ -35,7 +38,7 @@ export function StudioExport({ editor, onClose }: { editor: ComicEditor; onClose
     setExporting(format + (limit ?? ""));
     try {
       const { exportComic } = await import("@/lib/comic/export");
-      await exportComic(comic, page, format, limit);
+      await exportComic(comic, page, format, { limit, spreadMode: editor.spreadMode });
       toast.success("Export téléchargé");
       onClose();
     } catch {

@@ -12,13 +12,27 @@ import { validateStudioSearch } from "@/lib/comic/studio-session";
 import { newPage } from "@/lib/comic/model";
 import { currentDraftKey, writeDraft } from "@/lib/comic/storage";
 
+// Base UI conserve le dernier identifiant de focus entre deux fenêtres JSDOM.
+// Éviter qu’un ancien cancelAnimationFrame annule l’ouverture du menu suivant.
+let lastFrameId = 0;
+
 function installDom() {
   const { window } = new JSDOM("<!doctype html>", { url: "http://localhost:3001/atelier", pretendToBeVisual: true });
+  const offset = lastFrameId;
+  const request = window.requestAnimationFrame.bind(window);
+  const cancel = window.cancelAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback) => {
+    lastFrameId = offset + request(callback);
+    return lastFrameId;
+  };
+  window.cancelAnimationFrame = (id) => {
+    if (id > offset) cancel(id - offset);
+  };
   const globals = {
     window, document: window.document, Image: class { async decode() {} }, Node: window.Node, Element: window.Element, HTMLElement: window.HTMLElement,
     getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame,
+    cancelAnimationFrame: window.cancelAnimationFrame,
     MutationObserver: window.MutationObserver,
     ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
     indexedDB: new IDBFactory(), IDBKeyRange,

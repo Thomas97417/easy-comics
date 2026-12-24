@@ -7,6 +7,7 @@ import { panelEdits } from "@/lib/comic/panels/transform";
 import { measureSelection, smartGuideTargets } from "@/lib/comic/smart-guides";
 import { cn } from "@/lib/utils";
 import { GapHandle } from "./gap-handle";
+import { SpreadCanvas, type CanvasSpread } from "./book/spread-canvas";
 import { LayerPreview } from "./number-preview";
 import { SequenceStrip, type StripProps } from "./sequence-strip";
 import { CanvasArtwork } from "./canvas-artwork";
@@ -26,6 +27,7 @@ type Props = {
   onProperties: () => void;
   page: ComicPage;
   strip?: StripProps;
+  spread?: CanvasSpread;
   setGap?: (value: number) => void;
   onImportEpisode?: (files: File[]) => void;
   textDraft?: TextFieldDraft;
@@ -49,7 +51,7 @@ type Props = {
 };
 
 export function ComicCanvas({
-  editor, onProperties, page, strip, setGap, onImportEpisode,
+  editor, onProperties, page, strip, spread, setGap, onImportEpisode,
   textDraft,
   bubbleToAdd,
   layers,
@@ -152,7 +154,8 @@ export function ComicCanvas({
     setDropping(false);
     if (readOnly) return;
     const files = Array.from(event.dataTransfer.files);
-    const rect = artboard.current?.getBoundingClientRect();
+    const facing = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-facing-page]") : null;
+    const rect = (facing ?? artboard.current)?.getBoundingClientRect();
     if (!files.length || !rect) return;
     if (onImportEpisode && !layers.length && (files.length > 1 || event.shiftKey)) {
       onImportEpisode(files);
@@ -163,6 +166,7 @@ export function ComicCanvas({
       event.target instanceof Element ? event.target.closest<HTMLElement>("[data-frame-id]") : null;
     onDropImages(files, {
       point,
+      pageId: facing?.dataset.facingPage,
       layerId: files.length === 1 ? frame?.dataset.frameId : undefined,
     });
   }
@@ -275,7 +279,7 @@ export function ComicCanvas({
           event.target.value = "";
         }} />
       )}
-      <div className="grid h-max min-h-full w-max min-w-full place-items-center p-5 sm:max-lg:px-8">
+      <div className={cn("grid h-max min-h-full w-max min-w-full place-items-center p-5 sm:max-lg:px-8", spread && "py-10")}>
         {onImportEpisode && (
           <button type="button" className="mb-3 inline-flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-xs font-semibold hover:bg-accent"
             title="Importer des images pleine largeur, dans l’ordre des noms de fichiers" onClick={() => filesInput.current?.click()}>
@@ -286,6 +290,8 @@ export function ComicCanvas({
           <div style={{ width: page.width * scale }}>
             <SequenceStrip {...strip}>{board}</SequenceStrip>
           </div>
+        ) : spread ? (
+          <SpreadCanvas spread={spread} active={page.id} scale={scale} selectable={canSelect}>{board}</SpreadCanvas>
         ) : board}
       </div>
     </div>

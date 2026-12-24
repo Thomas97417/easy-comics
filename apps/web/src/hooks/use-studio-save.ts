@@ -27,7 +27,7 @@ export function useStudioSave(editor: ComicEditor, ownerId?: string) {
   // La réponse HTTP peut arriver avant la mise à jour de la requête Convex.
   const modified = !isCloudCurrent || (!!project && !!cloud && cloud.revision > project.revision);
 
-  async function commit(mode: "manual" | "auto" | "copy" | "publish" | "replace", replacement?: Comic, versionId?: string) {
+  async function commit(mode: "manual" | "auto" | "copy" | "publish" | "replace" | "attach", replacement?: Comic, versionId?: string) {
     if (running.current || !ready || !ownerId) return;
     if (latest.current.comic !== comic) {
       if (replacement) throw new Error("Le brouillon a changé. Réessayez.");
@@ -39,7 +39,7 @@ export function useStudioSave(editor: ComicEditor, ownerId?: string) {
     const copy = mode === "copy";
     const key = copy ? crypto.randomUUID() : draftKey;
     async function upload(value: Comic, revision: number, backup = false) {
-      if (!copy && !backup && cloud && editor.onlyTitleChanged) {
+      if (!copy && !backup && cloud && value === comic && editor.onlyTitleChanged) {
         const saved = await client.mutation(api.comicProjects.rename, {
           projectId: cloud.projectId, revision, title: value.title,
         });
@@ -57,8 +57,11 @@ export function useStudioSave(editor: ComicEditor, ownerId?: string) {
     }
     try {
       let saved: SavedProject | undefined;
-      if (copy || !cloud || !isCloudCurrent) saved = await upload(comic, copy ? 0 : cloud?.revision ?? 0);
-      if (replacement) {
+      if (mode === "attach" && replacement) {
+        saved = await upload(replacement, cloud?.revision ?? 0);
+        editor.attachSeries(replacement);
+      } else if (copy || !cloud || !isCloudCurrent) saved = await upload(comic, copy ? 0 : cloud?.revision ?? 0);
+      if (replacement && mode !== "attach") {
         if (latest.current.comic !== comic || !latest.current.canReplace) throw new Error("Le brouillon a changé. Réessayez.");
         saved = await upload(replacement, saved?.revision ?? cloud!.revision, true);
         if (latest.current.comic !== comic || !latest.current.canReplace) {
@@ -132,6 +135,18 @@ export function useStudioSave(editor: ComicEditor, ownerId?: string) {
     }
   }
 
-  return { cloud, project, modified, stale, refresh, commit, replace, problem };
+  async function attach(seriesId: string, saveOnAccount: boolean) {
+    const current = latest.current.project;
+    if (!ownerId || running.current || !ready || latest.current.comic !== comic || comic.targetSeries ||
+      current?.seriesId || current?.targetSeries || current?.publicationId || current?.scheduledAt ||
+      (editor.cloud && (!cloud || !current || current.revision > cloud.revision))) {
+      throw new Error("Le projet a changé. Vérifie le brouillon avant de le rattacher.");
+    }
+    const linked = { ...comic, targetSeries: seriesId };
+    if (!cloud && !saveOnAccount) editor.attachSeries(linked);
+    else if (!await commit("attach", linked)) throw new Error("Enregistrement en cours. Réessaie dans un instant.");
+  }
+
+  return { cloud, project, modified, stale, refresh, commit, replace, attach, problem };
 }
 export type StudioSave = ReturnType<typeof useStudioSave>;

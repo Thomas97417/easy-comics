@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { memo, useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { LayerClipboardProvider } from "@/components/studio/layer-clipboard";
 import { Dialog } from "@/components/ui/dialog";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useEventCallback } from "@/hooks/use-event-callback";
@@ -13,7 +14,8 @@ import { OpenProject } from "./open-project";
 import { ProjectEditor } from "./project-editor";
 import {
   findTab, ProjectTabContext,
-  type Correction, type ProjectDialog, type ProjectInfo, type ProjectTab, type StudioSearch,
+  type Correction, type OpenProjectTab, type ProjectDialog, type ProjectInfo, type ProjectTab, type ScriptDestination,
+  type ScriptRequest, type StudioSearch,
 } from "./project-tab";
 import { ProjectTabBar } from "./project-tab-bar";
 
@@ -26,10 +28,11 @@ type PanelProps = {
   active: boolean;
   conversation?: string;
   update: (id: string, info?: ProjectInfo) => void;
-  openProject: (search: StudioSearch) => void;
+  openProject: OpenProjectTab;
+  script?: ScriptRequest;
 };
 
-const ProjectPanel = memo(function ProjectPanel({ id, ownerId, search, active, conversation, update, openProject, correction, setCorrection }: PanelProps) {
+const ProjectPanel = memo(function ProjectPanel({ id, ownerId, search, active, conversation, update, openProject, script, correction, setCorrection }: PanelProps) {
   // Un onglet restauré attend sa première activation avant de charger ses planches.
   const [visited, setVisited] = useState(active);
   if (active && !visited) setVisited(true);
@@ -40,7 +43,7 @@ const ProjectPanel = memo(function ProjectPanel({ id, ownerId, search, active, c
       value={id}
       className="col-start-1 row-span-3 row-start-1 grid min-h-0 min-w-0 grid-cols-1 grid-rows-subgrid text-base/normal [&[inert]]:hidden"
     >
-      <ProjectTabContext value={{ active, ownerId, report, openProject, correction, setCorrection }}>
+      <ProjectTabContext value={{ active, ownerId, report, openProject, script, correction, setCorrection }}>
         {visited && <ProjectEditor search={search} conversation={conversation === mainConversation ? null : conversation} />}
       </ProjectTabContext>
     </TabsContent>
@@ -51,6 +54,7 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
   const navigate = useNavigate();
   const [correction, setCorrection] = useState<Correction>();
   const [dialog, setDialog] = useState<ProjectDialog>();
+  const [script, setScript] = useState<ScriptRequest & { id: string }>();
   const [closingId, setClosingId] = useState<string>();
   const key = studioSessionKey(ownerId);
   const [initial] = useState(() => readStudioSession(key));
@@ -83,9 +87,10 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
     setTabs((previous) => previous.map((tab) => tab.id === id ? { ...tab, info } : tab));
   }, []);
 
-  const open = useEventCallback((target: StudioSearch) => {
+  const open = useEventCallback((target: StudioSearch, view?: ScriptDestination) => {
     setDialog(undefined);
     const opened = findTab(tabs, target);
+    setScript(view ? { id: opened?.id ?? projectKey(target), view, complete: () => setScript(undefined) } : undefined);
     if (opened === active) return;
     return navigate({ to: "/atelier", search: opened?.search ?? target, replace: true, resetScroll: false });
   });
@@ -118,14 +123,17 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
         tabs={tabs} panels={panels} active={active} onOpen={open} onClose={close} openDialog={setDialog}
         onMove={(id, target) => setTabs((previous) => moveById(previous, id, target))}
       />
-      {panels.map((tab) => (
-        <ProjectPanel
-          key={tab.id} id={tab.id} ownerId={ownerId}
-          correction={tab === active ? correction : undefined} setCorrection={setCorrection} search={tab.search} active={tab === active}
-          conversation={tab === active ? target.conversation : undefined}
-          update={update} openProject={open}
-        />
-      ))}
+      <LayerClipboardProvider>
+        {panels.map((tab) => (
+          <ProjectPanel
+            key={tab.id} id={tab.id} ownerId={ownerId}
+            correction={tab === active ? correction : undefined} setCorrection={setCorrection} search={tab.search} active={tab === active}
+            conversation={tab === active ? target.conversation : undefined}
+            script={tab === active && script?.id === tab.id ? script : undefined}
+            update={update} openProject={open}
+          />
+        ))}
+      </LayerClipboardProvider>
       {closing?.info && (
         <CloseProject title={closing.info.title} onClose={() => void close(closing, true)} onCancel={() => setClosingId(undefined)} />
       )}

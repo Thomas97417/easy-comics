@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronLeft, ChevronRight, Keyboard } from "lucide-react";
+import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
@@ -49,11 +50,13 @@ type TurnProps = {
   turn: (direction: -1 | 1) => void;
   target: number | { title: string } | null;
   side?: boolean;
+  rtl?: boolean;
 };
 
-export function TurnButton({ direction, target, turn, side }: TurnProps) {
+export function TurnButton({ direction, target, turn, side, rtl = false }: TurnProps) {
   const back = direction === -1;
-  const Icon = back ? ChevronLeft : ChevronRight;
+  const left = back !== rtl;
+  const Icon = left ? ChevronLeft : ChevronRight;
   const chapter = typeof target === "number" ? null : target;
   const label = chapter
     ? back ? "Chapitre précédent" : "Chapitre suivant"
@@ -64,12 +67,12 @@ export function TurnButton({ direction, target, turn, side }: TurnProps) {
     <Button
       type="button" variant={side ? "outline" : "ghost"} size="icon"
       disabled={disabled} onClick={() => turn(direction)}
-      aria-label={label} aria-keyshortcuts={back ? "ArrowLeft" : "ArrowRight"}
+      aria-label={label} aria-keyshortcuts={left ? "ArrowLeft" : "ArrowRight"}
       title={chapter ? `${label} · ${chapter.title}` : label}
       className={cn(
         "rounded-full",
         side ? "reader-bar absolute top-1/2 hidden size-12 -translate-y-1/2 shadow-sm enabled:hover:border-primary enabled:hover:text-primary md:flex" : "size-9 min-[400px]:size-10 md:hidden",
-        side && (back ? "left-[calc(var(--gutter)/2-1.5rem)]" : "right-[calc(var(--gutter)/2-1.5rem)]"),
+        side && (left ? "left-[calc(var(--gutter)/2-1.5rem)]" : "right-[calc(var(--gutter)/2-1.5rem)]"),
       )}
     >
       <Icon aria-hidden="true" className={side ? "size-6" : "size-5"} />
@@ -79,6 +82,7 @@ export function TurnButton({ direction, target, turn, side }: TurnProps) {
 }
 
 type Props = {
+  rtl: boolean;
   count: number;
   comments?: number;
   details: ReaderDetails;
@@ -92,16 +96,19 @@ type Props = {
   fullscreen: boolean;
 };
 
-export function ReaderControls({ count, comments, details, position, goTo, previous, next, turn, zoom, changeZoom, fullscreen }: Props) {
+export function ReaderControls({ rtl, count, comments, details, position, goTo, previous, next, turn, zoom, changeZoom, fullscreen }: Props) {
+  const solo = position.offset === 1;
+  // Avec une couverture, les positions 1, 2, 3 du curseur affichent les pages 1, 2–3, 4–5.
+  const sliderValue = (index: number) => solo ? Math.ceil(index / 2) + 1 : index + 1;
   const last = position.last === count - 1;
   const showEnd = last && !details?.inDetails;
   const detailsLabel = details?.inDetails ? "Retour aux planches" : showEnd ? "Fin du chapitre" : "Détails du chapitre";
   return (
     <div data-return={details?.fromShortcut || undefined}
       className="reader-bar reader-controls relative bottom-0 flex items-center justify-between gap-1 border-t bg-background px-2 py-2 sm:px-5 sm:py-2.5 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4 lg:px-7">
-      {count > position.step && (
+      {position.lastStart > 0 && (
         <div aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-border sm:hidden">
-          <div className="h-full bg-brand" style={{ width: `${100 * (position.last + 1) / count}%` }} />
+          <div className={cn("h-full bg-brand", rtl && "ml-auto")} style={{ width: `${100 * (position.last + 1) / count}%` }} />
         </div>
       )}
       <div className="hidden items-center gap-1 text-muted-foreground md:flex">
@@ -115,21 +122,23 @@ export function ReaderControls({ count, comments, details, position, goTo, previ
           </>
         )}
       </div>
-      <nav aria-label="Pages de la publication" className="flex min-w-0 items-center justify-center gap-1 sm:gap-3">
-        <TurnButton direction={-1} target={previous} turn={turn} />
-        {count > position.step && (
-          <Slider
-            label="Aller à la page" min={1} max={position.lastStart + 1} step={position.step} value={position.first + 1}
-            thumbAlignment="center"
-            onValueChange={(value) => goTo(Number(value) - 1)}
-            className="hidden cursor-pointer px-2 sm:block sm:data-[orientation=horizontal]:w-[20vw] [&>div]:h-8 [&_[data-slot=slider-track]]:bg-border [&_[data-slot=slider-range]]:bg-brand [&_[data-slot=slider-thumb]]:border-brand"
-          />
+      <nav aria-label="Pages de la publication" className={cn("flex min-w-0 items-center justify-center gap-1 sm:gap-3", rtl && "flex-row-reverse")}>
+        <TurnButton rtl={rtl} direction={-1} target={previous} turn={turn} />
+        {position.lastStart > 0 && (
+          <DirectionProvider direction={rtl ? "rtl" : "ltr"}>
+            <Slider dir={rtl ? "rtl" : "ltr"}
+              label="Aller à la page" min={1} max={sliderValue(position.lastStart)} step={solo ? 1 : position.step}
+              value={sliderValue(position.first)} thumbAlignment="center"
+              onValueChange={(value) => goTo(solo ? Math.max(0, 2 * Number(value) - 3) : Number(value) - 1)}
+              className="hidden cursor-pointer px-2 sm:block sm:data-[orientation=horizontal]:w-[20vw] [&>div]:h-8 [&_[data-slot=slider-track]]:bg-border [&_[data-slot=slider-range]]:bg-brand [&_[data-slot=slider-thumb]]:border-brand"
+            />
+          </DirectionProvider>
         )}
         <span role="status" aria-atomic="true" className="text-center text-xs font-semibold whitespace-nowrap tabular-nums min-[400px]:text-[13px]">
           <span className="max-[399px]:sr-only">{position.first === position.last ? "Page" : "Pages"} </span>
           {position.label} <span className="font-medium text-muted-foreground">/ {count}</span>
         </span>
-        <TurnButton direction={1} target={next} turn={turn} />
+        <TurnButton rtl={rtl} direction={1} target={next} turn={turn} />
       </nav>
       <div className="flex items-center justify-end">
         <ZoomControls zoom={zoom} changeZoom={changeZoom} />

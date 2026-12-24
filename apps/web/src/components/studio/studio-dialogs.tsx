@@ -1,15 +1,20 @@
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import type { StudioSave } from "@/hooks/use-studio-save";
 import { AdaptDialog } from "./adapt-dialog";
+import { ProjectSettings } from "./book/reading-settings";
 import { layerShortcuts, shortcutText } from "./layer-shortcuts";
 import { StudioRename } from "./projects/studio-rename";
+import { ScriptEditor } from "./script/script-editor";
 import { StudioExport } from "./studio-export";
 import { StudioPreview } from "./studio-preview";
 import type { StudioDialog } from "./studio-header";
 
 type Props = {
   editor: ComicEditor;
+  save: StudioSave;
   dialog: StudioDialog;
+  onLocate: (pageId: string, ids: string[]) => void;
   onClose: () => void;
 };
 
@@ -29,11 +34,12 @@ const shortcuts = [
   ["Déplacer la vue", "H"],
 ];
 
-export function StudioDialogs({ editor, dialog, onClose }: Props) {
+export function StudioDialogs({ editor, save, dialog, onLocate, onClose }: Props) {
   if (typeof dialog === "object") return <StudioRename target={dialog} editor={editor} onClose={onClose} />;
   if (dialog === "export") return <StudioExport editor={editor} onClose={onClose} />;
+  if (dialog === "script") return <ScriptEditor key={editor.draftKey} editor={editor} save={save} onLocate={onLocate} onClose={onClose} />;
   if (dialog === "preview") {
-    return <StudioPreview comic={editor.comic} startPageId={editor.page.id} onClose={onClose} />;
+    return <StudioPreview comic={editor.comic} startPageId={editor.page.id} startSpread={editor.spreadMode} onClose={onClose} />;
   }
   return (
     <Dialog
@@ -43,6 +49,7 @@ export function StudioDialogs({ editor, dialog, onClose }: Props) {
       }}
     >
       {dialog === "adapt" && <AdaptDialog comic={editor.comic} onClose={onClose} />}
+      {dialog === "settings" && <ProjectSettings editor={editor} />}
       {dialog === "shortcuts" ? (
         <DialogContent className="max-h-[calc(100svh-2rem)] grid-rows-[auto_minmax(0,1fr)] rounded-xl p-5 sm:max-w-md">
           <DialogTitle>Raccourcis clavier</DialogTitle>

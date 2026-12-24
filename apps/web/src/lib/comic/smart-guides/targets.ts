@@ -14,14 +14,15 @@ export type Anchor = (typeof anchors)[number];
 export type Bounds = Omit<Geometry, "rotation">;
 export type Range = { from: number; to: number };
 export type Projection = { start: number; end: number; crossStart: number; crossEnd: number };
-export type Reference = Projection & { id: string; kind: LayerKind; geometry: Geometry };
+export type GuideItem = Geometry & { id: string; kind: LayerKind | "card"; hidden?: boolean };
+export type Reference = Projection & Pick<GuideItem, "id" | "kind"> & { geometry: Geometry };
 
 export function roundGuideValue(value: number) {
   return Number(value.toFixed(3));
 }
 
 export function isFrame({ kind }: Pick<Reference, "kind">) {
-  return kind === "panel" || kind === "image";
+  return kind === "panel" || kind === "image" || kind === "card";
 }
 
 export function projectBounds(bounds: Bounds, axis: Axis): Projection {

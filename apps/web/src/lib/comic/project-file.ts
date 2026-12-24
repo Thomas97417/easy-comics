@@ -7,6 +7,7 @@ import {
   maxManifestSize,
 } from "@my-better-t-app/backend/comic-file";
 import type { Comic, ComicPage, ImageLayer, LayerEntry, LayerGroup } from "./model";
+import { plotSchema } from "@my-better-t-app/backend/story-plan";
 
 type StoredLayer =
   | Exclude<LayerEntry, ImageLayer | LayerGroup>
@@ -57,6 +58,11 @@ export function encodeComicArchive(comic: Comic) {
 
 export async function decodeComicFile(file: Blob): Promise<Comic> {
   const { manifest, offset } = await inspectComicFile(file);
+  const project = manifest.comic as Comic;
+  if ((project.plot && !plotSchema.safeParse({ ...project.plot, summary: "" }).success) ||
+      (project.seriesPlot && !plotSchema.safeParse(project.seriesPlot).success)) {
+    throw new Error("Trame du projet illisible.");
+  }
   let start = offset;
   const assets = manifest.assets.map(({ size, type }) => {
     const blob = file.slice(start, start + size, type);

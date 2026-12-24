@@ -51,6 +51,23 @@
   width: calc(min(var(--page-width, 100cqw) / 2 - 2px, var(--page-height) * var(--ratio)) * var(--scale));
 }
 
+/* La même échelle sur les deux planches garde les panoramas raccordés, même à formats différents. */
+.reader-sheets[data-pair] {
+  --unit: calc(min(var(--page-width, 100cqw) / var(--pair-width), var(--page-height) / var(--pair-height)) * var(--scale));
+  align-items: flex-start;
+  gap: 0;
+}
+
+.reader-sheets[data-pair] .reader-sheet:is(:first-child, :last-child) {
+  margin-top: max(0px, (var(--page-height) - var(--unit) * var(--pair-height)) / 2);
+  width: calc(var(--unit) * var(--left-width));
+  box-shadow: none;
+}
+
+.reader-sheets[data-pair] .reader-sheet:last-child {
+  width: calc(var(--unit) * var(--right-width));
+}
+
 /* Les marges des planches ne doivent pas réduire la largeur des commentaires. */
 [data-reader-scroll] .reader-stage {
   --sheet-padding: var(--page-padding);

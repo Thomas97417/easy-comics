@@ -179,6 +179,7 @@ export const get = query({
       settings: thread ? optionsSchema.parse(currentSettings(thread.settings)) : await initialOptions(ctx, scope.ownerId),
       supportsPageSettings: true,
       supportsBubbleSettings: true,
+      supportsStoryPlan: true,
       cards: conversationCards(cards, thread),
       series: series ? { id: series._id, title: series.title } : undefined,
       pendingCard: incoming[0]?._id ?? pending[0]?._id,

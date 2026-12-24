@@ -5,6 +5,8 @@ import type { Point } from "./geometry";
 import type { EffectStyle, SoundStyle } from "./graphics/styles";
 import type { BubbleStyle } from "./bubbles/style";
 import type { ComicFont } from "./fonts";
+import type { ImageAdjustments } from "./image-adjustments";
+import type { StoryPlan } from "@my-better-t-app/backend/story-plan";
 
 export { centeredBounds, layoutBounds, type Geometry };
 
@@ -27,6 +29,7 @@ export type ImagePlacement = Omit<Geometry, "rotation">;
 export type ImageLayer = LayerBase & {
   kind: "image";
   source: string | Blob;
+  adjustments?: ImageAdjustments;
   fit: "cover" | "contain";
   radius: number;
   polygon?: Point[];
@@ -61,6 +64,8 @@ export type TextOptions = {
 
 export type BubbleLayer = LayerBase & TextOptions & {
   kind: "bubble";
+  speaker?: string;
+  secondSpeaker?: string;
   bubbleStyle?: BubbleStyle;
   // The blank line between replies, even if a reply contains its own paragraphs.
   dialogueBreak?: number;
@@ -72,7 +77,7 @@ export type Layer = FrameLayer | TextLayer | EffectLayer;
 export type LayerKind = Layer["kind"];
 export type LayerUpdate = Partial<
   Omit<LayerBase, "id" | "locked"> &
-    Pick<ImageLayer, "fit" | "radius" | "imagePlacement" | "polygon"> &
+    Pick<ImageLayer, "fit" | "radius" | "imagePlacement" | "polygon" | "adjustments"> &
     { effect: EffectStyle; sound: SoundStyle } &
     Pick<BubbleLayer, "bubbleStyle" | "dialogueBreak" | "secondFontSize"> &
     TextOptions
@@ -94,6 +99,7 @@ export type LayerEntry = Layer | LayerGroup;
 export type ComicPage = {
   id: string;
   name: string;
+  scene?: string;
   width: number;
   height: number;
   margin?: number;
@@ -105,8 +111,13 @@ export type ComicPage = {
 
 export type Comic = {
   title: string;
+  scenario?: string;
+  plot?: Omit<StoryPlan, "summary">;
+  seriesPlot?: StoryPlan;
   pages: ComicPage[];
   webtoon?: true;
+  readingDirection?: "ltr" | "rtl";
+  firstPageAlone?: boolean;
   coverPageId?: string;
   targetSeries?: string;
 };

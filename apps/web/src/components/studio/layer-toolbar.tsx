@@ -1,5 +1,5 @@
 import {
-  Copy,
+  CopyPlus,
   FolderPlus,
   ListChecks,
   LockKeyhole,
@@ -35,7 +35,7 @@ export function LayerToolbar({
     selectAll: ListChecks,
     group: FolderPlus,
     ungroup: Ungroup,
-    duplicate: Copy,
+    duplicate: CopyPlus,
     remove: Trash2,
     lock: actions.lock.pressed ? LockKeyhole : LockKeyholeOpen,
   };

@@ -30,6 +30,11 @@ export function indexLayers(entries: LayerEntry[]) {
 
 export type LayerIndex = ReturnType<typeof indexLayers>;
 
+export function panelOwner(index: LayerIndex, id: string) {
+  const parent = index.byId.get(id)?.ancestors.at(-1);
+  return parent && panelFrame(parent)?.id === id ? parent.id : id;
+}
+
 // A selected mask carries all its artwork via panelEdits. Clipped images may be
 // much larger than the case and must not enlarge the selection on the canvas.
 export function canvasLayersFor(index: LayerIndex, ids: ReadonlySet<string>) {

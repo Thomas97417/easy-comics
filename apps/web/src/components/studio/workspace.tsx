@@ -3,6 +3,8 @@ import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { clamp } from "@/lib/comic/geometry";
 import { flattenLayers } from "@/lib/comic/layer-stack";
+import { pageSpread } from "@/lib/comic/spreads";
+import { SpreadControls } from "./book/spread-controls";
 import type { BubbleLayer, ComicPage } from "@/lib/comic/model";
 import type { ProposalReview } from "./agent/types";
 import { ComicCanvas } from "./comic-canvas";
@@ -76,15 +78,23 @@ export function Workspace({
   const [bubbleToAdd, setBubbleToAdd] = useState<BubbleLayer | null>(null);
   const strip = editor.comic.webtoon;
   const sequences = review?.visible ? review.sequences : undefined;
-  const pages = useMemo(() => strip && page !== original
+  const pages = useMemo(() => page !== original
     ? editor.comic.pages.map((item) => item === original ? page : item)
-    : editor.comic.pages, [strip, original, page, editor.comic.pages]);
+    : editor.comic.pages, [original, page, editor.comic.pages]);
+  const book = editor.spreadMode && !readOnly && !review?.visible;
+  const pair = book ? pageSpread({ ...editor.comic, pages }, page.id) : undefined;
+  const spread = pair && { ...pair, select: selectPage };
+  const viewId = pair ? JSON.stringify([pair.left.id, pair.right.id]) : page.id;
   const keepScroll = useRef(false);
   const lastView = useRef<{ pageId: string; scale: number; guide: boolean; strip: boolean | undefined }>(null);
-  const [zoom, setZoom] = useState<number | null>(null);
+  const singleZoom = useState<number | null>(null);
+  const spreadZoom = useState<number | null>(null);
+  const [zoom, setZoom] = book ? spreadZoom : singleZoom;
   const fit = Math.max(
-    0.03,
-    Math.min(1, (size.width - 68) / page.width, strip ? (guide ? Math.min(0.4, (size.height - 18) / (page.width * 19.5 / 9)) : 0.58) : (size.height - 44) / page.height),
+    pair ? 0.02 : 0.03,
+    Math.min(1, (size.width - 68) / (pair?.width ?? page.width), strip
+      ? (guide ? Math.min(0.4, (size.height - 18) / (page.width * 19.5 / 9)) : 0.58)
+      : (size.height - (pair ? 84 : 44)) / (pair?.height ?? page.height)),
   );
   const scale = strip && guide ? fit : zoom ?? fit;
   const canvasTool = readOnly ? "pan" : tool;
@@ -106,15 +116,15 @@ export function Workspace({
     observer.observe(view);
     resize();
     return () => observer.disconnect();
-  }, [page.id]);
+  }, [viewId]);
 
   useLayoutEffect(() => {
     const view = viewport.current;
     if (!view) return;
     // Au retour dans un onglet, laisser le canevas à l’endroit où on l’a quitté.
     const last = lastView.current;
-    if (last?.pageId === page.id && last.scale === scale && last.guide === guide && last.strip === strip) return;
-    lastView.current = { pageId: page.id, scale, guide, strip };
+    if (last?.pageId === viewId && last.scale === scale && last.guide === guide && last.strip === strip) return;
+    lastView.current = { pageId: viewId, scale, guide, strip };
     if (strip && keepScroll.current) {
       keepScroll.current = false;
       return;
@@ -124,12 +134,12 @@ export function Workspace({
     view.scrollTop = active
       ? view.scrollTop + active.getBoundingClientRect().top - view.getBoundingClientRect().top - (guide ? 8 : 72)
       : (view.scrollHeight - view.clientHeight) / 2;
-  }, [scale, page.id, strip, guide]);
+  }, [scale, viewId, strip, guide]);
 
   return (
     <main
       aria-label="Canevas"
-      className="studio-workspace grid min-h-0 min-w-0 grid-cols-1 grid-rows-[auto_minmax(0,1fr)_62px] sm:grid-rows-[auto_minmax(0,1fr)_68px]"
+      className="studio-workspace grid min-h-0 min-w-0 grid-cols-1 grid-rows-[auto_auto_minmax(0,1fr)_62px] sm:grid-rows-[auto_auto_minmax(0,1fr)_68px]"
     >
       <h1 className="sr-only">Atelier de création de BD</h1>
       <WorkspaceHeader
@@ -147,10 +157,12 @@ export function Workspace({
         imageAdjustment={imageAdjustment}
         onEditImage={onEditImage}
       />
+      {book ? <SpreadControls editor={editor} spread={spread} selectPage={selectPage} /> : <div />}
       <ComicCanvas
         editor={editor}
         onProperties={showInspector}
-        key={strip ? editor.draftKey : page.id}
+        key={strip ? editor.draftKey : viewId}
+        spread={spread}
         strip={strip ? {
           pages: sequences ?? pages, active: page.id, guide,
           select: canvasTool === "select" ? (id) => {
