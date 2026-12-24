@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { ArrowRight, ChevronLeft, Pencil, X } from "lucide-react";
 import { normalizeSearchText } from "@my-better-t-app/backend/search-text";
+import { cardText } from "@my-better-t-app/backend/story-content";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { scriptLines } from "@/lib/comic/script";
 import { rightToLeft } from "@/lib/comic/spreads";
 import { beatTitle, type Beat } from "@/lib/comic/story/plan";
 import { IconButton } from "../../studio-controls";
+import { CardContent } from "../content/card-content";
 import { colors } from "./palette";
 import type { Board } from "./use-board";
 
@@ -21,7 +23,7 @@ export function CardIndex({ board }: { board: Board }) {
   const [query, search] = useState("");
   const needle = normalizeSearchText(query);
   const beats = board.plan.beats.map(beat => ({ beat, ...details(board, beat) }))
-    .filter(({ beat, label }) => !needle || normalizeSearchText([beat.title, beat.type, label, beat.body].join(" ")).includes(needle))
+    .filter(({ beat, label }) => !needle || normalizeSearchText([beat.title, beat.type, label, cardText(beat.body)].join(" ")).includes(needle))
     .sort((a, b) => a.beat.x - b.beat.x || a.beat.y - b.beat.y);
   return (
     <>
@@ -67,9 +69,10 @@ export function ThreadReader({ board, beat }: { board: Board; beat: Beat }) {
         <p className="text-[11px] text-muted-foreground">{label}</p>
         <h3 className="text-base font-semibold">{beatTitle(beat)}</h3>
       </div>
-      {[beat.body, page?.scene].map((text, i) => text && (
-        <p key={i} className="text-[13px] leading-relaxed whitespace-pre-wrap wrap-anywhere">{text}</p>
-      ))}
+      {beat.body && <div className="text-[13px] leading-relaxed whitespace-pre-wrap wrap-anywhere">
+        <CardContent body={beat.body} />
+      </div>}
+      {page?.scene && <p className="text-[13px] leading-relaxed whitespace-pre-wrap wrap-anywhere">{page.scene}</p>}
       {lines.map(({ layer, text, speaker, reply }) => (
         <p key={layer.id + "/" + reply} className="rounded-md bg-muted px-3 py-2 leading-relaxed whitespace-pre-wrap wrap-anywhere">
           {speaker && <strong className="block text-[11px] text-muted-foreground">{speaker}</strong>}{text}

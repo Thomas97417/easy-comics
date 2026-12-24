@@ -1,5 +1,6 @@
 import { maxThreads } from "@my-better-t-app/backend/story-plan";
-import { Check, GitBranch, Pencil, Plus, Redo2, Undo2 } from "lucide-react";
+import { Check, GitBranch, PanelBottomClose, PanelBottomOpen, PanelRightClose, PanelRightOpen, Pencil, Plus, Redo2, Undo2 } from "lucide-react";
+import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { cn } from "@/lib/utils";
@@ -12,9 +13,14 @@ import { CardIndex, ThreadReader } from "./reader";
 import { StoryCanvas } from "./story-canvas";
 import { useBoard, type Board } from "./use-board";
 
-function Tools({ board }: { board: Board }) {
+function Tools({ board, panelId }: { board: Board; panelId: string }) {
   const { plan, history, author, series } = board;
   const sync = author.series;
+  const label = board.multiple ? "Sélection" : board.searching ? "Recherche" : board.trail.length ? "Lecture" :
+    board.selected ? "Détails de la carte" : board.editing ? "Fil narratif" : board.overviewLabel;
+  const action = (board.panelOpen ? "Replier" : "Déplier") + " · " + label;
+  const SideIcon = board.panelOpen ? PanelRightClose : PanelRightOpen;
+  const BottomIcon = board.panelOpen ? PanelBottomClose : PanelBottomOpen;
   return (
     <div className="flex items-center gap-2 border-b bg-card px-3 py-2 sm:gap-3 sm:px-4">
       <Button className="cursor-pointer rounded-md font-semibold" onClick={() => board.add()}>
@@ -48,15 +54,21 @@ function Tools({ board }: { board: Board }) {
         <IconButton label="Annuler" disabled={!history.canUndo} onClick={() => history.undo()}><Undo2 /></IconButton>
         <IconButton label="Rétablir" disabled={!history.canRedo} onClick={() => history.redo()}><Redo2 /></IconButton>
       </div>
+      <Button type="button" variant="outline" aria-label={action} title={action}
+        aria-expanded={board.panelOpen} aria-controls={panelId} onClick={board.togglePanel}
+        className="cursor-pointer rounded-md aria-expanded:border-primary/40 aria-expanded:bg-accent max-lg:size-8 max-lg:px-0">
+        <SideIcon className="max-md:hidden" /><BottomIcon className="md:hidden" />
+        <span className="max-lg:hidden">{label}</span>
+      </Button>
     </div>
   );
 }
 
 export function StoryBoard({ editor }: { editor: ComicEditor }) {
   const board = useBoard(editor);
+  const panelId = useId();
   const { series: sync } = board.author;
-  const { plan } = board;
-  const multiple = plan.beats.length > 0 && (board.selecting || board.selection.length > 1);
+  const { plan, multiple, panelOpen } = board;
   if (board.series && (sync.loading || sync.seriesId && !sync.shared)) {
     return <p className="m-auto max-w-sm p-5 text-center text-muted-foreground">
       {sync.loading ? "Chargement de la série…" : "Trame partagée indisponible. Vérifie ton compte et la synchronisation de la série."}
@@ -72,26 +84,21 @@ export function StoryBoard({ editor }: { editor: ComicEditor }) {
       event.preventDefault();
       event.stopPropagation();
     }}>
-      <Tools board={board} />
+      <Tools board={board} panelId={panelId} />
       {board.series && (sync.conflict || sync.error) && (
         <div role="alert" className="flex flex-wrap items-center gap-2 border-b bg-accent px-4 py-2">
           {sync.conflict ? "La série a changé ailleurs. Exporte ta version avant de la remplacer." : sync.error}
           {sync.conflict && <Button variant="outline" className="rounded-md" onClick={sync.reset}>Recharger la version partagée</Button>}
         </div>
       )}
-      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,34%)] md:grid-cols-[minmax(0,1fr)_300px] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="@container relative isolate min-h-0 overflow-hidden bg-surround"
-          style={{ backgroundImage: "radial-gradient(circle, color-mix(in srgb,var(--foreground) 12%,transparent) 1px, transparent 1px)", backgroundSize: "20px 20px" }}>
-          <StoryCanvas board={board} />
-          {!!plan.beats.length && <span className="pointer-events-none absolute right-4 bottom-5 text-[11px] text-muted-foreground @max-[572px]:hidden">
-            {plan.beats.length} carte{plan.beats.length > 1 && "s"} · {plan.links.length} lien{plan.links.length > 1 && "s"}
-          </span>}
-        </div>
-        <aside key={multiple ? "selection" : board.selected?.id ?? board.editing?.id ?? "overview"} aria-label="Écriture du scénario"
-          className="studio-scroll-area min-h-0 space-y-3 overflow-y-auto overscroll-contain border-t bg-card p-4 md:border-t-0 md:border-l">
+      <div className="relative isolate min-h-0 flex-1 overflow-hidden bg-surround [--panel-height:34%] [--panel-width:300px] lg:[--panel-width:320px]"
+        style={{ backgroundImage: "radial-gradient(circle, color-mix(in srgb,var(--foreground) 12%,transparent) 1px, transparent 1px)", backgroundSize: "20px 20px" }}>
+        <StoryCanvas board={board} />
+        <aside id={panelId} hidden={!panelOpen} key={multiple ? "selection" : board.selected?.id ?? board.editing?.id ?? "overview"} aria-label="Écriture du scénario"
+          className="studio-scroll-area absolute inset-x-0 bottom-0 z-30 h-(--panel-height) space-y-3 overflow-y-auto overscroll-contain border-t bg-card p-4 shadow-xl md:left-auto md:h-full md:w-(--panel-width) md:border-t-0 md:border-l">
           {multiple ? <SelectionDetails board={board} /> : board.searching ? <CardIndex board={board} /> : board.selected ?
             board.trail.length ? <ThreadReader board={board} beat={board.selected} /> : <BeatInspector board={board} beat={board.selected} /> :
-            <Overview board={board} />}
+            (panelOpen || board.editing) && <Overview board={board} />}
         </aside>
       </div>
     </div>

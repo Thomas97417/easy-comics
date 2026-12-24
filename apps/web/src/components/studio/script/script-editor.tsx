@@ -39,7 +39,12 @@ export function ScriptEditor({ editor, onLocate, onClose }: {
   }
 
   return (
-    <Dialog open onOpenChange={open => { if (!open) { commitField(); onClose(); } }}>
+    <Dialog open onOpenChange={open => {
+      if (open) return;
+      commitField();
+      if (view !== "pages") show(view);
+      onClose();
+    }}>
       <DialogContent ref={body} initialFocus={false} onKeyDown={event => {
         if (event.key === "Escape" && !event.nativeEvent.isComposing) commitField();
       }} className="flex h-[min(94dvh,1060px)] flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:h-dvh max-sm:max-w-full max-sm:rounded-none sm:max-w-[min(96vw,1540px)]">

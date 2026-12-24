@@ -119,7 +119,7 @@ export function useStoryGestures({ board, canvas, size, camera, view, snapping }
   }
   function click(event: MouseEvent, id: string, port = false) {
     if (moved.current) { moved.current = false; return; }
-    if (port && !linking) { board.focus(id); board.linkFrom(id); }
+    if (port && !linking) { board.focus(id, "inspect"); board.linkFrom(id); }
     else if (!linking && (selecting || additive(event))) board.toggleCard(id);
     else board.select(id);
   }

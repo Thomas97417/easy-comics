@@ -10,7 +10,7 @@ function ThreadEditor({ board, item }: { board: Board; item: StoryThread }) {
   const count = board.plan.beats.filter(b => b.thread === item.id).length;
   return (
     <>
-      <Button variant="ghost" size="sm" className="-ml-2 cursor-pointer rounded-md" onClick={() => board.editThread(undefined)}>
+      <Button variant="ghost" size="sm" className="-ml-2 cursor-pointer rounded-md" onClick={board.showOverview}>
         <ChevronLeft /> Vue d’ensemble
       </Button>
       <h3 className="text-sm font-semibold">Fil narratif</h3>
@@ -48,7 +48,7 @@ export function Overview({ board }: { board: Board }) {
     { name: "Cartes isolées", Icon: Unlink, beats: loose },
     { name: series ? "Sans chapitre" : "Scènes à placer", Icon: Waypoints, beats: pending },
   ];
-  const label = series ? "Scénario de la série" : "Scénario général";
+  const label = board.overviewLabel;
   const planned = !series && author.series.chapter ? author.series.plan.beats.filter(b => b.chapter === author.series.chapter) : [];
   return (
     <>

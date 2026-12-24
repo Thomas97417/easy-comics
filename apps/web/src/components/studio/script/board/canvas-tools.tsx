@@ -21,10 +21,7 @@ export function CanvasTools({ board, scale, zoom, snapping, toggleSnapping }: Pr
       <IconButton label="Cadrer toute la trame" onClick={board.redraw}><Focus /></IconButton>
       <span className="mx-1 h-4 w-px bg-border" />
       <IconButton label="Sélection multiple" title="Sélection multiple · Maj + clic ou Maj + glisser dans le vide"
-        aria-pressed={board.selecting} onClick={() => {
-          board.linkFrom(undefined);
-          board.setSelecting(!board.selecting);
-        }}><SquareDashedMousePointer /></IconButton>
+        aria-pressed={board.selecting} onClick={board.toggleSelection}><SquareDashedMousePointer /></IconButton>
       <IconButton label="Repères intelligents" title="Repères intelligents · Maintiens Alt ou Option pour les suspendre"
         aria-pressed={snapping} onClick={toggleSnapping}><Magnet /></IconButton>
       <IconButton label="Ranger les cartes par fil" onClick={() => { board.change(arrange); board.redraw(); }}><Workflow /></IconButton>

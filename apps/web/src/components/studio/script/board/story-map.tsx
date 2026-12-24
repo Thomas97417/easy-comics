@@ -6,6 +6,7 @@ import { wireLabelCovered } from "@/lib/comic/story/guides";
 import { beatTitle, cardBox, type Beat } from "@/lib/comic/story/plan";
 import type { CardPreview } from "@/lib/comic/story/selection";
 import { cn } from "@/lib/utils";
+import { CardContent } from "../content/card-content";
 import { CardCorners } from "./card-size";
 import { colors, symbols } from "./palette";
 import type { Board } from "./use-board";
@@ -96,7 +97,7 @@ export function StoryMap({ board, beats, ids, sweeping, moving, drag, click, pul
               <strong className="mt-1.5 w-full truncate text-sm font-semibold">{beat.title || "Sans titre"}</strong>
               <span className="mt-0.5 line-clamp-2 w-full text-xs leading-4 whitespace-pre-line wrap-anywhere text-muted-foreground"
                 style={{ WebkitLineClamp: Math.max(1, Math.floor((height - 92) / 16)) }}>
-                {beat.body || page?.scene || "Développer cette piste…"}
+                {beat.body ? <CardContent body={beat.body} compact /> : page?.scene || "Développer cette piste…"}
               </span>
               <span className="mt-auto flex w-full items-center gap-1.5 truncate text-[10px] font-medium">
                 <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />

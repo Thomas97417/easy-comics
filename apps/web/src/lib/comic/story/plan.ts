@@ -1,3 +1,4 @@
+import { cardText } from "@my-better-t-app/backend/story-content";
 import type { Beat, StoryLink, StoryPlan, StoryThread } from "@my-better-t-app/backend/story-plan";
 import type { Comic } from "../model";
 
@@ -100,7 +101,7 @@ export function openQuestions(plan: StoryPlan) {
 }
 
 export function beatTitle(b: Beat) {
-  return b.title.trim() || b.body.trim().split("\n")[0]?.slice(0, 60) || b.type;
+  return b.title.trim() || cardText(b.body, false).trim().split("\n")[0]?.slice(0, 60) || b.type;
 }
 
 export function planText(plan: StoryPlan, comic?: Comic) {
@@ -117,7 +118,7 @@ export function planText(plan: StoryPlan, comic?: Comic) {
         const to = plan.beats.find(b => b.id === l.to);
         return to ? "→ " + l.relation + " · " + beatTitle(to) : "";
       });
-      parts.push([title, beat.body, ...links].filter(Boolean).join("\n"));
+      parts.push([title, cardText(beat.body), ...links].filter(Boolean).join("\n"));
     }
   }
   return parts.join("\n\n");

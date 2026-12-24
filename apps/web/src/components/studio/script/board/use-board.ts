@@ -20,6 +20,7 @@ export function useBoard(editor: ComicEditor) {
   const [editing, editThread] = useState<string>();
   const [trail, setTrail] = useState<string[]>([]);
   const [searching, setSearching] = useState(false);
+  const [panelOverride, setPanelOverride] = useState<boolean>();
   const [frame, setFrame] = useState(0);
   const thread = plan.threads.find(item => item.id === threadId);
   const linking = plan.beats.find(item => item.id === source);
@@ -27,13 +28,20 @@ export function useBoard(editor: ComicEditor) {
   const selection = plan.beats.filter(beat => author.focusIds.has(beat.id));
   const selectedIds = new Set(selection.map(beat => beat.id));
   const selected = selection.length === 1 ? selection[0] : undefined;
+  const multiple = plan.beats.length > 0 && (selecting || selection.length > 1);
+  const editingThread = plan.threads.find(t => t.id === editing);
+  const overviewLabel = series ? "Scénario de la série" : "Scénario général";
+  // La vue d’ensemble est repliée par défaut. Une action d’édition ouvre son propre panneau.
+  const panelOpen = panelOverride ?? !!(multiple || selected || searching || editingThread);
   const [centerSelection, setCenterSelection] = useState(true);
   const change = (update: PlanChange) => series ? author.series.change(update) : editor.updatePlan("chapter", update);
   const patch = (id: string, value: Partial<Beat>) => change(current => patchBeat(current, id, value));
   const redraw = () => setFrame(n => n + 1);
 
-  function selectCards(ids: ReadonlySet<string>, targetThread?: string, center = false) {
-    setCenterSelection(center);
+  function selectCards(ids: ReadonlySet<string>, intent: "select" | "inspect" | "navigate" = "select", targetThread?: string) {
+    // Le lasso et le déplacement respectent le volet replié. Un clic ouvre les détails sur place.
+    setPanelOverride(intent === "select" && !panelOpen ? false : undefined);
+    setCenterSelection(intent === "navigate");
     setTrail([]);
     setSearching(false);
     linkFrom(undefined);
@@ -42,9 +50,13 @@ export function useBoard(editor: ComicEditor) {
     if (thread && (targetThread ? targetThread !== thread.id :
       plan.beats.some(b => ids.has(b.id) && b.thread !== thread.id))) pickThread(undefined);
   }
-  function focus(id?: string, targetThread?: string) {
+  function focus(id?: string, intent: "inspect" | "navigate" = "navigate", targetThread?: string) {
     setSelecting(false);
-    selectCards(new Set(id ? [id] : []), targetThread, true);
+    selectCards(new Set(id ? [id] : []), intent, targetThread);
+  }
+  function showOverview() {
+    focus();
+    setPanelOverride(true);
   }
   function toggleCard(id: string) {
     const ids = new Set(selectedIds);
@@ -63,12 +75,12 @@ export function useBoard(editor: ComicEditor) {
     setSearching(!searching);
   }
   function select(id?: string, start = linking) {
-    if (!start || !id || start.id === id) return focus(id);
+    if (!start || !id || start.id === id) return focus(id, "inspect");
     if (plan.links.length >= maxLinks) return toast.error("Nombre de liens maximal atteint.");
     const relation = start.type === "Question" || start.type === "Indice" ? "Résout" : "Puis";
     const exists = plan.links.some(l => l.from === start.id && l.to === id);
     if (!exists) change(current => connect(current, { from: start.id, to: id, relation }));
-    focus(start.id);
+    focus(start.id, "inspect");
   }
   function add(after?: Beat, type: Beat["type"] = after ? "Scène" : "Idée", position?: Point) {
     if (plan.beats.length >= maxBeats || (after && plan.links.length >= maxLinks))
@@ -83,7 +95,7 @@ export function useBoard(editor: ComicEditor) {
       const updated = { ...current, beats: [...current.beats, beat] };
       return after ? connect(updated, { from: after.id, to: beat.id, relation: resolve ? "Résout" : "Puis" }) : updated;
     });
-    focus(beat.id, beat.thread);
+    focus(beat.id, position ? "inspect" : "navigate", beat.thread);
   }
   function addThread() {
     if (plan.threads.length >= maxThreads) return;
@@ -112,10 +124,12 @@ export function useBoard(editor: ComicEditor) {
   }
   return {
     editor, author, plan, series, history, change, patch, selected, focus, select, linking, linkFrom, thread, pickThread,
-    selection, selectedIds, selectCards, toggleCard, selecting, setSelecting, centerSelection,
+    selection, selectedIds, selectCards, toggleCard, selecting, multiple, centerSelection,
+    panelOpen, togglePanel: () => setPanelOverride(!panelOpen), overviewLabel, showOverview,
+    toggleSelection: () => { linkFrom(undefined); setPanelOverride(undefined); setSelecting(!selecting); },
     selectAll: () => selectCards(new Set(plan.beats.map(beat => beat.id))),
     searching, search, read, trail: selected && trail.at(-1) === selected.id ? trail : [],
-    editing: plan.threads.find(t => t.id === editing), editThread, updateThread, addThread, add, unlink, ask, frame, redraw,
+    editing: editingThread, editThread, updateThread, addThread, add, unlink, ask, frame, redraw,
     remove: (beat: Beat) => { change(current => removeBeat(current, beat.id)); focus(); },
   };
 }

@@ -1,3 +1,4 @@
+import { cardText } from "@my-better-t-app/backend/story-content";
 import type { PlanContext } from "@my-better-t-app/backend/story-plan";
 import { mentionedPages } from "@my-better-t-app/backend/agent/narrative";
 import { normalizeSearchText } from "@my-better-t-app/backend/search-text";
@@ -42,7 +43,7 @@ function outline(plan: StoryPlan, anchor: (b: Beat) => number | undefined, targe
     if (remaining < 80) break;
     const position = anchor(beat);
     const label = position && (series ? "Ch. " : "P. ") + position;
-    const line = [thread(beat), label, beat.type, beat.title, beat.character, beat.body].filter(Boolean).join(" · ");
+    const line = [thread(beat), label, beat.type, beat.title, beat.character, cardText(beat.body)].filter(Boolean).join(" · ");
     const value = clip(line, Math.min(remaining, main.has(beat.id) ? 850 : 340));
     chosen.push(beat);
     lines.push(value);

@@ -90,7 +90,7 @@ test("sous zoom, le centre du groupe s’aimante, les deux cartes se sauvegarden
 });
 
 test("dans une série, le rectangle suit le panoramique, se cumule avec Maj et s’annule sans modifier la trame", async () => {
-  const { click, canvas, cards, selected, positions } = await setup(true);
+  const { click, canvas, cards, selected, positions, dialog } = await setup(true);
   canvas.getBoundingClientRect = () => ({ left: 20, top: 40 });
   const drag = (target, from, to, cancel = false) => {
     fireEvent.pointerDown(target, { button: 0, ...from });
@@ -116,4 +116,7 @@ test("dans une série, le rectangle suit le panoramique, se cumule avec Maj et s
   fireEvent.pointerUp(canvas, start);
   fireEvent.click(canvas);
   expect(selected()).toEqual([false, false, false, false]);
+  drag(cards[0], start, { clientX: 142, clientY: 120 });
+  expect(selected()).toEqual([true, false, false, false]);
+  expect(dialog.getByRole("button", { name: "Déplier · Détails de la carte", expanded: false })).toBeTruthy();
 });

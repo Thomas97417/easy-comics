@@ -1,3 +1,4 @@
+import { cardText } from "@my-better-t-app/backend/story-content";
 import { ArrowUpRight, EyeOff, LocateFixed, LockKeyhole, MessageCircle, Plus, Type, Zap } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,7 @@ export function ScriptPage({ section: { page, number, scene, lines }, editor, on
         <div className="flex flex-wrap gap-1">
           {beats.map(b => (
             <Button key={b.id} size="sm" variant="outline" className="max-w-full cursor-pointer rounded-full"
-              onClick={() => author.show("chapter", b.id)} title={b.body}>
+              onClick={() => author.show("chapter", b.id)} title={cardText(b.body)}>
               <span className="size-2 shrink-0 rounded-full" style={{
                 backgroundColor: colors[author.chapter.threads.find(t => t.id === b.thread)!.color],
               }} />

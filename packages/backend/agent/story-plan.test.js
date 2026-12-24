@@ -28,6 +28,12 @@ test("la carte privée d’une série protège le propriétaire, les liens et le
   const resized = { ...plan, beats: [{ ...plan.beats[0], width: 415, height: 190 }] };
   expect(await save(alice, 1, resized)).toBe(2);
   expect((await get(alice)).plot).toEqual(resized);
+  const body = { type: "doc", content: [{ type: "paragraph", content: [
+    { type: "text", text: "La crue", marks: [{ type: "bold" }] },
+  ] }] };
+  const formatted = { ...resized, beats: [{ ...resized.beats[0], body }] };
+  expect(await save(alice, 2, formatted)).toBe(3);
+  expect((await get(alice)).plot).toEqual(formatted);
 });
 
 test("l’agent reçoit les extraits choisis dans le contexte de planification et séparés du message", async () => {

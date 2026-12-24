@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { maxComicPages } from "@my-better-t-app/backend/comic-file";
 import { beatTypes, relations, type Beat } from "@my-better-t-app/backend/story-plan";
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, FilePlus2, Link2, Plus, Sparkles, Trash2, Unlink } from "lucide-react";
@@ -10,6 +11,7 @@ import { Choice } from "./choices";
 import type { Board } from "./use-board";
 
 type Props = { board: Board; beat: Beat };
+const CardEditor = lazy(() => import("../content/card-editor"));
 
 function Destination({ board, beat }: Props) {
   const { editor, author } = board;
@@ -99,7 +101,7 @@ export function BeatInspector({ board, beat }: Props) {
   return (
     <>
       <div className="flex items-center justify-between">
-        <Button variant="ghost" size="sm" className="-ml-2 cursor-pointer rounded-md" onClick={() => board.focus()}>
+        <Button variant="ghost" size="sm" className="-ml-2 cursor-pointer rounded-md" onClick={board.showOverview}>
           <ChevronLeft /> Vue d’ensemble
         </Button>
         <IconButton label="Supprimer la carte" onClick={() => board.remove(beat)}><Trash2 /></IconButton>
@@ -112,9 +114,9 @@ export function BeatInspector({ board, beat }: Props) {
       </div>
       <TextField label="Personnage ou point de vue" value={beat.character} maxLength={120}
         placeholder="Personnage ou point de vue" onCommit={character => patch({ character })} />
-      <TextField multiline commitOnPause label="Déroulé de la carte" value={beat.body} maxLength={6000}
-        placeholder="Que se passe-t-il ? Qu’est-ce qui change ?"
-        className="field-sizing-content min-h-28 max-h-80 text-[13px]" onCommit={body => patch({ body })} />
+      <Suspense fallback={<div className="h-44 animate-pulse rounded-lg bg-muted" />}>
+        <CardEditor value={beat.body} onCommit={body => patch({ body })} />
+      </Suspense>
       <CardDimensions beat={beat} patch={patch} />
       <Destination board={board} beat={beat} />
       <Connections board={board} beat={beat} />

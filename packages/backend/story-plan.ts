@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cardBodySchema } from "./story-content";
 
 export const threadColors = ["coral", "mint", "iris", "gold", "sky", "rose"] as const;
 export const beatTypes = ["Idée", "Scène", "Indice", "Question", "Tournant", "Révélation", "Résolution"] as const;
@@ -16,7 +17,7 @@ export const plotSchema = z.strictObject({
   })).min(1).max(maxThreads),
   beats: z.array(z.strictObject({
     id, thread: id, type: z.enum(beatTypes), title: z.string().max(140),
-    body: z.string().max(6000), character: z.string().max(120),
+    body: cardBodySchema, character: z.string().max(120),
     x: z.number().min(-1e9).max(1e9), y: z.number().min(-1e9).max(1e9),
     width: z.number().int().min(cardLimits.width.min).max(cardLimits.width.max).optional(),
     height: z.number().int().min(cardLimits.height.min).max(cardLimits.height.max).optional(),
