@@ -12,6 +12,7 @@ import { AgentLoading } from "./loading";
 import { AgentSetup } from "./setup";
 import { GuestAnnotations } from "./annotations/studio";
 import { StudioAnnotationContext } from "./annotations/mode";
+import { StoryStudio } from "../script/story-studio";
 import type { AgentProps, ConversationKey, ConversationSummary, OpenConnections } from "./types";
 
 type Props = AgentProps & {
@@ -56,11 +57,11 @@ function Chats({ conversations, selected, select, draftId, start, connections, k
   const [connectionView, setConnectionView] = useState<DirectProvider | "all" | null>(null);
   const managingConnections = props.visible && connectionView !== null;
   const annotating = useContext(StudioAnnotationContext)?.active;
+  const referencing = !!useContext(StoryStudio)?.references;
   useLayoutEffect(() => {
-    if (!annotating) return;
-    if (!hasConversation) start();
-    setConnectionView(null);
-  }, [annotating, hasConversation, start]);
+    if ((annotating || referencing) && !hasConversation) start();
+    if (annotating) setConnectionView(null);
+  }, [annotating, referencing, hasConversation, start]);
   const conversationArea = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
 
@@ -119,6 +120,7 @@ function Chats({ conversations, selected, select, draftId, start, connections, k
                 {...props}
                 visible={props.visible && current && !managingConnections}
                 conversationKey={key}
+                conversationTitle={conversations.find(item => item.conversationKey === key)?.title ?? "Nouvelle conversation"}
                 draftSettings={key === draftId ? draftSettings : undefined}
                 onDraftSettings={key === draftId ? onDraftSettings : undefined}
                 selected={current}

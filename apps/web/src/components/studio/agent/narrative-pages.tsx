@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlignLeft, LoaderCircle, PencilLine, PenLine, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { matchMemory, readStory, type Memory, type NarrativeEntry, type Story } from "@/lib/comic/agent/narrative";
+import { matchMemory, narrativePreviews, readStory, type Memory, type NarrativeEntry, type Story } from "@/lib/comic/agent/narrative";
 import { cn } from "@/lib/utils";
 import { PageThumbnail } from "../page-list-button";
 
@@ -9,10 +9,11 @@ type Props = {
   story: Story;
   memory: Memory;
   hidden: boolean;
+  request?: string;
   edit: (entry: NarrativeEntry, button: HTMLButtonElement) => void;
 };
 
-function PageSummary({ entry, edit }: { entry: NarrativeEntry; edit: Props["edit"] }) {
+function PageSummary({ entry, edit, attached }: { entry: NarrativeEntry; edit: Props["edit"]; attached: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const { page, cached, excerpt } = entry;
   const text = cached?.summary ?? excerpt;
@@ -32,6 +33,7 @@ function PageSummary({ entry, edit }: { entry: NarrativeEntry; edit: Props["edit
               <Icon aria-hidden="true" className="size-3" />
               {cached?.corrected ? "Votre résumé" : cached?.summary ? "Résumé IA" : "Extrait"}
             </span>
+            {attached && <span className="text-[11px] font-medium text-primary">Aperçu joint</span>}
           </div>
           <Button
             type="button" size="sm" variant="outline" className="rounded-md"
@@ -55,7 +57,7 @@ function PageSummary({ entry, edit }: { entry: NarrativeEntry; edit: Props["edit
   );
 }
 
-export function NarrativePages({ story, memory, hidden, edit }: Props) {
+export function NarrativePages({ story, memory, hidden, edit, request }: Props) {
   const [result, setResult] = useState<{ story: Story; pages?: Awaited<ReturnType<typeof readStory>> }>();
   useEffect(() => {
     let current = true;
@@ -72,10 +74,12 @@ export function NarrativePages({ story, memory, hidden, edit }: Props) {
     </p>
   );
   if (!result.pages) return <p role="alert" className="p-6 text-destructive">Lecture des pages impossible.</p>;
+  const entries = matchMemory(result.pages, memory);
+  const previews = request === undefined ? undefined : narrativePreviews(entries, request);
   return (
     <ol hidden={hidden} className="studio-scroll-area min-h-0 divide-y overflow-y-auto overscroll-contain px-4 sm:px-6">
-      {matchMemory(result.pages, memory).map((entry) => (
-        <PageSummary key={entry.page.id} entry={entry} edit={edit} />
+      {entries.map((entry) => (
+        <PageSummary key={entry.page.id} entry={entry} edit={edit} attached={!!previews?.has(entry)} />
       ))}
     </ol>
   );

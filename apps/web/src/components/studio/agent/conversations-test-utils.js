@@ -14,7 +14,7 @@ import { notificationLink } from "@/lib/comic/notifications";
 import { AgentNotifications } from "./agent-notifications";
 import { useAgentConversations } from "./use-agent-conversations";
 
-function mockConversations(draftKey, implicit, cards, series) {
+function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan) {
   const listeners = new Set();
   const turns = new Map();
   const settingsByConversation = new Map();
@@ -42,6 +42,7 @@ function mockConversations(draftKey, implicit, cards, series) {
       localQueryResult: () => {
         const turn = turns.get(conversationKey);
         switch (getFunctionName(query)) {
+          case "comicSeries:getMine": return series ? { _id: series.id, title: series.title, chapterCount: 1, plotRevision: 0 } : null;
           case "comicSeries:previousEpisodes": return series && seriesId === series.id
             ? { series: series.title, episodes: [{ chapter: 1, title: "L’arrivée", description: "Le quai" }] } : null;
           case "auth:getCurrentUser": return { _id: "creator" };
@@ -54,6 +55,7 @@ function mockConversations(draftKey, implicit, cards, series) {
             }] : []),
           };
           case "agent/studio:get": return {
+            supportsStoryPlan, supportsStoryPlanSettings: supportsStoryPlan,
             series: seriesId === series?.id ? series : undefined,
             archived: archives.some((item) => item.conversationKey === conversationKey),
             settings: settingsByConversation.get(conversationKey) ?? defaultOptions,
@@ -76,6 +78,8 @@ function mockConversations(draftKey, implicit, cards, series) {
       switch (getFunctionName(mutation)) {
         case "agent/studio:saveCard": {
           const { id, kind, name, description, image } = args;
+          if (kind === "story" && series)
+            expect(args.previousText).toBe(cards.find(card => card._id === id)?.description ?? "");
           const card = { _id: id ?? crypto.randomUUID(), kind, name, description, image };
           cards = id ? cards.map((item) => item._id === id ? card : item) : [...cards, card];
           break;
@@ -140,6 +144,10 @@ function mockConversations(draftKey, implicit, cards, series) {
     mutations,
     read,
     keys: () => summaries.filter((item) => !item.implicit).map(({ conversationKey }) => conversationKey),
+    setCards(next) {
+      cards = next;
+      publish();
+    },
     setPending(conversationKey, pendingStatus) {
       update(conversationKey, { pendingStatus });
       publish();
@@ -154,11 +162,13 @@ function mockConversations(draftKey, implicit, cards, series) {
   };
 }
 
-export async function withStudio(run, { implicit = false, cards = [], series } = {}) {
+export async function withStudio(run, { implicit = false, cards = [], series, scenario, supportsStoryPlan = true } = {}) {
   const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
   const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   Object.assign(process.env, env);
   const { StudioSidebar } = await import("./sidebar");
+  const { StoryStudio, useStoryStudio } = await import("../script/story-studio");
+  const { ScriptEditor } = await import("../script/script-editor");
   const { StudioAgentProvider } = await import("./studio-agent");
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost:3001/atelier", pretendToBeVisual: true,
@@ -172,6 +182,7 @@ export async function withStudio(run, { implicit = false, cards = [], series } =
   const globals = {
     window: dom.window, document: dom.window.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement,
     FormData: dom.window.FormData,
+    MutationObserver: dom.window.MutationObserver, ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
     Node: dom.window.Node, getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
     requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
@@ -182,13 +193,13 @@ export async function withStudio(run, { implicit = false, cards = [], series } =
   const layoutEffect = spyOn(effects, "useIsoLayoutEffect").mockImplementation(useLayoutEffect);
   const notifications = spyOn(toast, "add").mockImplementation(() => "toast");
   const draftKey = crypto.randomUUID();
-  const agent = mockConversations(draftKey, implicit, cards, series);
+  const agent = mockConversations(draftKey, implicit, cards, series, supportsStoryPlan);
   const page = newPage("Page 1");
   page.layers.push({ ...newText(page, "bubble"), text: "Direction le port !" });
   const editor = {
     ready: true, draftKey, selectedEntries: [], selectedEntryIds: new Set(), selectedLayers: [],
     isPageProtected: () => false,
-    page, comic: { title: "Test", targetSeries: series?.id, pages: [page] },
+    page, comic: { title: "Test", scenario, targetSeries: series?.id, pages: [page] },
   };
   const root = createRootRoute();
   const routeTree = root.addChildren(["/atelier", "/decouvrir"].map((path) => createRoute({
@@ -208,9 +219,12 @@ export async function withStudio(run, { implicit = false, cards = [], series } =
         setOpen(true);
       },
     });
-    return createElement(StudioAgentProvider, null, createElement(StudioSidebar, {
-      editor, agent, onMode, open, agentConversations, onClose: () => setOpen(false),
-    }));
+    const [opened, setOpened] = useState(false);
+    const story = useStoryStudio(editor, opened, () => setOpened(true), () => onMode(true));
+    return createElement(StudioAgentProvider, null, createElement(StoryStudio, { value: story },
+      createElement(StudioSidebar, { editor, agent, onMode, open, agentConversations, onClose: () => setOpen(false) }),
+      opened && createElement(ScriptEditor, { editor, save: {}, onClose: () => setOpened(false) }),
+    ));
   }
 
   function CurrentPage() {

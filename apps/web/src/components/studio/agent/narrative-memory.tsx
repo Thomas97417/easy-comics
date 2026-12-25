@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import type { Memory, NarrativeEntry, Story } from "@/lib/comic/agent/narrative";
 import { comicPages } from "@/lib/comic/format";
-import { cn } from "@/lib/utils";
+import { ReferenceSection } from "./reference-section";
 import { PageThumbnail } from "../page-list-button";
 import { CorrectSummary } from "./correct-summary";
 import { NarrativePages } from "./narrative-pages";
@@ -17,12 +17,13 @@ type Props = {
   draftKey: string;
   story: Story;
   memory: Memory;
+  request: string;
   enabled: boolean;
   onEnabledChange: (value: boolean) => void;
   busy?: boolean;
 };
 
-export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledChange, busy }: Props) {
+export function NarrativeMemory({ draftKey, story, memory, request, enabled, onEnabledChange, busy }: Props) {
   const [editing, setEditing] = useState<NarrativeEntry>();
   const [saving, setSaving] = useState(false);
   const returnFocus = useRef<HTMLButtonElement>(null);
@@ -35,9 +36,11 @@ export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledCha
   }, [editing]);
 
   const count = comicPages(story.length);
-  const Book = enabled ? BookOpenCheck : BookOpen;
+  const included = enabled && story.length > 0;
+  const images = Math.min(maxNarrativePreviews, story.filter(entry => entry.illustrated).length);
+  const contents = "Textes et résumés" + (images > 1 ? ` · Jusqu’à ${images} aperçus` : images ? " · 1 aperçu" : "");
+  const Book = included ? BookOpenCheck : BookOpen;
   const Icon = editing ? PencilLine : Book;
-  const toggle = { checked: enabled, disabled: busy, onCheckedChange: onEnabledChange };
 
   return (
     <Dialog
@@ -49,17 +52,9 @@ export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledCha
         }
       }}
     >
-      <section className={cn("overflow-hidden rounded-xl border bg-card", enabled && "border-primary/35")}>
-        <label className={cn("flex cursor-pointer items-center gap-2.5 p-3", enabled && "bg-accent/65")}>
-          <Book aria-hidden="true" className={cn("size-5 shrink-0", enabled ? "text-primary" : "text-muted-foreground")} />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-semibold">Mémoire narrative</span>
-            <span className="block text-[11px] text-muted-foreground">
-              {enabled ? "Active" : "Inactive"} dans cette conversation
-            </span>
-          </span>
-          <Switch {...toggle} aria-label="Inclure la mémoire narrative dans cette conversation" />
-        </label>
+      <ReferenceSection icon={Book} title="Mémoire narrative" action="Inclure la mémoire narrative dans cette conversation"
+        detail={included ? contents : enabled ? "Aucune page à inclure" : "Désactivée"}
+        enabled={enabled} included={included} disabled={busy} onChange={onEnabledChange}>
         {story.length ? (
           <DialogTrigger
             type="button"
@@ -81,7 +76,7 @@ export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledCha
             Ajoutez du texte ou un dessin à la planche pour commencer le récit.
           </p>
         )}
-      </section>
+      </ReferenceSection>
       <DialogContent
         showCloseButton={!editing}
         className="flex max-h-[min(90dvh,46rem)] flex-col gap-0 overflow-hidden rounded-xl border p-0 shadow-xl ring-0 sm:max-w-2xl"
@@ -101,6 +96,7 @@ export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledCha
         </header>
         <NarrativePages
           story={story}
+          request={enabled ? request : undefined}
           memory={memory}
           hidden={!!editing}
           edit={(entry, button) => {
@@ -114,11 +110,11 @@ export function NarrativeMemory({ draftKey, story, memory, enabled, onEnabledCha
         ) : (
           <footer className="flex shrink-0 items-center justify-between gap-3 border-t bg-muted/30 px-4 py-3 sm:px-6">
             <label className="flex cursor-pointer items-center gap-2.5">
-              <Switch {...toggle} aria-label="Inclure dans cette conversation" />
+              <Switch checked={enabled} disabled={busy} onCheckedChange={onEnabledChange} aria-label="Inclure dans cette conversation" />
               <span className="font-medium">
                 Inclure dans cette conversation
                 <span className="block text-[11px] font-normal text-muted-foreground">
-                  Le récit et jusqu’à {maxNarrativePreviews} aperçus
+                  {contents}
                 </span>
               </span>
             </label>

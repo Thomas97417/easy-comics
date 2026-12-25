@@ -30,7 +30,7 @@ export function useBoard(editor: ComicEditor) {
   const selected = selection.length === 1 ? selection[0] : undefined;
   const multiple = plan.beats.length > 0 && (selecting || selection.length > 1);
   const editingThread = plan.threads.find(t => t.id === editing);
-  const overviewLabel = series ? "Scénario de la série" : "Scénario général";
+  const overviewLabel = series ? "Résumé de l’intrigue" : "Scénario du chapitre";
   // La vue d’ensemble est repliée par défaut. Une action d’édition ouvre son propre panneau.
   const panelOpen = panelOverride ?? !!(multiple || selected || searching || editingThread);
   const [centerSelection, setCenterSelection] = useState(true);

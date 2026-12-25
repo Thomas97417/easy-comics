@@ -96,9 +96,9 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     fireEvent.click(references());
     expect(toggle().getAttribute("aria-checked")).toBe("true");
     fireEvent.click(toggle());
-    expect(ui.queryByRole("dialog")).toBeNull();
-    expect(enabled()).toBe(false);
-    expect(references().getAttribute("aria-label")).toContain("Mémoire narrative désactivée");
+    expect(ui.getByRole("tab", { name: "Références IA", selected: true })).toBeTruthy();
+    expect(toggle().getAttribute("aria-checked")).toBe("false");
+    expect(ui.getByText("Aucune référence supplémentaire.")).toBeTruthy();
     fireEvent.click(story());
     await ui.findByText("Direction le port !");
     expect(dialogToggle().getAttribute("aria-checked")).toBe("false");
@@ -123,7 +123,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(ui.getByText("Extrait")).toBeTruthy();
     expect(dialogToggle().getAttribute("aria-checked")).toBe("true");
     fireEvent.click(ui.getByRole("button", { name: "Terminé" }));
-    await ui.findByRole("button", { name: /Mémoire narrative activée.*1 page/ });
+    await ui.findByRole("button", { name: /Consulter le récit.*1 page/ });
     expect(toggle().getAttribute("aria-checked")).toBe("true");
     fireEvent.click(toggle());
     fireEvent.click(ui.getByRole("button", { name: "Retour à la conversation" }));

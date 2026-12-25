@@ -57,8 +57,10 @@ export function Starter({ board }: { board: Board }) {
     <div className="studio-scroll-area absolute inset-0 flex overflow-auto p-4">
       <div className="m-auto flex w-full max-w-2xl flex-col items-center gap-5 py-5 text-center">
         <div className="space-y-1">
-          <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{board.series ? "Tisse les arcs de ta série" : "Tisse ton chapitre"}</h3>
-          <p className="text-xs text-muted-foreground">Commence par une idée libre ou choisis une structure à personnaliser.</p>
+          <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{board.series ? "Tracez le fil de la série" : "Tisse ton chapitre"}</h3>
+          <p className="text-xs text-muted-foreground">{board.series ?
+            "Reliez les rencontres, les indices et les révélations qui font avancer le récit." :
+            "Commence par une idée libre ou choisis une structure à personnaliser."}</p>
         </div>
         <div className="flex flex-wrap justify-center rounded-lg border bg-card p-1 shadow-sm">
           {patterns.map(item => (

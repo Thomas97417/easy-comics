@@ -97,8 +97,7 @@ export function ReferenceItem({ card, icon: Icon, draftKey, seriesId, edit, onCa
               onClick={async () => {
                 setBusy(true);
                 try {
-                  await remove({ draftKey, seriesId, id: card._id,
-                    previousText: seriesId && card.kind === "story" ? card.description : undefined });
+                  await remove({ draftKey, seriesId, id: card._id });
                   setConfirming(false);
                 } catch {
                   toast.error("Suppression impossible.");

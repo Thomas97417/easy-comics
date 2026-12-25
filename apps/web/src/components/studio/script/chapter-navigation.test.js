@@ -15,7 +15,7 @@ async function setup(options = {}) {
   const studio = await mount(first, "/atelier?projet=" + first._id, first.title, { series, chapters, ...options });
   await openBoard(studio);
   const body = within(document.body);
-  const dialog = () => within(body.getByRole("dialog", { name: "Scénario et dialogues" }));
+  const dialog = () => within(body.getByRole("dialog", { name: "Trame" }));
   const button = name => dialog().getByRole("button", { name });
   const click = name => fireEvent.click(button(name));
   async function ready(name) {
@@ -108,8 +108,8 @@ test("le double-clic dans la série attend l’enregistrement avant d’ouvrir l
     },
   });
   fireEvent.click(dialog().getByRole("tab", { name: "Série" }));
-  fireEvent.click(button("Déplier · Scénario de la série"));
-  const field = dialog().getByLabelText("Scénario de la série");
+  fireEvent.click(button("Déplier · Résumé de l’intrigue"));
+  const field = dialog().getByLabelText("Résumé de l’intrigue");
   field.focus();
   fireEvent.input(field, { target: { value: "La forêt réapparaît." } });
   fireEvent.keyUp(field, { key: "End" });

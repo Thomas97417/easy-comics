@@ -8,7 +8,8 @@ import { PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { StudioMenu } from "./studio-controls";
 import { useNumberField, type NumberFieldOptions } from "./use-number-field";
-import { useDraftValue, type TextFieldDraft } from "./use-studio-text-draft";
+import { useDraftValue } from "@/hooks/use-draft-value";
+import type { TextFieldDraft } from "./use-studio-text-draft";
 
 type NumberProps = {
   label: string;

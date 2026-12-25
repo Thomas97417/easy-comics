@@ -50,8 +50,9 @@ export function storyPages(comic: Comic, active: string) {
       const { x, y, width, height } = rotatedBounds(layer);
       return x < page.width && y < page.height && x + width > 0 && y + height > 0 ? [layer] : [];
     });
-    return layers.some((l) => l.kind === "image" || ("text" in l && l.text.trim()))
-      ? [{ page, layers, number: index + 1 }] : [];
+    const illustrated = layers.some(layer => layer.kind === "image");
+    return illustrated || layers.some(layer => "text" in layer && layer.text.trim())
+      ? [{ page, layers, illustrated, number: index + 1 }] : [];
   });
 }
 
@@ -63,10 +64,10 @@ export async function readStory(story: Story) {
   const olderLimit = Math.min(maxNarrativeExcerpt, Math.floor(remaining / Math.max(1, older)));
   // Read one page at a time to avoid buffering the entire comic in memory.
   const entries = [];
-  for (const { page, layers, number } of story) {
+  for (const { page, layers, number, illustrated } of story) {
     const hash = await fingerprint(page, layers);
     entries.push({
-      page, number, fingerprint: hash, illustrated: layers.some((l) => l.kind === "image"),
+      page, number, fingerprint: hash, illustrated,
       excerpt: excerpt(page, layers, entries.length < older ? olderLimit : maxNarrativeExcerpt),
     });
   }
@@ -88,11 +89,7 @@ export async function readNarrative(story: Story, memory: Memory) {
   return matchMemory(await readStory(story), memory);
 }
 
-export async function prepareNarrative(
-  story: Story, memory: Memory, attached: ReadonlyMap<ComicPage, FileId>,
-  upload: (page: ComicPage) => Promise<FileId>, request = "",
-) {
-  const entries = await readNarrative(story, memory);
+export function narrativePreviews(entries: NarrativeEntry[], request: string) {
   const mentioned = mentionedPages(request);
   // Keep the last illustration, then prioritize explicit page numbers and unseen pages.
   const newestFirst = entries.filter((entry) => entry.illustrated).reverse();
@@ -103,6 +100,15 @@ export async function prepareNarrative(
   for (const entry of newestFirst) {
     if (previews.size < maxNarrativePreviews && !entry.cached?.summary) previews.add(entry);
   }
+  return previews;
+}
+
+export async function prepareNarrative(
+  story: Story, memory: Memory, attached: ReadonlyMap<ComicPage, FileId>,
+  upload: (page: ComicPage) => Promise<FileId>, request = "",
+) {
+  const entries = await readNarrative(story, memory);
+  const previews = narrativePreviews(entries, request);
   return Promise.all(entries.map(async (entry) => {
     const { page, fingerprint, excerpt, illustrated, cached } = entry;
     const preview = previews.has(entry)

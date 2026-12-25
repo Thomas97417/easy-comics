@@ -180,6 +180,7 @@ export const get = query({
       supportsPageSettings: true,
       supportsBubbleSettings: true,
       supportsStoryPlan: true,
+      supportsStoryPlanSettings: true,
       cards: conversationCards(cards, thread),
       series: series ? { id: series._id, title: series.title } : undefined,
       pendingCard: incoming[0]?._id ?? pending[0]?._id,

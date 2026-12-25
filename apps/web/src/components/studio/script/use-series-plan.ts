@@ -80,7 +80,7 @@ export function useSeriesPlan(editor: ComicEditor, opened: boolean, ownerId?: st
       setHistory(current => current?.key === key ? { ...current, saved, revision: next } : current);
     } catch (reason) {
       const message = !cloud && reason instanceof Error ? reason.message :
-        comicActionMessage(reason, "Enregistrement de la série impossible. Réessayez depuis Scénario.");
+        comicActionMessage(reason, "Enregistrement de la série impossible. Réessayez depuis Trame.");
       setError(message);
       toast.error(message);
     } finally { setSaving(false); }

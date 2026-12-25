@@ -1,20 +1,28 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { maxBeats } from "@my-better-t-app/backend/story-plan";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { draftValue } from "@/hooks/use-draft-value";
 import { toast } from "@/components/ui/toast";
 import { chapterPlan, nextBeat, type Beat, type Scope } from "@/lib/comic/story/plan";
 import type { Camera, Size } from "@/lib/comic/story/canvas";
+import type { ReferencePreview } from "../agent/reference-preview";
 import { ProjectTabContext } from "../projects/project-tab";
 import { useStudioChapterLists } from "../projects/use-studio-chapter-lists";
 import { useSeriesPlan } from "./use-series-plan";
+import type { GuideDraft } from "./series-guide/use-guide";
 
-export type StoryView = Scope | "pages";
+export type StoryView = Scope | "pages" | "references";
 
 export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript: () => void, openAgent: (pageId?: string) => void) {
   const tab = useContext(ProjectTabContext);
   const series = useSeriesPlan(editor, opened, tab?.ownerId);
   const chapterLists = useStudioChapterLists(series.series?._id, editor.draftKey, tab?.ownerId);
-  const [view, setView] = useState<StoryView>("chapter");
+  const [writingView, setWritingView] = useState<Scope | "pages">("chapter");
+  const [referencesOpen, setReferencesOpen] = useState(false);
+  const [focusGuide, setFocusGuide] = useState(false);
+  const view: StoryView = referencesOpen ? "references" : writingView;
+  const preview = useMemo(() => draftValue<ReferencePreview>(), [editor.draftKey]);
+  const guideDraft = useMemo(() => draftValue<GuideDraft>(), [editor.draftKey, tab?.ownerId]);
   const cameras = useRef<Partial<Record<Scope, { camera: Camera; size: Size }>>>({});
   const [focusIds, setFocusIds] = useState<ReadonlySet<string>>(() => new Set());
   const focus = focusIds.size === 1 ? focusIds.values().next().value : undefined;
@@ -22,8 +30,21 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
   const chapter = chapterPlan(editor.comic);
 
   function show(next: StoryView, id?: string) {
-    setView(next);
+    setFocusGuide(false);
+    setReferencesOpen(next === "references");
+    if (next === "references") return;
+    setWritingView(next);
     setFocusIds(new Set(id ? [id] : []));
+  }
+
+  function editGuide() {
+    show("series");
+    setFocusGuide(true);
+  }
+
+  function openReferences() {
+    show("references");
+    openScript();
   }
 
   // Le projet peut être téléchargé ou déjà ouvert. Attendre la restauration de son brouillon.
@@ -59,6 +80,8 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
   }
 
   return { series, chapterLists, chapter, view, show, cameras, focus, focusIds, setFocusIds, collect, develop, ask,
+    writingView, openReferences, openAgent, editGuide, focusGuide, guideDraft,
+    references: opened && (view === "references" || view === "series") ? preview : undefined,
     prompt: prompt?.draftKey === editor.draftKey ? prompt : undefined,
     clearPrompt: () => setPrompt(undefined),
   };
@@ -68,6 +91,6 @@ export const StoryStudio = createContext<ReturnType<typeof useStoryStudio> | nul
 
 export function useStory() {
   const studio = useContext(StoryStudio);
-  if (!studio) throw new Error("Éditeur de scénario indisponible.");
+  if (!studio) throw new Error("Éditeur de trame indisponible.");
   return studio;
 }

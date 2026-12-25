@@ -55,15 +55,13 @@ export function Overview({ board }: { board: Board }) {
       <div>
         <h3 className="text-sm font-semibold">{label}</h3>
         <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-          {series ? author.series.shared ? (author.series.cloud ? "Carte privée partagée avec les chapitres de cette série." :
-            "Carte privée partagée entre les chapitres sur cet appareil uniquement.") :
-            "Cette carte reste dans le projet. Tu pourras l’importer après avoir rattaché le chapitre à une série." :
+          {series ? "Résumez la progression de l’intrigue. L’IA peut en recevoir des extraits avec ceux des cartes." :
             "Que veut ton personnage ? Quel obstacle se dresse sur son chemin ?"}
         </p>
       </div>
       <TextField multiline commitOnPause label={label} value={plan.summary} maxLength={60000}
         className="field-sizing-content min-h-40 max-h-80 text-[13px]"
-        placeholder={series ? "Thème, enjeux, évolution des personnages, fin envisagée…" : "L’intrigue, les enjeux, le point de bascule…"}
+        placeholder={series ? "Iris découvre une lettre, remonte la piste de son frère et retrouve le phare…" : "L’intrigue, les enjeux, le point de bascule…"}
         onCommit={summary => series ? board.change(current => ({ ...current, summary })) : editor.setScenario(summary)} />
       {series && author.series.shared && hasStoryContent(author.series.importable) && !hasStoryContent(plan) && (
         <Button variant="outline" className="w-full cursor-pointer rounded-md"

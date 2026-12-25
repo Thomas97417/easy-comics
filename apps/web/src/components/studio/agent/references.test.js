@@ -2,85 +2,6 @@ import { expect, test } from "bun:test";
 import { act, fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { withStudio } from "./conversations-test-utils";
 
-test("le chapitre local partage ses fiches, tandis que le récapitulatif respecte la désactivation du scénario", () =>
-  withStudio(async ({ agents, ui, agent, send }) => {
-    const button = (name) => ui.getByRole("button", { name });
-    const click = (element) => act(async () => fireEvent.click(element));
-    await click(agents());
-    await ui.findByRole("textbox", { name: "Message à l’agent" });
-    await click(button(/^Références · 2 fiches actives/));
-    expect(ui.getByRole("heading", { name: "Fiches de la série" })).toBeTruthy();
-    expect(ui.getByText("« Le phare »")).toBeTruthy();
-    await click(button("Modifier Histoire et univers"));
-    expect(ui.getByText(/tous les chapitres de « Le phare »/)).toBeTruthy();
-    await click(button("Enregistrer"));
-    await click(ui.getByRole("switch", { name: /Utiliser la fiche « Histoire et univers »/ }));
-    await click(button("Supprimer Iris"));
-    expect(ui.getByText(/Supprimer « Iris » de tous les chapitres/)).toBeTruthy();
-    await click(button("Supprimer"));
-    await click(button("Retour à la conversation"));
-    await click(ui.getByRole("checkbox", { name: /Joindre le récapitulatif/ }));
-    await send("Prépare la suite.");
-    await waitFor(() => expect(agent.sent).toHaveLength(1));
-    expect(agent.sent[0]).toMatchObject({ seriesId: "phare", expectedCardIds: [] });
-    const context = JSON.parse(agent.sent[0].context);
-    expect(context.previousEpisodes[0].title).toBe("L’arrivée");
-    expect(context.seriesNotes).toBeUndefined();
-  }, {
-    series: { id: "phare", title: "Le phare" },
-    cards: [
-      { _id: "guide", kind: "story", name: "Histoire et univers", description: "La fin secrète" },
-      { _id: "iris", kind: "character", name: "Iris", description: "Casquette vermillon" },
-    ],
-  }));
-
-test("Histoire et univers offre un seul champ texte, même avec huit fiches visuelles", () =>
-  withStudio(async ({ agents, ui }) => {
-    const button = (name) => ui.getByRole("button", { name });
-    const click = (name) => act(async () => fireEvent.click(button(name)));
-    const story = () => ui.getByRole("textbox", { name: "Grandes lignes du scénario" });
-    const write = (value) => {
-      const field = story();
-      fireEvent.focusIn(field);
-      fireEvent.change(field, { target: { value } });
-      fireEvent.keyUp(field, { key: "End" });
-    };
-    const toggle = () => ui.getByRole("switch", { name: "Utiliser la fiche « Histoire et univers »" });
-    const add = "Ajouter la fiche Histoire et univers";
-    const text = "Chaque mensonge efface un souvenir.\nIris cherche son frère.";
-    fireEvent.click(agents());
-    await ui.findByRole("textbox", { name: "Message à l’agent" });
-    await click(/^Références · 8 fiches actives/);
-    expect(button("Ajouter un style").disabled).toBe(true);
-    await click(add);
-    expect(ui.queryByRole("button", { name: "Choisir une image" })).toBeNull();
-    expect(ui.queryByRole("textbox", { name: /^Nom/ })).toBeNull();
-    expect(button("Enregistrer").disabled).toBe(true);
-    expect(story().maxLength).toBe(6000);
-    write(text);
-    expect(button("Enregistrer").disabled).toBe(false);
-    await click("Enregistrer");
-    expect(ui.queryByRole("button", { name: add })).toBeNull();
-    expect(toggle().getAttribute("aria-checked")).toBe("true");
-    expect(button(/^Références · 9 fiches actives/)).toBeTruthy();
-    await act(async () => fireEvent.click(toggle()));
-    await click("Modifier Histoire et univers");
-    expect(story().value).toBe(text);
-    write("Iris cherche sa sœur.");
-    await click("Enregistrer");
-    expect(toggle().getAttribute("aria-checked")).toBe("false");
-    await act(async () => fireEvent.click(toggle()));
-    expect(ui.getByText("Iris cherche sa sœur.")).toBeTruthy();
-    await click("Supprimer Histoire et univers");
-    await click("Supprimer");
-    expect(button(add).disabled).toBe(false);
-    expect(button("Ajouter un personnage").disabled).toBe(true);
-  }, {
-    cards: Array.from({ length: 8 }, (_, i) => ({
-      _id: String(i), name: "Iris " + (i + 1), kind: "character", description: "Hologramme bleu",
-    })),
-  }));
-
 test("les fiches de référence restent disponibles sans mémoire et partagent la limite du projet", () =>
   withStudio(async ({ agent, agents, ui, typeMessage, field }) => {
     const button = (name) => ui.getByRole("button", { name });
@@ -130,7 +51,7 @@ test("les fiches de référence restent disponibles sans mémoire et partagent l
     expect(button("Ajouter un style").disabled).toBe(false);
     expect(references.getAttribute("aria-label")).toContain("7 fiches actives · Mémoire narrative désactivée");
     fireEvent.keyDown(button("Ajouter un style"), { key: "Escape" });
-    expect(document.activeElement).toBe(references);
+    await waitFor(() => expect(document.activeElement).toBe(references));
     expect(field().value).toBe("Conserve la même ambiance.");
     expect(agent.memories).toEqual([]);
   }, {
@@ -154,7 +75,7 @@ test("les choix de fiches restent propres au fil, y compris avant le premier env
     expect(checked("Iris")).toBe("false");
     expect(checked("Aquarelle")).toBe("true");
     expect(references.getAttribute("aria-label")).toContain("1 fiche active · Mémoire narrative activée");
-    expect(references.textContent).toBe("");
+    expect(references.textContent).toContain("1 fiche");
     await click(button("Modifier Iris"));
     await click(button("Enregistrer"));
     expect(checked("Iris")).toBe("false");
@@ -174,7 +95,7 @@ test("les choix de fiches restent propres au fil, y compris avant le premier env
     expect(checked("Iris")).toBe("true");
     expect(checked("Aquarelle")).toBe("false");
     expect(draftReferences.querySelector(".lucide-book-open-check")).toBeTruthy();
-    expect(draftReferences.textContent).toBe("");
+    expect(draftReferences.textContent).toContain("1 fiche");
     expect(draftReferences.className).toBe(buttonStyle);
     await click(toggle("Iris"));
     expect(draftReferences.querySelector(".lucide-book-open")).toBeTruthy();
@@ -207,3 +128,47 @@ test("les choix de fiches restent propres au fil, y compris avant le premier env
       { _id: "bleu", kind: "style", name: "Aquarelle", description: "Bleu" },
     ],
   }));
+
+for (const supportsStoryPlan of [true, false]) {
+  test("l’aperçu suit la demande et les extraits se désactivent indépendamment des fiches · " +
+    (supportsStoryPlan ? "contexte" : "ancien serveur"), () =>
+    withStudio(async ({ agents, ui, typeMessage, field, agent, send, reopen }) => {
+      const button = name => ui.getByRole("button", { name });
+      const click = element => act(async () => fireEvent.click(element));
+      await click(agents());
+      await ui.findByRole("textbox", { name: "Message à l’agent" });
+      const request = "Relis le scénario du chapitre.";
+      typeMessage(request);
+      const references = button(/^Références · 1 fiche active/);
+      expect(references.textContent).toContain("Extraits de la trame");
+      await click(references);
+      expect(ui.getByRole("dialog", { name: "Trame" })).toBeTruthy();
+      const summary = () => ui.getByRole("list", { name: /Références jointes/ }).textContent;
+      expect(summary()).toContain("Chapitre, Pages et dialogues");
+      expect(summary()).toContain("Iris");
+      expect(summary()).toContain("Mémoire · 1 page");
+      const excerpt = ui.getByText(/La route est coupée/);
+      expect(excerpt.textContent.includes("Notes de scénario privées")).toBe(!supportsStoryPlan);
+      await click(ui.getByRole("switch", { name: "Joindre les extraits de la trame" }));
+      expect(summary()).not.toContain("Chapitre");
+      expect(summary()).toContain("Iris");
+      expect(ui.queryByText(/La route est coupée/)).toBeNull();
+      await click(button("Retour à la conversation"));
+      expect(field().value).toBe(request);
+      expect(references.textContent).not.toContain("Extraits de la trame");
+      expect(agent.sent).toHaveLength(0);
+      await send(request);
+      await waitFor(() => expect(agent.sent).toHaveLength(1));
+      expect(agent.sent[0].text).toBe(request);
+      expect(agent.sent[0].expectedCardIds).toEqual(["iris"]);
+      expect(JSON.parse(agent.sent[0].context).storyPlan).toBeUndefined();
+      expect(agent.memories[0]).toHaveLength(1);
+      act(() => agent.finish(undefined, "Vérification terminée."));
+      await reopen();
+      const restored = button(/^Références · 1 fiche active/);
+      expect(restored.getAttribute("aria-label").includes("Extraits désactivés")).toBe(supportsStoryPlan);
+    }, {
+      supportsStoryPlan, scenario: "La route est coupée.",
+      cards: [{ _id: "iris", kind: "character", name: "Iris", description: "Casquette vermillon" }],
+    }));
+}

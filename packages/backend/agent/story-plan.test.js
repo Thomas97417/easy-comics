@@ -4,6 +4,23 @@ import { agent, provider, requestsTo, restoreMocks, routerText, sendArgs, setup 
 
 afterEach(restoreMocks);
 
+test("les extraits désactivés dans un fil sont écartés même si le client en transmet", async () => {
+  const { alice, state, t } = await setup();
+  const { settings, supportsStoryPlanSettings } = await state();
+  expect(supportsStoryPlanSettings).toBe(true);
+  const { draftKey } = sendArgs;
+  const context = JSON.stringify({ ...JSON.parse(sendArgs.context), storyPlan: { chapter: "La fin secrète" } });
+  const scope = { draftKey, conversationKey: crypto.randomUUID() };
+  const id = await alice.mutation(agent.turns.send, {
+    ...scope, ...sendArgs, context, initialSettings: { ...settings, includeStoryPlan: false },
+  });
+  expect(JSON.parse((await t.run(ctx => ctx.db.get(id))).context).storyPlan).toBeUndefined();
+  expect((await alice.query(agent.studio.get, scope)).settings.includeStoryPlan).toBe(false);
+  expect((await state()).settings.includeStoryPlan).not.toBe(false);
+  await alice.mutation(agent.studio.configure, { ...scope, settings: { ...settings, includeStoryPlan: true } });
+  expect((await alice.query(agent.studio.get, scope)).settings.includeStoryPlan).toBe(true);
+});
+
 test("la carte privée d’une série protège le propriétaire, les liens et les éditions concurrentes", async () => {
   const { alice, bob } = await setup();
   const seriesId = (await alice.mutation(api.comicSeries.create, { title: "L’écluse", description: "", notes: "Univers." }))._id;

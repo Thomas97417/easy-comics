@@ -377,9 +377,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(prepared.value).toBe("Une page de nuit.");
     expect(getByRole("button", { name: "Envoyer" }).disabled).toBe(true);
     expect(queryByRole("button", { name: "Modèles et réglages" })).toBeNull();
-    fireEvent.click(getByRole("button", { name: /^Références · Mémoire narrative/ }));
-    expect(getByRole("switch", { name: /Inclure la mémoire narrative/ })).toBeTruthy();
-    fireEvent.click(getByRole("button", { name: "Retour à la conversation" }));
+    expect(getByRole("button", { name: /^Références · Mémoire narrative/ }).getAttribute("aria-haspopup")).toBe("dialog");
     expect(prepared.value).toBe("Une page de nuit.");
     const configureKeys = getByRole("button", { name: "Google Gemini" });
     expect(getByRole("button", { name: "OpenAI" })).toBeTruthy();
@@ -432,9 +430,9 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const composer = getByRole("form", { name: "Écrire à l’agent" });
     const attachments = getByRole("button", { name: "Ajouter une pièce jointe" });
     const mode = getByRole("button", { name: "Mode d’application · Aperçu" });
-    const references = getByRole("button", { name: "Références · Mémoire narrative activée · Aucune page à inclure" });
+    const references = getByRole("button", { name: /^Références · Mémoire narrative activée · Aucune page à inclure/ });
     const models = getByRole("button", { name: "Modèles et réglages" });
-    for (const action of [attachments, references, models]) {
+    for (const action of [attachments, models]) {
       expect(composer.contains(action)).toBe(true);
       expect(action.textContent).toBe("");
     }
@@ -465,27 +463,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(within(composer).queryByRole("list", { name: "Pièces jointes" })).toBeNull();
     expect(getByRole("textbox", message).value).toBe(draft);
 
-    fireEvent.click(references);
-    expect(references.getAttribute("aria-expanded")).toBe("true");
-    expect(getByRole("region", { name: "Références" }).id).toBe(references.getAttribute("aria-controls"));
-    expect(queryByRole("dialog")).toBeNull();
-    expect(getByRole("switch", { name: /Inclure la mémoire narrative/ }).getAttribute("aria-checked")).toBe("true");
-    expect(queryByRole("button", { name: /Consulter le récit/ })).toBeNull();
-    expect(getByText(/Ajoutez du texte ou un dessin/)).toBeTruthy();
-    for (const [title, kind] of [["Styles", "style"], ["Personnages", "personnage"]]) {
-      fireEvent.click(getByRole("button", { name: `Ajouter un ${kind}` }));
-      const menu = within(getByRole("region", { name: title }));
-      expect(menu.getByRole("heading", { name: title })).toBeTruthy();
-      expect(menu.getByRole("textbox", { name: `Nom du ${kind}` })).toBeTruthy();
-      expect(menu.getByRole("textbox", { name: `Description du ${kind}` })).toBeTruthy();
-      expect(menu.getByRole("button", { name: "Choisir une image" })).toBeTruthy();
-      expect(menu.queryByRole("button", { name: /^(Personnage|Style)$/ })).toBeNull();
-      fireEvent.click(menu.getByRole("button", { name: "Annuler" }));
-    }
-    fireEvent.click(getByRole("button", { name: "Retour à la conversation" }));
-    expect(references.getAttribute("aria-expanded")).toBe("false");
-    expect(dom.window.document.activeElement).toBe(references);
-    expect(getByRole("textbox", message).value).toBe(draft);
+    expect(composer.contains(references)).toBe(true);
+    expect(references.textContent).toContain("Références");
+    expect(references.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(queryByRole("switch", { name: /Inclure la mémoire narrative/ })).toBeNull();
 
     const active = {
       _id: "active",

@@ -2,6 +2,7 @@ import { lazy, Suspense, useContext, useState, type ComponentProps } from "react
 import { StudioAnnotationContext } from "./annotations/mode";
 import { cn } from "@/lib/utils";
 import { PropertiesPanel } from "../properties-panel";
+import { StoryStudio } from "../script/story-studio";
 import { AgentLoading } from "./loading";
 import { SidebarModes } from "./sidebar-modes";
 import type { RegisterReview } from "./types";
@@ -26,8 +27,9 @@ export function StudioSidebar({
 }: Props) {
   const ids = useStudioIds();
   const annotating = useContext(StudioAnnotationContext)?.active;
+  const referencing = !!useContext(StoryStudio)?.references && !!agentConversations.conversations;
   const [started, setStarted] = useState(agent);
-  if ((agent || annotating) && !started) setStarted(true);
+  if ((agent || annotating || referencing) && !started) setStarted(true);
   const { conversations, selected, select, draftId, start, activity, visible } = agentConversations;
 
   return (

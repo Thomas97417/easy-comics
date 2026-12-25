@@ -21,6 +21,7 @@ export const settings = v.object({
   direct: v.boolean(),
   director: v.optional(v.boolean()),
   includeMemory: v.optional(v.boolean()),
+  includeStoryPlan: v.optional(v.boolean()),
   chatModel: v.string(),
   imageModel: v.string(),
   dictation: v.optional(v.union(v.literal("auto"), v.literal("browser"), agentProvider)),

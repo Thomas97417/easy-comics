@@ -93,15 +93,15 @@ export function SeriesForm({ series, onSaved, onCancel }: Props) {
           <details className="space-y-2">
             <summary className="cursor-pointer text-sm font-bold">{storyGuideName}</summary>
             <p className="text-xs text-muted-foreground">
-              Cette fiche reste privée. L’agent IA la reçoit par défaut dans tous les chapitres.
-              Vous pouvez la désactiver dans les références de chaque conversation.
+              Retrouvez ce texte privé dans Trame → Série. L’IA le reçoit en entier par défaut.
+              Vous pouvez le désactiver pour chaque conversation dans Références IA.
             </p>
             <Textarea value={notes} onChange={(event) => setNotes(event.target.value)}
               maxLength={Math.max(maxStoryGuideLength, originalNotes.length)}
               aria-label={storyGuideName} disabled={busy} className={cn(creationInput, "min-h-36")}
-              placeholder="Fil conducteur, règles du monde, évolutions prévues à long terme…" />
+              placeholder="Le cadre, les règles du monde et le ton du récit…" />
             {originalNotes && !notes.trim() && (
-              <p className="text-xs text-destructive">Enregistrer supprimera cette fiche pour toute la série.</p>
+              <p className="text-xs text-destructive">Enregistrer supprimera ce texte pour toute la série.</p>
             )}
           </details>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

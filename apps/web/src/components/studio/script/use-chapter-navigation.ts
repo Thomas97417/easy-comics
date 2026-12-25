@@ -27,7 +27,7 @@ export function useChapterNavigation(commitField: () => void, close: () => void)
   function current() {
     commitField();
     setOpen(false);
-    if (view === "series") show("chapter");
+    if (view === "series" || view === "references") show("chapter");
   }
 
   // Les chapitres sont paginés par numéro croissant. Charger jusqu’au voisin ou à la carte demandée.

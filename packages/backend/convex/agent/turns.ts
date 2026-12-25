@@ -141,6 +141,7 @@ export const send = mutation({
     // Older clients could attach private series notes along with the recap.
     // The conversation switch is now the sole source of this context.
     delete data.seriesNotes;
+    if (thread.settings.includeStoryPlan === false) delete data.storyPlan;
     validateStudioAnnotations(data, studioNotes);
     if (sources.some(({ layerId }) => !isImageSource(data, studioNotes, layerId))) {
       throw new ConvexError("Cette image ne correspond pas à un calque annoté.");

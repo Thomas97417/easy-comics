@@ -89,7 +89,7 @@ test("seul un clic sur une suggestion liée au dessin le joint, même sans mémo
     const ui = render(createElement(ConvexProvider, { client }, createElement(StudioChat)));
     const input = ui.getByRole("textbox", { name: "Message à l’agent" });
     const button = (name) => ui.getByRole("button", { name });
-    const references = () => button("Références · Mémoire narrative désactivée");
+    const references = () => button(/^Références · Mémoire narrative désactivée/);
     function typeMessage(text) {
       input.focus();
       fireEvent.change(input, { target: { value: text } });
@@ -139,7 +139,7 @@ test("seul un clic sur une suggestion liée au dessin le joint, même sans mémo
     expect(input.value).toBe(framing);
     expect(sent).toHaveLength(1);
     expect(ui.queryByRole("button", { name: "Retirer le repère" })).toBeNull();
-    expect(references().getAttribute("aria-expanded")).toBe("false");
+    expect(references().getAttribute("aria-haspopup")).toBe("dialog");
     expect(ui.queryByText("Repère pour l’agent")).toBeNull();
     expect(ui.queryByText("Image jointe au message")).toBeNull();
     expect(ui.queryByRole("switch")).toBeNull();
@@ -182,15 +182,12 @@ test("seul un clic sur une suggestion liée au dessin le joint, même sans mémo
     thread.supportsStoryPlan = false;
     fireEvent.click(button("Sélectionner la bulle"));
     typeMessage(request);
-    expect(ui.getByText(/Notes de scénario privées/).textContent).toContain(comic.scenario);
+    expect(references().textContent).toContain("Extraits de la trame");
     await act(async () => fireEvent.click(button("Envoyer")));
     expect(sent[4].text).toContain(comic.scenario);
     expect(JSON.parse(sent[4].context).storyPlan).toBeUndefined();
-    fireEvent.click(ui.getByRole("switch", { name: "Joindre les extraits du scénario" }));
-    typeMessage(request);
-    await act(async () => fireEvent.click(button("Envoyer")));
-    expect(sent[5].text).toBe(request);
-    expect(JSON.parse(sent[5].context).storyPlan).toBeUndefined();
+    typeMessage("Change la couleur et les marges.");
+    expect(references().textContent).not.toContain("Extraits de la trame");
   } finally {
     upload.mockRestore();
     cleanup();

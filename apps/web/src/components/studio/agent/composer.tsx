@@ -1,15 +1,14 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { SharedPlan, type Sharing } from "../script/agent-context";
-import { StoryStudio } from "../script/story-studio";
+import { requestWithAnnotations } from "@my-better-t-app/backend/agent/annotations";
 import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
 import { maxDictationSeconds } from "@my-better-t-app/backend/agent/dictation";
 import { annotationError } from "@/lib/comic/agent/annotations";
 import type { studioRequest } from "@/lib/comic/agent/studio-annotations";
 import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/components/ui/toast";
 import type { ComicPage, LayerEntry } from "@/lib/comic/model";
+import { StoryStudio } from "../script/story-studio";
 import { ChatCosts, SendButton } from "./composer-actions";
 import { ComposerContext } from "./composer-context";
 import { DictationBar, DictationButton } from "./dictation/controls";
@@ -21,20 +20,16 @@ import type { StoryboardDraft } from "./use-storyboard-draft";
 import type { DraftGallery } from "./use-draft-images";
 import { promptExamples } from "./prompt-examples";
 import { PromptMenu, PromptStarters } from "./prompt-starters";
-import type { api } from "@my-better-t-app/backend/convex/_generated/api";
-import type { FunctionReturnType } from "convex/server";
+import type { PreviousEpisodes, ReferenceSources } from "./reference-preview";
 import type { AgentProps, ComposerAttachment } from "./types";
 
 type Props = Pick<AgentProps, "editor"> & {
-  sharing?: Sharing;
+  references?: ReferenceSources;
   receivePrompt?: boolean;
-  previous?: FunctionReturnType<typeof api.comicSeries.previousEpisodes>;
+  previous?: PreviousEpisodes;
   connected: boolean;
   dictation: Dictation;
-  hasStory: boolean;
-  includeMemory?: boolean;
   empty: boolean;
-  referencesOpen: boolean;
   active?: boolean;
   chatProvider: AgentProvider;
   director?: boolean;
@@ -54,13 +49,10 @@ type Props = Pick<AgentProps, "editor"> & {
 
 export function Composer({
   editor, previous,
-  sharing, receivePrompt,
+  references, receivePrompt,
   connected,
   dictation,
-  hasStory,
-  includeMemory = true,
   empty,
-  referencesOpen,
   active,
   chatProvider,
   director,
@@ -79,7 +71,7 @@ export function Composer({
 }: Props) {
   const [text, setText] = useState("");
   const [unsent, setUnsent] = useState("");
-  const [shareSeries, setShareSeries] = useState(false);
+  const [recapSeries, setRecapSeries] = useState<string>();
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const defaultField = useRef<HTMLTextAreaElement>(null);
   const field = draft?.field ?? defaultField;
@@ -98,8 +90,11 @@ export function Composer({
   const page = studio?.page ?? editor.page;
   const selectedEntries = page === editor.page ? editor.selectedEntries : [];
   const examples = promptExamples(selectedEntries, editor.canEditSelection, !!draft?.notes.length);
-  const canShare = previous && !revising && (!previous.image || attachments.length < maxAgentAttachments);
-  const reusing = reuseAttachments && attachments.length === 0;
+  const includeMemory = references?.includeMemory ?? true;
+  const attached = attachments.length + (references?.extraImages ?? 0);
+  const canShare = !!previous && !revising && (!previous.image || attached < maxAgentAttachments);
+  const shareSeries = canShare && !!recapSeries && references?.series?.id === recapSeries;
+  const reusing = reuseAttachments && attached === 0;
   const issue = studio?.issue ?? annotationError(text, draft?.notes, draft?.invalid);
   const voice = useDictation(dictation, editor.draftKey, field, setText);
   const canSend = !voice.state && !needsConnection && !exhausted && !busy && !stop && (!active || revising)
@@ -134,7 +129,7 @@ export function Composer({
 
   return (
     <>
-      {connected && empty && !referencesOpen && (
+      {connected && empty && (
         <PromptStarters
           examples={examples}
           busy={busy}
@@ -154,11 +149,11 @@ export function Composer({
           setText("");
           let sent = false;
           try {
-            sent = canShare && shareSeries ? await submit(text.trim(), attachments, includeMemory, true)
+            sent = shareSeries ? await submit(text.trim(), attachments, includeMemory, true)
               : await submit(text.trim(), attachments, includeMemory);
             if (!sent) return;
             setUnsent("");
-            setShareSeries(false);
+            setRecapSeries(undefined);
             setAttachments([]);
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Erreur lors de l’envoi.");
@@ -171,24 +166,21 @@ export function Composer({
           }
         }}
       >
-        <ComposerContext id={contextId} pageName={page.name}>
-          {sharing && <SharedPlan sharing={sharing} text={text} />}
-          {previous && !revising && (
-            <label className="flex items-center">
-              <span className="min-w-0 flex-1 border-r px-2.5 py-1.5">
-                <span className="block truncate font-medium" title={previous.series}>Joindre le récapitulatif</span>
-                <span className="block text-[11px] text-muted-foreground">
-                  {[previous.episodes.length > 0 && "Résumés (" + previous.episodes.length + ")",
-                    previous.image && "Dernière image"].filter(Boolean).join(" · ")}
-                </span>
-              </span>
-              <span className="grid w-14 shrink-0 place-items-center">
-                <Checkbox checked={!!canShare && shareSeries}
-                  disabled={!canShare || busy} onCheckedChange={setShareSeries} />
-              </span>
-            </label>
-          )}
-        </ComposerContext>
+        {references ? <ComposerContext id={contextId} preview={{
+          ...references, busy, pageName: page.name,
+          request: requestWithAnnotations(text.trim(), draft?.notes),
+          annotationCount: draft?.notes.length ?? 0,
+          plan: references.sharing.read(text.trim()),
+          files: [
+            ...attachments.map(item => item.kind === "page" ? item.page.name : item.file.name),
+            ...(gallery?.items.map(item => item.title) ?? []),
+            ...(reusing ? ["Pièces jointes du découpage précédent"] : []),
+          ],
+          recap: previous && !revising ? {
+            previous, enabled: shareSeries, available: canShare,
+            onChange: enabled => setRecapSeries(enabled ? references.series?.id : undefined),
+          } : undefined,
+        }} /> : <span id={contextId} className="sr-only">{page.name}</span>}
         <div className="flex min-h-20 flex-col overflow-y-auto rounded-xl border border-input bg-background transition-colors focus-within:border-foreground/50 [scrollbar-width:thin]">
           {!sending && <div className="shrink-0">
             {unsent && (
@@ -281,7 +273,7 @@ export function Composer({
             director={director}
             provider={chatProvider}
             dictationProvider={dictation.provider}
-            includesMemory={includeMemory && hasStory}
+            includesMemory={includeMemory && !!references?.story.length}
           />
         )}
       </form>

@@ -50,7 +50,7 @@ export function Manuscript({ editor, onLocate, focus }: {
         <nav aria-label="Sommaire du scénario" className="hidden w-51 shrink-0 border-r bg-muted/30 md:flex md:flex-col">
           {showScenario && (
             <Button variant="ghost" className="m-2 cursor-pointer justify-start rounded-md" onClick={() => jump("scenario")}>
-              <ScrollText /> Scénario général
+              <ScrollText /> Scénario du chapitre
             </Button>
           )}
           <ol className="studio-scroll-area min-h-0 space-y-0.5 overflow-y-auto overscroll-contain p-2">
@@ -74,9 +74,9 @@ export function Manuscript({ editor, onLocate, focus }: {
         <div ref={body} className="studio-scroll-area min-w-0 flex-1 divide-y overflow-y-auto overscroll-contain px-4 sm:px-7">
           {showScenario && (
             <section id={prefix + "scenario"} className="space-y-2 py-5">
-              <h3 className="text-sm font-semibold">Scénario général</h3>
-              <TextField multiline commitOnPause maxLength={60000} label="Scénario général" value={comic.scenario ?? ""}
-                placeholder="Intrigue, personnages, étapes clés du récit…"
+              <h3 className="text-sm font-semibold">Scénario du chapitre</h3>
+              <TextField multiline commitOnPause maxLength={60000} label="Scénario du chapitre" value={comic.scenario ?? ""}
+                placeholder="L’objectif du chapitre, les obstacles et la scène finale…"
                 className={writingClass + " min-h-24"} onCommit={editor.setScenario} />
             </section>
           )}

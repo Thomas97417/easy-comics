@@ -7,8 +7,8 @@ import { mount, setupProjectTabs } from "../projects/project-tabs-test-utils";
 setupProjectTabs();
 
 async function openScript({ button, ui }) {
-  fireEvent.click(button("Scénario et dialogues"));
-  const dialog = within(await ui.findByRole("dialog", { name: "Scénario et dialogues" }));
+  fireEvent.click(button("Trame"));
+  const dialog = within(await ui.findByRole("dialog", { name: "Trame" }));
   fireEvent.click(dialog.getByRole("tab", { name: "Pages et dialogues" }));
   return dialog;
 }
@@ -23,7 +23,7 @@ function type(field, value) {
 test("écrire sur une autre page, chercher un personnage et retrouver sa bulle dans l’atelier", async () => {
   const studio = await mount();
   const script = await openScript(studio);
-  type(script.getByLabelText("Scénario général"), "Deux sœurs cherchent un refuge.");
+  type(script.getByLabelText("Scénario du chapitre"), "Deux sœurs cherchent un refuge.");
   type(script.getByLabelText("Indications de scène · Interlude"), "La pluie redouble.");
   fireEvent.click(script.getByRole("button", { name: "Ajouter une bulle · Interlude" }));
   type(script.getByLabelText(/Personnage · Dialogue/), "Éva");
@@ -32,7 +32,7 @@ test("écrire sur une autre page, chercher un personnage et retrouver sa bulle d
   expect(script.getByLabelText(/^Dialogue · Bulle/).value).toBe("");
   fireEvent.click(script.getByRole("button", { name: "Rétablir" }));
   type(script.getByRole("searchbox"), "eva");
-  expect(script.queryByLabelText("Scénario général")).toBeNull();
+  expect(script.queryByLabelText("Scénario du chapitre")).toBeNull();
   expect(script.getByLabelText(/^Dialogue · Bulle/).value).toBe("Où est la clé ?");
   fireEvent.click(script.getByRole("button", { name: /Localiser · Dialogue/ }));
   expect(studio.ui.getByRole("img", { name: "Planche Interlude" })).toBeTruthy();
@@ -49,7 +49,7 @@ test("écrire sur une autre page, chercher un personnage et retrouver sa bulle d
 
 test("une pause de saisie enregistre le scénario sans quitter le champ", async () => {
   const script = await openScript(await mount());
-  const field = script.getByLabelText("Scénario général");
+  const field = script.getByLabelText("Scénario du chapitre");
   field.focus();
   fireEvent.input(field, { target: { value: "À la tombée du jour." } });
   fireEvent.keyUp(field, { key: "End" });
