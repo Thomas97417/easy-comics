@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ligne Zéro · L’intégrale</title>
+<meta name="description" content="À minuit, Nora ramène les objets oubliés chez eux. Ce soir, une passagère l’attend au fond du tram.">
+<style>
+  :root { color-scheme: dark; --gold: #ffbf5b; --paper: #fff1d2; --night: #0c1123; --bar: 62px }
+  * { box-sizing: border-box }
+  html { scroll-padding-top: var(--bar); background: #070a13; color: var(--paper); font: 15px system-ui, sans-serif }
+  body { margin: 0 }
+  header { background: var(--night); position: sticky; top: 0; border-bottom: 1px solid #fff1d226; z-index: 1 }
+  nav { max-width: 1160px; margin: auto; height: calc(var(--bar) - 1px); display: flex; align-items: center; padding: 0 24px; gap: 18px }
+  a { text-decoration: none; color: inherit }
+  h1 { margin: 0 auto 0 0; font: bold 22px Georgia, serif; white-space: nowrap }
+  nav a { display: flex; gap: 9px; align-items: center; color: #b7bdd3; font-weight: 500; min-height: 42px }
+  nav b { font: bold 14px ui-monospace, monospace; letter-spacing: .05em }
+  [aria-current], a:hover { color: var(--gold) }
+  [aria-current] b { border-bottom: 2px solid; padding-top: 2px }
+  button { background: var(--gold); color: var(--night); padding: 9px 16px; border: 0; border-radius: 6px; cursor: pointer; font: 650 14px system-ui; margin-left: auto }
+  button:hover { background: var(--paper) }
+  [role=status]:not(:empty) { text-align: center; padding: 12px }
+  main { max-width: clamp(450px, calc((100svh - var(--bar)) * 0.7), 600px); margin: auto; background: var(--night) }
+  img { display: block; width: 100%; height: auto }
+  footer { padding: 28px 8px 54px; text-align: center; color: var(--gold) }
+  @media(max-width: 830px) {
+    :root { --bar: 54px }
+    nav { gap: 6px; padding: 0 12px }
+    h1 { font-size: 19px }
+    nav span { display: none }
+    nav a { justify-content: center; min-width: 36px }
+    button { padding: 8px 12px }
+  }
+</style>
+<header>
+  <nav aria-label="Chapitres">
+    <h1>Ligne Zéro</h1>
+    <a href="#ch1" aria-label="Chapitre 1 · La passagère" aria-current="location"><b>01</b><span>La passagère</span></a>
+    <a href="#ch2" aria-label="Chapitre 2 · Huit secondes"><b>02</b><span>Huit secondes</span></a>
+    <a href="#ch3" aria-label="Chapitre 3 · La révérence"><b>03</b><span>La révérence</span></a>
+    <button hidden id="atelier" title="Ouvrir les trois brouillons sur cet appareil">Atelier</button>
+  </nav>
+  <div role="status"></div>
+</header>
+<main>
+  <section id="ch1" aria-label="Chapitre 1 · La passagère">
+    <img width="1080" height="2770" src="pages/01/01.jpg" alt="Le tram de minuit descend vers le port. LIGNE ZÉRO 01   /   LA PASSAGÈRE À minuit, je prends mon service. Nora aux commandes du dernier tram.">
+    <img width="1080" height="2950" src="pages/01/02.jpg" loading="lazy" alt="Sur ma ligne, les passagers ont tous été oubliés quelque part. Un parapluie, un lapin et une moufle sur la banquette. Moi, je les ramène chez eux. Rue des Glycines ! C’est ici, Lapin. Le lapin bondit vers une fenêtre éclairée. La moufle, elle, en est à son troisième tour.">
+    <img width="1080" height="2575" src="pages/01/03.jpg" loading="lazy" alt="La cloche du tram se balance. DING ! Tiens. Je n’ai pas tiré sur le cordon. Terminus ! Une passagère attend au fond du tram.">
+    <img width="1080" height="2570" src="pages/01/04.jpg" loading="lazy" alt="Deux chaussons écarlates au bout de jambes d’encre. Ces chaussons… Je les aurais reconnus entre mille. Nora se penche par-dessus le dossier. Et vous ? Qui vous a oubliée ?">
+    <img width="1080" height="2570" src="pages/01/05.jpg" loading="lazy" alt="Toi, Nora. La passagère lève la main. Nora reconnaît son propre geste. Je regarde à mes pieds. Rien.">
+    <img width="1080" height="3190" src="pages/01/06.jpg" loading="lazy" alt="Mon ombre… ? Leurs paumes se touchent dans un éclat d’or. Où est-ce que je te ramène ? Au théâtre. Il nous manque encore… Deux yeux de lumière dans la nuit. … huit secondes. FIN DU CHAPITRE 01">
+  </section>
+  <section id="ch2" aria-label="Chapitre 2 · Huit secondes">
+    <img width="1080" height="2832" src="pages/02/01.jpg" loading="lazy" alt="Nora et son ombre au pied du théâtre. Huit secondes 02   /   LIGNE ZÉRO Depuis trois ans, je ralentis dans ce virage. Le tram arrêté à flanc de colline. Sans jamais lever les yeux.">
+    <img width="1080" height="2725" src="pages/02/02.jpg" loading="lazy" alt="Deux paires de pieds gravissent les marches. Cuic Le chausson gauche grince toujours. Le rideau de velours fait face aux sièges vides. C’est drôle. Dans mon souvenir, la scène était immense.">
+    <img width="1080" height="2452" src="pages/02/03.jpg" loading="lazy" alt="TROIS ANS PLUS TÔT Nora en robe rouge danse sous les guirlandes, devant la foule. C’était mon premier solo. J’avais répété le grand saut tout l’été. Son pied se dérobe au moment de prendre son élan.">
+    <img width="1080" height="2810" src="pages/02/04.jpg" loading="lazy" alt="Nora tombe à genoux dans le faisceau du projecteur. BAM ! Il restait huit secondes. Quelqu’un a ri. Le public se reflète dans les yeux écarquillés de Nora. Ou toussé. Je ne sais plus.">
+    <img width="1080" height="2885" src="pages/02/05.jpg" loading="lazy" alt="Je me suis relevée. Et j’ai couru. Nora s’enfuit, son ombre reste à terre. Jusqu’à la maison. Seule sous la lampe, l’ombre attend au bord de la scène. Je croyais que tu reviendrais pour le salut.">
+    <img width="1080" height="3320" src="pages/02/06.jpg" loading="lazy" alt="De retour au théâtre, Nora effleure le rideau. Je suis désolée. Tu veux qu’on termine le solo ? J’essaie toutes les nuits. Mais au moment de sauter… L’ombre serre ses genoux contre elle. J’ai peur de retomber. FIN DU CHAPITRE 02">
+  </section>
+  <section id="ch3" aria-label="Chapitre 3 · La révérence">
+    <img width="1080" height="2980" src="pages/03/01.jpg" loading="lazy" alt="Nora ôte sa casquette et sourit à son ombre. La révérence 03   /   LIGNE ZÉRO Moi aussi. Alors on commence par le plus dur. La casquette posée sur les planches. Le saut ?">
+    <img width="1080" height="2590" src="pages/03/02.jpg" loading="lazy" alt="Non. Nora se laisse tomber en arrière, les jambes en l’air. POUF ! La chute. L’ombre plaque les mains sur ses joues. Ça va ?!">
+    <img width="1080" height="2935" src="pages/03/03.jpg" loading="lazy" alt="Il est toujours aussi froid, ce parquet ! Assises côte à côte, elles éclatent de rire. T’es bête… Quand on reprend notre souffle, c’est elle qui me tend la main. Leurs doigts se nouent sur les planches. Tu comptes ?">
+    <img width="1080" height="3130" src="pages/03/04.jpg" loading="lazy" alt="Un. Deux. À trois, debout ! Elles s’aident à se relever. Trois ! Nora fait tournoyer son ombre sous les guirlandes. Quatre, cinq, six…">
+    <img width="1080" height="3280" src="pages/03/05.jpg" loading="lazy" alt="Sept ! Nora et son ombre s’élancent dans le ciel rose du matin. Huit. Nora salue. Sur le bois, l’ombre est revenue à ses pieds. Et cette fois, on salue.">
+    <img width="1080" height="3200" src="pages/03/06.jpg" loading="lazy" alt="Sur le chemin du retour, j’entends quelqu’un rire. De retour au tram, Nora rit en se retournant. C’est moi. Et toi, la moufle ? Toujours pas retrouvé ta moitié ? Une petite moufle jaune danse à côté des souliers de Nora. Si. Je reste pour le cours ! FIN">
+  </section>
+  <footer><a href="#ch1">↑ Revenir au début</a></footer>
+</main>
+<script type="module">
+  const chapters = [...document.querySelectorAll('section')];
+  const links = document.querySelectorAll('nav a');
+  function track() {
+    const active = chapters.findLastIndex(section => section.getBoundingClientRect().top <= innerHeight / 3);
+    links.forEach((link, index) => {
+      if (index === Math.max(0, active)) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  addEventListener("scroll", track, { passive: true });
+  addEventListener("resize", track);
+  track();
+  if (location.origin === "http://localhost:3077") import("./atelier/ouvrir.js");
+</script>
+</html>

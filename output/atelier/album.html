@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le Phare en fuite · Trame</title>
+  <link rel="stylesheet" href="/src/lib/comic/fonts.css">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #fff5df; color: #091e2d; font: 18px/1.5 system-ui, sans-serif }
+    main { min-height: 100svh; display: flex; align-items: center; justify-content: center;
+      gap: min(7vw,100px); padding: 48px 6vw }
+    img { width: min(38vw,53vh,488px); aspect-ratio: 2/3; height: auto; box-shadow: 9px 10px 0 #091e2d }
+    section { max-width: 460px }
+    small, button, a { font: 400 20px/1.25 Anton,sans-serif; text-transform: uppercase; letter-spacing: .03em }
+    small { color: #ae301f; font-size: 17px }
+    h1 { font: 400 clamp(52px,6.1vw,89px)/.98 Bangers,Impact,sans-serif; margin: 18px 0 20px; text-wrap: balance }
+    ol { padding: 0; margin: 28px 0 30px; border-top: 2px solid; list-style: none }
+    li { padding: 10px 0; border-bottom: 1px solid; font: 700 22px/1.32 'Comic Neue',sans-serif }
+    b { display: inline-block; margin-right: 22px; color: #ae301f; font: 400 20px Anton,sans-serif }
+    nav { display: flex; flex-wrap: wrap; gap: 14px }
+    a,button { text-decoration: none; background: #ffcb30; color: #091e2d; padding: 12px 19px;
+      border: 2px solid #091e2d; cursor: pointer; box-shadow: 3px 4px #091e2d }
+    a { background: #fffdf6 }
+    a:hover,button:hover { transform: translate(-1px,-1px); box-shadow: 5px 6px #091e2d }
+    button:disabled { opacity: .6; cursor: wait }
+    [role=status] { font-size: 14px; margin: 20px 0 0 }
+    @media(max-width: 790px) {
+      main { flex-direction: column; padding: 32px 7vw; gap: 34px }
+      img { width: min(62vw,300px) }
+      a,button { font-size: 17px; padding: 11px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <img alt="Nell et Sardine poursuivent un phare lancé sur les vagues" width="1024" height="1536">
+    <section>
+      <small>Trame &nbsp; / &nbsp; Aventure &nbsp; / &nbsp; 3 chapitres</small>
+      <h1>Le Phare en fuite</h1>
+      <p>Pour sa première garde, Nell n’a oublié ni la clé, ni le signal, ni son chat. Au bout de la jetée, pourtant, il manque quelque chose.</p>
+      <ol>
+        <li><b>01</b>La fugue</li>
+        <li><b>02</b>Le second appel</li>
+        <li><b>03</b>Le chemin du retour</li>
+      </ol>
+      <nav>
+        <a href="/le-phare/lire.pdf">Lire le PDF</a>
+        <button disabled>Ouvrir dans l’atelier</button>
+      </nav>
+      <p role="status">L’atelier reprend les brouillons de ce navigateur ou crée une copie locale de chaque chapitre.</p>
+    </section>
+  </main>
+  <script type="module">
+    import { decodeComicFile } from "/src/lib/comic/project-file.ts";
+    import { readDraft, draftStorageKey, writeDraft } from "/src/lib/comic/storage.ts";
+    import { readStudioSession, serializeStudioSession, studioSessionKey } from "/src/lib/comic/studio-session.ts";
+    import { writeLocalValue } from "/src/lib/local-storage.ts";
+
+    const status = document.querySelector("[role=status]");
+    const button = document.querySelector("button");
+    const keys = ["b1ed7f09-59e6-40ce-ab35-105bd0562f84", "d76491d4-8cf9-4c48-bba0-0ca46fd8ba2b", "7db6176b-e866-4391-9c2a-a9c5809bc186"];
+    async function chapter(number) {
+      const response = await fetch("/le-phare/0" + number);
+      if (!response.ok) throw Error("Fichier indisponible");
+      return decodeComicFile(await response.blob());
+    }
+    const first = chapter(1);
+    first.then(book => {
+      document.querySelector("img").src = URL.createObjectURL(book.pages[0].layers[0].source);
+      button.disabled = false;
+    }).catch(() => { status.textContent = "Impossible de charger la couverture. Rechargez la page."; });
+
+    button.onclick = async () => {
+      button.disabled = true;
+      status.textContent = "Ouverture des trois chapitres…";
+      try {
+        const session = studioSessionKey();
+        const { tabs } = readStudioSession(session);
+        let index = Math.max(-1, ...tabs.map(tab => tab.openingIndex)) + 1;
+        for (const [i, draftKey] of keys.entries()) {
+          const id = draftStorageKey(draftKey);
+          const draft = await readDraft(id);
+          const comic = draft?.comic ?? await (i === 0 ? first : chapter(i + 1));
+          if (!draft) await writeDraft(id, { draftKey, comic });
+          if (!tabs.some(tab => tab.id === id)) {
+            const info = { title: comic.title, draftKey, storageKey: id, modified: false };
+            tabs.push({ id, openingIndex: index++, search: { brouillon: draftKey }, info });
+          }
+        }
+        writeLocalValue(session, serializeStudioSession(tabs, draftStorageKey(keys[0])));
+        location.assign("/atelier?brouillon=" + keys[0]);
+      } catch {
+        button.disabled = false;
+        status.textContent = "Ouverture impossible. Vérifiez le stockage local du navigateur et réessayez.";
+      }
+    };
+  </script>
+</body>
+</html>
