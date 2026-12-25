@@ -2,11 +2,11 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useConvex } from "convex/react";
 import { PublishDialog } from "@/components/comics/creations/publish-dialog";
 import { VersionHistory } from "@/components/comics/creations/version-history";
-import { useStudioSave } from "@/hooks/use-studio-save";
+import type { StudioSave } from "@/hooks/use-studio-save";
 import { CorrectionDialog } from "./correction-dialog";
 import { ImportEpisodeDialog } from "./import-episode-dialog";
 import { useContext, useState } from "react";
-import { Eye } from "lucide-react";
+import { Eye, ScrollText } from "lucide-react";
 import { BrandLink } from "@/components/brand-link";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
@@ -19,21 +19,21 @@ import type { RenameTarget } from "./projects/studio-rename";
 import { StudioCloudSave } from "./studio-cloud-save";
 import { StudioSaveStatus } from "./studio-save-status";
 
-export type StudioDialog = "adapt" | "preview" | "shortcuts" | "export" | RenameTarget;
+export type StudioDialog = "adapt" | "preview" | "script" | "shortcuts" | "export" | "settings" | RenameTarget;
 
 export function StudioHeader({
   editor,
+  save,
   openDialog,
 }: {
   editor: ComicEditor;
+  save: StudioSave;
   openDialog: (dialog: StudioDialog) => void;
 }) {
   const annotations = useContext(StudioAnnotationContext);
   const [preparing, setPreparing] = useState(false);
   const tab = useContext(ProjectTabContext);
-  const ownerId = tab?.ownerId;
   const client = useConvex();
-  const save = useStudioSave(editor, ownerId);
   const cloudProject = save.cloud;
   const id = cloudProject?.projectId;
   const { project, stale } = save;
@@ -72,17 +72,24 @@ export function StudioHeader({
           <StudioSaveStatus key={editor.draftKey} editor={editor} save={save} />
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
         {annotations && (
           <AnnotateButton active={annotations.active} disabled={!editor.ready}
             onClick={annotations.active ? annotations.finish : annotations.start} />
         )}
         <Button
+          type="button" variant="outline" aria-label="Scénario et dialogues" title="Scénario et dialogues"
+          disabled={!editor.ready} onClick={() => openDialog("script")}
+          className="h-9 cursor-pointer gap-1.5 rounded-md px-2 text-xs font-semibold max-sm:grow sm:px-3 pointer-coarse:h-11"
+        >
+          <ScrollText className="size-4" aria-hidden="true" /> <span className="max-[450px]:hidden">Scénario</span>
+        </Button>
+        <Button
           type="button" variant="outline" aria-label="Aperçu"
           className="h-9 cursor-pointer gap-1.5 rounded-md px-2 text-xs font-semibold max-sm:grow sm:px-3 pointer-coarse:h-11"
           onClick={() => openDialog("preview")}
         >
-          <Eye className="size-4" aria-hidden="true" /> <span className="max-[360px]:hidden">Aperçu</span>
+          <Eye className="size-4" aria-hidden="true" /> <span className="max-[405px]:hidden">Aperçu</span>
         </Button>
         <StudioCloudSave editor={editor} save={save} preparing={preparing} onPublish={() => void publish()} />
       </div>

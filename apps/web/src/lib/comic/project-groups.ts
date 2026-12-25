@@ -5,6 +5,21 @@ import { projectKey, type StudioSearch } from "./studio-session";
 type Project = SavedProject | DraftSummary;
 type Series = { _id: string; title: string };
 
+// Seul le compte confirme qu’un projet enregistré n’a pas déjà été publié ou programmé.
+export function chapterDrafts(results: DraftSummary[], local: DraftSummary[] | null) {
+  const copies = new Map(local?.filter(item => item.projectId).map(item => [item.projectId, item]));
+  const saved = new Set(results.map(item => item.draftKey));
+  return [
+    ...results.map(item => copies.get(item.projectId) ?? item),
+    ...(local ?? []).filter(item => !item.projectId && (!item.draftKey || !saved.has(item.draftKey))),
+  ].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+}
+
+export function draftSearch(item: DraftSummary, series: Series & { webtoon?: boolean }): StudioSearch {
+  return item.projectId ? { projet: item.projectId } :
+    { brouillon: item.draftId, serie: series._id, webtoon: series.webtoon };
+}
+
 export type PickerProject = {
   project: Project;
   search: StudioSearch;

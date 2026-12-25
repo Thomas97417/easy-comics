@@ -4,6 +4,8 @@ import { outline, paintStack, positionLayer, strokeFrame } from "./panels/paint"
 import { paintBubble } from "./bubbles/paint";
 import { textFont } from "./fonts";
 import { getImagePlacement } from "./image-placement";
+import { imageFilter } from "./image-adjustments";
+import { paintAdjustedImage } from "./image-pixels";
 import { decodedImage, loadImage } from "./images";
 import { flattenLayers } from "./layer-stack";
 import type { ComicPage, ImageLayer, ImagePlacement, Layer } from "./model";
@@ -35,7 +37,17 @@ export function preparePage(page: ComicPage, tolerateMissing = false) {
 function paintImage(context: CanvasRenderingContext2D, layer: ImageLayer) {
   const image = decodedImage(layer.source);
   if (!image) return;
-  const { x, y, width, height } = getImagePlacement(layer, image);
+  const placement = getImagePlacement(layer, image);
+  if (layer.adjustments) {
+    const { a, b } = context.getTransform();
+    const scale = Math.hypot(a, b);
+    const filter = imageFilter(layer.adjustments, scale);
+    if (filter !== "none") {
+      if (typeof context.filter !== "string") return paintAdjustedImage(context, image, layer, placement, scale);
+      context.filter = filter;
+    }
+  }
+  const { x, y, width, height } = placement;
   context.drawImage(image, x, y, width, height);
 }
 

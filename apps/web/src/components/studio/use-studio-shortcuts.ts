@@ -44,12 +44,14 @@ export function useStudioShortcuts(
       (event.key.startsWith("Arrow") || event.key === "Delete" || event.key === "Backspace")) return;
     const layerShortcut = matchLayerShortcut(event);
     if (layerShortcut) {
+      const action = layerActions[layerShortcut];
+      if ((layerShortcut === "copy" || layerShortcut === "paste") &&
+        (action.disabled || window.getSelection()?.toString())) return;
       event.preventDefault();
       if (layerShortcut === "remove" && removePoint) {
         if (!event.repeat) removePoint();
         return;
       }
-      const action = layerActions[layerShortcut];
       if (!event.repeat && !action.disabled) action.run();
       return;
     }

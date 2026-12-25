@@ -76,7 +76,7 @@ test("un webtoon ouvre ses propres exemples et le texte saisi suit les changemen
   await browse("Science-fiction");
   pick(/Style PEW!/);
   expect(text.value).toBe("FZZZ !");
-  expect(view.ui.getByLabelText("Couleur du son").value).toBe("#acfff6");
+  expect(view.button("Couleur du son").textContent).toBe("#ACFFF6");
   typeSound(text, "");
   expect(keep.getAttribute("aria-checked")).toBe("false");
   pick(/Style BIP BIP/);

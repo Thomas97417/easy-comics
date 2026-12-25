@@ -14,10 +14,11 @@ type Props = {
   addLabel: string;
   addItems: ReactNode;
   addDisabled?: boolean;
+  action?: ReactNode;
   children: ReactNode;
 };
 
-export function SidebarSection({ title, titleId, addLabel, addItems, addDisabled, children }: Props) {
+export function SidebarSection({ title, titleId, addLabel, addItems, addDisabled, action, children }: Props) {
   const addButton = (
     <IconButton label={addLabel} disabled={addDisabled} className="size-7 border border-border text-foreground">
       <Plus aria-hidden="true" className="size-3.5" />
@@ -32,7 +33,7 @@ export function SidebarSection({ title, titleId, addLabel, addItems, addDisabled
       aria-labelledby={titleId}
       className="flex min-h-0 flex-none flex-col px-3.5 data-open:flex-1"
     >
-      <div className="flex shrink-0 items-center gap-1 py-3 [@media(max-height:480px)]:py-0.5">
+      <div className="@container flex shrink-0 items-center gap-1 py-3 [@media(max-height:480px)]:py-0.5">
         <h2 id={titleId} className="min-w-0 flex-1">
           <CollapsibleTrigger className="group flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-[7px] px-1 text-left text-[13px] font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
             <ChevronRight
@@ -42,6 +43,7 @@ export function SidebarSection({ title, titleId, addLabel, addItems, addDisabled
             {title}
           </CollapsibleTrigger>
         </h2>
+        {action}
         {addDisabled ? addButton : (
           <DropdownMenu>
             <DropdownMenuTrigger render={addButton} />

@@ -21,14 +21,16 @@ export function chapterScrollEnd(view: HTMLElement) {
   return Math.max(0, chapterHeight(view) - view.clientHeight);
 }
 
-export function readingPosition(mode: ReadingMode, index: number, count: number) {
+export function readingPosition(mode: ReadingMode, index: number, count: number, firstPageAlone = false) {
   const size = mode === "spread" ? 2 : 1;
-  const first = Math.floor(clamp(index, 0, count - 1) / size) * size;
-  const last = Math.min(first + size, count) - 1;
+  const offset = mode === "spread" && firstPageAlone ? 1 : 0;
+  const start = (i: number) => Math.max(0, Math.floor((i - offset) / size) * size + offset);
+  const first = start(clamp(index, 0, count - 1));
+  const last = first < offset ? 0 : Math.min(first + size, count) - 1;
   return {
-    first, last, step: size,
-    lastStart: Math.floor((count - 1) / size) * size,
-    previous: first === 0 ? null : first - size,
+    first, last, step: size, offset,
+    lastStart: start(count - 1),
+    previous: first === 0 ? null : start(first - 1),
     next: last + 1 >= count ? null : last + 1,
     label: first === last ? `${first + 1}` : `${first + 1}–${last + 1}`,
   };

@@ -18,13 +18,18 @@ export function findTab(tabs: ProjectTab[], search: StudioSearch) {
 
 export type Correction = { source: SavedProject; targetId: string };
 
+export type ScriptDestination = "chapter" | "pages";
+export type ScriptRequest = { view: ScriptDestination; complete: () => void };
+export type OpenProjectTab = (search: StudioSearch, script?: ScriptDestination) => void;
+
 type TabContext = {
   correction?: Correction;
   setCorrection: (correction?: Correction) => void;
   active: boolean;
   ownerId?: string;
   report: (info?: ProjectInfo) => void;
-  openProject: (search: StudioSearch) => void;
+  openProject: OpenProjectTab;
+  script?: ScriptRequest;
 };
 
 export const ProjectTabContext = createContext<TabContext | null>(null);

@@ -9,6 +9,8 @@ type Shortcut = {
 
 export const layerShortcuts = {
   selectAll: { label: "Sélectionner tous les calques", key: "A", modifier: "command" },
+  copy: { label: "Copier la sélection", key: "C", modifier: "command" },
+  paste: { label: "Coller la sélection", key: "V", modifier: "command" },
   group: { label: "Grouper la sélection", key: "G", modifier: "command" },
   ungroup: {
     label: "Dissocier les groupes sélectionnés",

@@ -416,6 +416,63 @@ Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaqu
 
 Dans **Onomatopées**, le menu **Exemples** regroupe les modèles par format (BD, comics, manga, webtoon) et par univers (jeunesse, fantasy, horreur, science-fiction). Choisissez une vignette pour reprendre son texte et son style. Dès que vous écrivez votre propre son, **Garder mon texte** se coche automatiquement. Décochez cette option pour reprendre le texte du prochain exemple.
 
+### Organiser le livre et les doubles pages
+
+1. Dans **Pages → Vue d’ensemble**, le **Chemin de fer** affiche toutes les miniatures et signale les pages vides. Glissez une page pour la déplacer ou cliquez dessus pour l’ouvrir. Au clavier, placez le focus sur sa poignée, appuyez sur **Espace**, déplacez-la avec les flèches et confirmez avec **Espace**. Le bouton **Annuler** rétablit l’ordre précédent.
+2. Ouvrez le menu du titre du projet ou du chapitre, puis **Paramètres du projet**. Choisissez **Gauche à droite** ou **Droite à gauche**. Activez **Première page seule** pour associer les pages 2 et 3, puis 4 et 5. Sans cette option, les paires commencent aux pages 1 et 2. Ces réglages sont aussi disponibles dans le chemin de fer et sont enregistrés avec le projet.
+3. Cliquez sur l’icône du livre ouvert en haut du canevas pour basculer en **Double page**. Cliquez sur l’une des deux planches pour y travailler. Les flèches passent d’une paire à l’autre. Une page sans vis-à-vis reste seule. Pour les webtoons, le chemin de fer organise les séquences et la lecture reste verticale.
+4. **Importer un panorama** cadre la même image sur les deux pages et place un calque modifiable au-dessus de chaque pile. Le trait central indique la reliure. Une seule annulation retire les deux calques. Ils restent ensuite indépendants si vous les recadrez ou réorganisez les pages.
+5. **Aperçu** reprend la disposition du canevas. En lecture de droite à gauche, la flèche gauche avance. **Exporter → Double page PNG** assemble les deux planches sans le repère. Le PDF garde les pages individuelles dans leur ordre logique et indique au lecteur le sens de lecture et la disposition en double page si elle est active. Certains lecteurs PDF ignorent ces préférences.
+
+### Écrire le scénario et les dialogues
+
+Dans la barre du haut de l’atelier, ouvrez **Scénario**, à côté d’**Aperçu**. Les trois onglets permettent de passer d’une intrigue de série aux répliques d’une page.
+
+**Rattacher un projet à une série.** Dans un brouillon indépendant, cliquez sur **Rattacher à une série** à côté d’**Exporter** (icône de maillons sur petit écran). Sélectionnez une série du même format ou choisissez **Créer une série** et saisissez son titre. Le projet reste ouvert et privé. Si la série n’a pas encore de trame, celle de l’onglet **Série** est reprise. Un brouillon local reste sur cet appareil, sauf si vous cochez **Enregistrer aussi le projet sur mon compte**.
+
+Le panneau d’écriture est replié à l’ouverture. Utilisez **Scénario général** ou **Scénario de la série** en haut à droite pour le déplier. Il se superpose à la trame, à droite sur ordinateur et en bas sur mobile. Cliquez sur une carte pour ouvrir ses détails sans déplacer le schéma ni changer le zoom. Le même bouton permet de les replier sans perdre la sélection.
+
+**Changer de chapitre.** Pour un projet rattaché à une série, les flèches autour de **Chapitre** ouvrent le chapitre précédent ou suivant. Le chevron affiche les chapitres et brouillons de la série et propose **Nouveau chapitre**. Depuis **Série**, double-cliquez sur une carte avec un **Chapitre prévu** pour l’ouvrir. Si plusieurs brouillons correspondent au prochain numéro, choisissez-en un dans la liste. Chaque projet ouvert conserve le zoom et la position de sa trame pendant la session. Depuis **Pages et dialogues**, les flèches gardent cette vue.
+
+1. Dans **Série**, écrivez le scénario global et créez un fil de couleur par intrigue ou par personnage. Sur une carte, indiquez le chapitre prévu. **Développer dans ce chapitre** crée une carte que vous pouvez réécrire en gardant un lien vers l’idée d’origine.
+2. Dans **Chapitre**, partez d’une idée libre, de vos pages existantes ou d’un modèle comme **Fils croisés**. Sur les trames de chapitre et de série, double-cliquez dans le vide pour choisir le type d’une carte sans lien et la placer à cet endroit. Tirez le point coloré d’une carte vers une autre pour les relier, ou relâchez-le dans le vide pour créer une carte déjà reliée. Le même geste fonctionne en deux clics. **Échap** ferme le menu sans rien créer. Dans **Liens**, précisez comment une scène prépare ou provoque la suivante.
+3. Sélectionnez une carte et cliquez sur **Suivre le fil** pour relire une branche avec ses dialogues. À une bifurcation, choisissez une suite ou revenez en arrière. La loupe retrouve une carte par son titre, son texte ou son personnage. Dans **Vue d’ensemble**, **À démêler** réunit les indices en suspens, les cartes isolées et les scènes à placer.
+4. Associez la carte à une page ou à une séquence webtoon, ou créez-en une avec le bouton à droite du sélecteur. Dans **Pages et dialogues**, les noms des cartes ramènent à la trame. Les corrections des répliques, des textes et des onomatopées apparaissent sur la planche. Le scénario, les indications de scène et les noms de personnages restent privés. La cible à droite d’une réplique sélectionne son calque. Les calques verrouillés restent en lecture seule.
+
+**Contenu des cartes.** Dans **Série** ou **Chapitre**, sélectionnez une carte. Sous **Contenu**, la barre d’outils permet de mettre un passage en gras ou en italique, de le souligner, de le barrer et de créer des listes à puces ou numérotées. Choisissez un style avant d’écrire ou appliquez-le à une sélection. Pour le gras, l’italique et le soulignement, utilisez **Ctrl + B**, **Ctrl + I** et **Ctrl + U** (remplacez **Ctrl** par **⌘** sur Mac). Dans une liste, **Entrée** ajoute une ligne. Sur une ligne vide, **Entrée** termine la liste. Le bouton **Effacer la mise en forme** rétablit le texte brut. **Suivre le fil** conserve les styles. L’export texte conserve les puces et les numéros.
+
+**Taille des cartes.** Sélectionnez une carte et faites glisser un de ses quatre coins. Pour une taille précise, renseignez **Largeur** et **Hauteur** dans le panneau de droite. La flèche à côté des dimensions rétablit la taille par défaut. **Ranger les cartes par fil** espace les cartes selon leurs dimensions.
+
+**Sélection multiple.** Dans **Série** et **Chapitre**, utilisez **Maj + clic** pour ajouter ou retirer une carte. Maintenez **Maj** et tracez un rectangle dans le vide pour ajouter toutes les cartes touchées. Sans clavier, activez **Sélection multiple** à gauche de l’aimant, puis touchez les cartes ou tracez un nouveau rectangle. **Ctrl + A** ou **⌘ + A** sélectionne toute la trame.
+
+Faites glisser une carte sélectionnée pour déplacer l’ensemble. Les repères suivent les bords et le centre du cadre commun. Les cartes conservent leurs écarts et **Annuler** restaure toutes leurs positions en une fois. **Échap** annule le geste en cours ou, au repos, quitte la sélection multiple.
+
+**Repères intelligents.** Dans **Série** et **Chapitre**, déplacez une carte pour aligner ses bords ou son centre sur les cartes visibles. Les repères indiquent les écarts égaux. Pendant le redimensionnement, ils signalent aussi les largeurs et hauteurs identiques. Maintenez **Alt** (**Option** sur Mac) pour ajuster librement la carte. Pour désactiver les repères dans les deux onglets, cliquez sur l’aimant près du zoom. Le navigateur mémorise ce choix.
+
+**Enregistrement.** Le chapitre et les dialogues suivent le brouillon du projet. Les chapitres rattachés à une même série partagent sa trame privée, avec son propre historique. Si le serveur ne gère pas encore cette synchronisation, le bas de la fenêtre indique que la trame est partagée sur cet appareil uniquement, dans le navigateur et pour le compte en cours. Avant le rattachement, la trame de série reste dans le projet. Quand la trame partagée est vide, **Importer la trame locale** permet de reprendre ces notes. **Exporter (.txt)** télécharge la série depuis l’onglet **Série**, ou le chapitre avec toutes les pages depuis les deux autres onglets.
+
+**Écrire avec l’agent.** **Vérifier la cohérence avec l’IA**, **Explorer des pistes** et **Dialogues IA** préparent un message modifiable. Avant de l’envoyer, dépliez **Trame** pour lire les extraits choisis d’après votre demande, la page active et les liens entre les cartes. Citez une page ou un chapitre précis pour les cibler. Vous pouvez désactiver ces extraits indépendamment de la mémoire narrative. Sur les anciens serveurs, les extraits apparaissent dans le message et son historique. Sur les serveurs à jour, ils font partie du contexte de planification. **Garder comme idée du chapitre** transforme une réponse textuelle en carte.
+
+### Régler une image
+
+Sélectionnez un calque image et ouvrez **Propriétés → Réglages de l’image**. Déplacez un curseur ou saisissez une valeur pour la luminosité, le contraste, la saturation, la teinte ou le flou. **Niveaux** permet de fixer les points noir et blanc. L’interrupteur **Noir et blanc** retire les couleurs.
+
+Cliquez sur **Original** pour comparer, puis cliquez de nouveau pour revenir au résultat. La flèche de réinitialisation efface les réglages du calque en une seule opération annulable. Le projet garde l’image source intacte et applique les réglages aux aperçus et aux exports.
+
+### Prélever et réutiliser des couleurs
+
+1. Ouvrez un champ de couleur dans les propriétés ou dans les réglages d’un effet. Choisissez une nuance, saisissez son code hexadécimal ou cliquez sur **Pipette** pour prélever une couleur sur la page ou la séquence active. Les flèches déplacent la pipette d’un pixel, **Maj** accélère le déplacement et **Entrée** valide le prélèvement.
+2. Choisissez un nuancier prédéfini ou **Cette page** pour retrouver les couleurs du papier et des calques. L’étoile ajoute la couleur aux favoris. **Nouvelle palette** crée un nuancier nommé à partir de la couleur choisie. Pour le compléter, choisissez une autre nuance puis cliquez sur **Ajouter cette couleur**.
+3. Cliquez sur **Appliquer** pour modifier la planche ou appuyez sur **Échap** pour fermer le sélecteur. Les palettes personnelles, les favoris et les huit dernières couleurs appliquées sont disponibles entre projets dans ce navigateur, séparément pour chaque compte et pour le mode invité.
+
+### Copier des calques entre pages et projets
+
+1. Sélectionnez un calque, une case ou un groupe. Utilisez Maj + clic pour en sélectionner plusieurs. Copier le cadre d’une case inclut tout son contenu. Pour copier une bulle seule, sélectionnez-la dans la case.
+2. Copiez la sélection avec **Ctrl/Cmd + C**. Ouvrez la page ou la séquence de destination, dans le même projet ou dans un autre onglet de l’atelier.
+3. Collez avec **Ctrl/Cmd + V**. Les copies apparaissent au premier plan et restent sélectionnées. Si la sélection dépasse les dimensions d’un autre format, elle est réduite en conservant ses proportions. **Annuler** retire le collage entier.
+
+Le presse-papiers de l’atelier reste disponible après la fermeture de l’onglet source. Il se vide lorsque vous quittez ou rechargez l’atelier. Dans les champs de texte, les raccourcis conservent leur fonction habituelle.
+
 ### Sélectionner des calques superposés
 
 - **Cliquez dans une case** pour la sélectionner en orange. Faites-la glisser pour déplacer son contenu avec elle.
