@@ -2,6 +2,38 @@ import { expect, test } from "bun:test";
 import { act, fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { withStudio } from "./conversations-test-utils";
 
+test("chaque référence apparaît une seule fois et suit son interrupteur sans perdre le focus", () =>
+  withStudio(async ({ agents, ui, agent }) => {
+    const click = element => act(async () => fireEvent.click(element));
+    await click(agents());
+    await ui.findByRole("textbox", { name: "Message à l’agent" });
+    await click(ui.getByRole("button", { name: /^Références ·/ }));
+    const included = within(ui.getByRole("region", { name: /Références jointes/ }));
+    const others = within(ui.getByRole("region", { name: "Autres références" }));
+    const count = () => included.getByRole("heading", { name: /Références jointes/ }).textContent;
+    const iris = { name: "Utiliser la fiche « Iris »" };
+    expect(count()).toContain("3");
+    expect(included.getByRole("list", { name: "Pour cette conversation" }).children.length).toBe(3);
+    expect(others.queryByRole("switch", iris)).toBeNull();
+    expect(ui.getByText("Toujours inclus")).toBeTruthy();
+    expect(included.queryByText("Échanges récents")).toBeNull();
+    const toggle = included.getByRole("switch", iris);
+    toggle.focus();
+    await click(toggle);
+    expect(count()).toContain("2");
+    expect(included.queryByRole("switch", iris)).toBeNull();
+    const available = within(others.getByRole("list", { name: "À activer" }));
+    expect(document.activeElement).toBe(available.getByRole("switch", iris));
+    expect(ui.getAllByText("Iris")).toHaveLength(1);
+    await click(available.getByRole("switch", iris));
+    expect(included.getByRole("switch", iris)).toBe(document.activeElement);
+    expect(count()).toContain("3");
+    expect(agent.sent).toHaveLength(0);
+  }, {
+    scenario: "Une lettre arrive.",
+    cards: [{ _id: "iris", kind: "character", name: "Iris", description: "Casquette rouge" }],
+  }));
+
 test("les fiches de référence restent disponibles sans mémoire et partagent la limite du projet", () =>
   withStudio(async ({ agent, agents, ui, typeMessage, field }) => {
     const button = (name) => ui.getByRole("button", { name });
@@ -31,7 +63,7 @@ test("les fiches de référence restent disponibles sans mémoire et partagent l
     expect(references.getAttribute("aria-label")).toContain("8 fiches");
     await click("Voir les références IA");
     expect(ui.getByRole("switch", { name: "Utiliser la fiche « Encre bleue »" }).getAttribute("aria-checked")).toBe("true");
-    expect(group("Personnages").getByText("Iris 1")).toBeTruthy();
+    expect(group("Références jointes au prochain message").getByText("Iris 1")).toBeTruthy();
     await click("Ouvrir dans Série · Personnages");
     expect(button("Ajouter un personnage").disabled).toBe(true);
 
@@ -157,10 +189,10 @@ for (const supportsStoryPlan of [true, false]) {
       expect(references.textContent).toContain("Extraits de la trame");
       await click(references);
       expect(ui.getByRole("dialog", { name: "Trame" })).toBeTruthy();
-      const summary = () => ui.getByRole("list", { name: /Références jointes/ }).textContent;
+      const summary = () => ui.getByRole("region", { name: /Références jointes/ }).textContent;
       expect(summary()).toContain("Chapitre, Pages et dialogues");
       expect(summary()).toContain("Iris");
-      expect(summary()).toContain("Mémoire · 1 page");
+      expect(summary()).toContain("1 page · Textes et résumés");
       const excerpt = ui.getByText(/La route est coupée/);
       expect(excerpt.textContent.includes("Notes de scénario privées")).toBe(!supportsStoryPlan);
       await click(ui.getByRole("switch", { name: "Joindre les extraits de la trame" }));

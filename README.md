@@ -282,7 +282,9 @@ Dans la barre flottante, cliquer sur le compteur pour relire, corriger ou retire
 
 ### Références et mémoire narrative
 
-Dans **Agent IA**, cliquer sur **Références** au-dessus du message pour ouvrir **Trame → Références IA**. La rubrique **Avec votre prochain message** indique la conversation et les éléments qui accompagneront la demande en cours. Cliquer sur le nom de la conversation ou sur **Retour à la conversation** pour reprendre le brouillon avec ses pièces jointes.
+Dans **Agent IA**, cliquer sur **Références** au-dessus du message pour ouvrir **Trame → Références IA**. **Références jointes** distingue les choix de la conversation des éléments réservés à ce message. Le compteur porte sur les éléments joints à la demande en cours. Les échanges récents, la liste des pages et les informations sur les calques de la page active figurent à part dans **Toujours inclus**.
+
+Dans **Autres références**, activer une source disponible pour la faire passer dans la sélection. Une option activée sans contenu reste dans **Indisponibles pour ce message**. Les raccourcis **À créer dans Série** ouvrent la rubrique où préparer les repères manquants. Cliquer sur le nom de la conversation ou sur **Retour à la conversation** pour reprendre le brouillon avec ses pièces jointes.
 
 Les **Extraits de la trame** reprennent les passages du scénario et des dialogues utiles à la demande. **Voir les extraits joints** permet de les lire avant l’envoi. La **Mémoire narrative** reprend le contenu des planches jusqu’à la page active. Une option activée peut ne rien joindre, par exemple si les planches sont vides. Les **fiches** actives accompagnent chaque demande du fil. Le **Récapitulatif de la série**, quand il est disponible, se choisit pour un seul message.
 
@@ -294,7 +296,7 @@ Dans **Univers**, écrire les repères durables dans **Histoire et univers** (6 
 
 Dans **Série → Personnages** ou **Série → Styles**, choisir **Ajouter un personnage** ou **Ajouter un style**. Donner un nom à la fiche, puis ajouter une description ou une image si nécessaire. Pour reprendre un dessin de la planche, le sélectionner dans l’atelier et choisir **Utiliser la sélection**. Cliquer sur une fiche pour la modifier. La corbeille permet de la supprimer après confirmation. Les deux catégories partagent une limite de huit fiches.
 
-Dans **Références IA**, ouvrir une fiche pour lire sa description et agrandir son image. La consultation laisse la sélection intacte. Utiliser l’interrupteur de la fiche pour la joindre à la conversation ou la retirer. **Ouvrir dans Série** mène à la rubrique correspondante. Depuis cette rubrique, **Voir les références IA** ramène aux choix du fil.
+Dans **Références IA**, ouvrir une fiche pour lire sa description et agrandir son image. La consultation laisse la sélection intacte. Utiliser l’interrupteur de la fiche pour la joindre à la conversation ou la retirer. Les raccourcis **Personnages** et **Styles** mènent à la rubrique correspondante dans **Série**. Depuis cette rubrique, **Voir les références IA** ramène aux choix du fil.
 
 Dans une nouvelle conversation, **Histoire et univers** et les fiches sont activés par défaut. Leurs interrupteurs sont indépendants des extraits de la trame et de la mémoire narrative. Les choix du brouillon sont enregistrés avec le premier message. Ensuite, chaque changement est enregistré immédiatement pour ce fil. Une demande déjà envoyée garde ses références d’origine pour le chat et les illustrations.
 

@@ -1,83 +1,112 @@
-import {
-  ArrowUpRight, BookOpen, Globe2, Library, MessageSquareText, MessagesSquare,
-  Palette, Paperclip, Sparkles, UserRound, Waypoints,
-} from "lucide-react";
-import { DialogClose } from "@/components/ui/dialog";
-import { comicPages } from "@/lib/comic/format";
-import { SharedPlan } from "../script/agent-context";
+import { useLayoutEffect, useRef } from "react";
+import { ArrowUpRight, Check, CircleCheck, CirclePlus, LockKeyhole, MessagesSquare, Sparkles } from "lucide-react";
+import { maxVisualCards } from "@my-better-t-app/backend/agent/cards";
+import { Dialog, DialogClose } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { useStory } from "../script/story-studio";
-import { NarrativeMemory } from "./narrative-memory";
+import { MemoryDialog } from "./narrative-memory";
 import { ReferenceCards } from "./reference-cards";
+import { ReferenceList, referenceLists } from "./reference-list";
 import type { ReferencePreview } from "./reference-preview";
-import { SeriesRecap } from "./series-recap";
 
-function Included({ preview }: { preview: ReferencePreview }) {
-  const { openAgent } = useStory();
-  const { title, pageName, plan, guide, activeCards, story, includeMemory, recap, files, annotationCount } = preview;
-  const items = [
-    { Icon: Globe2, label: guide?.enabled && guide.name + " · Texte entier" },
-    { Icon: Waypoints, label: plan.parts.length && "Extraits · " + plan.parts.map(part => part.label).join(", ") },
-    { Icon: BookOpen, label: includeMemory && story.length && "Mémoire · " + comicPages(story.length) },
-    { Icon: Library, label: recap?.enabled && "Récapitulatif de la série" },
-    ...activeCards.map(card => ({ Icon: card.kind === "character" ? UserRound : Palette, label: card.name })),
-    { Icon: MessageSquareText, label: annotationCount && (annotationCount === 1 ? "1 annotation" : annotationCount + " annotations") },
-    ...files.map(label => ({ Icon: Paperclip, label })),
-  ].filter(item => item.label);
-
+function AlwaysIncluded({ pageName }: { pageName: string }) {
   return (
-    <header className="space-y-3 border-b pb-5">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h3 className="flex items-center gap-2 text-base font-semibold">
-          <Sparkles aria-hidden="true" className="size-4 text-primary" /> Avec votre prochain message
-        </h3>
-        <DialogClose aria-label={"Ouvrir la conversation · " + title} title={"Ouvrir la conversation · " + title}
-          className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-sm font-medium text-muted-foreground hover:text-primary hover:underline"
-          onClick={() => openAgent()}>
-          <MessagesSquare aria-hidden="true" className="size-4 shrink-0" />
-          <span className="truncate">{title}</span>
-          <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
-        </DialogClose>
-      </div>
-      <div aria-live="polite">
-        {items.length ? (
-          <ul aria-label="Références jointes au prochain message" className="flex flex-wrap gap-1.5">
-            {items.map(({ Icon, label }, index) => (
-              <li key={index} className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-accent px-2 py-1 font-medium text-accent-foreground">
-                <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-                <span className="wrap-anywhere">{label}</span>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="font-medium">Aucune référence supplémentaire.</p>}
-      </div>
-      <p className="wrap-anywhere text-muted-foreground">
-        L’agent reçoit aussi les échanges récents, la liste des pages et les informations sur les calques de « {pageName} », textes compris.
-      </p>
-    </header>
+    <section className="space-y-1.5 text-muted-foreground">
+      <h4 className="flex items-center gap-1.5 font-semibold">
+        <LockKeyhole className="size-3.5" /> Toujours inclus
+      </h4>
+      <ul className="flex flex-wrap gap-x-4 gap-y-0.5 leading-4">
+        {["Échanges récents", "Liste des pages", "Détails des calques et textes de « " + pageName + " »"].map(label => (
+          <li key={label} className="flex items-start gap-2 wrap-anywhere">
+            <Check className="mt-0.5 size-3.5 shrink-0" /> {label}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
 export function References({ preview }: { preview: ReferencePreview }) {
-  const { story, memory, includeMemory, onMemoryChange, busy, sharing, plan, recap, request } = preview;
+  const { openAgent, seriesSection } = useStory();
+  const { title, pageName, activeCards } = preview;
+  const { included, once, available, waiting } = referenceLists(preview);
+  const count = included.length + once.length;
+  const body = useRef<HTMLDivElement>(null);
+  const focused = useRef<{ id: string; element: HTMLElement; keyboard: boolean } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!seriesSection) return;
+    const row = body.current?.querySelector<HTMLElement>(`[data-target="${seriesSection}"]`);
+    const target = row?.querySelector<HTMLElement>("button") ?? row;
+    target?.focus({ preventScroll: true });
+    row?.scrollIntoView?.({ block: "nearest" });
+  }, [seriesSection]);
+
+  // En navigation clavier, conserver le focus sur l’interrupteur déplacé.
+  useLayoutEffect(() => {
+    const origin = focused.current;
+    if (!origin || origin.element.isConnected || !body.current) return;
+    focused.current = null;
+    const rows = body.current.querySelectorAll<HTMLElement>("[data-reference]");
+    const row = Array.from(rows).find(item => item.dataset.reference === origin.id);
+    row?.querySelector<HTMLElement>('[role="switch"]')?.focus({ preventScroll: true });
+    if (origin.keyboard) row?.scrollIntoView?.({ block: "nearest" });
+  });
+
   return (
-    <div className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/25">
-      <div className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-7 sm:py-7 lg:space-y-6">
-        <Included preview={preview} />
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-10">
-          <section className="min-w-0 space-y-3">
-            <div>
-              <h3 className="text-sm font-semibold">Récit et dialogues</h3>
-              <p className="mt-1 leading-4 text-pretty text-muted-foreground md:min-h-8">
-                La trame décrit ce que vous prévoyez. La mémoire reprend ce qui figure déjà sur vos planches.
-              </p>
+    <div ref={body} className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/25"
+      onFocusCapture={({ target }) => {
+        const id = target.closest<HTMLElement>("[data-reference]")?.dataset.reference;
+        focused.current = id && target.getAttribute("role") === "switch"
+          ? { id, element: target, keyboard: target.matches(":focus-visible") } : null;
+      }}>
+      <div className="mx-auto max-w-5xl px-4 py-3.5 sm:px-7 sm:py-5">
+        <header className="mb-4 flex min-w-0 items-center justify-between gap-3 border-b pb-3.5 sm:mb-5 sm:pb-4">
+          <h3 className="flex shrink-0 items-center gap-2 font-semibold tracking-tight max-sm:text-sm sm:text-lg">
+            <Sparkles aria-hidden="true" className="size-4 text-primary sm:size-5" />
+            <span className="sm:hidden">Prochain message</span>
+            <span className="hidden sm:block">Ce que l’IA recevra au prochain message</span>
+          </h3>
+          <DialogClose aria-label={"Ouvrir la conversation · " + title} title={"Ouvrir la conversation · " + title}
+            className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg py-1.5 font-medium text-muted-foreground hover:text-primary sm:max-w-[45%] sm:gap-2 sm:border sm:bg-card sm:px-3 sm:py-2"
+            onClick={() => openAgent()}>
+            <MessagesSquare className="size-4 shrink-0 max-sm:hidden" />
+            <span className="truncate">{title}</span><ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" />
+          </DialogClose>
+        </header>
+        {activeCards.length > maxVisualCards && (
+          <p role="alert" className="mb-4 rounded-lg border border-destructive/40 p-3 text-destructive">
+            Pour envoyer un message, gardez au maximum huit fiches de personnages et de styles actives.
+          </p>
+        )}
+        <Dialog>
+          <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[1.15fr_1fr] md:gap-7 lg:gap-12">
+            <div className="min-w-0 space-y-4">
+              <section aria-label="Références jointes au prochain message" className="space-y-2.5">
+                <h3 className="flex items-center gap-2 text-base font-semibold" aria-live="polite" aria-atomic="true">
+                  <CircleCheck className={count ? "size-5 text-primary" : "size-5 text-muted-foreground"} /> Références jointes
+                  <span className={cn("rounded-md px-2 py-0.5 text-xs tabular-nums",
+                    count ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground")}>{count}</span>
+                </h3>
+                {count === 0 && <p className="rounded-xl border border-dashed p-4 text-muted-foreground">
+                  Aucune référence supplémentaire.
+                </p>}
+                <ReferenceList rows={once} label="Pour ce message uniquement" active />
+                <ReferenceList rows={included} label="Pour cette conversation" active />
+              </section>
+              <AlwaysIncluded pageName={pageName} />
             </div>
-            <SharedPlan sharing={sharing} plan={plan} busy={busy} />
-            <NarrativeMemory story={story} memory={memory} request={request}
-              enabled={includeMemory} onEnabledChange={onMemoryChange} busy={busy} />
-            {recap && <SeriesRecap recap={recap} busy={busy} />}
-          </section>
-          <ReferenceCards preview={preview} />
-        </div>
+            <section aria-label="Autres références" className="min-w-0 space-y-2.5">
+              <h3 className="flex items-center gap-2 text-base font-semibold">
+                <CirclePlus className="size-5 text-muted-foreground" /> Autres références
+              </h3>
+              <ReferenceList rows={available} label="À activer" />
+              <ReferenceList rows={waiting} label="Indisponibles pour ce message" />
+              <ReferenceCards preview={preview} allIncluded={!waiting.length && !available.length} />
+            </section>
+          </div>
+          <MemoryDialog preview={preview} />
+        </Dialog>
       </div>
     </div>
   );

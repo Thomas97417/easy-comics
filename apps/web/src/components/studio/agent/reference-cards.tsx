@@ -1,64 +1,70 @@
-import { ArrowUpRight } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
-import { maxVisualCards } from "@my-better-t-app/backend/agent/cards";
+import { ArrowUpRight, Globe2, Plus } from "lucide-react";
+import { maxVisualCards, storyGuideName } from "@my-better-t-app/backend/agent/cards";
+import { useDraftValue } from "@/hooks/use-draft-value";
 import { visualSections } from "../script/series-guide/visual-cards";
 import { useStory } from "../script/story-studio";
-import { GuideReference } from "./guide-reference";
-import { ReferenceItem } from "./reference-item";
 import type { ReferencePreview } from "./reference-preview";
 
-export function ReferenceCards({ preview }: { preview: ReferencePreview }) {
-  const { series, cards, activeCards } = preview;
-  const { openSection, seriesSection } = useStory();
-  const target = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    target.current?.focus({ preventScroll: true });
-    target.current?.scrollIntoView?.({ block: "nearest" });
-  }, [seriesSection]);
+export function ReferenceCards({ preview, allIncluded }: { preview: ReferencePreview; allIncluded: boolean }) {
+  const { series, cards, guide } = preview;
+  const { openSection, guideDraft } = useStory();
+  const draft = useDraftValue(guideDraft);
+  const full = cards.length >= maxVisualCards;
+  const missing = [
+    ...(!guide ? [{
+      kind: "story" as const, title: storyGuideName, Icon: Globe2,
+      hint: draft ? "Brouillon non enregistré" : "Cadre, règles du monde et ton du récit",
+      link: draft ? "Reprendre dans Série" : "Écrire dans Série",
+    }] : []),
+    ...visualSections.filter(({ kind }) => !full && !cards.some(card => card.kind === kind)).map(({ kind, title, Icon }) => ({
+      kind, title, Icon, link: "Ouvrir dans Série",
+      hint: kind === "character" ? "Visage, tenue et signes distinctifs" : "Trait, couleurs et ambiance",
+    })),
+  ];
+  const manage = visualSections.filter(({ kind }) => !missing.some(item => item.kind === kind));
   return (
-    <section className="min-w-0">
-      <h3 className="text-sm font-semibold">{series ? "Repères de la série" : "Repères du projet"}</h3>
-      <p className="mt-1 mb-3 leading-4 wrap-anywhere text-pretty text-muted-foreground md:min-h-8">
-        {series ? <>Tous les chapitres de <strong className="font-medium text-foreground">« {series.title} »</strong> partagent ces repères. </> :
-          "Créez vos fiches dans Série. "}
-        Chaque élément activé accompagne tous les messages de cette conversation.
-      </p>
-      <section tabIndex={-1} ref={seriesSection === "story" ? target : undefined} className="scroll-my-3 outline-none">
-        <GuideReference preview={preview} />
-      </section>
-      {activeCards.length > maxVisualCards && (
-        <p role="alert" className="mt-2 text-xs text-primary">
-          Pour envoyer un message, gardez au maximum huit fiches de personnages et de styles actives.
-        </p>
+    <div className="space-y-3">
+      {allIncluded && !missing.length && (
+        <p className="text-muted-foreground">Toutes les références disponibles sont jointes.</p>
       )}
-      {visualSections.map(({ kind, title, Icon, empty }) => {
-        const items = cards.filter(card => card.kind === kind);
-        const active = items.filter(card => card.enabled).length;
-        return (
-          <section key={kind} aria-label={title} ref={seriesSection === kind ? target : undefined} tabIndex={-1}
-            className="mt-3 scroll-my-3 overflow-hidden rounded-xl border bg-card outline-none">
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3">
-              <h4 className="flex items-center gap-2 text-[13px] font-semibold">
-                <Icon aria-hidden="true" className="size-4" /> {title}
-                {!!items.length && <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                  {active} / {items.length}
-                </span>}
-              </h4>
-              <button type="button" aria-label={"Ouvrir dans Série · " + title}
-                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                onClick={() => openSection(kind)}>Ouvrir dans Série <ArrowUpRight className="size-3.5" /></button>
-            </div>
-            {items.length ? (
-              <ul className="divide-y border-t">
-                {items.map(card => <ReferenceItem key={card._id} card={card} preview={preview} />)}
-              </ul>
-            ) : <p className="px-3 pb-3 text-muted-foreground">{empty} dans {series ? "cette série" : "ce projet"}.</p>}
-          </section>
-        );
-      })}
-      {!!cards.length && <p className="mt-3 text-pretty text-muted-foreground">
-        Ouvrez une fiche pour voir son contenu. Les fiches jointes guident aussi les illustrations.
-      </p>}
-    </section>
+      {missing.length > 0 && (
+        <section aria-label="À créer dans Série" className="space-y-2">
+          <h4 className="font-semibold text-muted-foreground">À créer dans Série</h4>
+          <div className="divide-y rounded-xl border bg-card">
+            {missing.map(({ kind, title, Icon, hint, link }) => (
+              <button key={kind} type="button" onClick={() => openSection(kind)} data-target={kind}
+                aria-label={link + " · " + title}
+                className="group flex w-full cursor-pointer items-center gap-3 p-3 text-left first:rounded-t-xl last:rounded-b-xl hover:bg-muted/60 focus-visible:-outline-offset-2 sm:px-4">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                  <Icon className="size-4.5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-semibold">{title}</span>
+                  <span className="block text-pretty leading-4 text-muted-foreground">{hint}</span>
+                </span>
+                <Plus className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {manage.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex flex-wrap items-center gap-x-1.5 font-medium text-muted-foreground">
+            <h4>{series ? "Repères de la série" : "Gérer dans Série"}</h4>
+            {series && <span className="truncate">« {series.title} »</span>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {manage.map(({ title, Icon, kind }) => (
+              <button type="button" key={kind} aria-label={"Ouvrir dans Série · " + title} onClick={() => openSection(kind)}
+                data-target={kind}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-card px-2.5 py-2 font-medium hover:bg-muted">
+                <Icon className="size-3.5" /> {title} <ArrowUpRight className="size-3.5 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
   );
 }

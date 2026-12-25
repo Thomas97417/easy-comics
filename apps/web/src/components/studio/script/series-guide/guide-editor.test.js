@@ -13,8 +13,9 @@ test("le texte privé de la série se modifie dans Série et se désactive indé
     await click(references);
     expect(ui.getByRole("heading", { name: "Repères de la série" })).toBeTruthy();
     expect(ui.getByText("« Le phare »")).toBeTruthy();
-    const included = () => ui.getByRole("list", { name: /Références jointes/ }).textContent;
-    expect(included()).toContain("Histoire et univers · Texte entier");
+    const included = () => ui.getByRole("region", { name: /Références jointes/ }).textContent;
+    expect(included()).toContain("Histoire et univers");
+    expect(included()).toContain("Texte entier");
     expect(ui.getByText("La fin secrète")).toBeTruthy();
     await click(button("Modifier dans Série · Histoire et univers"));
     expect(ui.getByRole("tab", { name: "Série", selected: true })).toBeTruthy();
@@ -36,7 +37,7 @@ test("le texte privé de la série se modifie dans Série et se désactive indé
     await click(button("Supprimer"));
     await click(button("Voir les références IA"));
     await click(ui.getByRole("switch", { name: /Joindre le récapitulatif/ }));
-    expect(ui.getByRole("list", { name: /Références jointes/ }).textContent).toContain("Récapitulatif");
+    expect(ui.getByRole("list", { name: "Pour ce message uniquement" }).textContent).toContain("Récapitulatif");
     await click(button("Retour à la conversation"));
     await send("Prépare la suite.");
     await waitFor(() => expect(agent.sent).toHaveLength(1));

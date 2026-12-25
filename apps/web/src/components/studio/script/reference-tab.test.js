@@ -23,6 +23,11 @@ test("Trame donne accès aux références du brouillon avant d’ouvrir l’agen
   tab("Références IA");
   expect(await dialog.findByText("Nouvelle conversation")).toBeTruthy();
   expect(dialog.getByText("Aucune référence supplémentaire.")).toBeTruthy();
+  const waiting = within(dialog.getByRole("list", { name: "Indisponibles pour ce message" }));
+  expect(dialog.getByRole("heading", { name: /Références jointes.*0/ })).toBeTruthy();
+  expect(waiting.getAllByRole("switch", { checked: true })).toHaveLength(2);
+  expect(dialog.queryByRole("list", { name: "À activer" })).toBeNull();
+  expect(dialog.getByRole("region", { name: "À créer dans Série" })).toBeTruthy();
   expect(dialog.queryByRole("button", { name: /Consulter le récit/ })).toBeNull();
   expect(dialog.getByText(/Ajoutez du texte ou un dessin/)).toBeTruthy();
   expect(dialog.queryByRole("button", { name: "Exporter (.txt)" })).toBeNull();
@@ -48,6 +53,8 @@ test("Trame donne accès aux références du brouillon avant d’ouvrir l’agen
   fireEvent.blur(field);
   tab("Références IA");
   expect(dialog.getByText("La forêt avance.")).toBeTruthy();
+  expect(dialog.getByRole("heading", { name: /Références jointes.*1/ })).toBeTruthy();
+  expect(within(dialog.getByRole("list", { name: "Pour cette conversation" })).getByText("Extraits de la trame")).toBeTruthy();
   click("Terminer");
   const modes = within(studio.ui.getByRole("group", { name: "Panneau de droite" }));
   expect(modes.getByRole("button", { name: "Propriétés", pressed: true })).toBeTruthy();

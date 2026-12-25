@@ -67,7 +67,7 @@ test("un échec de transfert retire la bulle et restitue le texte et la pièce j
       const text = "  Éclaire le phare.\n";
       typeMessage(text);
       fireEvent.click(ui.getByRole("button", { name: /^Références/ }));
-      expect(ui.getByRole("list", { name: /Références jointes/ }).textContent).toContain("Phare.png");
+      expect(ui.getByRole("list", { name: "Pour ce message uniquement" }).textContent).toContain("Phare.png");
       fireEvent.click(ui.getByRole("button", { name: "Retour à la conversation" }));
       expect(field().value).toBe(text);
       expect(upload).not.toHaveBeenCalled();
