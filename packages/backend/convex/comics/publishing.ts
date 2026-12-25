@@ -10,7 +10,7 @@ import { internalMutation, mutation, type MutationCtx } from "../_generated/serv
 import { recordCreations } from "../comicCreations";
 import { syncSeriesCatalog } from "./seriesCatalog";
 import { requireComicUser, chapterSeries, createSeriesForFirstChapter, ensureCreator } from "./shared";
-import { chapterContent, recordVersion, updateChapter } from "./chapterUpdates";
+import { chapterContent, recordVersion, updateChapter, type ChapterRender } from "./chapterUpdates";
 import { releaseOriginal } from "./versions";
 import { scheduleThumbnail } from "./thumbnails";
 import { syncCreatorSearch } from "./visibility";
@@ -27,6 +27,7 @@ export const publish = internalMutation({
     republish: v.optional(v.boolean()),
     publishAt: v.optional(v.number()),
     season: v.optional(v.number()),
+    chapterTitle: v.optional(v.string()),
     description: v.string(),
     seriesId: v.optional(v.string()),
     seriesTitle: v.optional(v.string()),
@@ -49,6 +50,11 @@ export const publish = internalMutation({
     if (expected !== args.pages.length || !!project.webtoon !== !!args.cover) {
       return { error: "Des images de la publication sont manquantes.", status: 400 };
     }
+    const title = (args.chapterTitle ?? project.title).trim();
+    if (!title || title.length > maxComicTitleLength) {
+      return { error: `Le titre du chapitre doit contenir de 1 à ${maxComicTitleLength} caractères.`, status: 400 };
+    }
+    const render = { ...args, title, draftTitle: title === project.title ? undefined : project.title };
     if (args.baseVersion !== undefined) {
       if (!project.publicationId || args.baseVersion !== (project.publicationVersion ?? 1)
         || !!project.publicationIsPrivate !== !!args.republish || project.publishedRevision === args.revision) {
@@ -57,7 +63,7 @@ export const publish = internalMutation({
       if (args.publishAt !== undefined || args.seriesId || args.seriesTitle || args.season !== undefined) {
         return { error: "Cette mise à jour doit conserver le chapitre d’origine.", status: 400 };
       }
-      return updateChapter(ctx, project, project.publicationId, args, args.notify);
+      return updateChapter(ctx, project, project.publicationId, render, args.notify);
     }
     const series = args.seriesId ? await chapterSeries(ctx, args.seriesId, args.ownerId) : null;
     if (args.seriesId && !series) return { error: "Choisissez une de vos séries.", status: 404 };
@@ -83,20 +89,20 @@ export const publish = internalMutation({
       const job = await ctx.scheduler.runAt(args.publishAt, internal.comics.publishing.release, { projectId: project._id });
       await ctx.db.patch(project._id, { scheduled: {
         original: project.original, pageCount: project.pageCount,
-        job, at: args.publishAt, title: project.title, revision: project.revision, seriesId: series._id,
+        job, at: args.publishAt, title, draftTitle: render.draftTitle, revision: project.revision, seriesId: series._id,
         pages: args.pages, cover: args.cover, slices: project.slices, description: args.description, season: args.season,
       } });
       await shareDraftCards(ctx, project, series._id);
       return { scheduledAt: args.publishAt, usedUpload: true };
     }
-    const publicationId = await publishNow(ctx, project, series, args.name, args, cover, seriesTitle, tags);
+    const publicationId = await publishNow(ctx, project, series, args.name, render, cover, seriesTitle, tags);
     return { publicationId, usedUpload: true };
   },
 });
 
 async function publishNow(
   ctx: MutationCtx, project: Doc<"comicProjects">, series: Doc<"series"> | null, name: string,
-  args: { pages: FileId[]; cover?: FileId; description: string; season?: number },
+  args: ChapterRender & { season?: number },
   cover: FileId, seriesTitle: string, tags: SeriesTag[],
 ) {
   const creatorId = await ensureCreator(ctx, project.ownerId, name);
@@ -163,7 +169,7 @@ export const release = internalMutation({
     const series = await chapterSeries(ctx, snapshot.seriesId, project.ownerId);
     const owner = await authComponent.getAnyUserById(ctx, project.ownerId);
     if (!owner || !series?.webtoon || project.publicationId) return clearRelease(ctx, project);
-    const frozen = { ...project, title: snapshot.title, slices: snapshot.slices };
+    const frozen = { ...project, slices: snapshot.slices };
     await publishNow(ctx, frozen, series, owner.name, snapshot, snapshot.cover, series.title, []);
   },
 });

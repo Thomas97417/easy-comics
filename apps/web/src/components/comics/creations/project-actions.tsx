@@ -1,13 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useMutation, useQuery } from "convex/react";
-import { BookOpen, CalendarClock, ChartNoAxesColumn, Eye, History, LockKeyhole, PencilLine } from "lucide-react";
+import { BookOpen, CalendarClock, ChartNoAxesColumn, Eye, History, LockKeyhole, PencilLine, Send } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription } from "@/components/ui/dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage, type SavedProject } from "@/lib/comic/cloud";
+import { publicationAction, unpublished } from "@/lib/comic/versions";
 import { ComicLoading } from "../comic-layout";
 import { PublicationStats } from "../comic-stats";
 import { ComicDialogContent } from "../comic-dialog";
@@ -80,11 +81,20 @@ function Statistics({ project, onClose }: { project: SavedProject; onClose: () =
 export function ProjectActions({ project, label }: { project: SavedProject; label: string }) {
   const [dialog, setDialog] = useState<"history" | "private" | "stats" | "preview" | "rename">();
   const published = project.publicationId && !project.publicationIsPrivate;
+  const showPublication = !!project.scheduledAt || !published || unpublished(project);
+  const PublicationIcon = project.scheduledAt ? CalendarClock : Send;
   const close = () => setDialog(undefined);
   return (
     <>
       <CreationOptions title={label}>
         <DropdownMenuItem onClick={() => setDialog("preview")}><Eye /> Aperçu du brouillon</DropdownMenuItem>
+        {showPublication && (
+          <DropdownMenuItem
+            render={<Link to="/mes-creations" search={{ publier: project._id }} resetScroll={false} />}
+          >
+            <PublicationIcon /> {project.scheduledAt ? "Gérer la programmation" : publicationAction(project)}
+          </DropdownMenuItem>
+        )}
         {published && project.publicationId && (
           <DropdownMenuItem render={<Link to="/publications/$publicationId" params={{ publicationId: project.publicationId }} />}>
             <BookOpen /> Voir en ligne
@@ -93,11 +103,6 @@ export function ProjectActions({ project, label }: { project: SavedProject; labe
         <DropdownMenuItem onClick={() => setDialog("history")}><History /> Historique des versions</DropdownMenuItem>
         {project.publicationId && (
           <DropdownMenuItem onClick={() => setDialog("stats")}><ChartNoAxesColumn /> Statistiques</DropdownMenuItem>
-        )}
-        {project.scheduledAt && (
-          <DropdownMenuItem render={<Link to="/mes-creations" search={{ publier: project._id }} />}>
-            <CalendarClock /> Gérer la programmation
-          </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => setDialog("rename")}><PencilLine /> Renommer le brouillon</DropdownMenuItem>

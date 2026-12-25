@@ -13,20 +13,20 @@ import { archiveLegacy } from "./versions";
 import { chapterSuppliesCover, setChapterPublished, syncCreatorSearch } from "./visibility";
 
 type Project = Doc<"comicProjects">;
-type Render = { description: string; pages: FileId[]; cover?: FileId };
+export type ChapterRender = { title: string; draftTitle?: string; description: string; pages: FileId[]; cover?: FileId };
 
-export function chapterContent(project: Project, render: Render) {
+export function chapterContent(project: Project, render: ChapterRender) {
   return {
-    title: project.title, description: render.description, searchText: normalizeSearchText(project.title),
+    title: render.title, description: render.description, searchText: normalizeSearchText(render.title),
     pages: render.pages, cover: render.cover,
     pageInfo: project.slices?.map((height, index) => ({
-      width: webtoonWidth, height, alt: `${project.title}, partie ${index + 1}`,
+      width: webtoonWidth, height, alt: `${render.title}, partie ${index + 1}`,
     })),
   };
 }
 
 export async function recordVersion(
-  ctx: MutationCtx, project: Project, publicationId: Id<"publications">, render: Render,
+  ctx: MutationCtx, project: Project, publicationId: Id<"publications">, render: ChapterRender,
 ) {
   const number = project.publicationId ? (project.publicationVersion ?? 1) + 1 : 1;
   await organizePages(ctx, publicationId, render);
@@ -35,7 +35,7 @@ export async function recordVersion(
   const original = scheduled?.original ?? (revision === project.revision ? project.original : undefined);
   const at = Date.now();
   await ctx.db.insert("comicVersions", {
-    projectId: project._id, number, at, original, title: project.title,
+    projectId: project._id, number, at, original, title: render.title, draftTitle: render.draftTitle,
     pageCount: scheduled?.pageCount ?? (original ? project.pageCount : render.pages.length),
     pages: render.pages, description: render.description, slices: project.slices, targetSeries: project.targetSeries,
   });
@@ -46,7 +46,7 @@ export async function recordVersion(
 }
 
 export async function updateChapter(
-  ctx: MutationCtx, project: Project, publicationId: Id<"publications">, render: Render, notify?: boolean,
+  ctx: MutationCtx, project: Project, publicationId: Id<"publications">, render: ChapterRender, notify?: boolean,
 ) {
   const chapter = await ctx.db.get(publicationId);
   if (!chapter || chapter.webtoon !== project.webtoon) return { error: "Chapitre introuvable.", status: 404 };

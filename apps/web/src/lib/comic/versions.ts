@@ -33,12 +33,13 @@ export function publicationAction(project?: SavedProject | null, dirty = false) 
 }
 
 export async function versionSource(project: SavedProject, version: ChapterVersion, signal?: AbortSignal) {
+  const title = version.draftTitle ?? version.title;
   if (version.sourceRevision === project.revision) {
     const { draft } = await localProject(project, "saved", signal);
-    if (draft) return { ...draft.comic, title: version.title };
+    if (draft) return { ...draft.comic, title };
   }
   const response = await request("/comics/draft", { projectId: project._id, versionId: version.id }, { signal });
-  return { ...await decodeComicFile(await response.blob()), title: version.title };
+  return { ...await decodeComicFile(await response.blob()), title };
 }
 
 // Les anciens chapitres peuvent avoir perdu leurs calques avant le versionnement.

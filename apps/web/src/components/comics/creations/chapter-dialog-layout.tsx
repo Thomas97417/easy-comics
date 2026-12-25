@@ -1,4 +1,4 @@
-import { Files } from "lucide-react";
+import { Files, LoaderCircle, Send } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { CompactCount } from "@/components/compact-count";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,30 @@ import { ProjectCover } from "./project-cover";
 
 export const chapterDialogWidth = "sm:max-w-[min(46rem,calc(100%-2rem))]";
 export const chapterDialogSubmit = cn(publishButton, "mr-[3px] mb-[3px]");
+
+export function ChapterPublishButton({ project, progress, disabled, label, onClick }: {
+  project: SavedProject;
+  progress?: number;
+  disabled: boolean;
+  label: string;
+  onClick?: () => void;
+}) {
+  const busy = progress !== undefined;
+  return (
+    <>
+      <Button type={onClick ? "button" : "submit"} className={chapterDialogSubmit}
+        disabled={disabled || busy} aria-busy={busy} onClick={onClick}>
+        {busy ? <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" /> : <Send aria-hidden="true" className="size-4" />}
+        {label}
+      </Button>
+      <span role="status" className="sr-only">
+        {busy && (progress < project.pageCount
+          ? `Préparation des ${project.webtoon ? "séquences" : "planches"} (${progress}/${project.pageCount})…`
+          : "Envoi de la publication…")}
+      </span>
+    </>
+  );
+}
 
 export function ChapterDialogLayout({ project, busy, children }: { project: SavedProject; busy: boolean; children: ReactNode }) {
   return (

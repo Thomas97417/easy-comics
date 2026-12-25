@@ -190,10 +190,13 @@ test("enregistrer et publier en direct conserve le brouillon privé et expose la
   const form = new FormData();
   const firstPage = await upload(alice, jpeg, "publication", draftKey);
   form.set("upload", firstPage);
+  form.set("chapterTitle", "  En pleine mer  ");
   const published = await alice.fetch("/comics/publication" + args, { method: "POST", body: form });
   expect(published.status).toBe(200);
   const { publicationId } = await published.json();
   const page = await t.query(api.comicPublications.get, { publicationId });
+  expect(page.title).toBe("En pleine mer");
+  expect((await t.run(ctx => ctx.db.get(project._id))).title).toBe(project.title);
   expect(new URL(page.pages[0]).pathname).toStartWith("/" + folders.publication(publicationId) + "/");
   await t.action(internal.files.organize.move, { id: firstPage });
   expect((await t.run(ctx => ctx.db.get(firstPage))).key).toStartWith(folders.publication(publicationId) + "/");

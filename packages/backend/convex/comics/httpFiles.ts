@@ -119,6 +119,8 @@ export const publishComic = httpAction(async (ctx, request) => {
   const rawDescription = form.get("description");
   const description = typeof rawDescription === "string" ? rawDescription.trim() : "";
   if (description.length > maxSynopsisLength) return fail("Le résumé dépasse 600 caractères.", 400);
+  const chapterTitle = form.get("chapterTitle");
+  if (chapterTitle !== null && typeof chapterTitle !== "string") return fail("Le titre du chapitre est invalide.", 400);
   const seriesId = form.get("seriesId");
   const seriesTitle = form.get("seriesTitle");
   if (seriesTitle !== null && typeof seriesTitle !== "string") return fail("Le titre de la série est invalide.", 400);
@@ -152,6 +154,7 @@ export const publishComic = httpAction(async (ctx, request) => {
     }
     const result = await ctx.runMutation(internal.comics.publishing.publish, {
       ownerId: user._id, name: user.name, projectId: project._id, revision, description,
+      chapterTitle: chapterTitle ?? undefined,
       baseVersion: form.has("baseVersion") ? Number(form.get("baseVersion")) : undefined,
       republish: form.get("republish") === "1", notify: form.get("notify") === "1",
       seriesId: typeof seriesId === "string" && seriesId ? seriesId : undefined,

@@ -28,6 +28,26 @@ test("la sauvegarde indique la taille UTF-8 du manifeste réellement envoyé", a
   }
 });
 
+test("la publication envoie les titres du chapitre et de la série séparément", async () => {
+  const { publishSavedComic } = await import("./cloud");
+  const transfer = await import("./transfer");
+  const render = spyOn(await import("./export"), "pageImage").mockResolvedValue(new Blob(["page"]));
+  const stage = spyOn(transfer, "uploadFiles").mockResolvedValue(["reservation"]);
+  const request = spyOn(transfer, "request").mockResolvedValue(Response.json({ publicationId: "chapitre" }));
+  try {
+    await writeDraft(cloudKey, draft);
+    await publishSavedComic(project, { chapterTitle: "La fugue", seriesTitle: "Le Phare en fuite", description: "" }, () => {});
+    const [path, , { body }] = request.mock.calls[0];
+    expect(path).toBe("/comics/publication");
+    expect(body.get("chapterTitle")).toBe("La fugue");
+    expect(body.get("seriesTitle")).toBe("Le Phare en fuite");
+  } finally {
+    request.mockRestore();
+    stage.mockRestore();
+    render.mockRestore();
+  }
+});
+
 async function setup() {
   const { loadComicDraft } = await import("./cloud");
   const { versionSource } = await import("./versions");
@@ -43,6 +63,8 @@ for (const key of [cloudKey, currentDraftKey, draftStorageKey(project.draftKey)]
     expect(await loadComicDraft(project)).toEqual({ ...comic, title: project.title });
     const version = { id: "v1", title: "Titre archivé", sourceRevision: project.revision };
     expect(await versionSource(project, version)).toEqual({ ...comic, title: version.title });
+    const restored = await versionSource(project, { ...version, draftTitle: "Nom privé" });
+    expect(restored.title).toBe("Nom privé");
     expect(request).not.toHaveBeenCalled();
     expect((await readDraft(key)).comic.title).toBe(comic.title);
     const previous = await versionSource(project, { ...version, sourceRevision: undefined });

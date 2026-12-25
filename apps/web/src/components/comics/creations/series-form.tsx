@@ -1,15 +1,13 @@
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
 import { seriesStatuses, type SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { maxStoryGuideLength, storyGuideName } from "@my-better-t-app/backend/agent/cards";
 import { useMutation } from "convex/react";
 import { Plus } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { comicActionMessage, type OwnedSeries } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
 import { FormatPicker } from "../format-picker";
@@ -17,11 +15,11 @@ import { ComicDialogContent } from "../comic-dialog";
 import { SeriesTagPicker } from "../series/series-tag-picker";
 import { creationButton, creationInput, publishButton } from "./creation-ui";
 import { SynopsisField } from "./synopsis-field";
+import { TitleField } from "./title-field";
 
 type Props = { series?: OwnedSeries; onSaved: () => void; onCancel: () => void };
 
 export function SeriesForm({ series, onSaved, onCancel }: Props) {
-  const fieldId = useId();
   const createSeries = useMutation(api.comicSeries.create);
   const updateSeries = useMutation(api.comicSeries.setTags);
   const [webtoon, setWebtoon] = useState(false);
@@ -66,13 +64,7 @@ export function SeriesForm({ series, onSaved, onCancel }: Props) {
               : "Votre série apparaîtra dans le catalogue dès la publication du premier chapitre."}
           </DialogDescription>
           {!series && <FormatPicker webtoon={webtoon} onChange={setWebtoon} />}
-          <div className="space-y-2">
-            <Label htmlFor={fieldId} className="text-sm font-bold">Titre de la série</Label>
-            <Input
-              id={fieldId} className={cn(creationInput, "h-11")}
-              required maxLength={maxComicTitleLength} value={title} onChange={(event) => setTitle(event.target.value)} disabled={busy}
-            />
-          </div>
+          <TitleField label="Titre de la série" value={title} onChange={setTitle} disabled={busy} />
           {!series && <SynopsisField value={description} onChange={setDescription} disabled={busy} />}
           <fieldset className="space-y-2" disabled={busy}>
             <legend className="text-sm font-bold">Statut de la série</legend>

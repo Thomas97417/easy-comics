@@ -40,7 +40,10 @@ export async function backupDraft(ctx: MutationCtx, project: Project) {
   const { _id: projectId, original, title, pageCount } = project;
   // Plusieurs titres peuvent désigner la même archive après un renommage.
   const previous = await ctx.db.query("comicVersions").withIndex("by_original", q => q.eq("original", original))
-    .filter(q => q.and(q.eq(q.field("projectId"), projectId), q.eq(q.field("title"), title))).first();
+    .filter(q => q.and(q.eq(q.field("projectId"), projectId), q.or(
+      q.eq(q.field("draftTitle"), title),
+      q.and(q.eq(q.field("draftTitle"), undefined), q.eq(q.field("title"), title)),
+    ))).first();
   if (!previous) await ctx.db.insert("comicVersions", {
     projectId, at: Date.now(), original, title, pageCount, slices: project.slices,
     targetSeries: project.targetSeries, description: project.draftDescription,
@@ -64,13 +67,14 @@ export async function restoreVersion(ctx: MutationCtx, project: Project, version
     throw new ConvexError("Cette version ne possède plus de source modifiable.");
   }
   const sameArchive = snapshot.original === project.original;
-  if (sameArchive && snapshot.title === project.title) return project;
+  const title = snapshot.draftTitle ?? snapshot.title;
+  if (sameArchive && title === project.title) return project;
   await beforeDraftChange(ctx, project, true);
   if (!sameArchive && project.thumbnail) await deleteFile(ctx, project.thumbnail);
   const revision = project.revision + 1;
   const live = snapshot.number !== undefined && snapshot.number === (project.publicationVersion ?? 1);
   const updates = {
-    original: snapshot.original, title: snapshot.title, pageCount: snapshot.pageCount,
+    original: snapshot.original, title, pageCount: snapshot.pageCount,
     slices: snapshot.slices, targetSeries: snapshot.targetSeries, draftDescription: snapshot.description,
     revision, updatedAt: Date.now(), thumbnail: sameArchive ? project.thumbnail : undefined,
     archiveRevision: sameArchive ? project.archiveRevision ?? project.revision : undefined,
@@ -106,8 +110,8 @@ function summary(id: string, snapshot: Version, project: Project) {
   const { title, at, number, pageCount, description } = snapshot;
   const editable = !!snapshot.original;
   return {
-    id, title, at, number, pageCount, description, editable,
-    current: project.original === snapshot.original && project.title === title,
+    id, title, draftTitle: snapshot.draftTitle, at, number, pageCount, description, editable,
+    current: project.original === snapshot.original && project.title === (snapshot.draftTitle ?? title),
     ...(editable && project.original === snapshot.original && { sourceRevision: project.revision }),
     ...(!editable && !snapshot.pages?.length && { unavailable: true }),
   };

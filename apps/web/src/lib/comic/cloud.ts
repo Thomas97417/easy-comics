@@ -40,12 +40,16 @@ export async function loadComicDraft(project: SavedProject, signal?: AbortSignal
 
 export async function publishSavedComic(
   project: SavedProject,
-  options: { notify?: boolean; publishAt?: number; season?: number; seriesId?: Id<"series">; seriesTitle?: string; tags?: SeriesTag[]; description: string },
+  options: {
+    chapterTitle: string; description: string; notify?: boolean; publishAt?: number; season?: number;
+    seriesId?: Id<"series">; seriesTitle?: string; tags?: SeriesTag[];
+  },
   onProgress: (completed: number) => void,
 ): Promise<{ publicationId: Id<"publications"> } | { scheduledAt: number }> {
   const comic = await loadComicDraft(project);
   const { pageImage, episodeImages } = await import("./export");
   const form = new FormData();
+  form.set("chapterTitle", options.chapterTitle);
   form.set("description", options.description);
   if (project.publicationId) {
     form.set("baseVersion", String(project.publicationVersion ?? 1));

@@ -2,7 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { useQuery } from "convex/react";
-import { Globe2, LoaderCircle, Send } from "lucide-react";
+import { Globe2 } from "lucide-react";
 import { useContext, useEffect, useState, type FormEvent } from "react";
 import { ProjectTabContext } from "@/components/studio/projects/project-tab";
 import { hasLocalChanges } from "@/lib/comic/storage";
@@ -13,12 +13,13 @@ import { ComicRequestError, publishSavedComic, type OwnedSeries, type SavedProje
 import { ComicDialogContent } from "../comic-dialog";
 import { ComicLoading } from "../comic-layout";
 import { SeriesTagPicker } from "../series/series-tag-picker";
-import { ChapterDialogActions, ChapterDialogLayout, chapterDialogSubmit, chapterDialogWidth } from "./chapter-dialog-layout";
+import { ChapterDialogActions, ChapterDialogLayout, ChapterPublishButton, chapterDialogWidth } from "./chapter-dialog-layout";
 import { ScheduledRelease, ReleaseFields } from "./release-calendar";
 import { ChapterSeriesPicker } from "./chapter-series-picker";
 import { ChapterUpdateDialog } from "./chapter-update-dialog";
 import { CorrectionPicker } from "./correction-picker";
 import { SynopsisField } from "./synopsis-field";
+import { TitleField } from "./title-field";
 
 export function PublishDialog({ project, onClose, studio = false }: {
   project: SavedProject | null | undefined; onClose: () => void; studio?: boolean;
@@ -81,6 +82,7 @@ function FirstPublication({ initial, onClose, studio }: { initial: SavedProject;
   const [choice, setChoice] = useState<OwnedSeries | null>();
   const series = choice === undefined && suggested && suggested.webtoon === webtoon ? suggested : choice ?? undefined;
   const [enteredSeriesTitle, setSeriesTitle] = useState<string>();
+  const [chapterTitle, setChapterTitle] = useState(project.title);
   const [season, setSeason] = useState("");
   const [date, setDate] = useState<string>();
   const [tags, setTags] = useState<SeriesTag[]>([]);
@@ -89,7 +91,7 @@ function FirstPublication({ initial, onClose, studio }: { initial: SavedProject;
   const [error, setError] = useState<string>();
   const busy = preparing !== undefined;
   const seriesTitle = enteredSeriesTitle ?? project.title;
-  const canPublish = !busy && (!target || suggested !== undefined) && (!!series || !!seriesTitle.trim());
+  const canPublish = !busy && !!chapterTitle.trim() && (!target || suggested !== undefined) && (!!series || !!seriesTitle.trim());
 
   if (correcting && series && tab) return (
     <CorrectionPicker series={series} onBack={() => setCorrecting(false)} onSelect={targetId => {
@@ -105,14 +107,14 @@ function FirstPublication({ initial, onClose, studio }: { initial: SavedProject;
     setPreparing(0);
     setError(undefined);
     try {
-      const options = series ? { description, seriesId: series._id } : { description, seriesTitle, tags };
+      const options = series ? { seriesId: series._id } : { seriesTitle, tags };
       const publishAt = date === undefined ? undefined : new Date(date).getTime();
       if (publishAt !== undefined && !(publishAt > Date.now())) {
         setError("Choisissez une date et une heure futures.");
         return;
       }
       const result = await publishSavedComic(project, {
-        ...options, publishAt, season: season ? Number(season) : undefined,
+        ...options, chapterTitle: chapterTitle.trim(), description, publishAt, season: season ? Number(season) : undefined,
       }, setPreparing);
       if ("scheduledAt" in result) {
         toast.success("Chapitre programmé.");
@@ -144,6 +146,7 @@ function FirstPublication({ initial, onClose, studio }: { initial: SavedProject;
                 : <Link to="/atelier" search={{ projet: project._id }} className="text-sm font-semibold underline underline-offset-2">
                     Pour corriger un chapitre existant, ouvrez ce projet dans l’atelier.
                   </Link>)}
+              <TitleField label="Titre du chapitre" value={chapterTitle} onChange={setChapterTitle} disabled={busy} />
               <SynopsisField value={description} onChange={setDescription} disabled={busy} />
               {webtoon && <ReleaseFields busy={busy} existing={!!series} season={season} setSeason={setSeason} date={date} setDate={setDate} />}
               {!series && <SeriesTagPicker value={tags} onChange={setTags} disabled={busy} />}
@@ -152,16 +155,9 @@ function FirstPublication({ initial, onClose, studio }: { initial: SavedProject;
                 La version enregistrée de {webtoon ? "votre chapitre" : "vos planches"} sera visible dans le catalogue public.
               </DialogDescription>
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-              {preparing !== undefined && (
-                <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin" />
-                  {preparing < project.pageCount ? `Préparation des ${webtoon ? "séquences" : "planches"} (${preparing}/${project.pageCount})…` : "Envoi de la publication…"}
-                </p>
-              )}
               <ChapterDialogActions busy={busy}>
-                <Button type="submit" className={chapterDialogSubmit} disabled={!canPublish}>
-                  <Send className="size-4" aria-hidden="true" /> {date === undefined ? "Publier" : "Programmer"} le chapitre
-                </Button>
+                <ChapterPublishButton project={project} progress={preparing} disabled={!canPublish}
+                  label={date === undefined ? "Publier le chapitre" : "Programmer le chapitre"} />
               </ChapterDialogActions>
             </ChapterDialogLayout>
           </form>
