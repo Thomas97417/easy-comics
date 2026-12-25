@@ -2,6 +2,40 @@ import { expect, test } from "bun:test";
 import { act, fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { withStudio } from "./conversations-test-utils";
 
+test("replier l’aperçu conserve la demande, le compteur et l’accès aux références dans chaque fil", () =>
+  withStudio(async ({ agents, ui, agent, field, typeMessage, openDraft, choose }) => {
+    const click = element => act(async () => fireEvent.click(element));
+    const toggle = expanded => ui.getByRole("button", { name: /plier l’aperçu des références/, expanded });
+    const references = () => ui.getByRole("button", { name: /^Références ·/ });
+    await click(agents());
+    await ui.findByRole("textbox", { name: "Message à l’agent" });
+    typeMessage("Continue le dialogue.");
+    const panel = document.getElementById(toggle(true).getAttribute("aria-controls"));
+    expect(panel.textContent).toContain("Iris");
+    const before = agent.mutations.length;
+    await click(toggle(true));
+    await waitFor(() => expect(panel.hidden).toBe(true));
+    expect(toggle(false).type).toBe("button");
+    expect(within(references()).getByText("2")).toBeTruthy();
+    expect(ui.getByRole("textbox", { description: "Page 1" })).toBe(field());
+    expect(ui.queryByRole("dialog")).toBeNull();
+    expect(agent.mutations).toHaveLength(before);
+    await click(references());
+    await click(ui.getByRole("switch", { name: "Utiliser la fiche « Iris »" }));
+    await click(ui.getByRole("button", { name: "Retour à la conversation" }));
+    expect(panel.hidden).toBe(true);
+    expect(within(references()).getByText("1")).toBeTruthy();
+    await openDraft();
+    await click(toggle(false));
+    await choose(/^Conversation 1/);
+    expect(toggle(true)).toBeTruthy();
+    expect(panel.hidden).toBe(false);
+    expect(panel.textContent).toContain("Mémoire · 1 page");
+    expect(panel.textContent).not.toContain("Iris");
+    expect(field().value).toBe("Continue le dialogue.");
+    expect(agent.sent).toHaveLength(0);
+  }, { cards: [{ _id: "iris", kind: "character", name: "Iris" }] }));
+
 test("chaque référence apparaît une seule fois et suit son interrupteur sans perdre le focus", () =>
   withStudio(async ({ agents, ui, agent }) => {
     const click = element => act(async () => fireEvent.click(element));
