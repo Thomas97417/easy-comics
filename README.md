@@ -286,13 +286,15 @@ Dans **Agent IA**, cliquer sur **Références** au-dessus du message pour ouvrir
 
 Les **Extraits de la trame** reprennent les passages du scénario et des dialogues utiles à la demande. **Voir les extraits joints** permet de les lire avant l’envoi. La **Mémoire narrative** reprend le contenu des planches jusqu’à la page active. Une option activée peut ne rien joindre, par exemple si les planches sont vides. Les **fiches** actives accompagnent chaque demande du fil. Le **Récapitulatif de la série**, quand il est disponible, se choisit pour un seul message.
 
-Dans **Trame → Série**, écrire les repères durables dans **Histoire et univers** (6 000 caractères), puis choisir **Enregistrer le texte**. Le texte privé et les huit fiches de personnages et de styles sont communs à tous les chapitres de la série. Ils restent propres au projet avant son rattachement à une série. Un nouveau chapitre y accède dès son ouverture, avant sa première sauvegarde.
+Dans **Trame → Série**, le volet de gauche regroupe **Univers**, **Personnages** et **Styles**. Les repères privés sont communs à tous les chapitres de la série. Ils restent propres au projet avant son rattachement à une série. Un nouveau chapitre y accède dès son ouverture, avant sa première sauvegarde.
 
-Quand **Joindre le texte entier** est activé dans **Série**, l’agent reçoit la version enregistrée à chaque message de la conversation indiquée, même si les extraits de la trame sont désactivés. Dans **Références IA**, **Voir le texte joint** permet de le relire et **Modifier dans Série** ramène au champ d’écriture. L’interrupteur est le même dans les deux onglets. Les modifications en cours restent disponibles pendant la navigation dans l’atelier et ne sont pas jointes avant leur enregistrement.
+Dans **Univers**, écrire les repères durables dans **Histoire et univers** (6 000 caractères), puis choisir **Enregistrer le texte**. Les modifications en cours restent disponibles pendant la navigation dans l’atelier et ne sont pas jointes avant leur enregistrement. Quand **Histoire et univers** est activé dans **Références IA**, l’agent reçoit le texte enregistré en entier à chaque message de cette conversation, même si les extraits de la trame sont désactivés. **Voir le texte joint** permet de le relire et **Modifier dans Série** ramène au champ d’écriture.
 
 **Mes créations → Mes séries → Modifier la série** donne accès au même texte privé. Les textes distincts des anciennes fiches sont regroupés sans troncature. Un texte fusionné qui dépasse déjà 6 000 caractères peut être relu et raccourci. L’agent s’en sert pour préparer le récit et préserve les révélations à venir. Le texte n’est pas ajouté automatiquement aux consignes d’illustration. Si la série hérite de plus de huit fiches de personnages et de styles, sélectionner au maximum huit de ces fiches par conversation avant l’envoi.
 
-Pour ajouter un personnage ou un style, choisir **+** à côté de **Personnages** ou **Styles**. Donner un nom à la fiche, puis ajouter une description ou une image si nécessaire. Pour reprendre un dessin de la planche, le sélectionner dans l’atelier et choisir **Utiliser la sélection**.
+Dans **Série → Personnages** ou **Série → Styles**, choisir **Ajouter un personnage** ou **Ajouter un style**. Donner un nom à la fiche, puis ajouter une description ou une image si nécessaire. Pour reprendre un dessin de la planche, le sélectionner dans l’atelier et choisir **Utiliser la sélection**. Cliquer sur une fiche pour la modifier. La corbeille permet de la supprimer après confirmation. Les deux catégories partagent une limite de huit fiches.
+
+Dans **Références IA**, ouvrir une fiche pour lire sa description et agrandir son image. La consultation laisse la sélection intacte. Utiliser l’interrupteur de la fiche pour la joindre à la conversation ou la retirer. **Ouvrir dans Série** mène à la rubrique correspondante. Depuis cette rubrique, **Voir les références IA** ramène aux choix du fil.
 
 Dans une nouvelle conversation, **Histoire et univers** et les fiches sont activés par défaut. Leurs interrupteurs sont indépendants des extraits de la trame et de la mémoire narrative. Les choix du brouillon sont enregistrés avec le premier message. Ensuite, chaque changement est enregistré immédiatement pour ce fil. Une demande déjà envoyée garde ses références d’origine pour le chat et les illustrations.
 
@@ -300,7 +302,9 @@ La création, la modification et la suppression d’une fiche s’appliquent à 
 
 Pour créer une suite, ouvrir la dernière planche et décrire la scène dans **Agent IA**. Par exemple, « Prépare une page 5 en quatre cases. Fais revenir le drone de la page 1. »
 
-Dans **Références IA**, choisir **Consulter le récit** pour relire les pages dans l’ordre du récit. La mention **Aperçu joint** repère les planches dont la mémoire transmet aussi l’image. Choisir **Modifier** sur une page pour rédiger un résumé à partir de son extrait, même avant le premier envoi, ou modifier un résumé existant. **Enregistrer le résumé** conserve le texte (400 caractères maximum) sans modifier la planche ni envoyer de message.
+Dans **Références IA**, choisir **Consulter le récit** pour relire les pages dans l’ordre du récit jusqu’à la page active. La mention **Aperçu joint** repère les planches dont la mémoire transmet aussi l’image. **Ouvrir dans Pages et dialogues** mène directement au résumé de la page concernée.
+
+Dans **Pages et dialogues → Résumés des pages**, choisir **Modifier** pour rédiger un résumé à partir d’un extrait ou corriger un résumé existant, même avant le premier envoi. **Enregistrer le résumé** conserve le texte (400 caractères maximum) sans modifier la planche ni envoyer de message.
 
 Pour activer ou désactiver la mémoire, utiliser l’interrupteur à droite de **Mémoire narrative** ou **Inclure dans cette conversation** dans la fenêtre. Ces deux commandes sont synchronisées. Le choix est enregistré dès le changement pour chaque conversation et conservé à la réouverture de l’atelier. La mémoire est activée par défaut.
 
@@ -432,7 +436,7 @@ Dans la barre du haut de l’atelier, ouvrez **Trame**, à côté d’**Aperçu*
 
 **Rattacher un projet à une série.** Dans un brouillon indépendant, cliquez sur **Rattacher à une série** à côté d’**Exporter** (icône de maillons sur petit écran). Sélectionnez une série du même format ou choisissez **Créer une série** et saisissez son titre. Le projet reste ouvert et privé. Si la série n’a pas encore de trame, celle de l’onglet **Série** est reprise. Un brouillon local reste sur cet appareil, sauf si vous cochez **Enregistrer aussi le projet sur mon compte**.
 
-Dans **Série**, le volet **Histoire et univers** accueille les règles du monde, le point de départ et le ton du récit. Sur mobile, touchez son nom au-dessus des cartes pour l’ouvrir. Vous pouvez replier le volet pour agrandir la trame.
+Dans **Série**, écrivez les règles du monde, le point de départ et le ton du récit dans **Univers**. Décrivez les protagonistes dans **Personnages** et le rendu graphique dans **Styles**. Sur mobile, touchez le nom d’une rubrique au-dessus des cartes pour l’ouvrir. Vous pouvez replier le volet pour agrandir la trame.
 
 Par exemple, « Dans cette ville, chaque mensonge efface un souvenir » va dans **Histoire et univers**. « Au chapitre 3, Iris ment à son frère » va sur une carte de la série. Écrivez la scène détaillée dans **Chapitre** et les répliques dans **Pages et dialogues**. Une fois la scène dessinée, la **Mémoire narrative** peut reprendre la planche.
 

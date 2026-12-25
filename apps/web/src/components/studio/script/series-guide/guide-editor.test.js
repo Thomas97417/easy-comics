@@ -29,9 +29,12 @@ test("le texte privé de la série se modifie dans Série et se désactive indé
     await click(ui.getByRole("switch", { name: /Joindre Histoire et univers/ }));
     expect(included()).not.toContain("Histoire et univers");
     expect(references.textContent).not.toContain("Histoire et univers");
+    expect(ui.queryByRole("button", { name: "Supprimer Iris" })).toBeNull();
+    await click(button("Ouvrir dans Série · Personnages"));
     await click(button("Supprimer Iris"));
     expect(ui.getByText(/Supprimer « Iris » de tous les chapitres/)).toBeTruthy();
     await click(button("Supprimer"));
+    await click(button("Voir les références IA"));
     await click(ui.getByRole("switch", { name: /Joindre le récapitulatif/ }));
     expect(ui.getByRole("list", { name: /Références jointes/ }).textContent).toContain("Récapitulatif");
     await click(button("Retour à la conversation"));
@@ -67,13 +70,17 @@ test("Histoire et univers offre un seul champ texte, même avec huit fiches visu
     await ui.findByRole("textbox", { name: "Message à l’agent" });
     const references = button(/^Références · 8 fiches actives/);
     await act(async () => fireEvent.click(references));
-    expect(button("Ajouter un style").disabled).toBe(true);
+    expect(ui.queryByRole("button", { name: "Ajouter un style" })).toBeNull();
     await click(add);
     expect(ui.queryByRole("button", { name: "Choisir une image" })).toBeNull();
     expect(ui.queryByRole("textbox", { name: /^Nom/ })).toBeNull();
     expect(button("Enregistrer le texte").disabled).toBe(true);
     expect(story().maxLength).toBe(6000);
     write(text);
+    await click("Ouvrir Personnages");
+    expect(button("Ajouter un personnage").disabled).toBe(true);
+    await click("Reprendre dans Série");
+    expect(story().value).toBe(text);
     expect(button("Enregistrer le texte").disabled).toBe(false);
     expect(ui.getByText("Histoire et univers · Texte non enregistré")).toBeTruthy();
     await act(async () => fireEvent.click(ui.getByRole("tab", { name: "Chapitre" })));
@@ -87,25 +94,28 @@ test("Histoire et univers offre un seul champ texte, même avec huit fiches visu
     await click("Enregistrer le texte");
     expect(ui.queryByText("Histoire et univers · Texte non enregistré")).toBeNull();
     expect(ui.queryByRole("button", { name: add })).toBeNull();
+    expect(ui.queryByRole("switch", { name: /Joindre Histoire et univers/ })).toBeNull();
+    await click("Voir les références IA");
     expect(toggle().getAttribute("aria-checked")).toBe("true");
     expect(references.getAttribute("aria-label")).toContain("8 fiches actives");
     expect(references.textContent).toContain("Histoire et univers");
     await act(async () => fireEvent.click(toggle()));
-    await click("Voir les références IA");
     expect(toggle().getAttribute("aria-checked")).toBe("false");
     await click("Modifier dans Série · Histoire et univers");
     expect(story().value).toBe(text);
     write("Iris cherche sa sœur.");
     await click("Enregistrer le texte");
+    await click("Voir les références IA");
     expect(toggle().getAttribute("aria-checked")).toBe("false");
     await act(async () => fireEvent.click(toggle()));
+    await click("Modifier dans Série · Histoire et univers");
     expect(story().value).toBe("Iris cherche sa sœur.");
     await click("Supprimer Histoire et univers");
     await click("Supprimer");
     expect(story().value).toBe("");
     await click("Voir les références IA");
     expect(button(add).disabled).toBe(false);
-    expect(button("Ajouter un personnage").disabled).toBe(true);
+    expect(ui.queryByRole("button", { name: "Ajouter un personnage" })).toBeNull();
   }, {
     cards: Array.from({ length: 8 }, (_, i) => ({
       _id: String(i), name: "Iris " + (i + 1), kind: "character", description: "Hologramme bleu",

@@ -1,16 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpRight, Check, LockKeyhole, Sparkles, Trash2 } from "lucide-react";
+import { Check, LockKeyhole, Trash2 } from "lucide-react";
 import { storyGuideName } from "@my-better-t-app/backend/agent/cards";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { ReferencePreview } from "../../agent/reference-preview";
-import { useStory } from "../story-studio";
 import { useGuide } from "./use-guide";
 
 export function GuideEditor({ preview, focus }: { preview: ReferencePreview; focus: boolean }) {
-  const { show } = useStory();
-  const { guide, series, onCardChange, title } = preview;
+  const { guide, series } = preview;
   const editor = useGuide(preview);
   const [deletion, setDeletion] = useState<typeof guide>();
   const confirming = !!guide && deletion?._id === guide._id && deletion.description === guide.description;
@@ -67,22 +64,7 @@ export function GuideEditor({ preview, focus }: { preview: ReferencePreview; foc
         </div>
       )}
       {editor.error && <p role="alert" className="text-destructive">{editor.error}</p>}
-      <section className="space-y-2 border-t pt-4">
-        <label className="flex items-center gap-1.5">
-          <Sparkles aria-hidden="true" className="size-4 shrink-0 text-primary" />
-          <span className="font-semibold">{guide ? "Joindre le texte entier" : "Partage avec l’IA"}</span>
-          {guide && <Switch aria-label="Joindre Histoire et univers à cette conversation" className="ml-auto"
-            checked={guide.enabled} disabled={editor.disabled} onCheckedChange={enabled => onCardChange(guide, enabled)} />}
-        </label>
-        <p className="text-pretty text-muted-foreground" aria-live="polite">
-          {guide ? guide.enabled ? <>L’IA reçoit le texte enregistré à chaque message dans « <span className="wrap-anywhere">{title}</span> ».</> :
-            <>Ce texte reste hors de la conversation « <span className="wrap-anywhere">{title}</span> ».</> :
-            "Une fois enregistré, le texte entier sera joint par défaut à chaque message."}
-          {editor.dirty && " Les modifications non enregistrées ne sont pas jointes."}
-        </p>
-        <button type="button" className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-          onClick={() => show("references")}>Voir les références IA <ArrowUpRight className="size-3.5" /></button>
-      </section>
+      {editor.dirty && <p className="text-muted-foreground">Les modifications non enregistrées ne sont pas jointes à l’IA.</p>}
     </>
   );
 }

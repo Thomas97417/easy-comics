@@ -1,20 +1,17 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { BookOpen, BookOpenCheck, ChevronRight, PencilLine } from "lucide-react";
+import { BookOpen, BookOpenCheck, ChevronRight } from "lucide-react";
 import { maxNarrativePreviews } from "@my-better-t-app/backend/agent/narrative";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
-import type { Memory, NarrativeEntry, Story } from "@/lib/comic/agent/narrative";
+import type { Memory, Story } from "@/lib/comic/agent/narrative";
 import { comicPages } from "@/lib/comic/format";
 import { ReferenceSection } from "./reference-section";
 import { PageThumbnail } from "../page-list-button";
-import { CorrectSummary } from "./correct-summary";
 import { NarrativePages } from "./narrative-pages";
 
 type Props = {
-  draftKey: string;
   story: Story;
   memory: Memory;
   request: string;
@@ -23,35 +20,15 @@ type Props = {
   busy?: boolean;
 };
 
-export function NarrativeMemory({ draftKey, story, memory, request, enabled, onEnabledChange, busy }: Props) {
-  const [editing, setEditing] = useState<NarrativeEntry>();
-  const [saving, setSaving] = useState(false);
-  const returnFocus = useRef<HTMLButtonElement>(null);
-
-  useLayoutEffect(() => {
-    if (!editing && returnFocus.current) {
-      returnFocus.current.focus({ preventScroll: true });
-      returnFocus.current = null;
-    }
-  }, [editing]);
-
+export function NarrativeMemory({ story, memory, request, enabled, onEnabledChange, busy }: Props) {
   const count = comicPages(story.length);
   const included = enabled && story.length > 0;
   const images = Math.min(maxNarrativePreviews, story.filter(entry => entry.illustrated).length);
   const contents = "Textes et résumés" + (images > 1 ? ` · Jusqu’à ${images} aperçus` : images ? " · 1 aperçu" : "");
   const Book = included ? BookOpenCheck : BookOpen;
-  const Icon = editing ? PencilLine : Book;
 
   return (
-    <Dialog
-      disablePointerDismissal={!!editing}
-      onOpenChange={(open, details) => {
-        if (!open && editing) {
-          details.cancel();
-          if (!saving) setEditing(undefined);
-        }
-      }}
-    >
+    <Dialog>
       <ReferenceSection icon={Book} title="Mémoire narrative" action="Inclure la mémoire narrative dans cette conversation"
         detail={included ? contents : enabled ? "Aucune page à inclure" : "Désactivée"}
         enabled={enabled} included={included} disabled={busy} onChange={onEnabledChange}>
@@ -78,51 +55,32 @@ export function NarrativeMemory({ draftKey, story, memory, request, enabled, onE
         )}
       </ReferenceSection>
       <DialogContent
-        showCloseButton={!editing}
         className="flex max-h-[min(90dvh,46rem)] flex-col gap-0 overflow-hidden rounded-xl border p-0 shadow-xl ring-0 sm:max-w-2xl"
       >
         <header className="flex shrink-0 items-center gap-3 border-b py-4 pr-11 pl-4 sm:pl-6">
           <span className="hidden size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground sm:grid">
-            <Icon aria-hidden="true" className="size-5" />
+            <Book aria-hidden="true" className="size-5" />
           </span>
           <div className="min-w-0">
-            <DialogTitle className="comic-type text-lg">
-              {editing ? "Modifier le résumé" : "Mémoire narrative"}
-            </DialogTitle>
+            <DialogTitle className="comic-type text-lg">Mémoire narrative</DialogTitle>
             <DialogDescription className="mt-1 truncate">
-              {editing ? editing.page.name : count + " · Jusqu’à la page active"}
+              {count} · Jusqu’à la page active
             </DialogDescription>
           </div>
         </header>
-        <NarrativePages
-          story={story}
-          request={enabled ? request : undefined}
-          memory={memory}
-          hidden={!!editing}
-          edit={(entry, button) => {
-            returnFocus.current = button;
-            setEditing(entry);
-          }}
-        />
-        {editing ? (
-          <CorrectSummary draftKey={draftKey} entry={editing} saving={saving} setSaving={setSaving}
-            close={() => setEditing(undefined)} />
-        ) : (
-          <footer className="flex shrink-0 items-center justify-between gap-3 border-t bg-muted/30 px-4 py-3 sm:px-6">
-            <label className="flex cursor-pointer items-center gap-2.5">
-              <Switch checked={enabled} disabled={busy} onCheckedChange={onEnabledChange} aria-label="Inclure dans cette conversation" />
-              <span className="font-medium">
-                Inclure dans cette conversation
-                <span className="block text-[11px] font-normal text-muted-foreground">
-                  {contents}
-                </span>
-              </span>
-            </label>
-            <DialogClose render={<Button type="button" variant="secondary" className="rounded-md" />}>
-              Terminé
-            </DialogClose>
-          </footer>
-        )}
+        <NarrativePages story={story} request={enabled ? request : undefined} memory={memory} />
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t bg-muted/30 px-4 py-3 sm:px-6">
+          <label className="flex cursor-pointer items-center gap-2.5">
+            <Switch checked={enabled} disabled={busy} onCheckedChange={onEnabledChange} aria-label="Inclure dans cette conversation" />
+            <span className="font-medium">
+              Inclure dans cette conversation
+              <span className="block text-[11px] font-normal text-muted-foreground">{contents}</span>
+            </span>
+          </label>
+          <DialogClose render={<Button type="button" variant="secondary" className="rounded-md" />}>
+            Terminé
+          </DialogClose>
+        </footer>
       </DialogContent>
     </Dialog>
   );

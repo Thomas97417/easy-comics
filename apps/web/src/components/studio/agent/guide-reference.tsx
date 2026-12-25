@@ -6,7 +6,8 @@ import type { ReferencePreview } from "./reference-preview";
 import { ReferenceSection } from "./reference-section";
 
 export function GuideReference({ preview }: { preview: ReferencePreview }) {
-  const { editGuide, guideDraft } = useStory();
+  const { openSection, guideDraft } = useStory();
+  const editGuide = () => openSection("story");
   const draft = useDraftValue(guideDraft);
   const { guide, onCardChange, busy } = preview;
   const link = draft ? "Reprendre dans Série" : guide ? "Modifier dans Série" : "Écrire dans Série";

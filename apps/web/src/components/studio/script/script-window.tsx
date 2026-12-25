@@ -27,15 +27,17 @@ export function ScriptHeading({ title }: { title: string }) {
 }
 
 export function ScriptNotice({ children }: { children: ReactNode }) {
-  const { guideDraft, view, editGuide } = useStory();
+  const { guideDraft, view, openSection, seriesSection } = useStory();
   const draft = useDraftValue(view === "references" ? undefined : guideDraft);
   return (
     <p className="text-[11px] leading-relaxed text-muted-foreground" aria-live="polite">
       {draft?.saving ? "Enregistrement de « Histoire et univers »…" :
         draft && draft.value !== draft.original ? <>
           <strong className="text-foreground">Histoire et univers · Texte non enregistré</strong>{" "}
-          {view !== "series" && <button type="button" className="font-medium text-primary hover:underline"
-            onClick={editGuide}>Reprendre dans Série</button>}
+          {(view !== "series" || (seriesSection && seriesSection !== "story")) && (
+            <button type="button" className="font-medium text-primary hover:underline"
+              onClick={() => openSection("story")}>Reprendre dans Série</button>
+          )}
         </> : children}
     </p>
   );

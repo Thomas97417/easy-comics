@@ -28,13 +28,16 @@ test("Trame donne accès aux références du brouillon avant d’ouvrir l’agen
   expect(dialog.queryByRole("button", { name: "Exporter (.txt)" })).toBeNull();
   fireEvent.click(dialog.getByRole("switch", { name: /Inclure la mémoire narrative/ }));
   for (const [title, kind] of [["Styles", "style"], ["Personnages", "personnage"]]) {
+    expect(dialog.queryByRole("button", { name: "Ajouter un " + kind })).toBeNull();
+    click("Ouvrir dans Série · " + title);
+    expect(dialog.getByRole("tab", { name: "Série", selected: true })).toBeTruthy();
     click("Ajouter un " + kind);
-    const menu = within(await studio.ui.findByRole("dialog", { name: title }));
-    expect(menu.getByRole("heading", { name: title })).toBeTruthy();
+    const menu = within(await studio.ui.findByRole("dialog", { name: "Ajouter un " + kind }));
     expect(menu.getByRole("textbox", { name: "Nom du " + kind })).toBeTruthy();
     expect(menu.getByRole("textbox", { name: "Description du " + kind })).toBeTruthy();
     expect(menu.getByRole("button", { name: "Choisir une image" })).toBeTruthy();
     fireEvent.click(menu.getByRole("button", { name: "Annuler" }));
+    click("Voir les références IA");
   }
   click("Écrire la trame du chapitre");
   click("Déplier · Scénario du chapitre");

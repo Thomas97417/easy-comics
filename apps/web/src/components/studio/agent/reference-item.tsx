@@ -1,114 +1,51 @@
 import { useState } from "react";
-import { useMutation } from "convex/react";
-import { PencilLine, Trash2, type LucideIcon } from "lucide-react";
-import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { Button } from "@/components/ui/button";
+import { ChevronRight } from "lucide-react";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
-import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { IconButton } from "../studio-controls";
+import { CardThumbnail } from "../script/series-guide/visual-cards";
+import { MessageImagePreview } from "./message-image-preview";
+import type { ReferencePreview } from "./reference-preview";
 import { SavedImage } from "./thumbnail";
 import type { Card } from "./types";
 
-type Props = {
-  card: Card;
-  icon: LucideIcon;
-  draftKey: string;
-  seriesId?: string;
-  edit: () => void;
-  onCardChange?: (card: Card, enabled: boolean) => void;
-};
-
-export function ReferenceItem({ card, icon: Icon, draftKey, seriesId, edit, onCardChange }: Props) {
-  const remove = useMutation(api.agent.studio.removeCard);
-  const enabled = card.enabled !== false;
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-
+export function ReferenceItem({ card, preview }: { card: Card; preview: ReferencePreview }) {
+  const [expanded, setExpanded] = useState(false);
+  const { draftKey, busy, onCardChange } = preview;
+  const source = card.draftKey ?? draftKey;
+  const { name, image, description, enabled } = card;
+  const contents = description ? (image ? "Description et image" : "Description") : image ? "Image" : "Nom seul";
   return (
-    <li className={cn("rounded-lg border p-1", enabled ? "bg-card" : "bg-muted/30")}>
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          aria-label={`Modifier ${card.name}`}
-          title={`Modifier ${card.name}`}
-          disabled={busy}
-          className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md p-1 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-          onClick={edit}
-        >
-          <span className="relative shrink-0">
-            {card.image ? (
-              <SavedImage draftKey={card.draftKey ?? draftKey} file={card.image} alt="" className={cn("size-10", !enabled && "opacity-60 grayscale")} />
-            ) : (
-              <span className="grid size-10 place-items-center rounded-md border bg-muted text-muted-foreground">
-                <Icon aria-hidden="true" className="size-4" />
-              </span>
-            )}
-            <span className="absolute inset-0 hidden place-items-center rounded-md bg-accent/90 text-primary group-hover:grid group-focus-visible:grid">
-              <PencilLine aria-hidden="true" className="size-4" />
-            </span>
-          </span>
+    <li>
+      <div className="flex items-center gap-2 px-3 py-2">
+        <button type="button" aria-label={`Voir la fiche « ${name} »`} aria-expanded={expanded}
+          className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md text-left hover:bg-muted"
+          onClick={() => setExpanded(!expanded)}>
+          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground group-aria-expanded:rotate-90" />
+          <CardThumbnail card={card} draftKey={draftKey} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] leading-5 font-semibold">{card.name}</span>
-            <span className="line-clamp-2 text-[11px] leading-4 wrap-anywhere text-muted-foreground">
-              {!enabled ? "Désactivée" : card.description || (card.image ? "Image de référence" : "Ajouter une description")}
+            <span className={cn("block text-[13px] font-semibold", expanded ? "wrap-anywhere" : "truncate")}>{name}</span>
+            <span className="block truncate text-[11px] text-muted-foreground">
+              {enabled ? "Jointe" : "Non jointe"} · {expanded || !description ? contents : description}
             </span>
           </span>
         </button>
-        <Switch
-          className="mx-1.5 after:-inset-x-1.5"
-          aria-label={`Utiliser la fiche « ${card.name} »`}
-          checked={enabled}
-          disabled={busy || !onCardChange}
-          onCheckedChange={(enabled) => onCardChange?.(card, enabled)}
-        />
-        <IconButton
-          label={`Supprimer ${card.name}`}
-          aria-expanded={confirming}
-          disabled={busy}
-          className="hover:bg-destructive/5 hover:text-destructive"
-          onClick={() => setConfirming(!confirming)}
-        >
-          <Trash2 aria-hidden="true" />
-        </IconButton>
+        <Switch aria-label={`Utiliser la fiche « ${name} »`} checked={enabled} disabled={busy}
+          onCheckedChange={next => onCardChange(card, next)} />
       </div>
-      {confirming && (
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2">
-          <p className="text-xs font-medium wrap-anywhere">
-            Supprimer « {card.name} » {seriesId ? "de tous les chapitres de la série" : "du projet"} ?
-          </p>
-          <div className="ml-auto flex items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="rounded-md"
-              disabled={busy}
-              onClick={() => setConfirming(false)}
-            >
-              Annuler
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="xs"
-              className="rounded-md"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  await remove({ draftKey, seriesId, id: card._id });
-                  setConfirming(false);
-                } catch {
-                  toast.error("Suppression impossible.");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {busy ? "Suppression…" : "Supprimer"}
-            </Button>
-          </div>
+      {expanded && (
+        <div className="mx-3 mb-3 space-y-2 rounded-lg bg-muted/60 p-3">
+          {!description && !image && <p>Cette fiche contient uniquement le nom « <span className="wrap-anywhere">{name}</span> ».</p>}
+          {description && <p className="whitespace-pre-wrap wrap-anywhere">{description}</p>}
+          {image && (
+            <Dialog>
+              <DialogTrigger type="button" aria-label={`Agrandir l’image de « ${name} »`}
+                className="block w-full cursor-zoom-in">
+                <SavedImage draftKey={source} file={image} alt={name} className="h-40 w-full object-contain" />
+              </DialogTrigger>
+              <MessageImagePreview source={{ kind: "saved", draftKey: source, file: image }} title={name} />
+            </Dialog>
+          )}
         </div>
       )}
     </li>

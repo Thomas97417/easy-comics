@@ -76,7 +76,7 @@ export function CorrectSummary({ draftKey, entry, saving, setSaving, close }: Pr
           />
           <p id={fieldId + "-hint"} className={cn("mt-2 text-pretty text-muted-foreground", over && "text-destructive")}>
             {over ? `Raccourcissez le texte à ${maxNarrativeSummary} caractères maximum.`
-              : "L’agent conservera votre résumé même si vous modifiez la planche."}
+              : "Ce résumé privé reste dans la mémoire narrative du chapitre, même si vous modifiez la planche."}
           </p>
           {error && <p role="alert" className="mt-2 text-destructive">{error}</p>}
           {cached?.summary && excerpt && (

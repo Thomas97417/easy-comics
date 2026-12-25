@@ -198,7 +198,7 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
   page.layers.push({ ...newText(page, "bubble"), text: "Direction le port !" });
   const editor = {
     ready: true, draftKey, selectedEntries: [], selectedEntryIds: new Set(), selectedLayers: [],
-    isPageProtected: () => false,
+    isPageProtected: () => false, protectedIdsFor: () => new Set(),
     page, comic: { title: "Test", scenario, targetSeries: series?.id, pages: [page] },
   };
   const root = createRootRoute();

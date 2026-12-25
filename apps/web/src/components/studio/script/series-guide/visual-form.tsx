@@ -9,9 +9,9 @@ import { toast } from "@/components/ui/toast";
 import { uploadReference } from "@/lib/comic/agent/files";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import { ReferenceImage } from "./reference-image";
-import type { Card, Conversation } from "./types";
+import type { Card, Conversation } from "../../agent/types";
 
-export function ReferenceForm({
+export function VisualForm({
   initial,
   kind,
   draftKey,
@@ -58,14 +58,12 @@ export function ReferenceForm({
         }
       }}
     >
-      {series && (
-        <p className="shrink-0 border-b bg-muted/40 px-4 py-2 text-xs text-pretty wrap-anywhere text-muted-foreground">
-          Cette fiche s’applique à tous les chapitres de « {series.title} ».
-        </p>
-      )}
       <div className="studio-scroll-area grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 py-4">
-        <p className="text-pretty text-muted-foreground">
-          Quand cette fiche est active, sa description et son image guident aussi les illustrations.
+        <p className="text-pretty wrap-anywhere text-muted-foreground">
+          {series ? <>Cette fiche sera partagée entre les chapitres de « {series.title} ».</> :
+            "Cette fiche sera enregistrée dans ce projet."}{" "}
+          {initial ? "Les choix de chaque conversation seront conservés." :
+            "Elle sera jointe par défaut à l’IA. Vous pourrez la désactiver dans Références IA."}
         </p>
         <label className="grid gap-1.5 text-[13px] font-medium">
           {kind === "character" ? "Nom du personnage" : "Nom du style"}
@@ -118,7 +116,6 @@ export function ReferenceForm({
         </Button>
         <Button
           type="submit"
-          variant="secondary"
           className="rounded-md font-semibold"
           disabled={busy || !name.trim()}
           aria-busy={busy}

@@ -1,4 +1,4 @@
-import { ScrollText, SearchX } from "lucide-react";
+import { BookOpen, ScrollText, SearchX } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
@@ -6,6 +6,9 @@ import { lineKey, scriptLines, scriptMatches, type ScriptFilter } from "@/lib/co
 import { rightToLeft } from "@/lib/comic/spreads";
 import { TextField } from "../inspector-fields";
 import { PageThumbnail } from "../page-list-button";
+import { useStudioAgent } from "../agent/studio-agent";
+import { PageSummaries } from "./page-summaries";
+import { useStory } from "./story-studio";
 import { ScriptPage, writingClass, type Locate, type ScriptSection } from "./script-page";
 import { ScriptToolbar } from "./script-toolbar";
 
@@ -17,6 +20,8 @@ export function Manuscript({ editor, onLocate, focus }: {
   focus?: string;
 }) {
   const { comic } = editor;
+  const { summaries, openSummaries } = useStory();
+  const { isAuthenticated } = useStudioAgent();
   const prefix = useId();
   const body = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState(all);
@@ -74,7 +79,11 @@ export function Manuscript({ editor, onLocate, focus }: {
         <div ref={body} className="studio-scroll-area min-w-0 flex-1 divide-y overflow-y-auto overscroll-contain px-4 sm:px-7">
           {showScenario && (
             <section id={prefix + "scenario"} className="space-y-2 py-5">
-              <h3 className="text-sm font-semibold">Scénario du chapitre</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold">Scénario du chapitre</h3>
+                {isAuthenticated && <Button variant="outline" size="sm" className="cursor-pointer rounded-md"
+                  onClick={() => openSummaries()}><BookOpen /> Résumés des pages</Button>}
+              </div>
               <TextField multiline commitOnPause maxLength={60000} label="Scénario du chapitre" value={comic.scenario ?? ""}
                 placeholder="L’objectif du chapitre, les obstacles et la scène finale…"
                 className={writingClass + " min-h-24"} onCommit={editor.setScenario} />
@@ -93,6 +102,7 @@ export function Manuscript({ editor, onLocate, focus }: {
           )}
         </div>
       </div>
+      {isAuthenticated && summaries && <PageSummaries comic={comic} />}
     </div>
   );
 }

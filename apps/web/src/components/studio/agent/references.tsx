@@ -58,7 +58,7 @@ function Included({ preview }: { preview: ReferencePreview }) {
 }
 
 export function References({ preview }: { preview: ReferencePreview }) {
-  const { draftKey, story, memory, includeMemory, onMemoryChange, busy, sharing, plan, recap, request } = preview;
+  const { story, memory, includeMemory, onMemoryChange, busy, sharing, plan, recap, request } = preview;
   return (
     <div className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/25">
       <div className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-7 sm:py-7 lg:space-y-6">
@@ -72,7 +72,7 @@ export function References({ preview }: { preview: ReferencePreview }) {
               </p>
             </div>
             <SharedPlan sharing={sharing} plan={plan} busy={busy} />
-            <NarrativeMemory draftKey={draftKey} story={story} memory={memory} request={request}
+            <NarrativeMemory story={story} memory={memory} request={request}
               enabled={includeMemory} onEnabledChange={onMemoryChange} busy={busy} />
             {recap && <SeriesRecap recap={recap} busy={busy} />}
           </section>

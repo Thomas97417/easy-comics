@@ -6,6 +6,8 @@ import { toast } from "@/components/ui/toast";
 import { chapterPlan, nextBeat, type Beat, type Scope } from "@/lib/comic/story/plan";
 import type { Camera, Size } from "@/lib/comic/story/canvas";
 import type { ReferencePreview } from "../agent/reference-preview";
+import type { Card } from "../agent/types";
+import type { NarrativeEntry } from "@/lib/comic/agent/narrative";
 import { ProjectTabContext } from "../projects/project-tab";
 import { useStudioChapterLists } from "../projects/use-studio-chapter-lists";
 import { useSeriesPlan } from "./use-series-plan";
@@ -19,7 +21,8 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
   const chapterLists = useStudioChapterLists(series.series?._id, editor.draftKey, tab?.ownerId);
   const [writingView, setWritingView] = useState<Scope | "pages">("chapter");
   const [referencesOpen, setReferencesOpen] = useState(false);
-  const [focusGuide, setFocusGuide] = useState(false);
+  const [seriesSection, setSeriesSection] = useState<Card["kind"] | "closed">();
+  const [summaries, setSummaries] = useState<{ entry?: NarrativeEntry }>();
   const view: StoryView = referencesOpen ? "references" : writingView;
   const preview = useMemo(() => draftValue<ReferencePreview>(), [editor.draftKey]);
   const guideDraft = useMemo(() => draftValue<GuideDraft>(), [editor.draftKey, tab?.ownerId]);
@@ -30,21 +33,28 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
   const chapter = chapterPlan(editor.comic);
 
   function show(next: StoryView, id?: string) {
-    setFocusGuide(false);
+    setSeriesSection(undefined);
+    setSummaries(undefined);
     setReferencesOpen(next === "references");
     if (next === "references") return;
     setWritingView(next);
     setFocusIds(new Set(id ? [id] : []));
   }
 
-  function editGuide() {
-    show("series");
-    setFocusGuide(true);
+  function openSection(kind: Card["kind"] | "closed") {
+    if (view !== "series") show("series");
+    setSeriesSection(kind);
   }
 
-  function openReferences() {
+  function openSummaries(entry?: NarrativeEntry) {
+    if (view !== "pages") show("pages", entry?.page.id);
+    setSummaries({ entry });
+  }
+
+  function openReferences(section?: Card["kind"]) {
     show("references");
-    openScript();
+    setSeriesSection(section);
+    if (!opened) openScript();
   }
 
   // Le projet peut être téléchargé ou déjà ouvert. Attendre la restauration de son brouillon.
@@ -80,8 +90,9 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
   }
 
   return { series, chapterLists, chapter, view, show, cameras, focus, focusIds, setFocusIds, collect, develop, ask,
-    writingView, openReferences, openAgent, editGuide, focusGuide, guideDraft,
-    references: opened && (view === "references" || view === "series") ? preview : undefined,
+    writingView, openReferences, openAgent, openSection, seriesSection, guideDraft,
+    openSummaries, summaries, closeSummaries: () => setSummaries(undefined),
+    references: opened && (view === "references" || view === "series" || summaries) ? preview : undefined,
     prompt: prompt?.draftKey === editor.draftKey ? prompt : undefined,
     clearPrompt: () => setPrompt(undefined),
   };
