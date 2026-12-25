@@ -3,6 +3,7 @@ import { useMutation } from "convex/react";
 import { LayoutGrid, Maximize2, MessageSquareText, X } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
+import { canDirect } from "@my-better-t-app/backend/agent/direction";
 import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { reviewPlan } from "@my-better-t-app/backend/agent/review";
 import { revisePlan } from "@my-better-t-app/backend/agent/validate";
@@ -43,6 +44,7 @@ export function Storyboard({ draftKey, pages, sheets, webtoon, turn, plan, draft
   const editable = turn.status === "approval" && draft?.id === turn._id;
   const notes = draft?.notes.length ?? 0;
   const [imageModel, setImageModel] = useState(turn.settings.imageModel);
+  const [director, setDirector] = useState(!!turn.settings.director);
   const [localOpen, setLocalOpen] = useState(false);
   const review = proposal?.review ?? (turn.excluded?.length ? reviewPlan(plan, turn.storyboardSource, turn.excluded) : undefined);
   const setOpen = proposal?.review?.setOpen ?? setLocalOpen;
@@ -57,6 +59,7 @@ export function Storyboard({ draftKey, pages, sheets, webtoon, turn, plan, draft
     entry.kind === "image" ? [[entry.id, entry.source] as const] : [],
   )), [live]);
   const count = retained.filter(isImageCommand).length;
+  const canReview = count > 0 && canDirect(review?.plan ?? plan);
   useTurnProvider("images", editable && count && !notes ? imageModel : undefined);
   const cases = sheets.reduce((sum, sheet) => sum + storyboardCaseCount(sheet), 0);
   const storyboard = count > 0 || cases > 0;
@@ -89,7 +92,10 @@ export function Storyboard({ draftKey, pages, sheets, webtoon, turn, plan, draft
       const selected = reviewPlan(revisePlan(plan, edits), turn.storyboardSource, excluded).plan;
       check(selected);
       const sources = await uploadRetouches(draftKey, pages, selected, turn.sourceIds);
-      await approve({ id: turn._id, changes: edits, excluded, sources, imageModel });
+      await approve({
+        id: turn._id, changes: edits, excluded, sources, imageModel,
+        ...(canReview && director !== !!turn.settings.director && { director }),
+      });
       close();
     });
   }
@@ -101,6 +107,9 @@ export function Storyboard({ draftKey, pages, sheets, webtoon, turn, plan, draft
       imageModel={imageModel}
       setImageModel={setImageModel}
       count={count}
+      director={canReview ? director : undefined}
+      setDirector={setDirector}
+      sequence={retained.filter(c => c.tool === "generateImage").length > 1}
       retouch={retained.some((c) => c.tool === "editImage")}
       busy={busy}
       invalid={edits.some(({ value }) => !value.trim())}

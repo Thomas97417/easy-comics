@@ -9,6 +9,7 @@ import { annotationSources } from "../../agent/annotations";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { attemptCharge, chatCosts, imageTotals } from "../../agent/costs";
 import { providerForModel } from "../../agent/models";
+import { pendingRetouch, retouchResult } from "../../agent/retouch";
 import { validatePlan } from "../../agent/validate";
 import { annotatedTurn, findThread, historyFor } from "./access";
 import { invalidateOpenRouterBalance, missingConnection, sealedProviderKey } from "./credentials";
@@ -56,18 +57,22 @@ async function reportCompletion(ctx: MutationCtx, turn: Doc<"agentTurns">, statu
 async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string, imageCost?: number) {
   await settle(ctx, turn, imageCost);
   const drawing = turn.status === "drawing" && turn.running;
+  const retouch = pendingRetouch(turn);
   const chatCost = turn.planningUsage?.cost;
   if (drawing && imageCost) await invalidateOpenRouterBalance(ctx, turn.ownerId, turn.settings.imageModel);
   if (turn.status === "planning" && typeof chatCost === "object" && chatCost.amount > 0) {
     await invalidateOpenRouterBalance(ctx, turn.ownerId, turn.settings.chatModel);
   }
   await ctx.db.patch(turn._id, {
-    status: "failed", running: false, partial: undefined, error,
+    running: false, partial: undefined,
+    ...(retouch ? {
+      status: "ready" as const, direction: retouchResult(turn, retouch.image, { error }).direction,
+    } : { status: "failed" as const, error }),
     planningUsage: closePlanning(turn.planningUsage),
     operations: closeOperations(turn.operations, "interrupted", drawing ? attemptCharge(turn.settings.imageModel, imageCost) : undefined),
-    ...(drawing && imageTotals(turn, imageCost)),
+    ...(drawing && imageTotals(turn, imageCost, retouch && retouch.image - 1)),
   });
-  await reportCompletion(ctx, turn, "failed");
+  await reportCompletion(ctx, turn, retouch ? "ready" : "failed");
 }
 
 async function admit(ctx: MutationCtx, turn: Doc<"agentTurns">, bucket: "images" | "chat") {
@@ -123,13 +128,15 @@ export const take = internalMutation({
       return null;
     }
     const history = turn.status === "planning" ? await planningHistory(ctx, turn) : [];
+    const retouch = pendingRetouch(turn);
     const suggestTitle = turn.status === "planning" && !history.length && (await findThread(ctx, turn))?.pendingTitleFor === id;
     await ctx.db.patch(id, {
       running: true,
       ...(turn.status === "drawing" && {
         operations: [
           ...(turn.operations ?? []),
-          { tool: "illustration", image: turn.outputs.length + 1, model, startedAt: Date.now(), status: "running" },
+          { tool: "illustration", image: retouch?.image ?? turn.outputs.length + 1, model, startedAt: Date.now(),
+            status: "running", detail: retouch ? "Correction du raccord" : undefined },
         ],
       }),
     });
@@ -216,10 +223,13 @@ export const complete = internalMutation({
       draftKey: turn.draftKey,
       storage,
     });
-    const outputs = [...turn.outputs, file];
-    const done = outputs.length === drawings.length;
+    const retouch = pendingRetouch(turn);
+    const corrected = retouch && retouchResult(turn, retouch.image, { file });
+    const outputs = corrected ? turn.outputs : [...turn.outputs, file];
+    const done = corrected?.done ?? outputs.length === drawings.length;
     await ctx.db.patch(id, {
-      ...imageTotals(turn, cost),
+      ...imageTotals(turn, cost, retouch && retouch.image - 1),
+      ...(corrected && { direction: corrected.direction }),
       operations: closeOperations(turn.operations, "done", attemptCharge(turn.settings.imageModel, cost)),
       running: false,
       outputs,

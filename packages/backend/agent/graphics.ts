@@ -1,10 +1,13 @@
 import { z } from "zod";
-import { effects } from "../graphic-presets";
+import { effects, effectOpacity } from "../graphic-presets";
 import { soundExamples, soundStyles } from "../sound-catalog";
 import { shapes, validPolygon } from "../panel-shapes";
 
 export const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 export const percent = z.number().min(0).max(100);
+export const effectGuide = effects.map(({ name, style }) => ({
+  name, effect: style, opacity: effectOpacity(style.pattern),
+}));
 const fraction = z.number().min(0).max(1);
 export const point = z.strictObject({ x: fraction, y: fraction });
 export const outline = {

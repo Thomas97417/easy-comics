@@ -30,7 +30,7 @@ export type Phase = "artwork" | "lettering";
 export function providerSchema({ remember, suggestTitle, phase, webtoon }: {
   remember?: boolean;
   suggestTitle?: boolean;
-  phase?: Phase;
+  phase?: Phase | "graphics";
   webtoon?: boolean;
 }) {
   const base = remember ? withMemory : planSchema;
@@ -53,6 +53,7 @@ export function providerSchema({ remember, suggestTitle, phase, webtoon }: {
             } else if (fields && tool === "updatePage") delete fields.width;
             else if (fields) fields.width = { type: "integer", enum: [webtoonWidth] };
           }
+          if (phase === "graphics" && typeof tool === "string") return tool === "addSound" || tool === "addEffect";
           return !phase || typeof tool !== "string" || (phase === "artwork") === construction.has(tool);
         });
         delete node.oneOf;

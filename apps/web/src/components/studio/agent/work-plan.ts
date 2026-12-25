@@ -1,6 +1,7 @@
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { compositionRequest } from "@my-better-t-app/backend/agent/composition";
 import { canDirect } from "@my-better-t-app/backend/agent/direction";
+import { pendingRetouch } from "@my-better-t-app/backend/agent/retouch";
 import type { Turn } from "./types";
 import type { useProposal } from "./use-proposal";
 
@@ -71,8 +72,13 @@ export function workPlan(turn: Turn, plan?: AgentPlan, proposal?: Proposal): Wor
   const directing = proposal?.director.pending;
   if (direction || directing || (retained && turn.settings.director && !partial && canDirect(retained))) {
     const error = direction?.stage === "failed" || !!proposal?.director.error;
-    add("Vérifier avec le Directeur", error ? "error" : direction?.stage === "complete" ? "done" : directing ? "running" : "next",
-      direction?.stage === "comparing" ? "Comparaison" : undefined);
+    if (direction?.stage === "review") {
+      const current = pendingRetouch(turn);
+      add("Vérifier les raccords", current ? "running" : "waiting", current ? "Retouche n° " + current.image : "À vérifier");
+    } else {
+      add("Vérifier avec le Directeur", error ? "error" : direction?.stage === "complete" ? "done" : directing ? "running" : "next",
+        direction?.stage === "comparing" ? "Comparaison" : undefined);
+    }
   }
   const decision = ready && rendered && !directing && !empty;
   add("Appliquer au projet", applied ? "done" : decision ? "waiting" : "next",

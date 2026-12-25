@@ -2,13 +2,16 @@ import { maxComicPages } from "../comic-file";
 import { fitPageSettings } from "../page-settings";
 import { shapePoints } from "../panel-shapes";
 import { checkBubble } from "./bubbles";
-import { planSchema, isImageCommand, type AgentContext, type AgentPlan } from "./commands";
+import { planSchema, isImageCommand, type AgentContext, type AgentPlan, type ImageCommand } from "./commands";
 import { ensure, planLayers } from "./layer-validation";
 import { effectBounds, layoutBounds, soundBounds } from "./layout";
 import { validatePageCommand, type PageCommand } from "./pages";
 
 export { lockedLayerIds } from "./layer-validation";
-export type Drawing = { id: string; prompt: string; aspect: number; edit: boolean };
+export type Drawing = {
+  id: string; prompt: string; aspect: number; edit: boolean;
+  continuity?: Extract<ImageCommand, { tool: "generateImage" }>["continuity"];
+};
 
 // Resolve the same identifiers, authorization and dimensions before billing and before rendering.
 export function validatePlan(value: unknown, context: AgentContext) {
@@ -71,7 +74,10 @@ export function simulatePlan(value: unknown, context: AgentContext) {
       ensure(!t.copied, "Retouchez l’image source avant de la découper.");
       ensure(!drawings.some((d) => d.id === c.id));
       t.kind = "image";
-      drawings.push({ id: c.id, prompt: c.prompt, aspect: t.width / t.height, edit: c.tool === "editImage" });
+      drawings.push({
+        id: c.id, prompt: c.prompt, aspect: t.width / t.height, edit: c.tool === "editImage",
+        ...(c.tool === "generateImage" && c.continuity && { continuity: c.continuity }),
+      });
       ensure(drawings.length <= 16, "Limite de seize illustrations par demande.");
     } else if (c.tool === "groupLayers") {
       layers.group(c.id, c.ids, page);
@@ -112,6 +118,7 @@ export function revisePlan(plan: AgentPlan, changes: { index: number; value: str
     if (isImageCommand(c)) {
       if (c.prompt !== value.trim()) {
         const { scene, ...picture } = c;
+        if (picture.tool === "generateImage") delete picture.continuity;
         commands[index] = { ...picture, prompt: value };
       }
     }

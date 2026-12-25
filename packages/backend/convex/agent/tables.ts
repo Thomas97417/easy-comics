@@ -58,6 +58,7 @@ const narration = { excerpt: v.string(), illustrated: v.boolean() };
 export const narrativeInput = v.object({ ...narrativePage, ...narration });
 const memoryPage = v.object({ ...narrativePage, summary: v.optional(v.string()), corrected: v.optional(v.boolean()) });
 export const narrativeNote = v.object({ page: v.number(), summary: v.string() });
+export const continuityIssue = v.object({ image: v.number(), correction: v.string() });
 export const status = v.union(
   v.literal("planning"),
   v.literal("approval"),
@@ -143,11 +144,15 @@ export const agentTables = {
     revisionOf: v.optional(v.id("agentTurns")),
     replayedFrom: v.optional(v.id("agentTurns")),
     direction: v.optional(v.object({
-      stage: v.union(v.literal("looking"), v.literal("proposed"), v.literal("comparing"),
+      stage: v.union(v.literal("looking"), v.literal("review"), v.literal("proposed"), v.literal("comparing"),
         v.literal("complete"), v.literal("failed")),
       fingerprint: v.string(),
       plan: v.optional(v.string()),
       critique: v.optional(v.string()),
+      issues: v.optional(v.array(continuityIssue.extend({
+        approved: v.optional(v.boolean()), replacement: v.optional(v.id("agentFiles")),
+      }))),
+      retouchError: v.optional(v.string()),
       verdict: v.optional(v.string()),
       preferAfter: v.optional(v.boolean()),
       appliedAfter: v.optional(v.boolean()),

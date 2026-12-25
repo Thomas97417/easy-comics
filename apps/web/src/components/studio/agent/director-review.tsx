@@ -5,6 +5,7 @@ import { toast } from "@/components/ui/toast";
 import type { ComicPage } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import { ComicSurface } from "../comic-surface";
+import { ContinuityReview } from "./continuity-review";
 import type { Turn } from "./types";
 import type { useDirector } from "./use-director";
 
@@ -61,9 +62,11 @@ export function ComparisonContent({ comparison, verdict }: { comparison: NonNull
   );
 }
 
-export function DirectorReview({ turn, director }: { turn: Turn; director?: Director }) {
+export function DirectorReview({ turn, director, disabled, run }: {
+  turn: Turn; director?: Director; disabled: boolean; run: (fn: () => Promise<unknown>) => void;
+}) {
   const result = turn.direction;
-  const error = result?.error ?? director?.error;
+  const error = director?.error ?? result?.error;
   if (!result && !director?.pending && !error) return null;
   const comparison = director?.comparison;
   const busy = director?.pending;
@@ -75,6 +78,23 @@ export function DirectorReview({ turn, director }: { turn: Turn; director?: Dire
         {busy ? result?.plan ? "Vérification des corrections…" : "Analyse de la composition…" : "Directeur"}
       </div>
       {error && <p role="alert">{error}</p>}
+      {error && comparison && <p>Les deux versions restent disponibles. Comparez-les pour choisir votre rendu.</p>}
+      {result?.retouchError && <p role="alert">Retouche interrompue. {result.retouchError} Les originaux restent disponibles.</p>}
+      {result?.stage === "review" && turn.status === "ready" && director ? (
+        <ContinuityReview turn={turn} busy={disabled} run={run} />
+      ) : !!result?.issues?.length && (
+        <div className="space-y-1 text-xs leading-5">
+          <p className="font-medium">Raccords à vérifier sur les dessins</p>
+          <ul className="space-y-1">
+            {result.issues.map(issue => (
+              <li key={issue.image}>
+                <strong>Illustration {issue.image}</strong> · {issue.correction}
+                {issue.replacement && <span className="block text-muted-foreground">Retouche disponible dans la version Après</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {result?.critique && (
         <details open={!result.verdict}>
           <summary className="cursor-pointer text-xs font-medium">Observations</summary>

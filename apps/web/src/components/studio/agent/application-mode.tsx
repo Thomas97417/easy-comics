@@ -51,7 +51,7 @@ export function ApplicationMode({ direct, disabled, onChange, director, setDirec
               <DropdownMenuRadioItem value="director" closeOnClick>
                 <span className="grid gap-0.5">
                   <span className="flex items-center gap-1 font-medium"><ScanEye className="size-3.5" />Directeur</span>
-                  <span className="text-[11px] leading-4 text-muted-foreground">Le modèle de chat reçoit les illustrations et le rendu des pages pour ajuster et comparer. Jusqu’à 2 appels supplémentaires.</span>
+                  <span className="text-[11px] leading-4 text-muted-foreground">Le modèle de chat compare références, dessins et pages pour vérifier les raccords et ajuster les calques. Jusqu’à 2 appels supplémentaires.</span>
                 </span>
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>

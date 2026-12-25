@@ -1,6 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { agent, provider, requestsTo, restoreMocks, routerStream, routerText, sendArgs, setup } from "./fixtures";
-import { needsComposition } from "./composition";
+import { graphicReview, needsComposition } from "./composition";
 import { fonts } from "./font-guide";
 import { soundGuide } from "./sound-guide";
 import { planRequest } from "../convex/agent/planner";
@@ -59,6 +59,75 @@ test("décompose une création mêlant plusieurs métiers et garde le chemin cou
   expect(needsComposition("Change le texte de la bulle dans la deuxième case")).toBe(false);
   expect(needsComposition("Comment composer une planche en trois cases avec des effets ?")).toBe(false);
   expect(needsComposition("Dessine un panorama de nuit.")).toBe(false);
+  expect(needsComposition("Dessine une planche de poursuite.")).toBe(true);
+  expect(needsComposition("Génère une page avec des onomatopées.")).toBe(true);
+  expect(needsComposition("Peux-tu me faire deux pages de combat ?")).toBe(true);
+  expect(needsComposition("Génère une page avec son héroïne.")).toBe(false);
+  expect(graphicReview("Fais une scène en deux cases sans bruitage.", layout)).toBeUndefined();
+  expect(graphicReview("Dessine des cases muettes.", layout)).toBeUndefined();
+  expect(graphicReview("Crée une page sans dialogues, avec des effets sonores.", layout)?.missing).toEqual(["addSound"]);
+  expect(graphicReview("Crée une planche avec des trames mais sans bruitages.", layout)?.missing).toEqual(["addEffect"]);
+  expect(graphicReview("Dessine cette page sans bruitage ni effet.", layout)).toBeUndefined();
+});
+
+test("un effet oublié passe sous le son de la même case, avec le bon lien dans le détail", async () => {
+  const { alice, state, queued } = await setup();
+  const sound = { ...ink.commands[1], panelId: "sea" };
+  const answers = [layout, plan(sound), plan(ink.commands[0])];
+  spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (new Request(input, init).url.endsWith("/endpoints")) return Response.json({ endpoints: [] });
+    return reply(answers.shift());
+  });
+  await alice.mutation(agent.turns.send, { ...sendArgs, text });
+  await queued.shift()();
+  const [turn] = (await state()).turns;
+  expect(JSON.parse(turn.plan).commands).toEqual([...layout.commands, ink.commands[0], sound]);
+  expect(turn.operations.at(-2)).toMatchObject({ status: "done", correctedCommands: [3] });
+});
+
+test("une finition valide mais incomplète déclenche une correction limitée aux outils oubliés", async () => {
+  const { alice, state, queued } = await setup();
+  const requests = [];
+  const answers = [layout, plan(ink.commands[0]), plan(ink.commands[1])];
+  spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const req = new Request(input, init);
+    if (req.url.endsWith("/endpoints")) return Response.json({ endpoints: [] });
+    requests.push(await req.json());
+    return reply(answers.shift());
+  });
+  await alice.mutation(agent.turns.send, { ...sendArgs, text });
+  await queued.shift()();
+  const [turn] = (await state()).turns;
+  expect(turn).toMatchObject({ status: "approval", calls: 3, outputs: [] });
+  expect(JSON.parse(turn.plan).commands).toEqual([...layout.commands, ...ink.commands]);
+  const last = requests[2];
+  const schema = JSON.parse(routerText(last.messages[0]).trim().split("\n").at(-1));
+  expect(schema.properties.commands.items.anyOf.map(c => c.properties.tool.enum[0])).toEqual(["addSound", "addEffect"]);
+  const input = JSON.parse(routerText(last.messages.at(-1)).split("\n").at(-1));
+  expect(input.missing).toEqual(["addSound"]);
+  expect(input.cadres.map(c => c.id)).toEqual(["sky", "sea"]);
+  expect(input.structure.commands.at(-1)).toEqual(ink.commands[0]);
+  expect(turn.operations.at(-2)).toMatchObject({ tool: "repairPlan", status: "done", correctedCommands: [4] });
+});
+
+test("une relecture de séquence ne peut ni remplacer le plan ni commander une illustration", async () => {
+  const { alice, state, queued } = await setup();
+  const first = plan(
+    { tool: "createLayout", layout: "split", frames: [{ id: "sky" }, { id: "sea" }] },
+    ...["sky", "sea"].map(id => ({ tool: "generateImage", id, prompt: "Le quai" })),
+  );
+  const answers = [first, plan({ tool: "generateImage", id: "autre", prompt: "Autre dessin" })];
+  spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (new Request(input, init).url.endsWith("/endpoints")) return Response.json({ endpoints: [] });
+    return reply(answers.shift());
+  });
+  await alice.mutation(agent.turns.send, { ...sendArgs, text: "Génère la suite en deux cases" });
+  await queued.shift()();
+  const [turn] = (await state()).turns;
+  expect(turn).toMatchObject({ status: "approval", calls: 2, outputs: [] });
+  expect(JSON.parse(turn.plan)).toEqual(first);
+  expect(turn.operations.at(-1)).toMatchObject({ status: "review", tool: "repairPlan" });
+  expect(queued).toHaveLength(0);
 });
 
 test("corrige seulement la finition invalide et soumet le plan complet avant tout dessin", async () => {
