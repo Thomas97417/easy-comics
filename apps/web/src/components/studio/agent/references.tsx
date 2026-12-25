@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 import { useStory } from "../script/story-studio";
 import { MemoryDialog } from "./narrative-memory";
 import { ReferenceCards } from "./reference-cards";
-import { ReferenceList, referenceLists } from "./reference-list";
-import type { ReferencePreview } from "./reference-preview";
+import { ReferenceList } from "./reference-list";
+import { referenceLists, type ReferencePreview } from "./reference-preview";
 
 function AlwaysIncluded({ pageName }: { pageName: string }) {
   return (
@@ -29,8 +29,7 @@ function AlwaysIncluded({ pageName }: { pageName: string }) {
 export function References({ preview }: { preview: ReferencePreview }) {
   const { openAgent, seriesSection } = useStory();
   const { title, pageName, activeCards } = preview;
-  const { included, once, available, waiting } = referenceLists(preview);
-  const count = included.length + once.length;
+  const { included, once, available, waiting, count } = referenceLists(preview);
   const body = useRef<HTMLDivElement>(null);
   const focused = useRef<{ id: string; element: HTMLElement; keyboard: boolean } | null>(null);
 
@@ -91,8 +90,8 @@ export function References({ preview }: { preview: ReferencePreview }) {
                 {count === 0 && <p className="rounded-xl border border-dashed p-4 text-muted-foreground">
                   Aucune référence supplémentaire.
                 </p>}
-                <ReferenceList rows={once} label="Pour ce message uniquement" active />
-                <ReferenceList rows={included} label="Pour cette conversation" active />
+                <ReferenceList preview={preview} rows={once} label="Pour ce message uniquement" active />
+                <ReferenceList preview={preview} rows={included} label="Pour cette conversation" active />
               </section>
               <AlwaysIncluded pageName={pageName} />
             </div>
@@ -100,8 +99,8 @@ export function References({ preview }: { preview: ReferencePreview }) {
               <h3 className="flex items-center gap-2 text-base font-semibold">
                 <CirclePlus className="size-5 text-muted-foreground" /> Autres références
               </h3>
-              <ReferenceList rows={available} label="À activer" />
-              <ReferenceList rows={waiting} label="Indisponibles pour ce message" />
+              <ReferenceList preview={preview} rows={available} label="À activer" />
+              <ReferenceList preview={preview} rows={waiting} label="Indisponibles pour ce message" />
               <ReferenceCards preview={preview} allIncluded={!waiting.length && !available.length} />
             </section>
           </div>

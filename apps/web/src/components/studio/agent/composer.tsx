@@ -141,7 +141,7 @@ export function Composer({
       )}
       <form
         aria-label={revising ? "Réviser le découpage" : "Écrire à l’agent"}
-        className="z-10 flex max-h-[65%] shrink-0 flex-col overflow-y-auto overscroll-contain border-t bg-card p-3 [scrollbar-width:thin]"
+        className="z-10 flex max-h-[clamp(65%,23rem,85%)] shrink-0 flex-col overflow-y-auto overscroll-contain border-t bg-card p-3 [scrollbar-width:thin]"
         onSubmit={async (event) => {
           event.preventDefault();
           if (!canSend) return;
@@ -182,7 +182,7 @@ export function Composer({
           } : undefined,
         }} /> : <span id={contextId} className="sr-only">{page.name}</span>}
         <div className="flex min-h-20 flex-col overflow-y-auto rounded-xl border border-input bg-background transition-colors focus-within:border-foreground/50 [scrollbar-width:thin]">
-          {!sending && <div className="shrink-0">
+          {!sending && <div className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
             {unsent && (
               <div className="px-3 pt-2 text-xs">
                 <p className="line-clamp-2 whitespace-pre-wrap text-muted-foreground">{unsent}</p>

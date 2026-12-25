@@ -66,7 +66,11 @@ test("un échec de transfert retire la bulle et restitue le texte et la pièce j
       fireEvent.change(form.querySelector('input[type="file"]'), { target: { files: [image] } });
       const text = "  Éclaire le phare.\n";
       typeMessage(text);
-      fireEvent.click(ui.getByRole("button", { name: /^Références/ }));
+      const references = ui.getByRole("button", { name: /^Références/ });
+      expect(references.textContent).toContain("Cet envoi uniquement");
+      expect(references.textContent).toContain("Phare.png");
+      expect(within(references).getByText("2")).toBeTruthy();
+      fireEvent.click(references);
       expect(ui.getByRole("list", { name: "Pour ce message uniquement" }).textContent).toContain("Phare.png");
       fireEvent.click(ui.getByRole("button", { name: "Retour à la conversation" }));
       expect(field().value).toBe(text);

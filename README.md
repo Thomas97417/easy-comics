@@ -282,7 +282,9 @@ Dans la barre flottante, cliquer sur le compteur pour relire, corriger ou retire
 
 ### Références et mémoire narrative
 
-Dans **Agent IA**, cliquer sur **Références** au-dessus du message pour ouvrir **Trame → Références IA**. **Références jointes** distingue les choix de la conversation des éléments réservés à ce message. Le compteur porte sur les éléments joints à la demande en cours. Les échanges récents, la liste des pages et les informations sur les calques de la page active figurent à part dans **Toujours inclus**.
+Dans **Agent IA**, le bouton **Références** au-dessus du message résume ce qui accompagnera la demande en cours. Il indique les extraits de la trame, le nombre de pages de mémoire et les fiches retenues. **Cet envoi uniquement** regroupe le récapitulatif, les annotations et les pièces jointes du message. Le compteur exclut le contexte toujours inclus, affiché sous la sélection.
+
+Survoler le bouton pour voir le détail des références. Cliquer sur **Gérer** ou **Ajouter** pour ouvrir **Trame → Références IA**. Le même compteur figure dans **Références jointes**. Les échanges récents, la liste des pages et les informations sur les calques de la page active figurent à part dans **Toujours inclus**.
 
 Dans **Autres références**, activer une source disponible pour la faire passer dans la sélection. Une option activée sans contenu reste dans **Indisponibles pour ce message**. Les raccourcis **À créer dans Série** ouvrent la rubrique où préparer les repères manquants. Cliquer sur le nom de la conversation ou sur **Retour à la conversation** pour reprendre le brouillon avec ses pièces jointes.
 

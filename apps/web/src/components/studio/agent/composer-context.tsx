@@ -1,9 +1,28 @@
 import { useContext, useLayoutEffect } from "react";
-import { BookOpen, BookOpenCheck, ChevronRight, FileText } from "lucide-react";
+import { BookOpen, BookOpenCheck, ChevronRight } from "lucide-react";
 import { comicPages } from "@/lib/comic/format";
+import { cn } from "@/lib/utils";
 import { StoryStudio } from "../script/story-studio";
 import { ActionTooltip } from "./action-tooltip";
 import type { ReferencePreview } from "./reference-preview";
+import { ConversationChips, MessageExtras, referenceSummary } from "./reference-summary";
+
+function referenceLabel(preview: ReferencePreview, summary: ReturnType<typeof referenceSummary>) {
+  const { cards, activeCards, includeMemory, story, plan } = preview;
+  const { conversation, message, count } = summary;
+  const active = activeCards.length;
+  const sheets = active === 1 ? "1 fiche active" : active ? active + " fiches actives" : "Aucune fiche active";
+  const memory = includeMemory
+    ? "Mémoire narrative activée · " + (story.length ? comicPages(story.length) : "Aucune page à inclure")
+    : "Mémoire narrative désactivée";
+  return [
+    "Références", cards.length && sheets, memory, !plan.enabled && "Extraits désactivés",
+    count === 0 ? "Contexte seul" : count === 1 ? "1 référence jointe" : count + " références jointes",
+    ...conversation.filter(item => item.kind !== "memory").map(item => item.detail),
+    message.length && "Pour ce message uniquement", ...message.map(item => item.detail),
+    "Toujours inclus · Échanges récents, liste des pages, calques et textes de " + preview.pageName,
+  ].filter(Boolean).join(" · ");
+}
 
 export function ComposerContext({ id, preview }: { id: string; preview: ReferencePreview }) {
   const studio = useContext(StoryStudio);
@@ -14,50 +33,42 @@ export function ComposerContext({ id, preview }: { id: string; preview: Referenc
     target.onChange(preview);
     return () => target.onChange(null);
   }, [target, preview]);
-  const { pageName, plan, includeMemory, story, guide, cards, activeCards: active, recap } = preview;
-  const pages = includeMemory && story.length;
-  const summary = [
-    guide?.enabled && guide.name,
-    plan.parts.length && "Extraits de la trame",
-    active.length && (active.length === 1 ? "1 fiche" : active.length + " fiches"),
-    pages && "Mémoire (" + comicPages(story.length) + ")",
-    recap?.enabled && "Récapitulatif",
-  ].filter(Boolean).join(" · ");
-  const Book = summary ? BookOpenCheck : BookOpen;
-  const memory = includeMemory
-    ? "Mémoire narrative activée · " + (pages ? comicPages(story.length) : "Aucune page à inclure")
-    : "Mémoire narrative désactivée";
-  const count = active.length === 1 ? "1 fiche active" : active.length ? active.length + " fiches actives" : "Aucune fiche active";
-  const excerpts = plan.parts.length ? "Extraits · " + plan.parts.map(part => part.label).join(", ") :
-    plan.enabled ? "Aucun extrait joint" : "Extraits désactivés";
-  const universe = guide && guide.name + (guide.enabled ? " · Texte entier joint" : " · Non joint");
-  const label = ["Références", cards.length && count, memory, universe, excerpts, recap?.enabled && "Récapitulatif"].filter(Boolean).join(" · ");
 
+  const summary = referenceSummary(preview);
+  const { conversation, message, count } = summary;
+  const Book = count ? BookOpenCheck : BookOpen;
   return (
-    <ActionTooltip description={
-      <span className="grid gap-1">
-        <strong>Gérer les références dans Trame</strong>
-        {universe && <span>{universe}</span>}
-        <span>{excerpts}</span>
-        <span>{memory}</span>
-        {!!cards.length && <span className="line-clamp-3 wrap-anywhere">{active.length ? "Fiches · " + active.map(card => card.name).join(", ") : count}</span>}
-        {recap?.enabled && <span>Récapitulatif joint</span>}
+    <ActionTooltip className="max-w-[min(22rem,calc(100vw-1rem))]" description={
+      <span className="studio-scroll-area grid max-h-[calc(var(--available-height)-0.75rem)] min-w-0 gap-1 overflow-y-auto overscroll-contain wrap-anywhere">
+        {conversation.length > 0 && <strong>Pour cette conversation</strong>}
+        {conversation.map(item => <span key={item.kind}>{item.detail}</span>)}
+        {message.length > 0 && <strong>Pour ce message uniquement</strong>}
+        {message.map(item => <span key={item.kind}>{item.detail}</span>)}
+        {count === 0 && <span>Ajoutez des références dans Trame.</span>}
+        <strong>Toujours inclus</strong>
+        <span>Échanges récents, liste des pages, calques et textes de « {preview.pageName} »</span>
       </span>
     }>
-      <button type="button" aria-label={label} aria-haspopup="dialog"
+      <button type="button" aria-label={referenceLabel(preview, summary)} aria-haspopup="dialog"
         onClick={event => {
           event.currentTarget.focus({ preventScroll: true });
           studio?.openReferences();
         }}
-        className="group -mx-1 mb-1.5 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-md p-1 text-left text-xs leading-4 hover:bg-muted">
-        <span id={id} className="flex min-w-0 flex-1 items-center gap-1.5">
-          <FileText aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate font-semibold" title={pageName}>{pageName}</span>
+        className="group -mx-1.5 mb-1.5 flex min-w-0 shrink-0 cursor-pointer flex-col gap-1.5 rounded-lg px-1.5 py-1 text-left text-xs leading-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring">
+        <span className="flex w-full min-w-0 items-center gap-1.5 font-semibold">
+          <Book aria-hidden="true" className={cn("size-4 shrink-0", count ? "text-primary" : "text-muted-foreground")} />
+          {count ? "Références jointes" : "Références"}
+          <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] leading-3 tabular-nums",
+            count ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground")}>{count}</span>
+          <span className="ml-auto flex items-center gap-0.5 font-medium text-primary group-hover:underline">
+            {count ? "Gérer" : "Ajouter"} <ChevronRight aria-hidden="true" className="size-3.5" />
+          </span>
         </span>
-        <span className="flex items-center gap-1 font-medium text-primary group-hover:underline">
-          <Book aria-hidden="true" className="size-3.5" /> Références <ChevronRight className="size-3.5" />
+        <ConversationChips items={conversation} />
+        <MessageExtras items={message} />
+        <span className="w-full truncate text-[11px] text-muted-foreground">
+          <span className="font-semibold">Inclus</span> · Échanges, pages, calques et textes (<span id={id} className="font-medium">{preview.pageName}</span>)
         </span>
-        {summary && <span className="w-full text-[11px] text-muted-foreground">{summary}</span>}
       </button>
     </ActionTooltip>
   );

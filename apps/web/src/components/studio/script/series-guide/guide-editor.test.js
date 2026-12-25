@@ -39,8 +39,11 @@ test("le texte privé de la série se modifie dans Série et se désactive indé
     await click(ui.getByRole("switch", { name: /Joindre le récapitulatif/ }));
     expect(ui.getByRole("list", { name: "Pour ce message uniquement" }).textContent).toContain("Récapitulatif");
     await click(button("Retour à la conversation"));
+    expect(references.textContent).toContain("Cet envoi uniquement");
+    expect(references.textContent).toContain("Récapitulatif");
     await send("Prépare la suite.");
     await waitFor(() => expect(agent.sent).toHaveLength(1));
+    expect(references.textContent).not.toContain("Récapitulatif");
     expect(agent.sent[0]).toMatchObject({ seriesId: "phare", expectedCardIds: [] });
     const context = JSON.parse(agent.sent[0].context);
     expect(context.previousEpisodes[0].title).toBe("L’arrivée");

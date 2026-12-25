@@ -431,6 +431,8 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const attachments = getByRole("button", { name: "Ajouter une pièce jointe" });
     const mode = getByRole("button", { name: "Mode d’application · Aperçu" });
     const references = getByRole("button", { name: /^Références · Mémoire narrative activée · Aucune page à inclure/ });
+    expect(within(references).getByText("0")).toBeTruthy();
+    expect(references.textContent).not.toContain("Mémoire");
     const models = getByRole("button", { name: "Modèles et réglages" });
     for (const action of [attachments, models]) {
       expect(composer.contains(action)).toBe(true);
@@ -455,11 +457,15 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const sketch = new File(["croquis"], "croquis.png", { type: "image/png" });
     fireEvent.change(composer.querySelector('input[type="file"]'), { target: { files: [sketch] } });
     const draftAttachments = within(composer).getByRole("list", { name: "Pièces jointes" });
+    expect(within(references).getByText("1")).toBeTruthy();
+    expect(references.textContent).toContain("croquis.png");
     const previewSketch = within(draftAttachments).getByRole("button", { name: "Agrandir « croquis.png »" });
     expect(previewSketch.type).toBe("button");
     expect(previewSketch.querySelector("img")?.src).toStartWith("blob:");
     expect(fetchImage).not.toHaveBeenCalled();
     fireEvent.click(within(draftAttachments).getByRole("button", { name: "Retirer croquis.png" }));
+    expect(within(references).getByText("0")).toBeTruthy();
+    expect(references.textContent).not.toContain("Cet envoi uniquement");
     expect(within(composer).queryByRole("list", { name: "Pièces jointes" })).toBeNull();
     expect(getByRole("textbox", message).value).toBe(draft);
 
