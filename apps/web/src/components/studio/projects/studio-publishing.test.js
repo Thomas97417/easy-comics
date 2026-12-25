@@ -3,7 +3,7 @@ import { act, fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { newPage } from "@/lib/comic/model";
 import { newSequence } from "@/lib/comic/webtoon";
 import { currentDraftKey, listLocalDrafts, readDraft, writeDraft } from "@/lib/comic/storage";
-import { chapters, mount, project, series, setupProjectTabs } from "./project-tabs-test-utils";
+import { chapters, delayedPage, mount, project, series, setupProjectTabs } from "./project-tabs-test-utils";
 
 setupProjectTabs();
 
@@ -58,6 +58,25 @@ test("la première publication sépare les titres et affiche la progression dans
   expect(submit.disabled).toBe(false);
   expect(submit.querySelector('svg[class*="animate-spin"]')).toBeNull();
   expect(chapter.value).toBe("  La fugue  ");
+});
+
+test("le sélecteur distingue les séries aux titres proches et garde le titre du chapitre", async () => {
+  const cloud = await mockDraft();
+  const publish = spyOn(cloud, "publishSavedComic");
+  const choices = delayedPage();
+  const sequel = { ...series, _id: "suite", title: "Le Dernier Dragon · Les gardiens de la montagne", chapterCount: 12 };
+  choices.resolve([series, sequel]);
+  const { ui, button } = await mount(project, url, project.title, { queries: { "comicSeries:listMine": choices } });
+  fireEvent.click(button("Publier"));
+  const dialog = within(await ui.findByRole("dialog", { name: "Publier un chapitre" }));
+  enterTitle(dialog.getByLabelText("Titre du chapitre"), "Les adieux");
+  fireEvent.mouseDown(dialog.getByRole("button", { name: "Nouvelle série" }), { button: 0 });
+  expect(await ui.findByRole("menuitemradio", { name: `${series.title} 2 chapitres` })).toBeTruthy();
+  fireEvent.click(ui.getByRole("menuitemradio", { name: `${sequel.title} 12 chapitres` }));
+  expect(await dialog.findByRole("button", { name: sequel.title })).toBeTruthy();
+  expect(dialog.getByText("Ce projet deviendra le chapitre 13.")).toBeTruthy();
+  expect(dialog.getByLabelText("Titre du chapitre").value).toBe("Les adieux");
+  expect(publish).not.toHaveBeenCalled();
 });
 
 test("les modifications sont synchronisées après huit secondes sans publier", async () => {

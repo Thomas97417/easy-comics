@@ -5,11 +5,12 @@ import { Button } from "@/components/ui/button";
 import { DialogClose, DialogFooter } from "@/components/ui/dialog";
 import type { SavedProject } from "@/lib/comic/cloud";
 import { comicSequences, comicPages } from "@/lib/comic/format";
+import { attachSiteScrollbars } from "@/lib/site-scrollbars";
 import { cn } from "@/lib/utils";
 import { creationButton, publishButton } from "./creation-ui";
 import { ProjectCover } from "./project-cover";
 
-export const chapterDialogWidth = "sm:max-w-[min(46rem,calc(100%-2rem))]";
+export const chapterDialogClass = "grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-[min(46rem,calc(100%-2rem))]";
 export const chapterDialogSubmit = cn(publishButton, "mr-[3px] mb-[3px]");
 
 export function ChapterPublishButton({ project, progress, disabled, label, onClick }: {
@@ -38,7 +39,7 @@ export function ChapterPublishButton({ project, progress, disabled, label, onCli
 
 export function ChapterDialogLayout({ project, busy, children }: { project: SavedProject; busy: boolean; children: ReactNode }) {
   return (
-    <div className="grid min-w-0 sm:grid-cols-[36%_minmax(0,1fr)]">
+    <div ref={attachSiteScrollbars} className="grid min-h-0 min-w-0 overflow-y-auto overscroll-contain sm:grid-cols-[36%_minmax(0,1fr)]">
       <div className="flex items-center border-b bg-muted/50 sm:flex-col sm:justify-center sm:border-r sm:border-b-0">
         <ProjectCover project={project} disabled={busy} className="h-26 w-24 shrink-0 p-2.5 sm:h-72 sm:w-full sm:flex-1 sm:p-6 sm:[&>img]:max-h-62" />
         <div className="min-w-0 p-4 sm:w-full sm:border-t sm:py-5 sm:text-center">

@@ -13,7 +13,7 @@ import { ComicRequestError, publishSavedComic, type OwnedSeries, type SavedProje
 import { ComicDialogContent } from "../comic-dialog";
 import { ComicLoading } from "../comic-layout";
 import { SeriesTagPicker } from "../series/series-tag-picker";
-import { ChapterDialogActions, ChapterDialogLayout, ChapterPublishButton, chapterDialogWidth } from "./chapter-dialog-layout";
+import { ChapterDialogActions, ChapterDialogLayout, ChapterPublishButton, chapterDialogClass } from "./chapter-dialog-layout";
 import { ScheduledRelease, ReleaseFields } from "./release-calendar";
 import { ChapterSeriesPicker } from "./chapter-series-picker";
 import { ChapterUpdateDialog } from "./chapter-update-dialog";
@@ -134,8 +134,8 @@ function FirstPublication({ initial, onClose, studio }: { initial: SavedProject;
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <ComicDialogContent title="Publier un chapitre" className={chapterDialogWidth} busy={busy}>
-          <form onSubmit={submit}>
+      <ComicDialogContent title="Publier un chapitre" className={chapterDialogClass} busy={busy}>
+          <form className="grid min-h-0" onSubmit={submit}>
             <ChapterDialogLayout project={project} busy={busy}>
               <ChapterSeriesPicker
                 webtoon={webtoon} series={series} onSelect={(value) => { setChoice(value ?? null); setDate(undefined); }} title={seriesTitle} onTitleChange={setSeriesTitle} disabled={busy}

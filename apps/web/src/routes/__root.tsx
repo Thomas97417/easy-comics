@@ -2,7 +2,6 @@ import type { ConvexQueryClient } from "@convex-dev/react-query";
 import { env } from "@my-better-t-app/env/web";
 import type { QueryClient } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
-import { OverlayScrollbars } from "overlayscrollbars";
 import "overlayscrollbars/overlayscrollbars.scriptingenabled.css";
 import "@fontsource-variable/inter";
 import headlineFont from "@fontsource/anton/files/anton-latin-400-normal.woff2?url";
@@ -27,6 +26,7 @@ import { getSessionCookie } from "better-auth/cookies";
 
 import { PrivatePrefetchSession } from "@/components/private-prefetch-session";
 import type { createPrivatePrefetch } from "@/lib/route-prefetch";
+import { attachSiteScrollbars } from "@/lib/site-scrollbars";
 import { Toaster } from "@/components/ui/toast";
 import { AgentNotifications } from "@/components/studio/agent/agent-notifications";
 import { authClient, clientRouteAuth } from "@/lib/auth-client";
@@ -155,16 +155,7 @@ function RootDocument({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!hasOverlayScrollbars) return;
-    const scrollbars = OverlayScrollbars(document.body, {
-      scrollbars: {
-        theme: "site-scrollbar",
-        clickScroll: "instant",
-        autoHide: "scroll",
-        autoHideDelay: 1200,
-        autoHideSuspend: true,
-      },
-    });
-    return () => scrollbars.destroy();
+    return attachSiteScrollbars(document.body);
   }, [hasOverlayScrollbars]);
 
   return (

@@ -11,7 +11,7 @@ import { comicActionMessage, publishSavedComic, type SavedProject } from "@/lib/
 import { comicPages } from "@/lib/comic/format";
 import { unpublished } from "@/lib/comic/versions";
 import { ComicDialogContent } from "../comic-dialog";
-import { ChapterDialogActions, ChapterDialogLayout, ChapterPublishButton, chapterDialogSubmit, chapterDialogWidth } from "./chapter-dialog-layout";
+import { ChapterDialogActions, ChapterDialogLayout, ChapterPublishButton, chapterDialogClass, chapterDialogSubmit } from "./chapter-dialog-layout";
 import { readButton } from "./creation-ui";
 import { SynopsisField } from "./synopsis-field";
 import { TitleField } from "./title-field";
@@ -64,7 +64,7 @@ export function ChapterUpdateDialog({ project: initial, onClose }: { project: Sa
   return (
     <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
       <ComicDialogContent title={changed ? "Mettre à jour le chapitre" : offline ? "Remettre en ligne" : "Chapitre à jour"}
-        className={chapterDialogWidth} busy={busy}>
+        className={chapterDialogClass} busy={busy}>
         <ChapterDialogLayout project={project} busy={busy}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
