@@ -39,12 +39,12 @@ export function ComposerContext({ id, preview }: { id: string; preview: Referenc
     return () => target.onChange(null);
   }, [target, preview]);
 
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   // Les conversations déjà visitées restent montées. Relire le choix en revenant sur un fil.
   useLayoutEffect(() => {
     if (!preview.selected) return;
     const saved = readLocalValue(summaryKey);
-    if (saved !== null) setExpanded(saved !== "collapsed");
+    if (saved !== null) setExpanded(saved === "expanded");
   }, [preview.selected]);
 
   function changeVisibility(open: boolean) {

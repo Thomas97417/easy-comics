@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { act, fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { withStudio } from "./conversations-test-utils";
 
-test("replier l’aperçu conserve la demande, le compteur et l’accès aux références dans chaque fil", () =>
+test("l’aperçu est replié par défaut et conserve le choix d’affichage entre les conversations", () =>
   withStudio(async ({ agents, ui, agent, field, typeMessage, openDraft, choose }) => {
     const click = element => act(async () => fireEvent.click(element));
     const toggle = expanded => ui.getByRole("button", { name: /plier l’aperçu des références/, expanded });
@@ -10,7 +10,10 @@ test("replier l’aperçu conserve la demande, le compteur et l’accès aux ré
     await click(agents());
     await ui.findByRole("textbox", { name: "Message à l’agent" });
     typeMessage("Continue le dialogue.");
+    expect(within(references()).getByText("2")).toBeTruthy();
+    await click(toggle(false));
     const panel = document.getElementById(toggle(true).getAttribute("aria-controls"));
+    expect(panel.hidden).toBe(false);
     expect(panel.textContent).toContain("Iris");
     const before = agent.mutations.length;
     await click(toggle(true));

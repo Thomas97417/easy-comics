@@ -284,7 +284,7 @@ Dans la barre flottante, cliquer sur le compteur pour relire, corriger ou retire
 
 Dans **Agent IA**, le bouton **Références** au-dessus du message résume ce qui accompagnera la demande en cours. Il indique les extraits de la trame, le nombre de pages de mémoire et les fiches retenues. **Cet envoi uniquement** regroupe le récapitulatif, les annotations et les pièces jointes du message. Le compteur exclut le contexte toujours inclus, affiché sous la sélection.
 
-Le chevron à droite de **Gérer** ou **Ajouter** replie ou déplie l’aperçu. Le navigateur mémorise ce choix pour les prochaines conversations. Même replié, le bouton garde le compteur à jour et affiche les détails au survol. Replier l’aperçu laisse la sélection intacte.
+L’aperçu est replié par défaut. Le chevron à droite de **Gérer** ou **Ajouter** permet de le déplier ou de le replier. Le navigateur mémorise le dernier choix, même après un rechargement. Le compteur reste visible et les détails sont accessibles au survol dans les deux cas. Replier l’aperçu laisse la sélection intacte.
 
 Cliquer sur **Gérer** ou **Ajouter** pour ouvrir **Trame → Références IA**. Le même compteur figure dans **Références jointes**. Les échanges récents, la liste des pages et les informations sur les calques de la page active figurent à part dans **Toujours inclus**.
 
