@@ -8,7 +8,7 @@ import { ComicDialogContent } from "../comic-dialog";
 import { ComicLoading, ComicLoadMore } from "../comic-layout";
 
 export function CorrectionPicker({ series, onSelect, onBack }: {
-  series: OwnedSeries; onSelect: (id: string) => void; onBack: () => void;
+  series: Pick<OwnedSeries, "_id" | "title">; onSelect: (id: string) => void; onBack: () => void;
 }) {
   const { results, loadMore, status } = usePaginatedQuery(api.comicSeries.studioChapters,
     { seriesId: series._id }, { initialNumItems: 20 });

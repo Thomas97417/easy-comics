@@ -460,6 +460,8 @@ En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `r
 
 Le **Titre du chapitre** est indépendant du titre de la série et du nom du brouillon. À la première publication, le formulaire propose le nom du brouillon. Lors d’une mise à jour, il reprend le titre public. Une sortie programmée conserve le titre choisi au moment de la programmation.
 
+Pendant l’envoi, choisir **Réduire** pour continuer à naviguer et ajouter d’autres chapitres à la file. Une série marquée **En création** peut déjà recevoir la suite. Le panneau **Publications** affiche les étapes et donne accès aux chapitres publiés. Les envois se font un par un. En cas d’échec, les chapitres suivants de la même série attendent une reprise avec **Réessayer** ou le retrait du chapitre en échec. Les autres séries continuent. Garder l’onglet ouvert sans le recharger jusqu’à la fin des envois.
+
 Si seul le titre change, **Mes créations** et l’atelier enregistrent une nouvelle révision dans Convex en conservant l’archive R2 et la miniature privée. L’historique permet de retrouver le titre précédent. Le titre du brouillon ou de la version consultée prévaut sur celui de l’archive jusqu’à la prochaine sauvegarde complète.
 
 Lors d’une sauvegarde complète, le navigateur envoie l’archive à R2 et indique à Convex la longueur du manifeste JSON en octets. Convex demande au Worker les quatre octets d’en-tête et le manifeste dans une seule lecture. Si le client omet la longueur, Convex lit d’abord l’en-tête. Le serveur compare la longueur réelle à celle reçue, limite le manifeste à 2 Mio et vérifie que la taille des images déclarées correspond au reste de l’archive. La validation ne transfère aucune des images du brouillon à Convex.

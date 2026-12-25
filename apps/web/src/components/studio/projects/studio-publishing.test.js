@@ -25,7 +25,7 @@ function enterTitle(input, value) {
   fireEvent.keyUp(input, { key: "e" });
 }
 
-test("la première publication sépare les titres et affiche la progression dans le bouton", async () => {
+test("la première publication sépare les titres et affiche les étapes sans déplacer le bouton", async () => {
   const cloud = await mockDraft();
   const pending = Promise.withResolvers();
   const publish = spyOn(cloud, "publishSavedComic").mockReturnValue(pending.promise);
@@ -42,22 +42,55 @@ test("la première publication sépare les titres et affiche la progression dans
   expect(submit.disabled).toBe(true);
   enterTitle(chapter, "  La fugue  ");
   expect(seriesTitle.value).toBe("Les marées");
-  fireEvent.click(submit);
+  await act(async () => fireEvent.click(submit));
   expect(publish.mock.calls[0][0].title).toBe(project.title);
   expect(publish.mock.calls[0][1]).toMatchObject({ chapterTitle: "La fugue", seriesTitle: "Les marées" });
   expect(submit.disabled).toBe(true);
   expect(submit.getAttribute("aria-busy")).toBe("true");
   expect(submit.textContent).toBe("Publier le chapitre");
   expect(submit.querySelector('svg[class*="animate-spin"]')).toBeTruthy();
-  expect(dialog.getByRole("status").classList.contains("sr-only")).toBe(true);
+  expect(dialog.getByRole("button", { name: "Réduire" }).disabled).toBe(false);
+  expect(dialog.getByRole("progressbar", { name: "Préparation des planches" }).value).toBe(0);
   expect(dialog.getByRole("status").textContent).toContain("0/1");
-  act(() => publish.mock.calls[0][2](1));
-  expect(dialog.getByRole("status").textContent).toBe("Envoi de la publication…");
+  const report = publish.mock.calls[0][2];
+  act(() => report({ phase: "uploading", completed: 1, total: 2 }));
+  expect(dialog.getByRole("progressbar", { name: "Envoi des fichiers" }).value).toBe(1);
+  expect(dialog.getByRole("status").textContent).toContain("1/2");
+  act(() => report({ phase: "finalizing" }));
+  expect(dialog.getByRole("status").textContent).toBe("Finalisation de la publication…");
   await act(async () => pending.reject(new Error("Échec du transfert")));
   expect(dialog.getByRole("alert")).toBeTruthy();
   expect(submit.disabled).toBe(false);
   expect(submit.querySelector('svg[class*="animate-spin"]')).toBeNull();
   expect(chapter.value).toBe("  La fugue  ");
+});
+
+test("réduire conserve l’envoi, ses champs et la page courante, même après une reprise", async () => {
+  const cloud = await mockDraft();
+  const pending = Promise.withResolvers();
+  const publish = spyOn(cloud, "publishSavedComic").mockReturnValueOnce(pending.promise).mockResolvedValue({ publicationId: "chapter" });
+  const { ui, button, router } = await mount(project, url, project.title);
+  fireEvent.click(button("Publier"));
+  const dialog = within(await ui.findByRole("dialog"));
+  enterTitle(dialog.getByLabelText("Titre du chapitre"), "La fugue");
+  fireEvent.click(dialog.getByRole("button", { name: "Publier le chapitre" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Réduire" }));
+  await waitFor(() => expect(ui.queryByRole("dialog")).toBeNull());
+  const dock = within(await ui.findByRole("complementary", { name: "Suivi des publications" }));
+  expect(dock.getByText("La fugue")).toBeTruthy();
+  expect(publish.mock.calls[0][3].aborted).toBe(false);
+  expect(window.dispatchEvent(new window.Event("beforeunload", { cancelable: true }))).toBe(false);
+  await act(async () => pending.reject(new Error("Transfert interrompu")));
+  expect(dock.getByRole("alert")).toBeTruthy();
+  fireEvent.click(dock.getByRole("button", { name: "Réessayer" }));
+  const link = await dock.findByRole("link", { name: "Voir le chapitre" });
+  expect(link.getAttribute("href")).toBe("/publications/chapter");
+  expect(publish).toHaveBeenCalledTimes(2);
+  expect(publish.mock.calls[1][1]).toEqual(publish.mock.calls[0][1]);
+  expect(window.dispatchEvent(new window.Event("beforeunload", { cancelable: true }))).toBe(true);
+  expect(router.state.location.pathname).toBe("/atelier");
+  fireEvent.click(dock.getByRole("button", { name: "Fermer · La fugue" }));
+  expect(ui.queryByRole("complementary", { name: "Suivi des publications" })).toBeNull();
 });
 
 test("le sélecteur distingue les séries aux titres proches et garde le titre du chapitre", async () => {

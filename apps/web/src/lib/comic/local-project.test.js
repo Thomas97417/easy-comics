@@ -36,7 +36,10 @@ test("la publication envoie les titres du chapitre et de la série séparément"
   const request = spyOn(transfer, "request").mockResolvedValue(Response.json({ publicationId: "chapitre" }));
   try {
     await writeDraft(cloudKey, draft);
-    await publishSavedComic(project, { chapterTitle: "La fugue", seriesTitle: "Le Phare en fuite", description: "" }, () => {});
+    const progress = [];
+    await publishSavedComic(project, { chapterTitle: "La fugue", seriesTitle: "Le Phare en fuite", description: "" },
+      state => progress.push(state));
+    expect(progress).toEqual([{ phase: "preparing", completed: 1, total: 1 }, { phase: "finalizing" }]);
     const [path, , { body }] = request.mock.calls[0];
     expect(path).toBe("/comics/publication");
     expect(body.get("chapterTitle")).toBe("La fugue");

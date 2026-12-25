@@ -26,7 +26,7 @@ export function ReleaseFields({ existing, date, setDate, season, setSeason, busy
       </label>
       {existing ? (
         <label className="flex items-center gap-2 font-semibold">
-          <Checkbox checked={date !== undefined} onCheckedChange={(on) => setDate(on ? "" : undefined)} />
+          <Checkbox disabled={busy} checked={date !== undefined} onCheckedChange={(on) => setDate(on ? "" : undefined)} />
           Programmer la sortie
         </label>
       ) : <p className="text-xs text-muted-foreground">Pour programmer la sortie, choisissez une série existante dans « Mes créations ».</p>}
