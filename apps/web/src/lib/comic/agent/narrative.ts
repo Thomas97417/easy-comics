@@ -1,5 +1,5 @@
 import {
-  maxNarrativeExcerpt, maxNarrativePreviews, maxNarrativeText, mentionedPages, pageMemory,
+  matchingSummaries, maxNarrativeExcerpt, maxNarrativePreviews, maxNarrativeText, mentionedPages, pageMemory,
 } from "@my-better-t-app/backend/agent/narrative";
 import type { Doc } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { sha256 } from "../../sha256";
@@ -91,14 +91,22 @@ export async function readNarrative(story: Story, memory: Memory) {
 
 export function narrativePreviews(entries: NarrativeEntry[], request: string) {
   const mentioned = mentionedPages(request);
-  // Keep the last illustration, then prioritize explicit page numbers and unseen pages.
+  // Only rank summaries that still match the page (or were corrected by its author).
   const newestFirst = entries.filter((entry) => entry.illustrated).reverse();
   const previews = new Set(newestFirst.slice(0, 1));
   for (const entry of newestFirst) {
     if (previews.size < maxNarrativePreviews && mentioned.has(entry.number)) previews.add(entry);
   }
-  for (const entry of newestFirst) {
-    if (previews.size < maxNarrativePreviews && !entry.cached?.summary) previews.add(entry);
+  // Recurring names can otherwise occupy every slot on every request.
+  const unseen = newestFirst.filter(entry => !entry.cached?.summary);
+  if (previews.size < maxNarrativePreviews && unseen.length && !unseen.some(entry => previews.has(entry))) {
+    previews.add(unseen[0]);
+  }
+  for (const entry of matchingSummaries(newestFirst, request)) {
+    if (previews.size < maxNarrativePreviews) previews.add(entry);
+  }
+  for (const entry of unseen) {
+    if (previews.size < maxNarrativePreviews) previews.add(entry);
   }
   return previews;
 }

@@ -1,20 +1,36 @@
-import { Files } from "lucide-react";
+import { Files, LoaderCircle, Send } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { CompactCount } from "@/components/compact-count";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogFooter } from "@/components/ui/dialog";
 import type { SavedProject } from "@/lib/comic/cloud";
 import { comicSequences, comicPages } from "@/lib/comic/format";
+import { attachSiteScrollbars } from "@/lib/site-scrollbars";
 import { cn } from "@/lib/utils";
 import { creationButton, publishButton } from "./creation-ui";
 import { ProjectCover } from "./project-cover";
 
-export const chapterDialogWidth = "sm:max-w-[min(46rem,calc(100%-2rem))]";
+export const chapterDialogClass = "grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-[min(46rem,calc(100%-2rem))]";
 export const chapterDialogSubmit = cn(publishButton, "mr-[3px] mb-[3px]");
+
+export function ChapterPublishButton({ busy, disabled, label, onClick }: {
+  busy: boolean;
+  disabled: boolean;
+  label: string;
+  onClick?: () => void;
+}) {
+  return (
+    <Button type={onClick ? "button" : "submit"} className={cn(chapterDialogSubmit, busy && "disabled:opacity-80")}
+      disabled={disabled || busy} aria-busy={busy} onClick={onClick}>
+      {busy ? <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" /> : <Send aria-hidden="true" className="size-4" />}
+      {label}
+    </Button>
+  );
+}
 
 export function ChapterDialogLayout({ project, busy, children }: { project: SavedProject; busy: boolean; children: ReactNode }) {
   return (
-    <div className="grid min-w-0 sm:grid-cols-[36%_minmax(0,1fr)]">
+    <div data-publication-dialog="" ref={attachSiteScrollbars} className="grid min-h-0 min-w-0 overflow-y-auto overscroll-contain sm:grid-cols-[36%_minmax(0,1fr)]">
       <div className="flex items-center border-b bg-muted/50 sm:flex-col sm:justify-center sm:border-r sm:border-b-0">
         <ProjectCover project={project} disabled={busy} className="h-26 w-24 shrink-0 p-2.5 sm:h-72 sm:w-full sm:flex-1 sm:p-6 sm:[&>img]:max-h-62" />
         <div className="min-w-0 p-4 sm:w-full sm:border-t sm:py-5 sm:text-center">
@@ -30,18 +46,19 @@ export function ChapterDialogLayout({ project, busy, children }: { project: Save
   );
 }
 
-export function ChapterDialogActions({ busy, cancelRef, children }: {
+export function ChapterDialogActions({ busy, minimize, cancelRef, children }: {
   busy: boolean;
+  minimize?: boolean;
   cancelRef?: RefObject<HTMLButtonElement | null>;
   children: ReactNode;
 }) {
   return (
     <DialogFooter className="mt-auto gap-3 min-[440px]:flex-row min-[440px]:items-start min-[440px]:justify-end">
       <DialogClose
-        ref={cancelRef} disabled={busy}
-        render={<Button type="button" variant="outline" className={cn(creationButton, "h-[calc(2.5rem_+_3px)]")} />}
+        ref={cancelRef} disabled={busy && !minimize}
+        render={<Button type="button" variant="outline" className={cn(creationButton, "h-[calc(2.5rem_+_3px)] min-w-22")} />}
       >
-        Annuler
+        {minimize ? "Réduire" : "Annuler"}
       </DialogClose>
       {children}
     </DialogFooter>

@@ -1,25 +1,25 @@
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { maxComicTitleLength } from "@my-better-t-app/backend/comic-file";
 import { usePaginatedQuery } from "convex/react";
 import { ChevronDown } from "lucide-react";
-import { useId } from "react";
+import { useRef } from "react";
 import { CompactCount } from "@/components/compact-count";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import type { OwnedSeries } from "@/lib/comic/cloud";
+import { inProgress, type PublicationJob, type PublicationSeries } from "@/lib/comic/publication-queue";
 import { comicChapters } from "@/lib/comic/format";
+import { attachSiteScrollbars } from "@/lib/site-scrollbars";
 import { cn } from "@/lib/utils";
 import { creationInput } from "./creation-ui";
+import { TitleField } from "./title-field";
 
 type Props = {
-  series?: OwnedSeries;
+  series?: PublicationSeries;
+  jobs: readonly PublicationJob[];
   webtoon?: boolean;
-  onSelect: (series: OwnedSeries | undefined) => void;
+  onSelect: (series: PublicationSeries | undefined) => void;
   title: string;
   onTitleChange: (title: string) => void;
   disabled: boolean;
@@ -27,54 +27,67 @@ type Props = {
 
 const seriesOption = "cursor-pointer rounded-sm py-2.5 text-sm font-bold data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
-export function ChapterSeriesPicker({ webtoon, series, onSelect, title, onTitleChange, disabled }: Props) {
-  const fieldId = useId();
+function optionId(series: PublicationSeries) {
+  return "creating" in series ? series.creating : series._id;
+}
+
+export function ChapterSeriesPicker({ webtoon, series, jobs, onSelect, title, onTitleChange, disabled }: Props) {
+  const menuAnchor = useRef<HTMLSpanElement>(null);
   const { results, status, loadMore } = usePaginatedQuery(api.comicSeries.listMine, { webtoon: !!webtoon }, { initialNumItems: 24 });
-  const current = results.find((item) => item._id === series?._id);
+  const pending: PublicationSeries[] = jobs.flatMap(job =>
+    job.project.webtoon === webtoon && job.options.seriesTitle && inProgress(job)
+      ? [{ creating: job.project._id, title: job.options.seriesTitle, chapterCount: 0 as const }] : []);
+  const all = [...pending, ...results];
+  const current = series && all.find(item => optionId(item) === optionId(series));
   const selection = current ?? series;
-  const options = series && !current ? [series, ...results] : results;
+  const options = series && !current ? [series, ...all] : all;
+  const followsQueue = selection && ("creating" in selection || jobs.some(job =>
+    job.series?._id === selection._id && !job.options.publishAt && job.state.phase !== "done"));
 
   return (
-    <fieldset className="min-w-0 space-y-3" disabled={disabled}>
-      <legend className="mb-2 text-sm font-bold">Série</legend>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          disabled={disabled}
-          render={<Button type="button" variant="outline" className={cn(creationInput, "h-11 w-full cursor-pointer justify-between text-sm font-bold")} />}
-        >
-          <span className="truncate">{selection?.title ?? "Nouvelle série"}</span>
-          <ChevronDown className="size-4" aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="rounded-lg border p-1 shadow-md">
-          <DropdownMenuRadioGroup
-            value={selection?._id ?? ""}
-            onValueChange={(id) => onSelect(options.find((item) => item._id === id))}
+    <div className={cn("relative grid min-w-0 grid-cols-1 gap-x-3 gap-y-2", !selection && "sm:grid-cols-[10rem_minmax(0,1fr)]")}>
+      {/* Le menu s’aligne sur toute la première ligne, même lorsque le bouton la partage avec le titre. */}
+      <span ref={menuAnchor} aria-hidden="true" className="pointer-events-none absolute inset-0 row-start-1 row-end-2" />
+      <fieldset className="min-w-0" disabled={disabled}>
+        <legend className="mb-2 text-sm font-bold">Série</legend>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            disabled={disabled}
+            render={<Button type="button" variant="outline" className={cn(creationInput, "h-auto min-h-11 w-full cursor-pointer justify-between py-2 text-left text-sm font-bold whitespace-normal")} />}
           >
-            <DropdownMenuRadioItem value="" closeOnClick className={seriesOption}>Nouvelle série</DropdownMenuRadioItem>
-            {options.map((item) => (
-              <DropdownMenuRadioItem key={item._id} value={item._id} closeOnClick className={seriesOption}>
-                <span title={item.title} className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">{item.title}</span>
-                <span className="shrink-0 text-xs font-medium text-muted-foreground"><CompactCount count={item.chapterCount} format={comicChapters} /></span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-          {status !== "Exhausted" && (
-            <DropdownMenuItem disabled={status !== "CanLoadMore"} closeOnClick={false} onClick={() => loadMore(24)} className="cursor-pointer rounded-lg font-bold text-primary">
-              {status === "CanLoadMore" ? "Plus de séries" : "Chargement…"}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {selection ? (
-        <p className="text-sm text-muted-foreground">Ce projet deviendra le chapitre {selection.chapterCount + 1}.</p>
-      ) : (
-        <div className="space-y-2">
-          <Label htmlFor={fieldId} className="text-sm font-bold">Titre de la série</Label>
-          <Input id={fieldId} className={cn(creationInput, "h-11")} maxLength={maxComicTitleLength} required
-            value={title} onChange={(event) => onTitleChange(event.target.value)} />
-          <p className="text-sm text-muted-foreground">Ce projet deviendra le chapitre 1.</p>
-        </div>
-      )}
-    </fieldset>
+            <span className="min-w-0 wrap-anywhere">{selection?.title ?? "Nouvelle série"}</span>
+            <ChevronDown className="size-4" aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent anchor={menuAnchor} ref={attachSiteScrollbars}
+            className="relative min-w-0 max-w-[calc(100vw-2rem)] overscroll-contain rounded-lg border p-1 shadow-md">
+            <DropdownMenuRadioGroup
+              value={selection ? optionId(selection) : ""}
+              onValueChange={id => onSelect(options.find(item => optionId(item) === id))}
+            >
+              <DropdownMenuRadioItem value="" closeOnClick className={seriesOption}>Nouvelle série</DropdownMenuRadioItem>
+              {options.map((item) => (
+                <DropdownMenuRadioItem key={optionId(item)} value={optionId(item)} closeOnClick
+                  className={cn(seriesOption, "flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-3")}>
+                  <span className="min-w-0 wrap-anywhere sm:flex-1">{item.title}</span>
+                  <span className="shrink-0 text-xs font-medium whitespace-nowrap text-muted-foreground">
+                    {"creating" in item ? "En création" : <CompactCount count={item.chapterCount} format={comicChapters} />}
+                  </span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            {status !== "Exhausted" && (
+              <DropdownMenuItem disabled={status !== "CanLoadMore"} closeOnClick={false} onClick={() => loadMore(24)} className="cursor-pointer rounded-lg font-bold text-primary">
+                {status === "CanLoadMore" ? "Plus de séries" : "Chargement…"}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </fieldset>
+      {!selection && <TitleField label="Titre de la série" value={title} onChange={onTitleChange} disabled={disabled} />}
+      <p className="col-span-full text-sm text-muted-foreground">
+        {followsQueue ? "Ce chapitre sera ajouté après les publications en attente." :
+          `Ce projet deviendra le chapitre ${(selection?.chapterCount ?? 0) + 1}.`}
+      </p>
+    </div>
   );
 }

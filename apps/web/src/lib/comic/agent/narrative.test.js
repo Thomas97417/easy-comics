@@ -89,6 +89,30 @@ test("les bulles restent dans leur case même si la réplique de droite est plac
   expect(entry.excerpt).toBe("[Page 1]\nD’abord\n[Page 2]\nEnsuite");
 });
 
+test("les noms et décors rappellent une ancienne image après les pages citées, dans la limite de quatre", async () => {
+  const pages = Array.from({ length: 6 }, (_, index) => drawnPage(index + 1));
+  const story = storyPages({ pages }, pages.at(-1).id);
+  const summary = ["Aïda sur la jetée", "Marché", "Mer", "Aïda", "Le phare", "Retour"];
+  const memory = (await readNarrative(story, [])).map(({ page, fingerprint }, i) => ({
+    pageId: page.id, fingerprint, preview: "p" + (i + 1), summary: summary[i],
+  }));
+  const upload = mock(async () => "remplacement");
+  const input = await prepareNarrative(story, memory, new Map(), upload, "Aida sur la jetée, comme les pages 2 et 3.");
+  expect(input.flatMap(item => item.preview ?? [])).toEqual(["p1", "p2", "p3", "p6"]);
+  expect(upload).not.toHaveBeenCalled();
+});
+
+test("les personnages fréquents laissent une place à la prochaine planche à résumer", async () => {
+  const pages = Array.from({ length: 6 }, (_, i) => drawnPage(i + 1));
+  const story = storyPages({ pages }, pages.at(-1).id);
+  const entries = await readNarrative(story, []);
+  const memory = entries.slice(2).map(({ page, fingerprint }) => ({
+    pageId: page.id, fingerprint, preview: page.name, summary: "Iris arrive sur le quai.",
+  }));
+  const input = await prepareNarrative(story, memory, new Map(), async page => page.name, "Iris retourne sur le quai.");
+  expect(input.flatMap(item => item.preview ?? [])).toEqual(["Page 2", "Page 4", "Page 5", "Page 6"]);
+});
+
 test("après modification de la planche, le résumé manuel reste visible et modifiable avec l’extrait à jour", async () => {
   const { alice, state, queued } = await setup();
   const page = drawnPage(1, "Le quai");

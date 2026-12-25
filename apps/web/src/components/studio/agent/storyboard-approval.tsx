@@ -1,7 +1,8 @@
-import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
+import { providerForModel, providerNames, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { ArrowRight } from "lucide-react";
 import { TopupLink } from "@/components/subscription/topup-link";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { percent } from "@/components/subscription/usage";
 import { money } from "@/lib/comic/agent/costs";
 import { lowQuotaPercent } from "@/lib/comic/agent/limits";
@@ -17,6 +18,9 @@ type Props = {
   busy: boolean;
   invalid: boolean;
   retouch: boolean;
+  sequence: boolean;
+  director?: boolean;
+  setDirector: (enabled: boolean) => void;
   connections: ProviderConnections;
   openConnections: OpenConnections;
   confirm: () => void;
@@ -24,6 +28,7 @@ type Props = {
 
 export function Approval({
   turn, imageModel, setImageModel, count, busy, connections, openConnections, confirm, invalid, retouch,
+  sequence, director, setDirector,
 }: Props) {
   const { locked, insufficient, projectedRemaining, sub } = useTurnModel(turn, imageModel, count);
   if (!count) return (
@@ -35,6 +40,7 @@ export function Approval({
     </div>
   );
   const provider = providerForModel(imageModel);
+  const chat = providerForModel(turn.settings.chatModel);
   const connected = connections[provider];
   return (
     <div className="@container shrink-0 border-t bg-muted/40">
@@ -56,6 +62,21 @@ export function Approval({
           )}
           {insufficient && !!sub?.packs?.length && <TopupLink />}
           {retouch && <p className="text-[11px] leading-4 text-muted-foreground">Chaque retouche transmet son image source au fournisseur.</p>}
+          {sequence && <p className="text-[11px] leading-4 text-muted-foreground">
+            Les cases déjà dessinées peuvent servir de références pour les personnages et les décors suivants.
+          </p>}
+          {director !== undefined && (
+            <div className="space-y-1 pt-1.5">
+              <label className="flex w-fit cursor-pointer items-center gap-2 text-xs font-medium">
+                <Switch aria-label="Vérifier le rendu avec le Directeur" checked={director} disabled={busy} onCheckedChange={setDirector} />
+                Vérifier le rendu avec le Directeur
+              </label>
+              <p className="max-w-prose text-[11px] leading-4 text-muted-foreground">
+                Si vous activez cette option, {providerNames[chat]} reçoit les références, les illustrations et les pages visibles pour vérifier les raccords et ajuster les calques.
+                {" "}Jusqu’à 2 appels de chat {chat === "trame" ? "sur votre quota" : "facturés en plus"} pour cette demande.
+              </p>
+            </div>
+          )}
           {!connected && (
             <ConnectProvider provider={provider} openConnections={openConnections}>
               Connecter le fournisseur d’illustrations

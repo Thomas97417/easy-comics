@@ -12,6 +12,7 @@ import {
 } from "../../agent/annotations";
 import { contextSchema, maxAgentAttachments, planSchema, type AgentPlan } from "../../agent/commands";
 import { chatCosts } from "../../agent/costs";
+import { canSelectAfter, correctedImages } from "../../agent/retouch";
 import { maxConversationTitle, optionsSchema } from "../../agent/models";
 import { revisePlan, validatePlan } from "../../agent/validate";
 import { activeFor, annotatedTurn, identity, owned, threadFor } from "./access";
@@ -222,9 +223,10 @@ export const send = mutation({
 export const approve = mutation({
   args: {
     id: v.id("agentTurns"), changes: planChanges, imageModel: v.optional(v.string()),
+    director: v.optional(v.boolean()),
     excluded: v.optional(v.array(v.string())), sources: v.optional(references.sources),
   },
-  handler: async (ctx, { id, changes, excluded = [], sources = [], imageModel }) => {
+  handler: async (ctx, { id, changes, excluded = [], sources = [], imageModel, director }) => {
     const { thread, turn } = await activeFor(ctx, id);
     if (turn.status !== "approval" || !turn.plan) throw new ConvexError("Découpage déjà validé.");
     await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
@@ -241,7 +243,10 @@ export const approve = mutation({
       await ctx.db.patch(thread._id, { working: false, completion: undefined });
       return;
     }
-    const settings = optionsSchema.parse({ ...currentSettings(turn.settings), imageModel: imageModel ?? turn.settings.imageModel });
+    const settings = optionsSchema.parse({
+      ...currentSettings(turn.settings), imageModel: imageModel ?? turn.settings.imageModel,
+      ...(director !== undefined && { director }),
+    });
     const imagePrice = settings.imageModel === turn.settings.imageModel ? turn.imagePrice : undefined;
     await requireProvider(ctx, turn.ownerId, settings.imageModel, "images", imagePrice, checked.drawings.length);
     await ctx.db.patch(id, {
@@ -298,7 +303,7 @@ export const finish = mutation({
   handler: async (ctx, { id, applied, excluded, after, links }) => {
     const { thread, turn } = await activeFor(ctx, id);
     if (applied && turn.status !== "ready") throw new ConvexError("Résultat indisponible.");
-    if (after && (!turn.direction?.plan || turn.direction.stage !== "complete" || !applied))
+    if (after && (!applied || !canSelectAfter(turn.direction)))
       throw new ConvexError("Comparaison indisponible.");
     const checked = applied && (links || excluded?.length) ? reviewedPlan(turn, excluded ?? [], [], links) : undefined;
     const rejected = checked?.excluded.length ? checked.excluded : undefined;
@@ -307,6 +312,7 @@ export const finish = mutation({
       status: applied ? "applied" : "dismissed", running: false, partial: undefined, excluded: rejected,
       ...(turn.direction && applied && {
         plan: after ? turn.direction.plan : turn.plan,
+        ...(after && { outputs: correctedImages(turn) }),
         direction: { ...turn.direction, appliedAfter: !!after },
       }),
       operations: closeOperations(turn.operations, "interrupted"),

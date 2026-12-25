@@ -48,6 +48,7 @@ function withImages(client, children) {
 }
 
 function installDom(window) {
+  window.PointerEvent ??= window.MouseEvent;
   const globals = { window, document: window.document, Element: window.Element, HTMLElement: window.HTMLElement };
   const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, globals);
@@ -189,7 +190,9 @@ test("les découpages illustrés gardent leurs boutons et leurs annotations prop
   const ready = { _id: "preview", status: "ready" };
   const applied = { _id: "previous", status: "applied" };
   const [page] = organizeStoryboard([
-    { tool: "generateImage", pageId: "p2", id: "c1", prompt: "Un terminal" },
+    { tool: "generateImage", pageId: "p2", id: "c1", prompt: "Un terminal",
+      continuity: { characters: [{ name: "Alix", appearance: "Lunettes noires" }], location: { name: "Labo" },
+        references: [{ number: 2, role: "Couleurs du terminal" }], pages: [1] } },
   ], []);
   const label = "Page 2 · Case 1 · Illustration";
   const client = new QueryClient();
@@ -204,6 +207,11 @@ test("les découpages illustrés gardent leurs boutons et leurs annotations prop
   }
   try {
     const ui = render(createElement(Review, { active: ready, turn: ready }));
+    fireEvent.click(ui.getByText("Prompt et repères de continuité"));
+    expect(ui.getByText("Alix · Lunettes noires")).toBeTruthy();
+    expect(ui.getByText("Décor · Labo")).toBeTruthy();
+    expect(ui.getByText("Référence 2 · Couleurs du terminal")).toBeTruthy();
+    expect(ui.getByText("Mémoire narrative · p. 1")).toBeTruthy();
     expect(ui.getByRole("button", { name: "Télécharger l’illustration 1" })).toBeTruthy();
     expect(ui.getByRole("button", { name: /Annoter/ })).toBeTruthy();
     expect(draft.revisionOf).toBeUndefined();
@@ -290,6 +298,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const listeners = new Set();
     const savedKeys = [];
     const finished = [];
+    const retouches = [];
     const client = {
       setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
       clearAuth: () => {},
@@ -310,6 +319,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
         for (const listener of listeners) listener();
       },
       mutation: async (mutation, args) => {
+        if (getFunctionName(mutation) === "agent/director:resolveIssues") {
+          retouches.push(args);
+          return;
+        }
         if (getFunctionName(mutation) === "agent/turns:finish") {
           finished.push(args);
           return;
@@ -503,6 +516,11 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(sendButton().type).toBe("submit");
     expect(sendButton().textContent).toBe("");
     expect(getByRole("button", { name: "Générer 2 images" })).toBeTruthy();
+    const visualCheck = getByRole("switch", { name: "Vérifier le rendu avec le Directeur" });
+    expect(visualCheck.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(visualCheck);
+    expect(visualCheck.getAttribute("aria-checked")).toBe("true");
+    expect(getByText(/2 appels de chat facturés en plus/)).toBeTruthy();
     expect(getByRole("button", { name: "Ouvrir le découpage" }).getAttribute("aria-haspopup")).toBe("dialog");
     expect(getByText("1 planche · 2 cases · 2 illustrations")).toBeTruthy();
     expect(queryByRole("list", illustrations)).toBeNull();
@@ -605,6 +623,20 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(within(reply).queryByRole("button", { name: "Masquer les modifications" })).toBeNull();
     expect(queryByRole("button", { name: "Arrêter après cet appel" })).toBeNull();
     expect(sendButton().disabled).toBe(true);
+    await act(async () => {
+      updateConversation(true, [{
+        ...result, status: "ready", settings: { ...result.settings, director: true },
+        direction: { stage: "review", issues: [{ image: 2, correction: "Rétablir la couleur de la lune." }] },
+      }], active._id);
+    });
+    const retouch = getByRole("checkbox", { name: "Retoucher l’illustration 2" });
+    expect(retouch.getAttribute("aria-checked")).toBe("false");
+    expect(getByRole("button", { name: "Continuer sans retouche" }).disabled).toBe(false);
+    expect(queryByRole("button", { name: "Retoucher 1 image" })).toBeNull();
+    fireEvent.click(retouch);
+    expect(retouches).toEqual([]);
+    await act(async () => fireEvent.click(getByRole("button", { name: "Retoucher 1 image" })));
+    expect(retouches).toEqual([{ id: active._id, images: [2] }]);
     await act(async () => fireEvent.click(discard));
     expect(finished).toHaveLength(3);
     expect(finished[2]).toEqual({ id: active._id, applied: false });

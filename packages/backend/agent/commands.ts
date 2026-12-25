@@ -4,6 +4,7 @@ import { maxWebtoonGap, maxSequenceHeight, webtoonWidth } from "../comic-file";
 import { maximumPageMargin, maximumCoverOffset } from "../page-settings";
 import { z } from "zod";
 import { bubbleOptions, bubbleSnapshot, font, preset } from "./bubbles";
+import { continuity } from "./continuity";
 import { color, effect, graphicOptions, outline, point, sound, soundPreset, textStroke, verticalAlign } from "./graphics";
 
 export { defaultOptions, optionsSchema, type AgentOptions } from "./models";
@@ -94,7 +95,10 @@ const command = z.discriminatedUnion("tool", [
       .min(1)
       .max(16),
   }),
-  z.strictObject({ tool: z.literal("generateImage"), ...picture, panelId: id.optional(), bounds: bounds.optional() }),
+  z.strictObject({
+    tool: z.literal("generateImage"), ...picture, panelId: id.optional(), bounds: bounds.optional(),
+    continuity: continuity.optional(),
+  }),
   z.strictObject({ tool: z.literal("editImage"), ...picture }),
   z.strictObject({ tool: z.literal("addBubble"), ...label, preset, ...bubbleOptions }),
   z.strictObject({ tool: z.literal("addText"), ...label }),

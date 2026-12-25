@@ -53,6 +53,32 @@ function setup() {
   return { t, owner, other, save, publish, file, history, get };
 }
 
+test("les titres publics sont validés et restent indépendants de la série et du brouillon restaurable", async () => {
+  const { owner, save, publish, history, get } = setup();
+  const first = await save("Planche de travail");
+  const { projectId } = first;
+  for (const chapterTitle of ["   ", "a".repeat(121)]) {
+    expect(await publish(first, { chapterTitle })).toMatchObject({ status: 400, error: expect.stringContaining("chapitre") });
+  }
+  const { publicationId } = await publish(first, { seriesTitle: "Le Phare en fuite", chapterTitle: "  La fugue  " });
+  const chapter = await get(publicationId);
+  expect(chapter).toMatchObject({ title: "La fugue", searchText: "la fugue" });
+  expect(await get(chapter.seriesId)).toMatchObject({ title: "Le Phare en fuite" });
+  expect(await get(projectId)).toMatchObject({ title: "Planche de travail", revision: 1 });
+  const [version] = await history(projectId);
+  expect(version).toMatchObject({ title: "La fugue", draftTitle: "Planche de travail", current: true });
+
+  const second = await save("Deuxième essai", 1);
+  expect((await publish(second, { baseVersion: 1, chapterTitle: " " })).status).toBe(400);
+  await publish(second, { baseVersion: 1, chapterTitle: "Plus loin" });
+  expect(await get(publicationId)).toMatchObject({ title: "Plus loin", searchText: "plus loin" });
+  expect((await history(projectId)).map(v => v.title)).toEqual(["Plus loin", "La fugue"]);
+  const restored = await owner.mutation(api.comicProjects.restore, { projectId, revision: 2, versionId: version.id });
+  expect(restored.title).toBe("Planche de travail");
+  expect((await get(publicationId)).title).toBe("Plus loin");
+  expect(await history(projectId)).toHaveLength(2);
+});
+
 test("une correction conserve le chapitre et les interactions, le brouillon restauré reste privé", async () => {
   const { t, owner, other, save, publish, file, history, get } = setup();
   const first = await save("Départ");
@@ -140,14 +166,18 @@ test("la sortie programmée conserve la source webtoon validée malgré une nouv
   const first = await save("Avant", 0, { slices: [1900] });
   const { projectId } = first;
   const publishAt = Date.now() + 60000;
-  await publish(first, { seriesId: series._id, cover: await file("cover"), publishAt });
+  await publish(first, { seriesId: series._id, cover: await file("cover"), publishAt, chapterTitle: "Le départ" });
+  expect((await owner.query(api.comicProjects.getMine, { projectId })).scheduledTitle).toBe("Le départ");
   await save("Après", 1, { slices: [900] });
   jest.setSystemTime(publishAt);
   await t.mutation(internal.comics.publishing.release, { projectId });
   const [version] = await history(projectId);
-  expect(await get(projectId)).toMatchObject({ title: "Après", revision: 2, publishedRevision: 1 });
+  const project = await get(projectId);
+  expect(project).toMatchObject({ title: "Après", revision: 2, publishedRevision: 1 });
+  expect(await get(project.publicationId)).toMatchObject({ title: "Le départ", pageInfo: [{ alt: "Le départ, partie 1" }] });
+  expect(version).toMatchObject({ title: "Le départ", draftTitle: "Avant" });
   await owner.mutation(api.comicProjects.restore, { projectId, revision: 2, versionId: version.id });
-  expect(await get(projectId)).toMatchObject({ original: first.original, slices: [1900], publishedRevision: 3 });
+  expect(await get(projectId)).toMatchObject({ title: "Avant", original: first.original, slices: [1900], publishedRevision: 3 });
 });
 
 test("les anciennes publications sans source certaine restent consultables après correction", async () => {

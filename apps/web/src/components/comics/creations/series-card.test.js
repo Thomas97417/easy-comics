@@ -108,6 +108,36 @@ test("le menu de série sépare la modification de la fiche du lien public", asy
   expect(dialog.getByLabelText("Titre de la série").value).toBe(series.title);
 });
 
+test.each([
+  ["Publier", "liste", project],
+  ["Publier", "grille", { ...project, targetSeries: series._id }],
+  ["Publier les modifications", "liste", { ...chapters[0], publishedRevision: 1, revision: 2 }],
+  ["Remettre en ligne", "grille", { ...chapters[1], publishedRevision: 1, publicationIsPrivate: true }],
+])("« %s » ouvre la publication du projet choisi en vue %s", async (label, layout, item) => {
+  const { ui, router, button, mutation } = await mount([item, { ...project, _id: "other", title: "Essai" }], [series]);
+  const cloud = await import("@/lib/comic/cloud");
+  const publish = spyOn(cloud, "publishSavedComic");
+  await ui.findByText(item.title);
+  if (layout === "grille") fireEvent.click(button("Afficher en grille"));
+  const title = item.chapter ? `Chapitre ${item.chapter} · ${item.title}` : item.title;
+  fireEvent.mouseDown(button(`Options de « ${title} »`), { button: 0 });
+  const action = await ui.findByRole("menuitem", { name: label });
+  expect(action.getAttribute("href")).toBe("/mes-creations?publier=" + item._id);
+  await act(async () => fireEvent.click(action));
+  expect(router.state.location.pathname).toBe("/mes-creations");
+  expect(router.state.location.search).toEqual({ publier: item._id });
+  expect(publish).not.toHaveBeenCalled();
+  expect(mutation).not.toHaveBeenCalled();
+});
+
+test("un chapitre déjà à jour propose de le lire sans le republier", async () => {
+  const { ui, button } = await mount([{ ...chapters[0], publishedRevision: 1 }], [series]);
+  await ui.findByText(chapters[0].title);
+  fireEvent.mouseDown(button(/Options de « Chapitre 1/), { button: 0 });
+  expect(await ui.findByRole("menuitem", { name: "Voir en ligne" })).toBeTruthy();
+  expect(ui.queryByRole("menuitem", { name: /Publi|Remettre en ligne/ })).toBeNull();
+});
+
 test("les projets programmés ouvrent la programmation sans leur attribuer un numéro", async () => {
   const planned = { ...project, scheduledAt: Date.now() + 3600000, scheduledRevision: 1, seriesId: series._id };
   const { ui, button } = await mount([planned], [series]);
@@ -116,6 +146,7 @@ test("les projets programmés ouvrent la programmation sans leur attribuer un nu
   fireEvent.mouseDown(button(/Options de « Le rivage/), { button: 0 });
   const action = await ui.findByRole("menuitem", { name: "Gérer la programmation" });
   expect(action.getAttribute("href")).toBe("/mes-creations?publier=cloud-id");
+  expect(ui.queryByRole("menuitem", { name: /Publier/ })).toBeNull();
   expect(ui.queryByRole("menuitem", { name: "Voir en ligne" })).toBeNull();
 });
 

@@ -8,10 +8,12 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, internalQuery, mutation } from "../_generated/server";
 import { reserve, settle } from "../billing/quota";
+import { markNotificationRead } from "../comicNotifications";
 import { rateLimiter } from "../rateLimits";
 import { activeFor, annotatedTurn, identity, threadFor } from "./access";
 import { invalidateOpenRouterBalance, requireProvider, sealedProviderKey } from "./credentials";
-import { conversationArgs, currentSettings } from "./tables";
+import { continuityIssue, conversationArgs, currentSettings } from "./tables";
+import { schedule } from "./turns";
 
 // Reopen a self-contained creation on a fresh page. The source and its files stay intact.
 export const replay = mutation({
@@ -53,6 +55,34 @@ export const replay = mutation({
 });
 
 const ticket = { id: v.id("agentTurns"), step: v.number() };
+
+// A critique is never permission to buy an illustration. Freeze the exact
+// subset once, then use the normal per-image worker, quota and expiry ticket.
+export const resolveIssues = mutation({
+  args: { id: ticket.id, images: v.array(v.number()) },
+  handler: async (ctx, { id, images }) => {
+    const { turn, thread } = await activeFor(ctx, id);
+    const direction = turn.direction;
+    if (turn.status !== "ready" || turn.running || direction?.stage !== "review" || !direction.issues?.length)
+      throw new ConvexError("Cette vérification est terminée.");
+    if (!images.length) {
+      await ctx.db.patch(id, { direction: { ...direction, stage: direction.plan ? "proposed" : "complete" } });
+      return;
+    }
+    const selected = new Set(images);
+    const issues = direction.issues.map(issue => selected.has(issue.image) ? { ...issue, approved: true } : issue);
+    if (issues.filter(issue => issue.approved).length !== images.length)
+      throw new ConvexError("Sélection d’illustrations invalide.");
+    await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
+    await requireProvider(ctx, turn.ownerId, turn.settings.imageModel, "images", turn.imagePrice, images.length);
+    const step = turn.step + 1;
+    await markNotificationRead(ctx, thread.ownerId, thread.completion?.notificationId);
+    await ctx.db.patch(id, { step, status: "drawing", direction: { ...direction, issues } });
+    await ctx.db.patch(thread._id, { working: true, completion: undefined });
+    await schedule(ctx, id, step);
+  },
+});
+
 type Turn = Doc<"agentTurns">;
 function reviewing(turn: Turn | null, step: number): turn is Turn & { direction: NonNullable<Turn["direction"]> } {
   return !!turn && turn.step === step && turn.status === "ready" &&
@@ -117,9 +147,10 @@ export const take = internalMutation({
 export const finish = internalMutation({
   args: {
     ...ticket, plan: v.optional(v.string()), message: v.optional(v.string()), preferAfter: v.optional(v.boolean()),
+    issues: v.optional(v.array(continuityIssue)),
     error: v.optional(v.string()), called: v.optional(v.boolean()), tokens: v.optional(v.number()), cost: v.optional(v.number()),
   },
-  handler: async (ctx, { id, step, plan, message, preferAfter, error, called, tokens, cost }) => {
+  handler: async (ctx, { id, step, plan, message, issues, preferAfter, error, called, tokens, cost }) => {
     const turn = await ctx.db.get(id);
     if (turn?.step !== step) return;
     if (turn.status === "dismissed" || turn.status === "applied") return await settle(ctx, turn, cost);
@@ -151,7 +182,8 @@ export const finish = internalMutation({
       costs: { chat, images: turn.costs?.images ?? [] },
       direction: error ? { ...d, stage: "failed", error } : comparing
         ? { ...d, stage: "complete", verdict: message, preferAfter }
-        : { ...d, stage: plan ? "proposed" : "complete", critique: message, plan },
+        : { ...d, stage: issues?.length ? "review" : plan ? "proposed" : "complete",
+            critique: message, issues: issues?.length ? issues : undefined, plan },
     });
   },
 });

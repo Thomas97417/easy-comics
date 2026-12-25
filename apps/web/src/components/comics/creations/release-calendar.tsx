@@ -2,41 +2,41 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { comicActionMessage, type SavedProject } from "@/lib/comic/cloud";
+import type { ReleaseTime } from "@/lib/comic/release-time";
+import { cn } from "@/lib/utils";
 import { ComicDialogContent } from "../comic-dialog";
+import { creationInput } from "./creation-ui";
+import { ReleaseTimePicker } from "./release-time-picker";
 
 function localTime(at: number) {
   return new Date(at).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
 }
 
-export function ReleaseFields({ existing, date, setDate, season, setSeason, busy }: {
-  existing: boolean; date?: string; season: string; busy: boolean;
-  setDate: (date?: string) => void; setSeason: (season: string) => void;
+export function ReleaseFields({ existing, time, setTime, season, setSeason, busy }: {
+  existing: boolean; time?: ReleaseTime; season: string; busy: boolean;
+  setTime: (time?: ReleaseTime) => void; setSeason: (season: string) => void;
 }) {
   return (
-    <fieldset disabled={busy} className="space-y-3 text-sm">
+    <fieldset disabled={busy} className="min-w-0 space-y-4 text-sm">
       <label className="flex items-center justify-between gap-2">
-        Saison (facultatif)
-        <Input type="number" min={1} max={999} className="w-24 rounded-md" value={season}
+        <span className="font-bold">Saison <span className="ml-1 text-xs font-medium text-muted-foreground">(facultatif)</span></span>
+        <Input type="number" min={1} max={999} className={cn(creationInput, "h-10 w-24")} value={season}
           onChange={(event) => setSeason(event.target.value)} />
       </label>
       {existing ? (
-        <label className="flex items-center gap-2 font-semibold">
-          <Checkbox checked={date !== undefined} onCheckedChange={(on) => setDate(on ? "" : undefined)} />
-          Programmer la sortie
-        </label>
+        <div className="space-y-3 border-t pt-4">
+          <label className="flex cursor-pointer items-center justify-between gap-3 font-bold">
+            Programmer la sortie
+            <Switch disabled={busy} checked={!!time} onCheckedChange={on => setTime(on ? { minute: 0 } : undefined)} />
+          </label>
+          {time && <ReleaseTimePicker time={time} onChange={setTime} disabled={busy} />}
+        </div>
       ) : <p className="text-xs text-muted-foreground">Pour programmer la sortie, choisissez une série existante dans « Mes créations ».</p>}
-      {date !== undefined && (
-        <label className="block space-y-2">
-          <span>Date et heure locales · {Intl.DateTimeFormat().resolvedOptions().timeZone}</span>
-          <Input type="datetime-local" value={date} required className="rounded-md" onChange={(event) => setDate(event.target.value)} />
-          <span className="block text-xs text-muted-foreground">La version actuelle sera publiée à cette date, dans l’ordre des sorties. Les modifications ultérieures du brouillon resteront privées.</span>
-        </label>
-      )}
     </fieldset>
   );
 }

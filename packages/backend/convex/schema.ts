@@ -26,6 +26,8 @@ export default defineSchema({
     projectId: v.id("comicProjects"),
     at: v.number(),
     title: v.string(),
+    // Renseigner seulement si le nom du brouillon diffère du titre publié.
+    draftTitle: v.optional(v.string()),
     pageCount: v.number(),
     // Sans numéro, il s’agit d’une sauvegarde avant remplacement du brouillon.
     number: v.optional(v.number()),
@@ -49,7 +51,7 @@ export default defineSchema({
     targetSeries: v.optional(v.string()),
     scheduled: v.optional(v.object({
       job: v.id("_scheduled_functions"), at: v.number(), seriesId: v.id("series"),
-      title: v.string(), description: v.string(), revision: v.number(),
+      title: v.string(), draftTitle: v.optional(v.string()), description: v.string(), revision: v.number(),
       pages: v.array(fileId), cover: fileId, slices: v.array(v.number()),
       original: v.optional(fileId), pageCount: v.optional(v.number()),
       season: v.optional(v.number()),

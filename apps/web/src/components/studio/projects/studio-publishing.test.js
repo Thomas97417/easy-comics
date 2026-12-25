@@ -1,9 +1,9 @@
 import { expect, mock, spyOn, test } from "bun:test";
-import { fireEvent, waitFor, within } from "@testing-library/react/pure";
+import { act, fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { newPage } from "@/lib/comic/model";
 import { newSequence } from "@/lib/comic/webtoon";
 import { currentDraftKey, listLocalDrafts, readDraft, writeDraft } from "@/lib/comic/storage";
-import { chapters, mount, project, series, setupProjectTabs } from "./project-tabs-test-utils";
+import { chapters, delayedPage, mount, project, series, setupProjectTabs } from "./project-tabs-test-utils";
 
 setupProjectTabs();
 
@@ -18,6 +18,99 @@ async function mockDraft() {
   spyOn(cloud, "loadComicDraft").mockResolvedValue({ title: project.title, pages: [newPage("Départ")] });
   return cloud;
 }
+
+function enterTitle(input, value) {
+  input.focus();
+  fireEvent.input(input, { target: { value } });
+  fireEvent.keyUp(input, { key: "e" });
+}
+
+test("la première publication sépare les titres et affiche les étapes sans déplacer le bouton", async () => {
+  const cloud = await mockDraft();
+  const pending = Promise.withResolvers();
+  const publish = spyOn(cloud, "publishSavedComic").mockReturnValue(pending.promise);
+  const { ui, button } = await mount(project, url, project.title);
+  fireEvent.click(button("Publier"));
+  const dialog = within(await ui.findByRole("dialog", { name: "Publier un chapitre" }));
+  const chapter = dialog.getByLabelText("Titre du chapitre");
+  const seriesTitle = dialog.getByLabelText("Titre de la série");
+  const submit = dialog.getByRole("button", { name: "Publier le chapitre" });
+  expect(chapter.value).toBe(project.title);
+  enterTitle(seriesTitle, "Les marées");
+  expect(chapter.value).toBe(project.title);
+  enterTitle(chapter, "   ");
+  expect(submit.disabled).toBe(true);
+  enterTitle(chapter, "  La fugue  ");
+  expect(seriesTitle.value).toBe("Les marées");
+  await act(async () => fireEvent.click(submit));
+  expect(publish.mock.calls[0][0].title).toBe(project.title);
+  expect(publish.mock.calls[0][1]).toMatchObject({ chapterTitle: "La fugue", seriesTitle: "Les marées" });
+  expect(submit.disabled).toBe(true);
+  expect(submit.getAttribute("aria-busy")).toBe("true");
+  expect(submit.textContent).toBe("Publier le chapitre");
+  expect(submit.querySelector('svg[class*="animate-spin"]')).toBeTruthy();
+  expect(dialog.getByRole("button", { name: "Réduire" }).disabled).toBe(false);
+  expect(dialog.getByRole("progressbar", { name: "Préparation des planches" }).value).toBe(0);
+  expect(dialog.getByRole("status").textContent).toContain("0/1");
+  const report = publish.mock.calls[0][2];
+  act(() => report({ phase: "uploading", completed: 1, total: 2 }));
+  expect(dialog.getByRole("progressbar", { name: "Envoi des fichiers" }).value).toBe(1);
+  expect(dialog.getByRole("status").textContent).toContain("1/2");
+  act(() => report({ phase: "finalizing" }));
+  expect(dialog.getByRole("status").textContent).toBe("Finalisation de la publication…");
+  await act(async () => pending.reject(new Error("Échec du transfert")));
+  expect(dialog.getByRole("alert")).toBeTruthy();
+  expect(submit.disabled).toBe(false);
+  expect(submit.querySelector('svg[class*="animate-spin"]')).toBeNull();
+  expect(chapter.value).toBe("  La fugue  ");
+});
+
+test("réduire conserve l’envoi, ses champs et la page courante, même après une reprise", async () => {
+  const cloud = await mockDraft();
+  const pending = Promise.withResolvers();
+  const publish = spyOn(cloud, "publishSavedComic").mockReturnValueOnce(pending.promise).mockResolvedValue({ publicationId: "chapter" });
+  const { ui, button, router } = await mount(project, url, project.title);
+  fireEvent.click(button("Publier"));
+  const dialog = within(await ui.findByRole("dialog"));
+  enterTitle(dialog.getByLabelText("Titre du chapitre"), "La fugue");
+  fireEvent.click(dialog.getByRole("button", { name: "Publier le chapitre" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Réduire" }));
+  await waitFor(() => expect(ui.queryByRole("dialog")).toBeNull());
+  const dock = within(await ui.findByRole("complementary", { name: "Suivi des publications" }));
+  expect(dock.getByText("La fugue")).toBeTruthy();
+  expect(publish.mock.calls[0][3].aborted).toBe(false);
+  expect(window.dispatchEvent(new window.Event("beforeunload", { cancelable: true }))).toBe(false);
+  await act(async () => pending.reject(new Error("Transfert interrompu")));
+  expect(dock.getByRole("alert")).toBeTruthy();
+  fireEvent.click(dock.getByRole("button", { name: "Réessayer" }));
+  const link = await dock.findByRole("link", { name: "Voir le chapitre" });
+  expect(link.getAttribute("href")).toBe("/publications/chapter");
+  expect(publish).toHaveBeenCalledTimes(2);
+  expect(publish.mock.calls[1][1]).toEqual(publish.mock.calls[0][1]);
+  expect(window.dispatchEvent(new window.Event("beforeunload", { cancelable: true }))).toBe(true);
+  expect(router.state.location.pathname).toBe("/atelier");
+  fireEvent.click(dock.getByRole("button", { name: "Fermer · La fugue" }));
+  expect(ui.queryByRole("complementary", { name: "Suivi des publications" })).toBeNull();
+});
+
+test("le sélecteur distingue les séries aux titres proches et garde le titre du chapitre", async () => {
+  const cloud = await mockDraft();
+  const publish = spyOn(cloud, "publishSavedComic");
+  const choices = delayedPage();
+  const sequel = { ...series, _id: "suite", title: "Le Dernier Dragon · Les gardiens de la montagne", chapterCount: 12 };
+  choices.resolve([series, sequel]);
+  const { ui, button } = await mount(project, url, project.title, { queries: { "comicSeries:listMine": choices } });
+  fireEvent.click(button("Publier"));
+  const dialog = within(await ui.findByRole("dialog", { name: "Publier un chapitre" }));
+  enterTitle(dialog.getByLabelText("Titre du chapitre"), "Les adieux");
+  fireEvent.mouseDown(dialog.getByRole("button", { name: "Nouvelle série" }), { button: 0 });
+  expect(await ui.findByRole("menuitemradio", { name: `${series.title} 2 chapitres` })).toBeTruthy();
+  fireEvent.click(ui.getByRole("menuitemradio", { name: `${sequel.title} 12 chapitres` }));
+  expect(await dialog.findByRole("button", { name: sequel.title })).toBeTruthy();
+  expect(dialog.getByText("Ce projet deviendra le chapitre 13.")).toBeTruthy();
+  expect(dialog.getByLabelText("Titre du chapitre").value).toBe("Les adieux");
+  expect(publish).not.toHaveBeenCalled();
+});
 
 test("les modifications sont synchronisées après huit secondes sans publier", async () => {
   const cloud = await mockDraft();
@@ -43,11 +136,14 @@ test("l’atelier distingue la publication du brouillon et attend une confirmati
   const dialog = within(await ui.findByRole("dialog"));
   expect(dialog.getByText("L’ancienne île")).toBeTruthy();
   expect(dialog.getByText(project.title)).toBeTruthy();
+  const chapter = dialog.getByLabelText("Titre du chapitre");
+  expect(chapter.value).toBe(saved.live.title);
+  enterTitle(chapter, "L’île retrouvée");
   expect(publish).not.toHaveBeenCalled();
   expect(dialog.getByRole("checkbox").getAttribute("aria-checked")).toBe("false");
   fireEvent.click(dialog.getByRole("button", { name: "Publier les modifications" }));
   await waitFor(() => expect(publish).toHaveBeenCalledTimes(1));
-  expect(publish.mock.calls[0][1]).toEqual({ description: "Le début", notify: false });
+  expect(publish.mock.calls[0][1]).toEqual({ chapterTitle: "L’île retrouvée", description: "Le début", notify: false });
   expect(router.state.location.pathname).toBe("/atelier");
 });
 

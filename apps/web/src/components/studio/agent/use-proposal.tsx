@@ -2,6 +2,7 @@ import { useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef
 import { useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { isImageCommand } from "@my-better-t-app/backend/agent/commands";
+import { pendingRetouch } from "@my-better-t-app/backend/agent/retouch";
 import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { toast } from "@/components/ui/toast";
 import { prepareCuts, selectionAfterCut } from "@/lib/comic/agent/panels";
@@ -59,6 +60,7 @@ export function useProposal({
   const [loading, setLoading] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const ready = active?.status === "ready" ? active._id : undefined;
+  const retouching = active && pendingRetouch(active) ? active._id : undefined;
   const { draftKey } = editor;
   const cloudChanged = !!editor.cloud && project?.revision !== editor.cloud.revision;
   const available = !!ready && applied.current !== ready && application?.proposal.turn._id !== ready;
@@ -203,7 +205,7 @@ export function useProposal({
 
   const applyDirected = useEffectEvent(() => {
     if (!currentPreview || !director.eligible || director.pending || director.error || excluded || cloudChanged ||
-      currentPreview.changed || !active?.settings.direct || active.direction?.stage !== "complete" ||
+      currentPreview.changed || !active?.settings.direct || active.direction?.stage !== "complete" || active.direction.issues?.length ||
       document.visibilityState !== "visible" || [...currentPreview.checks.values()].some(check => check.warnings.length)) return;
     commit(currentPreview, visible);
   });
@@ -215,6 +217,8 @@ export function useProposal({
     setFailure(undefined);
     setLoading(false);
     if (!ready) {
+      // Reuse the exact original render and layer IDs when B arrives.
+      if (retouching && cache.current?.id === retouching) return;
       cache.current = null;
       setPreview(undefined);
       return;
@@ -222,7 +226,7 @@ export function useProposal({
     const controller = new AbortController();
     void prepare(controller.signal, request?.id === ready ? request.action : undefined);
     return () => controller.abort();
-  }, [ready, attempt, draftKey, selected, excluded, session]);
+  }, [ready, retouching, attempt, draftKey, selected, excluded, session]);
 
   useEffect(() => {
     if (ready && showing && viewPreference === undefined) {
@@ -250,7 +254,7 @@ export function useProposal({
   function apply(pageId = reviewPageId) {
     if (director.pending) return;
     if (!currentPreview) return request("apply");
-    const warning = [...currentPreview.checks.values()].some(check => check.warnings.length);
+    const warning = active?.direction?.issues?.length || [...currentPreview.checks.values()].some(check => check.warnings.length);
     if (showing || (!director.error && !warning && !currentPreview.changed && !cloudChanged)) commit(currentPreview, true, pageId);
     else showPreview();
   }

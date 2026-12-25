@@ -1,3 +1,4 @@
+import { pendingRetouch } from "@my-better-t-app/backend/agent/retouch";
 import { ImageGallery, type ImageGalleryItem } from "./image-gallery";
 import { IllustrationProgress } from "./illustration-progress";
 import type { Turn } from "./types";
@@ -34,7 +35,7 @@ export function GeneratedImages({ draftKey, turn, generationTotal }: {
     title: `Illustration ${index + 1}`,
     variant: "illustration",
   }));
-  const image = images.length + 1;
+  const image = pendingRetouch(turn)?.image ?? images.length + 1;
   const pending = image <= generationTotal && (
     <IllustrationProgress
       image={image}

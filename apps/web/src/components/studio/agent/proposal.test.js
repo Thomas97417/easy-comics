@@ -21,6 +21,66 @@ for (const [key, value] of Object.entries(previous)) {
   else process.env[key] = value;
 }
 
+test.each(["retouche", "réouverture"])("le Directeur remplace seulement le dessin corrigé dans B et attend le choix de l’auteur après %s", async mode => {
+  const { window } = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
+  const saved = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window, document: window.document });
+  const images = { b: new Blob(["quai"]), a: new Blob(["gare"]), correction: new Blob(["jaune"]) };
+  const queries = new QueryClient();
+  const load = spyOn(files, "fetchImage").mockImplementation(async (_, id) => images[id]);
+  const prepare = spyOn(files, "drawingBlob").mockImplementation(async blob => blob);
+  const page = newPage("Ouverture");
+  const initialDraft = { draftKey: crypto.randomUUID(), comic: { title: "Test", pages: [page] } };
+  const pageId = page.id;
+  const plan = JSON.stringify({ message: "Suite", commands: [
+    { tool: "createLayout", pageId, layout: "split", frames: [{ id: "a" }, { id: "b" }] },
+    ...["b", "a"].map(id => ({ tool: "generateImage", pageId, id, prompt: "Gare" })),
+  ] });
+  const turn = {
+    _id: "test", status: "ready", requestId: "req", settings: { direct: true, director: true },
+    scope: { active: page.id, selection: [] }, outputs: ["b", "a"], plan, text: "Deux cases",
+    direction: { stage: "complete", plan, preferAfter: true, issues: [{ image: 2, replacement: "correction" }] },
+  };
+  const mutations = [];
+  const client = { mutation: async (_, args) => mutations.push(args) };
+  try {
+    const pending = { ...turn, direction: { stage: "review", issues: [{ image: 2, correction: "Manteau jaune" }] } };
+    const { result, rerender } = renderHook(current => {
+      const editor = useComicEditor({ initialDraft });
+      return { editor, proposal: useProposal({ editor, visible: true, closePanel: () => {} }, current) };
+    }, { initialProps: mode === "retouche" ? pending : turn, wrapper: ({ children }) => createElement(ConvexProvider, { client },
+      createElement(QueryClientProvider, { client: queries },
+        createElement(AgentImageProvider, { owner: "alice", sessionId: "session" }, children))) });
+    await act(async () => {});
+    if (mode === "retouche") {
+      const original = result.current.proposal.director.current.pages;
+      await act(async () => rerender({ ...pending, status: "drawing",
+        direction: { ...pending.direction, issues: [{ ...pending.direction.issues[0], approved: true }] } }));
+      await act(async () => rerender(turn));
+      expect(result.current.proposal.director.comparison.before).toBe(original);
+    }
+    expect(prepare).toHaveBeenCalledTimes(3);
+    const { comparison } = result.current.proposal.director;
+    expect(comparison.before[0].layers[0].source).toBe(images.a);
+    expect(comparison.after[0].layers[0].source).toBe(images.correction);
+    expect(comparison.after[0].layers[1].source).toBe(images.b);
+    expect(mutations).toEqual([]);
+    await act(async () => comparison.choose(false));
+    expect(result.current.proposal.director.current.pages[0].layers[0].source).toBe(images.a);
+    await act(async () => comparison.choose(true));
+    await act(async () => result.current.proposal.apply());
+    expect(result.current.editor.page.layers[0].source).toBe(images.correction);
+    expect(mutations).toEqual([{ id: "test", applied: true, after: true }]);
+  } finally {
+    cleanup();
+    load.mockRestore();
+    prepare.mockRestore();
+    queries.clear();
+    window.close();
+    Object.assign(globalThis, saved);
+  }
+});
+
 test("refuser puis restaurer des cases conserve les identifiants, les fichiers et leurs positions", async () => {
   const { window } = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
   const saved = { window: globalThis.window, document: globalThis.document };

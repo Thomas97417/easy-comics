@@ -35,7 +35,7 @@ function CreationsPage() {
       {publier && (
         <PublishDialog
           key={publier} project={project}
-          onClose={() => void navigate({ search: { publier: undefined }, replace: true })}
+          onClose={() => void navigate({ search: { publier: undefined }, replace: true, resetScroll: false })}
         />
       )}
     </ComicCollectionPage>
