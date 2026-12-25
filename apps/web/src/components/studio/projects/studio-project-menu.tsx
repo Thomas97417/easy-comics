@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useConvexAuth, useQuery } from "convex/react";
-import { BookOpen, ChevronDown, ChevronRight, CloudUpload, Download, History, Keyboard, LibraryBig, Pencil, Smartphone } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, CloudUpload, Download, History, Keyboard, LibraryBig, Pencil, Settings2, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -46,6 +46,9 @@ function ChapterActions({ editor, save, openDialog, onHistory, inSeries }: Props
       {save.project && <DropdownMenuSeparator className="my-1" />}
       <DropdownMenuItem onClick={() => openDialog(target)}>
         <Pencil /> {renameLabels[target.rename].action}
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => openDialog("settings")}>
+        <Settings2 /> Paramètres du projet
       </DropdownMenuItem>
       {!editor.comic.webtoon && (
         <DropdownMenuItem onClick={() => openDialog("adapt")}>

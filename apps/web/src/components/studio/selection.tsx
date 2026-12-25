@@ -14,7 +14,7 @@ export function layerPosition(layer: Geometry, scale: number): CSSProperties {
   };
 }
 
-const corners = [
+export const resizeCorners = [
   { x: -1, y: -1, position: "top-0 left-0", label: "Coin supérieur gauche" },
   { x: 1, y: -1, position: "top-0 left-full", label: "Coin supérieur droit" },
   { x: -1, y: 1, position: "top-full left-0", label: "Coin inférieur gauche" },
@@ -64,7 +64,7 @@ export function Selection({
       {onRotate && (
         <>
           {/* Place the outer targets behind the visible handles so resizing takes priority. */}
-          {corners.map((corner) => (
+          {resizeCorners.map((corner) => (
             <div
               key={corner.label}
               title={`Faire pivoter · ${corner.label}`}
@@ -90,7 +90,7 @@ export function Selection({
         </>
       )}
       {onResize &&
-        (showEdges ? [...edges, ...corners] : corners).map((handle) => (
+        (showEdges ? [...edges, ...resizeCorners] : resizeCorners).map((handle) => (
           <div
             key={handle.label}
             title={`${resizeLabel} · ${handle.label}`}

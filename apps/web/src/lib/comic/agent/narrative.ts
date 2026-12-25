@@ -5,7 +5,8 @@ import type { Doc } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { sha256 } from "../../sha256";
 import { rotatedBounds } from "../geometry";
 import { layerLocations } from "../layer-stack";
-import type { Comic, ComicPage, Layer, LayerEntry } from "../model";
+import type { Comic, ComicPage, Layer } from "../model";
+import { readingOrder } from "../order";
 import type { FileId } from "./files";
 
 export type Memory = Doc<"agentMemories">["pages"];
@@ -30,15 +31,6 @@ async function fingerprint(page: ComicPage, layers: Layer[]) {
     ? { ...layer, source: await imageHash(layer.source) }
     : layer));
   return sha256(JSON.stringify({ width, height, background, content }));
-}
-
-// Read each case as a block, including its bubbles, before moving to the next column.
-function readingOrder(stack: LayerEntry[], visible: Set<Layer>): Layer[] {
-  const blocks = stack.map((entry) => entry.kind === "group" ? readingOrder(entry.layers, visible)
-    : visible.has(entry) ? [entry] : []);
-  return blocks.filter((block) => block.length)
-    .sort(([a], [b]) => a.y - b.y || a.x - b.x)
-    .flat();
 }
 
 function excerpt(page: ComicPage, layers: Layer[], limit: number) {

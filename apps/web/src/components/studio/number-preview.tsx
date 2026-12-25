@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import type { ComicPage, LayerEdit, LayerUpdate } from "@/lib/comic/model";
 
 type PageSettings = Pick<ComicPage, "width" | "height" | "margin" | "gapAfter">;
@@ -24,6 +24,13 @@ export function NumberPreviewProvider({ children }: { children: ReactNode }) {
 
 export function useLayerNumber(id: string, onChange: (patch: LayerUpdate) => void) {
   return useTransformNumber((patch) => [{ id, patch }], onChange);
+}
+
+export function useLayerPreview(id: string) {
+  const preview = useContext(SetPreview);
+  return useCallback((patch: LayerUpdate | null) => {
+    preview(patch ? { edits: [{ id, patch }] } : null);
+  }, [id, preview]);
 }
 
 export function useTransformNumber(

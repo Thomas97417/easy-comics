@@ -1,7 +1,9 @@
 import { CreationContext, CreationDialog, type CreationTool } from "./creation/creation-dialog";
 import { Activity, useEffect, useId, useRef, useState } from "react";
 import { useComicProject, type ComicProject, type ComicProjectOptions } from "@/hooks/use-comic-project";
+import { useStudioSave } from "@/hooks/use-studio-save";
 import { StudioIdContext } from "./studio-ids";
+import { ColorPageContext } from "./colors/color-page";
 import { useProjectTab } from "./projects/project-tab";
 import { LayersPanel } from "./layers-panel";
 import { NumberPreviewProvider } from "./number-preview";
@@ -12,9 +14,11 @@ import { StudioSidebar } from "./agent/sidebar";
 import { TraceCanvasProvider } from "./agent/trace-canvas";
 import { useAgentConversations } from "./agent/use-agent-conversations";
 import { StudioDialogs } from "./studio-dialogs";
+import { StoryStudio, useStoryStudio } from "./script/story-studio";
 import { StudioHeader } from "./studio-header";
 import type { StudioDialog } from "./studio-header";
 import { StudioLayout } from "./studio-layout";
+import { StudioMessage } from "./studio-message";
 import { MangaEditorContext, useMangaEditor } from "./bubbles/use-manga-editor";
 import { useImagePlacement } from "./use-image-placement";
 import { useLayerPanel } from "./use-layer-panel";
@@ -31,13 +35,14 @@ export function ComicStudio({ conversation, ...options }: Props) {
   const project = useComicProject(options);
   const tab = useProjectTab(project, options.storageKey);
   const id = useId();
+  if (tab?.script && !project.ready) return <StudioMessage><p role="status">Ouverture du brouillon…</p></StudioMessage>;
   // Garder les sauvegardes actives, suspendre les raccourcis et les effets du canevas masqué.
   return (
     <StudioIdContext value={id}>
       <Activity mode={tab && !tab.active ? "hidden" : "visible"}>
         <StudioAgentProvider>
           <NumberPreviewProvider>
-            <StudioEditor project={project} conversation={conversation} />
+            <StudioEditor project={project} conversation={conversation} ownerId={tab?.ownerId} />
           </NumberPreviewProvider>
         </StudioAgentProvider>
       </Activity>
@@ -45,7 +50,7 @@ export function ComicStudio({ conversation, ...options }: Props) {
   );
 }
 
-function StudioEditor({ project, conversation }: { project: ComicProject; conversation?: string | null }) {
+function StudioEditor({ project, conversation, ownerId }: { project: ComicProject; conversation?: string | null; ownerId?: string }) {
   const [creation, setCreation] = useState<CreationTool | null>(null);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
@@ -68,9 +73,19 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
   });
   const preview = useStudioReview(project, agentConversations);
   const { editor, readOnly } = preview;
+  const save = useStudioSave(editor, ownerId);
+  const story = useStoryStudio(editor, dialog === "script", () => setDialog("script"), pageId => {
+    if (pageId) preview.locate(pageId, []);
+    if (!agentConversations.current && !agentConversations.draftId) agentConversations.start();
+    setDialog(null);
+    openChat();
+  });
   const annotations = useStudioAnnotationMode(preview.page, preview.showing
     ? [...preview.showing.pages, ...editor.comic.pages] : editor.comic.pages, openChat);
-  const layerPanel = useLayerPanel(editor);
+  const layerPanel = useLayerPanel(editor, () => {
+    setTool("select");
+    setPanel(null);
+  });
   const textDraft = useStudioTextDraft(editor, preview.page, !agent && !readOnly);
   const fileInput = useRef<HTMLInputElement>(null);
   const importLayer = useRef<{ layerId?: string; inside?: boolean }>({});
@@ -131,10 +146,10 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
     },
   });
 
-  return (
+  const content = (
     <StudioAnnotationContext value={annotations}>
       <CreationContext value={setCreation}>
-        <StudioHeader editor={editor} openDialog={setDialog} />
+        <StudioHeader editor={editor} save={save} openDialog={setDialog} />
         <MangaEditorContext value={manga}>
           <TraceCanvasProvider page={preview.page} onVisit={({ pageId, layerIds, reviewId }) => {
             preview.locate(pageId, layerIds, reviewId);
@@ -233,7 +248,16 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
           <StudioDialogs
             key={typeof dialog === "string" ? dialog : dialog.rename}
             editor={editor}
+            save={save}
             dialog={dialog}
+            onLocate={(pageId, ids) => {
+              preview.locate(pageId, ids);
+              setTool("select");
+              setImageEditId(null);
+              setAgent(false);
+              closePanel();
+              setDialog(null);
+            }}
             onClose={() => setDialog(null)}
           />
         )}
@@ -250,4 +274,5 @@ function StudioEditor({ project, conversation }: { project: ComicProject; conver
       </CreationContext>
     </StudioAnnotationContext>
   );
+  return <StoryStudio value={story}><ColorPageContext value={preview.page}>{content}</ColorPageContext></StoryStudio>;
 }

@@ -1,9 +1,10 @@
 import type { Point } from "../geometry";
-import type { Geometry, Layer } from "../model";
+import type { Geometry } from "../model";
 import type { GuideTargets } from "./candidates";
 import { selectionGeometry } from "./selection";
 import { solveSnap } from "./solve";
 import { isFrame, roundGuideValue } from "./targets";
+import type { GuideItem } from "./targets";
 
 type Options = {
   targets: GuideTargets;
@@ -45,14 +46,14 @@ function snapPosition(
   );
 }
 
-export function snapLayerPosition(layer: Layer, position: Point, targets: GuideTargets, scale: number) {
+export function snapLayerPosition(layer: GuideItem, position: Point, targets: GuideTargets, scale: number) {
   const { geometry, guides } = snapPosition(layer, position, {
     targets, excluded: new Set([layer.id]), scale, matchGutters: isFrame(layer),
   });
   return { patch: { x: geometry.x, y: geometry.y }, guides };
 }
 
-export function snapSelectionMove(layers: Layer[], delta: Point, targets: GuideTargets, scale: number) {
+export function snapSelectionMove(layers: GuideItem[], delta: Point, targets: GuideTargets, scale: number) {
   const origin = selectionGeometry(layers);
   if (!origin) return { offset: { x: Math.round(delta.x), y: Math.round(delta.y) }, guides: [] };
 

@@ -1,4 +1,6 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { SharedPlan, type Sharing } from "../script/agent-context";
+import { StoryStudio } from "../script/story-studio";
 import { maxAgentAttachments } from "@my-better-t-app/backend/agent/commands";
 import { maxDictationSeconds } from "@my-better-t-app/backend/agent/dictation";
 import { annotationError } from "@/lib/comic/agent/annotations";
@@ -24,6 +26,8 @@ import type { FunctionReturnType } from "convex/server";
 import type { AgentProps, ComposerAttachment } from "./types";
 
 type Props = Pick<AgentProps, "editor"> & {
+  sharing?: Sharing;
+  receivePrompt?: boolean;
   previous?: FunctionReturnType<typeof api.comicSeries.previousEpisodes>;
   connected: boolean;
   dictation: Dictation;
@@ -50,6 +54,7 @@ type Props = Pick<AgentProps, "editor"> & {
 
 export function Composer({
   editor, previous,
+  sharing, receivePrompt,
   connected,
   dictation,
   hasStory,
@@ -78,6 +83,16 @@ export function Composer({
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const defaultField = useRef<HTMLTextAreaElement>(null);
   const field = draft?.field ?? defaultField;
+  const author = useContext(StoryStudio);
+  const received = useRef<object | undefined>(undefined);
+  useEffect(() => {
+    const prompt = author?.prompt;
+    if (!prompt || !receivePrompt || received.current === prompt) return;
+    received.current = prompt;
+    setText(current => [current, prompt.text].filter(Boolean).join("\n"));
+    author.clearPrompt();
+    field.current?.focus();
+  }, [author, field, receivePrompt]);
   const revising = !!draft?.revisionOf;
   const contextId = useId();
   const page = studio?.page ?? editor.page;
@@ -157,6 +172,7 @@ export function Composer({
         }}
       >
         <ComposerContext id={contextId} pageName={page.name}>
+          {sharing && <SharedPlan sharing={sharing} text={text} />}
           {previous && !revising && (
             <label className="flex items-center">
               <span className="min-w-0 flex-1 border-r px-2.5 py-1.5">

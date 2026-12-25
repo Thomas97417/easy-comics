@@ -1,7 +1,7 @@
 import { maxComicPages, maxComicTitleLength, maxSequenceHeight, webtoonWidth } from "@my-better-t-app/backend/comic-file";
-import { scaledFontSizes } from "./fonts";
 import { rotatedBounds, unionBounds } from "./geometry";
 import { layoutLayers } from "./layer-stack";
+import { transformLayerEntry } from "./layer-transform";
 import { newPage, type Comic, type ComicPage, type LayerEntry, type ImagePlacement } from "./model";
 
 type Block = { entry: LayerEntry; box: ImagePlacement; index: number };
@@ -19,22 +19,6 @@ function split(blocks: Block[], axis: "x" | "y") {
   return runs;
 }
 
-function transform(entry: LayerEntry, scale: number, x: number, y: number): LayerEntry {
-  if (entry.kind === "group") return { ...entry, layers: entry.layers.map((child) => transform(child, scale, x, y)) };
-  const rect = (box: ImagePlacement) => ({
-    x: box.x * scale, y: box.y * scale, width: box.width * scale, height: box.height * scale,
-  });
-  const result = { ...entry, ...rect(entry), x: entry.x * scale + x, y: entry.y * scale + y, border: entry.border * scale };
-  if (result.kind === "image" || result.kind === "panel") {
-    result.radius *= scale;
-    if (result.kind === "image" && result.imagePlacement) result.imagePlacement = rect(result.imagePlacement);
-  } else if (result.kind !== "effect") {
-    Object.assign(result, scaledFontSizes(result, scale));
-    if (result.textStroke) result.textStroke = { ...result.textStroke, width: result.textStroke.width * scale };
-  }
-  return result;
-}
-
 function sequence(page: ComicPage, entries: LayerEntry[], crop?: ImagePlacement) {
   const box = crop ?? { x: 0, y: 0, width: page.width, height: page.height };
   const padding = crop ? 32 : 0;
@@ -45,7 +29,7 @@ function sequence(page: ComicPage, entries: LayerEntry[], crop?: ImagePlacement)
   return {
     ...newPage(page.name, { width: webtoonWidth, height: Math.min(maxSequenceHeight, height) }),
     background: page.background, gapAfter: 160,
-    layers: entries.map((entry) => transform(entry, scale, x, y)),
+    layers: entries.map((entry) => transformLayerEntry(entry, scale, x, y)),
   };
 }
 
@@ -69,11 +53,18 @@ function adaptPage(page: ComicPage, rtl: boolean, available: number) {
 
 export function adaptWebtoon(comic: Comic, order: "ltr" | "rtl" | "whole"): Comic {
   const pages: ComicPage[] = [];
+  const firstSequence = new Map<string, string>();
   comic.pages.forEach((page, index) => {
     const capacity = maxComicPages - pages.length - (comic.pages.length - index - 1);
-    pages.push(...adaptPage(page, order === "rtl", order === "whole" ? 1 : capacity));
+    const parts: ComicPage[] = adaptPage(page, order === "rtl", order === "whole" ? 1 : capacity);
+    if (page.scene) parts[0].scene = page.scene;
+    firstSequence.set(page.id, parts[0].id);
+    pages.push(...parts);
   });
   pages[pages.length - 1].gapAfter = 0;
   const suffix = " · Webtoon";
-  return { title: comic.title.slice(0, maxComicTitleLength - suffix.length) + suffix, webtoon: true, pages };
+  const plot = comic.plot && { ...comic.plot, beats: comic.plot.beats.map(beat =>
+    beat.pageId ? { ...beat, pageId: firstSequence.get(beat.pageId) } : beat) };
+  return { title: comic.title.slice(0, maxComicTitleLength - suffix.length) + suffix,
+    scenario: comic.scenario, plot, seriesPlot: comic.seriesPlot, webtoon: true, pages };
 }

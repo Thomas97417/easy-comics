@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
-import { canvasLayersFor, indexedSelection, type LayerIndex } from "@/lib/comic/layer-index";
-import { panelFrame } from "@/lib/comic/layer-stack";
+import { canvasLayersFor, indexedSelection, panelOwner, type LayerIndex } from "@/lib/comic/layer-index";
 import type { ComicPage } from "@/lib/comic/model";
 import { selectionFrame } from "@/lib/comic/selection-transform";
 
@@ -38,11 +37,6 @@ export function useLayerSelection(page: ComicPage, index: LayerIndex, protectedI
     ) ?? [];
   }
 
-  function panelOwner(id: string) {
-    const parent = index.byId.get(id)?.ancestors.at(-1);
-    return parent && panelFrame(parent)?.id === id ? parent.id : id;
-  }
-
   function selectLayer(id: string | null, pageId = page.id) {
     if (id && pageId === page.id && protectedIds.has(id)) return;
     selectAfterChange(id, pageId);
@@ -63,7 +57,7 @@ export function useLayerSelection(page: ComicPage, index: LayerIndex, protectedI
   function selectEntry(id: string, toggle: boolean, source: "canvas" | "tree" = "tree") {
     // Shift-click on the canvas selects complete cases, including their masks.
     const wholePanels = toggle && source === "canvas";
-    if (wholePanels) id = panelOwner(id);
+    if (wholePanels) id = panelOwner(index, id);
     if (protectedIds.has(id)) return;
     if (!toggle) {
       selectEntries([id]);
@@ -73,7 +67,7 @@ export function useLayerSelection(page: ComicPage, index: LayerIndex, protectedI
     if (!location) return;
     setSelection((previous) => {
       const current = previous.pageId === page.id ? previous.ids.filter((id) => !protectedIds.has(id)) : [];
-      const { selectedEntryIds: ids } = indexedSelection(index, new Set(wholePanels ? current.map(panelOwner) : current));
+      const { selectedEntryIds: ids } = indexedSelection(index, new Set(wholePanels ? current.map((id) => panelOwner(index, id)) : current));
       if (ids.has(id)) {
         ids.delete(id);
         if (location.entry.kind === "group") {

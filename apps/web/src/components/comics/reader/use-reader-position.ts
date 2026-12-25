@@ -4,12 +4,12 @@ import { clamp, type Point } from "@/lib/comic/geometry";
 import { chapterHeight, chapterScrollEnd, readingPosition, type ReadingMode } from "@/lib/comic/reader";
 import type { ReadingProgress } from "@/lib/comic/reading-progress";
 
-export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: boolean, startAtEnd: boolean, initial?: Pick<ReadingProgress, "index" | "mode" | "zoom">, webtoon = false) {
+export function useReaderPosition(mode: ReadingMode, count: number, fullscreen: boolean, startAtEnd: boolean, initial?: Pick<ReadingProgress, "index" | "mode" | "zoom">, webtoon = false, firstPageAlone = false) {
   const navigate = useNavigate();
   const viewport = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(startAtEnd ? count - 1 : Math.min(initial?.index ?? 0, count - 1));
   const [zoom, setZoom] = useState(initial?.mode === mode ? initial.zoom : 100);
-  const position = readingPosition(mode, index, count);
+  const position = readingPosition(mode, index, count, firstPageAlone);
   const sharedScroll = mode === "scroll" || zoom > 100 || (fullscreen && position.last === count - 1);
   const anchor = useRef<Point | null>(null);
   const detailsOrigin = useRef<Point | null>(null);

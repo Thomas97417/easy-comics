@@ -1,7 +1,8 @@
 import { rotatedBounds } from "../geometry";
-import type { Geometry, Layer } from "../model";
+import type { Geometry } from "../model";
+import type { GuideItem } from "./targets";
 
-export function selectionGeometry(layers: Layer[]): Geometry | undefined {
+export function selectionGeometry(layers: GuideItem[]): Geometry | undefined {
   const visible = layers.filter((layer) => !layer.hidden);
   if (visible.length < 2) return visible[0];
 

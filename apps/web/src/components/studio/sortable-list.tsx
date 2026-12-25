@@ -13,7 +13,7 @@ import type {
   KeyboardCoordinateGetter,
   UniqueIdentifier,
 } from "@dnd-kit/core";
-import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { rectSortingStrategy, sortableKeyboardCoordinates, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { GripVertical } from "lucide-react";
 import { useMemo, useRef } from "react";
 import type { ReactNode, SyntheticEvent } from "react";
@@ -29,6 +29,7 @@ type ListProps = {
   onDraggingChange?: (dragging: boolean) => void;
   className: string;
   disabled?: boolean;
+  grid?: "rtl" | "ltr";
   children: ReactNode;
 };
 
@@ -53,7 +54,7 @@ export function useListSensors(keyboardCoordinates?: KeyboardCoordinateGetter, s
 }
 
 export function SortableList({
-  labelledBy, items, onMove, canMove, onDraggingChange, className, disabled, children,
+  labelledBy, items, onMove, canMove, onDraggingChange, className, disabled, children, grid,
 }: ListProps) {
   const list = useRef<HTMLUListElement>(null);
   const allowed = (id: UniqueIdentifier, targetId: UniqueIdentifier) =>
@@ -74,7 +75,7 @@ export function SortableList({
     // Center the item on its neighbor even when an expanded group is taller than a row.
     return { x: collisionRect.left, y: bounds.top + (bounds.height - collisionRect.height) / 2 };
   };
-  const sensors = useListSensors(keyboardCoordinates);
+  const sensors = useListSensors(grid ? sortableKeyboardCoordinates : keyboardCoordinates);
 
   const collisionDetection: CollisionDetection = (args) => {
     const pointer = args.pointerCoordinates;
@@ -117,7 +118,9 @@ export function SortableList({
       sensors={sensors}
       collisionDetection={collisionDetection}
       autoScroll={{ canScroll: (element) => element === list.current }}
-      accessibility={{ announcements, screenReaderInstructions }}
+      accessibility={{ announcements, screenReaderInstructions: grid ? {
+        draggable: "Appuyez sur Espace pour saisir une page, utilisez les flèches puis Espace pour la déposer. Échap annule.",
+      } : screenReaderInstructions }}
       onDragStart={() => onDraggingChange?.(true)}
       onDragCancel={() => onDraggingChange?.(false)}
       onDragEnd={({ active, over }) => {
@@ -135,10 +138,10 @@ export function SortableList({
     >
       <SortableContext
         items={items}
-        strategy={verticalListSortingStrategy}
+        strategy={grid ? rectSortingStrategy : verticalListSortingStrategy}
         disabled={disabled || items.length < 2}
       >
-        <ul ref={list} aria-labelledby={labelledBy} className={className}>
+        <ul ref={list} dir={grid} aria-labelledby={labelledBy} className={className}>
           {children}
         </ul>
       </SortableContext>
@@ -153,6 +156,7 @@ type RowProps = {
   disabled?: boolean;
   indent?: number;
   listSize?: number;
+  grid?: boolean;
   children: ReactNode;
 };
 
@@ -164,7 +168,7 @@ function isDragTarget({ currentTarget, target }: SyntheticEvent<HTMLLIElement>) 
   );
 }
 
-export function SortableRow({ id, name, className, disabled, indent, listSize, children }: RowProps) {
+export function SortableRow({ id, name, className, disabled, indent, listSize, grid, children }: RowProps) {
   const {
     attributes,
     index,
@@ -200,7 +204,8 @@ export function SortableRow({ id, name, className, disabled, indent, listSize, c
       }}
       style={{
         marginInlineStart: indent,
-        transform: transform ? `translateY(${transform.y}px)` : undefined,
+        transform: transform && grid ? `translate(${transform.x}px, ${transform.y}px)`
+          : transform ? `translateY(${transform.y}px)` : undefined,
         transition,
       }}
       className={cn(
@@ -216,10 +221,10 @@ export function SortableRow({ id, name, className, disabled, indent, listSize, c
           {...attributes}
           ref={setActivatorNodeRef}
           label={`Déplacer ${name}`}
-          className="ml-1 size-6"
+          className={cn("size-6", grid ? "h-5 w-full" : "ml-1")}
           onKeyDown={(event) => listeners?.onKeyDown?.(event)}
         >
-          <GripVertical aria-hidden="true" className="size-3.5" />
+          <GripVertical aria-hidden="true" className={cn("size-3.5", grid && "rotate-90")} />
         </IconButton>
       ) : (
         disabled && <span aria-hidden="true" className="ml-1 size-6 shrink-0" />
