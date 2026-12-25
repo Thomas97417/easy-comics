@@ -4,6 +4,8 @@ import { agent, draftKey, restoreMocks, routerStream, sendArgs, setup } from "./
 import { defaultOptions } from "./models";
 import { refine } from "./direction";
 import { fonts } from "./font-guide";
+import { soundGuide } from "./sound-guide";
+import { effectGuide } from "./graphics";
 
 afterEach(restoreMocks);
 const context = JSON.parse(sendArgs.context);
@@ -25,6 +27,13 @@ test("les modifications visuelles gardent les masques, textes, paramètres et il
   expect(result.commands[2]).toMatchObject({ opacity: 76, effect: { pattern: "rain", weight: 20, color: "#bbaabb" } });
   expect(result.commands[3]).toMatchObject({ text: "BOUM", overflow: true, sound: { bend: 10, depth: 8 } });
   expect(plan.commands[2].opacity).toBe(60);
+  const soundPreset = Object.keys(soundGuide)[0];
+  const styled = refine(plan, context, { message: "Lettrage plus contrasté.", changes: [
+    { id: "sound", soundPreset, rotation: -12, textStroke: { color: "#ffffff" } },
+  ] });
+  expect(styled.plan.commands[3]).toMatchObject({
+    preset: soundPreset, rotation: -12, textStroke: { color: "#ffffff" }, text: "BOUM", sound: { bend: 10 },
+  });
   expect(refine(plan, context, { message: "OK", changes: [{ id: "other", opacity: 5 }] }).plan).toBeUndefined();
   expect(() => refine(plan, context, { message: "OK", changes: [{ id: "sky", prompt: "Autre" }] })).toThrow();
 });
@@ -93,6 +102,8 @@ test("Directeur conserve les annotations, compare les rendus et ne refacture ni 
     const request = JSON.parse(body.messages.at(-1).content[0].text);
     expect(request).toMatchObject({ demande: sendArgs.text, annotations });
     expect(request.fonts).toEqual(index === 0 ? fonts : undefined);
+    expect(request.sounds).toEqual(index === 0 ? soundGuide : undefined);
+    expect(request.effects).toEqual(index === 0 ? effectGuide : undefined);
   }
   await alice.mutation(agent.turns.finish, { id: args.id, applied: true, after: true });
   const turns = (await state()).turns;

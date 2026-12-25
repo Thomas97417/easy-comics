@@ -7,12 +7,15 @@ import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
 import { contextSchema } from "../../agent/commands";
 import { imageModels, type AgentProvider } from "../../agent/models";
-import { validatePlan } from "../../agent/validate";
+import { simulatePlan } from "../../agent/validate";
+import { continuityNotes } from "../../agent/continuity";
+import { overlayNotes } from "../../agent/overlays";
+import { pendingRetouch } from "../../agent/retouch";
 import * as direct from "./direct";
 import { checkPlan, planningInput, ProviderError } from "./generation";
 import * as openrouter from "./openrouter";
 import { planRequest } from "./planner";
-import { references } from "./references";
+import { references, retouchReferences } from "./references";
 import { separateMetadata } from "./planSchema";
 import { unseal } from "./vault";
 
@@ -48,9 +51,26 @@ export const run = internalAction({
       }
       imageCost = 0;
       if (!configured()) throw new ProviderError("Stockage des illustrations indisponible.", 0);
-      const { drawings } = validatePlan(JSON.parse(turn.plan), contextSchema.parse(JSON.parse(turn.context)));
-      const drawing = drawings[turn.outputs.length];
-      const inputs = await references(ctx, turn, drawing.edit ? drawing.id : undefined);
+      const context = contextSchema.parse(JSON.parse(turn.context));
+      const approved = simulatePlan(JSON.parse(turn.plan), context);
+      const retouch = pendingRetouch(turn);
+      const index = retouch ? retouch.image - 1 : turn.outputs.length;
+      const drawing = { ...approved.drawings[index] };
+      const inputs = retouch
+        ? await retouchReferences(ctx, turn, approved.drawings, context.selection, index)
+        : await references(ctx, turn, approved.drawings, context.selection);
+      if (retouch) {
+        drawing.edit = true;
+        drawing.prompt = [
+          ...continuityNotes(approved.drawings, index),
+          "Corrige uniquement le raccord suivant dans le premier dessin. Conserve sa composition et son cadrage.",
+          retouch.correction,
+        ].join("\n");
+      } else if (!drawing.edit) {
+        drawing.prompt = [
+          ...continuityNotes(approved.drawings, index), ...overlayNotes(approved, drawing.id), drawing.prompt,
+        ].join("\n");
+      }
       let storage: FileId;
       imageCost = undefined;
       if (provider === "openrouter" || provider === "trame") {

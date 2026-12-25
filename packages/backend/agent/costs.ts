@@ -31,7 +31,7 @@ export function imageTotals(turn: Totals & {
   settings: { imageModel: string };
   outputs: readonly string[];
   costs?: Costs;
-}, cost?: number) {
+}, cost?: number, index = turn.outputs.length) {
   const included = providerForModel(turn.settings.imageModel) === "trame";
   const totals = included ? {} : {
     spent: turn.spent + (cost ?? 0),
@@ -40,7 +40,6 @@ export function imageTotals(turn: Totals & {
   if (!turn.costs) return totals;
 
   // An unsuccessful but billed attempt belongs to the same image as its retry.
-  const index = turn.outputs.length;
   const images = [...turn.costs.images];
   images[index] = imageCharge(images[index], included, cost);
   return { ...totals, costs: { chat: turn.costs.chat, images } };

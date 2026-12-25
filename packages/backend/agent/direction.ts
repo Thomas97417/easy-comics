@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { bubbleOptions, font, preset } from "./bubbles";
-import { bounds, type AgentContext, type AgentPlan } from "./commands";
-import { color, effect, percent, point, sound, textStroke } from "./graphics";
+import { bounds, isImageCommand, type AgentContext, type AgentPlan } from "./commands";
+import { color, effect, percent, point, sound, soundPreset, textStroke } from "./graphics";
 import { simulatePlan, validatePlan } from "./validate";
 import { newFrameIds, reviseDivider } from "./cuts";
 
@@ -19,12 +19,18 @@ const change = z.strictObject({
   ...bubbleOptions,
   fontSize: z.number().min(6).max(640).optional(),
   textStroke: textStroke.partial().optional(),
+  soundPreset: soundPreset.optional(),
   sound: sound.partial().optional(),
   effect: effect.omit({ pattern: true }).partial().optional(),
 });
 
 const message = z.string().trim().min(1).max(1200);
-export const critique = z.strictObject({ message, changes: z.array(change).max(48) });
+export const critique = z.strictObject({
+  message, changes: z.array(change).max(48),
+  continuityIssues: z.array(z.strictObject({
+    id: z.string().max(100), correction: z.string().trim().min(1).max(320),
+  })).max(16).optional(),
+});
 export const comparison = z.strictObject({ message, preferAfter: z.boolean() });
 
 function refineBubble(
@@ -62,13 +68,17 @@ export function flexibleCut(text: string) {
 }
 
 export function canDirect(plan: AgentPlan) {
-  return plan.commands.some(c => c.tool === "addBubble" || c.tool === "addSound" ||
-    c.tool === "addText" || c.tool === "addEffect" || c.tool === "createLayout" && c.layout === "custom" ||
-    c.tool === "generateImage" && (!!c.bounds || plan.commands.some(step => step.tool === "cutPanel" && step.id === c.id)));
+  return plan.commands.some(c => c.tool === "generateImage" || c.tool === "addBubble" || c.tool === "addSound" ||
+    c.tool === "addText" || c.tool === "addEffect" || c.tool === "createLayout" && c.layout === "custom") ||
+    plan.commands.filter(isImageCommand).length > 1;
 }
 
 export function refine(original: AgentPlan, context: AgentContext, response: unknown, request = "") {
-  const { message, changes } = critique.parse(response);
+  const { message, changes, continuityIssues } = critique.parse(response);
+  const issues = original.commands.filter(isImageCommand).flatMap(({ id }, index) => {
+    const issue = continuityIssues?.find(item => item.id === id);
+    return issue ? [{ image: index + 1, correction: issue.correction }] : [];
+  });
   let edits = 0;
   const commands = validatePlan(original, context).plan.commands;
   const baseline = JSON.stringify(commands);
@@ -121,9 +131,10 @@ export function refine(original: AgentPlan, context: AgentContext, response: unk
       continue;
     }
     const { bounds, rotation, opacity, color, effect, fontSize, sound, textStroke } = fields;
+    const graphic = command.tool === "addSound" || command.tool === "addEffect";
     const common = {
-      ...command, ...(bounds && { bounds }), ...(rotation !== undefined && { rotation }),
-      ...(opacity !== undefined && { opacity }),
+      ...command, ...(bounds && { bounds }), ...(graphic && rotation !== undefined && { rotation }),
+      ...(graphic && opacity !== undefined && { opacity }),
     };
     const next = command.tool === "addEffect"
       ? { ...common, effect: { ...command.effect, ...effect, ...(color && { color }) } }
@@ -132,6 +143,7 @@ export function refine(original: AgentPlan, context: AgentContext, response: unk
           ...(fields.font && { font: fields.font }),
           ...(command.tool === "addBubble" && refineBubble(command, fields)),
           ...("text" in command && textStroke && { textStroke: { ...command.textStroke, ...textStroke } }),
+          ...(command.tool === "addSound" && fields.soundPreset && { preset: fields.soundPreset }),
           ...(command.tool === "addSound" && sound && { sound: { ...command.sound, ...sound } }),
         };
     const parsed = validatePlan({ commands: commands.map((c, i) => i === index ? next : c), message }, context);
@@ -143,5 +155,5 @@ export function refine(original: AgentPlan, context: AgentContext, response: unk
     }
   }
   const plan = edits ? validatePlan({ message: original.message, commands }, context).plan : undefined;
-  return { message, plan: plan && JSON.stringify(plan.commands) !== baseline ? plan : undefined };
+  return { message, issues, plan: plan && JSON.stringify(plan.commands) !== baseline ? plan : undefined };
 }

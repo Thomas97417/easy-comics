@@ -6,6 +6,7 @@ export const openaiRatios = ["1:1", "2:3", "3:2"] as const;
 const openaiSizes = { "1:1": "1024x1024", "2:3": "1024x1536", "3:2": "1536x1024" } as const;
 
 export const providerTimeout = 220_000;
+export const maxDrawingReferences = 16;
 export type DirectDrawing = {
   model: string;
   apiKey: string;
@@ -26,7 +27,7 @@ export function directRequest(job: DirectDrawing, origin: string) {
   const { model: id, apiKey, prompt, references, aspect } = job;
   if (typeof id !== "string" || !Object.prototype.hasOwnProperty.call(imageModels, id) || typeof apiKey !== "string" ||
     !/^[\x21-\x7e]{1,512}$/.test(apiKey) || typeof prompt !== "string" || !prompt.trim() ||
-    !imageRatios.includes(aspect) || !Array.isArray(references) || references.length > 16 ||
+    !imageRatios.includes(aspect) || !Array.isArray(references) || references.length > maxDrawingReferences ||
     !references.every(ref => privateReference(origin, ref))) return null;
 
   const { provider, model } = imageModels[id as keyof typeof imageModels];

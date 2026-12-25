@@ -163,6 +163,7 @@ export async function mockSeries(drafts = []) {
 }
 
 export async function mount(project, url = "/atelier", expected = "L’orage", collection = {}) {
+  const { PublicationProvider } = await import("@/components/comics/publication/publication-session");
   const root = createRootRoute();
   const route = createRoute({ path: "/atelier", validateSearch: validateStudioSearch, getParentRoute: () => root });
   const router = createRouter({
@@ -173,7 +174,9 @@ export async function mount(project, url = "/atelier", expected = "L’orage", c
   const auth = { isAuthenticated: !!project, isLoading: false, fetchAccessToken: async () => "test" };
   const Atelier = () => createElement(ProjectTabs, { search: route.useSearch(), ownerId: project?.ownerId });
   const ui = render(createElement(StrictMode, null, createElement(RouterContextProvider, { router },
-    createElement(ConvexProviderWithAuth, { client: mockClient(project, collection), useAuth: () => auth }, createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Atelier))),
+    createElement(ConvexProviderWithAuth, { client: mockClient(project, collection), useAuth: () => auth },
+      createElement(QueryClientProvider, { client: new QueryClient() },
+        createElement(PublicationProvider, { owner: project?.ownerId, sessionId: "test" }, createElement(Atelier)))),
   )));
   const button = (name) => ui.getByRole("button", { name });
   const selected = (name) => ui.findByRole("tab", { name, selected: true });

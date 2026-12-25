@@ -7,8 +7,8 @@ import tsconfigPaths from "vite-tsconfig-paths";
 export default defineConfig(({ mode }) => ({
   plugins: [tsconfigPaths(), tailwindcss(), tanstackStart(), viteReact()],
   optimizeDeps: {
-    // Ce point d’entrée Convex est détecté après le premier scan de Vite.
-    include: ["convex/browser"],
+    // Préparer les modules chargés à la demande pour éviter un rechargement du formulaire en développement.
+    include: ["convex/browser", "date-fns", "react-day-picker", "react-day-picker/locale/fr"],
   },
   server: {
     port: 3001,

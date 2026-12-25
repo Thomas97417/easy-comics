@@ -181,6 +181,56 @@ Une publication programmée peut utiliser `staging/` jusqu’à sa parution. Év
 
 L’agent accepte les comptes API personnels et, en option, [l’abonnement Trame via Polar](#abonnements-trame-avec-polar). Les créateurs peuvent choisir séparément le fournisseur de la conversation et celui des illustrations. Convex utilise TanStack AI pour les conversations avec Google Gemini, OpenAI et OpenRouter. La [connexion OAuth PKCE d’OpenRouter](https://openrouter.ai/docs/guides/overview/auth/oauth) revient sur `/api/openrouter`. Pour OpenRouter, configurer `SITE_URL` sur Convex avec l’origine exacte de l’application, en HTTPS en production.
 
+#### De la demande à la planche
+
+Pour créer une ou plusieurs pages, l’agent vérifie le découpage avant de dessiner. Pour chaque illustration, il peut reprendre jusqu’à trois dessins déjà terminés de la même demande pour retrouver un personnage ou un décor. Le [mode Directeur](#mode-directeur) ajoute une vérification visuelle des pages composées.
+
+```mermaid
+---
+config:
+  flowchart:
+    rankSpacing: 26
+    nodeSpacing: 44
+    padding: 9
+    wrappingWidth: 250
+---
+flowchart TD
+    accTitle: Création de pages illustrées avec l’agent IA
+    accDescr: L’agent vérifie le plan avant de le soumettre à l’auteur. Chaque dessin peut guider les suivants. En mode Directeur, l’agent relit les pages et compare les corrections à l’original. Seul l’auteur peut autoriser une retouche.
+
+    demande(["Votre demande<br/>et vos annotations"]) --> plan["Préparer ou corriger<br/>le découpage des pages"]
+    contexte["Fiches, images jointes<br/>et mémoire narrative"] --> plan
+    plan --> controle["Vérifier les bulles, les effets<br/>et les onomatopées"]
+    controle -->|Erreur ou oubli| plan
+    controle -->|Plan prêt| accord["Vous validez le découpage<br/>et les images à générer"]
+
+    accord --> references["Choisir les références du lieu<br/>et des personnages"]
+    references --> dessin["Générer le dessin en gardant<br/>de la place pour le lettrage"]
+    dessin -.->|Dessin suivant| references
+    dessin -->|Dessins terminés| rendu["Assembler les pages et vérifier<br/>le placement des calques"]
+
+    rendu -->|Standard| fin
+    rendu -->|Directeur| analyse["Comparer les pages rendues<br/>aux références visuelles"]
+    analyse -->|Mise en page| calques["Ajuster le cadrage, les bulles,<br/>les sons et les effets"]
+    analyse -->|Raccord à corriger| retouche["Vous acceptez ou refusez<br/>chaque retouche proposée"]
+    analyse -->|Rien à corriger| fin
+    calques --> comparer["Comparer la variante<br/>à l’original"]
+    retouche -->|Dessins retouchés| comparer
+    retouche -->|Sans modification| fin
+    comparer --> fin(["Appliquer ou écarter<br/>la proposition"])
+
+    classDef auteur fill:#fff1cf,stroke:#ac6200,color:#512e00,stroke-width:2px
+    classDef verification fill:#e7f2ff,stroke:#37649b,color:#153765
+    classDef action fill:#f2f4f7,stroke:#64748b,color:#1e293b
+    classDef borne fill:#125f58,stroke:#125f58,color:#fff
+    class accord,retouche auteur
+    class controle,rendu,analyse,comparer verification
+    class plan,contexte,references,dessin,calques action
+    class demande,fin borne
+```
+
+La préparation utilise jusqu’à **trois appels de chat** par tentative. Le Directeur peut en ajouter **jusqu’à deux** pour examiner le rendu et comparer les versions. Chaque retouche confirmée correspond à une nouvelle image facturable, même si vous conservez l’original.
+
 #### Images de l’agent
 
 Déployer le Worker de fichiers avec les liaisons `FILES` et `IMAGES` avant les fonctions Convex. Le Worker utilise [Cloudflare Images](https://developers.cloudflare.com/images/optimization/binding/) pour les zooms de page et les aperçus redimensionnés des annotations et du mode Directeur. Ces opérations consomment des transformations Images. Les références en taille d’origine passent directement par R2.
@@ -211,15 +261,25 @@ Le serveur chiffre les clés avec AES-256-GCM et une clé dérivée par compte e
 7. Convex poursuit la génération après fermeture de l’onglet. **Reprendre** conserve les illustrations terminées. Dans le détail de la préparation ou d’une illustration, déplier **tentative précédente** pour retrouver son modèle, ses étapes, l’erreur et le coût communiqué. Le total sous le découpage inclut les essais facturés sur les comptes personnels, même en cas d’échec. Un prix non communiqué rend ce total partiel. Les anciens échanges conservent le niveau de détail disponible à l’époque. Après une interruption réseau, vérifier la facturation avant de relancer un appel sans réponse.
 8. Les conversations privées suivent le brouillon lors du premier enregistrement. À la réouverture de l’atelier, **Agent IA** retrouve la dernière conversation sélectionnée pour cette BD et ce compte. Un lien de notification ouvre directement la conversation concernée. Après réouverture ou modification du projet, examiner la proposition sur le canevas. L’application crée une seule entrée dans l’historique. Enregistrer une première fois pour activer la synchronisation des calques et des images sur le compte (100 pages et 80 Mio maximum).
 
-Le contrôle du rendu s’effectue dans l’atelier avant application, sans appel de modèle supplémentaire. Il compare le lettrage ajouté avec les masques de cases, les autres textes et les points d’impact. Sur un nouveau panorama, une diagonale libre peut aussi se décaler pour éviter une zone très contrastée. Survoler **Rendu vérifié** pour voir les ajustements. Si un problème persiste, **Rendu à vérifier** invite à examiner la planche, y compris en mode automatique. Ce contrôle par échantillonnage ne reconnaît ni les visages ni le sens de la scène.
+#### Continuité et composition
+
+Dans le découpage, ouvrir **Prompt et repères de continuité** pour vérifier les personnages visibles, le décor et les détails à reprendre des références lorsque l’agent les a indiqués. Modifier le prompt retire les repères de cette case pour éviter de réintroduire des consignes périmées.
+
+Après validation, l’agent adapte les références à chaque dessin. Il utilise les fiches de style actives, les fiches des personnages présents, les images jointes ou sélectionnées pertinentes et les aperçus du récit disponibles. Il peut aussi transmettre au fournisseur d’illustrations jusqu’à trois dessins déjà terminés de la même demande pour retrouver un personnage ou un lieu, même après un changement de page. La sélection suit les cases retenues et les images réellement terminées lors d’une reprise. Une retouche garde son image source en première position.
+
+Pour une création, l’agent peut relire le découpage et proposer les onomatopées ou effets manquants dans les cases illustrées, dans la limite des trois appels de préparation. Ces éléments restent des calques modifiables. Les emplacements du lettrage et des impacts guident le dessin dès la génération.
+
+Le contrôle local du rendu s’effectue dans l’atelier avant application, sans appel de modèle supplémentaire. Il compare le lettrage ajouté avec les masques de cases, les autres textes et les points d’impact. Sur un nouveau panorama, une diagonale libre peut aussi se décaler pour éviter une zone très contrastée. Survoler **Rendu vérifié** pour voir les ajustements. Si un problème persiste, **Rendu à vérifier** invite à examiner la planche, y compris en mode automatique. Ce contrôle par échantillonnage ne reconnaît ni les visages ni le sens de la scène.
 
 ### Mode Directeur
 
-Dans **Agent IA**, ouvrir **Aperçu** ou **Auto** sous le message, puis choisir **Directeur** dans **Composition**. **Standard** reste le choix par défaut. Le réglage est mémorisé par conversation, indépendamment de l’application automatique.
+Pour une seule demande, activer **Vérifier le rendu avec le Directeur** avant de valider les illustrations. Pour toute la conversation, ouvrir **Aperçu** ou **Auto** sous le message, puis choisir **Directeur** dans **Composition**. **Standard** reste le choix par défaut.
 
-Sur une proposition comportant des éléments à composer, le modèle de conversation reçoit les illustrations de la demande, le rendu des pages concernées avec leurs calques visibles et les positions des éléments. Il peut ajuster les effets, les sons, le lettrage et le cadrage des nouveaux éléments. L’atelier conserve les textes, les fichiers d’image et les calques existants. Une seconde lecture compare les deux rendus si le modèle propose des modifications valides. Prévoir un modèle capable de lire des images et jusqu’à deux appels de conversation supplémentaires. Les aperçus temporaires expirent au bout d’une heure.
+Le modèle de conversation reçoit les illustrations, jusqu’à quatre références visuelles, le rendu des pages concernées avec leurs calques visibles, les positions des éléments et les alertes locales. Il vérifie les raccords et peut ajuster le cadrage, les effets, les sons et le lettrage des nouveaux éléments. Une seconde lecture compare les rendus avant et après si une variante a été créée. Prévoir un modèle capable de lire des images et jusqu’à deux appels de conversation supplémentaires, facturés par le fournisseur ou décomptés du quota Trame. Les aperçus temporaires expirent au bout d’une heure.
 
-En mode **Aperçu**, utiliser **Comparer avant / après** pour consulter les observations, télécharger chaque PNG et choisir une version. **Appliquer** valide la version sélectionnée. En mode **Automatique**, l’atelier peut appliquer la version recommandée si le projet est inchangé et sans alerte. En cas d’échec de l’analyse, la proposition initiale reste accessible. La préparation des rendus reprend à la réouverture de la conversation si l’atelier était fermé.
+Si une incohérence concerne le dessin lui-même, le Directeur indique la correction proposée pour chaque illustration. Cocher uniquement les dessins à reprendre et confirmer le nombre de retouches, ou choisir **Continuer sans retouche**. Chaque retouche confirmée lance une nouvelle génération, facturable même si vous conservez l’original. Les autres dessins signalés sont exclus des modèles visuels de la retouche. Le premier échec arrête la série sans relance automatique.
+
+Utiliser **Comparer avant / après** pour consulter les observations, télécharger chaque PNG et choisir une version. **Appliquer** valide la version sélectionnée. En mode **Automatique**, l’atelier peut appliquer la version recommandée si le projet est inchangé et sans alerte. Un raccord signalé demande toujours une validation manuelle. Si la comparaison échoue après une retouche réussie, les deux rendus restent disponibles. La préparation des rendus reprend à la réouverture de la conversation si l’atelier était fermé.
 
 Pour une création autonome déjà appliquée sur une seule page, **Recomposer avec Directeur** reprend la demande, ses annotations, le plan initial et les mêmes fichiers sur une nouvelle page. Cette reprise fonctionne sans générer d’image et présente toujours un aperçu.
 
@@ -303,7 +363,7 @@ Dans **Références**, choisir **Consulter le récit** pour relire les pages dan
 Pour activer ou désactiver la mémoire, utiliser l’interrupteur à droite de **Mémoire narrative** ou **Inclure dans cette conversation** dans la fenêtre. Ces deux commandes sont synchronisées. Le choix est enregistré dès le changement pour chaque conversation et conservé à la réouverture de l’atelier. La mémoire est activée par défaut.
 
 - Les conversations d’un même compte partagent les résumés de ce brouillon dans Convex. À chaque demande, l’atelier tient compte des pages du canevas jusqu’à la page active incluse, même avant enregistrement. Les planches vides et les calques masqués sont exclus de la mémoire. Une proposition entre dans le récit une fois appliquée au projet.
-- Le chat reçoit les résumés disponibles, des extraits de texte et jusqu’à quatre aperçus automatiques en plus des pièces jointes manuelles. L’atelier privilégie la dernière planche illustrée, les numéros de page cités et les planches à résumer. Les extraits des anciennes pages résumées restent consultables par l’agent. En l’absence de page jointe, le modèle d’illustration reçoit pour chaque nouveau dessin la dernière planche illustrée et, le cas échéant, une page antérieure citée par numéro dans le message ou les annotations. Les retouches conservent leurs références habituelles.
+- Le chat reçoit les résumés disponibles, des extraits de texte et jusqu’à quatre aperçus automatiques en plus des pièces jointes manuelles. L’atelier privilégie la dernière planche illustrée et les numéros de page cités. Il recherche aussi les noms et lieux évoqués dans les résumés et garde si possible une place pour une planche à résumer. Pour chaque nouveau dessin, l’agent peut sélectionner jusqu’à deux de ces aperçus. Les retouches conservent leurs références habituelles.
 - Le modèle résume jusqu’à quatre pages par réponse. Sur un long projet, la mémoire s’enrichit au fil des demandes. Le contenu supplémentaire peut augmenter la consommation de jetons. Aucun appel de fond payant n’est lancé.
 - Quand une planche change, son extrait et son aperçu sont actualisés. Le modèle peut renouveler un résumé automatique. Les résumés rédigés ou corrigés manuellement restent associés à la planche, même si elle est temporairement vide.
 
@@ -396,7 +456,11 @@ En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `r
 1. L’atelier enregistre le brouillon sur l’appareil. Choisir **Enregistrer sur mon compte** pour activer la synchronisation automatique du projet ouvert après huit secondes sans modification. Le statut sous le titre indique ce qui est enregistré et ce qui est en ligne. **Publier** enregistre aussi les modifications avant d’ouvrir la confirmation.
 2. Chaque publication crée une version numérotée. Pour corriger un chapitre, rouvrir le projet et choisir **Publier les modifications** dans l’atelier. Si la correction se trouve déjà dans un autre brouillon, ouvrir celui-ci dans l’atelier, choisir **Publier**, sélectionner la série puis **Corriger un chapitre existant**. Vérifier le chapitre cible avant de remplacer son brouillon. Le numéro du chapitre, son lien, les commentaires et les statistiques restent les mêmes. Cocher la case pour prévenir les abonnés de la correction.
 3. Ouvrir le menu du titre du chapitre ou du projet pour accéder à **Exporter** et à **Historique des versions**. Dans l’historique, comparer au brouillon ou restaurer une version. La restauration et le remplacement conservent le brouillon précédent. La publication en ligne et les sorties programmées restent inchangées.
-4. Dans **Mes créations**, le menu du projet permet de retirer un chapitre. À la remise en ligne, on peut reprendre la dernière publication ou publier les modifications.
+4. Depuis **Mes créations**, ouvrir le menu **⋯** du projet et choisir **Publier**, vérifier la série et le **Titre du chapitre**, puis confirmer avec **Publier le chapitre**. Cette action utilise la version enregistrée sur le compte. Le même menu permet de publier les modifications, de gérer une sortie programmée ou de retirer et remettre en ligne un chapitre.
+
+Le **Titre du chapitre** est indépendant du titre de la série et du nom du brouillon. À la première publication, le formulaire propose le nom du brouillon. Lors d’une mise à jour, il reprend le titre public. Une sortie programmée conserve le titre choisi au moment de la programmation.
+
+Pendant l’envoi, choisir **Réduire** pour continuer à naviguer et ajouter d’autres chapitres à la file. Une série marquée **En création** peut déjà recevoir la suite. Le panneau **Publications** affiche les étapes et donne accès aux chapitres publiés. Les envois se font un par un. En cas d’échec, les chapitres suivants de la même série attendent une reprise avec **Réessayer** ou le retrait du chapitre en échec. Les autres séries continuent. Garder l’onglet ouvert sans le recharger jusqu’à la fin des envois.
 
 Si seul le titre change, **Mes créations** et l’atelier enregistrent une nouvelle révision dans Convex en conservant l’archive R2 et la miniature privée. L’historique permet de retrouver le titre précédent. Le titre du brouillon ou de la version consultée prévaut sur celui de l’archive jusqu’à la prochaine sauvegarde complète.
 

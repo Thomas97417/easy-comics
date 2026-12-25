@@ -5,7 +5,7 @@ import { createOpenaiChat } from "@tanstack/ai-openai";
 import { createOpenRouterText } from "@tanstack/ai-openrouter";
 import type { AgentContext } from "../../agent/commands";
 import { needsComposition } from "../../agent/composition";
-import { planInStages } from "./stages";
+import { planInStages, reviewGraphics, type StageRequest } from "./stages";
 import { correctionPrompt, planStep } from "./corrections";
 import { chatModels, maxPlanningCalls } from "../../agent/models";
 import { narrativeTargets } from "../../agent/narrative";
@@ -66,15 +66,14 @@ export async function planRequest(
   }
   const deadline = Date.now() + providerTimeout;
   const { webtoon } = context;
-  if (staged) {
-    return planInStages(turn, context, publish, deadline, (phase, instruction, data, tracker) => {
-      const title = suggestTitle && phase === "artwork";
-      const schema = providerSchema({ remember: remember && phase === "artwork", suggestTitle: title, phase, webtoon });
-      return requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify(data) }],
-        [...prompts, ...(title ? [titlePrompt] : []), instruction], schema, tracker, deadline);
-    });
-  }
-  if (suggestTitle) prompts.push(titlePrompt);
+  const stageRequest: StageRequest = (phase, instruction, data, tracker) => {
+    const title = suggestTitle && phase === "artwork";
+    const schema = providerSchema({ remember: remember && phase === "artwork", suggestTitle: title, phase, webtoon });
+    return requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify(data) }],
+      [...prompts, ...(title ? [titlePrompt] : []), instruction], schema, tracker, deadline);
+  };
+  if (staged) return planInStages(turn, context, publish, deadline, stageRequest);
+  const planningPrompts = suggestTitle ? [...prompts, titlePrompt] : prompts;
   const outputSchema = providerSchema({ remember, suggestTitle, webtoon });
   const router = model.provider === "openrouter" || model.provider === "trame";
   const toolSchema = router ? undefined : remember || suggestTitle ? providerSchema({ webtoon }) : outputSchema;
@@ -83,11 +82,13 @@ export async function planRequest(
     session, context, deadline,
     request: correction => correction
       ? requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify({ correction }) }],
-          [...prompts, correctionPrompt], outputSchema, session.middleware, deadline)
-      : requestModel(key, turn, parts, [...prompts, toolInstructions], outputSchema, session.middleware, deadline,
+          [...planningPrompts, correctionPrompt], outputSchema, session.middleware, deadline)
+      : requestModel(key, turn, parts, [...planningPrompts, toolInstructions], outputSchema, session.middleware, deadline,
           studioTools(context, turn, references, toolSchema)),
   });
-  return { ...meta, ...plan };
+  const reviewed = turn.revisionOf || turn.annotations?.length ? plan :
+    await reviewGraphics(turn, plan, context, session, deadline, stageRequest);
+  return { ...meta, ...reviewed };
 }
 
 export async function requestModel(

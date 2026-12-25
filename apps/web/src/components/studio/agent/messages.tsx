@@ -179,7 +179,7 @@ export function Messages({
                 generationTotal={current && turn.status === "drawing" ? count : 0}
               />
               <TurnSummary turn={turn} />
-              <DirectorReview turn={turn} director={current ? proposal.director : undefined} />
+              <DirectorReview turn={turn} director={current ? proposal.director : undefined} disabled={busy} run={run} />
               {replay && turn.status === "applied" && !turn.excluded?.length && !!turn.outputs.length &&
                 plan && canDirect(plan) && !plan.commands.some(c => c.tool === "createPage" || c.tool === "editImage") && (
                 <div className="space-y-1">

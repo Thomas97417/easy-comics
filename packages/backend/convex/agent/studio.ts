@@ -299,7 +299,7 @@ export const messages = query({
           replayedFrom: turn.replayedFrom,
           costKnown,
           imagePrice: providerForModel(settings.imageModel) === "trame" ? undefined : imagePrice,
-          imageQuota: (status === "approval" || (status === "failed" && !!plan)) &&
+          imageQuota: (status === "approval" || (status === "failed" && !!plan) || turn.direction?.stage === "review") &&
             providerForModel(settings.imageModel) === "trame"
             ? await imageEstimate(ctx, turn) : undefined,
           retryPages: status === "failed" && !plan ? turn.narrative?.length : undefined,

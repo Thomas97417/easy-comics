@@ -3,7 +3,7 @@ import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { maxComicFileSize, maxPublicationPageSize } from "@my-better-t-app/backend/comic-file";
 import { ComicRequestError } from "./errors";
 import type { SeriesTag } from "@my-better-t-app/backend/series-tags";
-import { request, uploadFiles } from "./transfer";
+import { request, uploadFiles, type UploadProgress } from "./transfer";
 import type { FunctionReturnType } from "convex/server";
 import { coverPage } from "./webtoon";
 import type { Comic } from "./model";
@@ -38,14 +38,23 @@ export async function loadComicDraft(project: SavedProject, signal?: AbortSignal
   return { ...await decodeComicFile(await response.blob()), title: project.title };
 }
 
+export type PublicationOptions = {
+  chapterTitle: string; description: string; notify?: boolean; publishAt?: number; season?: number;
+  seriesId?: Id<"series">; seriesTitle?: string; tags?: SeriesTag[];
+};
+export type PublicationProgress =
+  | UploadProgress
+  | { phase: "preparing"; completed: number; total: number }
+  | { phase: "cover" | "finalizing" };
+export type PublicationResult = { publicationId: Id<"publications"> } | { scheduledAt: number };
+
 export async function publishSavedComic(
-  project: SavedProject,
-  options: { notify?: boolean; publishAt?: number; season?: number; seriesId?: Id<"series">; seriesTitle?: string; tags?: SeriesTag[]; description: string },
-  onProgress: (completed: number) => void,
-): Promise<{ publicationId: Id<"publications"> } | { scheduledAt: number }> {
-  const comic = await loadComicDraft(project);
+  project: SavedProject, options: PublicationOptions, onProgress: (progress: PublicationProgress) => void, signal?: AbortSignal,
+): Promise<PublicationResult> {
+  const comic = await loadComicDraft(project, signal);
   const { pageImage, episodeImages } = await import("./export");
   const form = new FormData();
+  form.set("chapterTitle", options.chapterTitle);
   form.set("description", options.description);
   if (project.publicationId) {
     form.set("baseVersion", String(project.publicationVersion ?? 1));
@@ -67,18 +76,27 @@ export async function publishSavedComic(
     images.push(image);
   }
   for (const [index, page] of comic.pages.entries()) {
+    signal?.throwIfAborted();
     if (comic.webtoon) {
-      for await (const image of episodeImages(page)) append(image);
+      for await (const image of episodeImages(page)) {
+        signal?.throwIfAborted();
+        append(image);
+      }
     } else {
       append(await pageImage(page, "image/jpeg", { maxSide: 2400, quality: 0.92 }));
     }
-    onProgress(index + 1);
+    onProgress({ phase: "preparing", completed: index + 1, total: comic.pages.length });
   }
-  if (comic.webtoon) append(await pageImage(coverPage(comic), "image/jpeg", { maxSide: 1200, quality: 0.92 }));
-  const uploads = await uploadFiles("publication", images, project.draftKey);
+  signal?.throwIfAborted();
+  if (comic.webtoon) {
+    onProgress({ phase: "cover" });
+    append(await pageImage(coverPage(comic), "image/jpeg", { maxSide: 1200, quality: 0.92 }));
+  }
+  const uploads = await uploadFiles("publication", images, project.draftKey, { signal, onProgress });
   for (const id of uploads) form.append("upload", id);
+  onProgress({ phase: "finalizing" });
   const response = await request("/comics/publication", {
     projectId: project._id, revision: String(project.revision),
-  }, { method: "POST", body: form });
+  }, { method: "POST", body: form, signal }, waiting => onProgress({ phase: waiting ? "waiting" : "finalizing" }));
   return response.json();
 }

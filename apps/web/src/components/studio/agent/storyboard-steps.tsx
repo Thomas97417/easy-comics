@@ -1,6 +1,5 @@
 import { useContext } from "react";
 import {
-  ChevronRight,
   Download,
   FileText,
   Frame,
@@ -33,6 +32,7 @@ import { comicActionMessage } from "@/lib/comic/cloud";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../studio-controls";
 import { ImageGallery } from "./image-gallery";
+import { StoryboardScene } from "./storyboard-scene";
 import { AgentImageSession } from "./image-session";
 import { AnnotationZone, type Selection } from "./storyboard-selection";
 import { Omitted } from "./storyboard-review";
@@ -136,23 +136,6 @@ export type StepProps = {
   originals?: ReadonlyMap<string, Blob | string>;
 };
 
-function Scene({ prompt, scene }: { prompt: string; scene?: string }) {
-  // A manual change or a legacy plan may have no matching reading copy.
-  if (!scene && prompt.length <= 220) return <p className="whitespace-pre-wrap">{prompt}</p>;
-  return (
-    <div className="space-y-1.5">
-      {scene ? <p>{scene}</p> : <p className="line-clamp-3 group-has-[details[open]]/step:hidden">{prompt}</p>}
-      <details className="group/prompt">
-        <summary className="flex w-fit cursor-pointer list-none items-center gap-1 py-1 text-xs font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-          <ChevronRight className="size-3.5 group-open/prompt:rotate-90" aria-hidden="true" />
-          Prompt complet
-        </summary>
-        <p className="mt-1 rounded-lg bg-background p-3 text-[13px] leading-relaxed whitespace-pre-wrap">{prompt}</p>
-      </details>
-    </div>
-  );
-}
-
 export function StoryboardSteps({ selection, steps, pageName, section, outputs, draftKey, draft, review, originals }: StepProps & {
   selection?: Selection;
   steps: StoryboardStep[];
@@ -215,7 +198,7 @@ export function StoryboardSteps({ selection, steps, pageName, section, outputs, 
                 </p>
               )}
               {text && (isImageCommand(command) ? (
-                <Scene prompt={text} scene={text === command.prompt ? command.scene : undefined} />
+                <StoryboardScene prompt={text} command={command} />
               ) : (
                 <p className={cn(
                   "whitespace-pre-wrap",
