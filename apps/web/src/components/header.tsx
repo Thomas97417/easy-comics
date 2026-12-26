@@ -16,6 +16,7 @@ function useNavigationLinks() {
     { label: "Accueil", to: "/" },
     { label: "Mes créations", to: "/mes-creations" },
     { label: "Découvrir", to: "/decouvrir", ...discover },
+    { label: "Bibliothèque", to: "/bibliotheque" },
   ] as const;
 }
 
@@ -24,7 +25,7 @@ function MobileNavigation({ links }: { links: ReturnType<typeof useNavigationLin
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Menu de navigation"
-        render={<Button type="button" variant="ghost" size="icon" className="size-10 rounded-md lg:hidden" />}
+        render={<Button type="button" variant="ghost" size="icon" className="size-10 rounded-md min-[1180px]:hidden" />}
       >
         <Menu className="size-6" />
       </DropdownMenuTrigger>
@@ -51,7 +52,7 @@ export default function Header() {
         className={cn(comicWidth, "flex min-h-16 items-center gap-1 px-3 max-[360px]:[&_.brand-name]:hidden sm:min-h-20 sm:gap-3 lg:gap-5 xl:gap-8")}
       >
         <BrandLink />
-        <ul className="ml-auto hidden shrink-0 items-center gap-6 lg:flex xl:gap-8">
+        <ul className="ml-auto hidden shrink-0 items-center gap-5 min-[1180px]:flex xl:gap-6">
           {links.map(({ label, ...props }) => (
             <li key={label}>
               <Link {...props} activeOptions={{ exact: true, includeSearch: false }} className="site-nav-link">{label}</Link>

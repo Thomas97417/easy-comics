@@ -14,7 +14,7 @@ import { catalogFilters, catalogPage, rankedSeries, seriesSort, validateCatalogF
 import { pendingTagCombinations, syncTagCombination, tagCombinationPage } from "./comics/tagCombinations";
 import {
   chapterSeries, comicText, creatorRelationship, findProjectByDraft, normalizeSearchText, publicationCard,
-  publicCreatorSeries, requireComicUser, seriesCard, seriesLike,
+  publicCreatorSeries, requireComicUser, seriesCard, seriesRelationship,
 } from "./comics/shared";
 import { pendingUsage, usageTotals } from "./comics/tagTotals";
 import { releaseInfo } from "./comics/seriesInfo";
@@ -299,16 +299,20 @@ export const get = query({
       : await ctx.db.query("series").withIndex("by_slug", (q) => q.eq("slug", seriesId)).unique();
     if (!entry?.creatorId || !publicChapterCount(entry)) return null;
     const viewer = await authComponent.safeGetAuthUser(ctx);
-    const [card, like, follow, latestChapter] = await Promise.all([
+    const [card, relationship, follow, latestChapter] = await Promise.all([
       seriesCardWithViews(ctx, entry, true),
-      viewer ? seriesLike(ctx, entry._id, viewer._id) : null,
+      viewer ? seriesRelationship(ctx, entry._id, viewer._id) : null,
       viewer ? creatorRelationship(ctx, entry.creatorId, viewer._id) : null,
       latestChapterNumber(ctx, entry),
     ]);
     return {
       ...card,
       latestChapter,
-      viewer: viewer ? { liked: !!like, following: !!follow, own: viewer._id === entry.ownerId } : null,
+      followCount: entry.followCount ?? entry.likeCount,
+      viewer: viewer ? {
+        liked: !!relationship?.liked, followedSeries: !!relationship?.follow,
+        following: !!follow, own: viewer._id === entry.ownerId,
+      } : null,
     };
   },
 });

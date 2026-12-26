@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
-import { requireComicUser, seriesCover, seriesLike } from "./comics/shared";
+import { requireComicUser, seriesCover, seriesFollow } from "./comics/shared";
 import { publicChapterCount } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
 
@@ -17,11 +17,11 @@ export const preferences = query({
   handler: async (ctx, { seriesId }) => {
     const user = await authComponent.safeGetAuthUser(ctx);
     if (!user) return null;
-    const [preference, like] = await Promise.all([
+    const [preference, follow] = await Promise.all([
       emailPreference(ctx, user._id),
-      seriesId && seriesLike(ctx, seriesId, user._id),
+      seriesId && seriesFollow(ctx, seriesId, user._id),
     ]);
-    return { enabled: preference?.enabled ?? true, subscribed: !!like?.chapterEmail, verified: user.emailVerified };
+    return { enabled: preference?.enabled ?? true, subscribed: !!follow?.chapterEmail, verified: user.emailVerified };
   },
 });
 
@@ -67,9 +67,9 @@ export const setSeries = mutation({
   args: { seriesId: v.id("series"), subscribed: v.boolean() },
   handler: async (ctx, { seriesId, subscribed }) => {
     const user = await requireComicUser(ctx);
-    const like = await seriesLike(ctx, seriesId, user._id);
-    if (!like) throw new ConvexError("Suivez cette série pour activer les alertes.");
-    if (!!like.chapterEmail === subscribed) return;
+    const follow = await seriesFollow(ctx, seriesId, user._id);
+    if (!follow) throw new ConvexError("Suivez cette série pour activer les alertes.");
+    if (!!follow.chapterEmail === subscribed) return;
     if (subscribed) {
       const series = await ctx.db.get(seriesId);
       if (!series || !publicChapterCount(series) || series.ownerId === user._id) {
@@ -81,7 +81,7 @@ export const setSeries = mutation({
       }
     }
     await rateLimiter.limit(ctx, "reaction", { key: user._id, throws: true });
-    await ctx.db.patch(like._id, {
+    await ctx.db.patch(follow._id, {
       chapterEmail: subscribed ? { since: Date.now(), token: crypto.randomUUID() } : undefined,
     });
   },
@@ -91,8 +91,8 @@ export const setSeries = mutation({
 export const unsubscribe = internalMutation({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    const like = await ctx.db.query("seriesLikes").withIndex("by_email_token", q => q.eq("chapterEmail.token", token)).unique();
-    if (like) await ctx.db.patch(like._id, { chapterEmail: undefined });
+    const follow = await ctx.db.query("seriesLikes").withIndex("by_email_token", q => q.eq("chapterEmail.token", token)).unique();
+    if (follow) await ctx.db.patch(follow._id, { chapterEmail: undefined });
   },
 });
 
@@ -103,7 +103,7 @@ export const removeUser = internalMutation({
     if (preference) await ctx.db.delete(preference._id);
     const batch = await ctx.db.query("seriesLikes")
       .withIndex("by_user_and_email", q => q.eq("userId", userId).gt("chapterEmail.since", undefined)).take(128);
-    for (const like of batch) await ctx.db.patch(like._id, { chapterEmail: undefined });
+    for (const follow of batch) await ctx.db.patch(follow._id, { chapterEmail: undefined });
     if (batch.length === 128) await ctx.scheduler.runAfter(0, internal.chapterAlerts.removeUser, { userId });
   },
 });

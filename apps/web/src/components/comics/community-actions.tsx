@@ -2,7 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 import { useConvexAuth, useMutation } from "convex/react";
-import { Heart, UserRoundCheck, UserRoundPlus, type LucideIcon } from "lucide-react";
+import { Check, Heart, Plus, UserRoundCheck, UserRoundPlus, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CompactCount } from "@/components/compact-count";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { comicActionMessage } from "@/lib/comic/errors";
 import { formatComicLikes } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { comicButton } from "./comic-layout";
+import { SeriesAlert } from "./series/series-alert";
 
 const actionStyle = cn(comicButton, "max-[380px]:gap-1.5 max-[380px]:px-2.5 max-[380px]:text-xs");
 
@@ -67,27 +68,30 @@ export function PublicationLike({ publicationId, liked, count }: { publicationId
   return <CommunityAction label="J’aime" active={liked} icon={Heart} count={count} onClick={() => like({ publicationId, liked: !liked })} />;
 }
 
-export function SeriesLike({ seriesId, liked, count, className }: {
+export function SeriesActions({ seriesId, liked, following, count, own, className }: {
   seriesId: Id<"series">;
   liked: boolean;
+  following: boolean;
   count: number;
+  own?: boolean;
   className?: string;
 }) {
   const like = useMutation(api.comicInteractions.likeSeries);
+  const follow = useMutation(api.comicInteractions.followSeries);
   return (
-    <CommunityAction
-      active={liked} icon={Heart} onClick={() => like({ seriesId, liked: !liked })} className={className}
-      label={(
-        <>
-          <span className="comic-type text-lg tracking-[0.01em] @max-[28rem]:text-base">
-            {liked ? "Série suivie" : <><span className="@max-[23rem]:sr-only">Aimer et </span>suivre</>}
-          </span>
-          <span className="inline-flex h-6 min-w-6 skew-x-[9deg] items-center justify-center rounded-full bg-foreground/10 px-1.5 text-xs font-bold tabular-nums">
-            <CompactCount count={count} title={formatComicLikes(count)} />
-          </span>
-        </>
-      )}
-    />
+    <>
+      <CommunityAction
+        active={liked} icon={Heart} onClick={() => like({ seriesId, liked: !liked })}
+        label="J’aime" count={count} className={className}
+      />
+      <div className="flex items-center gap-2">
+        <CommunityAction
+          active={following} icon={following ? Check : Plus} label={following ? "Série suivie" : "Suivre"}
+          onClick={() => follow({ seriesId, following: !following })} className={className}
+        />
+        {following && !own && <SeriesAlert seriesId={seriesId} />}
+      </div>
+    </>
   );
 }
 

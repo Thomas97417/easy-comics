@@ -1,6 +1,7 @@
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Link } from "@tanstack/react-router";
 import type { PaginatedQueryItem } from "convex/react";
+import type { ReactNode } from "react";
 import { ArrowRight, BookOpen, GalleryVertical } from "lucide-react";
 import { PortraitCover } from "@/components/comics/publication-portrait";
 import { clamp } from "@/lib/comic/geometry";
@@ -8,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 export type Reading = PaginatedQueryItem<typeof api.comicReading.list>;
 
-export function ReadingCard({ item }: { item: Reading }) {
+export function ReadingCard({ item, children }: { item: Reading; children?: ReactNode }) {
   const { seriesId, publicationId, cover, title, chapterTitle, chapter, chapterCount, pageCount } = item;
   const page = Math.min(item.index + 1, pageCount);
   const chapterLabel = `Chapitre ${chapter}${chapterCount ? ` sur ${chapterCount}` : ""}`;
@@ -31,7 +32,7 @@ export function ReadingCard({ item }: { item: Reading }) {
   const showPage = !item.webtoon && pageCount > 1 && !item.isNewChapter;
 
   return (
-    <li className="@container min-w-0">
+    <li className="@container relative min-w-0">
       <Link
         to="/publications/$publicationId" params={{ publicationId }}
         aria-label={`${label}, ${position}`}
@@ -82,6 +83,7 @@ export function ReadingCard({ item }: { item: Reading }) {
           </div>
         </div>
       </Link>
+      {children}
     </li>
   );
 }

@@ -83,7 +83,10 @@ export async function publicationCard(ctx: QueryCtx, publication: Doc<"publicati
     description: publication.description,
     publishedAt: publication._creationTime,
     creator: { _id: publication.creatorId, name: creator?.name ?? "Membre Trame" },
-    series: series ? { _id: series._id, title: series.title, chapter: publication.chapter, follows: series.likeCount } : null,
+    series: series ? {
+      _id: series._id, title: series.title, chapter: publication.chapter,
+      likeCount: series.likeCount, follows: series.followCount ?? series.likeCount,
+    } : null,
     cover,
     featureCover: !detail && publication.cardThumbnail ? await publicationCover(ctx, publication) : cover,
     pageCount: publication.pages.length,
@@ -142,10 +145,19 @@ export function publicationLike(ctx: QueryCtx, publicationId: Id<"publications">
     .unique();
 }
 
-export function seriesLike(ctx: QueryCtx, seriesId: Id<"series">, userId: string) {
+export function seriesFollow(ctx: QueryCtx, seriesId: Id<"series">, userId: string) {
   return ctx.db.query("seriesLikes")
     .withIndex("by_series_and_user", (q) => q.eq("seriesId", seriesId).eq("userId", userId))
     .unique();
+}
+
+export async function seriesRelationship(ctx: QueryCtx, seriesId: Id<"series">, userId: string) {
+  const [follow, heart] = await Promise.all([
+    seriesFollow(ctx, seriesId, userId),
+    ctx.db.query("seriesHearts")
+      .withIndex("by_series_and_user", q => q.eq("seriesId", seriesId).eq("userId", userId)).unique(),
+  ]);
+  return { follow, heart, liked: !!heart || (!!follow && !follow.separateLike) };
 }
 
 export function findProjectByDraft(ctx: QueryCtx, ownerId: string, draftKey: string) {
