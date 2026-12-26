@@ -9,6 +9,7 @@ import { TextField } from "../inspector-fields";
 import { IconButton } from "../studio-controls";
 import { beatTitle } from "@/lib/comic/story/plan";
 import { useStory } from "./story-studio";
+import { CharacterField } from "./character-field";
 import { colors } from "./board/palette";
 
 export type ScriptSection = { page: ComicPage; number: number; scene: boolean; lines: ScriptLine[] };
@@ -56,11 +57,15 @@ export function ScriptPage({ section: { page, number, scene, lines }, editor, on
         </div>
       )}
       {scene && (
-        <TextField label={`Indications de scène · ${page.name}`} multiline commitOnPause value={page.scene ?? ""}
-          className={writingClass + " min-h-10 bg-muted/50 text-[13px]"}
-          placeholder="Indications de scène, décor, actions…"
-          onCommit={value => editor.setScene(page.id, value)} />
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-medium text-muted-foreground">Notes de scène · Hors planche</p>
+          <TextField label={`Indications de scène · ${page.name}`} multiline commitOnPause value={page.scene ?? ""}
+            className={writingClass + " min-h-10 bg-muted/50 text-[13px]"}
+            placeholder="Décor, actions, intentions…"
+            onCommit={value => editor.setScene(page.id, value)} />
+        </div>
       )}
+      {(lines.length > 0 || !filtered) && <p className="text-[11px] font-medium text-muted-foreground">Textes sur la planche</p>}
       {lines.map(line => {
         const { layer, kind, reply, group } = line;
         const Icon = icons[kind];
@@ -79,7 +84,7 @@ export function ScriptPage({ section: { page, number, scene, lines }, editor, on
                 {locked && <LockKeyhole className="size-3.5 shrink-0" aria-label="Lecture seule" />}
               </div>
               {kind === "bubble" ? (
-                <TextField label={`Personnage · ${label}`} value={line.speaker ?? ""} placeholder="Personnage"
+                <CharacterField label={`Personnage · ${label}`} value={line.speaker ?? ""} placeholder="Personnage"
                   className="h-7 w-32 bg-muted/70 sm:w-full" editable={!locked}
                   onCommit={value => editor.editScriptLine(page.id, line, "speaker", value)} />
               ) : null}

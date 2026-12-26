@@ -199,7 +199,10 @@ test("la barre d’annotation et le chat joignent le dessin visé une seule fois
       await click("Voir dans le chat");
       if (mode === "removeInBar") expect(ui.queryByRole("list", { name: "Pièces jointes" })).toBeNull();
       else expect(button("Agrandir « Le signal »")).toBeTruthy();
+      const references = button(/^Références ·/);
+      expect(references.textContent).toContain("2 annotations");
       if (mode === "removeInChat") await click("Retirer Le signal");
+      expect(references.textContent.includes("1 pièce jointe")).toBe(mode === "chat");
       await click("Envoyer");
     } else await click("Envoyer à l’IA");
     const included = mode === "bar" || mode === "chat";

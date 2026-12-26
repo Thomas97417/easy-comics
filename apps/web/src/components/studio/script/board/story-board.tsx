@@ -1,5 +1,5 @@
 import { maxThreads } from "@my-better-t-app/backend/story-plan";
-import { Check, GitBranch, PanelBottomClose, PanelBottomOpen, PanelRightClose, PanelRightOpen, Pencil, Plus, Redo2, Undo2 } from "lucide-react";
+import { Check, GitBranch, PanelBottomClose, PanelBottomOpen, PanelRightClose, PanelRightOpen, Pencil, Plus, Redo2, Save, Undo2 } from "lucide-react";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
@@ -22,7 +22,7 @@ function Tools({ board, panelId }: { board: Board; panelId: string }) {
   const SideIcon = board.panelOpen ? PanelRightClose : PanelRightOpen;
   const BottomIcon = board.panelOpen ? PanelBottomClose : PanelBottomOpen;
   return (
-    <div className="flex items-center gap-2 border-b bg-card px-3 py-2 sm:gap-3 sm:px-4">
+    <div className="flex items-center gap-1 border-b bg-card px-2 py-2 sm:gap-3 sm:px-4">
       <Button className="cursor-pointer rounded-md font-semibold" onClick={() => board.add()}>
         <Plus /> <span className="max-sm:hidden">Nouvelle</span> carte
       </Button>
@@ -47,8 +47,12 @@ function Tools({ board, panelId }: { board: Board; panelId: string }) {
         <GitBranch /><span className="max-sm:hidden">Nouveau fil</span>
       </Button>
       {series && sync.shared && (
-        <Button size="sm" variant="outline" className="cursor-pointer rounded-md" disabled={!sync.dirty || sync.saving || sync.conflict}
-          onClick={() => void sync.commit()}>{sync.saving ? "Enregistrement…" : sync.dirty ? "Enregistrer" : <><Check /> Série</>}</Button>
+        <Button size="sm" variant="outline" disabled={!sync.dirty || sync.saving || sync.conflict}
+          className={cn("rounded-md max-sm:size-8 max-sm:px-0", !sync.dirty && "max-sm:hidden")}
+          onClick={() => void sync.commit()}>
+          {sync.dirty ? <><Save className="sm:hidden" /><span className="max-sm:sr-only">{sync.saving ? "Enregistrement…" : "Enregistrer"}</span></> :
+            <><Check /> <span className="max-xl:hidden">Intrigue enregistrée</span><span className="xl:hidden">Intrigue</span></>}
+        </Button>
       )}
       <div className="flex border-l pl-1">
         <IconButton label="Annuler" disabled={!history.canUndo} onClick={() => history.undo()}><Undo2 /></IconButton>
@@ -91,7 +95,7 @@ export function StoryBoard({ editor }: { editor: ComicEditor }) {
           {sync.conflict && <Button variant="outline" className="rounded-md" onClick={sync.reset}>Recharger la version partagée</Button>}
         </div>
       )}
-      <div className="relative isolate min-h-0 flex-1 overflow-hidden bg-surround [--panel-height:34%] [--panel-width:300px] lg:[--panel-width:320px]"
+      <div className="relative isolate min-h-0 flex-1 overflow-hidden bg-surround [--panel-height:51%] [--panel-width:292px] lg:[--panel-width:304px] xl:[--panel-width:320px]"
         style={{ backgroundImage: "radial-gradient(circle, color-mix(in srgb,var(--foreground) 12%,transparent) 1px, transparent 1px)", backgroundSize: "20px 20px" }}>
         <StoryCanvas board={board} />
         <aside id={panelId} hidden={!panelOpen} key={multiple ? "selection" : board.selected?.id ?? board.editing?.id ?? "overview"} aria-label="Écriture du scénario"

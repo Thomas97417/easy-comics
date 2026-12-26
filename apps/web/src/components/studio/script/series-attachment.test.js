@@ -104,8 +104,8 @@ test("le rattachement sur le compte conserve la trame distante et enregistre la 
   expect(upload).toHaveBeenCalledTimes(1);
   expect(upload).toHaveBeenCalledWith({ ...comic, targetSeries: series._id }, project.draftKey, 1, false);
   tab("Série");
-  click("Déplier · Scénario de la série");
-  expect(dialog.getByLabelText("Scénario de la série").value).toBe("La trame partagée");
+  click("Déplier · Résumé de l’intrigue");
+  expect(dialog.getByLabelText("Résumé de l’intrigue").value).toBe("La trame partagée");
   expect(dialog.queryByText("Enregistrer")).toBeNull();
 });
 

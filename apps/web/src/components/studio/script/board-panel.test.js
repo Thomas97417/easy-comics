@@ -7,7 +7,7 @@ setupProjectTabs();
 
 test("les deux trames s’ouvrent en pleine largeur et le panneau conserve le scénario saisi", async () => {
   const { dialog, click, tab } = await openBoard(await mount());
-  for (const [view, label] of [["Chapitre", "Scénario général"], ["Série", "Scénario de la série"]]) {
+  for (const [view, label] of [["Chapitre", "Scénario du chapitre"], ["Série", "Résumé de l’intrigue"]]) {
     tab(view);
     const toggle = dialog.getByRole("button", { name: "Déplier · " + label, expanded: false });
     const panel = document.getElementById(toggle.getAttribute("aria-controls"));
@@ -36,7 +36,7 @@ test("replier les détails garde la carte sélectionnée, la vue d’ensemble et
   expect(dialog.getByLabelText("Titre de la carte").value).toBe("La promesse");
   click("Vue d’ensemble");
   expect(dialog.getByText("À démêler")).toBeTruthy();
-  click("Replier · Scénario général");
+  click("Replier · Scénario du chapitre");
   click("Rechercher une carte");
   const input = dialog.getByRole("searchbox");
   fireEvent.input(input, { target: { value: "secret" } });
@@ -49,11 +49,11 @@ test("replier les détails garde la carte sélectionnée, la vue d’ensemble et
   click("Carte · Le secret");
   expect(dialog.getByLabelText("Titre de la carte").value).toBe("Le secret");
   fireEvent.click(dialog.getByRole("group", { name: "Trame narrative" }));
-  expect(dialog.getByRole("button", { name: "Déplier · Scénario général", expanded: false })).toBeTruthy();
+  expect(dialog.getByRole("button", { name: "Déplier · Scénario du chapitre", expanded: false })).toBeTruthy();
   click("Carte · Le secret");
   click("Terminer");
   const reopened = await openBoard(studio);
-  expect(reopened.dialog.getByRole("button", { name: "Déplier · Scénario général", expanded: false })).toBeTruthy();
+  expect(reopened.dialog.getByRole("button", { name: "Déplier · Scénario du chapitre", expanded: false })).toBeTruthy();
 });
 
 test("ouvrir les détails en surimpression ne déplace pas la trame, même à faible zoom", async () => {
@@ -76,7 +76,7 @@ test("ouvrir les détails en surimpression ne déplace pas la trame, même à fa
     expect(dialog.getByText("51 %")).toBeTruthy();
     const map = canvas.querySelector("[data-beat]").parentElement;
     const initial = map.style.transform;
-    click("Déplier · Scénario général");
+    click("Déplier · Scénario du chapitre");
     expect(dialog.getByRole("complementary", { name: "Écriture du scénario" }).classList.contains("absolute")).toBe(true);
     expect(map.style.transform).toBe(initial);
     click("Carte · Le secret");
