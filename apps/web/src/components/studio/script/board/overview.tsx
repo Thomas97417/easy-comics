@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { beatTitle, hasStoryContent, openQuestions, type StoryThread } from "@/lib/comic/story/plan";
 import { TextField } from "../../inspector-fields";
 import { colorNames, colors } from "./palette";
+import { PlannedScenes } from "./chapter-start";
 import type { Board } from "./use-board";
 
 function ThreadEditor({ board, item }: { board: Board; item: StoryThread }) {
@@ -49,21 +50,18 @@ export function Overview({ board }: { board: Board }) {
     { name: series ? "Sans chapitre" : "Scènes à placer", Icon: Waypoints, beats: pending },
   ];
   const label = board.overviewLabel;
-  const planned = !series && author.series.chapter ? author.series.plan.beats.filter(b => b.chapter === author.series.chapter) : [];
   return (
     <>
       <div>
         <h3 className="text-sm font-semibold">{label}</h3>
         <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-          {series ? author.series.shared ? (author.series.cloud ? "Carte privée partagée avec les chapitres de cette série." :
-            "Carte privée partagée entre les chapitres sur cet appareil uniquement.") :
-            "Cette carte reste dans le projet. Tu pourras l’importer après avoir rattaché le chapitre à une série." :
-            "Que veut ton personnage ? Quel obstacle se dresse sur son chemin ?"}
+          {series ? "Résume l’histoire du début à la fin. Place les événements clés sur les cartes." :
+            "Décris les enjeux et le déroulement du chapitre. Les répliques s’écrivent dans Pages et dialogues."}
         </p>
       </div>
       <TextField multiline commitOnPause label={label} value={plan.summary} maxLength={60000}
         className="field-sizing-content min-h-40 max-h-80 text-[13px]"
-        placeholder={series ? "Thème, enjeux, évolution des personnages, fin envisagée…" : "L’intrigue, les enjeux, le point de bascule…"}
+        placeholder={series ? "Iris découvre une lettre, remonte la piste de son frère et retrouve le phare…" : "L’intrigue, les enjeux, le point de bascule…"}
         onCommit={summary => series ? board.change(current => ({ ...current, summary })) : editor.setScenario(summary)} />
       {series && author.series.shared && hasStoryContent(author.series.importable) && !hasStoryContent(plan) && (
         <Button variant="outline" className="w-full cursor-pointer rounded-md"
@@ -71,15 +69,7 @@ export function Overview({ board }: { board: Board }) {
       )}
       <Button variant="outline" className="w-full cursor-pointer rounded-md border-primary/30 bg-accent/40"
         onClick={() => board.ask()}><Sparkles className="text-primary" /> Vérifier la cohérence avec l’IA</Button>
-      {!!planned.length && (
-        <div className="space-y-2 border-t pt-3">
-          <h4 className="font-semibold">Prévu dans la série · Ch. {author.series.chapter}</h4>
-          {planned.map(item => (
-            <button type="button" key={item.id} className="block w-full cursor-pointer truncate text-left hover:text-primary"
-              onClick={() => author.show("series", item.id)}>↗ {beatTitle(item)}</button>
-          ))}
-        </div>
-      )}
+      <PlannedScenes board={board} />
       {plan.beats.length > 0 ? (
         <div className="space-y-2 border-t pt-4">
           <h4 className="font-semibold">À démêler</h4>

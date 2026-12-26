@@ -4,9 +4,12 @@ import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { lineKey, scriptLines, scriptMatches, type ScriptFilter } from "@/lib/comic/script";
 import { rightToLeft } from "@/lib/comic/spreads";
-import { TextField } from "../inspector-fields";
 import { PageThumbnail } from "../page-list-button";
-import { ScriptPage, writingClass, type Locate, type ScriptSection } from "./script-page";
+import { useStudioAgent } from "../agent/studio-agent";
+import { PageSummaries } from "./page-summaries";
+import { useStory } from "./story-studio";
+import { ScriptPage, type Locate, type ScriptSection } from "./script-page";
+import { ScenarioReminder } from "./scenario-reminder";
 import { ScriptToolbar } from "./script-toolbar";
 
 const all: ScriptFilter = { query: "", kind: "all" };
@@ -17,9 +20,12 @@ export function Manuscript({ editor, onLocate, focus }: {
   focus?: string;
 }) {
   const { comic } = editor;
+  const { summaries, setFocusIds } = useStory();
+  const { isAuthenticated } = useStudioAgent();
   const prefix = useId();
   const body = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState(all);
+  const [scenarioOpen, setScenarioOpen] = useState(false);
   const [matches, setMatches] = useState<ReturnType<typeof scriptMatches>>();
   const showScenario = matches?.scenario ?? true;
   const sections = useMemo(() => comic.pages.flatMap((page, index): ScriptSection[] => {
@@ -33,7 +39,9 @@ export function Manuscript({ editor, onLocate, focus }: {
   function search(next: ScriptFilter) {
     setFilter(next);
     // Garder le résultat à l’écran pendant la correction, même si le mot recherché disparaît.
-    setMatches(next.query.trim() || next.kind !== "all" ? scriptMatches(comic, next) : undefined);
+    const result = next.query.trim() || next.kind !== "all" ? scriptMatches(comic, next) : undefined;
+    setMatches(result);
+    setScenarioOpen(!!result?.scenario);
     if (body.current) body.current.scrollTop = 0;
   }
 
@@ -41,7 +49,8 @@ export function Manuscript({ editor, onLocate, focus }: {
     document.getElementById(prefix + id)?.scrollIntoView?.({ block: "start" });
   }
 
-  useEffect(() => { if (focus) jump(focus); }, [focus]);
+  const initialPage = useRef(focus);
+  useEffect(() => { if (initialPage.current) jump(initialPage.current); }, []);
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)]">
@@ -49,15 +58,19 @@ export function Manuscript({ editor, onLocate, focus }: {
       <div className="flex min-h-0">
         <nav aria-label="Sommaire du scénario" className="hidden w-51 shrink-0 border-r bg-muted/30 md:flex md:flex-col">
           {showScenario && (
-            <Button variant="ghost" className="m-2 cursor-pointer justify-start rounded-md" onClick={() => jump("scenario")}>
-              <ScrollText /> Scénario général
+            <Button variant="ghost" className="m-2 cursor-pointer justify-start rounded-md" onClick={() => {
+              setScenarioOpen(true);
+              jump("scenario");
+            }}>
+              <ScrollText /> Scénario du chapitre
             </Button>
           )}
           <ol className="studio-scroll-area min-h-0 space-y-0.5 overflow-y-auto overscroll-contain p-2">
             {sections.map(({ page, lines }) => (
               <li key={page.id}>
-                <button type="button" onClick={() => jump(page.id)} aria-label={`Aller à ${page.name}`}
-                  className="flex w-full cursor-pointer items-center gap-2 rounded-md p-1.5 text-left hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring">
+                <button type="button" onClick={() => { setFocusIds(new Set([page.id])); jump(page.id); }}
+                  aria-current={focus === page.id || undefined} aria-label={`Aller à ${page.name}`}
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-md p-1.5 text-left hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring aria-current:bg-accent">
                   <PageThumbnail page={page} className="h-11 w-8" />
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{page.name}</span>
@@ -73,15 +86,13 @@ export function Manuscript({ editor, onLocate, focus }: {
         </nav>
         <div ref={body} className="studio-scroll-area min-w-0 flex-1 divide-y overflow-y-auto overscroll-contain px-4 sm:px-7">
           {showScenario && (
-            <section id={prefix + "scenario"} className="space-y-2 py-5">
-              <h3 className="text-sm font-semibold">Scénario général</h3>
-              <TextField multiline commitOnPause maxLength={60000} label="Scénario général" value={comic.scenario ?? ""}
-                placeholder="Intrigue, personnages, étapes clés du récit…"
-                className={writingClass + " min-h-24"} onCommit={editor.setScenario} />
+            <section id={prefix + "scenario"}>
+              <ScenarioReminder editor={editor} open={scenarioOpen} onChange={setScenarioOpen} />
             </section>
           )}
           {sections.map(section => (
-            <div id={prefix + section.page.id} key={section.page.id} className="py-5">
+            <div id={prefix + section.page.id} key={section.page.id} className="py-5"
+              onFocusCapture={() => { if (focus !== section.page.id) setFocusIds(new Set([section.page.id])); }}>
               <ScriptPage section={section} editor={editor} onLocate={onLocate} filtered={!!matches} />
             </div>
           ))}
@@ -93,6 +104,7 @@ export function Manuscript({ editor, onLocate, focus }: {
           )}
         </div>
       </div>
+      {isAuthenticated && summaries && <PageSummaries comic={comic} />}
     </div>
   );
 }

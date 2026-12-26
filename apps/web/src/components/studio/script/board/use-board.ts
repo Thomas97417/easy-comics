@@ -7,20 +7,23 @@ import {
   beatTitle, connect, nextBeat, patchBeat, removeBeat, type Beat, type PlanChange, type StoryThread, type StoryLink,
 } from "@/lib/comic/story/plan";
 import { useStory } from "../story-studio";
+import { useSceneProgress } from "./use-scene-progress";
 
 export type Board = ReturnType<typeof useBoard>;
 
 export function useBoard(editor: ComicEditor) {
   const author = useStory();
   const series = author.view === "series";
+  const progress = useSceneProgress(editor.comic, author);
   const history = series ? author.series : editor;
   const plan = series ? author.series.plan : author.chapter;
+  const planned = !series && author.series.chapter ?
+    author.series.plan.beats.filter(beat => beat.chapter === author.series.chapter) : [];
   const [threadId, pickThread] = useState<string>();
   const [source, linkFrom] = useState<string>();
   const [editing, editThread] = useState<string>();
   const [trail, setTrail] = useState<string[]>([]);
   const [searching, setSearching] = useState(false);
-  const [panelOverride, setPanelOverride] = useState<boolean>();
   const [frame, setFrame] = useState(0);
   const thread = plan.threads.find(item => item.id === threadId);
   const linking = plan.beats.find(item => item.id === source);
@@ -30,23 +33,23 @@ export function useBoard(editor: ComicEditor) {
   const selected = selection.length === 1 ? selection[0] : undefined;
   const multiple = plan.beats.length > 0 && (selecting || selection.length > 1);
   const editingThread = plan.threads.find(t => t.id === editing);
-  const overviewLabel = series ? "Scénario de la série" : "Scénario général";
+  const overviewLabel = series ? "Résumé de l’intrigue" : "Scénario du chapitre";
   // La vue d’ensemble est repliée par défaut. Une action d’édition ouvre son propre panneau.
-  const panelOpen = panelOverride ?? !!(multiple || selected || searching || editingThread);
+  const panelOpen = author.panel ?? !!(multiple || selected || searching || editingThread);
   const [centerSelection, setCenterSelection] = useState(true);
   const change = (update: PlanChange) => series ? author.series.change(update) : editor.updatePlan("chapter", update);
   const patch = (id: string, value: Partial<Beat>) => change(current => patchBeat(current, id, value));
   const redraw = () => setFrame(n => n + 1);
 
-  function selectCards(ids: ReadonlySet<string>, intent: "select" | "inspect" | "navigate" = "select", targetThread?: string) {
+  function selectCards(ids: ReadonlySet<string>, intent: "select" | "inspect" | "navigate" | "overview" = "select", targetThread?: string) {
     // Le lasso et le déplacement respectent le volet replié. Un clic ouvre les détails sur place.
-    setPanelOverride(intent === "select" && !panelOpen ? false : undefined);
+    const panel = intent === "overview" ? true : intent === "select" && !panelOpen ? false : undefined;
     setCenterSelection(intent === "navigate");
     setTrail([]);
     setSearching(false);
     linkFrom(undefined);
     editThread(undefined);
-    author.setFocusIds(ids);
+    author.setFocusIds(ids, panel);
     if (thread && (targetThread ? targetThread !== thread.id :
       plan.beats.some(b => ids.has(b.id) && b.thread !== thread.id))) pickThread(undefined);
   }
@@ -55,8 +58,8 @@ export function useBoard(editor: ComicEditor) {
     selectCards(new Set(id ? [id] : []), intent, targetThread);
   }
   function showOverview() {
-    focus();
-    setPanelOverride(true);
+    setSelecting(false);
+    selectCards(new Set(), "overview");
   }
   function toggleCard(id: string) {
     const ids = new Set(selectedIds);
@@ -123,10 +126,10 @@ export function useBoard(editor: ComicEditor) {
     author.ask(prompt + " Réponds sans modifier les planches.", page ? idea?.pageId : undefined);
   }
   return {
-    editor, author, plan, series, history, change, patch, selected, focus, select, linking, linkFrom, thread, pickThread,
+    editor, author, plan, planned, series, history, change, patch, selected, focus, select, linking, linkFrom, thread, pickThread,
     selection, selectedIds, selectCards, toggleCard, selecting, multiple, centerSelection,
-    panelOpen, togglePanel: () => setPanelOverride(!panelOpen), overviewLabel, showOverview,
-    toggleSelection: () => { linkFrom(undefined); setPanelOverride(undefined); setSelecting(!selecting); },
+    panelOpen, togglePanel: () => author.setFocusIds(author.focusIds, !panelOpen), overviewLabel, showOverview, progress,
+    toggleSelection: () => { linkFrom(undefined); author.setFocusIds(author.focusIds); setSelecting(!selecting); },
     selectAll: () => selectCards(new Set(plan.beats.map(beat => beat.id))),
     searching, search, read, trail: selected && trail.at(-1) === selected.id ? trail : [],
     editing: editingThread, editThread, updateThread, addThread, add, unlink, ask, frame, redraw,

@@ -10,6 +10,7 @@ import { CardContent } from "../content/card-content";
 import { ChapterJump } from "../use-chapter-navigation";
 import { CardCorners } from "./card-size";
 import { colors, symbols } from "./palette";
+import { Progress } from "./progress";
 import type { Board } from "./use-board";
 
 type Props = {
@@ -76,9 +77,11 @@ export function StoryMap({ board, beats, ids, sweeping, moving, drag, click, pul
         const page = editor.comic.pages.find(p => p.id === beat.pageId);
         const anchor = board.series ? beat.chapter && "Ch. " + beat.chapter : page?.name;
         const chapter = board.series && jump && !linking && !board.selecting ? beat.chapter : undefined;
+        const status = board.progress(beat);
         const active = ids.has(beat.id);
         const dragging = moving?.patches.has(beat.id);
         const { width, height } = cardBox(beat);
+        const compact = !!beat.character || width < 205;
         const dim = !linking && !pulling && !active && !dragging && !trail.includes(beat.id) && (thread && thread.id !== beat.thread ||
           ids.size > 0 && !connected.has(beat.id));
         return (
@@ -86,6 +89,7 @@ export function StoryMap({ board, beats, ids, sweeping, moving, drag, click, pul
             dim && "opacity-45 hover:opacity-100", active && "z-10", dragging && "z-20")}
             style={{ left: beat.x, top: beat.y, width, height }}>
             <button type="button" aria-label={`Carte · ${beatTitle(beat)}`} aria-pressed={active}
+              aria-description={[anchor, status].filter(Boolean).join(" · ")}
               title={chapter ? `Double-cliquer pour ouvrir le chapitre ${chapter}` : undefined}
               onDoubleClick={event => {
                 if (!chapter || event.shiftKey || event.metaKey || event.ctrlKey) return;
@@ -102,6 +106,7 @@ export function StoryMap({ board, beats, ids, sweeping, moving, drag, click, pul
               <span className="flex w-full shrink-0 items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                 <Icon className="size-3.5 shrink-0" style={{ color }} /> {beat.type}
                 <span className="ml-auto max-w-24 truncate">{anchor || (beat.pageId ? "À replacer" : "")}</span>
+                {compact && <Progress status={status} compact />}
               </span>
               <strong className="mt-1.5 w-full truncate text-sm font-semibold">{beat.title || "Sans titre"}</strong>
               <span className="mt-0.5 line-clamp-2 w-full text-xs leading-4 whitespace-pre-line wrap-anywhere text-muted-foreground"
@@ -110,7 +115,8 @@ export function StoryMap({ board, beats, ids, sweeping, moving, drag, click, pul
               </span>
               <span className="mt-auto flex w-full items-center gap-1.5 truncate text-[10px] font-medium">
                 <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-                <span className="truncate">{strand.name}</span>
+                <span className="mr-auto truncate">{strand.name}</span>
+                {!compact && <Progress status={status} />}
                 {beat.character && <span className="ml-auto truncate text-muted-foreground">{beat.character}</span>}
               </span>
             </button>

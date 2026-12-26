@@ -29,6 +29,7 @@ export const optionsSchema = z.strictObject({
   direct: z.boolean(),
   director: z.boolean().optional(),
   includeMemory: z.boolean().optional(),
+  includeStoryPlan: z.boolean().optional(),
   chatModel: z.enum(optionKeys(chatModels)),
   imageModel: z.enum(optionKeys(imageModels)),
   dictation: z.enum(["auto", "browser", ...optionKeys(personalProviderNames)]).optional(),

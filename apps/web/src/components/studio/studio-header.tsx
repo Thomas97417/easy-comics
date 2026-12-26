@@ -6,7 +6,7 @@ import type { StudioSave } from "@/hooks/use-studio-save";
 import { CorrectionDialog } from "./correction-dialog";
 import { ImportEpisodeDialog } from "./import-episode-dialog";
 import { useContext, useState } from "react";
-import { Eye, ScrollText } from "lucide-react";
+import { Eye, Waypoints } from "lucide-react";
 import { BrandLink } from "@/components/brand-link";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
@@ -78,11 +78,11 @@ export function StudioHeader({
             onClick={annotations.active ? annotations.finish : annotations.start} />
         )}
         <Button
-          type="button" variant="outline" aria-label="Scénario et dialogues" title="Scénario et dialogues"
+          type="button" variant="outline" aria-label="Trame" aria-haspopup="dialog" title="Trame · Scénario, dialogues et références IA"
           disabled={!editor.ready} onClick={() => openDialog("script")}
           className="h-9 cursor-pointer gap-1.5 rounded-md px-2 text-xs font-semibold max-sm:grow sm:px-3 pointer-coarse:h-11"
         >
-          <ScrollText className="size-4" aria-hidden="true" /> <span className="max-[450px]:hidden">Scénario</span>
+          <Waypoints className="size-4" aria-hidden="true" /> <span className="max-[365px]:hidden">Trame</span>
         </Button>
         <Button
           type="button" variant="outline" aria-label="Aperçu"

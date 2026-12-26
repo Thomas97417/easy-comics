@@ -96,14 +96,15 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     fireEvent.click(references());
     expect(toggle().getAttribute("aria-checked")).toBe("true");
     fireEvent.click(toggle());
-    expect(ui.queryByRole("dialog")).toBeNull();
-    expect(enabled()).toBe(false);
-    expect(references().getAttribute("aria-label")).toContain("Mémoire narrative désactivée");
+    expect(ui.getByRole("tab", { name: "Références IA", selected: true })).toBeTruthy();
+    expect(toggle().getAttribute("aria-checked")).toBe("false");
+    expect(ui.getByText("Aucune référence supplémentaire.")).toBeTruthy();
     fireEvent.click(story());
     await ui.findByText("Direction le port !");
     expect(dialogToggle().getAttribute("aria-checked")).toBe("false");
     fireEvent.click(dialogToggle());
-    const edit = () => ui.findByRole("button", { name: "Modifier le résumé · Page 1" });
+    const edit = () => ui.findByRole("button", { name: "Ouvrir dans Pages et dialogues · Page 1" });
+    expect(ui.queryByRole("button", { name: "Modifier le résumé · Page 1" })).toBeNull();
     const saveSummary = () => ui.getByRole("button", { name: "Enregistrer le résumé" });
     const summaryField = () => ui.getByRole("textbox", { name: "Résumé de la page" });
     function typeSummary(value) {
@@ -113,6 +114,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
       fireEvent.keyUp(input, { key: "End" });
     }
     fireEvent.click(await edit());
+    await ui.findByRole("textbox", { name: "Résumé de la page" });
     expect(summaryField().value).toBe("Direction le port !");
     expect(saveSummary().disabled).toBe(false);
     typeSummary("x".repeat(maxNarrativeSummary + 1));
@@ -120,10 +122,14 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     typeSummary("  ");
     expect(saveSummary().disabled).toBe(true);
     fireEvent.click(ui.getByRole("button", { name: "Annuler" }));
-    expect(ui.getByText("Extrait")).toBeTruthy();
-    expect(dialogToggle().getAttribute("aria-checked")).toBe("true");
+    expect(await ui.findByText("Extrait")).toBeTruthy();
+    expect(ui.queryByRole("switch", { name: "Inclure dans cette conversation" })).toBeNull();
     fireEvent.click(ui.getByRole("button", { name: "Terminé" }));
-    await ui.findByRole("button", { name: /Mémoire narrative activée.*1 page/ });
+    expect(ui.getByRole("tab", { name: "Pages et dialogues", selected: true })).toBeTruthy();
+    fireEvent.click(ui.getByRole("button", { name: "Résumés des pages" }));
+    await ui.findByRole("button", { name: "Modifier le résumé · Page 1" });
+    fireEvent.click(ui.getByRole("button", { name: "Voir les références IA" }));
+    await ui.findByRole("button", { name: /Consulter le récit.*1 page/ });
     expect(toggle().getAttribute("aria-checked")).toBe("true");
     fireEvent.click(toggle());
     fireEvent.click(ui.getByRole("button", { name: "Retour à la conversation" }));
@@ -194,12 +200,16 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     fireEvent.click(references());
     fireEvent.click(story());
     fireEvent.click(await edit());
+    await ui.findByRole("textbox", { name: "Résumé de la page" });
     expect(summaryField().value).toBe("Au port");
     expect(saveSummary().disabled).toBe(true);
     typeSummary("En route vers le port");
     fireEvent.click(saveSummary());
     await ui.findByText("En route vers le port");
     expect(ui.getByText("Votre résumé")).toBeTruthy();
+    fireEvent.click(ui.getByRole("button", { name: "Voir les références IA" }));
+    fireEvent.click(story());
+    await ui.findByText("En route vers le port");
     expect(dialogToggle().getAttribute("aria-checked")).toBe("false");
     fireEvent.click(ui.getByRole("button", { name: "Terminé" }));
     fireEvent.click(await ui.findByRole("button", { name: "Retour à la conversation" }));
