@@ -8,8 +8,7 @@ function measureColumns(element: HTMLDivElement) {
   const pixels = (name: string) => Number.parseInt(style.getPropertyValue(name), 10) || 0;
   return {
     width: element.clientWidth,
-    minLeft: pixels("--studio-left-min"),
-    minRight: pixels("--studio-right-min"),
+    minPanel: pixels("--studio-panel-min"),
     minCanvas: pixels("--studio-canvas-min"),
   };
 }
@@ -23,11 +22,11 @@ type Props = {
 
 export function StudioLayout({ left, right, children, closePanel }: Props) {
   const ids = useStudioIds();
-  const [ref, { width, minLeft, minRight, minCanvas }] = useResizeMeasurement(
-    measureColumns, { width: 0, minLeft: 0, minRight: 0, minCanvas: 0 },
+  const [ref, { width, minPanel, minCanvas }] = useResizeMeasurement(
+    measureColumns, { width: 0, minPanel: 0, minCanvas: 0 },
   );
   const [requested, setRequested] = useState({ left: 0, right: 0 });
-  const extra = Math.max(0, width - minLeft - minRight - minCanvas);
+  const extra = Math.max(0, width - 2 * minPanel - minCanvas);
   const fit = Math.min(1, extra / Math.max(1, requested.left + requested.right));
   const leftExtra = Math.floor(requested.left * fit);
   const rightExtra = Math.floor(requested.right * fit);
@@ -44,10 +43,10 @@ export function StudioLayout({ left, right, children, closePanel }: Props) {
           orientation="vertical"
           label="Redimensionner le panneau de gauche"
           controls={ids.left}
-          min={minLeft}
-          max={minLeft + extra - rightExtra}
-          value={minLeft + leftExtra}
-          onResize={(value) => setRequested({ left: value - minLeft, right: rightExtra })}
+          min={minPanel}
+          max={minPanel + extra - rightExtra}
+          value={minPanel + leftExtra}
+          onResize={(value) => setRequested({ left: value - minPanel, right: rightExtra })}
           className="absolute inset-y-0 -left-px hidden w-3 before:left-0 after:left-0 @min-[1040px]/canvas:block"
         />
         {children}
@@ -56,10 +55,10 @@ export function StudioLayout({ left, right, children, closePanel }: Props) {
           label="Redimensionner le panneau de droite"
           controls={ids.right}
           reverse
-          min={minRight}
-          max={minRight + extra - leftExtra}
-          value={minRight + rightExtra}
-          onResize={(value) => setRequested({ left: leftExtra, right: value - minRight })}
+          min={minPanel}
+          max={minPanel + extra - leftExtra}
+          value={minPanel + rightExtra}
+          onResize={(value) => setRequested({ left: leftExtra, right: value - minPanel })}
           className="absolute inset-y-0 -right-px hidden w-3 before:right-0 after:right-0 @min-[1040px]/canvas:block"
         />
       </div>

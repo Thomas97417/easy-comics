@@ -1,7 +1,6 @@
 .studio-layout {
   --studio-child: #2786ff;
-  --studio-left-min: 230px;
-  --studio-right-min: 320px;
+  --studio-panel-min: 230px;
   --studio-canvas-min: 360px;
 }
 
@@ -117,16 +116,15 @@ body > .storyboard-tools {
 @container canvas (width >= 1040px) {
   .studio-layout {
     grid-template-columns:
-      minmax(var(--studio-left-min), calc(var(--studio-left-min) + var(--studio-left-extra)))
+      minmax(var(--studio-panel-min), calc(var(--studio-panel-min) + var(--studio-left-extra)))
       minmax(var(--studio-canvas-min), 1fr)
-      minmax(var(--studio-right-min), calc(var(--studio-right-min) + var(--studio-right-extra)));
+      minmax(var(--studio-panel-min), calc(var(--studio-panel-min) + var(--studio-right-extra)));
   }
 }
 
 @container canvas (width >= 1280px) {
   .studio-layout {
-    --studio-left-min: 248px;
-    --studio-right-min: 360px;
+    --studio-panel-min: 248px;
   }
 }
 
