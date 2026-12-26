@@ -19,10 +19,10 @@ import { useStudioViews } from "./views/use-studio-views";
 import { ViewPanes } from "./views/view-panes";
 import { TraceCanvasProvider } from "./agent/trace-canvas";
 import { useAgentConversations } from "./agent/use-agent-conversations";
-import { StudioDialogs } from "./studio-dialogs";
+import { StudioDialogs, type StudioDialog } from "./studio-dialogs";
 import { StoryStudio, useStoryStudio } from "./script/story-studio";
 import { StudioHeader } from "./studio-header";
-import type { StudioDialog } from "./studio-header";
+import { ProjectActions } from "./projects/project-actions";
 import { StudioLayout } from "./studio-layout";
 import { StudioMessage } from "./studio-message";
 import { MangaEditorContext, useMangaEditor } from "./bubbles/use-manga-editor";
@@ -76,6 +76,10 @@ function StudioEditor({ project, conversation, ownerId }: { project: ComicProjec
     focus: conversation,
     onOpen: openChat,
   });
+  function startChat() {
+    agentConversations.start();
+    openChat();
+  }
   const preview = useStudioReview(project, agentConversations);
   const { editor, readOnly } = preview;
   const save = useStudioSave(editor, ownerId);
@@ -222,10 +226,12 @@ function StudioEditor({ project, conversation, ownerId }: { project: ComicProjec
     <StudioAnnotationContext value={annotations}>
       <CreationContext value={setCreation}>
         <ProjectNavigationContent selection={agentConversations} onShowCanvas={() => views.reveal("canvas")}
-          onStart={() => { agentConversations.start(); openChat(); }}>
+          onStart={startChat}>
           <StudioAccount selection={agentConversations} readOnly={readOnly} importImages={editor.importImages} />
         </ProjectNavigationContent>
-        <StudioHeader editor={editor} save={save} openDialog={setDialog} views={views} activity={agentConversations.activity} />
+        <ProjectActions editor={editor} save={save} openDialog={setDialog}
+          startChat={startChat} conversations={agentConversations.conversations} />
+        <StudioHeader ready={editor.ready} views={views} activity={agentConversations.activity} />
         <MangaEditorContext value={manga}>
           <TraceCanvasProvider page={preview.page} onVisit={({ pageId, layerIds, reviewId }) => locate(pageId, layerIds, reviewId)}>
             <ViewPanes views={views}

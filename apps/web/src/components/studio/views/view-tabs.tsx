@@ -53,7 +53,7 @@ function SplitControls({ views }: { views: StudioViews }) {
 
 export function ViewTabs({ views, activity }: { views: StudioViews; activity?: Activity }) {
   return (
-    <div className="flex shrink-0 items-center gap-2 @max-[850px]/studio:order-last @max-[850px]/studio:w-full @max-[850px]/studio:justify-center">
+    <div className="flex shrink-0 items-center gap-2">
       <div role="group" aria-label="Vues du projet" className="flex min-w-0 items-center gap-1"
         onKeyDown={event => {
           if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
@@ -74,10 +74,10 @@ export function ViewTabs({ views, activity }: { views: StudioViews; activity?: A
               onClick={() => pinned ? views.single(id) : views.reveal(id)}
               className={cn(
                 "relative h-8 gap-1.5 rounded-lg border-0 px-2 text-[13px] font-medium text-muted-foreground hover:text-foreground",
-                "@min-[1070px]/studio:px-3 @max-[385px]/studio:text-xs @max-[385px]/studio:px-1.5",
+                "@min-[1070px]/studio:px-3 @max-[410px]/studio:text-xs @max-[410px]/studio:px-1.5 @max-[355px]/studio:px-1",
                 active && "bg-muted text-foreground dark:bg-muted dark:hover:bg-muted",
               )}>
-              <Icon aria-hidden="true" className={cn("size-4 @max-[400px]/studio:hidden", active && "text-primary")} />
+              <Icon aria-hidden="true" className={cn("size-4 @max-[510px]/studio:hidden", active && "text-primary")} />
               {label}
               {pinned && <span aria-hidden="true" className="absolute bottom-0 left-2 h-0.5 w-4 rounded-full bg-brand" />}
               {status && <span title={status === "working" ? "Génération en cours" : agentCompletionMessages[status]}>

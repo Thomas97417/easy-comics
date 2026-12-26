@@ -60,7 +60,7 @@ export function ProjectSidebar({ account, lists, openDialog, ...projects }: Prop
   }
   return (
     <Sidebar aria-label="Navigation de l’atelier">
-      <div className="flex h-[60px] shrink-0 items-center justify-between pr-3 pl-5 [&_.brand-name]:block">
+      <div className="flex h-13 shrink-0 items-center justify-between pr-3 pl-5 [&_.brand-name]:block">
         <BrandLink compact />
         <div className="flex items-center gap-1">
           <IconButton label="Ouvrir un projet" title="Rechercher un projet" onClick={() => show("open")}><Search /></IconButton>

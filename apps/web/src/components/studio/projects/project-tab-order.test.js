@@ -21,13 +21,15 @@ function order(ui) {
   return ui.getAllByRole("tab").map((tab) => tab.title);
 }
 
+const row = tab => tab.closest("[data-project-row]");
+
 // JSDOM ne calcule pas la position des onglets. On simule trois hauteurs différentes.
 function measureTabs(ui) {
   const tabs = ui.getAllByRole("tab");
   const rects = [[0, 130], [130, 100], [230, 160]];
   tabs.forEach((tab, index) => {
     const [top, height] = rects[index];
-    tab.parentElement.getBoundingClientRect = () => new window.DOMRect(0, top, 250, height);
+    row(tab).getBoundingClientRect = () => new window.DOMRect(0, top, 250, height);
   });
   return tabs;
 }
@@ -37,9 +39,9 @@ async function dragFirstToLast(ui) {
   const point = (clientY) => ({ button: 0, buttons: 1, clientX: 50, clientY });
   fireEvent.mouseDown(tabs[0], point(50));
   fireEvent.mouseMove(document, point(60));
-  await waitFor(() => expect(tabs[0].parentElement.dataset.dragging).toBe("true"));
+  await waitFor(() => expect(row(tabs[0]).dataset.dragging).toBe("true"));
   fireEvent.mouseMove(document, point(310));
-  await waitFor(() => expect(tabs[2].parentElement.style.transform).toBe("translateY(-130px)"));
+  await waitFor(() => expect(row(tabs[2]).style.transform).toBe("translateY(-130px)"));
 }
 
 test("déposer un onglet inactif conserve le projet actif et mémorise le nouvel ordre", async () => {
@@ -69,7 +71,7 @@ test("sur écran tactile, les onglets homonymes gardent leur numéro après dép
   const url = router.state.location.href;
   const second = measureTabs(ui)[2];
   fireEvent.touchStart(second, { touches: [{ clientX: 50, clientY: 310 }] });
-  await waitFor(() => expect(second.parentElement.dataset.dragging).toBe("true"));
+  await waitFor(() => expect(row(second).dataset.dragging).toBe("true"));
   fireEvent.touchMove(second, { touches: [{ clientX: 50, clientY: 170 }] });
   fireEvent.touchEnd(second);
   expect(order(ui)).toEqual(["L’orage", "Sans titre (2)", "Sans titre"]);

@@ -20,7 +20,7 @@ import {
   type ScriptRequest, type StudioSearch,
 } from "./project-tab";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { ProjectNavigation, type ActiveAgent } from "./project-navigation";
+import { ProjectNavigation, type ActiveAgent, type ProjectTools } from "./project-navigation";
 import { ProjectSidebar } from "./project-sidebar";
 import { useProjectLists } from "./use-project-lists";
 
@@ -60,7 +60,7 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
   const [scenes] = useState(openScenes);
   const [account, setAccount] = useState<HTMLDivElement | null>(null);
   const [agent, register] = useState<ActiveAgent>();
-  const navigation = useMemo(() => ({ account, register }), [account]);
+  const [tools, setTools] = useState<ProjectTools | null>(null);
   const [correction, setCorrection] = useState<Correction>();
   const [dialog, setDialog] = useState<ProjectDialog>();
   const lists = useProjectLists(ownerId, dialog === "open");
@@ -87,6 +87,9 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
   const current = findTab(tabs, target);
   const active = current ?? { id: projectKey(target), search: target, openingIndex: (panels.at(-1)?.openingIndex ?? -1) + 1 };
   if (!current) setTabs([...tabs, active]);
+  const navigation = useMemo(() => ({
+    account, register, setTools, tools: tools?.id === active.id ? tools : null,
+  }), [account, tools, active.id]);
 
   const serialized = useMemo(() => serializeStudioSession(tabs, active.id), [tabs, active.id]);
   useLayoutEffect(() => {
@@ -131,11 +134,11 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
         }}
         className="flex h-dvh min-w-0 gap-0 overflow-hidden bg-background"
       >
-        <ProjectSidebar lists={lists} account={setAccount} agent={agent}
-          tabs={tabs} panels={panels} active={active} onOpen={open} onClose={close} openDialog={setDialog}
-          onMove={(id, target) => setTabs((previous) => moveById(previous, id, target))}
-        />
         <ProjectNavigation value={navigation}>
+          <ProjectSidebar lists={lists} account={setAccount} agent={agent}
+            tabs={tabs} panels={panels} active={active} onOpen={open} onClose={close} openDialog={setDialog}
+            onMove={(id, target) => setTabs((previous) => moveById(previous, id, target))}
+          />
           <OpenScenes value={scenes}>
             <LayerClipboardProvider>
               {panels.map((tab) => (

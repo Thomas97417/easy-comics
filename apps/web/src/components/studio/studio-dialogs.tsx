@@ -3,9 +3,10 @@ import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { AdaptDialog } from "./adapt-dialog";
 import { ProjectSettings } from "./book/reading-settings";
 import { layerShortcuts, shortcutText } from "./layer-shortcuts";
-import { StudioRename } from "./projects/studio-rename";
+import { StudioRename, type RenameTarget } from "./projects/studio-rename";
 import { StudioExport } from "./studio-export";
-import type { StudioDialog } from "./studio-header";
+
+export type StudioDialog = "adapt" | "shortcuts" | "export" | "settings" | RenameTarget;
 
 type Props = {
   editor: ComicEditor;

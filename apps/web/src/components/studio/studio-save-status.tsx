@@ -60,12 +60,12 @@ export function StudioSaveStatus(props: Props) {
   const Icon = warning ? TriangleAlert : pending ? LoaderCircle : CircleCheck;
   return (
     <div className={cn(
-      "@container flex items-start gap-1.5 px-1.5 text-[11px] leading-4 font-medium sm:px-2 sm:text-[11.5px]",
+      "@container flex min-w-0 flex-1 items-start gap-1.5 text-[11px] leading-4",
       warning ? "text-destructive" : "text-muted-foreground",
     )}>
-      <Icon aria-hidden="true" className={cn("mt-px size-3.5 shrink-0",
+      <Icon aria-hidden="true" className={cn("mt-0.5 size-3 shrink-0",
         pending ? "motion-safe:animate-spin" : !warning && "text-emerald-700 dark:text-emerald-400")} />
-      <span role="status" title={text} className={warning ? undefined : "truncate"}>{text}</span>
+      <span role="status" title={text} className="min-w-0 text-pretty">{text}</span>
       {latest && <LatestDraft {...props} project={latest} />}
     </div>
   );

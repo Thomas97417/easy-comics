@@ -9,7 +9,17 @@ export type ActiveAgent = Pick<Selection, "selected" | "visible" | "draftId" | "
   showCanvas: () => void;
 };
 
+export type RowAction = "menu" | "chat";
+export type ProjectTools = {
+  id: string;
+  target: HTMLElement;
+  action?: RowAction;
+  setAction: (action?: RowAction) => void;
+};
+
 export const ProjectNavigation = createContext<{
+  tools: ProjectTools | null;
+  setTools: (tools: ProjectTools | null) => void;
   account: HTMLElement | null;
   register: (agent?: ActiveAgent) => void;
 } | null>(null);

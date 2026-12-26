@@ -33,6 +33,10 @@ test("la barre latérale ouvre un fil dans son projet et préserve les brouillon
     const thread = await sidebar.findByRole("button", { name });
     await act(async () => fireEvent.click(thread));
   };
+  fireEvent.mouseDown(button("Projet · L’orage"), { button: 0 });
+  const menu = await ui.findByRole("menu");
+  expect(within(menu).getByText("2 conversations")).toBeTruthy();
+  fireEvent.keyDown(menu, { key: "Escape" });
   await open("Le phare");
   const message = await field();
   fireEvent.focusIn(message);
@@ -59,6 +63,31 @@ test("la barre latérale ouvre un fil dans son projet et préserve les brouillon
   await open("Nouvelle conversation");
   expect((await field()).value).toBe("");
   expect(button("Reprendre le brouillon de conversation").getAttribute("aria-current")).toBe("true");
+});
+
+test("les raccourcis d’un autre projet ciblent son menu et sa nouvelle conversation", async () => {
+  const { ui, button, selected } = await mount();
+  const bar = within(ui.getByRole("banner"));
+  const sidebar = within(ui.getByRole("complementary", { name: "Navigation de l’atelier" }));
+  expect(bar.queryByRole("button", { name: "Projet · L’orage" })).toBeNull();
+  expect(sidebar.getByRole("button", { name: "Projet · L’orage" })).toBeTruthy();
+  fireEvent.click(button("Nouveau projet"));
+  fireEvent.click(await ui.findByRole("button", { name: "Créer le projet" }));
+  await selected("Sans titre");
+
+  fireEvent.click(button("Options du projet · L’orage"));
+  const menu = within(await ui.findByRole("menu"));
+  expect(menu.getByText("L’orage")).toBeTruthy();
+  fireEvent.click(menu.getByRole("menuitem", { name: "Renommer le projet" }));
+  const dialog = within(await ui.findByRole("dialog", { name: "Renommer le projet" }));
+  expect(dialog.getByRole("textbox").value).toBe("L’orage");
+  fireEvent.click(dialog.getByRole("button", { name: "Annuler" }));
+  await selected("L’orage");
+
+  fireEvent.click(button("Nouvelle conversation · Sans titre"));
+  await selected("Sans titre");
+  await ui.findByText("Une idée pour la suite ?");
+  expect(button("Agent IA").getAttribute("aria-pressed")).toBe("true");
 });
 
 test("la vue partagée garde le volet épinglé, se redimensionne au clavier et se permute", async () => {
