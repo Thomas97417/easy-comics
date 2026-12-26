@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { OpenProjectRow, OpenSeriesRow, type ProjectRow } from "./open-project-row";
 import { findTab, type ProjectTab, type StudioSearch } from "./project-tab";
-import { useProjectLists, type ProjectLists } from "./use-project-lists";
+import type { ProjectLists } from "./use-project-lists";
 
 type Props = {
   tabs: ProjectTab[];
@@ -22,12 +22,7 @@ const sources = [
   { id: "drafts", label: "Brouillons", icon: NotebookPen },
 ] as const;
 
-export function OpenProject({ open, ownerId, ...props }: Props & { open: boolean; ownerId?: string }) {
-  const lists = useProjectLists(ownerId);
-  return open && lists ? <ProjectPicker {...props} {...lists} /> : null;
-}
-
-function ProjectPicker({ groups, isAuthenticated, localUnavailable, tabs, active, onOpen, onSample }: Props & ProjectLists) {
+export function OpenProject({ groups, isAuthenticated, localUnavailable, tabs, active, onOpen, onSample }: Props & ProjectLists) {
   const returnTo = useLocation({ select: (location) => location.href });
   const [source, setSource] = useState<typeof sources[number]["id"]>("all");
   const [filter, setFilter] = useState("");
@@ -65,7 +60,7 @@ function ProjectPicker({ groups, isAuthenticated, localUnavailable, tabs, active
           <FolderOpen aria-hidden="true" className="size-[18px] text-primary" /> Ouvrir un projet
         </DialogTitle>
         <DialogDescription className="sr-only">
-          Dépliez une série pour ouvrir un chapitre ou un brouillon dans un onglet.
+          Dépliez une série pour ouvrir un chapitre ou un brouillon dans l’atelier.
         </DialogDescription>
         <div className="relative">
           <Search aria-hidden="true" className="absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />

@@ -195,7 +195,10 @@ export function useProposal({
     const automatic = !action && !excluded && turn.settings.direct && document.visibilityState === "visible";
     const warning = [...result.checks.values()].some(check => check.warnings.length);
     if (!wantsDirection(turn, plan) && !warning && !changed &&
-      (action === "apply" || automatic) && commit(proposal, action === "apply" || visible)) return;
+      (action === "apply" || automatic) && commit(proposal, action === "apply" || visible)) {
+      if (selected && action === "apply") closePanel();
+      return;
+    }
     setPreview(proposal);
     if (selected && action) {
       setView({ id: turn._id, visible: true });
@@ -255,8 +258,9 @@ export function useProposal({
     if (director.pending) return;
     if (!currentPreview) return request("apply");
     const warning = active?.direction?.issues?.length || [...currentPreview.checks.values()].some(check => check.warnings.length);
-    if (showing || (!director.error && !warning && !currentPreview.changed && !cloudChanged)) commit(currentPreview, true, pageId);
-    else showPreview();
+    if (showing || (!director.error && !warning && !currentPreview.changed && !cloudChanged)) {
+      if (commit(currentPreview, true, pageId)) closePanel();
+    } else showPreview();
   }
 
   async function dismiss() {

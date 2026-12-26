@@ -16,6 +16,7 @@ type Props = Pick<ReturnType<typeof useReaderFullscreen>, "idle" | "fullscreen" 
   mode: ReadingMode;
   changeMode: (mode: ReadingMode) => void;
   reading: ReturnType<typeof useReaderPosition>;
+  onClosePreview?: () => void;
   openChapter?: (id: string, fromEnd: boolean) => void;
   renderPage: (index: number, turn?: (direction: -1 | 1) => void) => ReactNode;
   chapterEnd: ReactNode;
@@ -23,7 +24,7 @@ type Props = Pick<ReturnType<typeof useReaderFullscreen>, "idle" | "fullscreen" 
 };
 
 export function ReaderView({
-  chapter, mode, changeMode, reading, idle, fullscreen, toggleFullscreen, openChapter, renderPage, chapterEnd, children,
+  chapter, mode, changeMode, reading, idle, fullscreen, toggleFullscreen, onClosePreview, openChapter, renderPage, chapterEnd, children,
 }: Props) {
   const publication = "_id" in chapter ? chapter : undefined;
   const { previousChapter, nextChapter } = publication ?? {};
@@ -97,11 +98,11 @@ export function ReaderView({
         data-reader-scroll={sharedScroll ? mode : undefined}
         data-header-hidden={(sharedScroll && headerHidden) || undefined}
         data-idle={idle || undefined}
-        className={cn("comic-reader grid h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-background", fullscreen && "reader-fullscreen")}
+        className={cn("comic-reader @container/reader grid h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-background", fullscreen && "reader-fullscreen")}
       >
         {upcoming && <link rel="preload" as="image" href={typeof upcoming === "string" ? upcoming : upcoming.src} fetchPriority="low" />}
         <ReaderHeader
-          chapter={chapter} mode={mode} fullscreen={fullscreen} toggleFullscreen={toggleFullscreen}
+          onClosePreview={onClosePreview} chapter={chapter} mode={mode} fullscreen={fullscreen} toggleFullscreen={toggleFullscreen}
           changeMode={(value) => {
             if (value !== mode) changeZoom(100);
             changeMode(value);

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { ChevronDown, MessagesSquare, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ProjectNavigation } from "../../projects/project-navigation";
 import { IconButton } from "../../studio-controls";
 import type { AgentProps, ConversationKey, ConversationSummary } from "../types";
 import { ActivityIcon } from "./activity";
@@ -17,6 +18,7 @@ type Props = Pick<AgentProps, "editor" | "visible"> & {
 };
 
 export function ConversationPicker({ editor, conversations, selected, visible, select, start, composing }: Props) {
+  const navigation = useContext(ProjectNavigation);
   const [open, setOpen] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
   const currentButton = useRef<HTMLButtonElement>(null);
@@ -33,7 +35,7 @@ export function ConversationPicker({ editor, conversations, selected, visible, s
   }
 
   return (
-    <div ref={bar} className="grid shrink-0 grid-cols-[minmax(0,1fr)_2.75rem] items-center border-b bg-card px-2 py-1">
+    <div ref={bar} className="grid shrink-0 grid-cols-[minmax(0,1fr)_2.75rem] mx-auto w-full max-w-3xl items-center px-2 py-1 @min-[500px]/chat:px-4">
       <Popover open={visible && open} onOpenChange={setOpen}>
         <PopoverTrigger
           render={<Button type="button" variant="ghost" />}
@@ -52,7 +54,7 @@ export function ConversationPicker({ editor, conversations, selected, visible, s
         <PopoverContent
           anchor={bar} align="start" sideOffset={0} collisionPadding={0}
           collisionAvoidance={{ side: "none", align: "none" }} initialFocus={current ? currentButton : true}
-          className="max-h-[min(28rem,var(--available-height))] w-(--anchor-width) gap-1 overflow-hidden rounded-none border-b p-1.5 shadow-lg ring-0 data-open:animate-none data-closed:animate-none"
+          className="max-h-[min(28rem,var(--available-height))] w-(--anchor-width) max-w-md gap-1 overflow-hidden rounded-xl border p-1.5 shadow-lg ring-0 data-open:animate-none data-closed:animate-none"
           onKeyDown={(event) => {
             if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
             if (event.target instanceof Element && event.target.closest("form")) return;
@@ -83,7 +85,7 @@ export function ConversationPicker({ editor, conversations, selected, visible, s
         </PopoverContent>
       </Popover>
       <div className="flex items-center justify-end before:mr-1 before:h-5 before:border-l before:border-border">
-        <IconButton label="Nouvelle conversation" className="size-9" onClick={() => {
+        <IconButton label={navigation ? "Créer une conversation" : "Nouvelle conversation"} className="size-9" onClick={() => {
           setOpen(false);
           start();
         }}>

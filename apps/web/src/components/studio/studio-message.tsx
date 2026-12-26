@@ -1,6 +1,7 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useContext, type ReactNode } from "react";
 import { BrandLink } from "@/components/brand-link";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { buttonVariants } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ProjectTabContext } from "./projects/project-tab";
@@ -20,8 +21,8 @@ export function StudioMessage({ children }: { children: ReactNode }) {
   );
   return (
     <>
-      <header className="flex items-center border-b px-2.5 sm:px-5"><BrandLink compact /></header>
-      <main className="row-start-3 grid place-items-center px-6 text-center">
+      <header className="flex h-14 items-center gap-3 border-b px-2.5 sm:px-5"><SidebarTrigger /><BrandLink compact /></header>
+      <main className="grid place-items-center px-6 text-center">
         <div className="space-y-4">{children}</div>
       </main>
     </>

@@ -6,9 +6,10 @@ import type { StudioSave } from "@/hooks/use-studio-save";
 import { CorrectionDialog } from "./correction-dialog";
 import { ImportEpisodeDialog } from "./import-episode-dialog";
 import { useContext, useState } from "react";
-import { Eye, Waypoints } from "lucide-react";
-import { BrandLink } from "@/components/brand-link";
-import { Button } from "@/components/ui/button";
+import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { ViewTabs } from "./views/view-tabs";
+import type { StudioViews } from "./views/use-studio-views";
+import type { Activity } from "./agent/conversations/activity";
 import { toast } from "@/components/ui/toast";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { ProjectTabContext } from "./projects/project-tab";
@@ -19,15 +20,24 @@ import type { RenameTarget } from "./projects/studio-rename";
 import { StudioCloudSave } from "./studio-cloud-save";
 import { StudioSaveStatus } from "./studio-save-status";
 
-export type StudioDialog = "adapt" | "preview" | "script" | "shortcuts" | "export" | "settings" | RenameTarget;
+export type StudioDialog = "adapt" | "shortcuts" | "export" | "settings" | RenameTarget;
+
+function ShowProjects() {
+  const sidebar = useSidebar();
+  return sidebar.isMobile || !sidebar.open ? <SidebarTrigger /> : null;
+}
 
 export function StudioHeader({
   editor,
   save,
   openDialog,
+  views,
+  activity,
 }: {
   editor: ComicEditor;
   save: StudioSave;
+  views: StudioViews;
+  activity?: Activity;
   openDialog: (dialog: StudioDialog) => void;
 }) {
   const annotations = useContext(StudioAnnotationContext);
@@ -63,34 +73,24 @@ export function StudioHeader({
   }
 
   return (
-    <header ref={annotations?.header} className="relative z-10 flex min-w-0 flex-col justify-center gap-2 border-b bg-background px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-1.5">
-      <div className="flex min-w-0 items-center gap-2 sm:flex-1 md:gap-4 max-md:[&_.brand-name]:hidden">
-        <BrandLink compact />
-        <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border" />
+    <header ref={annotations?.header} className="relative z-10 flex min-h-[60px] min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b bg-background px-3 py-2 @min-[850px]/studio:flex-nowrap @min-[1000px]/studio:px-4">
+      <div className="flex min-w-0 flex-1 items-center gap-1">
+        {tab && <ShowProjects />}
         <div className="min-w-0 flex-1">
           <StudioProjectMenu editor={editor} save={save} openDialog={openDialog} onHistory={() => setHistory(true)} />
           <StudioSaveStatus key={editor.draftKey} editor={editor} save={save} />
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+      <ViewTabs views={views} activity={activity} />
+      <div className="flex shrink-0 items-center justify-end gap-2 @min-[1070px]/studio:flex-1">
         {annotations && (
           <AnnotateButton active={annotations.active} disabled={!editor.ready}
-            onClick={annotations.active ? annotations.finish : annotations.start} />
+            onClick={() => {
+              if (annotations.active) return annotations.finish();
+              views.inspectCanvas();
+              annotations.start();
+            }} />
         )}
-        <Button
-          type="button" variant="outline" aria-label="Trame" aria-haspopup="dialog" title="Trame · Scénario, dialogues et références IA"
-          disabled={!editor.ready} onClick={() => openDialog("script")}
-          className="h-9 cursor-pointer gap-1.5 rounded-md px-2 text-xs font-semibold max-sm:grow sm:px-3 pointer-coarse:h-11"
-        >
-          <Waypoints className="size-4" aria-hidden="true" /> <span className="max-[365px]:hidden">Trame</span>
-        </Button>
-        <Button
-          type="button" variant="outline" aria-label="Aperçu"
-          className="h-9 cursor-pointer gap-1.5 rounded-md px-2 text-xs font-semibold max-sm:grow sm:px-3 pointer-coarse:h-11"
-          onClick={() => openDialog("preview")}
-        >
-          <Eye className="size-4" aria-hidden="true" /> <span className="max-[405px]:hidden">Aperçu</span>
-        </Button>
         <StudioCloudSave editor={editor} save={save} preparing={preparing} onPublish={() => void publish()} />
       </div>
       {history && project && <VersionHistory project={project} draft={editor.comic} modified={!editor.isCloudCurrent || stale} replace={save.replace} onClose={() => setHistory(false)} />}

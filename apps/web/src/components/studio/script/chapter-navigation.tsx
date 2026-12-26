@@ -25,10 +25,10 @@ export function ChapterNavigation({ editor, navigation }: Props) {
         onClick={() => previous !== undefined && jump(previous)}><ChevronLeft /></IconButton>
       <TabsTrigger value="chapter" aria-label="Chapitre" aria-description={label} title={label}
         onClick={() => { if (view === "chapter" && !busy) setOpen(true); }}
-        className="peer min-w-0 flex-none cursor-pointer gap-1 rounded-l-md border-r-0 pl-2 font-semibold max-sm:px-1 lg:w-55 xl:w-64">
-        <span className="sm:hidden">Ch. {number}</span>
-        <span className="hidden sm:inline">Chapitre {number}</span>
-        <span className="hidden truncate font-medium lg:inline">· {title}</span>
+        className="peer min-w-0 flex-none cursor-pointer gap-1 rounded-l-md border-r-0 pl-2 font-semibold @max-[640px]/script:px-1 @min-[1024px]/script:w-55 @min-[1280px]/script:w-64">
+        <span className="@min-[640px]/script:hidden">Ch. {number}</span>
+        <span className="hidden @min-[640px]/script:inline">Chapitre {number}</span>
+        <span className="hidden truncate font-medium @min-[1024px]/script:inline">· {title}</span>
       </TabsTrigger>
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger aria-label="Choisir un chapitre" title={"Choisir un chapitre · " + label}

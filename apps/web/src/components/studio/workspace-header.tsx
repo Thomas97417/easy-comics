@@ -15,7 +15,7 @@ import type { StudioPanel } from "./workspace";
 import { useStudioIds } from "./studio-ids";
 
 type Props = {
-  agent: boolean;
+  openChat: () => void;
   guide: boolean;
   toggleGuide: () => void;
   showProperties: () => void;
@@ -31,7 +31,7 @@ type Props = {
 };
 
 export function WorkspaceHeader({
-  guide, toggleGuide, agent, showProperties, editor, page, review, showReview, panel, togglePanel, editableImage, imageAdjustment, onEditImage,
+  guide, toggleGuide, openChat, showProperties, editor, page, review, showReview, panel, togglePanel, editableImage, imageAdjustment, onEditImage,
 }: Props) {
   const ids = useStudioIds();
   const original = editor.page;
@@ -43,13 +43,13 @@ export function WorkspaceHeader({
   const reviewing = review?.visible ?? false;
   const openReview = showReview ?? review?.show;
   const pagesButton = (
-    <IconButton label={editor.comic.webtoon ? "Séquences et calques" : "Pages et calques"} aria-controls={ids.left} aria-expanded={panel === "layers"} className="lg:hidden" onClick={() => togglePanel("layers")}>
+    <IconButton label={editor.comic.webtoon ? "Séquences et calques" : "Pages et calques"} aria-controls={ids.left} aria-expanded={panel === "layers"} className="@min-[1040px]/canvas:hidden" onClick={() => togglePanel("layers")}>
       <Layers3 aria-hidden="true" />
     </IconButton>
   );
   const propertiesButton = (
-    <IconButton label={agent ? "Agent IA" : "Propriétés"} aria-controls={ids.right} aria-expanded={panel === "properties"} className="lg:hidden" onClick={() => togglePanel("properties")}>
-      {agent ? <BotMessageSquare aria-hidden="true" /> : <SlidersHorizontal aria-hidden="true" />}
+    <IconButton label="Propriétés" aria-controls={ids.right} aria-expanded={panel === "properties"} className="@min-[1040px]/canvas:hidden" onClick={() => togglePanel("properties")}>
+      <SlidersHorizontal aria-hidden="true" />
     </IconButton>
   );
 
@@ -59,7 +59,7 @@ export function WorkspaceHeader({
       aria-label={reviewing ? "Aperçu de la proposition" : undefined}
       className={cn(
         "relative min-w-0",
-        openReview && "flex items-center gap-0.5 px-2.5 sm:gap-1 sm:px-6",
+        openReview && "flex items-center gap-0.5 px-2.5 sm:gap-1 @min-[660px]/canvas:px-5",
         reviewing && "z-10 bg-background shadow-[inset_0_-1px_var(--border)]",
       )}
     >
@@ -68,7 +68,7 @@ export function WorkspaceHeader({
           inert={reviewing}
           className={cn(
             "flex min-h-12 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-2 sm:min-h-[49px]",
-            !openReview && "px-2.5 sm:px-6",
+            !openReview && "px-2.5 @min-[660px]/canvas:px-5",
             reviewing && "invisible opacity-0",
           )}
         >
@@ -93,7 +93,7 @@ export function WorkspaceHeader({
               onChange={(patch) => editor.updateLayer(editableImage.id, patch)}
             />
           )}
-          <div className="order-last flex w-full shrink-0 items-center justify-end gap-1 min-[520px]:order-none min-[520px]:w-auto">
+          <div className="order-last flex w-full shrink-0 items-center justify-end gap-1 @min-[520px]:order-none @min-[520px]:w-auto">
             {!editor.comic.webtoon && (
               <Button variant="ghost" aria-pressed={editor.spreadMode} aria-label="Afficher en double page"
                 title="Afficher en double page" className="h-8 cursor-pointer rounded-lg px-2 text-muted-foreground aria-pressed:bg-accent aria-pressed:text-primary"
@@ -118,7 +118,7 @@ export function WorkspaceHeader({
           <Eye aria-hidden="true" />
         </IconButton>
       )}
-      {openReview && propertiesButton}
+      {reviewing ? <IconButton label="Agent IA" onClick={openChat}><BotMessageSquare /></IconButton> : openReview && propertiesButton}
     </div>
   );
 }

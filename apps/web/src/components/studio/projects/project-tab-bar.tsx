@@ -1,32 +1,28 @@
 import { DndContext, pointerWithin } from "@dnd-kit/core";
-import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortable";
-import { Check, ChevronsRight, FolderOpen, Plus } from "lucide-react";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useLayoutEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TabsList } from "@/components/ui/tabs";
-import { useResizeMeasurement } from "@/hooks/use-resize-measurement";
 import type { MoveTarget } from "@/lib/comic/order";
 import { useListSensors } from "../sortable-list";
-import { IconButton, StudioMenu } from "../studio-controls";
-import type { ProjectDialog, ProjectTab, StudioSearch } from "./project-tab";
+import type { ActiveAgent } from "./project-navigation";
+import type { ProjectTab, StudioSearch } from "./project-tab";
 import { SortableProjectTab } from "./sortable-project-tab";
 
-type Props = {
+export type ProjectTabBarProps = {
   tabs: ProjectTab[];
   panels: ProjectTab[];
   active: ProjectTab;
+  agent?: ActiveAgent;
   onClose: (tab: ProjectTab) => void;
   onMove: (id: string, target: MoveTarget) => void;
   onOpen: (search: StudioSearch) => void;
-  openDialog: (dialog: ProjectDialog) => void;
 };
 
-export function ProjectTabBar({ tabs, panels, active, onClose, onMove, onOpen, openDialog }: Props) {
+export function ProjectTabBar({ tabs, panels, active, agent, onClose, onMove, onOpen }: ProjectTabBarProps) {
   const sensors = useListSensors();
   const focusSelected = useRef(false);
   const activeIndex = tabs.indexOf(active);
-  const [list, overflow] = useResizeMeasurement((el) => el.scrollWidth > el.clientWidth, false);
+  const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const selected = list.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
     selected?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
@@ -34,7 +30,7 @@ export function ProjectTabBar({ tabs, panels, active, onClose, onMove, onOpen, o
       selected?.focus();
       focusSelected.current = false;
     }
-  }, [active.id, activeIndex, active.info?.title, tabs.length, overflow, list]);
+  }, [active.id, activeIndex, tabs.length]);
 
   const counts = new Map<string, number>();
   const titles = new Map<string, string>();
@@ -46,74 +42,43 @@ export function ProjectTabBar({ tabs, panels, active, onClose, onMove, onOpen, o
   }
 
   return (
-    <div className="relative z-10 col-start-1 row-start-2 flex min-w-0 items-center border-b bg-muted">
-      <Button
-        type="button" variant="ghost" aria-label="Ouvrir un projet" title="Ouvrir un projet"
-        onClick={() => openDialog("open")}
-        className="h-full gap-2 border-r-border px-3 font-semibold hover:bg-background sm:px-4"
-      >
-        <FolderOpen aria-hidden="true" className="size-4" /> Ouvrir
-      </Button>
-      <DndContext
-        id="studio-project-tabs"
-        sensors={sensors}
-        collisionDetection={pointerWithin}
-        autoScroll={{ canScroll: (element) => element === list.current }}
-        accessibility={{
-          screenReaderInstructions: { draggable: "Maj et flèche gauche ou droite pour déplacer l’onglet." },
-          announcements: {
-            onDragStart: ({ active }) => `Déplacement de ${titles.get(String(active.id))}.`,
-            onDragOver: ({ over }) => over
-              ? `Position ${tabs.findIndex((tab) => tab.id === over.id) + 1} sur ${tabs.length}.`
-              : "Hors des onglets.",
-            onDragEnd: ({ over }) => over ? "Onglet déposé." : "Déplacement annulé.",
-            onDragCancel: () => "Déplacement annulé.",
-          },
-        }}
-        onDragEnd={({ active, over }) => {
-          if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
-        }}
-      >
-        <SortableContext items={tabs} strategy={horizontalListSortingStrategy} disabled={tabs.length < 2}>
-          <TabsList
-            ref={list} aria-label="Projets ouverts" activateOnFocus
-            className="h-full min-w-0 justify-start overflow-x-auto overscroll-x-contain p-0 [scrollbar-width:none] group-data-horizontal/tabs:h-full"
-          >
-            {tabs.map((tab, index) => (
-              <SortableProjectTab
-                key={tab.id} tab={tab} title={titles.get(tab.id)!} current={tab === active}
-                onClose={(fromKeyboard) => {
-                  focusSelected.current = fromKeyboard && tab.info?.saveStatus === "saved";
-                  onClose(tab);
-                }}
-                onStep={(step) => {
-                  if (!tabs[index + step]) return;
-                  focusSelected.current = true;
-                  onMove(tab.id, step);
-                }}
-              />
-            ))}
-          </TabsList>
-        </SortableContext>
-      </DndContext>
-      {overflow && (
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<IconButton label="Tous les onglets" className="ml-1 hover:bg-background" />}>
-            <ChevronsRight />
-          </DropdownMenuTrigger>
-          <StudioMenu align="end" className="studio-scroll-area max-h-[60svh] max-w-[80vw] overflow-y-auto">
-            {tabs.map((tab) => (
-              <DropdownMenuItem key={tab.id} onClick={() => onOpen(tab.search)}>
-                <span className="max-w-60 flex-1 truncate">{titles.get(tab.id)}</span>
-                {tab === active && <Check className="text-primary" />}
-              </DropdownMenuItem>
-            ))}
-          </StudioMenu>
-        </DropdownMenu>
-      )}
-      <IconButton label="Nouveau projet" className="mx-1 hover:bg-background" onClick={() => openDialog("new")}>
-        <Plus />
-      </IconButton>
-    </div>
+    <DndContext
+      id="studio-project-tabs" sensors={sensors} collisionDetection={pointerWithin}
+      accessibility={{
+        screenReaderInstructions: { draggable: "Maj et flèche haut ou bas pour déplacer le projet." },
+        announcements: {
+          onDragStart: ({ active }) => `Déplacement de ${titles.get(String(active.id))}.`,
+          onDragOver: ({ over }) => over
+            ? `Position ${tabs.findIndex((tab) => tab.id === over.id) + 1} sur ${tabs.length}.`
+            : "Hors des projets.",
+          onDragEnd: ({ over }) => over ? "Projet déposé." : "Déplacement annulé.",
+          onDragCancel: () => "Déplacement annulé.",
+        },
+      }}
+      onDragEnd={({ active, over }) => {
+        if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
+      }}
+    >
+      <SortableContext items={tabs} strategy={verticalListSortingStrategy} disabled={tabs.length < 2}>
+        <TabsList ref={list} aria-label="Projets ouverts" activateOnFocus
+          className="flex w-full min-w-0 flex-col items-stretch justify-start gap-1 bg-transparent p-0">
+          {tabs.map((tab, index) => (
+            <SortableProjectTab
+              key={tab.id} tab={tab} title={titles.get(tab.id)!} index={index} current={tab === active}
+              agent={tab === active ? agent : undefined} onOpen={onOpen}
+              onClose={fromKeyboard => {
+                focusSelected.current = fromKeyboard && tab.info?.saveStatus === "saved";
+                onClose(tab);
+              }}
+              onStep={step => {
+                if (!tabs[index + step]) return;
+                focusSelected.current = true;
+                onMove(tab.id, step);
+              }}
+            />
+          ))}
+        </TabsList>
+      </SortableContext>
+    </DndContext>
   );
 }

@@ -1,71 +1,89 @@
 import { useSortable } from "@dnd-kit/sortable";
-import { PanelsTopLeft, Smartphone, TriangleAlert, X } from "lucide-react";
+import { ChevronRight, Folder, FolderOpen, Smartphone, TriangleAlert, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useSidebar } from "@/components/ui/sidebar";
 import { TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../studio-controls";
-import type { ProjectTab } from "./project-tab";
+import { ProjectConversations } from "./project-conversations";
+import type { ActiveAgent } from "./project-navigation";
+import type { ProjectTab, StudioSearch } from "./project-tab";
 
 type Props = {
   tab: ProjectTab;
   title: string;
   current: boolean;
+  agent?: ActiveAgent;
+  index: number;
+  onOpen: (search: StudioSearch) => void;
   onClose: (fromKeyboard: boolean) => void;
   onStep: (step: -1 | 1) => void;
 };
 
-export function SortableProjectTab({ tab, title, current, onClose, onStep }: Props) {
+const colors = ["text-primary", "text-sky-600 dark:text-sky-400", "text-violet-500 dark:text-violet-400",
+  "text-emerald-600 dark:text-emerald-400", "text-amber-600 dark:text-amber-400"];
+
+export function SortableProjectTab({ tab, title, current, index, agent, onOpen, onClose, onStep }: Props) {
   const { attributes, listeners, setNodeRef, isDragging, transform, transition } = useSortable({ id: tab.id });
+  const { setOpenMobile } = useSidebar();
   const sortable = !attributes["aria-disabled"];
   const { info } = tab;
-  const Icon = info?.webtoon ? Smartphone : PanelsTopLeft;
+  const [expanded, setExpanded] = useState(current || index < 4);
+  const Icon = info?.webtoon ? Smartphone : expanded ? FolderOpen : Folder;
+  useEffect(() => {
+    if (current) setExpanded(true);
+  }, [current, agent?.selected, agent?.visible]);
 
   return (
     <div
       ref={setNodeRef}
       data-dragging={isDragging || undefined}
-      style={{ transform: transform ? `translateX(${transform.x}px)` : undefined, transition }}
+      style={{ transform: transform ? `translateY(${transform.y}px)` : undefined, transition }}
       className={cn(
-        "relative flex h-full shrink-0 items-center border-r",
-        current ? "bg-background before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-brand" : "hover:bg-background/60",
-        isDragging && "z-10 bg-background shadow-md ring-1 ring-brand/40 ring-inset hover:bg-background",
+        "group/project relative w-full shrink-0 rounded-lg",
+        isDragging && "z-10 bg-card shadow-md ring-1 ring-brand/40",
       )}
     >
       <TabsTrigger
         value={tab.id} title={title}
         aria-describedby={sortable ? attributes["aria-describedby"] : undefined}
-        aria-keyshortcuts={sortable ? "Shift+ArrowLeft Shift+ArrowRight" : undefined}
+        aria-keyshortcuts={sortable ? "Shift+ArrowUp Shift+ArrowDown" : undefined}
         className={cn(
-          "h-full max-w-[min(12rem,46vw)] flex-none justify-start gap-2 border-0 bg-transparent px-3 text-muted-foreground focus-visible:-outline-offset-2 sm:max-w-60 sm:px-4",
-          "data-active:bg-transparent data-active:font-semibold dark:data-active:bg-transparent",
-          sortable && "cursor-grab pr-9 select-none active:cursor-grabbing sm:pr-9",
+          "h-9 w-full min-w-0 justify-start gap-2.5 rounded-lg border-0 bg-transparent pr-9 pl-2.5 text-sm text-foreground/85 dark:text-foreground/85 hover:bg-foreground/5",
+          "data-active:bg-foreground/[0.08] data-active:font-medium dark:data-active:bg-foreground/[0.08]",
+          agent?.visible && "data-active:bg-transparent dark:data-active:bg-transparent",
+          sortable && "cursor-grab select-none active:cursor-grabbing",
         )}
-        onMouseDown={(event) => {
+        onMouseDown={event => {
           if (!sortable || event.button !== 0 || event.ctrlKey) return;
           listeners?.onMouseDown?.(event);
-          // Avec activateOnFocus, attendre le clic pour ne pas ouvrir un projet qu’on déplace.
+          // Ne pas ouvrir un projet qu’on est en train de déplacer.
           event.preventDefault();
         }}
-        onClick={(event) => {
+        onClick={event => {
           if (event.currentTarget !== document.activeElement) {
             event.preventBaseUIHandler();
             event.currentTarget.focus();
           }
+          if (current) agent?.showCanvas();
+          setExpanded(true);
+          setOpenMobile(false);
         }}
-        onTouchStart={(event) => listeners?.onTouchStart?.(event)}
-        onKeyDown={(event) => {
+        onTouchStart={event => listeners?.onTouchStart?.(event)}
+        onKeyDown={event => {
           if (!sortable) return;
           if (event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey &&
-            (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+            (event.key === "ArrowUp" || event.key === "ArrowDown")) {
             event.preventDefault();
             event.stopPropagation();
-            onStep(event.key === "ArrowLeft" ? -1 : 1);
+            onStep(event.key === "ArrowUp" ? -1 : 1);
           } else if (event.key === "Delete" && !event.repeat) {
             event.preventDefault();
             onClose(true);
           }
         }}
       >
-        <Icon aria-hidden="true" className={cn("size-3.5", current && "text-primary")} />
+        <Icon aria-hidden="true" className={cn("size-4 pointer-fine:group-hover/project:opacity-0", colors[tab.openingIndex % colors.length])} />
         <span className="truncate">{title}</span>
         {info?.saveStatus === "failed" ? (
           <TriangleAlert className="size-3.5 text-destructive" aria-label="Sauvegarde indisponible" />
@@ -73,15 +91,20 @@ export function SortableProjectTab({ tab, title, current, onClose, onStep }: Pro
           <span className="size-1.5 shrink-0 rounded-full bg-primary" title="Modifications locales" />
         )}
       </TabsTrigger>
+      <IconButton label={(expanded ? "Replier" : "Déplier") + " · " + title} aria-expanded={expanded}
+        className="absolute top-1 left-1.5 size-7 opacity-0 pointer-fine:group-hover/project:opacity-100 focus-visible:bg-muted focus-visible:opacity-100"
+        onClick={() => setExpanded(!expanded)}>
+        <ChevronRight className={cn("size-3.5", expanded && "rotate-90")} />
+      </IconButton>
       {sortable && (
-        <IconButton
-          label={`Fermer ${title}`} tabIndex={-1}
-          className="absolute right-1 size-7 hover:bg-foreground/10 hover:text-foreground"
-          disabled={info?.saveStatus === "saving"} onClick={() => onClose(false)}
-        >
+        <IconButton label={`Fermer ${title}`} tabIndex={-1}
+          className="absolute top-1 right-1 size-7 hover:bg-foreground/10 hover:text-foreground pointer-fine:opacity-0 group-hover/project:opacity-100 group-focus-within/project:opacity-100"
+          disabled={info?.saveStatus === "saving"} onClick={() => onClose(false)}>
           <X className="size-3.5" />
         </IconButton>
       )}
+      {expanded && <ProjectConversations draftKey={info?.draftKey} agent={agent} search={tab.search}
+        onOpen={onOpen} onChoose={() => setOpenMobile(false)} />}
     </div>
   );
 }

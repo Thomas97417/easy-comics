@@ -1,0 +1,92 @@
+import { expect, test } from "bun:test";
+import { act, fireEvent, within } from "@testing-library/react/pure";
+import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
+import { newPage } from "@/lib/comic/model";
+import { draftStorageKey, writeDraft } from "@/lib/comic/storage";
+import { mount, project, setupProjectTabs } from "./project-tabs-test-utils";
+
+setupProjectTabs();
+
+const result = (value) => ({ localQueryResult: () => value, onUpdate: () => () => {} });
+
+test("la barre latérale ouvre un fil dans son projet et préserve les brouillons des autres fils", async () => {
+  const draftKey = crypto.randomUUID();
+  await writeDraft(draftStorageKey(draftKey), {
+    draftKey, comic: { title: "Les îles", pages: [newPage("Le port")] },
+  });
+  const conversationKey = crypto.randomUUID();
+  const queries = {
+    "auth:getCurrentUser": result({ _id: project.ownerId }),
+    "comicProjects:getMineByDraft": result(null),
+    "agent/keys:connection": result({ connected: true }),
+    "agent/studio:conversations": result([
+      { title: "Le phare", updatedAt: 1 },
+      { title: "Le départ", conversationKey, updatedAt: 2 },
+    ]),
+    "agent/studio:get": result({ settings: defaultOptions, cards: [] }),
+    "agent/studio:messages": result({ page: [], isDone: true, continueCursor: "" }),
+  };
+  const { ui, router, selected, button } = await mount(project, "/atelier", "L’orage", { queries, mutation: async () => {} });
+  const sidebar = within(ui.getByRole("complementary", { name: "Navigation de l’atelier" }));
+  const field = () => ui.findByRole("textbox", { name: "Message à l’agent" });
+  const open = async name => {
+    const thread = await sidebar.findByRole("button", { name });
+    await act(async () => fireEvent.click(thread));
+  };
+  await open("Le phare");
+  const message = await field();
+  fireEvent.focusIn(message);
+  fireEvent.change(message, { target: { value: "Dessine la tempête" } });
+  fireEvent.keyUp(message, { key: "End" });
+  await open("Le départ");
+  expect((await field()).value).toBe("");
+  await open("Le phare");
+  expect((await field()).value).toBe("Dessine la tempête");
+  fireEvent.click(await selected("L’orage"));
+  expect(button("Planches").getAttribute("aria-pressed")).toBe("true");
+  expect(ui.queryByRole("textbox", { name: "Message à l’agent" })).toBeNull();
+  await open("Conversations · Les îles");
+  fireEvent.click(sidebar.getAllByRole("button", { name: "Le départ" })[1]);
+  await selected("Les îles");
+  await ui.findByRole("button", { name: /Changer de conversation.*Le départ/ });
+  expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: conversationKey });
+  await open("Nouvelle conversation");
+  await ui.findByRole("button", { name: /Changer de conversation.*Nouvelle conversation/ });
+  expect(router.state.location.search.conversation).toBeUndefined();
+  fireEvent.click(sidebar.getAllByRole("button", { name: "Le phare" })[0]);
+  await selected("L’orage");
+  expect((await field()).value).toBe("Dessine la tempête");
+  await open("Nouvelle conversation");
+  expect((await field()).value).toBe("");
+  expect(button("Reprendre le brouillon de conversation").getAttribute("aria-current")).toBe("true");
+});
+
+test("la vue partagée garde le volet épinglé, se redimensionne au clavier et se permute", async () => {
+  Object.defineProperty(window.HTMLElement.prototype, "clientWidth", {
+    configurable: true, get() { return this.firstElementChild?.hasAttribute("data-view") ? 1100 : 0; },
+  });
+  const { ui, button } = await mount();
+  fireEvent.click(button("Scinder la vue"));
+  const separator = ui.getByRole("separator", { name: "Redimensionner les vues" });
+  const left = () => document.getElementById(separator.getAttribute("aria-controls")).dataset.view;
+  const width = () => Number(separator.getAttribute("aria-valuenow"));
+  expect(left()).toBe("chat");
+  const initial = width();
+  fireEvent.keyDown(separator, { key: "ArrowRight" });
+  expect(width()).toBeGreaterThan(initial);
+  fireEvent.keyDown(separator, { key: "End" });
+  expect(width()).toBe(Number(separator.getAttribute("aria-valuemax")));
+  fireEvent.click(button("Trame"));
+  expect(left()).toBe("chat");
+  expect(button("Planches").getAttribute("aria-pressed")).toBe("false");
+  fireEvent.mouseDown(button("Options de la vue partagée"), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: "Permuter les vues" }));
+  expect(left()).toBe("script");
+  fireEvent.click(button("Aperçu"));
+  expect(button("Trame").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Aperçu").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(button("Quitter la vue partagée"));
+  expect(button("Trame").getAttribute("aria-pressed")).toBe("false");
+  expect(button("Aperçu").getAttribute("aria-pressed")).toBe("true");
+  expect(separator.isConnected).toBe(false);
+});

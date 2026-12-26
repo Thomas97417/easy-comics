@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { ArrowUpRight, Check, CircleCheck, CirclePlus, LockKeyhole, MessagesSquare, Sparkles } from "lucide-react";
 import { maxVisualCards } from "@my-better-t-app/backend/agent/cards";
-import { Dialog, DialogClose } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useStory } from "../script/story-studio";
 import { MemoryDialog } from "./narrative-memory";
@@ -59,19 +59,19 @@ export function References({ preview }: { preview: ReferencePreview }) {
         focused.current = id && target.getAttribute("role") === "switch"
           ? { id, element: target, keyboard: target.matches(":focus-visible") } : null;
       }}>
-      <div className="mx-auto max-w-5xl px-4 py-3.5 sm:px-7 sm:py-5">
-        <header className="mb-4 flex min-w-0 items-center justify-between gap-3 border-b pb-3.5 sm:mb-5 sm:pb-4">
-          <h3 className="flex shrink-0 items-center gap-2 font-semibold tracking-tight max-sm:text-sm sm:text-lg">
-            <Sparkles aria-hidden="true" className="size-4 text-primary sm:size-5" />
-            <span className="sm:hidden">Prochain message</span>
-            <span className="hidden sm:block">Ce que l’IA recevra au prochain message</span>
+      <div className="mx-auto max-w-5xl px-4 py-3.5 @min-[640px]/script:px-7 @min-[640px]/script:py-5">
+        <header className="mb-4 flex min-w-0 items-center justify-between gap-3 border-b pb-3.5 @min-[640px]/script:mb-5 @min-[640px]/script:pb-4">
+          <h3 className="flex shrink-0 items-center gap-2 font-semibold tracking-tight @max-[640px]/script:text-sm @min-[640px]/script:text-lg">
+            <Sparkles aria-hidden="true" className="size-4 text-primary @min-[640px]/script:size-5" />
+            <span className="@min-[640px]/script:hidden">Prochain message</span>
+            <span className="hidden @min-[640px]/script:block">Ce que l’IA recevra au prochain message</span>
           </h3>
-          <DialogClose aria-label={"Ouvrir la conversation · " + title} title={"Ouvrir la conversation · " + title}
-            className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg py-1.5 font-medium text-muted-foreground hover:text-primary sm:max-w-[45%] sm:gap-2 sm:border sm:bg-card sm:px-3 sm:py-2"
+          <button type="button" aria-label={"Ouvrir la conversation · " + title} title={"Ouvrir la conversation · " + title}
+            className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg py-1.5 font-medium text-muted-foreground hover:text-primary @min-[640px]/script:max-w-[45%] @min-[640px]/script:gap-2 @min-[640px]/script:border @min-[640px]/script:bg-card @min-[640px]/script:px-3 @min-[640px]/script:py-2"
             onClick={() => openAgent()}>
-            <MessagesSquare className="size-4 shrink-0 max-sm:hidden" />
+            <MessagesSquare className="size-4 shrink-0 @max-[640px]/script:hidden" />
             <span className="truncate">{title}</span><ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" />
-          </DialogClose>
+          </button>
         </header>
         {activeCards.length > maxVisualCards && (
           <p role="alert" className="mb-4 rounded-lg border border-destructive/40 p-3 text-destructive">
@@ -79,7 +79,7 @@ export function References({ preview }: { preview: ReferencePreview }) {
           </p>
         )}
         <Dialog>
-          <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[1.15fr_1fr] md:gap-7 lg:gap-12">
+          <div className="grid grid-cols-1 items-start gap-5 @min-[768px]/script:grid-cols-[1.15fr_1fr] @min-[768px]/script:gap-7 @min-[1024px]/script:gap-12">
             <div className="min-w-0 space-y-4">
               <section aria-label="Références jointes au prochain message" className="space-y-2.5">
                 <h3 className="flex items-center gap-2 text-base font-semibold" aria-live="polite" aria-atomic="true">

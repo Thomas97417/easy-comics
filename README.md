@@ -482,6 +482,14 @@ Les aperçus, les comparaisons, les miniatures privées et la publication réuti
 
 Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaque nouvelle version conserve sa source et son rendu dans le stockage. Les anciennes publications sont intégrées à l’historique à la demande. Lorsque la source ne peut plus être identifiée, la restauration récupère uniquement les images, dans les limites du format du projet.
 
+## Naviguer dans l’atelier
+
+La barre latérale regroupe les conversations de l’agent sous chaque projet ouvert. Cliquez sur un fil pour le reprendre ou sur **Nouvelle conversation** pour écrire dans le projet actif. **Tout voir** permet de retrouver une série, un chapitre ou un brouillon. Faites glisser les projets pour les réordonner. **Ctrl/Cmd + B** affiche ou masque la barre latérale.
+
+En haut, choisissez **Agent IA**, **Planches**, **Trame** ou **Aperçu**. Pour travailler sur une planche en gardant la conversation visible, ouvrez **Planches** puis cliquez sur l’icône à deux colonnes **Scinder la vue**. Le menu voisin permet de choisir la vue de gauche ou de permuter les volets. Changez la vue de droite avec les onglets. Déplacez le séparateur à la souris ou avec les flèches du clavier.
+
+Quand la zone de travail fait moins de 720 px de large, l’atelier affiche une seule vue à la fois. Sur téléphone, le bouton **Afficher les projets** ouvre la navigation.
+
 ## Composer une planche dans l’atelier
 
 1. Dans **Ajouter des cases**, choisissez **Case personnalisée**. Partez d’une silhouette, déplacez ses points et utilisez **+** pour ajouter un angle. Un double-clic sur un point le retire. Au clavier, utilisez les flèches et la touche Suppr.
@@ -550,10 +558,10 @@ Cliquez sur **Original** pour comparer, puis cliquez de nouveau pour revenir au 
 ### Copier des calques entre pages et projets
 
 1. Sélectionnez un calque, une case ou un groupe. Utilisez Maj + clic pour en sélectionner plusieurs. Copier le cadre d’une case inclut tout son contenu. Pour copier une bulle seule, sélectionnez-la dans la case.
-2. Copiez la sélection avec **Ctrl/Cmd + C**. Ouvrez la page ou la séquence de destination, dans le même projet ou dans un autre onglet de l’atelier.
+2. Copiez la sélection avec **Ctrl/Cmd + C**. Ouvrez la page ou la séquence de destination dans le projet actuel ou choisissez un autre projet dans la barre latérale puis ouvrez **Planches**.
 3. Collez avec **Ctrl/Cmd + V**. Les copies apparaissent au premier plan et restent sélectionnées. Si la sélection dépasse les dimensions d’un autre format, elle est réduite en conservant ses proportions. **Annuler** retire le collage entier.
 
-Le presse-papiers de l’atelier reste disponible après la fermeture de l’onglet source. Il se vide lorsque vous quittez ou rechargez l’atelier. Dans les champs de texte, les raccourcis conservent leur fonction habituelle.
+Le presse-papiers de l’atelier reste disponible après la fermeture du projet source. Il se vide lorsque vous quittez ou rechargez l’atelier. Dans les champs de texte, les raccourcis conservent leur fonction habituelle.
 
 ### Sélectionner des calques superposés
 

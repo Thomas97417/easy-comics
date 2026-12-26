@@ -48,7 +48,7 @@ export function MessageField({ ref, contextId, revising, canSend, text, onChange
       value={text}
       onChange={(event) => onChange(event.target.value)}
       maxLength={maxRequestLength}
-      className="block field-sizing-content max-h-[min(35dvh,21.25rem)] min-h-10 resize-none overflow-y-auto overscroll-contain rounded-none border-0 px-3 py-2.5 text-[13px] leading-5 [scrollbar-width:thin] focus-visible:ring-0"
+      className="block field-sizing-content max-h-[min(35dvh,21.25rem)] min-h-14 resize-none overflow-y-auto overscroll-contain rounded-none border-0 bg-transparent px-4 py-3.5 text-sm leading-[1.5] dark:bg-transparent [scrollbar-width:thin] focus-visible:ring-0"
       onKeyDown={(event) => {
         if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
           event.preventDefault();

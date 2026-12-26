@@ -56,6 +56,7 @@ function Chats({ conversations, selected, select, draftId, start, connections, k
   if (hasConversation && !visited.includes(selected)) setVisited((keys) => [...keys, selected]);
   const [connectionView, setConnectionView] = useState<DirectProvider | "all" | null>(null);
   const managingConnections = props.visible && connectionView !== null;
+  useLayoutEffect(() => { setConnectionView(null); }, [selected, props.visible]);
   const annotating = useContext(StudioAnnotationContext)?.active;
   const referencing = !!useContext(StoryStudio)?.references;
   useLayoutEffect(() => {

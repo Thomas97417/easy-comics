@@ -35,7 +35,7 @@ export function StudioLayout({ left, right, children, closePanel }: Props) {
   return (
     <div
       ref={ref}
-      className="studio-layout relative row-start-3 grid min-h-0 min-w-0 grid-cols-1"
+      className="studio-layout relative grid min-h-0 min-w-0 grid-cols-1"
       style={{ "--studio-left-extra": `${leftExtra}px`, "--studio-right-extra": `${rightExtra}px` } as CSSProperties}
     >
       {left}
@@ -48,7 +48,7 @@ export function StudioLayout({ left, right, children, closePanel }: Props) {
           max={minLeft + extra - rightExtra}
           value={minLeft + leftExtra}
           onResize={(value) => setRequested({ left: value - minLeft, right: rightExtra })}
-          className="absolute inset-y-0 -left-px hidden w-3 before:left-0 after:left-0 lg:block"
+          className="absolute inset-y-0 -left-px hidden w-3 before:left-0 after:left-0 @min-[1040px]/canvas:block"
         />
         {children}
         <StudioResizeHandle
@@ -60,7 +60,7 @@ export function StudioLayout({ left, right, children, closePanel }: Props) {
           max={minRight + extra - leftExtra}
           value={minRight + rightExtra}
           onResize={(value) => setRequested({ left: leftExtra, right: value - minRight })}
-          className="absolute inset-y-0 -right-px hidden w-3 before:right-0 after:right-0 lg:block"
+          className="absolute inset-y-0 -right-px hidden w-3 before:right-0 after:right-0 @min-[1040px]/canvas:block"
         />
       </div>
       {right}
@@ -68,7 +68,7 @@ export function StudioLayout({ left, right, children, closePanel }: Props) {
         <button
           type="button"
           aria-label="Fermer le panneau"
-          className="absolute inset-0 z-20 bg-foreground/15 lg:hidden"
+          className="absolute inset-0 z-20 bg-foreground/15 @min-[1040px]/canvas:hidden"
           onClick={closePanel}
         />
       )}

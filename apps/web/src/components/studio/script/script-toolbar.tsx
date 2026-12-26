@@ -20,8 +20,8 @@ export function ScriptToolbar({ editor, filter, onFilter, count }: {
   onFilter: (filter: ScriptFilter) => void;
 }) {
   return (
-    <div className="flex items-center gap-2 border-b px-3 py-2 sm:gap-3 sm:px-5">
-      {filter.kind !== "scenario" && <span className="hidden text-muted-foreground md:block">{count} texte{count > 1 && "s"}</span>}
+    <div className="flex items-center gap-2 border-b px-3 py-2 @min-[640px]/script:gap-3 @min-[640px]/script:px-5">
+      {filter.kind !== "scenario" && <span className="hidden text-muted-foreground @min-[768px]/script:block">{count} texte{count > 1 && "s"}</span>}
       <label className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
         <Input type="search" aria-label="Rechercher dans le scénario" placeholder="Rechercher un texte, une page, un personnage…"
@@ -29,7 +29,7 @@ export function ScriptToolbar({ editor, filter, onFilter, count }: {
           onChange={event => onFilter({ ...filter, query: event.currentTarget.value })} />
       </label>
       <Select value={filter.kind} onValueChange={kind => { if (kind) onFilter({ ...filter, kind }); }}>
-        <SelectTrigger aria-label="Type de texte" className="w-31 cursor-pointer rounded-md sm:w-40">
+        <SelectTrigger aria-label="Type de texte" className="w-31 cursor-pointer rounded-md @min-[640px]/script:w-40">
           <SelectValue>{types.find(type => type.id === filter.kind)?.label}</SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false} className="rounded-lg p-1">

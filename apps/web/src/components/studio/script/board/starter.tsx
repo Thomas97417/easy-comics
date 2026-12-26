@@ -59,11 +59,11 @@ export function Starter({ board }: { board: Board }) {
   }
   return (
     <div className={cn("studio-scroll-area absolute inset-0 flex overflow-auto p-4",
-      board.panelOpen && "max-md:bottom-(--panel-height) md:right-(--panel-width)")}>
+      board.panelOpen && "@max-[768px]/board:bottom-(--panel-height) @min-[768px]/board:right-(--panel-width)")}>
       {resume && !templates ? <ResumeChapter board={board} templates={() => setTemplates(true)} /> :
         <div className="m-auto flex w-full max-w-2xl flex-col items-center gap-5 py-5 text-center">
           <div className="space-y-1">
-            <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{board.series ? "Trace le fil de ta série" : "Tisse ton chapitre"}</h3>
+            <h3 className="text-xl font-semibold tracking-tight @min-[640px]/board:text-2xl">{board.series ? "Trace le fil de ta série" : "Tisse ton chapitre"}</h3>
             <p className="text-xs text-muted-foreground">{board.series ?
               "Relie les rencontres, les indices et les révélations qui font avancer le récit." :
               "Commence par une idée libre ou choisis une structure à personnaliser."}</p>
@@ -71,7 +71,7 @@ export function Starter({ board }: { board: Board }) {
           <div className="flex flex-wrap justify-center rounded-lg border bg-card p-1 shadow-sm">
             {patterns.map(item => (
               <Button key={item.title} size="sm" variant="ghost" aria-pressed={pattern === item}
-                className={cn("cursor-pointer rounded-md max-sm:px-1.5 max-sm:text-[11px]", item === pattern && "bg-accent text-accent-foreground")}
+                className={cn("cursor-pointer rounded-md @max-[640px]/board:px-1.5 @max-[640px]/board:text-[11px]", item === pattern && "bg-accent text-accent-foreground")}
                 onClick={() => choose(item)}>{item.title}</Button>
             ))}
           </div>

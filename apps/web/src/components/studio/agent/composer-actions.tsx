@@ -24,7 +24,7 @@ export function SendButton({ stop, busy, disabled }: { stop?: () => void; busy?:
         }}
         size="icon-sm"
         variant="secondary"
-        className="rounded-full enabled:active:scale-95 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+        className="ml-1 size-7 rounded-full bg-foreground text-background hover:bg-foreground/85 enabled:active:scale-95 disabled:bg-foreground/10 disabled:text-muted-foreground disabled:opacity-100"
         aria-label={stop ? "Arrêter après cet appel" : "Envoyer"}
         aria-busy={busy}
         disabled={disabled}

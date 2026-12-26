@@ -36,25 +36,25 @@ export function ScriptTabs({ editor, navigation }: {
   const hint = view === "chapter" && editor.comic.webtoon ? "Organise les scènes et relie-les aux séquences." :
     views.find(item => item.id === view)?.hint;
   return (
-    <div className="grid min-w-0 justify-items-center gap-1.5 max-lg:order-last max-lg:col-span-2">
-      <TabsList aria-label="Vues de la trame" className="rounded-lg max-lg:w-full max-[359px]:[&_[role=tab]]:text-[11px]">
+    <div className="grid min-w-0 justify-items-center gap-1.5 @max-[810px]/script:order-last @max-[810px]/script:w-full">
+      <TabsList aria-label="Vues de la trame" className="rounded-lg @max-[810px]/script:w-full @max-[410px]/script:[&_[role=tab]]:text-[11px]">
         {views.map(({ id, label, Icon }) => id === "chapter" && navigation ?
           <ChapterNavigation key={id} editor={editor} navigation={navigation} /> : (
           <TabsTrigger key={id} value={id} aria-label={label}
-            className="cursor-pointer rounded-md px-2.5 font-medium max-sm:gap-1 max-sm:px-1 xl:px-4">
-            <Icon className="size-3.5 max-sm:hidden" />
+            className="cursor-pointer rounded-md px-2.5 font-medium @max-[640px]/script:gap-1 @max-[640px]/script:px-1 @min-[1280px]/script:px-4">
+            <Icon className="size-3.5 @max-[640px]/script:hidden" />
             {id === "pages" ? <>
-              <span className="sm:hidden">Dialogues</span>
-              <span className="max-sm:hidden">{label}</span>
+              <span className="@min-[640px]/script:hidden">Dialogues</span>
+              <span className="@max-[640px]/script:hidden">{label}</span>
             </> : id === "references" && navigation ? <>
-              <span className="min-[416px]:hidden">Réf. IA</span>
-              <span className="max-[416px]:hidden">{label}</span>
+              <span className="@min-[416px]/script:hidden">Réf. IA</span>
+              <span className="@max-[416px]/script:hidden">{label}</span>
             </> : label}
             {id === "references" && <ReferenceCount />}
           </TabsTrigger>
         ))}
       </TabsList>
-      <p className="text-center text-[11px] leading-4 text-muted-foreground sm:text-xs">{hint}</p>
+      <p className="text-center text-[11px] leading-4 text-muted-foreground @min-[640px]/script:text-xs">{hint}</p>
     </div>
   );
 }

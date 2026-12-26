@@ -36,10 +36,12 @@ export function useStudioShortcuts(
       event.isComposing ||
       (event.target instanceof HTMLElement &&
         event.target.closest(
-          "input, textarea, select, [contenteditable], [role='menu'], [role='dialog'], [role='alertdialog']",
+          "input, textarea, select, [contenteditable], [role='menu'], [role='dialog'], [role='alertdialog'], [data-view='chat'], [data-view='script'], [data-view='preview'], [role='separator']",
         ))
     )
       return;
+    if (event.target instanceof HTMLElement && event.target.closest("[data-slot='sidebar']") &&
+      !event.target.closest("[role='tab']")) return;
     if (event.target instanceof HTMLElement && event.target.closest("[role='tablist']") &&
       (event.key.startsWith("Arrow") || event.key === "Delete" || event.key === "Backspace")) return;
     const layerShortcut = matchLayerShortcut(event);

@@ -18,7 +18,7 @@ import { WorkspaceHeader } from "./workspace-header";
 export type StudioPanel = "layers" | "properties";
 
 type Props = {
-  agent: boolean;
+  openChat: () => void;
   showProperties: () => void;
   editor: ComicEditor;
   page: ComicPage;
@@ -41,7 +41,7 @@ type Props = {
 };
 
 export function Workspace({
-  agent,
+  openChat,
   showProperties,
   editor,
   page: original,
@@ -66,10 +66,6 @@ export function Workspace({
   const preview = useContext(PagePreview);
   const page = useMemo(() => preview && original === editor.page
     ? fitPageSettings({ ...original, ...preview }) : original, [preview, original, editor.page]);
-  function showInspector() {
-    showProperties();
-    if (!window.matchMedia("(min-width: 1024px)").matches && panel !== "properties") togglePanel("properties");
-  }
   const editableImage =
     tool === "select" && layer?.kind === "image" && !layer.locked && !layer.hidden ? layer : undefined;
   const viewport = useRef<HTMLDivElement>(null);
@@ -145,8 +141,8 @@ export function Workspace({
       <WorkspaceHeader
         guide={guide}
         toggleGuide={() => { setZoom(null); setGuide((show) => !show); }}
-        agent={agent}
-        showProperties={showInspector}
+        openChat={openChat}
+        showProperties={showProperties}
         editor={editor}
         page={page}
         review={review}
@@ -160,7 +156,7 @@ export function Workspace({
       {book ? <SpreadControls editor={editor} spread={spread} selectPage={selectPage} /> : <div />}
       <ComicCanvas
         editor={editor}
-        onProperties={showInspector}
+        onProperties={showProperties}
         key={strip ? editor.draftKey : viewId}
         spread={spread}
         strip={strip ? {
