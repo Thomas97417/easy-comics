@@ -28,7 +28,9 @@ function client() {
   let choices = { later: false, favorite: true, collections: [{ _id: "choix", name: "Sélection", selected: false }] };
   const queries = {
     "comicReading:get": () => null,
-    "comicReading:list": () => page([{ ...chapter, index: 3, pageCount: 5 }]),
+    "comicReading:list": ({ paginationOpts: { cursor } }) => cursor
+      ? page([{ ...chapter, seriesId: "lune", publicationId: "l1", title: "Lune", webtoon: true, index: 1, pageCount: 5 }])
+      : page([{ ...chapter, index: 3, pageCount: 5 }], "webtoon"),
     "comicLibrary:list": ({ shelf, paginationOpts }) => {
       if (shelf === "later" && !paginationOpts.cursor) return page([], "next");
       return page(shelf === "finished" ? [] : [{ ...series, resume: true }]);
@@ -106,6 +108,24 @@ test("la navigation conserve la rubrique dans l’URL et mène au bon chapitre m
   await act(async () => fireEvent.click(ui.getByRole("link", { name: "Sélection" })));
   expect(router.state.location.href).toBe("/bibliotheque?vue=collections&collection=choix");
   await go("En cours");
+});
+
+test("la barre de la bibliothèque bascule en liste et trouve un webtoon sur la page suivante", async () => {
+  const { ui } = await mount();
+  const button = name => ui.getByRole("button", { name });
+  expect(ui.getByRole("heading", { level: 1, name: "Ma bibliothèque" })).toBeTruthy();
+  expect(button("Afficher en grille").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(button("Afficher en liste"));
+  expect(button("Afficher en liste").getAttribute("aria-pressed")).toBe("true");
+  expect(ui.getByRole("link", { name: /Reprendre Mars/ }).getAttribute("href")).toBe("/publications/e2");
+  fireEvent.click(button("Filtrer la bibliothèque"));
+  fireEvent.click(await ui.findByRole("menuitemradio", { name: "Webtoon" }));
+  expect((await ui.findByRole("link", { name: /Reprendre Lune/ })).getAttribute("href")).toBe("/publications/l1");
+  expect(ui.queryByRole("link", { name: /Reprendre Mars/ })).toBeNull();
+  fireEvent.click(button(/Effacer les filtres/));
+  expect(ui.getByRole("link", { name: /Reprendre Mars/ })).toBeTruthy();
+  fireEvent.click(button("Afficher en grille"));
+  expect(ui.getAllByRole("progressbar")).toHaveLength(2);
 });
 
 test("la fiche distingue les deux réactions et classe une série dans une nouvelle collection", async () => {

@@ -8,8 +8,9 @@ import { clamp } from "@/lib/comic/geometry";
 import { cn } from "@/lib/utils";
 
 export type Reading = PaginatedQueryItem<typeof api.comicReading.list>;
+const progressBar = "block h-1 appearance-none accent-brand [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-brand";
 
-export function ReadingCard({ item, children }: { item: Reading; children?: ReactNode }) {
+export function ReadingCard({ item, list = false, children }: { item: Reading; list?: boolean; children?: ReactNode }) {
   const { seriesId, publicationId, cover, title, chapterTitle, chapter, chapterCount, pageCount } = item;
   const page = Math.min(item.index + 1, pageCount);
   const chapterLabel = `Chapitre ${chapter}${chapterCount ? ` sur ${chapterCount}` : ""}`;
@@ -30,6 +31,30 @@ export function ReadingCard({ item, children }: { item: Reading; children?: Reac
   const progress = `${percent} % ${chapterCount ? "de la série" : "du chapitre"}`;
   const position = [chapterLabel, pageLabel, progress].filter(Boolean).join(", ");
   const showPage = !item.webtoon && pageCount > 1 && !item.isNewChapter;
+
+  if (list) return (
+    <li className="flex items-center gap-3 px-3 sm:gap-5 sm:px-5">
+      <Link to="/publications/$publicationId" params={{ publicationId }} aria-label={`${label}, ${position}`}
+        className="group flex min-w-0 flex-1 items-center gap-3 rounded-md py-3 sm:gap-5">
+        <PortraitCover cover={cover} series className="w-14 shrink-0 rounded-md sm:w-16" />
+        <div className="min-w-0 flex-1">
+          <h3 id={`reading-${seriesId}`} className="truncate text-sm font-bold group-hover:text-primary sm:text-base">{title}</h3>
+          <p className="mt-1 truncate text-xs text-muted-foreground sm:text-sm">
+            {item.isNewChapter ? `${news} · ` : ""}{chapterLabel}{showPage && ` · p. ${page}`}
+          </p>
+          <div className="mt-1 flex max-w-64 items-center gap-2 text-xs font-medium tabular-nums">
+            <progress aria-labelledby={`reading-${seriesId}`} aria-valuetext={position} value={value} max={max}
+              className={cn(progressBar, "min-w-0 flex-1 overflow-hidden rounded-full bg-border")} />
+            {percent} %
+          </div>
+        </div>
+        <span className="hidden items-center gap-1 text-[13px] font-bold text-primary sm:flex">
+          {action}<ArrowRight className="size-4" aria-hidden="true" />
+        </span>
+      </Link>
+      {children}
+    </li>
+  );
 
   return (
     <li className="@container relative min-w-0">
@@ -60,7 +85,7 @@ export function ReadingCard({ item, children }: { item: Reading; children?: Reac
           <progress
             aria-labelledby={`reading-${seriesId}`} aria-valuetext={position}
             value={value} max={max}
-            className="absolute inset-x-0 bottom-0 block h-1 w-full appearance-none bg-white/25 accent-brand [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-brand"
+            className={cn(progressBar, "absolute inset-x-0 bottom-0 w-full bg-white/25")}
           />
         </div>
         <div className="flex flex-1 flex-col p-3 @max-[10rem]:p-2.5 @min-[12rem]:p-3.5">

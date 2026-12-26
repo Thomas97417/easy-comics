@@ -1,7 +1,7 @@
 import type { OwnedSeries, SavedProject } from "./cloud";
 import { comicChapters } from "./format";
 import { projectSeriesId } from "./project-groups";
-import type { FormatFilter } from "./series-sort";
+import { matchesReadingFormat, type FormatFilter } from "./series-sort";
 
 export type CreationFilters = {
   format?: FormatFilter;
@@ -16,14 +16,11 @@ export type CreationGroup = {
 export function creationGroups(projects: SavedProject[], series: OwnedSeries[], filters: CreationFilters = {}) {
   const groups = new Map<string, CreationGroup>();
   const standalone: CreationGroup = { projects: [] };
-  const matches = (item: OwnedSeries | SavedProject) =>
-    !filters.format || !!item.webtoon === (filters.format === "webtoon");
-
   for (const item of series) {
-    if (matches(item)) groups.set(item._id, { series: item, projects: [] });
+    if (matchesReadingFormat(item, filters.format)) groups.set(item._id, { series: item, projects: [] });
   }
   for (const project of projects) {
-    if (!matches(project)) continue;
+    if (!matchesReadingFormat(project, filters.format)) continue;
     const online = !!project.publicationId && !project.publicationIsPrivate;
     if (filters.visibility === "public" && !online) continue;
     if (filters.visibility === "private" && online) continue;

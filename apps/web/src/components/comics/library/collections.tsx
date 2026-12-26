@@ -1,7 +1,7 @@
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowLeft, ChevronRight, Folder, FolderPlus, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Folder, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -12,19 +12,22 @@ import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { comicActionMessage } from "@/lib/comic/errors";
 import { cn } from "@/lib/utils";
 import { ComicDialogContent } from "../comic-dialog";
-import { comicButton, ComicEmpty, ComicLoading } from "../comic-layout";
+import { collectionCreateButton, comicButton, ComicEmpty, ComicLoading } from "../comic-layout";
 import { CollectionForm, type Collection } from "./collection-form";
-import { SeriesShelf } from "./library-lists";
+import { SeriesShelf, type LibraryDisplay } from "./library-lists";
 
-export function CollectionEditor({ collection }: { collection?: Collection }) {
+export function CollectionEditor({ collection, disabled }: { collection?: Collection; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const title = collection ? "Renommer la collection" : "Nouvelle collection";
-  const Icon = collection ? Pencil : FolderPlus;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant={collection ? "outline" : "brand"} className={comicButton} />}>
-        <Icon aria-hidden="true" />{collection ? "Renommer" : title}
+      <DialogTrigger title={title} disabled={disabled} render={
+        <Button variant={collection ? "outline" : "brand"} className={collection ? comicButton : collectionCreateButton} />
+      }>
+        {collection ? <><Pencil aria-hidden="true" />Renommer</> : (
+          <><Plus aria-hidden="true" strokeWidth={2.5} /><span className="@max-[33rem]/toolbar:sr-only">{title}</span></>
+        )}
       </DialogTrigger>
       <ComicDialogContent title={title}>
         <div className="p-5 sm:p-6">
@@ -80,7 +83,7 @@ function RemoveCollection({ collection }: { collection: Collection }) {
   );
 }
 
-export function Collections({ selected }: { selected?: string }) {
+export function Collections({ selected, display }: { selected?: string; display: LibraryDisplay }) {
   const data = useQuery(api.comicCollections.list, {});
   if (!data) return <ComicLoading label="Chargement des collections…" />;
   const collection = data.collections.find(item => item._id === selected);
@@ -96,7 +99,7 @@ export function Collections({ selected }: { selected?: string }) {
           <RemoveCollection collection={collection} />
         </div>
       </div>
-      <SeriesShelf view="collections" shelf={collection._id} />
+      <SeriesShelf view="collections" shelf={collection._id} display={display} />
     </>
   );
   return (
@@ -106,7 +109,7 @@ export function Collections({ selected }: { selected?: string }) {
         <ComicEmpty icon={Folder} title="Aucune collection"
           detail="Créez une collection pour regrouper vos séries par thème, par envie ou par ordre de lecture." />
       ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+        <ul className={cn("grid grid-cols-1 gap-3 sm:gap-4", display.layout === "grid" && "sm:grid-cols-2")}>
           {data.collections.map(({ _id, name }) => (
             <li key={_id}>
               <Link to="/bibliotheque" search={{ vue: "collections", collection: _id }}

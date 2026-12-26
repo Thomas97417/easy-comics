@@ -453,7 +453,7 @@ En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `r
 
 ## Retrouver ses lectures
 
-Après connexion, ouvrir **Bibliothèque** dans le menu principal ou celui du compte. La page `/bibliotheque` s’ouvre sur **En cours** et permet de reprendre la lecture à la page enregistrée.
+Après connexion, ouvrir **Ma bibliothèque** depuis le menu du compte. La page `/bibliotheque` s’ouvre sur **En cours** et permet de reprendre la lecture à la page enregistrée. Les commandes en haut de page permettent de filtrer les BD et les webtoons, de basculer entre liste et grille et de créer une collection.
 
 - **Terminées** rassemble les séries dont le lecteur a fini le dernier chapitre public. Une nouvelle parution les remet dans **En cours**.
 - **Nouveautés** regroupe les chapitres publiés depuis la première lecture ou le début du suivi, jusqu’à leur ouverture. Marquer une notification comme lue laisse le chapitre dans cette liste.

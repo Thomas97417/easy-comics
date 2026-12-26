@@ -40,6 +40,11 @@ export function cycleTag(filters: TagFilter[], tag: SeriesTag): TagFilter[] {
 }
 
 export type FormatFilter = "webtoon" | "planches";
+
+export function matchesReadingFormat(item: { webtoon?: boolean }, format?: FormatFilter) {
+  return !format || !!item.webtoon === (format === "webtoon");
+}
+
 export function formatArgs(format?: FormatFilter) {
   return format ? { webtoon: format === "webtoon" } : {};
 }
