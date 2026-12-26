@@ -1,9 +1,10 @@
+import { dayMs } from "../../time";
 import { tagsForSeries } from "../../series-tags";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
-export const viewWindowMs = 24 * 60 * 60 * 1000;
+export const viewWindowMs = dayMs;
 const weekMs = 7 * viewWindowMs;
 
 type ViewTarget = Id<"publications"> | Id<"series">;

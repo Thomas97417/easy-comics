@@ -21,6 +21,7 @@ export const settings = v.object({
   direct: v.boolean(),
   director: v.optional(v.boolean()),
   includeMemory: v.optional(v.boolean()),
+  includeStoryPlan: v.optional(v.boolean()),
   chatModel: v.string(),
   imageModel: v.string(),
   dictation: v.optional(v.union(v.literal("auto"), v.literal("browser"), agentProvider)),
@@ -117,12 +118,12 @@ export const agentTables = {
     seriesId: v.optional(v.union(v.id("series"), v.null())),
     enabled: v.optional(v.boolean()), // Legacy project preference for threads without their own selection.
   }).index("by_draft", ["ownerId", "draftKey"])
+    .index("by_image", ["image"])
     .index("by_series", ["ownerId", "seriesId", "kind"]),
   agentMemories: defineTable({ ...scope, pages: v.array(memoryPage) }).index("by_draft", ["ownerId", "draftKey"]),
-  agentFiles: defineTable({ ...scope, storage: fileId, pending: v.optional(v.boolean()) }).index(
-    "by_owner",
-    ["ownerId"],
-  ),
+  agentFiles: defineTable({ ...scope, storage: fileId, pending: v.optional(v.boolean()) })
+    .index("by_owner", ["ownerId"])
+    .index("by_draft", ["ownerId", "draftKey"]),
   // Only superseded attempts live here. Their number is unbounded, unlike the steps of one plan.
   agentAttempts: defineTable({
     ...scope, turnId: v.id("agentTurns"), image: v.number(), number: v.number(),

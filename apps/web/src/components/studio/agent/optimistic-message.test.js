@@ -22,6 +22,7 @@ test("le premier message est visible avant la préparation et reste unique à la
     });
     try {
       fireEvent.click(ui.getByRole("button", { name: /^Références/ }));
+      fireEvent.click(ui.getByRole("button", { name: "Retour à la conversation" }));
       typeMessage("  Dessine le port.  ");
       fireEvent.keyDown(field(), { key: "Enter" });
       const bubble = ui.getByRole("article", message);
@@ -65,6 +66,15 @@ test("un échec de transfert retire la bulle et restitue le texte et la pièce j
       fireEvent.change(form.querySelector('input[type="file"]'), { target: { files: [image] } });
       const text = "  Éclaire le phare.\n";
       typeMessage(text);
+      const references = ui.getByRole("button", { name: /^Références/ });
+      expect(references.textContent).toContain("Cet envoi uniquement");
+      expect(references.textContent).toContain("Phare.png");
+      expect(within(references).getByText("2")).toBeTruthy();
+      fireEvent.click(references);
+      expect(ui.getByRole("list", { name: "Pour ce message uniquement" }).textContent).toContain("Phare.png");
+      fireEvent.click(ui.getByRole("button", { name: "Retour à la conversation" }));
+      expect(field().value).toBe(text);
+      expect(upload).not.toHaveBeenCalled();
       fireEvent.click(ui.getByRole("button", { name: "Envoyer" }));
       const bubble = within(ui.getByRole("article", message));
       expect(bubble.getByRole("button", { name: "Agrandir « Phare.png »" })).toBeTruthy();

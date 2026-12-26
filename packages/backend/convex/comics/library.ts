@@ -12,11 +12,13 @@ export const libraryTables = {
   comicLibraryItems: defineTable({
     userId: v.string(), seriesId: v.id("series"), shelf: libraryShelf,
   })
+    .index("by_series", ["seriesId"])
     .index("by_user_and_shelf", ["userId", "shelf"])
     .index("by_user_and_series", ["userId", "seriesId", "shelf"]),
   comicReadingHistory: defineTable({
     userId: v.string(), publicationId: v.id("publications"), updatedAt: v.number(),
   })
+    .index("by_publication", ["publicationId"])
     .index("by_user_and_publication", ["userId", "publicationId"])
     .index("by_user_and_update", ["userId", "updatedAt"]),
 };

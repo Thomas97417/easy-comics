@@ -16,6 +16,7 @@ import { ChapterDialogActions, chapterDialogSubmit } from "./chapter-dialog-layo
 import { CreationOptions } from "./creation-ui";
 import { ProjectPreviewDialog } from "./project-preview-dialog";
 import { RenameProject } from "./rename-project";
+import { OrganizationDialog, OrganizationItems, type Operation } from "./project-organization";
 import { VersionHistory } from "./version-history";
 
 function MakePrivate({ project: initial, onClose }: { project: SavedProject; onClose: () => void }) {
@@ -79,6 +80,7 @@ function Statistics({ project, onClose }: { project: SavedProject; onClose: () =
 }
 
 export function ProjectActions({ project, label }: { project: SavedProject; label: string }) {
+  const [operation, setOperation] = useState<Operation>();
   const [dialog, setDialog] = useState<"history" | "private" | "stats" | "preview" | "rename">();
   const published = project.publicationId && !project.publicationIsPrivate;
   const showPublication = !!project.scheduledAt || !published || unpublished(project);
@@ -107,7 +109,9 @@ export function ProjectActions({ project, label }: { project: SavedProject; labe
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => setDialog("rename")}><PencilLine /> Renommer le brouillon</DropdownMenuItem>
         {published && <DropdownMenuItem onClick={() => setDialog("private")}><LockKeyhole /> Mettre hors ligne</DropdownMenuItem>}
+        <OrganizationItems project={project} onSelect={setOperation} />
       </CreationOptions>
+      {operation && <OrganizationDialog operation={operation} project={project} onClose={() => setOperation(undefined)} />}
       {dialog === "preview" && <Dialog open onOpenChange={open => { if (!open) close(); }}>
         <ProjectPreviewDialog project={project} />
       </Dialog>}

@@ -38,6 +38,7 @@ export const readingTables = {
     updatedAt: v.optional(v.number()),
   })
     .index("by_user", ["userId"])
+    .index("by_publication", ["progress.publicationId"])
     .index("by_user_and_target", ["userId", "targetId"])
     .index("by_user_and_update", ["userId", "updatedAt"]),
 };

@@ -4,6 +4,7 @@ import { projectSeriesId } from "./project-groups";
 import { matchesReadingFormat, type FormatFilter } from "./series-sort";
 
 export type CreationFilters = {
+  folder?: SavedProject["folder"];
   format?: FormatFilter;
   visibility?: "public" | "private" | "scheduled";
 };
@@ -20,7 +21,7 @@ export function creationGroups(projects: SavedProject[], series: OwnedSeries[], 
     if (matchesReadingFormat(item, filters.format)) groups.set(item._id, { series: item, projects: [] });
   }
   for (const project of projects) {
-    if (!matchesReadingFormat(project, filters.format)) continue;
+    if (filters.folder !== project.folder || !matchesReadingFormat(project, filters.format)) continue;
     const online = !!project.publicationId && !project.publicationIsPrivate;
     if (filters.visibility === "public" && !online) continue;
     if (filters.visibility === "private" && online) continue;
@@ -34,7 +35,7 @@ export function creationGroups(projects: SavedProject[], series: OwnedSeries[], 
 
   // Les projets arrivent du plus récent au plus ancien. Classer les séries avant
   // de réordonner les chapitres pour conserver la date de la dernière activité.
-  const result = [...groups.values()].filter(group => !filters.visibility || group.projects.length > 0);
+  const result = [...groups.values()].filter(group => (!filters.folder && !filters.visibility) || group.projects.length > 0);
   result.sort((a, b) => (b.projects[0]?.updatedAt ?? 0) - (a.projects[0]?.updatedAt ?? 0));
   for (const group of result) {
     group.projects.sort((a, b) => (b.chapter ?? Number.MAX_SAFE_INTEGER) - (a.chapter ?? Number.MAX_SAFE_INTEGER));

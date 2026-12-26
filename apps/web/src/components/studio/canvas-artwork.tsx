@@ -3,7 +3,8 @@ import type { BubbleLayer, ComicPage, Layer } from "@/lib/comic/model";
 import { layerLocations, mapLayers } from "@/lib/comic/layer-stack";
 import { createDraftPainter } from "@/lib/comic/paint";
 import { ComicSurface } from "./comic-surface";
-import { useDraftValue, type TextFieldDraft } from "./use-studio-text-draft";
+import { useDraftValue } from "@/hooks/use-draft-value";
+import type { TextFieldDraft } from "./use-studio-text-draft";
 
 type Props = {
   page: ComicPage;

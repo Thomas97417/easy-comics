@@ -1,9 +1,9 @@
 import { useRef } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "../studio-controls";
-import { SavedImage, Thumbnail } from "./thumbnail";
-import type { Card } from "./types";
+import { IconButton } from "../../studio-controls";
+import { SavedImage, Thumbnail } from "../../agent/thumbnail";
+import type { Card } from "../../agent/types";
 
 type Props = {
   draftKey: string;

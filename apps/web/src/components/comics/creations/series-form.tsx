@@ -1,7 +1,7 @@
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { seriesStatuses, type SeriesTag } from "@my-better-t-app/backend/series-tags";
 import { maxStoryGuideLength, storyGuideName } from "@my-better-t-app/backend/agent/cards";
-import { useMutation } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { FormatPicker } from "../format-picker";
 import { ComicDialogContent } from "../comic-dialog";
 import { SeriesTagPicker } from "../series/series-tag-picker";
 import { creationButton, creationInput, publishButton } from "./creation-ui";
+import { coverBytes, SeriesCover } from "./series-cover";
 import { SynopsisField } from "./synopsis-field";
 import { TitleField } from "./title-field";
 
@@ -22,13 +23,15 @@ type Props = { series?: OwnedSeries; onSaved: () => void; onCancel: () => void }
 export function SeriesForm({ series, onSaved, onCancel }: Props) {
   const createSeries = useMutation(api.comicSeries.create);
   const updateSeries = useMutation(api.comicSeries.setTags);
-  const [webtoon, setWebtoon] = useState(false);
+  const [webtoon, setWebtoon] = useState(!!series?.webtoon);
   const [status, setStatus] = useState<typeof seriesStatuses[number]>(series?.releaseInfo?.status ?? "En cours");
   const [frequency, setFrequency] = useState(series?.releaseInfo?.frequency ?? "");
   const [originalNotes] = useState(series?.notes ?? "");
   const [notes, setNotes] = useState(originalNotes);
   const [title, setTitle] = useState(series?.title ?? "");
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(series?.description ?? "");
+  const [cover, setCover] = useState<File | null>();
+  const saveIllustrated = useAction(api.comics.avatarWorker.saveSeriesCover);
   const [tags, setTags] = useState<SeriesTag[]>(series?.tags ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -41,9 +44,17 @@ export function SeriesForm({ series, onSaved, onCancel }: Props) {
     setError(undefined);
     try {
       const releaseInfo = { status, frequency };
-      if (series) await updateSeries({
-        seriesId: series._id, tags, releaseInfo, ...(title.trim() !== series.title && { title }),
+      const changes = {
+        tags, releaseInfo, ...(webtoon !== !!series?.webtoon && { webtoon }),
         ...(notes !== originalNotes && { notes, previousNotes: originalNotes }),
+      };
+      if (cover) await saveIllustrated({
+        ...changes, seriesId: series?._id, title, description, image: await coverBytes(cover),
+      });
+      else if (series) await updateSeries({
+        ...changes, seriesId: series._id, resetCover: cover === null,
+        ...(description !== series.description && { description }),
+        ...(title.trim() !== series.title && { title }),
       });
       else await createSeries({ title, description, tags, releaseInfo, notes, webtoon: webtoon || undefined });
       onSaved();
@@ -63,9 +74,11 @@ export function SeriesForm({ series, onSaved, onCancel }: Props) {
               ? "Les modifications du titre et des informations publiques seront visibles immédiatement."
               : "Votre série apparaîtra dans le catalogue dès la publication du premier chapitre."}
           </DialogDescription>
-          {!series && <FormatPicker webtoon={webtoon} onChange={setWebtoon} />}
+          {!series?.chapterCount ? <FormatPicker webtoon={webtoon} onChange={setWebtoon} /> :
+            <p className="text-xs text-muted-foreground">Le format {webtoon ? "Webtoon" : "Planches"} est lié aux chapitres existants.</p>}
           <TitleField label="Titre de la série" value={title} onChange={setTitle} disabled={busy} />
-          {!series && <SynopsisField value={description} onChange={setDescription} disabled={busy} />}
+          <SeriesCover series={series} value={cover} onChange={setCover} disabled={busy} />
+          <SynopsisField value={description} onChange={setDescription} disabled={busy} />
           <fieldset className="space-y-2" disabled={busy}>
             <legend className="text-sm font-bold">Statut de la série</legend>
             <div className="flex flex-wrap gap-2">
@@ -85,15 +98,15 @@ export function SeriesForm({ series, onSaved, onCancel }: Props) {
           <details className="space-y-2">
             <summary className="cursor-pointer text-sm font-bold">{storyGuideName}</summary>
             <p className="text-xs text-muted-foreground">
-              Cette fiche reste privée. L’agent IA la reçoit par défaut dans tous les chapitres.
-              Vous pouvez la désactiver dans les références de chaque conversation.
+              Retrouvez ce texte privé dans Trame → Série. L’IA le reçoit en entier par défaut.
+              Vous pouvez le désactiver pour chaque conversation dans Références IA.
             </p>
             <Textarea value={notes} onChange={(event) => setNotes(event.target.value)}
               maxLength={Math.max(maxStoryGuideLength, originalNotes.length)}
               aria-label={storyGuideName} disabled={busy} className={cn(creationInput, "min-h-36")}
-              placeholder="Fil conducteur, règles du monde, évolutions prévues à long terme…" />
+              placeholder="Le cadre, les règles du monde et le ton du récit…" />
             {originalNotes && !notes.trim() && (
-              <p className="text-xs text-destructive">Enregistrer supprimera cette fiche pour toute la série.</p>
+              <p className="text-xs text-destructive">Enregistrer supprimera ce texte pour toute la série.</p>
             )}
           </details>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

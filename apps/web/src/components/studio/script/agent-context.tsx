@@ -1,52 +1,85 @@
 import { useContext, useState } from "react";
-import { Waypoints } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Waypoints } from "lucide-react";
 import { maxRequestLength, requestLength, requestWithAnnotations, type Annotation } from "@my-better-t-app/backend/agent/annotations";
-import { Switch } from "@/components/ui/switch";
 import { flattenLayers } from "@/lib/comic/layer-stack";
 import type { Comic, ComicPage } from "@/lib/comic/model";
 import { legacyPlan, planContext } from "@/lib/comic/story/context";
-import { StoryStudio } from "./story-studio";
+import { ReferenceSection } from "../agent/reference-section";
+import type { Conversation } from "../agent/types";
+import type { useAgentSettings } from "../agent/use-agent-settings";
+import { StoryStudio, useStory } from "./story-studio";
 
-export function usePlanSharing(comic: Comic, page: ComicPage, notes: Annotation[], supported: boolean, seriesId?: string) {
+export function usePlanSharing(
+  comic: Comic, page: ComicPage, notes: Annotation[], thread: Conversation, change: ReturnType<typeof useAgentSettings>,
+) {
   const studio = useContext(StoryStudio);
-  const [enabled, setEnabled] = useState(true);
+  const { supportsStoryPlan: supported, supportsStoryPlanSettings: persistent } = thread;
+  const seriesId = thread.series?.id;
+  // Les anciens serveurs refusent les réglages inconnus. Garder alors le choix dans le fil ouvert.
+  const [local, setLocal] = useState(true);
+  const enabled = persistent ? thread.settings.includeStoryPlan !== false : local;
+  function setEnabled(includeStoryPlan: boolean) {
+    if (persistent) change({ includeStoryPlan });
+    else setLocal(includeStoryPlan);
+  }
   const source = studio?.series;
   const series = source && !source.loading && source.seriesId === seriesId ?
     { plan: source.plan, title: source.series?.title, chapter: source.chapter } : undefined;
-  if (!series?.plan.summary && !series?.plan.beats.length && !comic.scenario && !comic.plot?.beats.length &&
-      !comic.pages.some(p => p.scene || flattenLayers(p.layers).some(l => l.kind === "bubble" && (l.speaker || l.secondSpeaker)))) return;
+  const available = !!(series?.plan.summary || series?.plan.beats.length || comic.scenario || comic.plot?.beats.length ||
+    comic.pages.some(p => p.scene || flattenLayers(p.layers).some(l => l.kind === "bubble" && (l.speaker || l.secondSpeaker))));
+
   function read(text: string) {
-    const context = enabled ? planContext(comic, page, series, requestWithAnnotations(text, notes)) : undefined;
+    const context = enabled && available ? planContext(comic, page, series, requestWithAnnotations(text, notes)) : undefined;
     const suffix = context && !supported ? legacyPlan(context, maxRequestLength - requestLength(text, notes)) : "";
-    return { context: supported ? context : undefined, suffix };
+    const tooLong = !!context && !supported && !suffix;
+    const parts = !context || tooLong ? [] : [
+      { id: "series", label: "Série", text: context.series },
+      { id: "chapter", label: "Chapitre", text: context.chapter },
+      { id: "pages", label: "Pages et dialogues", text: context.pages },
+    ] as const;
+    return { context: supported ? context : undefined, suffix, parts: parts.filter(part => part.text), tooLong, enabled };
   }
-  return { enabled, setEnabled, read };
+  return { available, setEnabled, read };
 }
 
-export type Sharing = NonNullable<ReturnType<typeof usePlanSharing>>;
+export type Sharing = ReturnType<typeof usePlanSharing>;
 
-export function SharedPlan({ sharing, text }: { sharing: Sharing; text: string }) {
-  const { context, suffix } = sharing.read(text);
-  const parts = [
-    ["Série", context?.series], ["Chapitre", context?.chapter], ["Pages", context?.pages],
-  ].filter(([, value]) => value);
+export function SharedPlan({ sharing, plan, busy }: { sharing: Sharing; plan: ReturnType<Sharing["read"]>; busy?: boolean }) {
+  const { show } = useStory();
+  const { enabled, parts, suffix, tooLong } = plan;
+  const included = parts.length > 0;
+  const detail = included ? "Sélection automatique · " + parts.map(part => part.label).join(", ") : !sharing.available ? "Aucune trame rédigée" :
+    tooLong ? "Message trop long pour joindre les extraits" : enabled ? "Aucun passage trouvé pour cette demande" :
+    "Passages choisis selon la demande et la page active";
   return (
-    <div className="relative px-2.5 py-2">
-      <details>
-        <summary className="cursor-pointer pr-9 text-[11px] text-muted-foreground">
-          <Waypoints className="mr-1 inline size-3.5 text-primary" />
-          <span className="font-medium text-foreground">Trame</span>
-          {" · "}{sharing.enabled ? suffix ? "Jointe au message" :
-            parts.map(([label]) => label).join(", ") || "Aucun extrait joint" : "Désactivée"}
-        </summary>
-        <div className="studio-scroll-area mt-2 max-h-40 space-y-2 overflow-auto text-[11px] text-muted-foreground">
-          {suffix ? <p className="whitespace-pre-wrap wrap-anywhere">{suffix.trim()}</p> : parts.length ? parts.map(([label, value]) => (
-            <p key={label} className="whitespace-pre-wrap wrap-anywhere"><strong className="block text-foreground">{label}</strong>{value}</p>
-          )) : "Les extraits du scénario sont choisis selon la demande. Les fiches et la mémoire se règlent séparément."}
-        </div>
-      </details>
-      <Switch className="absolute top-2 right-2" aria-label="Joindre les extraits du scénario"
-        checked={sharing.enabled} onCheckedChange={set => sharing.setEnabled(set)} />
-    </div>
+    <ReferenceSection icon={Waypoints} title="Extraits de la trame" action="Joindre les extraits de la trame"
+      detail={detail}
+      enabled={enabled} included={included} disabled={busy} onChange={sharing.setEnabled}>
+      {!sharing.available ? (
+        <button type="button" className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+          onClick={() => show("chapter")}>Écrire la trame du chapitre <ArrowUpRight className="size-3.5" /></button>
+      ) : included ? (
+        <details className="group">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-medium hover:underline [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="size-3.5 group-open:rotate-90" />
+            {suffix ? "Voir le texte ajouté au message" : "Voir les extraits joints"}
+          </summary>
+          <p className="mt-2 text-pretty text-muted-foreground">
+            Les extraits dépendent de ta demande, de la page active et des liens entre les cartes.
+          </p>
+          <div className="studio-scroll-area mt-2 max-h-64 space-y-3 overflow-y-auto rounded-lg bg-muted/60 p-3 leading-5 whitespace-pre-wrap wrap-anywhere">
+            {suffix ? <p>{suffix.trim()}</p> : parts.map(({ id, label, text }) => (
+              <div key={id}>
+                <button type="button" className="mb-1 flex items-center gap-1 font-semibold hover:text-primary"
+                  onClick={() => show(id)}>{label} <ArrowUpRight className="size-3.5" /></button>
+                <p>{text}</p>
+              </div>
+            ))}
+          </div>
+        </details>
+      ) : enabled && !tooLong ? (
+        <p className="text-pretty text-muted-foreground">Cite une page, un personnage ou un chapitre pour cibler les extraits.</p>
+      ) : null}
+    </ReferenceSection>
   );
 }

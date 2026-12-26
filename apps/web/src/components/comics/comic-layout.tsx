@@ -24,7 +24,7 @@ export function ComicCollectionHeader({ title, children }: { title: string; chil
           <img alt="" src="/trame.svg" className="hidden w-[0.94em] @min-[25rem]/toolbar:block" />
           {title}
         </h1>
-        <div className="ml-auto flex items-center gap-1 @min-[30rem]/toolbar:gap-3">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1 @min-[30rem]/toolbar:gap-3">
           {children}
         </div>
       </div>

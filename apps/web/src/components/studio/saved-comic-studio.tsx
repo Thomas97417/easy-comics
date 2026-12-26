@@ -16,7 +16,7 @@ export function SavedComicStudio({ projectId, conversation }: { projectId: strin
   if (!project) {
     return project === null ? (
       <StudioMessage>
-        <p>Ce projet est introuvable.</p>
+        <p>Ce projet est introuvable. Vérifiez les archives et la corbeille dans vos créations.</p>
         <Link to="/mes-creations" className={buttonVariants()}>Mes créations</Link>
       </StudioMessage>
     ) : <StudioMessage><p role="status">Ouverture du projet…</p></StudioMessage>;

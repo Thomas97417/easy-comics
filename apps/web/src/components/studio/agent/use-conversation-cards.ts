@@ -34,13 +34,16 @@ export function useConversationCards(
     );
   }
 
-  const activeIds = cards.filter((card) => card.enabled !== false).map((card) => card._id);
+  // Le texte de la série est une référence à part entière, hors quota visuel.
+  // Convex vérifie toujours la sélection complète lors de l’envoi.
+  const activeCards = cards.filter((card) => card.enabled !== false);
   return {
-    cards,
+    guide: cards.find(card => card.kind === "story"),
+    cards: cards.filter(card => card.kind !== "story"),
+    activeCards: activeCards.filter(card => card.kind !== "story"),
     setEnabled,
-    activeCount: cards.length ? activeIds.length : undefined,
-    expectedCardIds: activeIds,
-    initialDisabledCardIds: composing && activeIds.length < cards.length
+    expectedCardIds: activeCards.map(card => card._id),
+    initialDisabledCardIds: composing && activeCards.length < cards.length
       ? cards.filter((card) => !card.enabled).map((card) => card._id) : undefined,
   };
 }

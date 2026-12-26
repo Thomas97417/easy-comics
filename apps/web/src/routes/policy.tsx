@@ -48,7 +48,7 @@ const sections = [
       <>
         <p>
           L’atelier conserve vos brouillons dans votre navigateur. Effacer les données du site peut
-          donc supprimer votre seule copie. Pensez à exporter vos planches avant de changer d’appareil.
+          donc supprimer votre seule copie. Exportez votre projet en .comic pour garder une copie modifiable avant de changer d’appareil.
         </p>
         <p>
           Quand vous enregistrez un projet en ligne, Trame associe les images, les textes et la mise
@@ -67,7 +67,17 @@ const sections = [
           le rendre privé dans « Mes créations » pour le retirer du catalogue et désactiver son lien de lecture.
         </p>
         <p>
-          Les commentaires sont publics. Trame enregistre vos mentions « J’aime » pour calculer les
+          Les commentaires sont publics. Trame associe les nouveaux messages à l’identifiant du compte
+          pour permettre à leur auteur de les modifier ou de les supprimer. Les blocages sont enregistrés
+          pour masquer les commentaires du membre bloqué et l’empêcher de commenter vos chapitres.
+        </p>
+        <p>
+          Un signalement conserve le texte signalé, le motif et l’identifiant du compte qui le transmet.
+          Le créateur du chapitre et les modérateurs peuvent consulter le texte et le motif sans voir
+          l’identité du demandeur. Classer le signalement ou supprimer le commentaire efface le signalement.
+        </p>
+        <p>
+          Trame enregistre vos mentions « J’aime » pour calculer les
           compteurs et vos abonnements pour vous signaler les nouveautés des séries et des créateurs que vous suivez.
         </p>
         <p>
@@ -102,7 +112,15 @@ const sections = [
         <p>
           Le navigateur utilise cet identifiant pour calculer une clé différente par chapitre.
           Trame s’en sert pour compter une seule vue par navigateur et par chapitre sur 24 heures.
-          Chaque heure, Trame efface les clés de plus de 24 heures.
+          Pour chaque vue, Trame relève la page la plus avancée affichée, la fin de lecture
+          et l’ouverture éventuelle du chapitre suivant, avec ou sans compte. Une lecture inachevée
+          après 24 heures est comptée comme un arrêt. Chaque heure, Trame efface les clés et
+          les indications de lecture associées qui ont plus de 24 heures.
+        </p>
+        <p>
+          Les créateurs voient des statistiques regroupées, sans identifiant de lecteur.
+          Trame conserve les compteurs quotidiens pendant 90 jours et les totaux de vues
+          pendant la durée de vie des publications.
         </p>
       </>
     ),
@@ -182,8 +200,10 @@ const sections = [
           ou supprimer votre compte. Sa fermeture déclenche la suppression de vos clés d’API,
           de vos conversations avec l’assistant, de vos notifications, de votre bibliothèque, de vos
           suivis et mentions « J’aime » sur les séries, de votre progression et de votre mode de lecture.
-          Vos projets, chapitres publiés
-          et commentaires ne sont pas automatiquement supprimés.
+          Vous pouvez demander séparément la suppression de vos projets et de leurs versions,
+          de vos séries et publications avec leurs discussions, et de vos commentaires liés au compte.
+          Les contenus non cochés restent conservés. Les publications en ligne conservées restent publiques.
+          Les brouillons créés uniquement sur cet appareil restent dans votre navigateur.
         </p>
         <p>
           Pour demander l’accès à vos données, leur rectification ou leur effacement, contactez TOMAlab

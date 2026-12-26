@@ -47,8 +47,7 @@ export function StoryCanvas({ board }: { board: Board }) {
   const center = { x: size.width / 2, y: size.height / 2 };
   const zoom = (factor: number) => view(old => zoomCamera(old, factor, center));
 
-  // Seuls le cadrage et la navigation ciblent la zone visible à côté du volet.
-  // Son ouverture ne redimensionne jamais le canevas et ne déclenche aucun mouvement.
+  // Mesurer la zone libre à côté du volet sans changer les coordonnées du canevas.
   function visibleSize() {
     return controls.current?.clientWidth ? sizeOf(controls.current) : size;
   }
@@ -67,21 +66,24 @@ export function StoryCanvas({ board }: { board: Board }) {
     }));
   }, [size, frame, empty]);
   useLayoutEffect(() => {
-    if (!board.centerSelection || !selected || !size.width || !size.height) return;
+    if (!selected || !board.panelOpen || !size.width || !size.height) return;
     const area = visibleSize();
-    const cx = area.width / 2, cy = area.height / 2;
+    const drawer = area.height < size.height;
+    if (!board.centerSelection && !drawer) return;
+    // Sur téléphone, le volet du bas et la barre de zoom peuvent recouvrir toute la sélection.
+    const cx = area.width / 2, cy = (area.height - (drawer ? 48 : 0)) / 2;
     setCamera(old => {
       const { width, height } = cardBox(selected);
       const x = selected.x + width / 2;
       const y = selected.y + height / 2;
       const offScreen = Math.abs(old.x + x * old.scale - cx) + width * old.scale / 2 > cx - 12 ||
         Math.abs(old.y + y * old.scale - cy) + height * old.scale / 2 > cy - 20;
-      if (!offScreen && old.scale >= .64) return old;
+      if (!offScreen && (!board.centerSelection || old.scale >= .64)) return old;
       const fit = Math.min((area.width - 40) / width, (area.height - 80) / height);
       const scale = Math.min(Math.max(old.scale, .85), Math.max(.12, fit));
       return { x: cx - x * scale, y: cy - y * scale, scale };
     });
-  }, [selected?.id, size, board.centerSelection]);
+  }, [selected?.id, size, board.centerSelection, board.panelOpen]);
 
   return (
     <>

@@ -18,11 +18,14 @@ import { beforeDraftChange, releaseOriginal, restoreVersion } from "./comics/ver
 import { getViewCounter } from "./comics/views";
 import { setChapterPublished } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
+import { moveProject } from "./comics/projectLifecycle";
+import { purgeChapterData, purgeDraftData, purgeHistory } from "./comics/purge";
 
 function projectSummary(project: Doc<"comicProjects">) {
   return {
     _id: project._id,
     draftKey: project.draftKey,
+    folder: project.folder,
     title: project.title,
     draftDescription: project.draftDescription,
     pageCount: project.pageCount,
@@ -78,7 +81,7 @@ async function chapterStats(ctx: QueryCtx, chapter: Doc<"publications">) {
 async function findOwnedProject(ctx: QueryCtx, rawId: string, ownerId: string) {
   const id = ctx.db.normalizeId("comicProjects", rawId);
   const project = id && await ctx.db.get(id);
-  return project && project.ownerId === ownerId ? project : null;
+  return project && !project.folder && project.ownerId === ownerId ? project : null;
 }
 
 export const listMine = query({
@@ -92,7 +95,7 @@ export const listMine = query({
     if (!user) return { page: [], isDone: true, continueCursor: "" };
     let projects = ctx.db.query("comicProjects")
       .withIndex("by_owner_and_update", (q) => q.eq("ownerId", user._id))
-      .order("desc");
+      .order("desc").filter(q => q.eq(q.field("folder"), undefined));
     if (webtoon !== undefined) projects = projects.filter((q) => q.eq(q.field("webtoon"), webtoon || undefined));
     if (visibility) {
       projects = projects.filter((q) => {
@@ -139,7 +142,7 @@ export const setPublished = mutation({
   handler: async (ctx, { projectId, published, version }) => {
     const user = await requireComicUser(ctx);
     const project = await ctx.db.get(projectId);
-    if (!project || project.ownerId !== user._id) throw new ConvexError("Projet introuvable.");
+    if (!project || project.folder || project.ownerId !== user._id) throw new ConvexError("Projet introuvable.");
     const publication = project.publicationId && await ctx.db.get(project.publicationId);
     if (!publication) throw new ConvexError("Publiez d’abord ce projet depuis l’atelier.");
     if (version !== undefined && version !== (project.publicationVersion ?? 1)) {
@@ -167,7 +170,11 @@ async function studioProject(ctx: QueryCtx, project: Doc<"comicProjects">) {
   const seriesId = publication?.seriesId ?? project.scheduled?.seriesId;
   return {
     ...projectSummary(project),
-    ...(publication && { live: await publishedInfo(ctx, publication) }),
+    ...(publication && { live: {
+      ...await publishedInfo(ctx, publication),
+      ...(!publication.webtoon && (publication.readingDirection === undefined || publication.firstPageAlone === undefined)
+        && { missingReadingSettings: true as const }),
+    } }),
     ...(seriesId && { seriesId, chapter: publication?.chapter }),
   };
 }
@@ -200,7 +207,7 @@ export const getMineByDraft = query({
   handler: async (ctx, { draftKey }) => {
     const user = await authComponent.safeGetAuthUser(ctx);
     const project = user && await findProjectByDraft(ctx, user._id, draftKey);
-    return project ? project._id : null;
+    return project && !project.folder ? project._id : null;
   },
 });
 
@@ -210,6 +217,51 @@ export const getOwned = internalQuery({
 });
 
 const revisionRef = { projectId: v.id("comicProjects"), revision: v.number() };
+// Réparer un ancien rendu en place sans créer de version ni modifier la visibilité du chapitre.
+export const syncReadingSettings = mutation({
+  args: {
+    ...revisionRef, version: v.number(), readingDirection: v.union(v.literal("ltr"), v.literal("rtl")),
+    firstPageAlone: v.boolean(),
+  },
+  handler: async (ctx, { projectId, revision, version, readingDirection, firstPageAlone }) => {
+    const user = await requireComicUser(ctx);
+    const project = await findOwnedProject(ctx, projectId, user._id);
+    if (!project?.publicationId || project.webtoon || project.revision !== revision ||
+        (project.publicationVersion ?? 1) !== version || projectSummary(project).publishedRevision !== revision) {
+      throw new ConvexError("Le brouillon doit correspondre à la version publiée.");
+    }
+    const chapter = await ctx.db.get(project.publicationId);
+    if (!chapter || chapter.webtoon || (chapter.readingDirection !== undefined && chapter.firstPageAlone !== undefined)) {
+      throw new ConvexError("Cette publication ne nécessite plus de synchronisation.");
+    }
+    await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
+    await ctx.db.patch(chapter._id, { readingDirection, firstPageAlone });
+  },
+});
+
+export const organizeProject = mutation({
+  args: {
+    ...revisionRef, operation: v.union(v.literal("archive"), v.literal("trash"), v.literal("restore"), v.literal("purge")),
+    version: v.optional(v.number()), scheduledAt: v.optional(v.number()),
+  },
+  handler: moveProject,
+});
+
+export const eraseDraftData = internalMutation({
+  args: { ownerId: v.string(), draftKey: v.string(), cursor: v.union(v.string(), v.null()) },
+  handler: purgeDraftData,
+});
+
+export const eraseChapterData = internalMutation({
+  args: { publicationId: v.id("publications") },
+  handler: (ctx, { publicationId }) => purgeChapterData(ctx, publicationId),
+});
+
+export const eraseHistory = internalMutation({
+  args: { projectId: v.id("comicProjects"), keep: v.optional(v.id("publications")) },
+  handler: (ctx, { projectId, keep }) => purgeHistory(ctx, projectId, keep),
+});
+
 const thumbnailInput = { ...revisionRef, image: v.union(v.bytes(), fileId) };
 
 export const saveThumbnail = mutation({
@@ -312,6 +364,7 @@ export const store = internalMutation({
     const { ownerId, draftKey, original, revision, title, pageCount } = args;
     const project = await findProjectByDraft(ctx, ownerId, draftKey);
 
+    if (project?.folder) return null;
     if (project && project.title === title) {
       const [current, upload] = await Promise.all([
         ctx.db.get(project.original),

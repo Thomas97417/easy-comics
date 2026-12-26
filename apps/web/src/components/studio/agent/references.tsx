@@ -1,132 +1,112 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Palette, Plus, ScrollText, UserRound } from "lucide-react";
-import { maxVisualCards, storyGuideName } from "@my-better-t-app/backend/agent/cards";
-import { IconButton } from "../studio-controls";
-import { ReferenceForm } from "./reference-form";
-import { ReferenceItem } from "./reference-item";
-import type { Card, Conversation } from "./types";
+import { useLayoutEffect, useRef } from "react";
+import { ArrowUpRight, Check, CircleCheck, CirclePlus, LockKeyhole, MessagesSquare, Sparkles } from "lucide-react";
+import { maxVisualCards } from "@my-better-t-app/backend/agent/cards";
+import { Dialog, DialogClose } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { useStory } from "../script/story-studio";
+import { MemoryDialog } from "./narrative-memory";
+import { ReferenceCards } from "./reference-cards";
+import { ReferenceList } from "./reference-list";
+import { referenceLists, type ReferencePreview } from "./reference-preview";
 
-type Props = {
-  id: string;
-  draftKey: string;
-  series?: Conversation["series"];
-  cards: Card[];
-  onCardChange?: (card: Card, enabled: boolean) => void;
-  selection?: Blob | string;
-  memory: ReactNode;
-  close: () => void;
-};
+function AlwaysIncluded({ pageName }: { pageName: string }) {
+  return (
+    <section className="space-y-1.5 text-muted-foreground">
+      <h4 className="flex items-center gap-1.5 font-semibold">
+        <LockKeyhole className="size-3.5" /> Toujours inclus
+      </h4>
+      <ul className="flex flex-wrap gap-x-4 gap-y-0.5 leading-4">
+        {["Échanges récents", "Liste des pages", "Détails des calques et textes de « " + pageName + " »"].map(label => (
+          <li key={label} className="flex items-start gap-2 wrap-anywhere">
+            <Check className="mt-0.5 size-3.5 shrink-0" /> {label}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
-const menus = [
-  { kind: "story", title: storyGuideName, add: "Ajouter la fiche Histoire et univers", hint: "Fil conducteur et règles du monde", icon: ScrollText },
-  { kind: "character", title: "Personnages", add: "Ajouter un personnage", hint: "Visage, tenue, signes distinctifs…", icon: UserRound },
-  { kind: "style", title: "Styles", add: "Ajouter un style", hint: "Trait, couleurs, ambiance…", icon: Palette },
-] as const;
+export function References({ preview }: { preview: ReferencePreview }) {
+  const { openAgent, referenceTarget } = useStory();
+  const { title, pageName, activeCards } = preview;
+  const { included, once, available, waiting, count } = referenceLists(preview);
+  const body = useRef<HTMLDivElement>(null);
+  const focused = useRef<{ id: string; element: HTMLElement; keyboard: boolean } | null>(null);
 
-export function References({ id, draftKey, series, cards, onCardChange, memory, selection, close }: Props) {
-  const [editing, setEditing] = useState<{ menu: (typeof menus)[number]; card?: Card }>();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const titleId = `${id}-title`;
-  const visualCount = cards.filter((card) => card.kind !== "story").length;
-  const activeVisuals = cards.filter((card) => card.kind !== "story" && card.enabled).length;
-  const full = visualCount >= maxVisualCards;
+  useLayoutEffect(() => {
+    if (!referenceTarget) return;
+    const row = body.current?.querySelector<HTMLElement>(`[data-target="${referenceTarget}"]`);
+    const target = row?.querySelector<HTMLElement>("button") ?? row;
+    target?.focus({ preventScroll: true });
+    row?.scrollIntoView?.({ block: "nearest" });
+  }, [referenceTarget]);
 
-  useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-  }, [editing]);
-
-  function back() {
-    if (editing) setEditing(undefined);
-    else close();
-  }
+  // En navigation clavier, conserver le focus sur l’interrupteur déplacé.
+  useLayoutEffect(() => {
+    const origin = focused.current;
+    if (!origin || origin.element.isConnected || !body.current) return;
+    focused.current = null;
+    const rows = body.current.querySelectorAll<HTMLElement>("[data-reference]");
+    const row = Array.from(rows).find(item => item.dataset.reference === origin.id);
+    row?.querySelector<HTMLElement>('[role="switch"]')?.focus({ preventScroll: true });
+    if (origin.keyboard) row?.scrollIntoView?.({ block: "nearest" });
+  });
 
   return (
-    <section
-      id={id}
-      aria-labelledby={titleId}
-      className="flex min-h-0 flex-1 flex-col text-xs leading-4"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
-        event.stopPropagation();
-        back();
-      }}
-    >
-      <header className="flex shrink-0 items-center gap-2 border-b bg-card px-3 py-2">
-        <IconButton label={editing ? "Retour aux références" : "Retour à la conversation"} onClick={back}>
-          <ArrowLeft aria-hidden="true" />
-        </IconButton>
-        <h2 id={titleId} ref={heading} tabIndex={-1} className="comic-type section-title text-lg outline-none">
-          {editing?.menu.title ?? "Références"}
-        </h2>
-      </header>
-      {editing ? (
-        <ReferenceForm
-          initial={editing.card}
-          kind={editing.menu.kind}
-          draftKey={draftKey}
-          series={series}
-          selection={selection}
-          back={back}
-        />
-      ) : (
-        <div className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
-          {memory}
-          <h3 className="mt-5 text-sm font-semibold">{series ? "Fiches de la série" : "Fiches du projet"}</h3>
-          <p className="mt-1 text-xs leading-4 wrap-anywhere text-pretty text-muted-foreground">
-            {series ? <>Tous les chapitres de <strong className="font-medium text-foreground">« {series.title} »</strong> partagent ces fiches. </> : null}
-            Choisissez les fiches à envoyer dans cette conversation.
+    <div ref={body} className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/25"
+      onFocusCapture={({ target }) => {
+        const id = target.closest<HTMLElement>("[data-reference]")?.dataset.reference;
+        focused.current = id && target.getAttribute("role") === "switch"
+          ? { id, element: target, keyboard: target.matches(":focus-visible") } : null;
+      }}>
+      <div className="mx-auto max-w-5xl px-4 py-3.5 sm:px-7 sm:py-5">
+        <header className="mb-4 flex min-w-0 items-center justify-between gap-3 border-b pb-3.5 sm:mb-5 sm:pb-4">
+          <h3 className="flex shrink-0 items-center gap-2 font-semibold tracking-tight max-sm:text-sm sm:text-lg">
+            <Sparkles aria-hidden="true" className="size-4 text-primary sm:size-5" />
+            <span className="sm:hidden">Prochain message</span>
+            <span className="hidden sm:block">Ce que l’IA recevra au prochain message</span>
+          </h3>
+          <DialogClose aria-label={"Ouvrir la conversation · " + title} title={"Ouvrir la conversation · " + title}
+            className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg py-1.5 font-medium text-muted-foreground hover:text-primary sm:max-w-[45%] sm:gap-2 sm:border sm:bg-card sm:px-3 sm:py-2"
+            onClick={() => openAgent()}>
+            <MessagesSquare className="size-4 shrink-0 max-sm:hidden" />
+            <span className="truncate">{title}</span><ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" />
+          </DialogClose>
+        </header>
+        {activeCards.length > maxVisualCards && (
+          <p role="alert" className="mb-4 rounded-lg border border-destructive/40 p-3 text-destructive">
+            Pour envoyer un message, garde au maximum huit fiches de personnages et de styles actives.
           </p>
-          {activeVisuals > maxVisualCards && (
-            <p role="alert" className="mt-2 text-xs text-primary">
-              Pour envoyer un message, gardez au maximum huit fiches de personnages et de styles actives.
-            </p>
-          )}
-          <div className="mt-2 divide-y">
-            {menus.map((menu) => {
-              const { kind, title, add, hint, icon: Icon } = menu;
-              const items = cards.filter((card) => card.kind === kind);
-              const story = kind === "story";
-              return (
-                <section key={kind} aria-label={title} className="py-2">
-                  {(!story || !items.length) && (
-                    <button
-                      type="button" aria-label={add} title={add} disabled={!story && full}
-                      onClick={() => setEditing({ menu })}
-                      className="group flex w-full items-center gap-3 rounded-lg py-1.5 text-left enabled:hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg border bg-card text-muted-foreground group-enabled:group-hover:text-primary">
-                        <Icon aria-hidden="true" className="size-[18px]" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-semibold">{title}</span>
-                        {!items.length && <span className="block text-[11px] text-muted-foreground">{hint}</span>}
-                      </span>
-                      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted group-enabled:group-hover:bg-accent group-enabled:group-hover:text-primary group-disabled:opacity-40">
-                        <Plus aria-hidden="true" className="size-4" />
-                      </span>
-                    </button>
-                  )}
-                  {!!items.length && (
-                    <ul className="mt-1 space-y-1">
-                      {items.map((card) => (
-                        <ReferenceItem key={card._id} card={card} draftKey={draftKey} seriesId={series?.id} icon={Icon}
-                          onCardChange={onCardChange} edit={() => setEditing({ menu, card })} />
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              );
-            })}
+        )}
+        <Dialog>
+          <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[1.15fr_1fr] md:gap-7 lg:gap-12">
+            <div className="min-w-0 space-y-4">
+              <section aria-label="Références jointes au prochain message" className="space-y-2.5">
+                <h3 className="flex items-center gap-2 text-base font-semibold" aria-live="polite" aria-atomic="true">
+                  <CircleCheck className={count ? "size-5 text-primary" : "size-5 text-muted-foreground"} /> Références jointes
+                  <span className={cn("rounded-md px-2 py-0.5 text-xs tabular-nums",
+                    count ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground")}>{count}</span>
+                </h3>
+                {count === 0 && <p className="rounded-xl border border-dashed p-4 text-muted-foreground">
+                  Aucune référence supplémentaire.
+                </p>}
+                <ReferenceList preview={preview} rows={once} label="Pour ce message uniquement" active />
+                <ReferenceList preview={preview} rows={included} label="Pour cette conversation" active />
+              </section>
+              <AlwaysIncluded pageName={pageName} />
+            </div>
+            <section aria-label="Autres références" className="min-w-0 space-y-2.5">
+              <h3 className="flex items-center gap-2 text-base font-semibold">
+                <CirclePlus className="size-5 text-muted-foreground" /> Autres références
+              </h3>
+              <ReferenceList preview={preview} rows={available} label="À activer" />
+              <ReferenceList preview={preview} rows={waiting} label="Indisponibles pour ce message" />
+              <ReferenceCards preview={preview} allIncluded={!waiting.length && !available.length} />
+            </section>
           </div>
-          <div className="flex items-center justify-between gap-2 border-t pt-3 text-[11px] text-muted-foreground">
-            <span>Personnages et styles</span>
-            <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium tabular-nums">
-              {visualCount > maxVisualCards ? `${activeVisuals} actives sur ${visualCount}`
-                : `${full ? "Limite atteinte · " : ""}${visualCount} / ${maxVisualCards}`}
-            </span>
-          </div>
-        </div>
-      )}
-    </section>
+          <MemoryDialog preview={preview} />
+        </Dialog>
+      </div>
+    </div>
   );
 }

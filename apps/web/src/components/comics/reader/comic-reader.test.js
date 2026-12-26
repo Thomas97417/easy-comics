@@ -249,3 +249,17 @@ test("le webtoon, les commentaires et le pied de page défilent ensemble sans ra
   expect(view.scrollTop).toBe(0);
   expect(document.activeElement).toBe(view);
 });
+
+test("le lecteur public ouvre le manga sur la couverture puis affiche la double page de droite à gauche", () => {
+  const { images, click, key } = renderReader(["1", "2", "3", "4", "5"], "manga", "chapitre", undefined, {
+    readingDirection: "rtl", firstPageAlone: true,
+  });
+  click("Double page");
+  expect(images()).toEqual(["1"]);
+  key("ArrowLeft");
+  expect(images()).toEqual(["3", "2"]);
+  key("ArrowLeft");
+  expect(images()).toEqual(["5", "4"]);
+  key("ArrowRight");
+  expect(images()).toEqual(["3", "2"]);
+});

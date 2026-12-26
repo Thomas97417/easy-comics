@@ -6,7 +6,8 @@ import { newPage, newPanel, newText } from "@/lib/comic/model";
 import { preparePage } from "@/lib/comic/paint";
 import { CanvasArtwork } from "./canvas-artwork";
 import { PageListButton } from "./page-list-button";
-import { useDraftValue, useStudioTextDraft } from "./use-studio-text-draft";
+import { useDraftValue } from "@/hooks/use-draft-value";
+import { useStudioTextDraft } from "./use-studio-text-draft";
 
 let dom;
 let previous;

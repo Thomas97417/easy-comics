@@ -18,7 +18,8 @@ import { MangaOverlay } from "./bubbles/manga-overlay";
 import { MangaEditorContext } from "./bubbles/use-manga-editor";
 import { useCanvasGesture } from "./use-canvas-gesture";
 import type { ImageAdjustment } from "./use-image-placement";
-import { useDraftValue, type TextFieldDraft } from "./use-studio-text-draft";
+import { useDraftValue } from "@/hooks/use-draft-value";
+import type { TextFieldDraft } from "./use-studio-text-draft";
 
 export type CanvasTool = "select" | "pan";
 
