@@ -25,7 +25,7 @@ export function readingSummary(item: Reading, { includeProgress = true } = {}) {
   const label = news ? `${action} de ${title}, ${news}` : `${action} ${title}`;
 
   return {
-    value, max, percent, progress, position, action, news, chapterLabel, pageLabel,
+    value, max, percent, progress, position, action, news, chapterLabel,
     page: !webtoon && pageCount > 1 && !isNewChapter ? page : undefined,
     ariaLabel: `${label}, ${position}`,
   };

@@ -10,9 +10,13 @@ setupReaderTests();
 
 function chapter(id) {
   return {
-    seriesId: id, title: `Série ${id}`, cover: null, publicationId: `ch-${id}`,
+    seriesId: id, title: `Série ${id}`, cover: `/${id}.jpg`, publicationId: `ch-${id}`,
     chapterTitle: "Le début", chapter: 2, chapterCount: 4, pageCount: 6,
   };
+}
+
+function readingLinks(ui) {
+  return ui.getAllByRole("link", { name: /^(Reprendre|Lire la suite)/ }).map(link => link.getAttribute("href"));
 }
 
 function bookmark(id, updatedAt, index = 2) {
@@ -43,16 +47,21 @@ test("les marque-pages invités, même anciens, reprennent la bonne page et suiv
   bookmark("privé", 300);
   window.localStorage.setItem(seriesProgressKey("cassé"), "{");
   const ui = renderWithRouter(createElement(ContinueReading), guestClient());
-  const links = () => ui.getAllByRole("link").map((link) => link.getAttribute("href"));
-  expect(links()).toEqual(["/publications/ch-B", "/publications/ch-C"]);
-  expect(ui.getByRole("link", { name: /Série B, Chapitre 2 sur 4, Page 3 sur 6/ })).toBeTruthy();
-  expect(ui.getByRole("progressbar", { name: "Série B" }).position).toBe(0.375);
+  expect(readingLinks(ui)).toEqual(["/publications/ch-B", "/publications/ch-C"]);
+  const resume = ui.getByRole("link", { name: "Reprendre Série B, Chapitre 2 sur 4, Page 3 sur 6" });
+  expect(resume.textContent).toContain("Ch. 2/4 · p. 3 · Le début");
+  expect(resume.textContent).not.toContain("Reprendre");
+  expect(resume.querySelector("img").className).not.toContain("group-hover:scale-");
+  expect(ui.queryByRole("progressbar")).toBeNull();
+  const classify = ui.getByRole("link", { name: /Classer « Série B »/ });
+  expect(classify.getAttribute("href")).toStartWith("/sign-in?");
+  expect(resume.contains(classify)).toBe(false);
   fireEvent.click(ui.getByRole("button", { name: "Voir plus" }));
   expect(ui.getByRole("link", { name: /Série A, Chapitre 2 sur 4, Page 6 sur 6/ })).toBeTruthy();
   fireEvent.click(ui.getByRole("button", { name: "Réduire" }));
   bookmark("A", 500);
   fireEvent(window, new window.StorageEvent("storage", { key: seriesProgressKey("A") }));
-  expect(links()).toEqual(["/publications/ch-A", "/publications/ch-B"]);
+  expect(readingLinks(ui)).toEqual(["/publications/ch-A", "/publications/ch-B"]);
   ui.unmount();
   const reader = renderReader(["1", "2", "3", "4", "5", "6"], "B", "ch-B");
   expect(reader.images()).toEqual(["3"]);
@@ -81,37 +90,37 @@ test("un nouveau chapitre reste visible dans les deux premières reprises", () =
   const ui = renderWithRouter(createElement(ContinueReading), {
     watchQuery: () => ({ localQueryResult: () => result, onUpdate: () => () => {} }),
   });
-  const links = ui.getAllByRole("link").map((link) => link.getAttribute("href"));
-  expect(links).toEqual(["/publications/suite-C", "/publications/ch-A"]);
+  expect(readingLinks(ui)).toEqual(["/publications/suite-C", "/publications/ch-A"]);
 });
 
 test("l’aperçu adapte la rangée de cartes à la largeur disponible sans modifier les reprises", () => {
   for (let i = 1; i <= 6; i++) bookmark(String(i), i);
-  const listeners = new Set();
-  let wide = false;
-  window.matchMedia = () => ({
-    matches: wide,
-    addEventListener: (_, listener) => listeners.add(listener),
-    removeEventListener: (_, listener) => listeners.delete(listener),
-  });
-  const resize = (desktop) => act(() => {
-    wide = desktop;
-    for (const listener of listeners) listener();
-  });
+  let resize;
+  globalThis.ResizeObserver = class {
+    constructor(update) { this.update = update; }
+    observe(grid) {
+      resize = count => act(() => {
+        grid.style.gridTemplateColumns = Array(count).fill("180px").join(" ");
+        this.update();
+      });
+    }
+    disconnect() { resize = undefined; }
+  };
   const ui = renderWithRouter(createElement(ContinueReading), guestClient());
-  const links = () => ui.getAllByRole("link").map((link) => link.getAttribute("href"));
-  const first = links();
+  const first = readingLinks(ui);
   expect(first).toHaveLength(2);
-  resize(true);
-  expect(links()).toHaveLength(6);
-  expect(links().slice(0, 2)).toEqual(first);
+  resize(5);
+  expect(readingLinks(ui)).toHaveLength(5);
+  resize(6);
+  expect(readingLinks(ui)).toHaveLength(6);
+  expect(readingLinks(ui).slice(0, 2)).toEqual(first);
   expect(ui.queryByRole("button", { name: "Voir plus" })).toBeNull();
-  resize(false);
-  expect(links()).toEqual(first);
+  resize(2);
+  expect(readingLinks(ui)).toEqual(first);
   fireEvent.click(ui.getByRole("button", { name: "Voir plus" }));
-  expect(links()).toHaveLength(6);
+  expect(readingLinks(ui)).toHaveLength(6);
   ui.unmount();
-  expect(listeners.size).toBe(0);
+  expect(resize).toBeUndefined();
 });
 
 test("une première page de chapitres retirés ne masque pas les lectures encore disponibles", () => {
@@ -146,11 +155,14 @@ test("l’accueil connecté utilise uniquement la liste du compte, sans lire les
   const ui = renderWithRouter(createElement(ContinueReading), client);
   const resume = ui.getByRole("link", { name: /Reprendre Série compte, Chapitre 2 sur 4, Page 5 sur 6/ });
   expect(resume.getAttribute("href")).toBe("/publications/ch-compte");
-  expect(ui.getByRole("progressbar", { name: "Série zoom" }).position).toBe(0.625);
-  expect(ui.getByRole("link", { name: "Reprendre Série zoom, Chapitre 2 sur 2, 62 % de la série" })).toBeTruthy();
+  expect(ui.queryByRole("progressbar")).toBeNull();
+  expect(resume.contains(ui.getByRole("button", { name: /Classer « Série compte »/ }))).toBe(false);
+  expect(ui.getByRole("link", { name: "Reprendre Série zoom, Chapitre 2 sur 2" })).toBeTruthy();
   expect(ui.getAllByRole("link")).toHaveLength(2);
   fireEvent.click(ui.getByRole("button", { name: "Voir plus" }));
-  expect(ui.getByRole("link", { name: "Reprendre Série webtoon, Chapitre 2, Webtoon, 25 % du chapitre" })).toBeTruthy();
+  const webtoon = ui.getByRole("link", { name: "Reprendre Série webtoon, Chapitre 2, Webtoon" });
+  expect(webtoon.textContent).not.toMatch(/Reprendre|%/);
+  expect(webtoon.querySelector("img").getAttribute("src")).toBe("/webtoon.jpg");
   expect(ui.getByText("Webtoon")).toBeTruthy();
 });
 

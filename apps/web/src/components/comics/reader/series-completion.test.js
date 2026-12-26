@@ -118,10 +118,11 @@ test("la reprise invitée passe au chapitre disponible sans le signaler comme un
     },
   };
   const home = renderWithRouter(createElement(ContinueReading), client);
-  expect(home.queryByText("Nouveau chapitre")).toBeNull();
+  expect(home.queryByText("Nouveau")).toBeNull();
   const link = home.getByRole("link", { name: /Reprendre L’envol, Chapitre 2 sur 2, Page 1 sur 3/ });
   expect(link.getAttribute("href")).toBe("/publications/ch2");
-  expect(home.getByRole("progressbar").position).toBe(0.5);
+  expect(home.queryByRole("progressbar")).toBeNull();
+  expect(link.textContent).toContain("Ch. 2/2 · p. 1");
   home.unmount();
 
   const detail = renderWithRouter(createElement(SeriesReadLink, { series, chapters: [], hasMore: true }), client);
@@ -175,7 +176,7 @@ test("la double page finale termine la série et le premier inédit la fait réa
   act(() => saveProgress(key, { ...original, index: 4 }, 1));
   expect(home.queryByRole("link")).toBeNull();
   client.publish();
-  expect(home.getByText("Nouveau chapitre")).toBeTruthy();
+  expect(home.getByText("Nouveau")).toBeTruthy();
   const resume = home.getByRole("link", { name: /Nouveau chapitre, Chapitre 3 sur 3, Page 1 sur 6/ });
   expect(resume.getAttribute("href")).toBe("/publications/ch3");
   expect(home.queryByRole("button")).toBeNull();

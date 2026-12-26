@@ -168,6 +168,18 @@ test("seule la liste affiche la progression du webtoon et le classement reste s�
   }
 });
 
+test("en liste, la progression tient compte des planches zoomées et des webtoons sans total de chapitres", () => {
+  const zoom = { ...chapter, index: 0, pageCount: 1, pageOffset: 0.25, chapterCount: 2 };
+  const pages = renderWithRouter(createElement(LibraryReading, { item: zoom, list: true }), client());
+  expect(pages.getByRole("progressbar").position).toBe(0.625);
+  expect(pages.getByRole("link", { name: /62 % de la série/ })).toBeTruthy();
+  pages.unmount();
+  const webtoon = { ...chapter, index: 1, pageCount: 6, pageOffset: 0.5, chapterCount: null, webtoon: true };
+  const scroll = renderWithRouter(createElement(LibraryReading, { item: webtoon, list: true }), client());
+  expect(scroll.getByRole("progressbar").position).toBe(0.25);
+  expect(scroll.getByRole("link", { name: /25 % du chapitre/ })).toBeTruthy();
+});
+
 test("la galerie annonce les nouveaux chapitres et la liste conserve la progression acquise", () => {
   const item = { ...chapter, isNewChapter: true, completedThrough: 1, index: 0, pageCount: 6 };
   const ui = renderWithRouter(createElement(LibraryReading, { item, list: false }), client());

@@ -14,6 +14,7 @@ type CardProps = { item: CardItem; list: boolean; children: ReactNode };
 
 const cornerButton = "absolute top-2 right-2 size-8 rounded-lg border-white/25 bg-black/70 text-white backdrop-blur-sm hover:bg-black hover:text-white pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 dark:border-white/25 dark:hover:bg-black";
 export const libraryLink = "group flex min-w-0 flex-1 rounded-xl focus-visible:outline-offset-4";
+export const libraryGrid = "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-x-5 sm:gap-y-8";
 
 export function LibraryCard({ item: { seriesId, title }, list, children }: CardProps) {
   return (

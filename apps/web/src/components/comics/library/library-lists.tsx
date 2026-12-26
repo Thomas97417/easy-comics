@@ -12,12 +12,12 @@ import { cn } from "@/lib/utils";
 import { ComicEmpty, ComicLoadMore, ComicLoading, comicButton } from "../comic-layout";
 import { comicList } from "../comic-list-row";
 import type { CollectionLayout } from "../layout-toggle";
+import { libraryGrid } from "./library-card-layout";
 import { LibraryChapter, LibraryReading, LibrarySeries } from "./library-cards";
 import { sections } from "./navigation";
 
 export type LibraryDisplay = { layout: CollectionLayout; format?: FormatFilter };
 const pageSize = 12;
-const covers = "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-x-5 sm:gap-y-8";
 
 function Results<T extends { webtoon?: boolean }>({ view, data, display, children }: {
   view: LibraryView;
@@ -48,7 +48,7 @@ function Results<T extends { webtoon?: boolean }>({ view, data, display, childre
   );
   return (
     <>
-      <ul aria-label={title} className={list ? comicList : covers}>
+      <ul aria-label={title} className={list ? comicList : libraryGrid}>
         {items.map(item => children(item, list))}
       </ul>
       <ComicLoadMore status={status} onMore={() => setMinimum(items.length + 1)} />
