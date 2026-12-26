@@ -10,11 +10,12 @@ type Props = {
   openedChapter: RefObject<string | null>;
   initial?: ReadingProgress;
   lastPage?: number;
+  onFinish: (page: number) => void;
   fullscreen: boolean;
 } & Omit<ReadingProgress, "x" | "y">;
 
 export function useReadingProgress({
-  persist, viewport, detailsOrigin, openedChapter, initial, publicationId, index, mode, zoom, fullscreen, lastPage,
+  persist, viewport, detailsOrigin, openedChapter, initial, publicationId, index, mode, zoom, fullscreen, lastPage, onFinish,
 }: Props) {
   const latest = useRef<ReadingProgress>(undefined);
   const active = useRef(false);
@@ -104,9 +105,10 @@ export function useReadingProgress({
     openedChapter.current = publicationId;
 
     const image = lastPage === undefined ? null : view.querySelector<HTMLImageElement>(`[data-page="${lastPage}"] img`);
-    const stopWatching = image && !finished.current && watchPageEnd(view, image, () => {
+    const stopWatching = lastPage !== undefined && image && !finished.current && watchPageEnd(view, image, () => {
       if (!active.current || finished.current || detailsOrigin.current !== null) return;
       finished.current = true;
+      onFinish(lastPage);
       save(true);
     });
 
@@ -127,7 +129,7 @@ export function useReadingProgress({
       document.removeEventListener("visibilitychange", flush);
       window.removeEventListener("pagehide", flush);
     };
-  }, [persist, viewport, detailsOrigin, openedChapter, initial, publicationId, index, mode, zoom, fullscreen, lastPage]);
+  }, [persist, viewport, detailsOrigin, openedChapter, initial, publicationId, index, mode, zoom, fullscreen, lastPage, onFinish]);
 }
 
 // La dernière page peut être préchargée, hors écran ou plus haute que la fenêtre.

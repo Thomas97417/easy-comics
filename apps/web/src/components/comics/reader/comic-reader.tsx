@@ -29,13 +29,13 @@ function ReaderChapter({
   const { _id, title, pages } = publication;
   const count = pages.length;
   const vertical = publication.webtoon;
-  const trackView = useChapterView(_id);
+  const { trackView, finish } = useChapterView(_id, publication.previousChapter?._id);
   const { initial, mode, changeMode, persist } = useReaderStorage(publication, account, startAtEnd);
   const reading = useReaderPosition(mode, count, fullscreen, startAtEnd, initial, vertical, publication.firstPageAlone);
   const { viewport, restart, position, index, zoom, details, detailsOrigin } = reading;
   useReadingProgress({
     persist, viewport, detailsOrigin, openedChapter, initial, publicationId: _id, index, mode, zoom, fullscreen,
-    lastPage: publication.series && (vertical || position.last === count - 1) ? count - 1 : undefined,
+    onFinish: finish, lastPage: mode === "scroll" || position.last === count - 1 ? count - 1 : undefined,
   });
 
   // La résolution du compte remonte le chapitre après le défilement du routeur.

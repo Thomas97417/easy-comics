@@ -106,7 +106,15 @@ const sections = [
         <p>
           Le navigateur utilise cet identifiant pour calculer une clé différente par chapitre.
           Trame s’en sert pour compter une seule vue par navigateur et par chapitre sur 24 heures.
-          Chaque heure, Trame efface les clés de plus de 24 heures.
+          Pour chaque vue, Trame relève la page la plus avancée affichée, la fin de lecture
+          et l’ouverture éventuelle du chapitre suivant, avec ou sans compte. Une lecture inachevée
+          après 24 heures est comptée comme un arrêt. Chaque heure, Trame efface les clés et
+          les indications de lecture associées qui ont plus de 24 heures.
+        </p>
+        <p>
+          Les créateurs voient des statistiques regroupées, sans identifiant de lecteur.
+          Trame conserve les compteurs quotidiens pendant 90 jours et les totaux de vues
+          pendant la durée de vie des publications.
         </p>
       </>
     ),

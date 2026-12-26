@@ -76,6 +76,7 @@ export default defineSchema({
     .index("by_owner_and_counted", ["ownerId", "counted"])
     .index("by_owner_and_update", ["ownerId", "updatedAt"]),
   creators: defineTable({
+    analyticsSince: v.optional(v.number()),
     userId: v.string(),
     name: v.string(),
     searchText: v.optional(v.string()),
@@ -231,7 +232,23 @@ export default defineSchema({
     .index("by_creator", ["creatorId"])
     .index("by_count", ["count"])
     .index("by_weekly_count", ["weeklyCount"]),
+  // Compteurs par jour UTC du début de la lecture, sans identifiant de visiteur.
+  chapterDays: defineTable({
+    publicationId: v.id("publications"),
+    day: v.number(),
+    views: v.number(),
+    started: v.number(),
+    finished: v.number(),
+    eligible: v.number(),
+    continued: v.number(),
+    stops: v.array(v.number()),
+  }).index("by_chapter_day", ["publicationId", "day"]).index("by_day", ["day"]),
   recentChapterViews: defineTable({
+    // Les champs de progression disparaissent avec la clé de déduplication après 24 h.
+    page: v.optional(v.number()),
+    finished: v.optional(v.literal(true)),
+    nextId: v.optional(v.id("publications")),
+    continued: v.optional(v.literal(true)),
     publicationId: v.id("publications"),
     visitorKey: v.string(),
   }).index("by_publication_and_visitor", ["publicationId", "visitorKey"]),

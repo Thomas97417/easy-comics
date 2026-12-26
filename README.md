@@ -489,6 +489,17 @@ Dans **Paramètres → Profil → Supprimer le compte**, les trois catégories d
 
 Le proxy d’authentification doit transmettre l’en-tête `X-Trame-Closure` à Better Auth. Le serveur rattache le choix à l’identifiant de session et lance les retraits par lots après la suppression effective du compte. Déployer le schéma, les index et les fonctions Convex avant de mettre cette interface en ligne.
 
+## Consulter le tableau de bord des créateurs
+
+Dans **Mes créations → Tableau de bord**, le créateur connecté retrouve les statistiques de ses chapitres en ligne sur 7, 30 ou 90 jours, journée UTC en cours incluse. Le classement par vues propose aussi les totaux depuis la publication.
+
+- Une image chargée et visible ouvre une lecture par chapitre et par navigateur sur 24 heures, pour les invités comme pour les membres. Les anciens lecteurs qui transmettent uniquement une vue restent exclus des taux de progression.
+- La fin de lecture correspond au bas de la dernière image affiché à l’écran. Le taux de passage mesure, parmi les lectures terminées avec une suite disponible, celles qui ont ouvert le chapitre public suivant dans cette même fenêtre de 24 heures.
+- Pour chaque lecture inachevée, le nettoyage horaire comptabilise un arrêt sur la page ou la tranche de webtoon la plus avancée atteinte en 24 heures. Les résultats restent attribués au jour de début. Les positions correspondent à la version lue.
+- Les nouveaux abonnés sont les comptes qui ont commencé à suivre le profil pendant la période et qui le suivent toujours.
+
+Déployer le schéma et les fonctions Convex avant le nouveau lecteur. Le nettoyage existant `comicViews.clearExpired` supprime les clés de visite après 24 heures et conserve 90 jours de compteurs quotidiens. L’historique quotidien commence à la première vue mesurée. Aucune migration ne peut reconstituer les dates des vues antérieures à partir des anciens totaux.
+
 ## Composer une planche dans l’atelier
 
 1. Dans **Ajouter des cases**, choisissez **Case personnalisée**. Partez d’une silhouette, déplacez ses points et utilisez **+** pour ajouter un angle. Un double-clic sur un point le retire. Au clavier, utilisez les flèches et la touche Suppr.

@@ -52,11 +52,11 @@ export function renderWithRouter(children, client = {}) {
     createElement(ConvexProviderWithAuth, { client, useAuth }, children))));
 }
 
-export function renderReader(pages, seriesId = "album", publicationId = "test", client, { chapter = 1, nextChapter = null, webtoon, readingDirection, firstPageAlone, children } = {}) {
+export function renderReader(pages, seriesId = "album", publicationId = "test", client, { chapter = 1, nextChapter = null, previousChapter = null, webtoon, readingDirection, firstPageAlone, children } = {}) {
   const publication = {
     _id: publicationId, title: "L’envol", series: { _id: seriesId, title: "Ciel", chapter },
     creator: { _id: "auteur", name: "Vince" },
-    webtoon, readingDirection, firstPageAlone, pages, pageCount: pages.length, previousChapter: null, nextChapter, commentCount: 0,
+    webtoon, readingDirection, firstPageAlone, pages, pageCount: pages.length, previousChapter, nextChapter, commentCount: 0,
   };
   const ui = renderWithRouter(createElement(ComicReader, { publication }, children), client);
   const viewport = () => ui.getByRole("region", { name: webtoon ? "Chapitre" : "Planches" });

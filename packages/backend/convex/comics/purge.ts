@@ -23,6 +23,7 @@ export async function purgeChapterData(ctx: MutationCtx, id: Id<"publications">)
   for (const item of comments) await eraseComment(ctx, item);
   const groups = await Promise.all([
     ctx.db.query("publicationLikes").withIndex("by_publication_and_user", q => q.eq("publicationId", id)).take(batch),
+    ctx.db.query("chapterDays").withIndex("by_chapter_day", q => q.eq("publicationId", id)).take(batch),
     ctx.db.query("recentChapterViews").withIndex("by_publication_and_visitor", q => q.eq("publicationId", id)).take(batch),
     ctx.db.query("comicNotifications").withIndex("by_publication", q => q.eq("publicationId", id)).take(batch),
     ctx.db.query("episodeStats").withIndex("by_publication", q => q.eq("publicationId", id)).take(batch),

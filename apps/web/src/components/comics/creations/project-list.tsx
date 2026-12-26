@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
-import { PanelsTopLeft } from "lucide-react";
+import { ChartNoAxesCombined, PanelsTopLeft } from "lucide-react";
 import { useState } from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { useCompleteRouteList } from "@/hooks/use-route-list";
 import type { OwnedSeries } from "@/lib/comic/cloud";
@@ -34,7 +36,11 @@ export function ProjectList({ counts }: { counts?: ProjectCounts }) {
           <img alt="" src="/trame.svg" className="hidden w-[0.94em] @min-[25rem]/projects:block" />
           Mes créations
         </h1>
-        <div className="ml-auto flex items-center gap-1 @min-[30rem]/projects:gap-3">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1 @min-[30rem]/projects:gap-3">
+          <Link to="/mes-creations" search={{ statistiques: 30 }}
+            className={cn(buttonVariants({ variant: "outline" }), "h-10 gap-2 rounded-lg text-sm font-semibold")}>
+            <ChartNoAxesCombined aria-hidden="true" /> Tableau de bord
+          </Link>
           {!filters.folder && <ProjectControls filters={filters} onChange={setFilters} counts={projectCounts} />}
           <LayoutToggle label="Affichage des créations" value={layout} onChange={setLayout} segmented />
           <NewCreation series={series} onCreateSeries={() => setDialog("create")} />

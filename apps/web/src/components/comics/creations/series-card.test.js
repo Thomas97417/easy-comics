@@ -79,7 +79,8 @@ test("les anciens chapitres restent accessibles quand la série dépasse une pag
   expect(ui.queryByText("Chapitre 1")).toBeNull();
   fireEvent.click(button(/Afficher la suite/));
   expect(ui.getByText("Chapitre 1")).toBeTruthy();
-  expect(ui.getAllByRole("link")).toHaveLength(13);
+  expect(within(ui.getByRole("region", { name: series.title })).getAllByRole("link")).toHaveLength(13);
+  expect(ui.getByRole("link", { name: "Tableau de bord" }).getAttribute("href")).toBe("/mes-creations?statistiques=30");
 });
 
 test("une série vide ouvre son premier brouillon au bon format sans annoncer de numéro", async () => {
