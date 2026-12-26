@@ -8,8 +8,9 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ComicLoadMore, comicWidth } from "@/components/comics/comic-layout";
 import { Button } from "@/components/ui/button";
 import { localSeriesProgress, subscribeToProgress } from "@/lib/comic/reading-progress";
+import type { Reading } from "@/lib/comic/reading-summary";
 import { cn } from "@/lib/utils";
-import { ReadingCard, type Reading } from "./reading-card";
+import { ReadingCard } from "./reading-card";
 
 const pageSize = 6;
 

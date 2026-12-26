@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, within } from "@testing-library/react/pure";
 import { ConvexProviderWithAuth } from "convex/react";
 import { getFunctionName } from "convex/server";
@@ -8,6 +8,7 @@ import { setupProjectDom } from "@/components/studio/projects/project-tabs-test-
 import { Route } from "@/routes/bibliotheque";
 import { renderWithRouter } from "../reader/reader-test-utils";
 import { SeriesHeader } from "../series/series-header";
+import { LibraryReading } from "./library-cards";
 
 setupProjectDom();
 
@@ -30,7 +31,7 @@ function client() {
     "comicReading:get": () => null,
     "comicReading:list": ({ paginationOpts: { cursor } }) => cursor
       ? page([{ ...chapter, seriesId: "lune", publicationId: "l1", title: "Lune", webtoon: true, index: 1, pageCount: 5 }])
-      : page([{ ...chapter, index: 3, pageCount: 5 }], "webtoon"),
+      : page([{ ...chapter, cover: "/mars.jpg", index: 3, pageCount: 5 }], "webtoon"),
     "comicLibrary:list": ({ shelf, paginationOpts }) => {
       if (shelf === "later" && !paginationOpts.cursor) return page([], "next");
       return page(shelf === "finished" ? [] : [{ ...series, resume: true }]);
@@ -72,8 +73,9 @@ function client() {
 async function mount() {
   const root = createRootRoute();
   const route = Route.update({ id: "/bibliotheque", path: "/bibliotheque", getParentRoute: () => root });
+  const reader = createRoute({ path: "/publications/$publicationId", getParentRoute: () => root });
   const router = createRouter({
-    routeTree: root.addChildren([route]),
+    routeTree: root.addChildren([route, reader]),
     history: createMemoryHistory({ initialEntries: ["/bibliotheque"] }),
   });
   await router.load();
@@ -93,9 +95,14 @@ test("la navigation conserve la rubrique dans l’URL et mène au bon chapitre m
   }
   await go("À lire plus tard");
   expect(router.state.location.href).toBe("/bibliotheque?vue=plus-tard");
-  expect((await ui.findByRole("link", { name: /Reprendre · Ch. 2/ })).getAttribute("href")).toBe("/publications/e2");
+  expect((await ui.findByRole("link", { name: "Reprendre Mars, Chapitre 2" })).getAttribute("href")).toBe("/publications/e2");
   await go("Favoris");
+  expect(ui.queryByText(/Reprendre/)).toBeNull();
+  expect(ui.getByRole("heading", { name: "Mars" }).closest("a").getAttribute("href")).toBe("/publications/e2");
+  fireEvent.click(ui.getByRole("button", { name: "Afficher en liste" }));
   expect(ui.getByRole("link", { name: /Mars 3 chapitres/ }).getAttribute("href")).toBe("/series/mars");
+  expect(ui.getByRole("link", { name: /Reprendre · Ch. 2/ }).getAttribute("href")).toBe("/publications/e2");
+  fireEvent.click(ui.getByRole("button", { name: "Afficher en grille" }));
   await go("Terminées");
   expect(ui.getByText("Aucune série terminée")).toBeTruthy();
   await go("Séries suivies");
@@ -108,6 +115,16 @@ test("la navigation conserve la rubrique dans l’URL et mène au bon chapitre m
   await act(async () => fireEvent.click(ui.getByRole("link", { name: "Sélection" })));
   expect(router.state.location.href).toBe("/bibliotheque?vue=collections&collection=choix");
   await go("En cours");
+});
+
+test("en galerie, la couverture, le titre et le chapitre reprennent la lecture sans bouton distinct", async () => {
+  const { ui, router } = await mount();
+  const card = ui.getByRole("link", { name: /Reprendre Mars/ });
+  expect(ui.queryByText(/Reprendre/)).toBeNull();
+  expect(within(card).getByRole("heading", { name: "Mars" })).toBeTruthy();
+  expect(within(card).getByText(/Départ/)).toBeTruthy();
+  await act(async () => fireEvent.click(card.querySelector("img")));
+  expect(router.state.location.href).toBe("/publications/e2");
 });
 
 test("la barre de la bibliothèque bascule en liste et trouve un webtoon sur la page suivante", async () => {
@@ -124,8 +141,41 @@ test("la barre de la bibliothèque bascule en liste et trouve un webtoon sur la 
   expect(ui.queryByRole("link", { name: /Reprendre Mars/ })).toBeNull();
   fireEvent.click(button(/Effacer les filtres/));
   expect(ui.getByRole("link", { name: /Reprendre Mars/ })).toBeTruthy();
-  fireEvent.click(button("Afficher en grille"));
   expect(ui.getAllByRole("progressbar")).toHaveLength(2);
+  fireEvent.click(button("Afficher en grille"));
+  expect(ui.queryByRole("progressbar")).toBeNull();
+  expect(ui.getByRole("link", { name: /Reprendre Lune/ })).toBeTruthy();
+});
+
+test("seule la liste affiche la progression du webtoon et le classement reste séparé de la reprise", () => {
+  const item = { ...chapter, webtoon: true, chapter: 3, index: 0, pageCount: 10, cover: "/mars.jpg" };
+  for (const list of [false, true]) {
+    const ui = renderWithRouter(createElement(LibraryReading, { item, list }), client());
+    const name = "Reprendre Mars, Chapitre 3 sur 3, Webtoon";
+    const read = ui.getByRole("link", { name: list ? name + ", 66 % de la série" : name });
+    expect(read.getAttribute("href")).toBe("/publications/e2");
+    expect(read.textContent).toContain("Départ");
+    expect(read.textContent).not.toContain("p. 1");
+    if (list) {
+      expect(within(read).getByRole("progressbar", { name: "Mars" }).position).toBeCloseTo(2 / 3);
+    } else {
+      expect(read.textContent).not.toContain("%");
+      expect(within(read).queryByRole("progressbar")).toBeNull();
+      expect(read.querySelector("img").className).not.toContain("group-hover:scale-");
+    }
+    expect(read.contains(ui.getByRole("button", { name: /Classer « Mars »/ }))).toBe(false);
+    ui.unmount();
+  }
+});
+
+test("la galerie annonce les nouveaux chapitres et la liste conserve la progression acquise", () => {
+  const item = { ...chapter, isNewChapter: true, completedThrough: 1, index: 0, pageCount: 6 };
+  const ui = renderWithRouter(createElement(LibraryReading, { item, list: false }), client());
+  expect(ui.getByRole("link", { name: /Lire la suite de Mars, Nouveau chapitre/ }).textContent).toContain("Nouveau");
+  expect(ui.queryByRole("progressbar")).toBeNull();
+  ui.unmount();
+  const list = renderWithRouter(createElement(LibraryReading, { item, list: true }), client());
+  expect(list.getByRole("progressbar", { name: "Mars" }).position).toBeCloseTo(1 / 3);
 });
 
 test("la fiche distingue les deux réactions et classe une série dans une nouvelle collection", async () => {

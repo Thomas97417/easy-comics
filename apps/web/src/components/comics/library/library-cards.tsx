@@ -1,59 +1,114 @@
 import type { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Link } from "@tanstack/react-router";
 import type { PaginatedQueryItem } from "convex/react";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { comicChapters, comicTime, formatComicDate } from "@/lib/comic/format";
+import { readingSummary, type Reading } from "@/lib/comic/reading-summary";
 import { cn } from "@/lib/utils";
-import { PortraitCover } from "../publication-portrait";
-import { LibraryButton } from "./library-button";
+import { PortraitStats } from "../publication-portrait";
+import { ReadingProgressBar } from "../reading-progress-bar";
+import { LibraryCard, LibraryCardBody, LibraryCardTitle, libraryLink } from "./library-card-layout";
 
 type Series = PaginatedQueryItem<typeof api.comicLibrary.list>;
 type Chapter = PaginatedQueryItem<typeof api.comicLibrary.history>;
-export const cornerButton = "absolute top-2 right-2 size-9 rounded-lg border-white/25 bg-black/75 text-white hover:bg-black hover:text-white dark:border-white/25 dark:hover:bg-black";
-const gridCard = "relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card hover:border-primary/60";
-const gridCover = "aspect-[5/6] rounded-none border-0";
-const listCover = "w-14 shrink-0 rounded-md sm:w-16";
-const listLink = "flex min-w-0 flex-1 items-center gap-3 rounded-md py-3 sm:gap-5";
+const actionStyle = "inline-flex items-center justify-center gap-1 text-xs font-semibold text-primary @min-[12rem]:text-[13px]";
+const arrow = "size-3.5 shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5";
+const metadata = "flex-nowrap gap-x-1 @min-[12rem]:text-[13px]";
+
+function ResumeCard({ item, list, label, news, children }: {
+  item: Reading | Series;
+  list: boolean;
+  label: string;
+  news?: string;
+  children: ReactNode;
+}) {
+  return (
+    <LibraryCard item={item} list={list}>
+      <Link to="/publications/$publicationId" params={{ publicationId: item.publicationId }} aria-label={label} className={libraryLink}>
+        <LibraryCardBody item={item} list={list} series news={news}>
+          <LibraryCardTitle title={item.title} list={list} />
+          {children}
+        </LibraryCardBody>
+      </Link>
+    </LibraryCard>
+  );
+}
+
+export function LibraryReading({ item, list }: { item: Reading; list: boolean }) {
+  const { title, chapter, chapterCount, chapterTitle, webtoon } = item;
+  const summary = readingSummary(item, { includeProgress: list });
+  const { action, ariaLabel, chapterLabel, news, page, percent, progress } = summary;
+  return (
+    <ResumeCard item={item} list={list} label={ariaLabel} news={news}>
+      <PortraitStats className={cn(metadata, list && "mt-1 justify-start")}>
+        <span className={list ? "line-clamp-2 wrap-anywhere" : "truncate"} title={chapterTitle === title ? chapterLabel : `${chapterLabel} · ${chapterTitle}`}>
+          {list && webtoon && "Webtoon · "}Ch. {chapter}{chapterCount ? `/${chapterCount}` : ""}
+          {page && ` · p. ${page}`}
+          {chapterTitle !== title && ` · ${chapterTitle}`}
+        </span>
+      </PortraitStats>
+      {list && news && <span className="text-xs font-semibold text-primary">{news}</span>}
+      {list && (
+        <div className="@container/progress flex max-w-80 items-center gap-2 pt-1.5">
+          <span className={cn(actionStyle, "whitespace-nowrap @max-[10rem]/progress:text-xs")}>
+            {action}<ArrowRight className={cn(arrow, "@max-[10rem]/progress:hidden")} aria-hidden="true" />
+          </span>
+          <span title={progress} className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium whitespace-nowrap tabular-nums">
+            <ReadingProgressBar title={title} summary={summary} className="flex-1" />
+            {percent} %
+          </span>
+        </div>
+      )}
+    </ResumeCard>
+  );
+}
 
 export function LibrarySeries({ item, list }: { item: Series; list: boolean }) {
-  const { seriesId, title, cover, webtoon, publicationId, chapter, chapterCount, resume, finished } = item;
+  const { seriesId, title, webtoon, publicationId, chapter, chapterCount, resume, finished } = item;
+  if (resume && !list) return (
+    <ResumeCard item={item} list={list} label={`Reprendre ${title}, Chapitre ${chapter}`}>
+      <PortraitStats className={metadata}>Chapitre {chapter}</PortraitStats>
+    </ResumeCard>
+  );
   const action = resume ? `Reprendre · Ch. ${chapter}` : finished ? "Relire" : "Lire";
   return (
-    <li className={list ? "flex items-center gap-2 px-3 sm:gap-4 sm:px-5" : gridCard}>
-      <Link to="/series/$seriesId" params={{ seriesId }} className={cn("group", list ? listLink : "flex-1 focus-visible:-outline-offset-2")}>
-        <PortraitCover cover={cover} series webtoon={!list && webtoon} className={list ? listCover : gridCover} />
-        <div className={list ? "min-w-0" : "p-3 pb-1 sm:p-3.5 sm:pb-1"}>
-          <h3 className="line-clamp-2 text-[15px] leading-tight font-bold wrap-anywhere group-hover:text-primary sm:text-base">{title}</h3>
-          <p className="mt-1 text-xs text-muted-foreground">{list && webtoon && "Webtoon · "}{comicChapters(chapterCount)}</p>
-        </div>
-      </Link>
-      <Link to="/publications/$publicationId" params={{ publicationId }} aria-label={`${action} · ${title}`}
-        className={cn("flex min-h-11 items-center justify-between gap-1 text-xs font-bold text-primary hover:underline sm:text-[13px]",
-          list ? "max-sm:max-w-20" : "px-3 py-2.5 focus-visible:-outline-offset-2 sm:px-3.5")}>
-        {action}<ArrowRight className={cn("size-4 shrink-0", list && "max-sm:hidden")} aria-hidden="true" />
-      </Link>
-      <LibraryButton seriesId={seriesId} title={title} compact className={list ? undefined : cornerButton} />
-    </li>
+    <LibraryCard item={item} list={list}>
+      <LibraryCardBody item={item} list={list} series>
+        <Link to="/series/$seriesId" params={{ seriesId }}
+          className="after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ring">
+          <LibraryCardTitle title={title} list={list} />
+          <PortraitStats className={cn(metadata, list && "mt-1 justify-start")}>
+            <BookOpen className={cn("size-3.5 shrink-0", list && webtoon && "max-sm:hidden")} aria-hidden="true" />
+            <span>{list && webtoon && "Webtoon · "}{comicChapters(chapterCount)}</span>
+          </PortraitStats>
+        </Link>
+        <Link to="/publications/$publicationId" params={{ publicationId }} aria-label={`${action} · ${title}`}
+          className={cn(actionStyle, "relative min-h-7 rounded-md hover:underline focus-visible:outline-offset-2 pointer-coarse:min-h-11",
+            list ? "self-start" : "mt-auto")}>
+          {action}<ArrowRight className={arrow} aria-hidden="true" />
+        </Link>
+      </LibraryCardBody>
+    </LibraryCard>
   );
 }
 
 export function LibraryChapter({ item, history, list }: { item: Chapter; history: boolean; list: boolean }) {
-  const { publicationId, seriesId, chapter, title, chapterTitle, cover, date } = item;
+  const { publicationId, chapter, title, chapterTitle, date, webtoon } = item;
   return (
-    <li className={list ? "flex items-center gap-1 px-3 sm:gap-3 sm:px-5" : gridCard}>
-      <Link to="/publications/$publicationId" params={{ publicationId }}
-        className={cn("group", list ? listLink : "flex-1 focus-visible:-outline-offset-2")}>
-        <PortraitCover cover={cover} className={list ? listCover : gridCover} />
-        <div className={list ? "min-w-0 flex-1" : "p-3 sm:p-3.5"}>
-          <h3 className="truncate text-sm font-bold group-hover:text-primary sm:text-base">{title}</h3>
-          {chapter && <p className="mt-0.5 truncate text-sm">Chapitre {chapter}{chapterTitle !== title && ` · ${chapterTitle}`}</p>}
+    <LibraryCard item={item} list={list}>
+      <Link to="/publications/$publicationId" params={{ publicationId }} className={cn(libraryLink, list && "items-center gap-2")}>
+        <LibraryCardBody item={item} list={list}>
+          <LibraryCardTitle title={title} list={list} />
+          {chapter && <p className={cn("mt-1 text-xs @min-[12rem]:text-[13px]", list ? "line-clamp-2 wrap-anywhere" : "truncate text-muted-foreground")}>
+            {list && webtoon && "Webtoon · "}Chapitre {chapter}{chapterTitle !== title && ` · ${chapterTitle}`}
+          </p>}
           <time dateTime={new Date(date).toISOString()} className="mt-1 block text-xs text-muted-foreground">
             {history ? "Ouvert" : "Publié"} le {formatComicDate(date, true)}{history && ` à ${comicTime.format(date)}`}
           </time>
-        </div>
+        </LibraryCardBody>
         {list && <ChevronRight aria-hidden="true" className="hidden size-5 text-muted-foreground group-hover:text-primary sm:block" />}
       </Link>
-      {seriesId && <LibraryButton seriesId={seriesId} title={title} compact className={list ? undefined : cornerButton} />}
-    </li>
+    </LibraryCard>
   );
 }

@@ -5,20 +5,19 @@ import { usePaginatedQuery as useStreamPages } from "convex-helpers/react";
 import type { FunctionArgs } from "convex/server";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { ReadingCard } from "@/components/landing/reading-card";
 import { buttonVariants } from "@/components/ui/button";
 import type { LibraryView } from "@/lib/comic/library";
 import { matchesReadingFormat, type FormatFilter } from "@/lib/comic/series-sort";
 import { cn } from "@/lib/utils";
 import { ComicEmpty, ComicLoadMore, ComicLoading, comicButton } from "../comic-layout";
+import { comicList } from "../comic-list-row";
 import type { CollectionLayout } from "../layout-toggle";
-import { LibraryButton } from "./library-button";
-import { cornerButton, LibraryChapter, LibrarySeries } from "./library-cards";
+import { LibraryChapter, LibraryReading, LibrarySeries } from "./library-cards";
 import { sections } from "./navigation";
 
 export type LibraryDisplay = { layout: CollectionLayout; format?: FormatFilter };
 const pageSize = 12;
-const covers = "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5";
+const covers = "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-x-5 sm:gap-y-8";
 
 function Results<T extends { webtoon?: boolean }>({ view, data, display, children }: {
   view: LibraryView;
@@ -49,7 +48,7 @@ function Results<T extends { webtoon?: boolean }>({ view, data, display, childre
   );
   return (
     <>
-      <ul aria-label={title} className={list ? "divide-y rounded-xl border bg-card" : covers}>
+      <ul aria-label={title} className={list ? comicList : covers}>
         {items.map(item => children(item, list))}
       </ul>
       <ComicLoadMore status={status} onMore={() => setMinimum(items.length + 1)} />
@@ -61,11 +60,7 @@ export function CurrentReadings({ display }: { display: LibraryDisplay }) {
   const data = usePaginatedQuery(api.comicReading.list, {}, { initialNumItems: pageSize });
   return (
     <Results key={display.format} view="en-cours" data={data} display={display}>
-      {(item, list) => (
-        <ReadingCard key={item.seriesId} item={item} list={list}>
-          <LibraryButton seriesId={item.seriesId} title={item.title} compact className={list ? undefined : cornerButton} />
-        </ReadingCard>
-      )}
+      {(item, list) => <LibraryReading key={item.seriesId} item={item} list={list} />}
     </Results>
   );
 }
