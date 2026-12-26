@@ -51,7 +51,7 @@ function Tools({ board, panelId }: { board: Board; panelId: string }) {
           className={cn("rounded-md max-sm:size-8 max-sm:px-0", !sync.dirty && "max-sm:hidden")}
           onClick={() => void sync.commit()}>
           {sync.dirty ? <><Save className="sm:hidden" /><span className="max-sm:sr-only">{sync.saving ? "Enregistrement…" : "Enregistrer"}</span></> :
-            <><Check /> Série</>}
+            <><Check /> <span className="max-xl:hidden">Intrigue enregistrée</span><span className="xl:hidden">Intrigue</span></>}
         </Button>
       )}
       <div className="flex border-l pl-1">
@@ -95,7 +95,7 @@ export function StoryBoard({ editor }: { editor: ComicEditor }) {
           {sync.conflict && <Button variant="outline" className="rounded-md" onClick={sync.reset}>Recharger la version partagée</Button>}
         </div>
       )}
-      <div className="relative isolate min-h-0 flex-1 overflow-hidden bg-surround [--panel-height:34%] [--panel-width:300px] lg:[--panel-width:320px]"
+      <div className="relative isolate min-h-0 flex-1 overflow-hidden bg-surround [--panel-height:51%] [--panel-width:292px] lg:[--panel-width:304px] xl:[--panel-width:320px]"
         style={{ backgroundImage: "radial-gradient(circle, color-mix(in srgb,var(--foreground) 12%,transparent) 1px, transparent 1px)", backgroundSize: "20px 20px" }}>
         <StoryCanvas board={board} />
         <aside id={panelId} hidden={!panelOpen} key={multiple ? "selection" : board.selected?.id ?? board.editing?.id ?? "overview"} aria-label="Écriture du scénario"

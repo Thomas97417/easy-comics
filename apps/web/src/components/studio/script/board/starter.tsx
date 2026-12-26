@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { ArrowRight, BookOpen, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
 import { maxThreads } from "@my-better-t-app/backend/story-plan";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { emptyPlan } from "@/lib/comic/story/plan";
-import { fromPages, patterns, startPattern } from "@/lib/comic/story/templates";
+import { patterns, startPattern } from "@/lib/comic/story/templates";
 import { cn } from "@/lib/utils";
 import { colors } from "./palette";
+import { ResumeChapter, StartFromPages } from "./chapter-start";
 import type { Board } from "./use-board";
 
 function Preview({ pattern }: { pattern: typeof patterns[number] }) {
@@ -43,7 +44,10 @@ function Preview({ pattern }: { pattern: typeof patterns[number] }) {
 
 export function Starter({ board }: { board: Board }) {
   const [pattern, choose] = useState(patterns[0]);
+  const [templates, setTemplates] = useState(false);
   const { comic } = board.editor;
+  const resume = !board.series && !!(board.plan.summary.trim() || board.planned.length ||
+    comic.pages.some(page => page.scene?.trim() || page.layers.length));
   function seed() {
     const starter = startPattern(pattern);
     const initial = emptyPlan.threads[0];
@@ -54,36 +58,35 @@ export function Starter({ board }: { board: Board }) {
     board.focus(starter.beats[0].id);
   }
   return (
-    <div className="studio-scroll-area absolute inset-0 flex overflow-auto p-4">
-      <div className="m-auto flex w-full max-w-2xl flex-col items-center gap-5 py-5 text-center">
-        <div className="space-y-1">
-          <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{board.series ? "Tracez le fil de la série" : "Tisse ton chapitre"}</h3>
-          <p className="text-xs text-muted-foreground">{board.series ?
-            "Reliez les rencontres, les indices et les révélations qui font avancer le récit." :
-            "Commence par une idée libre ou choisis une structure à personnaliser."}</p>
-        </div>
-        <div className="flex flex-wrap justify-center rounded-lg border bg-card p-1 shadow-sm">
-          {patterns.map(item => (
-            <Button key={item.title} size="sm" variant="ghost" aria-pressed={pattern === item}
-              className={cn("cursor-pointer rounded-md max-sm:px-1.5 max-sm:text-[11px]", item === pattern && "bg-accent text-accent-foreground")}
-              onClick={() => choose(item)}>{item.title}</Button>
-          ))}
-        </div>
-        <Preview pattern={pattern} />
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button className="cursor-pointer rounded-md font-semibold" onClick={seed}>Utiliser cette trame <ArrowRight /></Button>
-          <Button variant="outline" className="cursor-pointer rounded-md" onClick={() => board.add()}><Plus /> Idée libre</Button>
-        </div>
-        {!board.series && (
-          <Button variant="link" className="h-auto cursor-pointer p-0 text-muted-foreground" onClick={() => {
-            const pages = fromPages(comic, board.thread?.id ?? board.plan.threads[0].id);
-            board.change(current => ({ ...current, ...pages }));
-            board.focus(pages.beats[0].id);
-          }}>
-            <BookOpen /> Partir de mes {comic.webtoon ? "séquences" : "pages"} ({comic.pages.length})
-          </Button>
-        )}
-      </div>
+    <div className={cn("studio-scroll-area absolute inset-0 flex overflow-auto p-4",
+      board.panelOpen && "max-md:bottom-(--panel-height) md:right-(--panel-width)")}>
+      {resume && !templates ? <ResumeChapter board={board} templates={() => setTemplates(true)} /> :
+        <div className="m-auto flex w-full max-w-2xl flex-col items-center gap-5 py-5 text-center">
+          <div className="space-y-1">
+            <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{board.series ? "Trace le fil de ta série" : "Tisse ton chapitre"}</h3>
+            <p className="text-xs text-muted-foreground">{board.series ?
+              "Relie les rencontres, les indices et les révélations qui font avancer le récit." :
+              "Commence par une idée libre ou choisis une structure à personnaliser."}</p>
+          </div>
+          <div className="flex flex-wrap justify-center rounded-lg border bg-card p-1 shadow-sm">
+            {patterns.map(item => (
+              <Button key={item.title} size="sm" variant="ghost" aria-pressed={pattern === item}
+                className={cn("cursor-pointer rounded-md max-sm:px-1.5 max-sm:text-[11px]", item === pattern && "bg-accent text-accent-foreground")}
+                onClick={() => choose(item)}>{item.title}</Button>
+            ))}
+          </div>
+          <Preview pattern={pattern} />
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button className="cursor-pointer rounded-md font-semibold" onClick={seed}>Utiliser cette trame <ArrowRight /></Button>
+            <Button variant="outline" className="cursor-pointer rounded-md" onClick={() => board.add()}><Plus /> Idée libre</Button>
+          </div>
+          {resume ? <Button variant="link" className="cursor-pointer" onClick={() => setTemplates(false)}>
+            <ArrowLeft /> Reprendre le chapitre
+          </Button> : !board.series && <div className="flex flex-wrap justify-center gap-4">
+            <Button variant="link" className="h-auto cursor-pointer p-0" onClick={board.showOverview}>Écrire le scénario</Button>
+            <StartFromPages board={board} compact />
+          </div>}
+      </div>}
     </div>
   );
 }

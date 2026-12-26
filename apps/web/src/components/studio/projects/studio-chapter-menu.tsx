@@ -60,22 +60,23 @@ export function StudioChapterMenu(props: Props) {
 
 type ContentProps = Props & {
   lists?: StudioChapterLists;
+  draftsOnly?: boolean;
   onChoose: (target: StudioSearch) => void;
   onCurrent?: () => void;
 };
 
 export function ChapterMenuContent({ children, series, projectId, chapter, title, scheduled, draftKey, pageCount,
-  lists, onChoose, onCurrent }: ContentProps) {
+  lists, onChoose, onCurrent, draftsOnly }: ContentProps) {
   const nextChapter = series.chapterCount + 1;
   const number = chapter ?? nextChapter;
   return (
     <StudioMenu className="flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden">
       <DropdownMenuGroup className="studio-scroll-area min-h-0 overflow-y-auto">
         {children}
-        <DropdownMenuLabel className="truncate">{series.title}</DropdownMenuLabel>
+        <DropdownMenuLabel className="truncate">{draftsOnly ? `Développer dans le chapitre ${nextChapter}` : series.title}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {!lists && <p role="status" className="p-2 text-xs text-muted-foreground">Chargement des chapitres…</p>}
-        {lists?.chapters.results.map((item) => {
+        {!draftsOnly && lists?.chapters.results.map((item) => {
           const current = item.projectId === projectId;
           return (
             <DropdownMenuItem
@@ -99,7 +100,7 @@ export function ChapterMenuContent({ children, series, projectId, chapter, title
             <Check className="size-4 text-primary" aria-label="Chapitre actif" />
           </DropdownMenuItem>
         )}
-        {lists && (lists.chapters.status === "CanLoadMore" || lists.chapters.status === "LoadingMore") && (
+        {!draftsOnly && lists && (lists.chapters.status === "CanLoadMore" || lists.chapters.status === "LoadingMore") && (
           <DropdownMenuItem closeOnClick={false} disabled={lists.chapters.status === "LoadingMore"} onClick={lists.chapters.loadMore}>
             {lists.chapters.status === "LoadingMore" ? "Chargement…" : "Afficher plus de chapitres"}
           </DropdownMenuItem>

@@ -16,8 +16,8 @@ export function ReferenceTab() {
       <BookOpen className="size-7 text-primary" />
       <h3 className="text-base font-semibold">Références IA</h3>
       <p className="text-sm text-pretty text-muted-foreground">
-        Connectez-vous pour choisir les extraits, les pages et les fiches à joindre à vos messages.
-        Vous pouvez continuer à écrire votre trame sans compte.
+        Connecte-toi pour choisir les extraits, les pages et les fiches à joindre à tes messages.
+        Tu peux continuer à écrire ta trame sans compte.
       </p>
       <Link to="/sign-in" search={{ retour }} className={buttonVariants({ className: "rounded-md" })}>Se connecter à Trame</Link>
     </div>

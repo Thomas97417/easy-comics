@@ -27,19 +27,19 @@ function AlwaysIncluded({ pageName }: { pageName: string }) {
 }
 
 export function References({ preview }: { preview: ReferencePreview }) {
-  const { openAgent, seriesSection } = useStory();
+  const { openAgent, referenceTarget } = useStory();
   const { title, pageName, activeCards } = preview;
   const { included, once, available, waiting, count } = referenceLists(preview);
   const body = useRef<HTMLDivElement>(null);
   const focused = useRef<{ id: string; element: HTMLElement; keyboard: boolean } | null>(null);
 
   useLayoutEffect(() => {
-    if (!seriesSection) return;
-    const row = body.current?.querySelector<HTMLElement>(`[data-target="${seriesSection}"]`);
+    if (!referenceTarget) return;
+    const row = body.current?.querySelector<HTMLElement>(`[data-target="${referenceTarget}"]`);
     const target = row?.querySelector<HTMLElement>("button") ?? row;
     target?.focus({ preventScroll: true });
     row?.scrollIntoView?.({ block: "nearest" });
-  }, [seriesSection]);
+  }, [referenceTarget]);
 
   // En navigation clavier, conserver le focus sur l’interrupteur déplacé.
   useLayoutEffect(() => {
@@ -75,7 +75,7 @@ export function References({ preview }: { preview: ReferencePreview }) {
         </header>
         {activeCards.length > maxVisualCards && (
           <p role="alert" className="mb-4 rounded-lg border border-destructive/40 p-3 text-destructive">
-            Pour envoyer un message, gardez au maximum huit fiches de personnages et de styles actives.
+            Pour envoyer un message, garde au maximum huit fiches de personnages et de styles actives.
           </p>
         )}
         <Dialog>

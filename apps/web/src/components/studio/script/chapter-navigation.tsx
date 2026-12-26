@@ -36,7 +36,7 @@ export function ChapterNavigation({ editor, navigation }: Props) {
             className="h-[calc(100%-1px)] cursor-pointer rounded-r-md border-l-0 text-foreground/75 hover:bg-background peer-data-active:bg-background dark:peer-data-active:border-input dark:peer-data-active:bg-input/30" />}>
           <ChevronDown />
         </DropdownMenuTrigger>
-        {open && <ChapterMenuContent series={series} lists={lists} chapter={project?.chapter}
+        {open && <ChapterMenuContent series={series} lists={lists} chapter={project?.chapter} draftsOnly={navigation.draftsOnly}
           projectId={project?._id} scheduled={!!project?.scheduledAt}
           draftKey={editor.draftKey} pageCount={pages.length} title={title}
           onChoose={navigation.choose} onCurrent={navigation.current} />}

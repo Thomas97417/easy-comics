@@ -26,6 +26,7 @@ test("redimensionner sous zoom prévisualise les dimensions, se sauvegarde et s�
   fireEvent.pointerMove(corner, { clientX: 150, clientY: 185 });
   fireEvent.pointerMove(corner, end);
   fireEvent.pointerUp(corner, end);
+  fireEvent.click(dialog.getByText("Taille de la carte"));
   expect(dialog.getByLabelText("Largeur de la carte").value).toBe("292");
   expect(dialog.getByLabelText("Hauteur de la carte").value).toBe("194");
   await waitFor(async () => {
@@ -47,6 +48,7 @@ test("les champs de taille d’une carte de série restent indépendants et resp
   const { dialog, click, tab } = await openBoard(await mount());
   tab("Série");
   click("Utiliser cette trame");
+  fireEvent.click(dialog.getByText("Taille de la carte"));
   for (const [dimension, value] of [["Largeur", "345"], ["Hauteur", "5"]]) {
     const input = dialog.getByLabelText(dimension + " de la carte");
     input.focus();

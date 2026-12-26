@@ -48,7 +48,7 @@ export function useGuide({ draftKey, series, guide, busy }: ReferencePreview) {
       guideDraft.onChange(null);
       toast.success(deleting ? "Texte supprimé." : "Texte enregistré.");
     } catch (reason) {
-      const error = comicActionMessage(reason, "Impossible de modifier ce texte. Réessayez.");
+      const error = comicActionMessage(reason, "Impossible de modifier ce texte. Réessaie.");
       guideDraft.onChange({ ...pending, saving: false, error });
       toast.error(error);
     }

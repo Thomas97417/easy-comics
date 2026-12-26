@@ -49,7 +49,7 @@ export type ChatProps = AgentProps & {
 export function Chat({ thread, connections, conversationKey, onDraftSettings, openConnections, ...props }: ChatProps & { thread: Conversation }) {
   const { editor, visible } = props;
   const { draftKey, comic, page, selectedLayers } = editor;
-  const referencing = useContext(StoryStudio)?.view === "references" && props.selected;
+  const referencing = !!useContext(StoryStudio)?.references && props.selected;
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const [outgoing, setOutgoing] = useState<PendingMessage>();

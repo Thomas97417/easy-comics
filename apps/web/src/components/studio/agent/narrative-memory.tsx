@@ -28,7 +28,7 @@ export function NarrativeMemory({ preview }: { preview: ReferencePreview }) {
           <ChevronRight aria-hidden="true" className="size-3.5" /> Consulter le récit
         </DialogTrigger>
       ) : (
-        <p className="text-pretty text-muted-foreground">Ajoutez du texte ou un dessin à la planche pour commencer le récit.</p>
+        <p className="text-pretty text-muted-foreground">Ajoute du texte ou un dessin à la planche pour commencer le récit.</p>
       )}
     </ReferenceSection>
   );

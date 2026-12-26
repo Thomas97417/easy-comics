@@ -3,6 +3,7 @@ import type { SavedProject } from "@/lib/comic/cloud";
 import type { ComicProject } from "@/hooks/use-comic-project";
 import { currentDraftKey } from "@/lib/comic/storage";
 import { projectKey, type StoredTab, type StudioSearch } from "@/lib/comic/studio-session";
+import { useReportScenes } from "./open-scenes";
 
 export type { StudioSearch } from "@/lib/comic/studio-session";
 export type ProjectDialog = "open" | "new" | "sample";
@@ -18,8 +19,11 @@ export function findTab(tabs: ProjectTab[], search: StudioSearch) {
 
 export type Correction = { source: SavedProject; targetId: string };
 
-export type ScriptDestination = "chapter" | "pages";
-export type ScriptRequest = { view: ScriptDestination; complete: () => void };
+export type ScriptDestination = {
+  view: "chapter" | "pages";
+  idea?: { seriesId: string; chapter: number; id: string };
+};
+export type ScriptRequest = ScriptDestination & { complete: () => void };
 export type OpenProjectTab = (search: StudioSearch, script?: ScriptDestination) => void;
 
 type TabContext = {
@@ -35,6 +39,7 @@ type TabContext = {
 export const ProjectTabContext = createContext<TabContext | null>(null);
 
 export function useProjectTab(project: ComicProject, storageKey = currentDraftKey) {
+  useReportScenes(project);
   const tab = useContext(ProjectTabContext);
   const report = tab?.report;
   const { comic: { title, webtoon }, draftKey, cloud, isCloudCurrent, ready } = project;

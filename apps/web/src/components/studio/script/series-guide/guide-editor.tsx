@@ -19,7 +19,7 @@ export function GuideEditor({ preview, focus }: { preview: ReferencePreview; foc
   return (
     <>
       <p className="text-pretty text-muted-foreground">
-        Décrivez le monde, ses règles et le ton du récit. Placez les événements à venir sur les cartes.
+        Décris le monde, ses règles et le ton du récit. Place les événements sur les cartes de l’intrigue.
       </p>
       <div className="flex min-h-44 flex-1 flex-col gap-2">
         <Textarea ref={field} aria-label={storyGuideName} disabled={editor.saving || confirming}
@@ -29,14 +29,14 @@ export function GuideEditor({ preview, focus }: { preview: ReferencePreview; foc
         <div className="flex items-start justify-between gap-2 text-[11px] leading-4 text-muted-foreground">
           <span className="flex min-w-0 items-start gap-1">
             <LockKeyhole className="mt-0.5 size-3 shrink-0" />
-            {series ? "Privé · Tous les chapitres" : "Privé · Ce projet"}
+            {series ? "Hors planche · Tous les chapitres" : "Hors planche · Ce projet"}
           </span>
           <span className="shrink-0 tabular-nums">{editor.text.length} / {editor.limit}</span>
         </div>
       </div>
       {editor.conflict ? (
         <div role="alert" className="space-y-1">
-          <p>Le texte a changé ailleurs. Copiez votre version avant de recharger.</p>
+          <p>Le texte a changé ailleurs. Copie ta version avant de recharger.</p>
           <Button size="sm" variant="outline" onClick={editor.cancel}>Recharger le texte enregistré</Button>
         </div>
       ) : confirming ? (

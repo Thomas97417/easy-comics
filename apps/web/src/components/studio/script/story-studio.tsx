@@ -3,68 +3,47 @@ import { maxBeats } from "@my-better-t-app/backend/story-plan";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { draftValue } from "@/hooks/use-draft-value";
 import { toast } from "@/components/ui/toast";
-import { chapterPlan, nextBeat, type Beat, type Scope } from "@/lib/comic/story/plan";
+import { chapterPlan, nextBeat, patchBeat, type Beat, type Scope } from "@/lib/comic/story/plan";
 import type { Camera, Size } from "@/lib/comic/story/canvas";
 import type { ReferencePreview } from "../agent/reference-preview";
-import type { Card } from "../agent/types";
-import type { NarrativeEntry } from "@/lib/comic/agent/narrative";
 import { ProjectTabContext } from "../projects/project-tab";
 import { useStudioChapterLists } from "../projects/use-studio-chapter-lists";
 import { useSeriesPlan } from "./use-series-plan";
+import { useStoryViews } from "./use-story-views";
 import type { GuideDraft } from "./series-guide/use-guide";
 
-export type StoryView = Scope | "pages" | "references";
+export type { StoryView } from "./use-story-views";
 
 export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript: () => void, openAgent: (pageId?: string) => void) {
   const tab = useContext(ProjectTabContext);
   const series = useSeriesPlan(editor, opened, tab?.ownerId);
   const chapterLists = useStudioChapterLists(series.series?._id, editor.draftKey, tab?.ownerId);
-  const [writingView, setWritingView] = useState<Scope | "pages">("chapter");
-  const [referencesOpen, setReferencesOpen] = useState(false);
-  const [seriesSection, setSeriesSection] = useState<Card["kind"] | "closed">();
-  const [summaries, setSummaries] = useState<{ entry?: NarrativeEntry }>();
-  const view: StoryView = referencesOpen ? "references" : writingView;
+  const views = useStoryViews(opened, openScript);
+  const { show } = views;
   const preview = useMemo(() => draftValue<ReferencePreview>(), [editor.draftKey]);
   const guideDraft = useMemo(() => draftValue<GuideDraft>(), [editor.draftKey, tab?.ownerId]);
   const cameras = useRef<Partial<Record<Scope, { camera: Camera; size: Size }>>>({});
-  const [focusIds, setFocusIds] = useState<ReadonlySet<string>>(() => new Set());
-  const focus = focusIds.size === 1 ? focusIds.values().next().value : undefined;
   const [prompt, setPrompt] = useState<{ draftKey: string; text: string }>();
   const chapter = chapterPlan(editor.comic);
 
-  function show(next: StoryView, id?: string) {
-    setSeriesSection(undefined);
-    setSummaries(undefined);
-    setReferencesOpen(next === "references");
-    if (next === "references") return;
-    setWritingView(next);
-    setFocusIds(new Set(id ? [id] : []));
-  }
-
-  function openSection(kind: Card["kind"] | "closed") {
-    if (view !== "series") show("series");
-    setSeriesSection(kind);
-  }
-
-  function openSummaries(entry?: NarrativeEntry) {
-    if (view !== "pages") show("pages", entry?.page.id);
-    setSummaries({ entry });
-  }
-
-  function openReferences(section?: Card["kind"]) {
-    show("references");
-    setSeriesSection(section);
-    if (!opened) openScript();
-  }
-
   // Le projet peut être téléchargé ou déjà ouvert. Attendre la restauration de son brouillon.
   const request = tab?.script;
+  const handled = useRef<typeof request>(undefined);
   useLayoutEffect(() => {
-    if (!request || !editor.ready) return;
+    if (!request || !editor.ready || handled.current === request) return;
+    const { idea } = request;
+    if (idea && series.loading) return;
+    handled.current = request;
     show(request.view);
+    if (idea) {
+      const beat = series.plan.beats.find(item => item.id === idea.id);
+      if (beat && series.seriesId === idea.seriesId && series.chapter === idea.chapter && beat.chapter === idea.chapter) {
+        develop(beat);
+      } else toast.error("La carte ou son chapitre a changé. Vérifie le chapitre prévu dans Série.");
+    }
     openScript();
     request.complete();
-  }, [request, editor.ready]);
+  }, [request, editor.ready, series.loading]);
 
   function collect(text: string) {
     if (chapter.beats.length >= maxBeats) return toast.error("La carte du chapitre est pleine.");
@@ -75,9 +54,15 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
   }
 
   function develop(idea: Beat) {
+    if (series.shared && idea.chapter && idea.chapter !== series.chapter) {
+      return toast.error(`Cette carte est prévue pour le chapitre ${idea.chapter}.`);
+    }
     const linked = chapter.beats.find(b => b.seriesBeatId === idea.id);
     if (linked) return show("chapter", linked.id);
     if (chapter.beats.length >= maxBeats) return toast.error("La carte du chapitre est pleine.");
+    if (series.shared && series.chapter && series.chapter <= 9999 && !idea.chapter) {
+      series.change(plan => patchBeat(plan, idea.id, { chapter: series.chapter }));
+    }
     const { title, body, character, type } = idea;
     const beat = nextBeat(chapter, undefined, { title, body, character, type, seriesBeatId: idea.id });
     editor.updatePlan("chapter", plan => ({ ...plan, beats: [...plan.beats, beat] }));
@@ -89,10 +74,8 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
     openAgent(pageId);
   }
 
-  return { series, chapterLists, chapter, view, show, cameras, focus, focusIds, setFocusIds, collect, develop, ask,
-    writingView, openReferences, openAgent, openSection, seriesSection, guideDraft,
-    openSummaries, summaries, closeSummaries: () => setSummaries(undefined),
-    references: opened && (view === "references" || view === "series" || summaries) ? preview : undefined,
+  return { ...views, series, chapterLists, chapter, comic: editor.comic, cameras, collect, develop, ask, openAgent, guideDraft,
+    references: opened ? preview : undefined,
     prompt: prompt?.draftKey === editor.draftKey ? prompt : undefined,
     clearPrompt: () => setPrompt(undefined),
   };

@@ -11,6 +11,7 @@ import { writeLocalValue } from "@/lib/local-storage";
 import { CloseProject } from "./close-project";
 import { NewProject } from "./new-project";
 import { OpenProject } from "./open-project";
+import { OpenScenes, openScenes } from "./open-scenes";
 import { ProjectEditor } from "./project-editor";
 import {
   findTab, ProjectTabContext,
@@ -52,6 +53,7 @@ const ProjectPanel = memo(function ProjectPanel({ id, ownerId, search, active, c
 
 export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId?: string }) {
   const navigate = useNavigate();
+  const [scenes] = useState(openScenes);
   const [correction, setCorrection] = useState<Correction>();
   const [dialog, setDialog] = useState<ProjectDialog>();
   const [script, setScript] = useState<ScriptRequest & { id: string }>();
@@ -87,10 +89,10 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
     setTabs((previous) => previous.map((tab) => tab.id === id ? { ...tab, info } : tab));
   }, []);
 
-  const open = useEventCallback((target: StudioSearch, view?: ScriptDestination) => {
+  const open = useEventCallback((target: StudioSearch, destination?: ScriptDestination) => {
     setDialog(undefined);
     const opened = findTab(tabs, target);
-    setScript(view ? { id: opened?.id ?? projectKey(target), view, complete: () => setScript(undefined) } : undefined);
+    setScript(destination ? { id: opened?.id ?? projectKey(target), ...destination, complete: () => setScript(undefined) } : undefined);
     if (opened === active) return;
     return navigate({ to: "/atelier", search: opened?.search ?? target, replace: true, resetScroll: false });
   });
@@ -123,17 +125,19 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
         tabs={tabs} panels={panels} active={active} onOpen={open} onClose={close} openDialog={setDialog}
         onMove={(id, target) => setTabs((previous) => moveById(previous, id, target))}
       />
-      <LayerClipboardProvider>
-        {panels.map((tab) => (
-          <ProjectPanel
-            key={tab.id} id={tab.id} ownerId={ownerId}
-            correction={tab === active ? correction : undefined} setCorrection={setCorrection} search={tab.search} active={tab === active}
-            conversation={tab === active ? target.conversation : undefined}
-            script={tab === active && script?.id === tab.id ? script : undefined}
-            update={update} openProject={open}
-          />
-        ))}
-      </LayerClipboardProvider>
+      <OpenScenes value={scenes}>
+        <LayerClipboardProvider>
+          {panels.map((tab) => (
+            <ProjectPanel
+              key={tab.id} id={tab.id} ownerId={ownerId}
+              correction={tab === active ? correction : undefined} setCorrection={setCorrection} search={tab.search} active={tab === active}
+              conversation={tab === active ? target.conversation : undefined}
+              script={tab === active && script?.id === tab.id ? script : undefined}
+              update={update} openProject={open}
+            />
+          ))}
+        </LayerClipboardProvider>
+      </OpenScenes>
       {closing?.info && (
         <CloseProject title={closing.info.title} onClose={() => void close(closing, true)} onCancel={() => setClosingId(undefined)} />
       )}

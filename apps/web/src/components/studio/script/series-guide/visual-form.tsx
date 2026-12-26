@@ -63,7 +63,7 @@ export function VisualForm({
           {series ? <>Cette fiche sera partagée entre les chapitres de « {series.title} ».</> :
             "Cette fiche sera enregistrée dans ce projet."}{" "}
           {initial ? "Les choix de chaque conversation seront conservés." :
-            "Elle sera jointe par défaut à l’IA. Vous pourrez la désactiver dans Références IA."}
+            "Elle sera jointe par défaut à l’IA. Tu pourras la désactiver dans Références IA."}
         </p>
         <label className="grid gap-1.5 text-[13px] font-medium">
           {kind === "character" ? "Nom du personnage" : "Nom du style"}
@@ -87,8 +87,8 @@ export function VisualForm({
             onChange={(event) => setDescription(event.target.value)}
             maxLength={1500}
             placeholder={kind === "character"
-              ? "Décrivez son visage, sa silhouette, sa tenue et ses signes distinctifs…"
-              : "Précisez le trait, la palette, les textures et la lumière…"}
+              ? "Décris son visage, sa silhouette, sa tenue et ses signes distinctifs…"
+              : "Précise le trait, la palette, les textures et la lumière…"}
           />
         </label>
         <ReferenceImage

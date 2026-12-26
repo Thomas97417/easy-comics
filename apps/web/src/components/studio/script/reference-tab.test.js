@@ -29,7 +29,7 @@ test("Trame donne accès aux références du brouillon avant d’ouvrir l’agen
   expect(dialog.queryByRole("list", { name: "À activer" })).toBeNull();
   expect(dialog.getByRole("region", { name: "À créer dans Série" })).toBeTruthy();
   expect(dialog.queryByRole("button", { name: /Consulter le récit/ })).toBeNull();
-  expect(dialog.getByText(/Ajoutez du texte ou un dessin/)).toBeTruthy();
+  expect(dialog.getByText(/Ajoute du texte ou un dessin/)).toBeTruthy();
   expect(dialog.queryByRole("button", { name: "Exporter (.txt)" })).toBeNull();
   fireEvent.click(dialog.getByRole("switch", { name: /Inclure la mémoire narrative/ }));
   for (const [title, kind] of [["Styles", "style"], ["Personnages", "personnage"]]) {
@@ -89,6 +89,66 @@ test("l’onglet propose la connexion aux invités sans bloquer l’écriture", 
   expect(dialog.getByRole("link", { name: "Se connecter à Trame" }).getAttribute("href")).toContain("/sign-in");
   tab("Pages et dialogues");
   expect(dialog.getByLabelText("Scénario du chapitre")).toBeTruthy();
+});
+
+test("les personnages sont suggérés dans les cartes et dialogues sans réactiver leur fiche IA", async () => {
+  window.PointerEvent ??= window.MouseEvent;
+  const calls = [];
+  const studio = await mount(project, "/atelier", "L’orage", {
+    queries: { ...queries,
+      "agent/studio:conversations": result([{ title: "Le port", working: false }]),
+      "agent/studio:get": result({ settings: defaultOptions, memory: [], supportsStoryPlan: true, cards: [
+        { _id: "iris", kind: "character", name: "Iris", description: "Veste rouge", enabled: true },
+        { _id: "emile", kind: "character", name: "Émile", description: "Manteau vert", enabled: false },
+        { _id: "art", kind: "style", name: "Aquarelle", description: "Lavis", enabled: false },
+      ] }),
+    },
+    mutation: async (...args) => calls.push(args),
+  });
+  const { tab, dialog, click } = await openBoard(studio);
+  const references = () => dialog.getByRole("tab", { name: "Références IA" });
+  async function pick(label) {
+    const field = await dialog.findByRole("combobox", { name: label });
+    field.focus();
+    fireEvent.mouseDown(field, { button: 0 });
+    fireEvent.click(field);
+    fireEvent.input(field, { target: { value: "emi" } });
+    fireEvent.keyUp(field, { key: "i" });
+    const options = within(document.body);
+    const emile = await options.findByRole("option", { name: /Émile/ });
+    expect(options.queryByRole("option", { name: /Iris/ })).toBeNull();
+    fireEvent.click(emile);
+    expect(field.value).toBe("Émile");
+    fireEvent.blur(field);
+  }
+  click("Idée libre");
+  await pick("Personnage ou point de vue");
+  tab("Pages et dialogues");
+  click("Ajouter une bulle · Interlude");
+  await pick(/Personnage · Dialogue/);
+  tab("Série");
+  click("Ouvrir Personnages");
+  expect(dialog.getByText("2 apparitions")).toBeTruthy();
+  expect(dialog.getByText("Non jointe")).toBeTruthy();
+  const count = references().textContent;
+  tab("Références IA");
+  expect(count).toContain(dialog.getByRole("heading", { name: /Références jointes/ }).querySelector("span").textContent);
+  expect(dialog.getByRole("switch", { name: /Émile/ }).getAttribute("aria-checked")).toBe("false");
+  tab("Série");
+  expect(dialog.getByRole("button", { name: "Ouvrir Personnages", pressed: true })).toBeTruthy();
+  fireEvent.click(dialog.getByText("2 apparitions"));
+  click("Chapitre · Idée");
+  expect(dialog.getByLabelText("Personnage ou point de vue").value).toBe("Émile");
+  const field = dialog.getByLabelText("Personnage ou point de vue");
+  field.focus();
+  fireEvent.input(field, { target: { value: "Une voix lointaine" } });
+  fireEvent.keyUp(field, { key: "e" });
+  fireEvent.blur(field);
+  tab("Série");
+  expect(dialog.getByText("1 apparition")).toBeTruthy();
+  tab("Chapitre");
+  expect(dialog.getByLabelText("Personnage ou point de vue").value).toBe("Une voix lointaine");
+  expect(calls).toEqual([]);
 });
 
 test("Série donne accès au texte privé sans ouvrir le panneau de l’agent ni sélectionner un fournisseur", async () => {

@@ -22,7 +22,7 @@ export function SeriesRecap({ recap, busy }: { recap: NonNullable<ReferencePrevi
         ))}
         {previous.image && <img loading="lazy" src={previous.image} alt="Fin du chapitre précédent" className="mt-2 max-h-52 max-w-full rounded-md" />}
       </details>
-      {!available && <p className="mt-1 text-muted-foreground">Retirez une pièce jointe pour inclure la dernière image.</p>}
+      {!available && <p className="mt-1 text-muted-foreground">Retire une pièce jointe pour inclure la dernière image.</p>}
     </ReferenceSection>
   );
 }

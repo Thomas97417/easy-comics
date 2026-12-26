@@ -137,6 +137,88 @@ test("la navigation charge la suite des chapitres et garde la vue des dialogues"
   expect(dialog().getByRole("tab", { name: "Pages et dialogues", selected: true })).toBeTruthy();
 });
 
+test("développer une carte ouvre le chapitre prévu et y retrouve la scène sans doublon", async () => {
+  const plot = startPattern(patterns[0]);
+  plot.beats[0].chapter = 2;
+  plot.beats[0].character = "Émile";
+  const { dialog, click, button, chapter, ready, router } = await setup({ series: { ...series, plotRevision: 1, plot } });
+  const tab = name => fireEvent.click(dialog().getByRole("tab", { name }));
+  await ready("Chapitre suivant");
+  tab("Série");
+  click("Carte · La promesse");
+  click("Développer dans le chapitre 2");
+  await chapter(2);
+  expect(router.state.location.search.projet).toBe(chapters[1]._id);
+  expect(dialog().getByLabelText("Personnage ou point de vue").value).toBe("Émile");
+  expect(button("Carte · La promesse").getAttribute("aria-pressed")).toBe("true");
+  click("Créer une page pour la carte");
+  tab("Série");
+  click("Carte · La promesse");
+  expect(button("Carte · La promesse").getAttribute("aria-description")).toContain("Page associée");
+  click("Voir la scène du chapitre 2");
+  await ready("Chapitre précédent");
+  click("Chapitre précédent");
+  await chapter(1);
+  expect(dialog().queryByRole("button", { name: "Carte · La promesse" })).toBeNull();
+  tab("Série");
+  click("Carte · La promesse");
+  await ready("Voir la scène du chapitre 2");
+  click("Voir la scène du chapitre 2");
+  await chapter(2);
+  expect(dialog().getAllByRole("button", { name: "Carte · La promesse" })).toHaveLength(1);
+  expect(button("Voir les dialogues de la scène")).toBeTruthy();
+});
+
+test("développer au prochain numéro attend le choix du brouillon, sans proposer un autre chapitre", async () => {
+  const plot = startPattern(patterns[0]);
+  plot.beats[0].chapter = 3;
+  const drafts = [project, { ...project, _id: "other", draftKey: crypto.randomUUID(), title: "L’épilogue" }]
+    .map(item => ({ ...item, targetSeries: series._id }));
+  const { dialog, click, chapter, router } = await setup({ drafts, series: { ...series, plotRevision: 1, plot } });
+  fireEvent.click(dialog().getByRole("tab", { name: "Série" }));
+  click("Carte · La promesse");
+  click("Développer dans le chapitre 3");
+  const menu = within(await within(document.body).findByRole("menu"));
+  expect(menu.queryByRole("menuitem", { name: /Sous la coquille/ })).toBeNull();
+  fireEvent.click(menu.getByRole("menuitem", { name: /L’épilogue/ }));
+  await chapter(3);
+  expect(router.state.location.search.projet).toBe("other");
+  expect(dialog().getByLabelText("Titre de la carte").value).toBe("La promesse");
+});
+
+test("changer le chapitre prévu puis créer le nouveau brouillon conserve le lien avec la série", async () => {
+  const { dialog, click, button, chapter, ready, router } = await setup();
+  await ready("Chapitre suivant");
+  fireEvent.click(dialog().getByRole("tab", { name: "Série" }));
+  click("Utiliser cette trame");
+  fireEvent.mouseDown(button("Choisir un autre chapitre"), { button: 0 });
+  const choices = within(await within(document.body).findByRole("menu"));
+  fireEvent.click(choices.getByRole("menuitem", { name: /Prochain chapitre/ }));
+  expect(dialog().getByLabelText("Chapitre prévu").value).toBe("3");
+  click("Développer dans le chapitre 3");
+  const next = await within(document.body).findByRole("menuitem", { name: "Nouveau chapitre" });
+  fireEvent.click(next);
+  await chapter(3);
+  expect(router.state.location.search.serie).toBe(series._id);
+  expect(dialog().getByLabelText("Titre de la carte").value).toBe("La promesse");
+  click("Série · La promesse");
+  expect(button("Voir la scène du chapitre 3")).toBeTruthy();
+});
+
+test("l’accueil reprend les événements prévus puis le scénario garde les scènes restantes", async () => {
+  const plot = startPattern(patterns[0]);
+  plot.beats[0].chapter = plot.beats[1].chapter = 1;
+  plot.beats[2].chapter = 2;
+  const { dialog, click, button } = await setup({ series: { ...series, plotRevision: 1, plot } });
+  expect(button("Choisir un modèle")).toBeTruthy();
+  expect(dialog().queryByRole("button", { name: "Développer · Le secret" })).toBeNull();
+  click("Développer · La promesse");
+  click("Vue d’ensemble");
+  click("Développer · Le premier obstacle");
+  expect(button("Carte · Le premier obstacle").getAttribute("aria-pressed")).toBe("true");
+  expect(dialog().getByText("2 cartes · 0 lien")).toBeTruthy();
+});
+
 test("une carte visant le prochain numéro laisse choisir entre les brouillons disponibles", async () => {
   const plot = startPattern(patterns[0]);
   plot.beats[0].chapter = 3;

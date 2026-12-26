@@ -5,12 +5,12 @@ import type { Card } from "../../agent/types";
 export const visualSections = [
   {
     kind: "character", title: "Personnages", Icon: UserRound, add: "Ajouter un personnage",
-    hint: "Décrivez l’apparence, la tenue et les signes distinctifs de chaque personnage.",
+    hint: "Décris l’apparence, la tenue et les signes distinctifs de chaque personnage.",
     empty: "Aucun personnage",
   },
   {
     kind: "style", title: "Styles", Icon: Palette, add: "Ajouter un style",
-    hint: "Précisez le trait, les couleurs et la lumière pour garder un style cohérent entre les planches.",
+    hint: "Précise le trait, les couleurs et la lumière pour garder un style cohérent entre les planches.",
     empty: "Aucun style",
   },
 ] as const;

@@ -50,16 +50,16 @@ export function SeriesLibrary({ section, preview }: {
   const title = visual?.title ?? storyGuideName;
   return (
     <div className={cn("flex flex-col bg-card", open ?
-      "min-h-0 flex-1 lg:w-76 lg:flex-none lg:border-r xl:w-84" : "shrink-0 border-b")}>
+      "min-h-0 flex-1 lg:w-72 lg:flex-none lg:border-r xl:w-80" : "shrink-0 border-b lg:w-22 lg:border-r lg:border-b-0")}>
       <div role="group" aria-label="Repères de la série"
-        className={cn("flex shrink-0 items-center gap-1 p-1.5", open && "border-b")}>
+        className={cn("flex shrink-0 items-center gap-1 p-1.5", open ? "border-b" : "lg:flex-col")}>
         {sections.map(({ kind, title, Icon }) => {
           const count = kind === "story" ? undefined : preview?.cards.filter(card => card.kind === kind).length;
           return (
             <button type="button" key={kind} aria-label={"Ouvrir " + (kind === "story" ? storyGuideName : title)}
               aria-pressed={section === kind} onClick={() => openSection(kind)}
               className={cn("flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-md px-1 py-1.5 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground",
-                open ? "flex-col" : "max-sm:flex-col sm:max-w-40 sm:text-xs")}>
+                open ? "flex-col" : "max-sm:flex-col lg:w-full lg:flex-col lg:py-3 lg:text-[10px]")}>
               <span className="relative flex items-center gap-1">
                 <Icon aria-hidden="true" className="size-4" />
                 {!!count && <span className="font-semibold tabular-nums">{count}</span>}
@@ -77,10 +77,10 @@ export function SeriesLibrary({ section, preview }: {
         className="studio-scroll-area flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4">
         <h3 className="text-sm font-semibold">{title}</h3>
         {!isLoading && !isAuthenticated ? <>
-          <p className="text-muted-foreground">Connectez-vous pour enregistrer votre univers, vos personnages et vos styles.</p>
+          <p className="text-muted-foreground">Connecte-toi pour enregistrer ton univers, tes personnages et tes styles.</p>
           <Link to="/sign-in" search={{ retour }} className={buttonVariants()}>Se connecter à Trame</Link>
         </> : !preview || series.loading ? <p role="status">Chargement des repères…</p> :
-          series.seriesId !== preview.series?.id ? <p role="alert">La série a changé. Rouvrez la trame pour vérifier le projet.</p> :
+          series.seriesId !== preview.series?.id ? <p role="alert">La série a changé. Rouvre la trame pour vérifier le projet.</p> :
             <>
               {visual ? <VisualLibrary key={preview.series?.id ?? preview.draftKey} preview={preview} section={visual} /> :
                 <GuideEditor preview={preview} focus={seriesSection === "story"} />}

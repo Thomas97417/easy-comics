@@ -43,7 +43,7 @@ export function PageSummaries({ comic }: { comic: Comic }) {
           {pages.length ? (
             <NarrativePages story={pages} memory={preview.memory} hidden={!!editing}
               edit={(entry, button) => { returnFocus.current = button; setEditing(entry); }} />
-          ) : <p className="p-5 text-muted-foreground">Ajoutez un texte ou un dessin sur une planche pour rédiger son résumé.</p>}
+          ) : <p className="p-5 text-muted-foreground">Ajoute un texte ou un dessin sur une planche pour rédiger son résumé.</p>}
           {editing ? (
             <CorrectSummary draftKey={preview.draftKey} entry={editing} saving={saving} setSaving={setSaving}
               close={() => setEditing(undefined)} />

@@ -65,7 +65,7 @@ export function SharedPlan({ sharing, plan, busy }: { sharing: Sharing; plan: Re
             {suffix ? "Voir le texte ajouté au message" : "Voir les extraits joints"}
           </summary>
           <p className="mt-2 text-pretty text-muted-foreground">
-            Les extraits dépendent de votre demande, de la page active et des liens entre les cartes.
+            Les extraits dépendent de ta demande, de la page active et des liens entre les cartes.
           </p>
           <div className="studio-scroll-area mt-2 max-h-64 space-y-3 overflow-y-auto rounded-lg bg-muted/60 p-3 leading-5 whitespace-pre-wrap wrap-anywhere">
             {suffix ? <p>{suffix.trim()}</p> : parts.map(({ id, label, text }) => (
@@ -78,7 +78,7 @@ export function SharedPlan({ sharing, plan, busy }: { sharing: Sharing; plan: Re
           </div>
         </details>
       ) : enabled && !tooLong ? (
-        <p className="text-pretty text-muted-foreground">Citez une page, un personnage ou un chapitre pour cibler les extraits.</p>
+        <p className="text-pretty text-muted-foreground">Cite une page, un personnage ou un chapitre pour cibler les extraits.</p>
       ) : null}
     </ReferenceSection>
   );
