@@ -456,12 +456,24 @@ Chaque achat reste valable 90 jours, y compris après un renouvellement ou un ch
 
 Les seuils du composant [Rate Limiter de Convex](https://www.convex.dev/components/rate-limiter) se règlent dans [`rateLimits.ts`](packages/backend/convex/rateLimits.ts). Chaque opération dispose d’une réserve qui se recharge en continu. Par exemple, `perMinute(6, 3)` autorise trois commentaires de suite, puis rend un envoi possible toutes les dix secondes.
 
-- Les quotas s’appliquent par compte, tous projets confondus. Les mentions « J’aime » et les abonnements partagent un quota. L’envoi, la validation et la reprise d’une demande IA en partagent un autre. Les illustrations d’une génération en cours ne consomment pas de demande supplémentaire.
+- Les quotas s’appliquent par compte, tous projets confondus. Les mentions « J’aime », les abonnements et les modifications de la bibliothèque partagent un quota. L’envoi, la validation et la reprise d’une demande IA en partagent un autre. Les illustrations d’une génération en cours ne consomment pas de demande supplémentaire.
 - La connexion par email, l’inscription, la vérification et la réinitialisation ont chacune un quota par adresse. Le compteur utilise une signature de l’adresse normalisée avec `BETTER_AUTH_SECRET`, même si aucun compte ne correspond.
 - Les fichiers ont des quotas séparés par opération. Les envois sont décomptés avant lecture du contenu, y compris si le fichier se révèle illisible. La génération d’URL d’envoi R2 et la synchronisation des métadonnées exigent une session.
 - Le compteur de vues a un plafond par chapitre, après déduplication sur 24 heures. Les vues excédentaires sont ignorées et la lecture reste accessible.
 
 En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `retryAfter` en millisecondes. Les routes HTTP concernées renvoient le statut `429` et l’en-tête `Retry-After` en secondes. Les tests s’exécutent avec `bun test packages/backend` sans déploiement distant.
+
+## Retrouver ses lectures
+
+Après connexion, ouvrir **Ma bibliothèque** depuis le menu du compte. La page `/bibliotheque` s’ouvre sur **En cours** et permet de reprendre la lecture à la page enregistrée. Les commandes en haut de page permettent de filtrer les BD et les webtoons, de basculer entre liste et grille et de créer une collection.
+
+- **Terminées** rassemble les séries dont le lecteur a fini le dernier chapitre public. Une nouvelle parution les remet dans **En cours**.
+- **Nouveautés** regroupe les chapitres publiés depuis la première lecture ou le début du suivi, jusqu’à leur ouverture. Marquer une notification comme lue laisse le chapitre dans cette liste.
+- **Historique** indique la dernière lecture de chaque chapitre. Pour les lectures antérieures à cette fonctionnalité, seul le dernier marque-page de chaque série est disponible.
+- Sur la fiche d’une série ou à la fin d’un chapitre, **Bibliothèque** permet de cocher **À lire plus tard**, **Favoris** et plusieurs **Collections** privées. Ouvrir un nouveau chapitre de la série la retire de la liste d’attente. Supprimer une collection préserve les séries et les autres classements.
+- **J’aime** ajoute un cœur au compteur de la série. **Suivre** ajoute la série aux **Séries suivies** et active les notifications de parution. La cloche permet de recevoir aussi un e-mail. Les favoris restent privés et indépendants de ces deux actions.
+
+Déployer le schéma, les index et les fonctions Convex avant le frontend. Les anciens suivis conservent leur cœur, leur date et leurs alertes. Le lecteur peut ensuite retirer son cœur ou arrêter le suivi séparément, sans migration manuelle.
 
 ## Enregistrer, publier et restaurer un chapitre
 
@@ -636,7 +648,7 @@ Sur chaque déploiement qui contient déjà des séries, lancer cette commande d
 bunx --bun convex run comicSeries:backfillCatalog
 ```
 
-La commande met à jour le catalogue et les compteurs par lots de 32 séries publiques, sans doublons, et programme automatiquement la suite. Les anciens genres reconnus sont aussi indexés comme tags. Pendant la reprise, les compteurs peuvent nécessiter la lecture des séries publiées. Les publications, les changements de visibilité, de statut ou de tags, les lectures et les mentions « J’aime » actualisent ensuite les classements dans la même transaction.
+La commande met à jour le catalogue et les compteurs par lots de 32 séries publiques, sans doublons, et programme automatiquement la suite. Les anciens genres reconnus sont aussi indexés comme tags. Pendant la reprise, les compteurs peuvent nécessiter la lecture des séries publiées. Les publications, les changements de visibilité, de statut ou de tags, les lectures et les suivis actualisent ensuite les classements dans la même transaction.
 
 Pour activer le filtre par pages et les tags populaires sur des données existantes, attendre la fin de la reprise du catalogue, puis lancer **une fois** cette commande depuis `packages/backend`, même si les tags ont déjà été indexés.
 

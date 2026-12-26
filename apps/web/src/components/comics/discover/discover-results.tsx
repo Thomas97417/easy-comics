@@ -1,7 +1,7 @@
 import type { PaginationStatus } from "convex/react";
-import { useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactElement } from "react";
+import { useContext, useEffect, useLayoutEffect, useState, type ReactElement } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useResizeMeasurement } from "@/hooks/use-resize-measurement";
+import { useGridColumns } from "@/hooks/use-resize-measurement";
 import { cn } from "@/lib/utils";
 import { RecentChapterCard, type RecentChapterData, type SeriesCardData } from "../comic-cards";
 import { ComicLoadMore } from "../comic-layout";
@@ -41,12 +41,7 @@ function usePreviousPage({ queryKey, results, emptyState }: Props, count: number
 export function DiscoverResults(props: Props) {
   const { series, queryKey, emptyState, layout, results, status, loadMore } = props;
   const grid = layout === "grid";
-  const measure = useCallback((element: HTMLDivElement) => {
-    if (!grid) return 0;
-    const tracks = window.getComputedStyle(element).gridTemplateColumns;
-    return tracks && tracks !== "none" ? tracks.split(" ").length : 0;
-  }, [grid]);
-  const [ref, columns] = useResizeMeasurement(measure, 0);
+  const [ref, columns] = useGridColumns(grid);
   const visit = useContext(DiscoverVisitContext);
   // Réinitialiser les rangées du nouveau filtre sans démonter la grille ni ses images.
   const initialPage = { queryKey, restoredCount: visit?.visible ?? 0, extraRows: 0 };

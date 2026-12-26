@@ -28,6 +28,7 @@ export async function purgeChapterData(ctx: MutationCtx, id: Id<"publications">)
     ctx.db.query("comicNotifications").withIndex("by_publication", q => q.eq("publicationId", id)).take(batch),
     ctx.db.query("episodeStats").withIndex("by_publication", q => q.eq("publicationId", id)).take(batch),
     ctx.db.query("comicReadingProgress").withIndex("by_publication", q => q.eq("progress.publicationId", id)).take(batch),
+    ctx.db.query("comicReadingHistory").withIndex("by_publication", q => q.eq("publicationId", id)).take(batch),
   ]);
   for (const group of groups) for (const row of group) await ctx.db.delete(row._id);
   if (comments.length === 8 || groups.some(group => group.length === batch)) {

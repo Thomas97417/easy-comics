@@ -211,11 +211,21 @@ test("Better Auth consomme les choix uniquement à la fermeture du compte concer
 test("le retrait des publications épargne le brouillon modifiable et retire les discussions de la série", async () => {
   const { t, get, original, projectId, publicationId, seriesId, comment } = await setup();
   const commentId = await comment();
+  const entries = await t.run(async ctx => {
+    const userId = "reader";
+    return [
+      await ctx.db.insert("seriesHearts", { seriesId, userId }),
+      await ctx.db.insert("seriesLikes", { seriesId, userId, separateLike: true }),
+      await ctx.db.insert("comicLibraryItems", { seriesId, userId, shelf: "favorite" }),
+      await ctx.db.insert("comicReadingHistory", { publicationId, userId, updatedAt: Date.now() }),
+    ];
+  });
   const choices = { userId: owner, projects: false, publications: true, comments: false };
   await t.mutation(internal.comicCreations.closeAccount, choices);
   await t.mutation(internal.comicProjects.eraseChapterData, { publicationId });
   await t.mutation(internal.comicCreations.closeAccount, choices);
   expect(await get(seriesId)).toBeNull();
+  for (const id of entries) expect(await get(id)).toBeNull();
   expect(await get(commentId)).toBeNull();
   expect(await get(publicationId)).toBeNull();
   expect((await get(projectId)).publicationId).toBeUndefined();

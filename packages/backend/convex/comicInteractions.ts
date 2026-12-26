@@ -1,11 +1,13 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { maxCommentLength } from "../comic-file";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { blockFor, clearReports as cleanReports, commentAccess, eraseComment, isModerator } from "./comics/moderation";
 import { updateCatalogCount } from "./comics/seriesCatalog";
-import { authorName, comicText, creatorRelationship, publicationLike, requireComicUser, seriesLike } from "./comics/shared";
+import { authorName, comicText, creatorRelationship, publicationLike, requireComicUser, seriesRelationship } from "./comics/shared";
 import { publicChapterCount } from "./comics/visibility";
 import { rateLimiter } from "./rateLimits";
 
@@ -24,20 +26,74 @@ export const likePublication = mutation({
   },
 });
 
+async function seriesReaction(ctx: MutationCtx, seriesId: Id<"series">) {
+  const { _id: userId } = await requireComicUser(ctx);
+  const series = await ctx.db.get(seriesId);
+  if (!series || !publicChapterCount(series)) throw new ConvexError("Cette série est introuvable.");
+  return { userId, series, ...await seriesRelationship(ctx, seriesId, userId) };
+}
+
+async function changeCounts(
+  ctx: MutationCtx, series: Doc<"series">, { likes = 0, follows = 0 }: { likes?: number; follows?: number },
+) {
+  const likeCount = Math.max(0, series.likeCount + likes);
+  const followCount = Math.max(0, (series.followCount ?? series.likeCount) + follows);
+  await ctx.db.patch(series._id, { likeCount, followCount });
+  if (follows) await updateCatalogCount(ctx, series._id, { followCount });
+}
+
 export const likeSeries = mutation({
   args: { seriesId: v.id("series"), liked: v.boolean() },
   handler: async (ctx, { seriesId, liked }) => {
-    const user = await requireComicUser(ctx);
-    const series = await ctx.db.get(seriesId);
-    if (!series || !publicChapterCount(series)) throw new ConvexError("Cette série est introuvable.");
-    const existing = await seriesLike(ctx, seriesId, user._id);
-    if (Boolean(existing) === liked) return;
-    await rateLimiter.limit(ctx, "reaction", { key: user._id, throws: true });
-    if (existing) await ctx.db.delete(existing._id);
-    else await ctx.db.insert("seriesLikes", { seriesId, userId: user._id });
-    const likeCount = series.likeCount + (liked ? 1 : -1);
-    await ctx.db.patch(seriesId, { likeCount });
-    await updateCatalogCount(ctx, seriesId, { likeCount });
+    const { userId, series, liked: current, follow, heart } = await seriesReaction(ctx, seriesId);
+    if (current === liked) return;
+    await rateLimiter.limit(ctx, "reaction", { key: userId, throws: true });
+    if (liked) await ctx.db.insert("seriesHearts", { seriesId, userId });
+    else if (heart) await ctx.db.delete(heart._id);
+    // Détacher l'ancien cœur sans déplacer le suivi ni modifier sa cloche.
+    else if (follow) await ctx.db.patch(follow._id, { separateLike: true });
+    await changeCounts(ctx, series, { likes: liked ? 1 : -1 });
+  },
+});
+
+export const followSeries = mutation({
+  args: { seriesId: v.id("series"), following: v.boolean() },
+  handler: async (ctx, { seriesId, following }) => {
+    const { userId, series, follow } = await seriesReaction(ctx, seriesId);
+    if (!!follow === following) return;
+    await rateLimiter.limit(ctx, "reaction", { key: userId, throws: true });
+    if (follow) {
+      if (!follow.separateLike) await ctx.db.insert("seriesHearts", { seriesId, userId });
+      await ctx.db.delete(follow._id);
+    } else {
+      await ctx.db.insert("seriesLikes", { seriesId, userId, separateLike: true });
+    }
+    await changeCounts(ctx, series, { follows: following ? 1 : -1 });
+  },
+});
+
+export const removeUser = internalMutation({
+  args: { userId: v.string() },
+  handler: async (ctx, { userId }) => {
+    const limit = 16;
+    const [follows, hearts] = await Promise.all([
+      ctx.db.query("seriesLikes").withIndex("by_user", q => q.eq("userId", userId)).take(limit),
+      ctx.db.query("seriesHearts").withIndex("by_user", q => q.eq("userId", userId)).take(limit),
+    ]);
+    // Les deux lots peuvent viser les mêmes compteurs. Un ancien suivi vaut aussi un cœur.
+    for (const follow of follows) {
+      await ctx.db.delete(follow._id);
+      const series = await ctx.db.get(follow.seriesId);
+      if (series) await changeCounts(ctx, series, { follows: -1, likes: follow.separateLike ? 0 : -1 });
+    }
+    for (const heart of hearts) {
+      await ctx.db.delete(heart._id);
+      const series = await ctx.db.get(heart.seriesId);
+      if (series) await changeCounts(ctx, series, { likes: -1 });
+    }
+    if (follows.length === limit || hearts.length === limit) {
+      await ctx.scheduler.runAfter(0, internal.comicInteractions.removeUser, { userId });
+    }
   },
 });
 

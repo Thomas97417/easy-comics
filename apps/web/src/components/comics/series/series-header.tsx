@@ -10,10 +10,10 @@ import { tagSlug } from "@/lib/comic/tag-directory";
 import { cn } from "@/lib/utils";
 import type { PublicationCardData } from "../comic-cards";
 import { comicHeadline, comicWidth } from "../comic-layout";
-import { FollowCreator, SeriesLike } from "../community-actions";
+import { FollowCreator, SeriesActions } from "../community-actions";
 import { SeriesReadLink } from "../reader/series-read-link";
 import { SeriesArt } from "./series-art";
-import { SeriesAlert } from "./series-alert";
+import { LibraryButton } from "../library/library-button";
 
 type Series = NonNullable<FunctionReturnType<typeof api.comicSeries.get>>;
 type Props = { series: Series; chapters: PublicationCardData[]; hasMore: boolean };
@@ -113,16 +113,13 @@ export function SeriesHeader({ series, chapters, hasMore }: Props) {
           <div className="@container mt-6">
             <div className="flex flex-wrap items-center gap-3 px-1">
               <SeriesReadLink series={series} chapters={chapters} hasMore={hasMore} className={seriesAction} />
-              <div className="flex items-center gap-2 @max-[35rem]:flex-1">
-                <SeriesLike
-                  seriesId={series._id} liked={!!viewer?.liked} count={series.likeCount}
-                  className={cn(
-                    seriesAction, "border-input bg-card text-foreground hover:border-primary hover:bg-muted dark:hover:border-primary",
-                    "aria-pressed:[&>svg]:text-brand",
-                  )}
-                />
-                {viewer?.liked && !viewer.own && <SeriesAlert seriesId={series._id} className="size-12 -skew-x-[9deg] [&>svg]:skew-x-[9deg]" />}
-              </div>
+              <LibraryButton seriesId={series._id} title={title} className={cn(seriesAction, "bg-card")} />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2 px-1 sm:gap-3">
+              <SeriesActions
+                seriesId={series._id} liked={!!viewer?.liked} following={!!viewer?.followedSeries} own={viewer?.own}
+                count={series.likeCount} className="border-input bg-card text-foreground hover:border-primary hover:bg-muted aria-pressed:border-primary aria-pressed:text-primary"
+              />
             </div>
           </div>
         </div>

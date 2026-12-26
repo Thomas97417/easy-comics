@@ -90,6 +90,7 @@
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "convex": "catalog:",
+        "convex-helpers": "0.1.113",
         "date-fns": "^4.4.0",
         "dotenv": "catalog:",
         "fflate": "0.8.2",

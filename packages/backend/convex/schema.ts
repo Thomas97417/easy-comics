@@ -5,6 +5,7 @@ import { seriesTags } from "../series-tags";
 import { agentTables } from "./agent/tables";
 import { billingTables } from "./billing/tables";
 import { releaseInfo, seriesStatus } from "./comics/seriesInfo";
+import { libraryTables } from "./comics/library";
 import { readingTables } from "./comics/reading";
 
 const notificationFields = { recipientId: v.string(), publishedAt: v.number(), read: v.boolean() };
@@ -15,6 +16,7 @@ export default defineSchema({
   ...agentTables,
   ...billingTables,
   ...readingTables,
+  ...libraryTables,
   comicCreationCounts: defineTable({
     ownerId: v.string(),
     projects: v.number(),
@@ -119,6 +121,8 @@ export default defineSchema({
     privateChapterCount: v.optional(v.number()),
     publicPageCount: v.optional(v.number()),
     likeCount: v.number(),
+    // Avant la séparation des actions, les deux compteurs étaient identiques.
+    followCount: v.optional(v.number()),
     cover: v.optional(fileId),
     cardThumbnail: v.optional(fileId),
     searchThumbnail: v.optional(fileId),
@@ -163,6 +167,7 @@ export default defineSchema({
     lastPublishedAt: v.number(),
     seriesCreatedAt: v.number(),
     viewCount: v.number(),
+    // Clé historique du tri « Plus suivies ». Les cœurs affichés viennent de series.
     likeCount: v.number(),
     chapterCount: v.number(),
     titleKey: v.string(),
@@ -214,6 +219,7 @@ export default defineSchema({
     .index("by_creator_and_visibility", ["creatorId", "isPrivate"])
     .index("by_slug", ["slug"])
     .index("by_series_and_chapter", ["seriesId", "chapter"])
+    .index("by_series_and_visibility", ["seriesId", "isPrivate"])
     .index("by_series_and_visibility_and_chapter", ["seriesId", "isPrivate", "chapter"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["isPrivate"] }),
   comicViewCounts: defineTable({
@@ -256,9 +262,17 @@ export default defineSchema({
     publicationId: v.id("publications"),
     userId: v.string(),
   }).index("by_publication_and_user", ["publicationId", "userId"]),
+  seriesHearts: defineTable({
+    seriesId: v.id("series"),
+    userId: v.string(),
+  }).index("by_series_and_user", ["seriesId", "userId"])
+    .index("by_user", ["userId"]),
+  // Conserver les suivis à leur emplacement d'origine pour préserver dates et alertes.
+  // Les anciens suivis valent aussi un cœur jusqu'au premier changement du lecteur.
   seriesLikes: defineTable({
     seriesId: v.id("series"),
     userId: v.string(),
+    separateLike: v.optional(v.literal(true)),
     chapterEmail: v.optional(v.object({ since: v.number(), token: v.string() })),
   }).index("by_series_and_user", ["seriesId", "userId"])
     .index("by_user", ["userId"])

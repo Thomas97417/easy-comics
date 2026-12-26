@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
-import { creatorRelationship, publicationCard, publicationLike, publicCreatorSeries, seriesLike } from "./comics/shared";
+import { creatorRelationship, publicationCard, publicationLike, publicCreatorSeries, seriesRelationship } from "./comics/shared";
 import { getCreatorViews, getViewCounter } from "./comics/views";
 import { nextPublicChapter, publicSeriesChapters } from "./comics/visibility";
 
@@ -85,7 +85,7 @@ export const get = query({
       })),
     ]);
     const { seriesId, chapter } = publication;
-    const [previous, next, like, follow, followedSeries] = await Promise.all([
+    const [previous, next, like, follow, relationship] = await Promise.all([
       seriesId && chapter !== undefined
         ? ctx.db.query("publications")
           .withIndex("by_series_and_visibility_and_chapter", (q) => q.eq("seriesId", seriesId).eq("isPrivate", undefined).lt("chapter", chapter))
@@ -94,7 +94,7 @@ export const get = query({
       seriesId && chapter !== undefined ? nextPublicChapter(ctx, seriesId, chapter) : null,
       viewer ? publicationLike(ctx, publication._id, viewer._id) : null,
       viewer ? creatorRelationship(ctx, publication.creatorId, viewer._id) : null,
-      viewer && seriesId ? seriesLike(ctx, seriesId, viewer._id) : null,
+      viewer && seriesId ? seriesRelationship(ctx, seriesId, viewer._id) : null,
     ]);
     return {
       ...card,
@@ -102,7 +102,10 @@ export const get = query({
       pages,
       previousChapter: previous ? { _id: previous._id, title: previous.title } : null,
       nextChapter: next ? { _id: next._id, title: next.title } : null,
-      viewer: viewer ? { liked: !!like, following: !!follow, followedSeries: !!followedSeries, own: viewer._id === creator?.userId } : null,
+      viewer: viewer ? {
+        liked: !!like, following: !!follow, own: viewer._id === creator?.userId,
+        likedSeries: !!relationship?.liked, followedSeries: !!relationship?.follow,
+      } : null,
     };
   },
 });

@@ -60,7 +60,7 @@ export async function setup() {
     });
     return { creatorId, seriesId };
   });
-  const follow = (name, liked = true) => reader(name).mutation(api.comicInteractions.likeSeries, { seriesId, liked });
+  const follow = (name, following = true) => reader(name).mutation(api.comicInteractions.followSeries, { seriesId, following });
   const bell = (name, subscribed = true) => reader(name).mutation(settings.setSeries, { seriesId, subscribed });
   async function publish(publishAt) {
     jest.setSystemTime(Date.now() + 10);

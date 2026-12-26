@@ -53,3 +53,23 @@ test("la carte ouverte garde son décalage après un changement de largeur, avec
     expect(window.scrollY).toBe(850);
   });
 });
+
+test("la flèche du lecteur retrouve la collection d’origine après plusieurs changements de chapitre", () => {
+  const history = createDiscoverHistory();
+  const search = { vue: "collections", collection: "albums" };
+  const shelf = { ...location("/bibliotheque", 4), search };
+  const series = location("/series/abc", 5);
+  const chapter = location("/publications/1", 6);
+  const next = location("/publications/2", 7);
+  const go = (fromLocation, toLocation) => history.navigate({ fromLocation, toLocation });
+  go(shelf, series);
+  go(series, chapter);
+  go(chapter, next);
+  expect(history.origin(next)).toMatchObject({ index: 4, library: search });
+  const other = { ...location("/bibliotheque", 8), search: { vue: "favoris", collection: "albums" } };
+  go(next, other);
+  const last = location("/publications/3", 9);
+  go(other, last);
+  expect(history.origin(last).library).toEqual({ vue: "favoris" });
+  expect(history.origin(next).library).toEqual(search);
+});

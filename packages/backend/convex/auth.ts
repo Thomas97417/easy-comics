@@ -35,6 +35,7 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
       onDelete: async (ctx, user) => {
         await ctx.scheduler.runAfter(0, internal.comicReading.removeUser, { userId: user._id });
         await ctx.scheduler.runAfter(0, internal.chapterAlerts.removeUser, { userId: user._id });
+        await ctx.scheduler.runAfter(0, internal.comicInteractions.removeUser, { userId: user._id });
         await scheduleClosure(ctx, user._id);
         const creator = await creatorByUser(ctx, user._id);
         if (creator) await syncAvatar(ctx, creator, null);

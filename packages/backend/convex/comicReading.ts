@@ -5,6 +5,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
+import { changeChapter, legacyThrough } from "./comics/library";
 import { readingMode, readingProgress, readingTarget, recordEpisodeProgress } from "./comics/reading";
 import { publicationCover, requireComicUser, seriesCover } from "./comics/shared";
 import { nextPublicChapter } from "./comics/visibility";
@@ -14,13 +15,13 @@ function preference(ctx: QueryCtx, userId: string) {
   return ctx.db.query("comicReadingPreferences").withIndex("by_user", (q) => q.eq("userId", userId)).unique();
 }
 
-function bookmark(ctx: QueryCtx, userId: string, targetId: Id<"series"> | Id<"publications">) {
+export function bookmark(ctx: QueryCtx, userId: string, targetId: Id<"series"> | Id<"publications">) {
   return ctx.db.query("comicReadingProgress")
     .withIndex("by_user_and_target", (q) => q.eq("userId", userId).eq("targetId", targetId))
     .unique();
 }
 
-function completion(saved: Doc<"comicReadingProgress">, chapter: Doc<"publications"> | null) {
+export function completion(saved: Doc<"comicReadingProgress">, chapter: Doc<"publications"> | null) {
   if (saved.completedThrough !== undefined) return saved.completedThrough ?? undefined;
   if (!chapter?.seriesId || !chapter.chapter || chapter.isPrivate ||
     !legacyFullPage(saved.progress) || !showsLastPage(saved.progress, chapter.pages.length)) return;
@@ -158,8 +159,11 @@ export const save = mutation({
     const next = finished && chapter.seriesId && chapter.chapter
       ? await nextPublicChapter(ctx, chapter.seriesId, chapter.chapter) : null;
     const status = completionAfterRead(existing, chapter.chapter, finished && !!chapter.seriesId, !!next);
+    await changeChapter(ctx, userId, chapter, existing);
     const milestone = await recordEpisodeProgress(ctx, chapter, existing, progress, finished);
-    const data = { progress, milestone, ...status, updatedAt: Date.now() };
+    // L'archive et le nouveau marque-page peuvent être écrits à la même milliseconde.
+    const updatedAt = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1);
+    const data = { progress, milestone, ...status, updatedAt, legacyThrough: await legacyThrough(ctx, existing) };
     if (existing) await ctx.db.patch(existing._id, data);
     else await ctx.db.insert("comicReadingProgress", { userId, targetId, ...data });
   },
@@ -170,10 +174,13 @@ export const removeUser = internalMutation({
   handler: async (ctx, { userId }) => {
     const settings = await preference(ctx, userId);
     if (settings) await ctx.db.delete(settings._id);
-    const batch = await ctx.db.query("comicReadingProgress")
-      .withIndex("by_user_and_target", (q) => q.eq("userId", userId))
-      .take(256);
-    await Promise.all(batch.map((row) => ctx.db.delete(row._id)));
-    if (batch.length === 256) await ctx.scheduler.runAfter(0, internal.comicReading.removeUser, { userId });
+    const batches = await Promise.all([
+      ctx.db.query("comicReadingProgress").withIndex("by_user", q => q.eq("userId", userId)).take(128),
+      ctx.db.query("comicReadingHistory").withIndex("by_user_and_update", q => q.eq("userId", userId)).take(128),
+      ctx.db.query("comicCollections").withIndex("by_user", q => q.eq("userId", userId)).take(128),
+      ctx.db.query("comicLibraryItems").withIndex("by_user_and_shelf", q => q.eq("userId", userId)).take(128),
+    ]);
+    await Promise.all(batches.flat().map(row => ctx.db.delete(row._id)));
+    if (batches.some(batch => batch.length === 128)) await ctx.scheduler.runAfter(0, internal.comicReading.removeUser, { userId });
   },
 });

@@ -4,29 +4,17 @@ import { useHydrated } from "@tanstack/react-router";
 import { useConvexAuth, usePaginatedQuery, useQueries, type PaginationStatus, type RequestForQueries } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ComicLoadMore, comicWidth } from "@/components/comics/comic-layout";
+import { libraryGrid } from "@/components/comics/library/library-card-layout";
+import { LibraryReading } from "@/components/comics/library/library-cards";
 import { Button } from "@/components/ui/button";
+import { useGridColumns } from "@/hooks/use-resize-measurement";
 import { localSeriesProgress, subscribeToProgress } from "@/lib/comic/reading-progress";
+import type { Reading } from "@/lib/comic/reading-summary";
 import { cn } from "@/lib/utils";
-import { ReadingCard, type Reading } from "./reading-card";
 
 const pageSize = 6;
-
-// L’aperçu occupe une rangée. Une série seule garde la même largeur que dans la grille complète.
-const breakpoints = [36, 48, 64, 80].map((width) => `(min-width: ${width}rem)`);
-
-function watchColumns(update: () => void) {
-  const media = breakpoints.map((query) => window.matchMedia?.(query));
-  for (const match of media) match?.addEventListener("change", update);
-  return () => {
-    for (const match of media) match?.removeEventListener("change", update);
-  };
-}
-
-function readingColumns() {
-  return 2 + breakpoints.filter((query) => window.matchMedia?.(query).matches).length;
-}
 
 export function ContinueReading() {
   const hydrated = useHydrated();
@@ -94,7 +82,8 @@ type ShelfProps = { items: Reading[]; status: PaginationStatus; loadMore: () => 
 
 function ReadingShelf({ items, status, loadMore }: ShelfProps) {
   const [expanded, setExpanded] = useState(false);
-  const previewSize = useSyncExternalStore(watchColumns, readingColumns, () => 2);
+  const [gridRef, columns] = useGridColumns<HTMLUListElement>(items.length > 0);
+  const previewSize = columns || 2;
   // Une page peut ne contenir que des séries terminées ou des chapitres retirés.
   useEffect(() => {
     if (items.length <= previewSize && status === "CanLoadMore") loadMore();
@@ -122,9 +111,8 @@ function ReadingShelf({ items, status, loadMore }: ShelfProps) {
             </Button>
           )}
         </div>
-        <ul id="reading-list" className="grid gap-3 sm:gap-5 xl:gap-6"
-          style={{ gridTemplateColumns: `repeat(${previewSize}, minmax(0, 1fr))` }}>
-          {shown.map((item) => <ReadingCard key={item.seriesId} item={item} />)}
+        <ul ref={gridRef} id="reading-list" className={libraryGrid}>
+          {shown.map((item) => <LibraryReading key={item.seriesId} item={item} list={false} />)}
         </ul>
         {expanded && <ComicLoadMore status={status} onMore={loadMore} />}
       </div>

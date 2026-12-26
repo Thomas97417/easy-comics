@@ -17,7 +17,7 @@ export const Route = createFileRoute("/policy")({
 function PolicyPage() {
   return (
     <LegalPage
-      title={title} updated="2026-12-21" sections={sections}
+      title={title} updated="2026-12-26" sections={sections}
       related={{ to: "/terms", label: "Conditions d’utilisation" }}
     />
   );
@@ -78,7 +78,7 @@ const sections = [
         </p>
         <p>
           Trame enregistre vos mentions « J’aime » pour calculer les
-          compteurs et vos abonnements pour vous signaler les nouveautés des créateurs que vous suivez.
+          compteurs et vos abonnements pour vous signaler les nouveautés des séries et des créateurs que vous suivez.
         </p>
         <p>
           Si vous activez la cloche d’une série suivie, Trame enregistre ce choix et vous signale
@@ -98,6 +98,12 @@ const sections = [
           Quand vous êtes connecté, Trame enregistre dans votre compte votre mode de lecture et votre
           dernière position dans chaque série ou chapitre indépendant. Vous pouvez ainsi reprendre
           sur un autre appareil. Sans connexion à un compte, ces données restent dans votre navigateur.
+        </p>
+        <p>
+          Votre <Link to="/bibliotheque">bibliothèque</Link> est privée. Trame y conserve la date de
+          votre dernière lecture de chaque chapitre, vos séries à lire plus tard, vos favoris et vos
+          collections. Ces informations permettent aussi de repérer les nouveaux chapitres que vous
+          n’avez pas encore ouverts.
         </p>
         <p>
           Des cookies maintiennent votre session ouverte. Votre navigateur conserve le thème choisi et,
@@ -192,8 +198,9 @@ const sections = [
         <p>
           Dans les <Link to="/settings">paramètres du compte</Link>, vous pouvez modifier votre profil
           ou supprimer votre compte. Sa fermeture déclenche la suppression de vos clés d’API,
-          de vos conversations avec l’assistant, de vos notifications, de votre progression et de votre
-          mode de lecture. Vous pouvez demander séparément la suppression de vos projets et de leurs versions,
+          de vos conversations avec l’assistant, de vos notifications, de votre bibliothèque, de vos
+          suivis et mentions « J’aime » sur les séries, de votre progression et de votre mode de lecture.
+          Vous pouvez demander séparément la suppression de vos projets et de leurs versions,
           de vos séries et publications avec leurs discussions, et de vos commentaires liés au compte.
           Les contenus non cochés restent conservés. Les publications en ligne conservées restent publiques.
           Les brouillons créés uniquement sur cet appareil restent dans votre navigateur.

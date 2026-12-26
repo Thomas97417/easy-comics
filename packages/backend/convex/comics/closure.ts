@@ -61,9 +61,13 @@ export async function closeAccount(ctx: MutationCtx, choices: Choices): Promise<
   }
   const series = await ctx.db.query("series").withIndex("by_owner", q => q.eq("ownerId", userId)).first();
   if (series) {
-    const likes = await ctx.db.query("seriesLikes").withIndex("by_series", q => q.eq("seriesId", series._id)).take(64);
-    for (const like of likes) await ctx.db.delete(like._id);
-    if (likes.length === 64) return next();
+    const entries = await Promise.all([
+      ctx.db.query("seriesLikes").withIndex("by_series", q => q.eq("seriesId", series._id)).take(64),
+      ctx.db.query("seriesHearts").withIndex("by_series_and_user", q => q.eq("seriesId", series._id)).take(64),
+      ctx.db.query("comicLibraryItems").withIndex("by_series", q => q.eq("seriesId", series._id)).take(64),
+    ]);
+    for (const group of entries) for (const row of group) await ctx.db.delete(row._id);
+    if (entries.some(group => group.length === 64)) return next();
     const views = await getViewCounter(ctx, series._id);
     if (views) await ctx.db.delete(views._id);
     await ctx.db.delete(series._id);

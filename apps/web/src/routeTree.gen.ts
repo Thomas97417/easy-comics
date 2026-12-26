@@ -18,6 +18,7 @@ import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as MesCreationsRouteImport } from './routes/mes-creations'
 import { Route as DesabonnementRouteImport } from './routes/desabonnement'
 import { Route as DecouvrirRouteImport } from './routes/decouvrir'
+import { Route as BibliothequeRouteImport } from './routes/bibliotheque'
 import { Route as AtelierRouteImport } from './routes/atelier'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as IndexRouteImport } from './routes/index'
@@ -78,6 +79,11 @@ const DesabonnementRoute = DesabonnementRouteImport.update({
 const DecouvrirRoute = DecouvrirRouteImport.update({
   id: '/decouvrir',
   path: '/decouvrir',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BibliothequeRoute = BibliothequeRouteImport.update({
+  id: '/bibliotheque',
+  path: '/bibliotheque',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AtelierRoute = AtelierRouteImport.update({
@@ -164,6 +170,7 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/atelier': typeof AtelierRoute
+  '/bibliotheque': typeof BibliothequeRoute
   '/decouvrir': typeof DecouvrirRoute
   '/desabonnement': typeof DesabonnementRoute
   '/mes-creations': typeof MesCreationsRoute
@@ -190,6 +197,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/atelier': typeof AtelierRoute
+  '/bibliotheque': typeof BibliothequeRoute
   '/decouvrir': typeof DecouvrirRoute
   '/desabonnement': typeof DesabonnementRoute
   '/mes-creations': typeof MesCreationsRoute
@@ -218,6 +226,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_auth': typeof AuthRouteWithChildren
   '/atelier': typeof AtelierRoute
+  '/bibliotheque': typeof BibliothequeRoute
   '/decouvrir': typeof DecouvrirRoute
   '/desabonnement': typeof DesabonnementRoute
   '/mes-creations': typeof MesCreationsRoute
@@ -246,6 +255,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/atelier'
+    | '/bibliotheque'
     | '/decouvrir'
     | '/desabonnement'
     | '/mes-creations'
@@ -272,6 +282,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/atelier'
+    | '/bibliotheque'
     | '/decouvrir'
     | '/desabonnement'
     | '/mes-creations'
@@ -299,6 +310,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_auth'
     | '/atelier'
+    | '/bibliotheque'
     | '/decouvrir'
     | '/desabonnement'
     | '/mes-creations'
@@ -327,6 +339,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRouteWithChildren
   AtelierRoute: typeof AtelierRoute
+  BibliothequeRoute: typeof BibliothequeRoute
   DecouvrirRoute: typeof DecouvrirRoute
   DesabonnementRoute: typeof DesabonnementRoute
   MesCreationsRoute: typeof MesCreationsRoute
@@ -409,6 +422,13 @@ declare module '@tanstack/react-router' {
       path: '/decouvrir'
       fullPath: '/decouvrir'
       preLoaderRoute: typeof DecouvrirRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bibliotheque': {
+      id: '/bibliotheque'
+      path: '/bibliotheque'
+      fullPath: '/bibliotheque'
+      preLoaderRoute: typeof BibliothequeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/atelier': {
@@ -548,6 +568,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRouteWithChildren,
   AtelierRoute: AtelierRoute,
+  BibliothequeRoute: BibliothequeRoute,
   DecouvrirRoute: DecouvrirRoute,
   DesabonnementRoute: DesabonnementRoute,
   MesCreationsRoute: MesCreationsRoute,

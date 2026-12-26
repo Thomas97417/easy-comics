@@ -30,7 +30,8 @@ test("l’en-tête sans couverture conserve les informations et les actions de l
   expect(ui.getByRole("time").dateTime).toBe("2026-02-03T00:00:00.000Z");
   expect(ui.getByRole("link", { name: "Alice" }).getAttribute("href")).toBe("/createurs/alice");
   expect(ui.getByRole("link", { name: "Lire le chapitre" }).getAttribute("href")).toBe("/publications/ch1");
-  expect(ui.getByRole("link", { name: /Aimer et suivre/ })).toBeTruthy();
+  expect(ui.getByRole("link", { name: "Suivre" })).toBeTruthy();
+  expect(ui.getByRole("link", { name: /ma bibliothèque/ }).getAttribute("href")).toContain("/sign-in");
   expect(ui.getByRole("link", { name: "S’abonner" })).toBeTruthy();
 });
 
@@ -42,7 +43,7 @@ test("les actions de reprise et de suivi conservent le repère de lecture et le 
   const resume = ui.getByRole("link", { name: "Reprendre la lecture Chapitre 2 · Page 3 sur 4" });
   expect(resume.getAttribute("href")).toBe("/publications/ch2");
   expect(resume.textContent).toContain("Ch. 2 · p. 3/4");
-  expect(ui.getByRole("link", { name: /Aimer et suivre 2/ }).getAttribute("href")).toContain("/sign-in");
+  expect(ui.getByRole("link", { name: /J’aime 2/ }).getAttribute("href")).toContain("/sign-in");
 });
 
 test("les tags visibles et dépliés de la série ouvrent leur collection", () => {
@@ -68,7 +69,7 @@ test("un webtoon ouvre la même collection sans filtre de format", () => {
 
 test("les compteurs de la série sont abrégés et conservent leur valeur exacte accessible", () => {
   const ui = renderHeader(null, [null], { likeCount: 950_000, viewCount: 1_234_567 });
-  expect(ui.getByRole("link", { name: /Aimer et suivre 950\s000/ })).toBeTruthy();
+  expect(ui.getByRole("link", { name: /J’aime 950\s000/ })).toBeTruthy();
   expect(ui.getByText("950 k").closest("[title]").title).toBe("950\u202f000 mentions J’aime");
   expect(ui.getByText("1,2 M vues").getAttribute("aria-hidden")).toBe("true");
   expect(ui.getByText("1 234 567 vues").classList.contains("sr-only")).toBe(true);
