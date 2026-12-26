@@ -1,3 +1,4 @@
+import { database, draftIndex, seriesIndex, storeName } from "./draft-db";
 import type { Comic } from "./model";
 import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 
@@ -25,42 +26,11 @@ export type DraftSummary = {
   updatedAt?: number;
 };
 
-const storeName = "drafts";
-const draftIndex = "by_draft_key";
-const seriesIndex = "by_target_series";
 const draftPrefix = "draft:";
 export const currentDraftKey = "current";
-let connection: Promise<IDBDatabase> | undefined;
 
 export function draftStorageKey(draftKey: string) {
   return draftPrefix + draftKey;
-}
-
-function database() {
-  connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    // Garder le nom d’origine pour retrouver les brouillons créés avant le passage à Trame.
-    const request = indexedDB.open("easy-comics", 3);
-    request.onupgradeneeded = (event) => {
-      const store = event.oldVersion === 0
-        ? request.result.createObjectStore(storeName)
-        : request.transaction!.objectStore(storeName);
-      if (event.oldVersion < 2) store.createIndex(draftIndex, "draftKey");
-      store.createIndex(seriesIndex, "comic.targetSeries");
-    };
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
-      const db = request.result;
-      db.onversionchange = () => {
-        db.close();
-        connection = undefined;
-      };
-      resolve(db);
-    };
-  }).catch((error) => {
-    connection = undefined;
-    throw error;
-  });
-  return connection;
 }
 
 async function readEntry<T>(key: string) {
@@ -102,7 +72,10 @@ function draftSummary(key: string, entry: LocalComicDraft | Comic, ownerId?: str
   };
 }
 
-export async function listLocalDrafts(series?: { seriesId: string; ownerId?: string }) {
+export type LocalFolder = "archive" | "trash";
+
+export async function listLocalDrafts(series?: { seriesId: string; ownerId?: string }, folder?: LocalFolder) {
+  const prefix = folder && `shelf:${folder}:`;
   const db = await database();
   return new Promise<DraftSummary[]>((resolve, reject) => {
     const summaries: DraftSummary[] = [];
@@ -110,7 +83,9 @@ export async function listLocalDrafts(series?: { seriesId: string; ownerId?: str
     const store = db.transaction(storeName).objectStore(storeName);
     const request = series
       ? store.index(seriesIndex).openCursor(series.seriesId)
-      : store.openCursor(IDBKeyRange.bound(currentDraftKey, draftStorageKey("\uffff")));
+      : store.openCursor(prefix
+        ? IDBKeyRange.bound(prefix, prefix + "\uffff")
+        : IDBKeyRange.bound(currentDraftKey, draftStorageKey("\uffff")));
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const cursor = request.result;
@@ -118,7 +93,8 @@ export async function listLocalDrafts(series?: { seriesId: string; ownerId?: str
         resolve(summaries.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)));
         return;
       }
-      const summary = draftSummary(String(cursor.primaryKey), cursor.value, series?.ownerId);
+      const key = prefix ? draftStorageKey(cursor.value.draftKey) : String(cursor.primaryKey);
+      const summary = draftSummary(key, cursor.value, series?.ownerId);
       if (summary) summaries.push(summary);
       cursor.continue();
     };
@@ -186,7 +162,12 @@ export function watchDraftWrites(notify: (write: DraftWrite) => void) {
 export async function writeDraft(key: string, draft: LocalComicDraft) {
   const entry = { ...draft, updatedAt: Date.now() };
   await writeEntry(key, entry);
-  const change = { key, seriesId: draft.comic.targetSeries, draftKey: draft.draftKey, local: draftSummary(key, entry) };
+  notifyDraft(key, entry);
+}
+
+export function notifyDraft(key: string, draft: LocalComicDraft, removed = false) {
+  const local = removed ? undefined : draftSummary(key, draft);
+  const change = { key, seriesId: draft.comic.targetSeries, draftKey: draft.draftKey, local };
   draftListeners.forEach((notify) => notify(change));
   draftUpdates()?.postMessage(change);
 }
@@ -207,4 +188,25 @@ export async function readThumbnail({ ownerId, projectId, revision }: CloudRevis
 
 export function writeThumbnail({ ownerId, projectId, revision }: CloudRevision, image: Blob) {
   return writeEntry(`thumbnail:${ownerId}:${projectId}`, { revision, image });
+}
+
+// Ne jamais effacer les projets locaux indépendants ni ceux d’un autre compte.
+export async function removeProjectCache({ ownerId, _id }: { ownerId: string; _id?: string }) {
+  const db = await database();
+  const prefix = `thumbnail:${ownerId}:`;
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(storeName, "readwrite");
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    const request = tx.objectStore(storeName).openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const key = String(cursor.key);
+      const cloud = cursor.value?.cloud;
+      if ((cloud?.ownerId === ownerId && (!_id || cloud.projectId === _id)) ||
+          (_id ? key === prefix + _id : key.startsWith(prefix))) cursor.delete();
+      cursor.continue();
+    };
+  });
 }

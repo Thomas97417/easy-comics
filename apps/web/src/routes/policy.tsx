@@ -48,7 +48,7 @@ const sections = [
       <>
         <p>
           L’atelier conserve vos brouillons dans votre navigateur. Effacer les données du site peut
-          donc supprimer votre seule copie. Pensez à exporter vos planches avant de changer d’appareil.
+          donc supprimer votre seule copie. Exportez votre projet en .comic pour garder une copie modifiable avant de changer d’appareil.
         </p>
         <p>
           Quand vous enregistrez un projet en ligne, Trame associe les images, les textes et la mise
@@ -67,7 +67,17 @@ const sections = [
           le rendre privé dans « Mes créations » pour le retirer du catalogue et désactiver son lien de lecture.
         </p>
         <p>
-          Les commentaires sont publics. Trame enregistre vos mentions « J’aime » pour calculer les
+          Les commentaires sont publics. Trame associe les nouveaux messages à l’identifiant du compte
+          pour permettre à leur auteur de les modifier ou de les supprimer. Les blocages sont enregistrés
+          pour masquer les commentaires du membre bloqué et l’empêcher de commenter vos chapitres.
+        </p>
+        <p>
+          Un signalement conserve le texte signalé, le motif et l’identifiant du compte qui le transmet.
+          Le créateur du chapitre et les modérateurs peuvent consulter le texte et le motif sans voir
+          l’identité du demandeur. Classer le signalement ou supprimer le commentaire efface le signalement.
+        </p>
+        <p>
+          Trame enregistre vos mentions « J’aime » pour calculer les
           compteurs et vos abonnements pour vous signaler les nouveautés des créateurs que vous suivez.
         </p>
         <p>
@@ -175,8 +185,10 @@ const sections = [
           Dans les <Link to="/settings">paramètres du compte</Link>, vous pouvez modifier votre profil
           ou supprimer votre compte. Sa fermeture déclenche la suppression de vos clés d’API,
           de vos conversations avec l’assistant, de vos notifications, de votre progression et de votre
-          mode de lecture. Vos projets, chapitres publiés
-          et commentaires ne sont pas automatiquement supprimés.
+          mode de lecture. Vous pouvez demander séparément la suppression de vos projets et de leurs versions,
+          de vos séries et publications avec leurs discussions, et de vos commentaires liés au compte.
+          Les contenus non cochés restent conservés. Les publications en ligne conservées restent publiques.
+          Les brouillons créés uniquement sur cet appareil restent dans votre navigateur.
         </p>
         <p>
           Pour demander l’accès à vos données, leur rectification ou leur effacement, contactez TOMAlab

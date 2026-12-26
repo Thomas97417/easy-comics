@@ -10,7 +10,7 @@ export const Route = createFileRoute("/settings")({
       checkout: search.checkout === "success" ? "success" : undefined,
       recharge: typeof search.recharge === "string" && search.recharge.length <= 128 ? search.recharge : undefined,
     };
-    return section === "security" || section === "appearance" ? { section } : {};
+    return section === "security" || section === "appearance" || section === "moderation" ? { section } : {};
   },
   loader: ({ context, preload }) => {
     if (preload) context.privatePrefetch.settings();

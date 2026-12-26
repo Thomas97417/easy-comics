@@ -31,7 +31,7 @@ function ReaderChapter({
   const vertical = publication.webtoon;
   const trackView = useChapterView(_id);
   const { initial, mode, changeMode, persist } = useReaderStorage(publication, account, startAtEnd);
-  const reading = useReaderPosition(mode, count, fullscreen, startAtEnd, initial, vertical);
+  const reading = useReaderPosition(mode, count, fullscreen, startAtEnd, initial, vertical, publication.firstPageAlone);
   const { viewport, restart, position, index, zoom, details, detailsOrigin } = reading;
   useReadingProgress({
     persist, viewport, detailsOrigin, openedChapter, initial, publicationId: _id, index, mode, zoom, fullscreen,

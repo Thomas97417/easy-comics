@@ -5,12 +5,14 @@ import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { makeSignature } from "better-auth/crypto";
 
+import { closureSelection } from "../account-closure";
 import { rateLimitNotice } from "../rate-limit";
 import type { DataModel } from "./_generated/dataModel";
 
 import { components, internal } from "./_generated/api";
 import { query } from "./_generated/server";
 import authConfig from "./auth.config";
+import { scheduleClosure } from "./comics/closureChoices";
 import { removeAvatar, syncAvatar } from "./comics/avatarSync";
 import { creatorByUser, syncCreatorProfile } from "./comics/creatorProfile";
 import { isLimitedAuthPath, rateLimiter } from "./rateLimits";
@@ -33,7 +35,7 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
       onDelete: async (ctx, user) => {
         await ctx.scheduler.runAfter(0, internal.comicReading.removeUser, { userId: user._id });
         await ctx.scheduler.runAfter(0, internal.chapterAlerts.removeUser, { userId: user._id });
-        await ctx.scheduler.runAfter(0, internal.comics.publishing.removeUser, { ownerId: user._id });
+        await scheduleClosure(ctx, user._id);
         const creator = await creatorByUser(ctx, user._id);
         if (creator) await syncAvatar(ctx, creator, null);
         await removeAvatar(ctx, user._id, user.image);
@@ -95,6 +97,11 @@ function createAuth(ctx: GenericCtx<DataModel>) {
       },
       deleteUser: {
         enabled: true,
+        beforeDelete: async (user, request) => {
+          const choice = closureSelection(request);
+          if (!choice) throw new APIError("BAD_REQUEST", { message: "Choix de fermeture invalide." });
+          await requireActionCtx(ctx).runMutation(internal.comicCreations.prepareClosure, { userId: user.id, ...choice });
+        },
         afterDelete: async (user) => {
           await requireActionCtx(ctx).runMutation(internal.agent.keys.removeUser, { ownerId: user.id });
         },

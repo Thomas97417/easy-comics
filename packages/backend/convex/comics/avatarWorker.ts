@@ -3,9 +3,10 @@
 import { limitedBlob } from "../../storage/image";
 import { discard, storeFile } from "../files/storage";
 import { folders } from "../files/paths";
-import { v } from "convex/values";
+import { illustratedSeries } from "./seriesInfo";
+import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
-import { internalAction } from "../_generated/server";
+import { action, internalAction } from "../_generated/server";
 import sharp from "sharp";
 
 const maxBytes = 5 * 1024 * 1024;
@@ -38,5 +39,23 @@ export const generate = internalAction({
     const saved = await ctx.runMutation(avatars.save, { creatorId, image: source.image, file });
     if (!saved) await discard(ctx, file);
     return saved;
+  },
+});
+
+export const saveSeriesCover = action({
+  args: { ...illustratedSeries, image: v.bytes() },
+  handler: async (ctx, { image, ...fields }): Promise<void> => {
+    if (image.byteLength > 1024 * 1024) throw new ConvexError("Couverture trop volumineuse.");
+    await ctx.runMutation(internal.comicSeries.checkCover, { seriesId: fields.seriesId });
+    const jpeg = await sharp(image, { limitInputPixels: 8_000_000 })
+      .autoOrient().resize(1200, 1680, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 91 }).toBuffer()
+      .catch(() => { throw new ConvexError("Image de couverture illisible."); });
+    const file = await storeFile(ctx, new Blob([Uint8Array.from(jpeg)], { type: "image/jpeg" }), folders.staging);
+    try {
+      await ctx.runMutation(internal.comicSeries.saveIllustrated, { ...fields, file });
+    } catch (error) {
+      await discard(ctx, file);
+      throw error;
+    }
   },
 });

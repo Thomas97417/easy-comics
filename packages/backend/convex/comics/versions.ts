@@ -18,7 +18,7 @@ async function legacyVersion(ctx: QueryCtx, project: Project): Promise<Version |
   const source = project.revision === 1;
   return {
     projectId: project._id, title: chapter.title, at: chapter._creationTime, number: 1,
-    pages: chapter.pages, description: chapter.description,
+    pages: chapter.pages, cover: chapter.cover, description: chapter.description,
     original: source ? project.original : undefined, slices: source ? project.slices : undefined, targetSeries: project.targetSeries,
     pageCount: source ? project.pageCount : chapter.pages.length,
   };

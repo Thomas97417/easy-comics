@@ -99,7 +99,7 @@ export function publicCreatorSeries(ctx: QueryCtx, creatorId: Id<"creators">) {
 }
 
 export async function seriesCover(ctx: QueryCtx, series: Doc<"series">, size: CoverSize = "original") {
-  if (series.coverIsPrivate) {
+  if (series.coverIsPrivate || (!series.cover && publicChapterCount(series) > 0)) {
     const chapter = await publicSeriesChapters(ctx, series._id).first();
     return chapter ? publicationCover(ctx, chapter, size) : null;
   }

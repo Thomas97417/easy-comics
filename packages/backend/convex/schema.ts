@@ -35,11 +35,13 @@ export default defineSchema({
     targetSeries: v.optional(v.string()),
     original: v.optional(fileId),
     pages: v.optional(v.array(fileId)),
+    cover: v.optional(fileId),
     description: v.optional(v.string()),
   })
     .index("by_project", ["projectId", "at"])
     .index("by_original", ["original"]),
   comicProjects: defineTable({
+    folder: v.optional(v.union(v.literal("archive"), v.literal("trash"))),
     webtoon: v.optional(v.literal(true)),
     ownerId: v.string(),
     counted: v.optional(v.literal(true)),
@@ -98,6 +100,7 @@ export default defineSchema({
     mergedCardIds: v.optional(v.array(v.id("agentCards"))),
   }).index("by_series", ["seriesId"]).index("by_owner", ["ownerId"]),
   series: defineTable({
+    customCover: v.optional(v.literal(true)),
     releaseInfo: v.optional(releaseInfo),
     webtoon: v.optional(v.literal(true)),
     ownerId: v.string(),
@@ -180,6 +183,8 @@ export default defineSchema({
     .index("by_format_chapters", ["webtoon", "tagKey", "chapterCount", "lastPublishedAt", "seriesCreatedAt"])
     .index("by_format_title", ["webtoon", "tagKey", "titleKey", "titleTieBreak"]),
   publications: defineTable({
+    readingDirection: v.optional(v.union(v.literal("ltr"), v.literal("rtl"))),
+    firstPageAlone: v.optional(v.boolean()),
     webtoon: v.optional(v.literal(true)),
     creatorId: v.id("creators"),
     slug: v.optional(v.string()),
@@ -257,11 +262,25 @@ export default defineSchema({
     userId: v.string(),
   }).index("by_creator_and_user", ["creatorId", "userId"])
     .index("by_creator", ["creatorId"]),
+  closureChoices: defineTable({
+    userId: v.string(), projects: v.boolean(), publications: v.boolean(), comments: v.boolean(),
+    expires: v.number(),
+  }).index("by_user", ["userId"]),
+  blockedAuthors: defineTable({
+    userId: v.string(), authorId: v.string(), name: v.string(),
+  }).index("by_user", ["userId", "authorId"]).index("by_author", ["authorId"]),
+  commentReports: defineTable({
+    commentId: v.id("comments"), publicationId: v.id("publications"),
+    reporterId: v.string(), reason: v.string(), body: v.string(), ownerId: v.string(),
+  }).index("by_comment", ["commentId", "reporterId"]).index("by_reporter", ["reporterId"])
+    .index("by_owner", ["ownerId"]),
   comments: defineTable({
+    authorId: v.optional(v.string()),
+    editedAt: v.optional(v.number()),
     publicationId: v.id("publications"),
     authorName: v.string(),
     body: v.string(),
-  }).index("by_publication", ["publicationId"]),
+  }).index("by_publication", ["publicationId"]).index("by_author", ["authorId"]),
   comicNotifications: defineTable(v.union(
     v.object({
       ...notificationFields, publicationId: v.id("publications"), updated: v.optional(v.literal(true)),
@@ -277,6 +296,8 @@ export default defineSchema({
       }),
     }),
   ))
+    .index("by_publication", ["publicationId"])
+    .index("by_agent_draft", ["recipientId", "agent.draftKey"])
     .index("by_recipient_and_publication", ["recipientId", "publicationId"])
     .index("by_recipient_and_date", ["recipientId", "publishedAt"])
     .index("by_recipient_and_read", ["recipientId", "read"]),

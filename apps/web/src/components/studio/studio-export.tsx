@@ -1,4 +1,4 @@
-import { Download, FileImage, FileText, LoaderCircle } from "lucide-react";
+import { Download, FileImage, FileText, Layers, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { ComicDialogContent } from "@/components/comics/comic-dialog";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ export function StudioExport({ editor, onClose }: { editor: ComicEditor; onClose
   const { comic, page } = editor;
   const active = comic.webtoon ? "Séquence active" : "Page active";
   const formats: ExportOption[] = [
+    { format: "comic", name: "Projet modifiable (.comic)", scope: "Pages, calques et scénario", Icon: Layers },
     { format: "png", name: "Image PNG", scope: `${active} · sans perte`, Icon: FileImage },
     { format: "jpg", name: "Image JPEG", scope: active, Icon: FileImage },
   ];
@@ -41,7 +42,8 @@ export function StudioExport({ editor, onClose }: { editor: ComicEditor; onClose
       await exportComic(comic, page, format, { limit, spreadMode: editor.spreadMode });
       toast.success("Export téléchargé");
       onClose();
-    } catch {
+    } catch (error) {
+      if (format === "comic" && error instanceof Error) return toast.error("Export impossible", error.message);
       toast.error("L’export a échoué", "Vérifiez que les images du projet s’affichent, puis réessayez.");
     } finally {
       setExporting(undefined);

@@ -23,6 +23,9 @@ export function ProjectList({ counts }: { counts?: ProjectCounts }) {
   const [filters, setFilters] = useState<CreationFilters>({});
   const [layout, setLayout] = useState<CollectionLayout>("list");
   const groups = projects && series && creationGroups(projects, series, filters);
+  const active = projects?.filter(p => !p.folder);
+  const online = active?.filter(p => p.publicationId && !p.publicationIsPrivate).length ?? 0;
+  const projectCounts = active ? { all: active.length, public: online, private: active.length - online } : counts;
 
   return (
     <div className="@container/projects">
@@ -32,19 +35,35 @@ export function ProjectList({ counts }: { counts?: ProjectCounts }) {
           Mes créations
         </h1>
         <div className="ml-auto flex items-center gap-1 @min-[30rem]/projects:gap-3">
-          <ProjectControls filters={filters} onChange={setFilters} counts={counts} />
+          {!filters.folder && <ProjectControls filters={filters} onChange={setFilters} counts={projectCounts} />}
           <LayoutToggle label="Affichage des créations" value={layout} onChange={setLayout} segmented />
           <NewCreation series={series} onCreateSeries={() => setDialog("create")} />
         </div>
       </header>
+      <div role="group" aria-label="Dossiers des créations" className="mb-5 flex flex-wrap gap-4 border-b">
+        {([["Projets", undefined], ["Archives", "archive"], ["Corbeille", "trash"]] as const).map(([label, folder]) => (
+          <button key={label} type="button" aria-pressed={filters.folder === folder} onClick={() => setFilters({ folder })}
+            className="-mb-px flex min-h-10 cursor-pointer items-center gap-1.5 border-b-2 border-transparent text-sm font-semibold text-muted-foreground hover:text-foreground aria-pressed:border-primary aria-pressed:text-primary">
+            {label}
+            {projects && <span className="text-xs tabular-nums">{projects.filter(p => p.folder === folder).length}</span>}
+          </button>
+        ))}
+      </div>
+      {filters.folder && <p className="mb-4 text-sm text-muted-foreground">{filters.folder === "archive"
+        ? "Les chapitres en ligne restent visibles. Restaurez le projet pour le modifier."
+        : "Les projets restent ici jusqu’à leur suppression définitive. La restauration ne remet aucun chapitre en ligne."}</p>}
       <ActiveFilters filters={filters} onChange={setFilters} />
       {!groups ? <ComicLoading label="Chargement de vos créations…" /> : groups.length ? (
-        <div className="grid gap-3.5" key={`${filters.visibility}-${filters.format}`}>
+        <div className="grid gap-3.5" key={`${filters.visibility}-${filters.format}-${filters.folder}`}>
           {groups.map((group, index) => (
             <SeriesCard key={group.series?._id ?? "standalone"} group={group} layout={layout} onEdit={setDialog}
               defaultOpen={!group.series || index === 0 || !!filters.visibility} />
           ))}
         </div>
+      ) : filters.folder ? (
+        <p role="status" className="py-8 text-center text-sm text-muted-foreground">
+          {filters.folder === "archive" ? "Aucun projet archivé." : "La corbeille est vide."}
+        </p>
       ) : filters.format || filters.visibility ? (
         <p role="status" className="py-8 text-center text-sm text-muted-foreground">Aucune création pour ces filtres.</p>
       ) : (

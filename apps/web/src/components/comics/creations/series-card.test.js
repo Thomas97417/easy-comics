@@ -180,3 +180,59 @@ test("renommer un brouillon transmet uniquement le titre et la révision affich�
   expect(load).not.toHaveBeenCalled();
   expect(save).not.toHaveBeenCalled();
 });
+
+test("les dossiers séparent projets, archives et corbeille et demandent confirmation avant restauration", async () => {
+  const items = [
+    project, { ...project, _id: "archived", title: "Le phare", folder: "archive" },
+    { ...project, _id: "trashed", title: "Les flots", folder: "trash" },
+  ];
+  const { ui, button, mutation } = await mount(items, []);
+  await ui.findByText(project.title);
+  expect(ui.queryByText("Les flots")).toBeNull();
+  fireEvent.click(button(/^Archives/));
+  expect(ui.getByText("Le phare")).toBeTruthy();
+  expect(ui.queryByText(project.title)).toBeNull();
+  fireEvent.click(button(/^Corbeille 1/));
+  expect(ui.getByText("Les flots")).toBeTruthy();
+  expect(button("Supprimer définitivement")).toBeTruthy();
+  fireEvent.click(button("Restaurer"));
+  const dialog = within(await ui.findByRole("dialog"));
+  expect(mutation).not.toHaveBeenCalled();
+  await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Restaurer le projet" })));
+  expect(getFunctionName(mutation.mock.calls[0][0])).toBe("comicProjects:organizeProject");
+  expect(mutation.mock.calls[0][1]).toMatchObject({ projectId: "trashed", revision: project.revision, operation: "restore" });
+});
+
+test("le résumé peut être corrigé et la couverture automatique restaurée dans le même formulaire", async () => {
+  const { ui, button, mutation } = await mount([project], [{ ...series, description: "Ancien résumé", customCover: true }]);
+  await ui.findByText(series.title);
+  fireEvent.mouseDown(button(`Options de « ${series.title} »`), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: "Modifier la série" }));
+  const dialog = within(await ui.findByRole("dialog"));
+  const field = dialog.getByDisplayValue("Ancien résumé");
+  field.focus();
+  fireEvent.input(field, { target: { value: "Nouveau résumé" } });
+  fireEvent.keyUp(field, { key: "é" });
+  fireEvent.click(dialog.getByRole("button", { name: "Revenir au chapitre" }));
+  await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" })));
+  expect(getFunctionName(mutation.mock.calls[0][0])).toBe("comicSeries:setTags");
+  expect(mutation.mock.calls[0][1]).toMatchObject({ seriesId: series._id, description: "Nouveau résumé", resetCover: true });
+});
+
+test("dupliquer un projet copie ses planches dans un nouveau brouillon privé", async () => {
+  const { ui, button, mutation } = await mount([project], []);
+  const cloud = await import("@/lib/comic/cloud");
+  const pages = [{ layers: [{ id: "x" }] }];
+  spyOn(cloud, "loadComicDraft").mockResolvedValue({ pages, title: project.title });
+  const save = spyOn(cloud, "saveComicDraft").mockResolvedValue({});
+  await ui.findByText(project.title);
+  fireEvent.mouseDown(button(/Options de « Le rivage/), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: "Dupliquer" }));
+  const dialog = within(await ui.findByRole("dialog"));
+  await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Dupliquer le projet" })));
+  const [comic, key, revision] = save.mock.calls[0];
+  expect(comic).toMatchObject({ pages, title: project.title + " · Copie" });
+  expect(key).not.toBe(project.draftKey);
+  expect(revision).toBe(0);
+  expect(mutation).not.toHaveBeenCalled();
+});

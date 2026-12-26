@@ -56,6 +56,10 @@ export async function publishSavedComic(
   const form = new FormData();
   form.set("chapterTitle", options.chapterTitle);
   form.set("description", options.description);
+  if (!comic.webtoon) {
+    form.set("readingDirection", comic.readingDirection ?? "ltr");
+    form.set("firstPageAlone", comic.firstPageAlone ? "1" : "0");
+  }
   if (project.publicationId) {
     form.set("baseVersion", String(project.publicationVersion ?? 1));
     if (project.publicationIsPrivate) form.set("republish", "1");

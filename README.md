@@ -470,6 +470,25 @@ Les aperçus, les comparaisons, les miniatures privées et la publication réuti
 
 Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaque nouvelle version conserve sa source et son rendu dans le stockage. Les anciennes publications sont intégrées à l’historique à la demande. Lorsque la source ne peut plus être identifiée, la restauration récupère uniquement les images, dans les limites du format du projet.
 
+### Sauvegarder et organiser les projets
+
+- Dans l’atelier, **Exporter → Projet modifiable (.comic)** enregistre les pages, les calques, les images, le scénario et les réglages de lecture. **Ouvrir un projet → Importer .comic** crée un brouillon local indépendant de la série et du compte d’origine. La limite est de 100 pages et 80 Mio. L’historique, les conversations et les publications restent sur le compte.
+- Dans **Mes créations**, le menu **⋯** permet de dupliquer le dernier brouillon enregistré sur le compte, d’archiver le projet ou de le déplacer vers la corbeille. Une copie démarre en privé. Une archive conserve la visibilité du chapitre. Annuler la programmation avant d’archiver une sortie prévue.
+- La corbeille retire le chapitre du catalogue et annule sa programmation. La restauration conserve le chapitre hors ligne. La suppression définitive retire aussi les versions, les conversations du projet et les commentaires du chapitre. Les fiches partagées de la série restent disponibles. Il n’y a pas de vidage automatique.
+- Pour un projet local, ouvrir **Ouvrir un projet → Brouillons → Gérer les brouillons de cet appareil**. Fermer l’onglet du brouillon avant de le déplacer.
+- Dans le menu de la série, **Modifier la série** donne accès au titre, au résumé, aux tags, au statut, au rythme de parution et à la couverture. **Revenir au chapitre** rétablit la couverture automatique. Le format de lecture peut changer tant que la série n’a ni chapitre, ni brouillon enregistré, ni sortie programmée. Les notes restent privées.
+- La publication des planches reprend le sens de lecture et **Première page seule**. Pour un ancien chapitre dont le brouillon correspond à la version publique, choisir **Synchroniser la lecture** dans le menu du projet. Si le brouillon a changé, vérifier les pages avant de publier les modifications.
+
+### Modération et fermeture du compte
+
+Les auteurs peuvent modifier et supprimer leurs nouveaux commentaires. Les commentaires historiques sans identifiant restent signalables et modérables. Le nom affiché ne permet pas d’attribuer un message à un compte.
+
+Dans **Paramètres → Modération**, chaque créateur peut classer les signalements de ses chapitres ou retirer un commentaire. Pour donner accès à l’ensemble des signalements, définir sur **Convex** la variable facultative `MODERATOR_USER_IDS` avec les identifiants Better Auth séparés par des virgules. Sans cette variable, seuls les créateurs concernés reçoivent les signalements. Le blocage masque les commentaires du membre pour la personne qui le bloque et lui interdit de commenter ses chapitres. La même rubrique permet de le débloquer.
+
+Dans **Paramètres → Profil → Supprimer le compte**, les trois catégories de contenus sont conservées par défaut. Cocher celles à retirer. La fermeture fait perdre l’accès aux projets privés. Les publications conservées restent dans leur état de visibilité. La suppression des publications inclut les séries et les discussions de leurs chapitres. Les brouillons uniquement locaux restent sur l’appareil.
+
+Le proxy d’authentification doit transmettre l’en-tête `X-Trame-Closure` à Better Auth. Le serveur rattache le choix à l’identifiant de session et lance les retraits par lots après la suppression effective du compte. Déployer le schéma, les index et les fonctions Convex avant de mettre cette interface en ligne.
+
 ## Composer une planche dans l’atelier
 
 1. Dans **Ajouter des cases**, choisissez **Case personnalisée**. Partez d’une silhouette, déplacez ses points et utilisez **+** pour ajouter un angle. Un double-clic sur un point le retire. Au clavier, utilisez les flèches et la touche Suppr.
