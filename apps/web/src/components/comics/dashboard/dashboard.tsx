@@ -1,12 +1,12 @@
-import { Link } from "@tanstack/react-router";
+import { CatchBoundary, Link, type ErrorComponentProps } from "@tanstack/react-router";
 import { periods, type Period } from "@my-better-t-app/backend/creator-metrics";
 import { dayMs, utcDay } from "@my-better-t-app/backend/time";
 import { useConvexAuth } from "convex/react";
-import { ArrowLeft, BookOpen, BookOpenCheck, Eye, MoveRight, UserRoundPlus } from "lucide-react";
+import { ArrowLeft, BookOpen, BookOpenCheck, ChartNoAxesCombined, Eye, MoveRight, UserRoundPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CompactCount } from "@/components/compact-count";
 import { ComicEmpty, ComicLoading } from "../comic-layout";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useCompleteRouteList } from "@/hooks/use-route-list";
 import { creatorReport, rate, type CreatorReport } from "@/lib/comic/creator-dashboard";
 import { dashboardAudience, dashboardChapters } from "@/lib/comic/route-lists";
@@ -33,9 +33,6 @@ function useToday() {
 export default function Dashboard({ period }: { period: Period }) {
   const today = useToday();
   const { isAuthenticated, isLoading } = useConvexAuth();
-  const args = isAuthenticated ? { today } : "skip";
-  const chapters = useCompleteRouteList(dashboardChapters, args);
-  const audience = useCompleteRouteList(dashboardAudience, args);
 
   return (
     <div className="min-w-0 space-y-5 sm:space-y-7">
@@ -57,13 +54,27 @@ export default function Dashboard({ period }: { period: Period }) {
           </nav>
         </div>
       </header>
-      {!isLoading && !isAuthenticated ?
+      {isLoading ? <ComicLoading label="Chargement des statistiques…" /> : !isAuthenticated ?
         <ComicEmpty icon={BookOpen} title="Connectez-vous pour retrouver vos statistiques."
           action={<Link to="/sign-in" search={{ retour: `/mes-creations?statistiques=${period}` }} className={buttonVariants()}>Se connecter</Link>} />
-        : !chapters || !audience ? <ComicLoading label="Chargement des statistiques…" /> :
-          <Report report={creatorReport(chapters, audience, today, period)} />}
+        : <CatchBoundary getResetKey={() => today} errorComponent={StatsUnavailable}>
+          <ReportData today={today} period={period} />
+        </CatchBoundary>}
     </div>
   );
+}
+
+function StatsUnavailable({ reset }: ErrorComponentProps) {
+  return <ComicEmpty icon={ChartNoAxesCombined} title="Statistiques indisponibles"
+    detail="Impossible de charger les données de lecture pour le moment."
+    action={<Button variant="outline" className="rounded-lg" onClick={reset}>Réessayer</Button>} />;
+}
+
+function ReportData({ today, period }: { today: number; period: Period }) {
+  const chapters = useCompleteRouteList(dashboardChapters, { today });
+  const audience = useCompleteRouteList(dashboardAudience, { today });
+  if (!chapters || !audience) return <ComicLoading label="Chargement des statistiques…" />;
+  return <Report report={creatorReport(chapters, audience, today, period)} />;
 }
 
 function Report({ report }: { report: CreatorReport }) {
@@ -90,7 +101,7 @@ function Report({ report }: { report: CreatorReport }) {
         ))}
       </dl>
       {chapters.length ? <>
-        <ViewsChart key={report.timeline.length} report={report} />
+        <ViewsChart report={report} />
         <Rankings report={report} />
         <ReadingBreakdown chapters={chapters} />
         <details className="rounded-xl border p-4 text-sm sm:p-5">

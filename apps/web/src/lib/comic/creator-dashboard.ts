@@ -15,9 +15,11 @@ function chapterName(chapter: Chapter) {
 export function creatorReport(records: Chapter[], followers: Audience[], today: number, period: Period) {
   const start = today - period + 1;
   const since = records.find(chapter => chapter.since !== undefined)?.since;
-  const timeline = Array.from({ length: period }, (_, index) => ({
-    day: start + index, views: since === undefined || start + index < since ? null : 0,
-  }));
+  const timeline = Array.from({ length: period }, (_, index) => {
+    const day = start + index;
+    const initial: number | null = since === undefined || day < since ? null : 0;
+    return { day, views: initial, comics: initial, webtoons: initial };
+  });
   const totals = emptyTotals();
   const series = new Map<string, Ranking>();
   const newFollowers = followers.reduce((sum, page) => sum + forPeriod(page, period), 0);
@@ -26,9 +28,12 @@ export function creatorReport(records: Chapter[], followers: Audience[], today: 
     const values = forPeriod(chapter.totals, period);
     addTotals(totals, values);
     allTime += chapter.allTime;
+    const format = chapter.webtoon ? "webtoons" : "comics";
     for (const { day, views } of chapter.daily) {
       const sample = timeline[day - start];
-      if (sample) sample.views = (sample.views ?? 0) + views;
+      if (!sample) continue;
+      sample[format] = (sample[format] ?? 0) + views;
+      sample.views = (sample.views ?? 0) + views;
     }
     const collection = chapter.series;
     if (collection) {

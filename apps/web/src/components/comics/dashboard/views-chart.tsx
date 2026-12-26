@@ -1,97 +1,69 @@
-import { useId, useState } from "react";
 import { dayMs } from "@my-better-t-app/backend/time";
 import { ChartNoAxesCombined } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { CreatorReport } from "@/lib/comic/creator-dashboard";
-import { formatComicDate, formatComicViews } from "@/lib/comic/format";
-import { compactNumber } from "@/lib/format-count";
+import { formatComicDate } from "@/lib/comic/format";
+import { attachSiteScrollbars } from "@/lib/site-scrollbars";
+import { viewFormats, type ViewFormat } from "./view-formats";
 
-const label = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+const ViewsArea = lazy(() => import("./views-area"));
+const options = [
+  { value: "all", label: "Tous les formats" },
+  { value: "comics", label: viewFormats.comics.label },
+  { value: "webtoons", label: viewFormats.webtoons.label },
+] as const;
 
-function axisStep(peak: number) {
-  const base = 10 ** Math.floor(Math.log10(Math.max(1, peak / 4)));
-  return [1, 2, 5, 10].find(unit => unit * base * 4 >= peak)! * base;
-}
-
-export function ViewsChart({ report: { timeline, since } }: { report: CreatorReport }) {
-  const fill = useId();
-  const end = timeline.length - 1;
-  const [cursor, setCursor] = useState(end);
-  const current = timeline[cursor];
-  const peak = Math.max(...timeline.map(item => item.views ?? 0));
-  const step = axisStep(peak);
-  const x = (index: number) => 100 * index / end;
-  const y = (views: number) => 100 - 100 * views / (4 * step);
-  const points = timeline.flatMap(({ views }, index) => views === null ? [] : [`${x(index)},${y(views)}`]);
-  const first = timeline.findIndex(item => item.views !== null);
-  const value = current.views === null ? "Indisponible" : formatComicViews(current.views);
-  const date = formatComicDate(current.day * dayMs, true);
+export function ViewsChart({ report }: { report: CreatorReport }) {
+  const { timeline, since, chapters } = report;
+  const first = timeline.findIndex(day => day.views !== null);
+  const [choice, setChoice] = useState<ViewFormat | "all">("all");
+  const available: ViewFormat[] = [];
+  if (chapters.some(chapter => !chapter.webtoon)) available.push("comics");
+  if (chapters.some(chapter => chapter.webtoon)) available.push("webtoons");
+  const formats = available.length > 1 && choice !== "all" ? [choice] : available;
 
   return (
-    <section aria-label="Évolution des vues" className="rounded-xl border bg-card p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="comic-type text-2xl sm:text-3xl">Évolution des vues</h2>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            Du {formatComicDate(timeline[0].day * dayMs, true)} au {formatComicDate(timeline[end].day * dayMs, true)} · UTC
-          </p>
-        </div>
-        {first >= 0 && <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm tabular-nums">
-          <span className="text-muted-foreground">{date}</span><span className="size-2 rounded-full bg-brand" />
-          <b>{value}</b>
-        </div>}
-      </div>
-      {first < 0 ? (
-        <div className="mt-5 flex flex-col items-center gap-2 rounded-lg bg-muted/50 px-4 py-8 text-center">
-          <ChartNoAxesCombined className="size-7 text-primary" aria-hidden="true" />
-          <p className="text-sm font-semibold">En attente des premières vues</p>
-          <p className="max-w-md text-sm text-muted-foreground">La courbe apparaîtra dès la première vue enregistrée avec le suivi quotidien. Les vues antérieures restent dans les totaux.</p>
-        </div>
-      ) : <>
-        <div className="relative mt-8 mr-3 mb-10 ml-10 h-40 text-xs text-muted-foreground tabular-nums sm:h-52">
-          {[0, 1, 2, 3, 4].map(tick => (
-            <div key={tick} className="absolute inset-x-0 border-t border-dashed" style={{ top: tick * 25 + "%" }}>
-              <span className="absolute right-full -translate-y-1/2 pr-3">{compactNumber.format((4 - tick) * step)}</span>
+    <section aria-label="Évolution des vues">
+      <Card className="gap-0 rounded-xl border py-0 ring-0">
+        <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b p-4 sm:px-6 sm:pt-5 sm:[.border-b]:pb-5">
+          <div>
+            <h2 className="comic-type text-2xl sm:text-3xl">Évolution des vues</h2>
+            <CardDescription className="mt-1 leading-5">
+              Du {formatComicDate(timeline[0].day * dayMs, true)} au {formatComicDate(timeline[timeline.length - 1].day * dayMs, true)} · UTC
+            </CardDescription>
+          </div>
+          {first >= 0 && available.length > 1 && (
+            <Select items={options} value={choice} onValueChange={value => { if (value) setChoice(value); }}>
+              <SelectTrigger aria-label="Format des publications" className="w-full rounded-lg px-3 text-sm data-[size=default]:h-10 sm:w-46">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent ref={attachSiteScrollbars} alignItemWithTrigger={false} align="end" className="rounded-lg border p-1">
+                {options.map(({ value, label }) => (
+                  <SelectItem key={value} value={value} className="rounded-md text-sm data-selected:text-primary">{label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </CardHeader>
+        <CardContent className="min-w-0 p-4 sm:p-6">
+          {first < 0 ? (
+            <div className="flex flex-col items-center gap-2 rounded-lg bg-muted/50 px-4 py-8 text-center">
+              <ChartNoAxesCombined className="size-7 text-primary" aria-hidden="true" />
+              <p className="text-sm font-semibold">En attente des premières vues</p>
+              <p className="max-w-md text-sm text-muted-foreground">La courbe apparaîtra dès la première vue enregistrée avec le suivi quotidien. Les vues antérieures restent dans les totaux.</p>
             </div>
-          ))}
-          {first > 0 && <div className="absolute inset-y-0 left-0 border-r border-dashed bg-muted/60" style={{ width: x(first) + "%" }} />}
-          <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-            <defs>
-              <linearGradient id={fill} x1="0" x2="0" y1="0" y2="1">
-                <stop stopColor="var(--brand)" stopOpacity="0.26" /><stop offset="1" stopColor="var(--brand)" stopOpacity="0.02" />
-              </linearGradient>
-            </defs>
-            <polygon fill={`url(#${fill})`} points={`${x(first)},100 ${points.join(" ")} 100,100`} />
-            <polyline fill="none" stroke="var(--brand)" strokeWidth="2.8" strokeLinejoin="round" strokeLinecap="round"
-              vectorEffect="non-scaling-stroke" points={points.join(" ")} />
-          </svg>
-          {timeline.map((item, i) => {
-            const tick = Math.round(i * 6 / end);
-            if (Math.round(tick * end / 6) !== i) return null;
-            return (
-              <span key={item.day} style={{ left: x(i) + "%" }}
-                className={`absolute top-full mt-3 whitespace-nowrap ${i === end ? "-translate-x-full" : i ? "-translate-x-1/2" : ""} ${tick % 2 ? "hidden sm:inline" : ""}`}>
-                {label.format(item.day * dayMs)}
-              </span>
-            );
-          })}
-          <div className="absolute inset-y-0 w-px bg-brand/40" style={{ left: x(cursor) + "%" }} />
-          {first === end && cursor !== end && <span className="absolute left-full size-3 -translate-1/2 rounded-full border-2 border-card bg-brand"
-            style={{ top: y(timeline[end].views ?? 0) + "%" }} />}
-          {current.views !== null && <span className="absolute size-3 -translate-1/2 rounded-full border-2 border-card bg-brand shadow"
-            style={{ left: x(cursor) + "%", top: y(current.views) + "%" }} />}
-          <input aria-label="Vues par jour" type="range" min="0" max={end} value={cursor} aria-valuetext={date + ", " + value}
-            onInput={event => setCursor(Number(event.currentTarget.value))}
-            onPointerMove={event => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              if (rect.width) setCursor(Math.max(0, Math.min(end, Math.round((event.clientX - rect.left) * end / rect.width))));
-            }}
-            className="peer absolute inset-0 h-full w-full cursor-crosshair opacity-0" />
-          <div className="pointer-events-none absolute -inset-2 rounded-md peer-focus-visible:ring-2 peer-focus-visible:ring-ring" />
-        </div>
-        {first > 0 && since !== undefined && (
-          <p className="mt-2 text-xs text-muted-foreground">Suivi quotidien depuis le {formatComicDate(since * dayMs)}. La zone grisée précède le début du suivi.</p>
-        )}
-      </>}
+          ) : (
+            <Suspense fallback={<div role="status" className="grid h-64 place-items-center text-muted-foreground">Chargement du graphique…</div>}>
+              <ViewsArea key={timeline.length + formats.join()} timeline={timeline} formats={formats} first={first} />
+            </Suspense>
+          )}
+          {first > 0 && since !== undefined && (
+            <p className="mt-4 text-xs text-muted-foreground">Suivi quotidien depuis le {formatComicDate(since * dayMs)}. La zone grisée précède le début du suivi.</p>
+          )}
+        </CardContent>
+      </Card>
     </section>
   );
 }
