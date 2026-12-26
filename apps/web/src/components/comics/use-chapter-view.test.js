@@ -8,7 +8,7 @@ import { useChapterView } from "./use-chapter-view";
 const publicationId = "chapter";
 
 function TrackedImage() {
-  return createElement("img", { ref: useChapterView(publicationId) });
+  return createElement("img", { ref: useChapterView(publicationId).trackView });
 }
 
 test("une planche chargée compte une seule vue quand elle est visible dans l’onglet actif", async () => {
@@ -59,7 +59,7 @@ test("une planche chargée compte une seule vue quand elle est visible dans l’
     document.dispatchEvent(new dom.window.Event("visibilitychange"));
     notifyIntersection(0.75);
     await waitFor(() => expect(mutation).toHaveBeenCalledTimes(1));
-    expect(mutation.mock.calls[0][1]).toEqual({ publicationId, visitorKey: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    expect(mutation.mock.calls[0][1]).toEqual({ publicationId, page: 0, visitorKey: expect.stringMatching(/^[0-9a-f]{64}$/) });
   } finally {
     cleanup();
     dom.window.close();

@@ -76,7 +76,7 @@ export function SeriesCard({ group, layout, onEdit, defaultOpen }: Props) {
             </span>
           </button>
         </h2>
-        {series && <SeriesActions series={series} onEdit={onEdit} />}
+        {series && !projects[0]?.folder && <SeriesActions series={series} onEdit={onEdit} />}
       </div>
       <div id={bodyId} hidden={!open}>
         {open && (projects.length ? (

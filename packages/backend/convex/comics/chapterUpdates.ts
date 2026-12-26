@@ -1,4 +1,3 @@
-import { type FileId } from "../files/model";
 import { organizePages } from "../files/organize";
 import { webtoonWidth } from "../../comic-file";
 import { internal } from "../_generated/api";
@@ -13,12 +12,16 @@ import { archiveLegacy } from "./versions";
 import { chapterSuppliesCover, setChapterPublished, syncCreatorSearch } from "./visibility";
 
 type Project = Doc<"comicProjects">;
-export type ChapterRender = { title: string; draftTitle?: string; description: string; pages: FileId[]; cover?: FileId };
+export type ChapterRender = Pick<Doc<"publications">, "title" | "description" | "pages" | "cover" | "readingDirection" | "firstPageAlone"> & {
+  draftTitle?: string;
+};
 
 export function chapterContent(project: Project, render: ChapterRender) {
   return {
     title: render.title, description: render.description, searchText: normalizeSearchText(render.title),
     pages: render.pages, cover: render.cover,
+    ...(!project.webtoon && render.readingDirection && { readingDirection: render.readingDirection }),
+    ...(!project.webtoon && render.firstPageAlone !== undefined && { firstPageAlone: render.firstPageAlone }),
     pageInfo: project.slices?.map((height, index) => ({
       width: webtoonWidth, height, alt: `${render.title}, partie ${index + 1}`,
     })),
@@ -37,7 +40,7 @@ export async function recordVersion(
   await ctx.db.insert("comicVersions", {
     projectId: project._id, number, at, original, title: render.title, draftTitle: render.draftTitle,
     pageCount: scheduled?.pageCount ?? (original ? project.pageCount : render.pages.length),
-    pages: render.pages, description: render.description, slices: project.slices, targetSeries: project.targetSeries,
+    pages: render.pages, cover: render.cover, description: render.description, slices: project.slices, targetSeries: project.targetSeries,
   });
   await ctx.db.patch(project._id, {
     publicationId, publicationVersion: number, publishedRevision: revision, draftDescription: undefined, scheduled: undefined, publicationIsPrivate: undefined,

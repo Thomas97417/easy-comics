@@ -2,6 +2,11 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
+import { closureFields, prepareClosure as rememberChoice } from "./comics/closureChoices";
+import { closeAccount as cleanAccount } from "./comics/closure";
+
+export const prepareClosure = internalMutation({ args: closureFields, handler: rememberChoice });
+export const closeAccount = internalMutation({ args: closureFields, handler: cleanAccount });
 
 function countsFor(ctx: QueryCtx, ownerId: string) {
   return ctx.db.query("comicCreationCounts").withIndex("by_owner", (q) => q.eq("ownerId", ownerId)).unique();

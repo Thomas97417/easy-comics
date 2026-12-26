@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
-import { ArrowUpRight, Bell, ChevronRight, CreditCard, Monitor, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowUpRight, Bell, ChevronRight, CreditCard, MessageSquareWarning, Monitor, ShieldCheck, UserRound } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { followedSeriesLink } from "@/lib/comic/notifications";
 import { AppearancePanel } from "./appearance-panel";
+import { ModerationPanel } from "./moderation-panel";
 import { AgentAccess } from "./agent-access";
 import ChangePasswordCard from "./change-password-card";
 import { ProfilePanel } from "./profile-panel";
@@ -29,6 +30,11 @@ const sections = {
     description: "Écrivez et illustrez vos histoires dans l’atelier avec l’IA, sans clé API.",
     Icon: CreditCard,
   },
+  moderation: {
+    label: "Modération",
+    description: "Examinez les commentaires signalés et gérez les membres bloqués.",
+    Icon: MessageSquareWarning,
+  },
   appearance: {
     label: "Apparence",
     description: "Choisissez le thème de Trame sur cet appareil.",
@@ -48,7 +54,7 @@ export function SettingsPage({ section, checkout, recharge }: { section: Setting
   return (
     <main className="mx-auto grid w-full max-w-[76rem] items-start gap-5 px-5 py-7 sm:px-8 sm:py-10 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-8 lg:px-10 xl:gap-10">
       <nav aria-label="Rubriques des paramètres" className="border-b pb-3 lg:border-b-0 lg:pb-0 lg:sticky lg:top-6">
-        <ul className="grid grid-cols-2 gap-1 sm:grid-cols-5 lg:grid-cols-1">
+        <ul className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
           {sectionIds.map((id) => {
             const { label, Icon } = sections[id];
             return (
@@ -69,7 +75,7 @@ export function SettingsPage({ section, checkout, recharge }: { section: Setting
               </li>
             );
           })}
-          <li className="col-span-2 sm:col-span-1">
+          <li>
             <Link {...followedSeriesLink} className={navLink}>
               <Bell aria-hidden="true" className="size-[17px] shrink-0" />
               Notifications
@@ -88,7 +94,9 @@ export function SettingsPage({ section, checkout, recharge }: { section: Setting
         {user ? (
           <>
             {section === "subscription" && <SubscriptionPanel ownerId={user._id} checkout={checkout} recharge={recharge} />}
+            {section === "moderation" && <ModerationPanel />}
             <ProfilePanel
+              ownerId={user._id}
               active={section === "profile"}
               image={user.image ?? undefined}
               name={user.name}

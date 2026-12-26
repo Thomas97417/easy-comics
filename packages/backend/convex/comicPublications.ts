@@ -98,6 +98,7 @@ export const get = query({
     ]);
     return {
       ...card,
+      readingDirection: publication.readingDirection, firstPageAlone: publication.firstPageAlone,
       pages,
       previousChapter: previous ? { _id: previous._id, title: previous.title } : null,
       nextChapter: next ? { _id: next._id, title: next.title } : null,

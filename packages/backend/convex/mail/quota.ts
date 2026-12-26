@@ -1,6 +1,7 @@
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
-export const dayMs = 86_400_000;
+import { dayMs } from "../../time";
+export { dayMs };
 
 function ceiling(value: string | undefined, fallback: number) {
   if (value === undefined) return fallback;

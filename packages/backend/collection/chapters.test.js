@@ -48,8 +48,9 @@ async function chapterDraft(t, title) {
 
 test("la publication crée un chapitre 1 ou ajoute à une série, et le fil mélange les séries par date", async () => {
   const t = setup();
+  // Distinguer les dates de publication sans déclencher les notifications pendant la mutation suivante.
   const publishChapter = (input) => {
-    jest.advanceTimersByTime(1);
+    jest.setSystemTime(Date.now() + 1);
     return t.mutation(publish, input);
   };
   const initial = { ...await chapterDraft(t, "Le début"), seriesTitle: "Les aventures" };
@@ -104,7 +105,7 @@ test("les derniers chapitres gardent le plus grand numéro public de chaque sér
   const first = await t.mutation(publish, { ...await chapterDraft(t, "Le début"), seriesTitle: "Les aventures" });
   const { series } = await t.query(api.comicPublications.get, { publicationId: first.publicationId });
   const seriesId = series._id;
-  jest.advanceTimersByTime(1);
+  jest.setSystemTime(Date.now() + 1);
   await t.mutation(publish, { ...await chapterDraft(t, "Le retour"), seriesId });
   const standalone = await t.run(async (ctx) => {
     const publication = await ctx.db.get(first.publicationId);
@@ -113,7 +114,7 @@ test("les derniers chapitres gardent le plus grand numéro public de chaque sér
       pages: publication.pages, likeCount: 0, commentCount: 0,
     });
   });
-  jest.advanceTimersByTime(1);
+  jest.setSystemTime(Date.now() + 1);
   const third = await t.mutation(publish, { ...await chapterDraft(t, "Le départ"), seriesId });
   const fourth = await t.mutation(publish, { ...await chapterDraft(t, "La fin"), seriesId });
 
@@ -145,7 +146,7 @@ test("mettre un chapitre en privé retire ses accès publics et conserve sa publ
   const original = await t.query(api.comicPublications.get, { publicationId });
   const creatorId = original.creator._id;
   const seriesId = original.series._id;
-  jest.advanceTimersByTime(1);
+  jest.setSystemTime(Date.now() + 1);
   const secondDraft = await chapterDraft(t, "La suite");
   const second = await t.mutation(publish, { ...secondDraft, seriesId });
   const changeVisibility = (projectId, published) => owner.mutation(api.comicProjects.setPublished, { projectId, published });
@@ -183,7 +184,7 @@ test("mettre un chapitre en privé retire ses accès publics et conserve sa publ
   expect((await t.query(api.comicSeries.list, { paginationOpts })).page).toEqual([]);
   expect((await t.query(api.comicSeries.list, { paginationOpts, sort: "vues" })).page).toEqual([]);
 
-  jest.advanceTimersByTime(1);
+  jest.setSystemTime(Date.now() + 1);
   const third = await t.mutation(publish, { ...await chapterDraft(t, "La fin"), seriesId });
   expect((await t.query(api.comicPublications.get, { publicationId: third.publicationId })).series.chapter).toBe(3);
   await changeVisibility(firstDraft.projectId, true);

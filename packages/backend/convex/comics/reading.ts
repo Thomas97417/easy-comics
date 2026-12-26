@@ -35,6 +35,7 @@ export const readingTables = {
     nextWasAvailable: v.optional(v.boolean()),
     updatedAt: v.optional(v.number()),
   })
+    .index("by_publication", ["progress.publicationId"])
     .index("by_user_and_target", ["userId", "targetId"])
     .index("by_user_and_update", ["userId", "updatedAt"]),
 };

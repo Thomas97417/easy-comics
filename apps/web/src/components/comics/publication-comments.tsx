@@ -14,6 +14,7 @@ import { comicActionMessage } from "@/lib/comic/errors";
 import { formatComicDate } from "@/lib/comic/format";
 import { cn } from "@/lib/utils";
 import { ComicLoading, ComicLoadMore, comicButton } from "./comic-layout";
+import { CommentActions } from "./comment-actions";
 
 function useCommentDraft() {
   const [body, setBody] = useState("");
@@ -82,6 +83,8 @@ export function PublicationComments({ publicationId, count, action }: { publicat
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <p className="text-sm font-bold wrap-anywhere">{comment.authorName}</p>
                 <time dateTime={new Date(comment._creationTime).toISOString()} className="text-xs text-muted-foreground">{formatComicDate(comment._creationTime)}</time>
+                {comment.editedAt && <span className="text-xs text-muted-foreground">Modifié</span>}
+                <CommentActions comment={comment} />
               </div>
               <p className="relative w-fit max-w-full rounded-xl bg-muted px-4 py-2.5 text-sm leading-6 wrap-anywhere whitespace-pre-wrap before:absolute before:bottom-full before:left-4 before:border-r-[11px] before:border-b-8 before:border-r-transparent before:border-b-muted">
                 {comment.body}
@@ -89,7 +92,7 @@ export function PublicationComments({ publicationId, count, action }: { publicat
             </li>
           ))}
         </ul>
-      ) : <p className="text-sm text-muted-foreground">Aucun commentaire pour le moment.</p>}
+      ) : <p className="text-sm text-muted-foreground">{count ? "Aucun commentaire visible sur cette page." : "Aucun commentaire pour le moment."}</p>}
       <ComicLoadMore status={status} onMore={() => loadMore(12)} />
     </section>
   );
