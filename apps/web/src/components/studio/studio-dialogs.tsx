@@ -20,6 +20,7 @@ const shortcuts = [
   ["Déplacer le projet ciblé", "Maj + ↑ / ↓"],
   ["Fermer le projet ciblé", "Suppr"],
   ["Changer de vue dans la barre du haut", "← / →"],
+  ["Fermer l’onglet de vue ciblé", "Suppr"],
   ["Redimensionner les vues depuis le séparateur", "← / →"],
   ["Annuler", "Ctrl / Cmd + Z"],
   ["Rétablir", "Ctrl / Cmd + Maj + Z"],

@@ -488,7 +488,9 @@ La barre latérale regroupe les conversations de l’agent sous chaque projet ou
 
 L’état d’enregistrement apparaît sous le titre du projet actif. Survolez un projet ou placez le focus sur sa ligne pour afficher **⋯** et **+**. Le menu **⋯** permet de renommer, configurer, enregistrer, publier ou exporter le projet. **+** ouvre une nouvelle conversation dans ce projet. Sur écran tactile, ces commandes sont directement visibles.
 
-En haut, choisissez **Agent IA**, **Planches**, **Trame** ou **Aperçu**. Pour travailler sur une planche en gardant la conversation visible, ouvrez **Planches** puis cliquez sur l’icône à deux colonnes **Scinder la vue**. Le menu voisin permet de choisir la vue de gauche ou de permuter les volets. Changez la vue de droite avec les onglets. Déplacez le séparateur à la souris ou avec les flèches du clavier.
+En haut, les onglets donnent accès à la conversation de l’agent, aux **Planches**, à la **Trame** et à l’**Aperçu**. Cliquez sur le titre de la conversation active pour changer de fil ou consulter les archives. Les flèches de navigation parcourent les vues déjà consultées dans le projet. **×** ferme un onglet de travail et **+** permet de le rouvrir ou de démarrer une conversation.
+
+Pour garder la conversation visible pendant le dessin, ouvrez **Planches** et choisissez **Scinder la vue**. Le titre du volet gauche reste au-dessus de son contenu quand vous déplacez le séparateur à la souris ou au clavier. Les onglets de droite changent le second volet. Le menu **Options de la vue partagée** permet de changer le volet de gauche ou de permuter les deux vues. Agrandissez un volet puis choisissez **Quitter la vue complète** pour retrouver les deux volets à la même largeur.
 
 Quand la zone de travail fait moins de 720 px de large, l’atelier affiche une seule vue à la fois. Sur téléphone, le bouton **Afficher les projets** ouvre la navigation.
 

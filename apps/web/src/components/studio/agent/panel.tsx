@@ -7,7 +7,6 @@ import type { AgentOptions, DirectProvider, ProviderConnections } from "@my-bett
 import { TurnProviderContext, useDraftSettings, useStudioAgent } from "./studio-agent";
 import { Chat, type ChatProps } from "./chat";
 import { AgentConnections } from "./connections";
-import { ConversationPicker } from "./conversations/picker";
 import { AgentLoading } from "./loading";
 import { AgentSetup } from "./setup";
 import { GuestAnnotations } from "./annotations/studio";
@@ -18,7 +17,6 @@ import type { AgentProps, ConversationKey, ConversationSummary, OpenConnections 
 type Props = AgentProps & {
   conversations: ConversationSummary[] | undefined;
   selected: ConversationKey;
-  select: (key: ConversationKey) => void;
   draftId?: string;
   start: () => void;
 };
@@ -43,7 +41,7 @@ export default function AgentPanel(props: Props) {
   );
 }
 
-function Chats({ conversations, selected, select, draftId, start, connections, keyPreviews, ...props }: Props & {
+function Chats({ conversations, selected, draftId, start, connections, keyPreviews, ...props }: Props & {
   conversations: ConversationSummary[];
   connections: ProviderConnections;
   keyPreviews?: ProviderKeyPreviews;
@@ -99,18 +97,9 @@ function Chats({ conversations, selected, select, draftId, start, connections, k
         tabIndex={-1}
         className={managingConnections ? undefined : "flex min-h-0 flex-1 flex-col outline-none"}
       >
-        <ConversationPicker
-          editor={props.editor}
-          conversations={conversations}
-          selected={selected}
-          visible={props.visible && !managingConnections}
-          select={select}
-          start={start}
-          composing={composing}
-        />
         {!hasConversation && (
           <p className="px-6 py-10 text-center text-sm text-balance text-muted-foreground">
-            Toutes les conversations sont archivées. Restaurez un fil ou créez une conversation avec le bouton +.
+            Toutes les conversations sont archivées. Restaurez un fil ou créez une conversation avec le bouton « Nouvelle conversation ».
           </p>
         )}
         {visited.map((key) => {

@@ -46,7 +46,7 @@ function RecentProject({ title, draftKey, search, onOpen }: {
 }
 
 export function ProjectSidebar({ account, lists, openDialog, ...projects }: Props) {
-  const { setOpenMobile } = useSidebar();
+  const { setOpenMobile, isMobile } = useSidebar();
   const { resolvedTheme, setTheme } = useTheme();
   const dark = resolvedTheme === "dark";
   const recent = lists?.groups.flatMap(({ items, series }) => items.flatMap(({ project, chapter, search }) => {
@@ -60,11 +60,11 @@ export function ProjectSidebar({ account, lists, openDialog, ...projects }: Prop
   }
   return (
     <Sidebar aria-label="Navigation de l’atelier">
-      <div className="flex h-13 shrink-0 items-center justify-between pr-3 pl-5 [&_.brand-name]:block">
+      <div className="flex h-12 shrink-0 items-center justify-between pr-3 pl-5 [&_.brand-name]:block">
         <BrandLink compact />
         <div className="flex items-center gap-1">
           <IconButton label="Ouvrir un projet" title="Rechercher un projet" onClick={() => show("open")}><Search /></IconButton>
-          <SidebarTrigger />
+          {isMobile && <SidebarTrigger />}
         </div>
       </div>
       <div className="space-y-0.5 px-2.5 pt-2">

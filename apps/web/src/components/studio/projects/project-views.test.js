@@ -52,10 +52,11 @@ test("la barre latérale ouvre un fil dans son projet et préserve les brouillon
   await open("Conversations · Les îles");
   fireEvent.click(sidebar.getAllByRole("button", { name: "Le départ" })[1]);
   await selected("Les îles");
-  await ui.findByRole("button", { name: /Changer de conversation.*Le départ/ });
+  const header = within(ui.getByRole("banner"));
+  await header.findByRole("button", { name: /Changer de conversation.*Le départ/ });
   expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: conversationKey });
   await open("Nouvelle conversation");
-  await ui.findByRole("button", { name: /Changer de conversation.*Nouvelle conversation/ });
+  await header.findByRole("button", { name: /Changer de conversation.*Nouvelle conversation/ });
   expect(router.state.location.search.conversation).toBeUndefined();
   fireEvent.click(sidebar.getAllByRole("button", { name: "Le phare" })[0]);
   await selected("L’orage");
@@ -90,10 +91,66 @@ test("les raccourcis d’un autre projet ciblent son menu et sa nouvelle convers
   expect(button("Agent IA").getAttribute("aria-pressed")).toBe("true");
 });
 
-test("la vue partagée garde le volet épinglé, se redimensionne au clavier et se permute", async () => {
+test("fermer puis rouvrir un onglet garde l’historique des vues et le projet actif", async () => {
+  const { ui, button, selected } = await mount();
+  const project = await selected("L’orage");
+  expect(button("Vue précédente").disabled).toBe(true);
+  fireEvent.click(button("Trame"));
+  fireEvent.click(button("Vue précédente"));
+  expect(button("Planches").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(button("Vue suivante"));
+  expect(button("Trame").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(button("Fermer l’onglet Trame"));
+  const bar = within(ui.getByRole("group", { name: "Vues du projet" }));
+  expect(bar.queryByRole("button", { name: "Trame" })).toBeNull();
+  fireEvent.mouseDown(button("Ouvrir un onglet"), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: "Trame" }));
+  expect(button("Trame").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.keyDown(button("Trame"), { key: "Delete" });
+  expect(bar.queryByRole("button", { name: "Trame" })).toBeNull();
+  expect(await selected("L’orage")).toBe(project);
+  fireEvent.click(button("Vue précédente"));
+  expect(button("Trame").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(button("Planches"));
+  expect(button("Vue suivante").disabled).toBe(true);
+});
+
+function enableSplit() {
   Object.defineProperty(window.HTMLElement.prototype, "clientWidth", {
     configurable: true, get() { return this.firstElementChild?.hasAttribute("data-view") ? 1100 : 0; },
   });
+}
+
+test("le bandeau suit la séparation et la vue complète restitue la paire et ses dimensions", async () => {
+  enableSplit();
+  const { ui, button } = await mount();
+  const bar = ui.getByRole("group", { name: "Vues du projet" });
+  fireEvent.click(button("Scinder la vue"));
+  const separator = () => ui.getByRole("separator", { name: "Redimensionner les vues" });
+  fireEvent.keyDown(separator(), { key: "ArrowLeft" });
+  const width = separator().getAttribute("aria-valuenow");
+  expect(bar.style.gridTemplateColumns).toStartWith(width + "px 1px");
+  fireEvent.click(button("Trame"));
+  fireEvent.click(button("Agrandir la vue de droite"));
+  expect(bar.style.gridTemplateColumns).toBe("");
+  expect(button("Agent IA").getAttribute("aria-pressed")).toBe("false");
+  expect(button("Trame").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(button("Quitter la vue complète"));
+  expect(separator().getAttribute("aria-valuenow")).toBe(width);
+  expect(button("Agent IA").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Trame").getAttribute("aria-pressed")).toBe("true");
+  expect(bar.firstElementChild.contains(button("Agent IA"))).toBe(true);
+  expect(bar.lastElementChild.contains(button("Trame"))).toBe(true);
+  fireEvent.mouseDown(button("Options de la vue partagée"), { button: 0 });
+  fireEvent.click(await ui.findByRole("menuitem", { name: "Agrandir la vue de gauche" }));
+  expect(button("Agent IA").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Trame").getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(button("Quitter la vue complète"));
+  expect(separator().getAttribute("aria-valuenow")).toBe(width);
+});
+
+test("la vue partagée garde le volet épinglé, se redimensionne au clavier et se permute", async () => {
+  enableSplit();
   const { ui, button } = await mount();
   fireEvent.click(button("Scinder la vue"));
   const separator = ui.getByRole("separator", { name: "Redimensionner les vues" });

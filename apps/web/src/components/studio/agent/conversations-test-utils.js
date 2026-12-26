@@ -167,7 +167,7 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
   const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   Object.assign(process.env, env);
   const { AgentView } = await import("./agent-view");
-  const { ViewTabs } = await import("../views/view-tabs");
+  const { StudioHeader } = await import("../studio-header");
   const { useStudioViews } = await import("../views/use-studio-views");
   const { StoryStudio, useStoryStudio } = await import("../script/story-studio");
   const { ScriptEditor } = await import("../script/script-editor");
@@ -220,7 +220,10 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
     const [opened, setOpened] = useState(false);
     const story = useStoryStudio(editor, opened, () => setOpened(true), () => views.reveal("chat"));
     return createElement(StudioAgentProvider, null, createElement(StoryStudio, { value: story },
-      createElement(ViewTabs, { views, activity: agentConversations.activity }),
+      createElement(StudioHeader, { views, editor, selection: agentConversations, onStart: () => {
+        agentConversations.start();
+        views.reveal("chat");
+      } }),
       createElement(AgentView, { editor, selection: agentConversations, closePanel: () => views.inspectCanvas() }),
       opened && createElement(ScriptEditor, { editor, save: {}, onClose: () => setOpened(false) }),
     ));

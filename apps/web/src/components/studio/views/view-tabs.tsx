@@ -1,95 +1,110 @@
-import { ArrowLeftRight, Check, ChevronDown, Columns2, Eye, MessageCircle, PanelsTopLeft, Waypoints } from "lucide-react";
+import { X } from "lucide-react";
+import type { KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
+import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { agentCompletionMessages } from "@/lib/comic/agent/notifications";
-import { ActivityIcon, type Activity } from "../agent/conversations/activity";
-import { IconButton, StudioMenu } from "../studio-controls";
-import type { StudioViews } from "./use-studio-views";
+import { cn } from "@/lib/utils";
+import { ActivityIcon } from "../agent/conversations/activity";
+import { ConversationPicker } from "../agent/conversations/picker";
+import type { useAgentConversations } from "../agent/use-agent-conversations";
+import { IconButton } from "../studio-controls";
+import type { StudioView, StudioViews } from "./use-studio-views";
+import { viewInfo } from "./view-menu";
 
-const tabs = [
-  { id: "chat", label: "Agent IA", Icon: MessageCircle },
-  { id: "canvas", label: "Planches", Icon: PanelsTopLeft },
-  { id: "script", label: "Trame", Icon: Waypoints },
-  { id: "preview", label: "Aperçu", Icon: Eye },
-] as const;
+export type ViewTabProps = {
+  editor: ComicEditor;
+  views: StudioViews;
+  selection: ReturnType<typeof useAgentConversations>;
+};
 
-function SplitControls({ views }: { views: StudioViews }) {
-  const { left, main, single, pin } = views;
-  if (!views.canSplit) return null;
+export function navigateTabs(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+  const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-view-tab]"));
+  const index = buttons.indexOf(event.target as HTMLButtonElement);
+  if (index < 0) return;
+  event.preventDefault();
+  const step = event.key === "ArrowRight" ? 1 : -1;
+  const next = buttons[(index + buttons.length + step) % buttons.length];
+  next.focus();
+  if (next.getAttribute("aria-pressed") !== "true") next.click();
+}
+
+function ViewTab({ id, editor, selection, views }: ViewTabProps & { id: StudioView }) {
+  const { label, Icon } = viewInfo[id];
+  const { conversations, current, selected, draftId, select } = selection;
+  const chat = id === "chat";
+  const pinned = id === views.left;
+  const active = views.showing(id);
+  const picker = chat && active && conversations;
+  const composing = draftId !== undefined && selected === draftId;
+  const title = chat ? current?.title ?? (composing ? "Nouvelle conversation" : label) : label;
+  const status = chat && selection.activity;
+  const message = status && (status === "working" ? "Génération en cours" : agentCompletionMessages[status]);
+  const notification = status === "answered" ? "Nouveau résultat" : message;
+  const hint = pinned ? "Agrandir la vue de gauche" : views.left ? "Afficher à droite · " + title : title;
+  const closable = !pinned && !chat;
   return (
-    <div className="flex shrink-0 items-center border-l pl-2">
-      <IconButton label={left ? "Quitter la vue partagée" : "Scinder la vue"} aria-pressed={!!left}
-        title={left ? "Garder la vue de droite" : "Afficher deux vues côte à côte"}
-        onClick={() => left ? single(main) : pin("chat")}>
-        <Columns2 className="size-[17px]" />
-      </IconButton>
-      <DropdownMenu>
-        <DropdownMenuTrigger render={<IconButton label="Options de la vue partagée" className="w-5" />}>
-          <ChevronDown className="size-3.5" />
-        </DropdownMenuTrigger>
-        <StudioMenu align="end" className="min-w-48">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Afficher à gauche</DropdownMenuLabel>
-            {tabs.map(({ id, label, Icon }) => (
-              <DropdownMenuItem key={id} onClick={() => pin(id)}>
-                <Icon /> {label}{left === id && <Check className="ml-auto text-primary" />}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
-          {left && <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => pin(main)}><ArrowLeftRight /> Permuter les vues</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => single(left)}>Garder la vue de gauche</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => single(main)}>Garder la vue de droite</DropdownMenuItem>
-          </>}
-        </StudioMenu>
-      </DropdownMenu>
+    <div className={cn(
+      "group/tab relative flex h-[30px] min-w-0 flex-1 items-center rounded-lg",
+      active && !pinned && "@max-[575px]/strip:flex-[1.25]",
+      !pinned && (chat ? "max-w-64" : "max-w-52"),
+      active ? "text-foreground" : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
+      active && !pinned && "bg-foreground/[0.09]",
+      !active && "before:absolute before:-left-0.5 before:h-3.5 before:w-px before:bg-border first:before:hidden",
+      !active && "@max-[455px]/strip:w-8 @max-[455px]/strip:flex-none @max-[455px]/strip:before:hidden",
+    )}>
+      <Button type="button" variant="ghost" data-view-tab={id}
+        title={hint} aria-pressed={active} aria-keyshortcuts={closable ? "Delete" : undefined}
+        aria-label={notification ? label + " " + notification : label}
+        onClick={() => pinned ? views.maximize(id) : views.reveal(id)}
+        onAuxClick={event => { if (closable && event.button === 1) views.dismiss(id); }}
+        onKeyDown={event => {
+          if (event.key !== "Delete" || event.repeat || !closable) return;
+          event.preventDefault();
+          const group = event.currentTarget.closest("[data-studio-views]");
+          views.dismiss(id);
+          requestAnimationFrame(() => {
+            const active = group?.querySelectorAll<HTMLElement>('[data-view-tab][aria-pressed="true"]');
+            active?.[active.length - 1]?.focus({ preventScroll: true });
+          });
+        }}
+        className={cn(
+          "h-full min-w-0 flex-1 justify-start gap-2 rounded-lg border-0 px-2.5 text-[13px] font-normal hover:bg-transparent dark:hover:bg-transparent",
+          !picker && "@max-[575px]/strip:gap-1.5 @max-[575px]/strip:px-1.5",
+          !active && "@max-[455px]/strip:justify-center @max-[455px]/strip:px-0",
+          picker && "w-6 flex-none gap-1 pr-0 pl-2",
+        )}>
+        <Icon aria-hidden="true" className="size-[15px]" />
+        {!picker && <span className={cn("truncate", !active && "@max-[455px]/strip:hidden")}>{title}</span>}
+        {status && message && (
+          <span title={message} className={cn("shrink-0", picker ? "absolute top-0 left-0" :
+            "@max-[455px]/strip:absolute @max-[455px]/strip:top-0.5 @max-[455px]/strip:right-0.5")}>
+            <ActivityIcon activity={status} compact />
+            <span className="sr-only">{notification}</span>
+          </span>
+        )}
+      </Button>
+      {picker && (
+        <ConversationPicker key={editor.draftKey} editor={editor} conversations={conversations}
+          selected={selected} select={select} composing={composing} />
+      )}
+      {closable && (
+        <IconButton label={"Fermer l’onglet " + label} onClick={() => views.dismiss(id)}
+          className={cn(
+            "mr-1 size-6 rounded-md text-muted-foreground hover:bg-foreground/10 hover:text-foreground",
+            !active && "opacity-0 group-hover/tab:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 @max-[575px]/strip:hidden",
+            "@max-[300px]/strip:hidden",
+          )}>
+          <X className="size-3.5" />
+        </IconButton>
+      )}
     </div>
   );
 }
 
-export function ViewTabs({ views, activity }: { views: StudioViews; activity?: Activity }) {
-  return (
-    <div className="flex shrink-0 items-center gap-2">
-      <div role="group" aria-label="Vues du projet" className="flex min-w-0 items-center gap-1"
-        onKeyDown={event => {
-          if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-          event.preventDefault();
-          const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
-          const index = buttons.indexOf(event.target as HTMLButtonElement);
-          const next = buttons[(index + buttons.length + (event.key === "ArrowRight" ? 1 : -1)) % buttons.length];
-          next?.focus();
-          next?.click();
-        }}>
-        {tabs.map(({ id, label, Icon }) => {
-          const pinned = views.left === id;
-          const active = views.showing(id);
-          const status = id === "chat" && activity;
-          const hint = pinned ? "Afficher uniquement " + label : views.left ? "Afficher à droite · " + label : label;
-          return (
-            <Button key={id} type="button" variant="ghost" title={hint} aria-pressed={active}
-              onClick={() => pinned ? views.single(id) : views.reveal(id)}
-              className={cn(
-                "relative h-8 gap-1.5 rounded-lg border-0 px-2 text-[13px] font-medium text-muted-foreground hover:text-foreground",
-                "@min-[1070px]/studio:px-3 @max-[410px]/studio:text-xs @max-[410px]/studio:px-1.5 @max-[355px]/studio:px-1",
-                active && "bg-muted text-foreground dark:bg-muted dark:hover:bg-muted",
-              )}>
-              <Icon aria-hidden="true" className={cn("size-4 @max-[510px]/studio:hidden", active && "text-primary")} />
-              {label}
-              {pinned && <span aria-hidden="true" className="absolute bottom-0 left-2 h-0.5 w-4 rounded-full bg-brand" />}
-              {status && <span title={status === "working" ? "Génération en cours" : agentCompletionMessages[status]}>
-                <ActivityIcon activity={status} compact />
-                <span className="sr-only">{status === "working" ? "Génération en cours" :
-                  status === "answered" ? "Nouveau résultat" : agentCompletionMessages[status]}</span>
-              </span>}
-            </Button>
-          );
-        })}
-      </div>
-      <SplitControls views={views} />
-    </div>
-  );
+export function ViewTabs({ pinned, ...props }: ViewTabProps & { pinned?: boolean }) {
+  const { left, tabs } = props.views;
+  return tabs.filter(id => pinned ? id === left : id !== left).map(id => (
+    <ViewTab key={id} id={id} {...props} />
+  ));
 }

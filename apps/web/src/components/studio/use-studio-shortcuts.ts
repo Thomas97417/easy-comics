@@ -42,7 +42,7 @@ export function useStudioShortcuts(
       return;
     if (event.target instanceof HTMLElement && event.target.closest("[data-slot='sidebar']") &&
       !event.target.closest("[role='tab']")) return;
-    if (event.target instanceof HTMLElement && event.target.closest("[role='tablist']") &&
+    if (event.target instanceof HTMLElement && event.target.closest("[role='tablist'], [data-studio-views]") &&
       (event.key.startsWith("Arrow") || event.key === "Delete" || event.key === "Backspace")) return;
     const layerShortcut = matchLayerShortcut(event);
     if (layerShortcut) {

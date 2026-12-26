@@ -231,7 +231,7 @@ function StudioEditor({ project, conversation, ownerId }: { project: ComicProjec
         </ProjectNavigationContent>
         <ProjectActions editor={editor} save={save} openDialog={setDialog}
           startChat={startChat} conversations={agentConversations.conversations} />
-        <StudioHeader ready={editor.ready} views={views} activity={agentConversations.activity} />
+        <StudioHeader editor={editor} views={views} selection={agentConversations} onStart={startChat} />
         <MangaEditorContext value={manga}>
           <TraceCanvasProvider page={preview.page} onVisit={({ pageId, layerIds, reviewId }) => locate(pageId, layerIds, reviewId)}>
             <ViewPanes views={views}

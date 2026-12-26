@@ -10,7 +10,7 @@ const AgentPanel = lazy(() => import("./panel"));
 type Props = Omit<AgentProps, "visible"> & { selection: ReturnType<typeof useAgentConversations> };
 
 export function AgentView({ selection, ...props }: Props) {
-  const { conversations, selected, select, draftId, start, visible } = selection;
+  const { conversations, selected, draftId, start, visible } = selection;
   const annotating = useContext(StudioAnnotationContext)?.active;
   const referencing = !!useContext(StoryStudio)?.references && !!conversations;
   const [started, setStarted] = useState(false);
@@ -22,7 +22,7 @@ export function AgentView({ selection, ...props }: Props) {
       className={visible ? "@container/chat flex min-h-0 min-w-0 flex-col bg-background" : undefined}>
       <Suspense fallback={<AgentLoading />}>
         <AgentPanel {...props} visible={visible} conversations={conversations}
-          selected={selected} select={select} draftId={draftId} start={start} />
+          selected={selected} draftId={draftId} start={start} />
       </Suspense>
     </aside>
   );
