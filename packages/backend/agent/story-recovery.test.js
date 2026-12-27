@@ -81,20 +81,52 @@ test("Apex · après sept lectures, un lot refusé et une réponse illisible, l�
   expect(plan.links[0].from).toBe("a");
 });
 
-test("huit lectures laissent les deux outils d’écriture et une correction par périmètre", async () => {
+test("l’agent peut consulter les fiches après huit lectures puis résoudre plusieurs refus successifs", async () => {
   const { turn, calls } = await run(
     ...pages.map(page => toolCalls(["inspectPage", { pageId: page.id, offset: 0 }])),
+    toolCalls(["readReferences", { kind: "character" }], ["readStoryGraph", { scope: "chapter", offset: 0 }]),
     toolCalls(invalid, ["proposeReferences", { cards: [{ ...card, number: 7 }] }]),
+    toolCalls(proposal({ ...chapter, nodes: [{ id: "new:a" }] }),
+      ["proposeReferences", { cards: [{ ...card, number: 0 }] }]),
+    toolCalls(proposal({ ...chapter, nodes: [{ ...chapter.nodes[0], thread: "absent" }] })),
+    toolCalls(proposal({ ...chapter, nodes: [{ ...chapter.nodes[0], pageId: "absente" }] })),
     toolCalls(proposal(chapter), update), answer,
   );
-  expect(tools(calls[8]).sort()).toEqual(["proposeReferences", "proposeStoryChanges"]);
-  expect(tools(calls[9]).sort()).toEqual(tools(calls[8]).sort());
-  expect(calls[10].tool_choice).toBe("none");
+  expect(tools(calls[8])).toContain("readReferences");
+  expect(tools(calls[13])).toContain("proposeStoryChanges");
+  expect(tools(calls[13])).toContain("proposeReferences");
+  expect(calls.every(call => call.tool_choice !== "none")).toBe(true);
   expect(turn.status).toBe("answered");
-  expect(turn.operations.slice(8, 10)).toMatchObject([
-    { status: "corrected" }, { status: "corrected", detail: expect.stringContaining("Numéro de fiche") },
-  ]);
+  expect(turn.operations.filter(op => op.tool === "proposeStoryChanges").map(op => op.status))
+    .toEqual(["corrected", "corrected", "corrected", "corrected", "done"]);
+  expect(turn.operations.filter(op => op.tool === "proposeReferences").map(op => op.status))
+    .toEqual(["corrected", "corrected", "done"]);
   expect(turn.storyProposals).toHaveLength(2);
+});
+
+test("varier les identifiants sans résoudre le même refus ne prolonge pas la demande", async () => {
+  const attempts = [1, 2, 3, 4].map(n => toolCalls(proposal({ ...chapter,
+    links: [{ ...chapter.links[0], from: "inconnue-" + n }] })));
+  const { turn, calls } = await run(...attempts, { message: "Lien à préciser", commands: [] });
+  expect(calls[4].tool_choice).toBe("none");
+  expect(turn.status).toBe("answered");
+  expect(turn.storyProposals).toBeUndefined();
+  expect(JSON.stringify(turn)).not.toContain("inconnue-");
+});
+
+test("le quota reste vérifié avant le dixième appel, même après neuf lectures utiles", async () => {
+  process.env.TRAME_MONTHLY_USD = "0.45";
+  const { alice, usage, queued, state } = await subscriber();
+  const calls = respond(...pages.map(page => toolCalls(["inspectPage", { pageId: page.id, offset: 0 }])),
+    toolCalls(["readStoryGraph", { scope: "chapter", offset: 0 }]), toolCalls(proposal(chapter)), answer);
+  await alice.mutation(agent.turns.send, args);
+  while (queued.length) await queued.shift()();
+  expect(calls).toHaveLength(9);
+  expect((await usage()).remaining).toBe(0);
+  const [turn] = (await state()).turns;
+  expect(turn).toMatchObject({ status: "failed", error: expect.stringContaining("Quota Trame"), calls: 9 });
+  expect(turn.operations).toHaveLength(9);
+  expect(turn.storyProposals).toBeUndefined();
 });
 
 test("une relation hors schéma est signalée sans exposer les paramètres du modèle", async () => {

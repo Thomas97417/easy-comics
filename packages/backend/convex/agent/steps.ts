@@ -1,5 +1,5 @@
 import { fileId } from "../files/model";
-import { ConvexError, v } from "convex/values";
+import { ConvexError, getConvexSize, v } from "convex/values";
 import { reserve, settle } from "../billing/quota";
 import { internalMutation, mutation, type MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
@@ -172,12 +172,19 @@ export const advance = internalMutation({
       await pausePlanning(ctx, { ...turn, checkpoint, operations, planningUsage: clearDraft(turn.planningUsage) });
       return true;
     }
-    await settle(ctx, turn);
-    await ctx.db.patch(id, {
+    const update = {
       checkpoint, operations, partial: undefined, planningUsage: clearDraft(turn.planningUsage), running: false, step: step + 1,
       pendingInput: "pendingInput" in next ? next.pendingInput : undefined,
       ...("pendingInput" in next && next.storyProposals && { storyProposals: next.storyProposals }),
-    });
+    };
+    // Measure the actual handoff (including system fields) before committing
+    // the successor. A storage failure must not look like a provider outage.
+    if (getConvexSize({ ...turn, ...update, reservation: undefined }) > 1024 * 1024) {
+      await failTurn(ctx, turn, "Le contexte de cette préparation est trop volumineux. Réduisez les références ou divisez la demande.");
+      return false;
+    }
+    await settle(ctx, turn);
+    await ctx.db.patch(id, update);
     await schedule(ctx, id, step + 1);
     return true;
   },

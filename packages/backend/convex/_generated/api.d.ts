@@ -43,6 +43,7 @@ import type * as agent_storyTools from "../agent/storyTools.js";
 import type * as agent_storyWorkspace from "../agent/storyWorkspace.js";
 import type * as agent_studio from "../agent/studio.js";
 import type * as agent_tables from "../agent/tables.js";
+import type * as agent_toolRounds from "../agent/toolRounds.js";
 import type * as agent_tools from "../agent/tools.js";
 import type * as agent_turns from "../agent/turns.js";
 import type * as agent_vault from "../agent/vault.js";
@@ -167,6 +168,7 @@ declare const fullApi: ApiFromModules<{
   "agent/storyWorkspace": typeof agent_storyWorkspace;
   "agent/studio": typeof agent_studio;
   "agent/tables": typeof agent_tables;
+  "agent/toolRounds": typeof agent_toolRounds;
   "agent/tools": typeof agent_tools;
   "agent/turns": typeof agent_turns;
   "agent/vault": typeof agent_vault;
