@@ -6,12 +6,29 @@ import { cn } from "@/lib/utils";
 export const comicWidth = "mx-auto w-full max-w-[90rem] px-5 sm:px-8 lg:px-[min(5.55vw,5rem)]";
 export const comicHeadline = "comic-type print-title";
 export const comicButton = "h-10 gap-2 rounded-md px-4 text-sm font-semibold";
+export const collectionCreateButton = "mr-0.5 mb-0.5 h-9 rounded-lg px-3 text-[13px] font-bold shadow-[2px_2px_0_var(--foreground)] @max-[24rem]/toolbar:px-2 pointer-coarse:h-11";
 
 export function ComicCollectionPage({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <main className="print-panel">
       <div className={cn(comicWidth, className)}>{children}</div>
     </main>
+  );
+}
+
+export function ComicCollectionHeader({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <header className="@container/toolbar">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-4 @max-[20rem]/toolbar:-mx-2 @min-[30rem]/toolbar:pb-6">
+        <h1 className="comic-type flex items-center gap-2 text-[clamp(1.25rem,4cqw,2.25rem)] @max-[20rem]/toolbar:text-[1.125rem] @min-[26rem]/toolbar:gap-3 @min-[30rem]/toolbar:text-[clamp(1.65rem,4cqw,2.25rem)]">
+          <img alt="" src="/trame.svg" className="hidden w-[0.94em] @min-[25rem]/toolbar:block" />
+          {title}
+        </h1>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1 @min-[30rem]/toolbar:gap-3">
+          {children}
+        </div>
+      </div>
+    </header>
   );
 }
 

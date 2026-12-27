@@ -51,7 +51,7 @@ function client(overrides, pages = [[]]) {
   };
 }
 
-function header(convex, viewer = { liked: true, own: false }) {
+function header(convex, viewer = { liked: false, followedSeries: true, own: false }) {
   const series = { _id: "mars", title: "Mars", chapterCount: 1, likeCount: 1, viewCount: 4, viewer };
   return renderWithRouter(createElement(SeriesHeader, { series, chapters: [], hasMore: false }), convex);
 }
@@ -136,7 +136,7 @@ test("l’interrupteur général met toutes les alertes en pause sans toucher au
 });
 
 test("la cloche reste réservée aux lecteurs qui suivent la série", () => {
-  for (const viewer of [{ liked: false, own: false }, { liked: true, own: true }]) {
+  for (const viewer of [{ liked: true, followedSeries: false, own: false }, { followedSeries: true, own: true }]) {
     const ui = header(client(), viewer);
     expect(ui.queryByRole("button", { name: /Alertes par e-mail/ })).toBeNull();
     ui.unmount();

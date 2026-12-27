@@ -8,6 +8,7 @@ import { unpublished } from "@/lib/comic/versions";
 import { cn } from "@/lib/utils";
 import type { CollectionLayout } from "../layout-toggle";
 import { PortraitCover } from "../publication-portrait";
+import { StoredProjectCard } from "./project-organization";
 import { ProjectActions } from "./project-actions";
 import { ProjectCover } from "./project-cover";
 
@@ -36,6 +37,7 @@ function ProjectStatus({ project, list }: { project: SavedProject; list: boolean
 }
 
 export function ProjectCard({ project, layout }: { project: SavedProject; layout: CollectionLayout }) {
+  if (project.folder) return <StoredProjectCard project={project} />;
   const { title, chapter, pageCount, webtoon, updatedAt } = project;
   const list = layout === "list";
   const coverClass = list

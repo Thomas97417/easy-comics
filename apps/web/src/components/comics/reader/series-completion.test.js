@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { act, fireEvent } from "@testing-library/react/pure";
+import { act, fireEvent, waitFor } from "@testing-library/react/pure";
 import { getFunctionName } from "convex/server";
 import { createElement } from "react";
 import { ContinueReading } from "@/components/landing/continue-reading";
@@ -53,6 +53,53 @@ function showPage(reader, bottom = 500, right = 600) {
   fireEvent.scroll(window);
 }
 
+test("une fin invitée est envoyée avant le chapitre suivant, même quand la première vue attend le serveur", async () => {
+  const original = globalThis.IntersectionObserver;
+  const observers = new Map();
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { this.callback = callback; }
+    observe(image) {
+      this.image = image;
+      observers.set(image, () => this.callback([{ isIntersecting: true, intersectionRatio: 1 }]));
+    }
+    disconnect() { observers.delete(this.image); }
+  };
+  const writes = [];
+  const delayed = Promise.withResolvers();
+  const client = {
+    mutation(reference, args) {
+      expect(getFunctionName(reference)).toBe("comicViews:record");
+      writes.push(args);
+      return writes.length === 1 ? delayed.promise : Promise.resolve(null);
+    },
+  };
+  try {
+    const reader = renderReader(["1", "2"], "album", "ep2", client,
+      { chapter: 2, previousChapter: { _id: "ep1", title: "Début" } });
+    showPage(reader);
+    observers.get(reader.view.querySelector("img"))();
+    await waitFor(() => expect(writes).toHaveLength(1));
+    const { visitorKey, previous } = writes[0];
+    expect(previous.publicationId).toBe("ep1");
+    expect(previous.visitorKey).not.toBe(visitorKey);
+    expect(writes[0].page).toBe(0);
+    reader.key("ArrowRight");
+    showPage(reader);
+    expect(writes[1]).toEqual({ visitorKey, publicationId: "ep2", page: 1, finished: true });
+    reader.unmount();
+    const next = renderReader(["1"], "album", "ep3", client,
+      { chapter: 3, previousChapter: { _id: "ep2", title: "Milieu" } });
+    showPage(next);
+    observers.get(next.view.querySelector("img"))();
+    await waitFor(() => expect(writes).toHaveLength(3));
+    expect(writes[2].previous).toEqual({ publicationId: "ep2", visitorKey });
+    expect(writes[2].finished).toBe(true);
+  } finally {
+    delayed.resolve(null);
+    globalThis.IntersectionObserver = original;
+  }
+});
+
 test("la reprise invitée passe au chapitre disponible sans le signaler comme une nouveauté", () => {
   const first = renderReader(["1", "2"], "album", "ch1", undefined, { nextChapter: { _id: "ch2", title: "Suite" } });
   first.key("ArrowRight");
@@ -71,10 +118,11 @@ test("la reprise invitée passe au chapitre disponible sans le signaler comme un
     },
   };
   const home = renderWithRouter(createElement(ContinueReading), client);
-  expect(home.queryByText("Nouveau chapitre")).toBeNull();
+  expect(home.queryByText("Nouveau")).toBeNull();
   const link = home.getByRole("link", { name: /Reprendre L’envol, Chapitre 2 sur 2, Page 1 sur 3/ });
   expect(link.getAttribute("href")).toBe("/publications/ch2");
-  expect(home.getByRole("progressbar").position).toBe(0.5);
+  expect(home.queryByRole("progressbar")).toBeNull();
+  expect(link.textContent).toContain("Ch. 2/2 · p. 1");
   home.unmount();
 
   const detail = renderWithRouter(createElement(SeriesReadLink, { series, chapters: [], hasMore: true }), client);
@@ -128,7 +176,7 @@ test("la double page finale termine la série et le premier inédit la fait réa
   act(() => saveProgress(key, { ...original, index: 4 }, 1));
   expect(home.queryByRole("link")).toBeNull();
   client.publish();
-  expect(home.getByText("Nouveau chapitre")).toBeTruthy();
+  expect(home.getByText("Nouveau")).toBeTruthy();
   const resume = home.getByRole("link", { name: /Nouveau chapitre, Chapitre 3 sur 3, Page 1 sur 6/ });
   expect(resume.getAttribute("href")).toBe("/publications/ch3");
   expect(home.queryByRole("button")).toBeNull();

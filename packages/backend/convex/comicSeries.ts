@@ -14,10 +14,12 @@ import { catalogFilters, catalogPage, rankedSeries, seriesSort, validateCatalogF
 import { pendingTagCombinations, syncTagCombination, tagCombinationPage } from "./comics/tagCombinations";
 import {
   chapterSeries, comicText, creatorRelationship, findProjectByDraft, normalizeSearchText, publicationCard,
-  publicCreatorSeries, requireComicUser, seriesCard, seriesLike,
+  publicCreatorSeries, requireComicUser, seriesCard, seriesRelationship,
 } from "./comics/shared";
 import { pendingUsage, usageTotals } from "./comics/tagTotals";
-import { releaseInfo } from "./comics/seriesInfo";
+import { fileId } from "./files/model";
+import { replaceCover } from "./comics/covers";
+import { illustratedSeries, releaseInfo } from "./comics/seriesInfo";
 import { legacyCards } from "./agent/cardSeries";
 import { mergedGuide, saveGuide, seriesGuide } from "./agent/seriesGuide";
 import { getViewCounter } from "./comics/views";
@@ -31,68 +33,104 @@ function normalizedRelease(info: Infer<typeof releaseInfo>) {
   };
 }
 
-export const create = mutation({
-  args: {
-    releaseInfo: v.optional(releaseInfo), notes: v.optional(v.string()), webtoon: v.optional(v.literal(true)),
-    title: v.string(), description: v.string(), tags: v.optional(v.array(v.string())),
-  },
-  handler: async (ctx, { title, description, tags = [], webtoon, releaseInfo, notes }) => {
-    const user = await requireComicUser(ctx);
-    if (!validSeriesTags(tags)) throw new ConvexError(invalidSeriesTags);
-    const entry = {
-      tags, webtoon, releaseInfo: releaseInfo && normalizedRelease(releaseInfo),
-      title: comicText(title, maxComicTitleLength, "Le titre", true),
-      description: comicText(description, maxSynopsisLength, "Le résumé"),
-    };
-    await rateLimiter.limit(ctx, "createSeries", { key: user._id, throws: true });
-    const id = await ctx.db.insert("series", {
-      ...entry,
-      searchText: normalizeSearchText(entry.title),
-      isSearchable: false,
-      ownerId: user._id,
-      chapterCount: 0,
-      likeCount: 0,
-    });
-    if (notes) {
-      const series = { _id: id, title: entry.title, ownerId: user._id };
-      await saveGuide(ctx, series, await mergedGuide(ctx, series, []), notes);
-    }
-    await recordCreations(ctx, user._id);
-    return { _id: id, ...entry, chapterCount: 0 };
-  },
+const creation = v.object({
+  releaseInfo: v.optional(releaseInfo), notes: v.optional(v.string()), webtoon: v.optional(v.literal(true)),
+  title: v.string(), description: v.string(), tags: v.optional(v.array(v.string())),
 });
+
+async function createSeries(ctx: MutationCtx, { title, description, tags = [], webtoon, releaseInfo, notes }: Infer<typeof creation>) {
+  const user = await requireComicUser(ctx);
+  if (!validSeriesTags(tags)) throw new ConvexError(invalidSeriesTags);
+  const entry = {
+    tags, webtoon, releaseInfo: releaseInfo && normalizedRelease(releaseInfo),
+    title: comicText(title, maxComicTitleLength, "Le titre", true),
+    description: comicText(description, maxSynopsisLength, "Le résumé"),
+  };
+  await rateLimiter.limit(ctx, "createSeries", { key: user._id, throws: true });
+  const id = await ctx.db.insert("series", {
+    ...entry,
+    searchText: normalizeSearchText(entry.title),
+    isSearchable: false,
+    ownerId: user._id,
+    chapterCount: 0,
+    likeCount: 0,
+  });
+  if (notes) {
+    const series = { _id: id, title: entry.title, ownerId: user._id };
+    await saveGuide(ctx, series, await mergedGuide(ctx, series, []), notes);
+  }
+  await recordCreations(ctx, user._id);
+  return { _id: id, ...entry, chapterCount: 0 };
+}
+
+export const create = mutation({ args: creation.fields, handler: createSeries });
 
 type SeriesChanges = {
   seriesId: Id<"series">;
   title?: string;
+  description?: string;
+  resetCover?: boolean;
+  webtoon?: boolean;
   tags?: string[];
   releaseInfo?: Infer<typeof releaseInfo>;
   notes?: string;
   previousNotes?: string;
 };
 
-async function updateSeries(ctx: MutationCtx, { seriesId, tags, title, releaseInfo, notes, previousNotes }: SeriesChanges) {
+async function updateSeries(ctx: MutationCtx, changes: SeriesChanges) {
+  const { seriesId, tags, title, description, resetCover, webtoon, releaseInfo, notes, previousNotes } = changes;
   const user = await requireComicUser(ctx);
   if (tags !== undefined && !validSeriesTags(tags)) throw new ConvexError(invalidSeriesTags);
   const series = await chapterSeries(ctx, seriesId, user._id);
   if (!series) throw new ConvexError("Série introuvable.");
   await rateLimiter.limit(ctx, "creatorEdit", { key: user._id, throws: true });
+  if (webtoon !== undefined && webtoon !== !!series.webtoon) {
+    const draft = await ctx.db.query("comicProjects").withIndex("by_series_drafts", q =>
+      q.eq("ownerId", user._id).eq("targetSeries", seriesId)).first();
+    const scheduled = await ctx.db.query("comicProjects").withIndex("by_owner_and_schedule", q =>
+      q.eq("ownerId", user._id).gt("scheduled.at", undefined)).filter(q => q.eq(q.field("scheduled.seriesId"), seriesId)).first();
+    if (series.chapterCount || draft || scheduled) {
+      throw new ConvexError("Le format ne peut changer que pour une série sans chapitre, brouillon ni programmation.");
+    }
+  }
   if (notes !== undefined) await saveGuide(ctx, series, await seriesGuide(ctx, series), notes, previousNotes);
   const name = title === undefined ? undefined : comicText(title, maxComicTitleLength, "Le titre", true);
   await ctx.db.patch(seriesId, {
+    ...(webtoon !== undefined && { webtoon: webtoon || undefined }),
+    ...(description !== undefined && { description: comicText(description, maxSynopsisLength, "Le résumé") }),
     ...(tags !== undefined && { tags }),
     ...(releaseInfo && { releaseInfo: normalizedRelease(releaseInfo) }),
     ...(name && { title: name, searchText: normalizeSearchText(name) }),
   });
+  if (resetCover) await replaceCover(ctx, series);
   await syncSeriesCatalog(ctx, seriesId);
 }
 
 export const setTags = mutation({
   args: {
+    description: v.optional(v.string()), resetCover: v.optional(v.boolean()), webtoon: v.optional(v.boolean()),
     seriesId: v.id("series"), tags: v.array(v.string()), title: v.optional(v.string()),
     releaseInfo: v.optional(releaseInfo), notes: v.optional(v.string()), previousNotes: v.optional(v.string()),
   },
   handler: (ctx, args) => updateSeries(ctx, args),
+});
+
+export const checkCover = internalMutation({
+  args: { seriesId: v.optional(v.id("series")) },
+  handler: async (ctx, { seriesId }) => {
+    const user = await requireComicUser(ctx);
+    if (seriesId && !(await chapterSeries(ctx, seriesId, user._id))) throw new ConvexError("Série introuvable.");
+    await rateLimiter.limit(ctx, "r2Upload", { key: user._id, throws: true });
+  },
+});
+
+export const saveIllustrated = internalMutation({
+  args: { ...illustratedSeries, file: fileId },
+  handler: async (ctx, { file, seriesId, ...fields }) => {
+    if (seriesId) await updateSeries(ctx, { seriesId, ...fields });
+    const id = seriesId ?? (await createSeries(ctx, { ...fields, webtoon: fields.webtoon || undefined }))._id;
+    await replaceCover(ctx, (await ctx.db.get(id))!, file);
+  },
 });
 
 export const rename = mutation({
@@ -106,6 +144,7 @@ async function ownedSeries(ctx: QueryCtx, entry: Doc<"series">, pending?: Awaite
     webtoon: entry.webtoon, releaseInfo: entry.releaseInfo, tags: tagsForSeries(entry),
     notes: (await seriesGuide(ctx, entry, pending)).text || undefined,
     publishedChapterCount: publicChapterCount(entry),
+    customCover: entry.customCover,
     cover: entry.cover ? await fileUrl(ctx, entry.searchThumbnail ?? entry.cover) : null,
   };
 }
@@ -299,16 +338,20 @@ export const get = query({
       : await ctx.db.query("series").withIndex("by_slug", (q) => q.eq("slug", seriesId)).unique();
     if (!entry?.creatorId || !publicChapterCount(entry)) return null;
     const viewer = await authComponent.safeGetAuthUser(ctx);
-    const [card, like, follow, latestChapter] = await Promise.all([
+    const [card, relationship, follow, latestChapter] = await Promise.all([
       seriesCardWithViews(ctx, entry, true),
-      viewer ? seriesLike(ctx, entry._id, viewer._id) : null,
+      viewer ? seriesRelationship(ctx, entry._id, viewer._id) : null,
       viewer ? creatorRelationship(ctx, entry.creatorId, viewer._id) : null,
       latestChapterNumber(ctx, entry),
     ]);
     return {
       ...card,
       latestChapter,
-      viewer: viewer ? { liked: !!like, following: !!follow, own: viewer._id === entry.ownerId } : null,
+      followCount: entry.followCount ?? entry.likeCount,
+      viewer: viewer ? {
+        liked: !!relationship?.liked, followedSeries: !!relationship?.follow,
+        following: !!follow, own: viewer._id === entry.ownerId,
+      } : null,
     };
   },
 });
@@ -345,7 +388,7 @@ export const studioDrafts = query({
       .order("desc").paginate(paginationOpts);
     return {
       ...result,
-      page: result.page.map(({ _id, draftKey, title, updatedAt, pageCount }) => ({
+      page: result.page.filter(item => !item.folder).map(({ _id, draftKey, title, updatedAt, pageCount }) => ({
         projectId: _id, draftKey, title, updatedAt, pageCount,
       })),
     };
@@ -366,7 +409,7 @@ export const studioChapters = query({
       if (chapter === undefined) return null;
       const project = await ctx.db.query("comicProjects").withIndex("by_owner_and_publication", (q) =>
         q.eq("ownerId", series.ownerId).eq("publicationId", _id)).unique();
-      return project && { projectId: project._id, title: project.title, chapter, isPrivate };
+      return project && !project.folder ? { projectId: project._id, title: project.title, chapter, isPrivate } : null;
     }));
     return { ...result, page: chapters.filter((entry) => entry !== null) };
   },

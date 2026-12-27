@@ -1,7 +1,7 @@
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useConvexAuth, useQuery } from "convex/react";
-import { LogOut, SlidersHorizontal, UserRound } from "lucide-react";
+import { Library, LogOut, SlidersHorizontal, UserRound } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -87,6 +87,10 @@ export default function UserMenu({ guest = null }: { guest?: ReactNode }) {
         <DropdownMenuSeparator className="mx-1 my-1.5" />
         <DropdownMenuGroup aria-label="Actions du compte">
           <ProfileMenuItem />
+          <DropdownMenuItem render={<Link to="/bibliotheque" />} className={actionClassName}>
+            <Library aria-hidden="true" className="size-[17px]" />
+            Ma bibliothèque
+          </DropdownMenuItem>
           <DropdownMenuItem render={<Link to="/settings" />} className={actionClassName}>
             <SlidersHorizontal aria-hidden="true" className="size-[17px]" />
             Paramètres

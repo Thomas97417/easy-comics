@@ -124,6 +124,10 @@ export const publishComic = httpAction(async (ctx, request) => {
   const seriesId = form.get("seriesId");
   const seriesTitle = form.get("seriesTitle");
   if (seriesTitle !== null && typeof seriesTitle !== "string") return fail("Le titre de la série est invalide.", 400);
+  const direction = form.get("readingDirection");
+  const alone = form.get("firstPageAlone");
+  if ((direction !== null && direction !== "rtl" && direction !== "ltr") ||
+      (alone !== null && alone !== "0" && alone !== "1")) return fail("Réglages de lecture invalides.", 400);
   const tags = form.getAll("tag");
   if (!validSeriesTags(tags)) return fail(invalidSeriesTags, 400);
   const expected = project.slices?.length ?? project.pageCount;
@@ -155,6 +159,7 @@ export const publishComic = httpAction(async (ctx, request) => {
     const result = await ctx.runMutation(internal.comics.publishing.publish, {
       ownerId: user._id, name: user.name, projectId: project._id, revision, description,
       chapterTitle: chapterTitle ?? undefined,
+      readingDirection: direction ?? undefined, firstPageAlone: alone === null ? undefined : alone === "1",
       baseVersion: form.has("baseVersion") ? Number(form.get("baseVersion")) : undefined,
       republish: form.get("republish") === "1", notify: form.get("notify") === "1",
       seriesId: typeof seriesId === "string" && seriesId ? seriesId : undefined,

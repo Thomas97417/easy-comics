@@ -5,7 +5,7 @@ import type { Doc } from "../_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
 import { emailPreference } from "../chapterAlerts";
-import { coverSource, seriesLike } from "../comics/shared";
+import { coverSource, seriesFollow } from "../comics/shared";
 import { chapterSuppliesCover } from "../comics/visibility";
 import { EMAIL_FROM } from "../env";
 import { storedUrl } from "../files/storage";
@@ -85,14 +85,14 @@ export const enqueueChapter = internalMutation({
       if (!notice || !("publicationId" in notice) || notice.publicationId !== publicationId || notice.emailQueued) continue;
       const userId = notice.recipientId;
       if (userId === series.ownerId) continue;
-      const [like, preference] = await Promise.all([
-        seriesLike(ctx, series._id, userId), emailPreference(ctx, userId),
+      const [follow, preference] = await Promise.all([
+        seriesFollow(ctx, series._id, userId), emailPreference(ctx, userId),
       ]);
-      if (!like?.chapterEmail || like.chapterEmail.since > publication._creationTime ||
+      if (!follow?.chapterEmail || follow.chapterEmail.since > publication._creationTime ||
         (preference && (!preference.enabled || preference.changedAt > publication._creationTime))) continue;
       const user = await authComponent.getAnyUserById(ctx, userId);
       if (!user?.emailVerified || !user.email) continue;
-      const { token } = like.chapterEmail;
+      const { token } = follow.chapterEmail;
       const unsubscribe = new URL(`/email/unsubscribe?token=${token}`, process.env.CONVEX_SITE_URL);
       await resend.sendEmail(ctx, {
         from: EMAIL_FROM, to: user.email, subject,

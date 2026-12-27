@@ -39,7 +39,8 @@ export async function syncSeriesCatalog(ctx: MutationCtx, seriesId: Id<"series">
     seriesCreatedAt: series._creationTime,
     lastPublishedAt: series.lastPublishedAt,
     viewCount: views?.count ?? 0,
-    likeCount: series.likeCount,
+    // L’index « Plus suivies » conserve son ancienne clé pour les catalogues existants.
+    likeCount: series.followCount ?? series.likeCount,
     chapterCount: publicChapterCount(series),
     publicPageCount: series.publicPageCount,
     titleKey: titleKey(series.title),
@@ -54,9 +55,10 @@ export async function syncSeriesCatalog(ctx: MutationCtx, seriesId: Id<"series">
 }
 
 export async function updateCatalogCount(
-  ctx: MutationCtx, seriesId: Id<"series">, counter: { viewCount: number } | { likeCount: number },
+  ctx: MutationCtx, seriesId: Id<"series">, counter: { viewCount: number } | { followCount: number },
 ) {
   const entries = await catalogEntries(ctx, seriesId);
-  if (entries.length) await Promise.all(entries.map((entry) => ctx.db.patch(entry._id, counter)));
+  const patch = "followCount" in counter ? { likeCount: counter.followCount } : counter;
+  if (entries.length) await Promise.all(entries.map((entry) => ctx.db.patch(entry._id, patch)));
   else await syncSeriesCatalog(ctx, seriesId);
 }

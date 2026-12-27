@@ -3,7 +3,7 @@ import type { Comic, ComicPage } from "./model";
 import { paintPage, preparePage } from "./paint";
 import { pageSpread, rightToLeft, type PageSpread } from "./spreads";
 
-export type ExportFormat = "png" | "jpg" | "pdf" | "zip" | "spread";
+export type ExportFormat = "png" | "jpg" | "pdf" | "zip" | "spread" | "comic";
 
 export async function pageImage(
   page: ComicPage,
@@ -93,7 +93,10 @@ export async function comicPdf(comic: Comic, spreadMode: boolean) {
 export async function exportComic(comic: Comic, page: ComicPage, format: ExportFormat, options: { limit?: number; spreadMode?: boolean } = {}) {
   let title = comic.title;
   let blob: Blob;
-  if (format === "spread") {
+  if (format === "comic") {
+    const { encodeComicFile } = await import("./project-file");
+    blob = encodeComicFile({ ...comic, targetSeries: undefined });
+  } else if (format === "spread") {
     const pair = pageSpread(comic, page.id);
     if (!pair) throw new Error("Double page indisponible");
     blob = await spreadImage(pair);

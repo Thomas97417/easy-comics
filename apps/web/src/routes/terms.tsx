@@ -145,8 +145,10 @@ const sections = [
     title: "Fermeture du compte",
     content: (
       <p>
-        Avant de fermer votre compte, exportez les planches à conserver et rendez privés les chapitres
-        que vous souhaitez retirer. Résiliez votre abonnement dans le portail Polar pour arrêter les renouvellements.
+        Exportez en .comic les projets que vous voulez continuer à modifier. Lors de la fermeture, vous
+        pouvez retirer vos projets, vos séries et publications ou vos commentaires liés au compte.
+        Les publications en ligne conservées restent publiques. Résiliez votre abonnement dans le portail Polar
+        pour arrêter les renouvellements.
         La suppression depuis les <Link to="/settings">paramètres du compte</Link>{" "}
         est définitive et vous fait perdre l’accès à vos projets en ligne.
       </p>
@@ -157,8 +159,9 @@ const sections = [
     title: "Contact et signalements",
     content: (
       <p>
-        Pour toute question ou pour signaler un contenu, contactez TOMAlab à l’adresse <ContactLink />.
-        En cas de signalement, indiquez le lien du chapitre ou du profil concerné et précisez
+        Pour signaler un commentaire, connectez-vous et choisissez « Signaler » dans son menu.
+        Pour toute question ou pour signaler un autre contenu, contactez TOMAlab à l’adresse <ContactLink />.
+        Par e-mail, indiquez le lien du chapitre ou du profil concerné et précisez
         le problème pour nous permettre de l’examiner.
       </p>
     ),

@@ -5,6 +5,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { LocalDraftManager } from "./local-draft-manager";
+import { ImportProject } from "./import-project";
 import { OpenProjectRow, OpenSeriesRow, type ProjectRow } from "./open-project-row";
 import { findTab, type ProjectTab, type StudioSearch } from "./project-tab";
 import type { ProjectLists } from "./use-project-lists";
@@ -25,12 +27,14 @@ const sources = [
 export function OpenProject({ groups, isAuthenticated, localUnavailable, tabs, active, onOpen, onSample }: Props & ProjectLists) {
   const returnTo = useLocation({ select: (location) => location.href });
   const [source, setSource] = useState<typeof sources[number]["id"]>("all");
+  const [manage, setManage] = useState(false);
   const [filter, setFilter] = useState("");
   const query = filter.toLowerCase().trim();
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (list.current) list.current.scrollTop = 0;
   }, [source, query]);
+  if (manage) return <LocalDraftManager tabs={tabs} onBack={() => setManage(false)} />;
   const visible = groups.map(({ key, series, items }) => {
     const matchesSeries = series?.title.toLowerCase().includes(query);
     const rows: ProjectRow[] = [];
@@ -80,6 +84,11 @@ export function OpenProject({ groups, isAuthenticated, localUnavailable, tabs, a
             </button>
           ))}
         </div>
+        {source === "drafts" && !unavailable && (
+          <Button type="button" size="sm" variant="outline" onClick={() => setManage(true)}>
+            Gérer les brouillons de cet appareil
+          </Button>
+        )}
       </DialogHeader>
       <div ref={list} className="studio-scroll-area flex min-h-0 flex-col overflow-y-auto overscroll-contain px-2 py-1.5">
         {unavailable && <p role="alert" className="p-2 text-muted-foreground">Brouillons locaux indisponibles.</p>}
@@ -96,7 +105,8 @@ export function OpenProject({ groups, isAuthenticated, localUnavailable, tabs, a
           </p>
         )}
       </div>
-      <div className="flex h-12 items-center justify-between gap-1 border-t px-2">
+      <div className="flex flex-wrap items-center justify-between gap-1 border-t px-2 py-2">
+        <ImportProject onOpen={onOpen} />
         <Button type="button" variant="ghost" size="sm" className="gap-1.5 rounded-md" onClick={onSample}>
           <BookOpen /> Ouvrir un exemple
         </Button>
@@ -105,7 +115,7 @@ export function OpenProject({ groups, isAuthenticated, localUnavailable, tabs, a
             Se connecter
           </Link>
         ) : (
-          <span className="pr-2 text-[11px] text-muted-foreground tabular-nums" aria-live="polite">
+          <span className="pr-2 text-[11px] text-muted-foreground tabular-nums max-[440px]:sr-only" aria-live="polite">
             {count} {query ? "résultat" : "projet"}{count > 1 && "s"}
           </span>
         )}

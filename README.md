@@ -456,12 +456,24 @@ Chaque achat reste valable 90 jours, y compris après un renouvellement ou un ch
 
 Les seuils du composant [Rate Limiter de Convex](https://www.convex.dev/components/rate-limiter) se règlent dans [`rateLimits.ts`](packages/backend/convex/rateLimits.ts). Chaque opération dispose d’une réserve qui se recharge en continu. Par exemple, `perMinute(6, 3)` autorise trois commentaires de suite, puis rend un envoi possible toutes les dix secondes.
 
-- Les quotas s’appliquent par compte, tous projets confondus. Les mentions « J’aime » et les abonnements partagent un quota. L’envoi, la validation et la reprise d’une demande IA en partagent un autre. Les illustrations d’une génération en cours ne consomment pas de demande supplémentaire.
+- Les quotas s’appliquent par compte, tous projets confondus. Les mentions « J’aime », les abonnements et les modifications de la bibliothèque partagent un quota. L’envoi, la validation et la reprise d’une demande IA en partagent un autre. Les illustrations d’une génération en cours ne consomment pas de demande supplémentaire.
 - La connexion par email, l’inscription, la vérification et la réinitialisation ont chacune un quota par adresse. Le compteur utilise une signature de l’adresse normalisée avec `BETTER_AUTH_SECRET`, même si aucun compte ne correspond.
 - Les fichiers ont des quotas séparés par opération. Les envois sont décomptés avant lecture du contenu, y compris si le fichier se révèle illisible. La génération d’URL d’envoi R2 et la synchronisation des métadonnées exigent une session.
 - Le compteur de vues a un plafond par chapitre, après déduplication sur 24 heures. Les vues excédentaires sont ignorées et la lecture reste accessible.
 
 En cas de dépassement, les mutations renvoient une erreur `RateLimited` avec `retryAfter` en millisecondes. Les routes HTTP concernées renvoient le statut `429` et l’en-tête `Retry-After` en secondes. Les tests s’exécutent avec `bun test packages/backend` sans déploiement distant.
+
+## Retrouver ses lectures
+
+Après connexion, ouvrir **Ma bibliothèque** depuis le menu du compte. La page `/bibliotheque` s’ouvre sur **En cours** et permet de reprendre la lecture à la page enregistrée. Les commandes en haut de page permettent de filtrer les BD et les webtoons, de basculer entre liste et grille et de créer une collection.
+
+- **Terminées** rassemble les séries dont le lecteur a fini le dernier chapitre public. Une nouvelle parution les remet dans **En cours**.
+- **Nouveautés** regroupe les chapitres publiés depuis la première lecture ou le début du suivi, jusqu’à leur ouverture. Marquer une notification comme lue laisse le chapitre dans cette liste.
+- **Historique** indique la dernière lecture de chaque chapitre. Pour les lectures antérieures à cette fonctionnalité, seul le dernier marque-page de chaque série est disponible.
+- Sur la fiche d’une série ou à la fin d’un chapitre, **Bibliothèque** permet de cocher **À lire plus tard**, **Favoris** et plusieurs **Collections** privées. Ouvrir un nouveau chapitre de la série la retire de la liste d’attente. Supprimer une collection préserve les séries et les autres classements.
+- **J’aime** ajoute un cœur au compteur de la série. **Suivre** ajoute la série aux **Séries suivies** et active les notifications de parution. La cloche permet de recevoir aussi un e-mail. Les favoris restent privés et indépendants de ces deux actions.
+
+Déployer le schéma, les index et les fonctions Convex avant le frontend. Les anciens suivis conservent leur cœur, leur date et leurs alertes. Le lecteur peut ensuite retirer son cœur ou arrêter le suivi séparément, sans migration manuelle.
 
 ## Enregistrer, publier et restaurer un chapitre
 
@@ -481,6 +493,36 @@ Lors d’une sauvegarde complète, le navigateur envoie l’archive à R2 et ind
 Les aperçus, les comparaisons, les miniatures privées et la publication réutilisent une copie IndexedDB synchronisée du même compte, du même projet et de la même archive. Après un renommage, `archiveRevision` indique depuis quelle révision les pages sont inchangées. En l’absence de copie compatible, le navigateur télécharge l’archive depuis R2. Les retouches locales non synchronisées restent accessibles dans l’atelier.
 
 Déployer le schéma, les index et les fonctions Convex avant le frontend. Chaque nouvelle version conserve sa source et son rendu dans le stockage. Les anciennes publications sont intégrées à l’historique à la demande. Lorsque la source ne peut plus être identifiée, la restauration récupère uniquement les images, dans les limites du format du projet.
+
+### Sauvegarder et organiser les projets
+
+- Dans l’atelier, **Exporter → Projet modifiable (.comic)** enregistre les pages, les calques, les images, le scénario et les réglages de lecture. **Ouvrir un projet → Importer .comic** crée un brouillon local indépendant de la série et du compte d’origine. La limite est de 100 pages et 80 Mio. L’historique, les conversations et les publications restent sur le compte.
+- Dans **Mes créations**, le menu **⋯** permet de dupliquer le dernier brouillon enregistré sur le compte, d’archiver le projet ou de le déplacer vers la corbeille. Une copie démarre en privé. Une archive conserve la visibilité du chapitre. Annuler la programmation avant d’archiver une sortie prévue.
+- La corbeille retire le chapitre du catalogue et annule sa programmation. La restauration conserve le chapitre hors ligne. La suppression définitive retire aussi les versions, les conversations du projet et les commentaires du chapitre. Les fiches partagées de la série restent disponibles. Il n’y a pas de vidage automatique.
+- Pour un projet local, ouvrir **Ouvrir un projet → Brouillons → Gérer les brouillons de cet appareil**. Fermer l’onglet du brouillon avant de le déplacer.
+- Dans le menu de la série, **Modifier la série** donne accès au titre, au résumé, aux tags, au statut, au rythme de parution et à la couverture. **Revenir au chapitre** rétablit la couverture automatique. Le format de lecture peut changer tant que la série n’a ni chapitre, ni brouillon enregistré, ni sortie programmée. Les notes restent privées.
+- La publication des planches reprend le sens de lecture et **Première page seule**. Pour un ancien chapitre dont le brouillon correspond à la version publique, choisir **Synchroniser la lecture** dans le menu du projet. Si le brouillon a changé, vérifier les pages avant de publier les modifications.
+
+### Modération et fermeture du compte
+
+Les auteurs peuvent modifier et supprimer leurs nouveaux commentaires. Les commentaires historiques sans identifiant restent signalables et modérables. Le nom affiché ne permet pas d’attribuer un message à un compte.
+
+Dans **Paramètres → Modération**, chaque créateur peut classer les signalements de ses chapitres ou retirer un commentaire. Pour donner accès à l’ensemble des signalements, définir sur **Convex** la variable facultative `MODERATOR_USER_IDS` avec les identifiants Better Auth séparés par des virgules. Sans cette variable, seuls les créateurs concernés reçoivent les signalements. Le blocage masque les commentaires du membre pour la personne qui le bloque et lui interdit de commenter ses chapitres. La même rubrique permet de le débloquer.
+
+Dans **Paramètres → Profil → Supprimer le compte**, les trois catégories de contenus sont conservées par défaut. Cocher celles à retirer. La fermeture fait perdre l’accès aux projets privés. Les publications conservées restent dans leur état de visibilité. La suppression des publications inclut les séries et les discussions de leurs chapitres. Les brouillons uniquement locaux restent sur l’appareil.
+
+Le proxy d’authentification doit transmettre l’en-tête `X-Trame-Closure` à Better Auth. Le serveur rattache le choix à l’identifiant de session et lance les retraits par lots après la suppression effective du compte. Déployer le schéma, les index et les fonctions Convex avant de mettre cette interface en ligne.
+
+## Consulter le tableau de bord des créateurs
+
+Dans **Mes créations → Tableau de bord**, le créateur connecté retrouve les statistiques de ses chapitres en ligne sur 7, 30 ou 90 jours, journée UTC en cours incluse. Le classement par vues propose aussi les totaux depuis la publication.
+
+- Une image chargée et visible ouvre une lecture par chapitre et par navigateur sur 24 heures, pour les invités comme pour les membres. Les anciens lecteurs qui transmettent uniquement une vue restent exclus des taux de progression.
+- La fin de lecture correspond au bas de la dernière image affiché à l’écran. Le taux de passage mesure, parmi les lectures terminées avec une suite disponible, celles qui ont ouvert le chapitre public suivant dans cette même fenêtre de 24 heures.
+- Pour chaque lecture inachevée, le nettoyage horaire comptabilise un arrêt sur la page ou la tranche de webtoon la plus avancée atteinte en 24 heures. Les résultats restent attribués au jour de début. Les positions correspondent à la version lue.
+- Les nouveaux abonnés sont les comptes qui ont commencé à suivre le profil pendant la période et qui le suivent toujours.
+
+Déployer le schéma et les fonctions Convex avant le nouveau lecteur. Le nettoyage existant `comicViews.clearExpired` supprime les clés de visite après 24 heures et conserve 90 jours de compteurs quotidiens. L’historique quotidien commence à la première vue mesurée. Aucune migration ne peut reconstituer les dates des vues antérieures à partir des anciens totaux.
 
 ## Naviguer dans l’atelier
 
@@ -620,7 +662,7 @@ Sur chaque déploiement qui contient déjà des séries, lancer cette commande d
 bunx --bun convex run comicSeries:backfillCatalog
 ```
 
-La commande met à jour le catalogue et les compteurs par lots de 32 séries publiques, sans doublons, et programme automatiquement la suite. Les anciens genres reconnus sont aussi indexés comme tags. Pendant la reprise, les compteurs peuvent nécessiter la lecture des séries publiées. Les publications, les changements de visibilité, de statut ou de tags, les lectures et les mentions « J’aime » actualisent ensuite les classements dans la même transaction.
+La commande met à jour le catalogue et les compteurs par lots de 32 séries publiques, sans doublons, et programme automatiquement la suite. Les anciens genres reconnus sont aussi indexés comme tags. Pendant la reprise, les compteurs peuvent nécessiter la lecture des séries publiées. Les publications, les changements de visibilité, de statut ou de tags, les lectures et les suivis actualisent ensuite les classements dans la même transaction.
 
 Pour activer le filtre par pages et les tags populaires sur des données existantes, attendre la fin de la reprise du catalogue, puis lancer **une fois** cette commande depuis `packages/backend`, même si les tags ont déjà été indexés.
 

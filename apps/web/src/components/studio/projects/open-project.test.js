@@ -83,3 +83,50 @@ test("les créations du compte et les exemples restent accessibles quand les bro
   fireEvent.click(picker.getByRole("button", { name: "Ouvrir un exemple" }));
   expect(await ui.findByRole("heading", { name: "Ouvrir un exemple" })).toBeTruthy();
 });
+
+test("le fichier .comic téléchargé s’ouvre dans un autre onglet et garde le brouillon initial", async () => {
+  const { ui, button, selected } = await mount();
+  const { exportComic } = await import("@/lib/comic/export");
+  const { newText } = await import("@/lib/comic/model");
+  const page = newPage("Envol");
+  page.layers = [{ ...newText(page, "text"), text: "Bonjour !" }];
+  const title = "Nouvelle histoire";
+  let download, archive;
+  spyOn(window.HTMLAnchorElement.prototype, "click").mockImplementation(function () { download = this.download; });
+  spyOn(URL, "createObjectURL").mockImplementation(blob => { archive = blob; return "blob:test"; });
+  await exportComic({ title, pages: [page], readingDirection: "rtl", targetSeries: "old" }, page, "comic");
+  expect(download).toBe(title + ".comic");
+  fireEvent.click(button("Ouvrir un projet"));
+  const picker = within(await ui.findByRole("dialog"));
+  const input = picker.getByLabelText("Fichier de projet .comic");
+  fireEvent.change(input, { target: { files: [new File([archive], download)] } });
+  await selected(title);
+  expect(ui.getByRole("tab", { name: "L’orage" })).toBeTruthy();
+  const draft = (await storage.listLocalDrafts()).find(row => row.title === title);
+  const imported = await storage.readDraft(storage.draftStorageKey(draft.draftId));
+  expect(imported.comic.pages[0].layers[0].text).toBe("Bonjour !");
+  expect(imported.comic.readingDirection).toBe("rtl");
+  expect(imported.comic.targetSeries).toBeUndefined();
+});
+
+test("un brouillon ouvert reste protégé lorsque l’invité range ses projets locaux", async () => {
+  const { ui, button } = await mount();
+  fireEvent.click(button("Ouvrir un projet"));
+  const picker = within(await ui.findByRole("dialog"));
+  fireEvent.click(picker.getByRole("button", { name: "Brouillons" }));
+  fireEvent.click(picker.getByRole("button", { name: "Gérer les brouillons de cet appareil" }));
+  const manager = within(await ui.findByRole("dialog", { name: "Brouillons sur cet appareil" }));
+  expect((await manager.findByRole("button", { name: "Archiver" })).disabled).toBe(true);
+  fireEvent.click(manager.getByRole("button", { name: "Dupliquer" }));
+  const copy = await manager.findByText("L’orage · Copie");
+  const archive = within(copy.parentElement).getByRole("button", { name: "Archiver" });
+  await waitFor(() => expect(archive.disabled).toBe(false));
+  fireEvent.click(archive);
+  await waitFor(() => expect(!!manager.queryByText("L’orage · Copie")).toBe(false));
+  fireEvent.click(manager.getByRole("button", { name: "Archives" }));
+  expect(await manager.findByText("L’orage · Copie")).toBeTruthy();
+  fireEvent.click(manager.getByRole("button", { name: "Restaurer" }));
+  await manager.findByText("Dossier vide.");
+  fireEvent.click(manager.getByRole("button", { name: "Revenir aux projets" }));
+  expect(await ui.findByRole("button", { name: /L’orage · Copie/ })).toBeTruthy();
+});

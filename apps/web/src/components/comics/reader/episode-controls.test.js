@@ -77,7 +77,7 @@ test("les séries de BD conservent leurs modes de lecture à côté de la liste 
 test("la fin de la BD regroupe la navigation et ouvre la fiche du chapitre à la demande, même en zoomant", async () => {
   using layout = spyOn(effects, "useIsoLayoutEffect").mockImplementation(useLayoutEffect);
   const publication = {
-    ...chapters[1], series: { ...chapters[1].series, follows: 5 }, previousChapter: chapters[0], nextChapter: chapters[2],
+    ...chapters[1], series: { ...chapters[1].series, likeCount: 5, follows: 2 }, previousChapter: chapters[0], nextChapter: chapters[2],
     creator: { _id: "vince", name: "Vince" }, viewer: null, publishedAt: Date.UTC(2026, 1, 3),
     description: "Une lettre en chemin.", pages: ["1", "2", "3"], pageCount: 3, viewCount: 10, likeCount: 2, commentCount: 0,
   };
@@ -90,11 +90,14 @@ test("la fin de la BD regroupe la navigation et ouvre la fiche du chapitre à la
   fireEvent.click(ui.getByRole("button", { name: "Zoom avant" }));
   expect(ui.getByRole("navigation", { name: "Navigation entre les chapitres" })).toBeTruthy();
   expect(ui.queryByRole("navigation", { name: "Chapitres de la série" })).toBeNull();
-  expect(ui.getByRole("link", { name: /Aimer et suivre/ })).toBeTruthy();
+  const actions = within(ui.getByRole("group", { name: "Série « L’envol »" }));
+  expect(actions.getByRole("link", { name: "Suivre" })).toBeTruthy();
+  expect(actions.getByRole("link", { name: /J’aime 5/ })).toBeTruthy();
+  expect(actions.getByRole("link", { name: /Classer « L’envol »/ })).toBeTruthy();
   expect(ui.getByRole("link", { name: "Voir les commentaires du chapitre" }).hash).toBe("#commentaires");
   expect(ui.getByRole("region", { name: /Commentaires/ }).id).toBe("commentaires");
   expect(ui.getAllByRole("heading", { name: publication.title })).toHaveLength(1);
-  expect(ui.queryByText("J’aime")).toBeNull();
+  expect(ui.queryByRole("link", { name: /J’aime 2/ })).toBeNull();
   expect(ui.queryByText("S’abonner")).toBeNull();
 
   fireEvent.click(ui.getByRole("button", { name: "À propos du chapitre" }));

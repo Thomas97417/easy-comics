@@ -4,7 +4,8 @@ import { SettingsPanel, SettingsRow } from "./settings-card";
 import UpdateEmailCard from "./update-email-card";
 import UpdateNameCard from "./update-name-card";
 
-export function ProfilePanel({ active, image, name, email }: {
+export function ProfilePanel({ ownerId, active, image, name, email }: {
+  ownerId: string;
   active: boolean;
   image: string | undefined;
   name: string;
@@ -23,7 +24,7 @@ export function ProfilePanel({ active, image, name, email }: {
           <UpdateEmailCard key={email} email={email} />
         </SettingsRow>
       </SettingsPanel>
-      {active && <DeleteAccountCard />}
+      {active && <DeleteAccountCard key={ownerId} ownerId={ownerId} />}
     </div>
   );
 }

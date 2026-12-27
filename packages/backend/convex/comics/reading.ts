@@ -32,9 +32,13 @@ export const readingTables = {
     milestone: v.optional(v.number()),
     // null pour les lectures en cours, absent sur les anciens marque-pages.
     completedThrough: v.optional(v.union(v.number(), v.null())),
+    // Dernier chapitre connu avant l’arrivée de l’historique détaillé.
+    legacyThrough: v.optional(v.number()),
     nextWasAvailable: v.optional(v.boolean()),
     updatedAt: v.optional(v.number()),
   })
+    .index("by_user", ["userId"])
+    .index("by_publication", ["progress.publicationId"])
     .index("by_user_and_target", ["userId", "targetId"])
     .index("by_user_and_update", ["userId", "updatedAt"]),
 };

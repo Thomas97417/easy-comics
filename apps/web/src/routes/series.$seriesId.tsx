@@ -5,7 +5,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { ArrowLeft } from "lucide-react";
 import { comicGrid, PublicationCard } from "@/components/comics/comic-cards";
 import { ComicLoading, ComicLoadMore, ComicMissing, comicWidth } from "@/components/comics/comic-layout";
-import { useDiscoverReturn } from "@/components/comics/discover/use-discover-return";
+import { useReadingReturn } from "@/components/comics/discover/use-discover-return";
 import { SeriesHeader } from "@/components/comics/series/series-header";
 import { useRouteList } from "@/hooks/use-route-list";
 import { prefetchLifetime, seriesChapters } from "@/lib/comic/route-lists";
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/series/$seriesId")({
 function SeriesPage() {
   const { seriesId } = Route.useParams();
   const { data: series } = useSuspenseQuery(seriesQuery(seriesId));
-  const back = useDiscoverReturn({ vue: "series", format: series?.webtoon ? "webtoon" : undefined });
+  const back = useReadingReturn({ vue: "series", format: series?.webtoon ? "webtoon" : undefined });
   const { results: chapters, status, loadMore } = useRouteList(seriesChapters, series ? { seriesId: series._id } : "skip");
   if (!series) return <ComicMissing title="Série introuvable" />;
 
@@ -49,8 +49,8 @@ function SeriesPage() {
       <section aria-labelledby="series-chapters" className={cn(comicWidth, "space-y-6 py-8 sm:py-12")}>
         <div className="flex items-center justify-between gap-2">
           <h2 id="series-chapters" className="comic-type section-title text-2xl sm:text-4xl">Chapitres</h2>
-          <Link to="/decouvrir" {...back} className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold hover:text-primary sm:text-sm">
-            <ArrowLeft className="size-4" aria-hidden="true" /> Toutes les séries
+          <Link {...back} className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold hover:text-primary sm:text-sm">
+            <ArrowLeft className="size-4" aria-hidden="true" /> {back.to === "/bibliotheque" ? "Ma bibliothèque" : "Toutes les séries"}
           </Link>
         </div>
         {status === "LoadingFirstPage" && <ComicLoading label="Chargement des chapitres…" />}

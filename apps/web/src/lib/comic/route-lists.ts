@@ -42,6 +42,8 @@ function publicList<Query extends PaginatedQueryReference>(query: Query, numItem
   };
 }
 
+export const dashboardChapters = list(api.comicViews.dashboard, 12);
+export const dashboardAudience = list(api.comicViews.audience, 256);
 export const projects = list(api.comicProjects.listMine, 12);
 export const studioProjects = list(api.comicProjects.studioList, 64);
 export const studioSeries = list(api.comicSeries.studioList, 96);

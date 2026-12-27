@@ -4,8 +4,8 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { Publication } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
-import { SeriesLike } from "../community-actions";
-import { SeriesAlert } from "../series/series-alert";
+import { SeriesActions } from "../community-actions";
+import { LibraryButton } from "../library/library-button";
 import { EpisodeList } from "./episode-list";
 import { ChapterCommentsButton, ReaderCommentsLink } from "./reader-comments-link";
 
@@ -61,10 +61,13 @@ export function EpisodeEnd({ publication, openChapter, fullscreen, restart }: {
 }) {
   const { series, nextChapter, previousChapter, viewer, commentCount, webtoon } = publication;
   const multiple = previousChapter || nextChapter;
-  const like = series?.follows !== undefined && !viewer?.own && (
-    <div className="flex items-center gap-2">
-      <SeriesLike seriesId={series._id} liked={!!viewer?.followedSeries} count={series.follows} />
-      {viewer?.followedSeries && <SeriesAlert seriesId={series._id} />}
+  const actions = series?.likeCount !== undefined && !viewer?.own && (
+    <div role="group" aria-label={`Série « ${series.title} »`} className="flex w-full flex-wrap items-center justify-center gap-2">
+      <p className="mb-1 line-clamp-2 w-full text-sm font-semibold wrap-anywhere">
+        <span className="text-muted-foreground">Série · </span>{series.title}
+      </p>
+      <SeriesActions seriesId={series._id} liked={!!viewer?.likedSeries} following={!!viewer?.followedSeries} count={series.likeCount} />
+      <LibraryButton seriesId={series._id} title={series.title} compact />
     </div>
   );
   return (
@@ -100,9 +103,9 @@ export function EpisodeEnd({ publication, openChapter, fullscreen, restart }: {
           </Link>
         </>}
       </div>
-      {(like || !fullscreen) && (
+      {(actions || !fullscreen) && (
         <div className="mt-4 flex min-h-16 flex-wrap items-center justify-center gap-3 border-t pt-5">
-          {like}
+          {actions}
           {!fullscreen && (webtoon
             ? <ReaderCommentsLink count={commentCount} webtoon />
             : <ChapterCommentsButton count={commentCount} label="Voir les commentaires du chapitre" />)}

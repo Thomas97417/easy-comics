@@ -55,6 +55,7 @@ const routesWithOverlayScrollbars = new Set([
   "/decouvrir",
   "/createurs/$creatorId",
   "/mes-creations",
+  "/bibliotheque",
   "/policy",
   "/settings",
   "/series/$seriesId",
@@ -89,7 +90,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       throw redirect({ ...followedSeriesLink, replace: true });
     }
     const isAuthPage = matches.some((match) => match.routeId === "/_auth");
-    const isPrivate = isSettings || routeId === "/mes-creations" || routeId === "/notifications";
+    const isPrivate = isSettings || routeId === "/bibliotheque" || routeId === "/mes-creations" || routeId === "/notifications";
     let token: string | undefined;
     let isAuthenticated = false;
     if (!unmatchedPath && (isPrivate || isAuthPage)) {

@@ -6,13 +6,15 @@ import type { RecentChapterData } from "./comic-cards";
 import { ComicViews } from "./comic-stats";
 
 export const publicationPortraitFrame = "aspect-[5/7] overflow-hidden rounded-xl border border-foreground/10 bg-muted";
-export const portraitImage = "size-full min-h-0 min-w-0 object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.035]";
+const staticPortraitImage = "size-full min-h-0 min-w-0 object-cover";
+export const portraitImage = cn(staticPortraitImage, "motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.035]");
 
-export function PortraitCover({ cover, webtoon, series = false, wide = false, className }: {
+export function PortraitCover({ cover, webtoon, series = false, wide = false, zoomOnHover = true, className }: {
   cover: string | null;
   webtoon?: boolean;
   series?: boolean;
   wide?: boolean;
+  zoomOnHover?: boolean;
   className?: string;
 }) {
   const Icon = series ? Layers3 : BookOpen;
@@ -27,7 +29,7 @@ export function PortraitCover({ cover, webtoon, series = false, wide = false, cl
       {cover ? (
         <img
           src={cover} alt="" loading="lazy" decoding="async"
-          className={cn(portraitImage, seriesPortrait && "object-top")}
+          className={cn(zoomOnHover ? portraitImage : staticPortraitImage, seriesPortrait && "object-top")}
         />
       ) : <Icon className="size-8" aria-hidden="true" />}
     </div>
