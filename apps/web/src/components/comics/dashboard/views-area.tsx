@@ -8,6 +8,7 @@ import type { CreatorReport } from "@/lib/comic/creator-dashboard";
 import { formatComicDate, formatComicViews } from "@/lib/comic/format";
 import { compactNumber } from "@/lib/format-count";
 import { viewFormats, type ViewFormat } from "./view-formats";
+import { viewsAreaSize } from "./views-card";
 
 const dayLabel = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
 const tick = { fill: "var(--muted-foreground)" };
@@ -18,7 +19,7 @@ export default function ViewsArea({ timeline, formats, first }: Props) {
   const singleDay = first === timeline.length - 1;
   return (
     <ChartContainer config={viewFormats}
-      className="aspect-auto h-56 w-full rounded-md has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring sm:h-64">
+      className={`${viewsAreaSize} aspect-auto rounded-md has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring`}>
       <AreaChart accessibilityLayer aria-label="Vues par jour" data={timeline} margin={{ top: 10, right: 6, left: 0 }}>
         <defs>
           {formats.map(key => (

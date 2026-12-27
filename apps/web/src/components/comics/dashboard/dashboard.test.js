@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } from "@tanstack/react-router";
-import { fireEvent, render, within } from "@testing-library/react/pure";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { act, fireEvent, render, within } from "@testing-library/react/pure";
 import { ConvexProviderWithAuth } from "convex/react";
 import { createElement } from "react";
 import { byPeriod, emptyTotals } from "@my-better-t-app/backend/creator-metrics";
@@ -52,30 +52,54 @@ async function mount(chapters, signedIn = true, page = delayedPage()) {
     return this.classList.contains("recharts-responsive-container")
       ? new window.DOMRect(0, 0, 780, 256) : bounds.call(this);
   };
-  const { default: Dashboard } = await import("./dashboard");
+  const { Route } = await import("@/routes/mes-creations");
   const root = createRootRoute();
-  const paths = ["/mes-creations", "/series/$seriesId", "/publications/$publicationId", "/sign-in"];
+  const creations = Route.update({ id: "/mes-creations", path: "/mes-creations", getParentRoute: () => root });
+  const paths = ["/series/$seriesId", "/publications/$publicationId", "/sign-in"];
   const router = createRouter({
-    routeTree: root.addChildren(paths.map(path => createRoute({ path, getParentRoute: () => root }))),
+    routeTree: root.addChildren([creations, ...paths.map(path => createRoute({ path, getParentRoute: () => root }))]),
     history: createMemoryHistory({ initialEntries: ["/mes-creations?statistiques=30"] }),
   });
   await router.load();
   const auth = { isAuthenticated: signedIn, isLoading: false, fetchAccessToken: async () => "test" };
   const tail = delayedPage(), audience = delayedPage();
-  page.resolve(chapters.slice(0, 1), chapters.length > 1 ? "tail" : "");
-  tail.resolve(chapters.slice(1));
+  if (chapters) {
+    page.resolve(chapters.slice(0, 1), chapters.length > 1 ? "tail" : "");
+    tail.resolve(chapters.slice(1));
+  }
   audience.resolve([byPeriod(() => 4)]);
   const client = mockClient(signedIn ? project : null, { queries: {
     "comicViews:dashboard": page, "comicViews:dashboard:tail": tail, "comicViews:audience": audience,
   } });
-  const app = period => createElement(RouterContextProvider, { router },
-    createElement(ConvexProviderWithAuth, { client, useAuth: () => auth }, createElement(Dashboard, { period })));
-  const ui = render(app(30));
-  return { ui, app, page, audience };
+  const ui = render(createElement(ConvexProviderWithAuth, { client, useAuth: () => auth }, createElement(RouterProvider, { router })));
+  const changePeriod = days => act(async () => fireEvent.click(ui.getByRole("link", { name: `${days} jours` })));
+  return { ui, changePeriod, page, audience };
 }
 
+test("dès la première ouverture, l’en-tête reste utilisable au-dessus des squelettes des statistiques", async () => {
+  const { ui, changePeriod, page } = await mount();
+  const title = ui.getByRole("heading", { level: 1, name: "Tableau de bord" });
+  expect(ui.getByRole("link", { name: "Mes créations" }).getAttribute("href")).toBe("/mes-creations");
+  expect(ui.getByRole("link", { name: "30 jours", current: "page" })).toBeTruthy();
+  const loading = ui.getByRole("status");
+  expect(loading.textContent).toContain("Chargement des statistiques");
+  const metrics = loading.querySelectorAll("dl > div");
+  expect(metrics).toHaveLength(4);
+  for (const metric of metrics) expect(metric.querySelector('[data-slot="skeleton"]')).toBeTruthy();
+  expect(loading.querySelector('[data-slot="card-content"] [data-slot="skeleton"]')).toBeTruthy();
+  expect(ui.container.querySelector('header [data-slot="skeleton"]')).toBeNull();
+  await changePeriod(7);
+  expect(ui.getByRole("link", { name: "7 jours", current: "page" })).toBeTruthy();
+  expect(ui.getByRole("status").querySelector('[data-slot="skeleton"]')).toBeTruthy();
+  await act(async () => page.resolve(data(utcDay(Date.now()))));
+  expect(await ui.findByText("6 sur 8 lectures")).toBeTruthy();
+  await ui.findByRole("application", { name: "Vues par jour" });
+  expect(ui.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+  expect(ui.getByRole("heading", { level: 1 })).toBe(title);
+});
+
 test("le tableau consolide les pages de résultats, le classement et la courbe du filtre choisi", async () => {
-  const { ui, app } = await mount(data(utcDay(Date.now())));
+  const { ui, changePeriod } = await mount(data(utcDay(Date.now())));
   const area = within(await ui.findByRole("region", { name: "Évolution des vues" }));
   await area.findByRole("application", { name: "Vues par jour" });
   expect(await area.findByText("BD et mangas")).toBeTruthy();
@@ -90,7 +114,7 @@ test("le tableau consolide les pages de résultats, le classement et la courbe d
   fireEvent.click(ui.getByRole("button", { name: "Depuis publication" }));
   expect(links()[0].getAttribute("href")).toBe("/publications/orage");
   expect(ui.getByRole("link", { name: "90 jours" }).getAttribute("href")).toBe("/mes-creations?statistiques=90");
-  ui.rerender(app(7));
+  await changePeriod(7);
   expect(area.queryByText(/La zone grisée/)).toBeNull();
   expect(area.getByRole("application", { name: "Vues par jour" })).toBeTruthy();
   expect(ui.getByText("6 sur 8 lectures")).toBeTruthy();
@@ -99,7 +123,7 @@ test("le tableau consolide les pages de résultats, le classement et la courbe d
 test("le filtre de format porte seulement sur la courbe et reste actif au changement de période", async () => {
   const today = utcDay(Date.now());
   const chapters = data(today);
-  const { ui, app } = await mount(chapters);
+  const { ui, changePeriod } = await mount(chapters);
   const area = within(await ui.findByRole("region", { name: "Évolution des vues" }));
   const chart = await area.findByRole("application", { name: "Vues par jour" });
   fireEvent.focus(chart);
@@ -111,7 +135,7 @@ test("le filtre de format porte seulement sur la courbe et reste actif au change
   expect(area.getByRole("combobox").textContent).toContain("Webtoons");
   expect(area.queryAllByText("BD et mangas")).toHaveLength(0);
   expect(ui.getByText("6 sur 10 lectures")).toBeTruthy();
-  ui.rerender(app(7));
+  await changePeriod(7);
   expect(area.getByRole("combobox").textContent).toContain("Webtoons");
 });
 
@@ -144,6 +168,7 @@ test("les vues historiques seules gardent le message d’attente, sans courbe ni
 test("un créateur sans publication retrouve ses projets et ses nouveaux abonnés", async () => {
   const { ui } = await mount([]);
   expect(await ui.findByText("Aucun chapitre en ligne")).toBeTruthy();
+  expect(ui.container.querySelector('[data-slot="skeleton"]')).toBeNull();
   expect(ui.getByText("4")).toBeTruthy();
   expect(ui.queryByRole("application")).toBeNull();
 });
@@ -162,6 +187,7 @@ test("une panne des statistiques laisse la navigation accessible et le chargemen
   try {
     const { ui } = await mount(data(utcDay(Date.now())), true, page);
     const retry = await ui.findByRole("button", { name: "Réessayer" });
+    expect(ui.container.querySelector('[data-slot="skeleton"]')).toBeNull();
     expect(ui.getByRole("link", { name: "Mes créations" }).getAttribute("href")).toBe("/mes-creations");
     page.localQueryResult = localResult;
     fireEvent.click(retry);
