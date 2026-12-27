@@ -1,5 +1,5 @@
 "use node";
-import { parsePartialJSON, type ChatMiddleware } from "@tanstack/ai";
+import { parsePartialJSON, type ChatMiddleware, type SystemPrompt } from "@tanstack/ai";
 import { planningTools, type PlanningOperation, type PlanningUsage } from "../../agent/activity";
 import { checkScope, layoutFocus, toolDetail, toolFocus, toolTarget } from "../../agent/activity-details";
 import type { AgentContext } from "../../agent/commands";
@@ -7,6 +7,7 @@ import { attemptCharge } from "../../agent/costs";
 import { maxPlanningCalls, providerForModel } from "../../agent/models";
 import type { Doc } from "../_generated/dataModel";
 import { ProviderError, type Reference } from "./generation";
+import { planningBudget } from "./prompt";
 
 const maxTools = 8;
 
@@ -35,13 +36,16 @@ export function trackPlanning(...args: Parameters<typeof startPlanning>) {
 }
 
 export function startPlanning(
-  turn: Doc<"agentTurns">, publish: Publish, phases?: PlanningOperation[], context?: AgentContext, pages?: Reference[],
+  turn: Doc<"agentTurns">, publish: Publish,
+  { context, pages, director }: { context?: AgentContext; pages?: Reference[]; director?: boolean } = {},
 ) {
-  const operations: PlanningOperation[] = phases ?? [];
+  const operations: PlanningOperation[] = [];
   // Provider IDs only correlate callbacks in this worker. Never publish them or tool inputs/results.
   const pending = new Map<string, number>();
   const checks = new Map<number, { scope: string; call: number }>();
   let published = Promise.resolve();
+  let lastCall: Pick<PlanningOperation, "startedAt" | "cost"> = { startedAt: Date.now() };
+  let initialPrompts: SystemPrompt[] | undefined;
   let calls = 0;
   let priced = 0;
   const startedAt = Date.now();
@@ -69,16 +73,27 @@ export function startPlanning(
   }
 
   const lastOperation = () => operations[operations.length - 1];
-  const inRepair = () => lastOperation()?.tool === "repairPlan";
+  const inStep = () => {
+    const op = lastOperation();
+    return director || (op?.status === "running" &&
+      (op.tool === "repairPlan" || op.tool === "planBatch" || op.tool === "planLettering" || op.tool === "reviewGraphics"));
+  };
   const middleware: ChatMiddleware = {
     name: "atelier",
-    async onConfig(ctx) {
+    async onConfig(ctx, config) {
       if (ctx.phase !== "beforeModel") return;
       if (++calls > maxPlanningCalls) throw new ProviderError("Limite de conversation atteinte.");
+      lastCall = { startedAt: Date.now() };
       partial = "";
       // Recheck the ticket before each paid call, including after local tools.
       await send();
-      if (!phases && !inRepair() && (calls === maxPlanningCalls || toolCount >= maxTools)) return { toolChoice: "none" };
+      if (inStep() || !config?.tools.length) return;
+      // The SDK can call the model again after tools. Keep the final JSON schema last.
+      initialPrompts ??= config.systemPrompts;
+      const systemPrompts = [...initialPrompts];
+      const last = calls === maxPlanningCalls;
+      systemPrompts.splice(-1, 0, planningBudget(maxPlanningCalls - calls));
+      return { systemPrompts, ...(last || toolCount >= maxTools ? { toolChoice: "none" as const } : {}) };
     },
     async onBeforeToolCall(_, { toolName, toolCallId, args }) {
       if (++toolCount > maxTools) return { type: "skip", result: { error: "Limite atteinte, fournis le plan final." } };
@@ -119,7 +134,7 @@ export function startPlanning(
     async onChunk(ctx, chunk) {
       // Only display the assistant's public message. Commands, arguments and
       // reasoning never reach the panel before validation.
-      if (phases || inRepair() || chunk.type !== "TEXT_MESSAGE_CONTENT" || Date.now() < nextUpdate || updates >= 30) return;
+      if (inStep() || chunk.type !== "TEXT_MESSAGE_CONTENT" || Date.now() < nextUpdate || updates >= 30) return;
       const draft = parsePartialJSON(ctx.accumulatedContent);
       if (typeof draft?.message !== "string") return;
       nextUpdate = Date.now() + 450;
@@ -129,9 +144,10 @@ export function startPlanning(
       await send();
     },
     async onUsage(_, usage) {
-      const phase = phases || inRepair() ? lastOperation() : undefined;
+      const phase = inStep() ? lastOperation() : undefined;
       const cost = typeof usage.cost === "number" && Number.isFinite(usage.cost) ? usage.cost : undefined;
-      if (phase?.status === "running") phase.cost = attemptCharge(turn.settings.chatModel, cost);
+      lastCall.cost = attemptCharge(turn.settings.chatModel, cost);
+      if (phase?.status === "running") phase.cost = lastCall.cost;
       if (cost !== undefined) {
         spent += cost;
         priced++;
@@ -142,6 +158,7 @@ export function startPlanning(
   };
   return {
     middleware, operations,
+    get lastCall() { return lastCall; },
     get remaining() { return maxPlanningCalls - calls; },
     flush() {
       partial = "";

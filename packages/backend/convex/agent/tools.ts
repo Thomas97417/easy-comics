@@ -10,7 +10,7 @@ import { templateHandles } from "../../manga-outline";
 import type { AgentContext } from "../../agent/commands";
 import { pagePresets } from "../../agent/pages";
 import { lockedLayerIds } from "../../agent/validate";
-import { frameGuide, graphicReview } from "../../agent/composition";
+import { frameGuide } from "../../agent/composition";
 import { cutPresets, newFrameIds } from "../../agent/cuts";
 import type { Doc } from "../_generated/dataModel";
 import { checkPlan, imagePart, ProviderError, type Reference } from "./generation";
@@ -43,7 +43,7 @@ function previewTool(pages: Reference[]) {
 
 export function studioTools(
   context: AgentContext,
-  turn: Pick<Doc<"agentTurns">, "narrative"> & { text?: string },
+  turn: Pick<Doc<"agentTurns">, "narrative">,
   references: Reference[],
   schema?: ReturnType<typeof providerSchema>,
 ) {
@@ -124,12 +124,9 @@ export function studioTools(
       try {
         const content = !schema && "plan" in candidate ? JSON.parse(candidate.plan) : candidate;
         const { plan, drawings } = checkPlan(content, context, "simulation");
-        const review = graphicReview(turn.text ?? "", plan);
         const pieces = new Set(plan.commands.flatMap(c => c.tool === "cutPanel" ? [c.id, ...newFrameIds(c)] : []));
         return {
           valid: true, commands: plan.commands.length, images: drawings.length,
-          ...(review && { graphics: review.missing.length ? { missing: review.missing } :
-            { check: "Vérifie si des effets ou des onomatopées en calques séparés servent l’action. Respecte les silences." } }),
           ...(pieces.size && { frames: frameGuide(plan, context).filter(frame => pieces.has(frame.id)).slice(0, 64) }),
         };
       } catch (error) {

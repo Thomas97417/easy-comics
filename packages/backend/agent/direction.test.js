@@ -121,13 +121,14 @@ test("l’annulation avant l’analyse ne consomme aucun appel", async () => {
 });
 
 test("la coupe d’un nouveau panorama conserve la gouttière et toute position imposée", () => {
-  const cut = { tool: "cutPanel", pageId: "p1", id: "sky", secondId: "right",
+  const cut = { tool: "cutPanel", pageId: "p1", id: "sky", secondId: "right", fixed: false,
     from: { x: .8, y: 0 }, to: { x: .2, y: 1 }, gap: 18 };
   const value = { ...plan, commands: [...plan.commands.slice(0, 2), cut] };
   const move = { from: { x: .6, y: 0 }, to: { x: .1, y: 1 } };
   const reply = { message: "La coupe traverse le casque.", changes: [{ id: "right", cut: move }] };
   expect(refine(value, context, reply).plan.commands[2]).toEqual({ ...cut, ...move });
-  expect(refine(value, context, reply, "Une diagonale à 45°").plan).toBeUndefined();
+  const fixed = { ...value, commands: [...value.commands.slice(0, 2), { ...cut, fixed: true }] };
+  expect(refine(fixed, context, reply).plan).toBeUndefined();
   expect(cut.from.x).toBe(.8);
 });
 

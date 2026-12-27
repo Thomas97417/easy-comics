@@ -1,6 +1,6 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { planRequest } from "../convex/agent/planner";
-import { agent, restoreMocks, routerStream, routerText, sendArgs, setup } from "./fixtures";
+import { agent, respond, restoreMocks, routerText, sendArgs, setup } from "./fixtures";
 import { defaultOptions, maxPlanningCalls } from "./models";
 import { validatePlan } from "./validate";
 
@@ -17,19 +17,6 @@ const corrected = plan({ ...image, id: "dessin", panelId: "haut" });
 const tool = { role: "assistant", tool_calls: [{
   index: 0, id: "inspect", type: "function", function: { name: "inspectPage", arguments: '{"pageId":"p1"}' },
 }] };
-
-function respond(...answers) {
-  const calls = [];
-  spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const req = new Request(input, init);
-    if (req.url.endsWith("/endpoints")) return Response.json({ endpoints: [] });
-    calls.push(await req.json());
-    const answer = answers.shift();
-    if (!answer || !req.url.endsWith("/chat/completions")) throw new Error("Appel inattendu");
-    return routerStream(answer.tool_calls ? answer : { content: JSON.stringify(answer) }, .01 * calls.length);
-  });
-  return calls;
-}
 
 async function run(answers, args = {}) {
   const { alice, state, queued } = await setup();

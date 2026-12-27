@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { flexibleCut, saferCut } from "./panorama";
+import { saferCut } from "./panorama";
 import { fitLettering } from "./placement";
 
 function surface() {
@@ -71,7 +71,4 @@ test("le panorama garde la gouttière et le sens de lecture en dégageant un suj
   expect(result.from.x).toBeGreaterThan(result.to.x);
   expect(Math.abs((result.from.x + result.to.x) / 2 - .5)).toBeGreaterThan(.1);
   expect(saferCut(result, pixels, box)).toBe(result);
-  expect(flexibleCut("Découpe le panorama en diagonale avec 18 px d’espace. Ajoute une trame à 22 %.")).toBe(true);
-  expect(flexibleCut("Découpe le panorama en diagonale à 45°")).toBe(false);
-  expect(flexibleCut("Deux parts égales")).toBe(false);
 });

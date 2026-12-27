@@ -4,8 +4,7 @@ import { createGeminiChat } from "@tanstack/ai-gemini";
 import { createOpenaiChat } from "@tanstack/ai-openai";
 import { createOpenRouterText } from "@tanstack/ai-openrouter";
 import type { AgentContext } from "../../agent/commands";
-import { needsComposition } from "../../agent/composition";
-import { planInStages, reviewGraphics, type StageRequest } from "./stages";
+import { continuePlan, type StageRequest } from "./stages";
 import { correctionPrompt, planStep } from "./corrections";
 import { chatModels, maxPlanningCalls } from "../../agent/models";
 import { narrativeTargets } from "../../agent/narrative";
@@ -15,7 +14,10 @@ import { imagePart, PlanFormatError, planTokenLimit, ProviderError, providerTime
 import { readRouterPlan } from "./openrouter";
 import { openRouterError } from "./routerErrors";
 import { providerSchema } from "./planSchema";
-import { imageInstructions, instructions, memoryInstructions, pageInstructions, storyInstructions, toolInstructions } from "./prompt";
+import {
+  decisionInstructions, imageInstructions, instructions, memoryInstructions, pageInstructions, planningBudget,
+  storyInstructions, toolInstructions,
+} from "./prompt";
 import { startPlanning, type Publish } from "./progress";
 import { studioTools } from "./tools";
 
@@ -28,7 +30,6 @@ export async function planRequest(
   const parts: (TextPart | ImagePart)[] = [{ type: "text", content: text }];
   for (const reference of references) parts.push({ type: "text", content: reference.label }, imagePart(reference));
   const remember = narrativeTargets(turn.narrative).length > 0;
-  const staged = !turn.revisionOf && !turn.annotations?.length && needsComposition(turn.text);
   const prompts = [
     instructions, pageInstructions(context.webtoon), imageInstructions,
     ...(turn.storyGuide ? [storyInstructions] : []),
@@ -66,29 +67,31 @@ export async function planRequest(
   }
   const deadline = Date.now() + providerTimeout;
   const { webtoon } = context;
-  const stageRequest: StageRequest = (phase, instruction, data, tracker) => {
-    const title = suggestTitle && phase === "artwork";
-    const schema = providerSchema({ remember: remember && phase === "artwork", suggestTitle: title, phase, webtoon });
-    return requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify(data) }],
-      [...prompts, ...(title ? [titlePrompt] : []), instruction], schema, tracker, deadline);
-  };
-  if (staged) return planInStages(turn, context, publish, deadline, stageRequest);
   const planningPrompts = suggestTitle ? [...prompts, titlePrompt] : prompts;
-  const outputSchema = providerSchema({ remember, suggestTitle, webtoon });
   const router = model.provider === "openrouter" || model.provider === "trame";
-  const toolSchema = router ? undefined : remember || suggestTitle ? providerSchema({ webtoon }) : outputSchema;
-  const session = startPlanning(turn, publish, undefined, context, references.filter(r => r.page));
-  const { plan, meta } = await planStep({
+  const toolSchema = router ? undefined : providerSchema({ webtoon });
+  const session = startPlanning(turn, publish, { context, pages: references.filter(r => r.page) });
+  const first = await planStep({
     session, context, deadline,
     request: correction => correction
       ? requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify({ correction }) }],
-          [...planningPrompts, correctionPrompt], outputSchema, session.middleware, deadline)
-      : requestModel(key, turn, parts, [...planningPrompts, toolInstructions], outputSchema, session.middleware, deadline,
+          [...planningPrompts, correctionPrompt], providerSchema({ remember, suggestTitle, webtoon }), session.middleware, deadline)
+      : requestModel(key, turn, parts, [...planningPrompts, toolInstructions, decisionInstructions],
+          providerSchema({ remember, suggestTitle, webtoon, decide: true }), session.middleware, deadline,
           studioTools(context, turn, references, toolSchema)),
   });
-  const reviewed = turn.revisionOf || turn.annotations?.length ? plan :
-    await reviewGraphics(turn, plan, context, session, deadline, stageRequest);
-  return { ...meta, ...reviewed };
+  if (first.nextStep === "finish") return { ...first.meta, ...first.plan };
+
+  const stageRequest: StageRequest = (phase, instruction, data, correction) => {
+    const decide = !correction && (phase === "continue" || phase === "lettering") && session.remaining > 1;
+    const guidance = correction ? correctionPrompt : decide
+      ? decisionInstructions + "\n" + planningBudget(session.remaining - 1)
+      : "Termine la proposition à cette étape.";
+    return requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify({ ...data, correction }) }],
+      [...prompts, instruction, guidance], providerSchema({ phase, webtoon, decide }), session.middleware, deadline);
+  };
+  const plan = await continuePlan(first.plan, first.nextStep, context, session, deadline, stageRequest);
+  return { ...first.meta, ...plan };
 }
 
 export async function requestModel(
@@ -162,7 +165,7 @@ export async function requestModel(
       if (event.type === "CUSTOM" && event.name === "structured-output.complete") plan = event.value.object;
       if (event.type === "RUN_ERROR") {
         if (routerError) throw routerError;
-        if (String(event.code).startsWith("structured-output")) throw new PlanFormatError("Réponse incomplète. Réduisez le nombre de cases.");
+        if (String(event.code).startsWith("structured-output")) throw new PlanFormatError("Réponse incomplète. Le modèle n’a pas fourni une proposition valide.");
         const status = httpStatus ?? Number(event.code);
         if (router && status) {
           throw openRouterError(status, undefined, JSON.stringify(event.rawEvent ?? event.message));

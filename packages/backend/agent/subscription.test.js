@@ -143,6 +143,23 @@ test("Trame compte chaque appel de correction une fois et garde les prix interne
   expect(await usage()).toMatchObject({ remaining: 85, usage: { chat: 15, images: 0 } });
 });
 
+test("un quota épuisé après une étape choisie par l’agent empêche la suite sans publier de plan partiel", async () => {
+  process.env.TRAME_MONTHLY_USD = "0.01";
+  const { alice, usage, queued, state } = await subscriber();
+  const commands = [{ tool: "updatePage", pageId: "p1", patch: { margin: 40 } }];
+  const mock = spyOn(globalThis, "fetch").mockImplementation(async () =>
+    routerStream({ content: JSON.stringify({ message: "Marges", commands, nextStep: "continue" }) }, .01));
+  await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  const [turn] = (await state()).turns;
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(turn).toMatchObject({ status: "failed", error: expect.stringContaining("Quota Trame"), calls: 1 });
+  expect(turn.plan).toBeUndefined();
+  expect(turn.operations[0]).toMatchObject({ status: "done", cost: "included" });
+  expect(turn.operations[1]).toMatchObject({ tool: "planBatch", status: "interrupted" });
+  expect((await usage()).remaining).toBe(0);
+});
+
 test("un quota épuisé entre le diagnostic et la correction bloque l’appel suivant", async () => {
   process.env.TRAME_MONTHLY_USD = "0.01";
   const { alice, usage, queued, state } = await subscriber();

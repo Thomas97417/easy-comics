@@ -4,8 +4,10 @@ import { charge, type Charge } from "./costs";
 export const planningLabels = {
   directComposition: "Analyse des illustrations et de la composition",
   compareComposition: "Comparaison avant et après",
+  planBatch: "Composition de la planche",
   planArtwork: "Découpage et illustrations",
   planLettering: "Effets et lettrage",
+  reviewGraphics: "Relecture des effets et des sons",
   repairPlan: "Correction de la proposition",
   inspectPage: "Lecture de la planche",
   inspectLayer: "Lecture du calque",
@@ -46,7 +48,7 @@ export type Operation = Infer<typeof operation>;
 // diagnosis and link only the corrections that survived the author's choices.
 export function retainedOperations(operations: Operation[] | undefined, indexes: number[]) {
   const positions = new Map(indexes.map((original, position) => [original, position]));
-  return operations?.map(op => op.tool === "repairPlan" && op.correctedCommands
+  return operations?.map(op => op.tool !== "illustration" && op.correctedCommands
     ? { ...op, correctedCommands: op.correctedCommands.flatMap(i => positions.get(i) ?? []) }
     : op);
 }

@@ -97,6 +97,19 @@ export function routerStream(delta, cost = 0.01) {
   return new Response(part + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
 }
 
+export function respond(...answers) {
+  const calls = [];
+  spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const req = new Request(input, init);
+    if (req.url.endsWith("/endpoints")) return Response.json({ endpoints: [] });
+    calls.push(await req.json());
+    const answer = answers.shift();
+    if (!answer || !req.url.endsWith("/chat/completions")) throw new Error("Appel inattendu");
+    return routerStream(answer.tool_calls ? answer : { content: JSON.stringify(answer) }, .01 * calls.length);
+  });
+  return calls;
+}
+
 // Anthropic sends cached messages as content blocks.
 export function routerText({ content }) {
   return Array.isArray(content) ? content.map((part) => part.text).join("\n") : content;

@@ -59,21 +59,13 @@ function refineBubble(
   };
 }
 
-export function flexibleCut(text: string) {
-  // Don't reinterpret an explicit cut position, angle or a request for equal parts.
-  const prompt = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  if (/\b(egales?|egaux|symetriques?|equal|coin a coin|meme (largeur|hauteur|taille)|au (tiers|milieu|centre)|moities?|equidistantes?)\b/.test(prompt)) return false;
-  if (/\b(a|apres|avant)\s+\d+\s*(px|pixels?)\b/.test(prompt)) return false;
-  return !/(diagonale|coupe|separ(?:ation|e)|divise|decoup\w*|split|cut)[^.!?\n]{0,80}(\d\s*([%°]|degres?)|\d\s*[,;:/]\s*\d|milieu|centre)/.test(prompt);
-}
-
 export function canDirect(plan: AgentPlan) {
   return plan.commands.some(c => c.tool === "generateImage" || c.tool === "addBubble" || c.tool === "addSound" ||
     c.tool === "addText" || c.tool === "addEffect" || c.tool === "createLayout" && c.layout === "custom") ||
     plan.commands.filter(isImageCommand).length > 1;
 }
 
-export function refine(original: AgentPlan, context: AgentContext, response: unknown, request = "") {
+export function refine(original: AgentPlan, context: AgentContext, response: unknown) {
   const { message, changes, continuityIssues } = critique.parse(response);
   const issues = original.commands.filter(isImageCommand).flatMap(({ id }, index) => {
     const issue = continuityIssues?.find(item => item.id === id);
@@ -88,7 +80,7 @@ export function refine(original: AgentPlan, context: AgentContext, response: unk
     if (fields.cut) {
       const line = (fields.cut.index ?? 1) - 1;
       const key = id + ":" + line;
-      if (seen.has(key) || !flexibleCut(request)) continue;
+      if (seen.has(key)) continue;
       const i = commands.findIndex(c => c.tool === "cutPanel" && newFrameIds(c)[0] === id);
       const cut = commands[i];
       if (cut?.tool !== "cutPanel" || existing.has(cut.id) ||

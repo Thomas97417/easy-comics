@@ -60,8 +60,8 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
               {!!turn.retryPages && (
                 <p className="text-xs leading-5 text-muted-foreground">
                   {turn.retryPages > 1
-                    ? `La reprise conserve les ${turn.retryPages} pages de la demande initiale.`
-                    : "La reprise conserve la page de la demande initiale."}
+                    ? `La reprise réutilise ${turn.retryPages} pages existantes comme contexte.`
+                    : "La reprise réutilise la page existante comme contexte."}
                 </p>
               )}
               {failed && imageCount > 0 && (

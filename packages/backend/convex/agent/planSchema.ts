@@ -5,6 +5,7 @@ import { webtoonWidth } from "../../comic-file";
 import { construction } from "../../agent/composition";
 import { maxConversationTitle } from "../../agent/models";
 import { maxNarrativePreviews, maxNarrativeSummary } from "../../agent/narrative";
+import { ProviderError } from "./generation";
 
 const noteSchema = z.strictObject({
   page: z.number().int().min(1).max(100),
@@ -24,17 +25,37 @@ export function separateMetadata(response: unknown) {
   return { content, notes, title: title && title.length <= maxConversationTitle ? title : undefined };
 }
 
+const nextStepSchema = z.enum(["finish", "continue", "lettering", "graphics", "effects", "sounds"]);
+export type NextStep = z.infer<typeof nextStepSchema>;
+export type Phase = Extract<NextStep, "continue" | "lettering">;
+export type GraphicReview = Exclude<NextStep, Phase | "finish">;
+export const graphicTools: Record<GraphicReview, readonly string[]> = {
+  graphics: ["addSound", "addEffect"], sounds: ["addSound"], effects: ["addEffect"],
+};
+
+// A decision belongs to this model call only. Never persist or replay it as part of a plan.
+export function readDecision(response: unknown): { nextStep: NextStep; content: unknown } {
+  if (!response || typeof response !== "object" || !("nextStep" in response)) return { nextStep: "finish", content: response };
+  const { nextStep, ...content } = response;
+  const parsed = nextStepSchema.safeParse(nextStep ?? "finish");
+  if (!parsed.success) throw new ProviderError("L’agent a proposé une étape inconnue.");
+  return { nextStep: parsed.data, content };
+}
+
 // A single source for the native response format and the optional dry run.
 // Strict providers don't accept oneOf. The literal tool names keep branches disjoint.
-export type Phase = "artwork" | "lettering";
-export function providerSchema({ remember, suggestTitle, phase, webtoon }: {
+export function providerSchema({ remember, suggestTitle, phase, webtoon, decide }: {
+  decide?: boolean;
   remember?: boolean;
   suggestTitle?: boolean;
-  phase?: Phase | "graphics";
+  phase?: Phase | GraphicReview;
   webtoon?: boolean;
 }) {
   const base = remember ? withMemory : planSchema;
-  const output = suggestTitle ? base.extend({ conversationTitle: z.string().max(maxConversationTitle) }) : base;
+  const titled = suggestTitle ? base.extend({ conversationTitle: z.string().max(maxConversationTitle) }) : base;
+  // Decide on a continuation before writing a potentially long command list.
+  const { message, ...fields } = titled.shape;
+  const output = decide ? z.strictObject({ message, nextStep: nextStepSchema, ...fields }) : titled;
   const { $schema, ...schema } = z.toJSONSchema(output, {
     target: "draft-7",
     override({ jsonSchema: node }) {
@@ -53,8 +74,8 @@ export function providerSchema({ remember, suggestTitle, phase, webtoon }: {
             } else if (fields && tool === "updatePage") delete fields.width;
             else if (fields) fields.width = { type: "integer", enum: [webtoonWidth] };
           }
-          if (phase === "graphics" && typeof tool === "string") return tool === "addSound" || tool === "addEffect";
-          return !phase || typeof tool !== "string" || (phase === "artwork") === construction.has(tool);
+          if (!phase || phase === "continue" || typeof tool !== "string") return true;
+          return phase === "lettering" ? !construction.has(tool) : graphicTools[phase].includes(tool);
         });
         delete node.oneOf;
       }

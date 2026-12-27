@@ -101,7 +101,7 @@ test("le contrôle de contraste déplace le trait libre et reconnecte la coupe p
   for (let i = 3; i < data.length; i += 4) data[i] = 255;
   for (let y = 30; y < 40; y++) for (let x = 45; x < 55; x++) data.set([245, 196, 30], 4 * (y * 100 + x));
   const pixels = { width: 100, height: 100, data };
-  const proposal = { ...cut, columns: undefined, newIds: ["up", "down"], cuts: [
+  const proposal = { ...cut, fixed: false, columns: undefined, newIds: ["up", "down"], cuts: [
     { from: { x: .5, y: 0 }, to: { x: .5, y: 1 } },
     { perpendicularTo: 1, through: { x: .8, y: .5 }, toStop: 1 },
   ] };
@@ -111,6 +111,8 @@ test("le contrôle de contraste déplace le trait libre et reconnecte la coupe p
   expect(first.to.x).toBe(first.from.x);
   expect(second.to.x).toBeCloseTo(first.from.x);
   expect(second.gap).toBe(15);
+  const legacy = { ...proposal, fixed: undefined };
+  expect(saferPanelCut(legacy, pixels, frame)).toBe(legacy);
   const fixed = { ...proposal, fixed: true };
   expect(saferPanelCut(fixed, pixels, frame)).toBe(fixed);
   expect(saferPanelCut(cut, pixels, frame)).toBe(cut);

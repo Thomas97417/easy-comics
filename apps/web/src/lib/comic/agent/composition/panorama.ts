@@ -4,8 +4,6 @@ import { getImagePlacement } from "../../image-placement";
 import { decodedImage } from "../../images";
 import type { FrameLayer } from "../../model";
 
-export { flexibleCut } from "@my-better-t-app/backend/agent/direction";
-
 type Pixels = Pick<ImageData, "data" | "width" | "height">;
 
 // Approximate visual prominence by distance from the image's mean colour.
@@ -74,7 +72,7 @@ export function saferCut<T extends Cut>(cut: T, pixels: Pixels, frame: { width: 
 }
 
 export function saferPanelCut(command: PanelCut, pixels: Pixels, frame: { width: number; height: number }) {
-  if (command.fixed) return command;
+  if (command.fixed !== false) return command;
   const analysis = highlights(pixels);
   let result = command;
   for (const [index, line] of (command.cuts ?? [command]).entries()) {
@@ -87,7 +85,7 @@ export function saferPanelCut(command: PanelCut, pixels: Pixels, frame: { width:
 }
 
 export function canAdjustCut(frame: FrameLayer, cut: PanelCut) {
-  return frame.kind === "image" && !frame.polygon && !frame.flipX && !frame.flipY && !cut.fixed &&
+  return frame.kind === "image" && !frame.polygon && !frame.flipX && !frame.flipY && cut.fixed === false &&
     (!!cut.secondId || cut.cuts?.some(line => line.from && !line.fromStop && !line.toStop));
 }
 

@@ -49,7 +49,7 @@ export function WorkPlanPanel({ turn, plan, proposal }: { turn: Args[0]; plan?: 
       </div>
       <CollapsibleContent>
         <ol className="mt-2.5 space-y-2 border-t pt-2.5">
-          {steps.map(step => <Step key={step.label} {...step} />)}
+          {steps.map((step, index) => <Step key={`${index}-${step.label}`} {...step} />)}
         </ol>
       </CollapsibleContent>
     </Collapsible>

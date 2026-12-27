@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { requestWithAnnotations } from "@my-better-t-app/backend/agent/annotations";
 import { canDirect } from "@my-better-t-app/backend/agent/direction";
 import { canSelectAfter } from "@my-better-t-app/backend/agent/retouch";
 import { planSchema } from "@my-better-t-app/backend/agent/commands";
@@ -14,13 +13,7 @@ import { sha256 } from "@/lib/sha256";
 import { comicActionMessage } from "@/lib/comic/cloud";
 import type { Turn } from "./types";
 import type { Proposal } from "./use-proposal";
-import { flexibleCut } from "@/lib/comic/agent/composition/panorama";
 import { useCorrectedImages } from "./use-corrected-images";
-
-export function compositionScope(turn: Turn) {
-  const request = requestWithAnnotations(turn.text, turn.annotations);
-  return { ...turn.scope, refineCuts: flexibleCut(request) };
-}
 
 function geometry(proposal: Proposal) {
   const aliases = new Map([...proposal.layerIds].map(([key, id]) => [id, key]));
@@ -71,7 +64,7 @@ export function useDirector(before?: Proposal, active?: Turn) {
     try {
       const original = planSchema.parse(JSON.parse(planJson));
       const plan = before.excluded?.length ? reviewPlan(original, before.turn.storyboardSource, before.excluded).plan : original;
-      const result = compose(before.base, compositionScope(before.turn), plan, images, false, before);
+      const result = compose(before.base, before.turn.scope, plan, images, false, before);
       return { after: { ...before, ...reviewComposition(plan, result), images, plan, after: true } };
     } catch {
       return { error: "Les corrections ne sont plus compatibles avec ce projet." };

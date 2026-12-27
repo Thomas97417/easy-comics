@@ -11,18 +11,22 @@ const commands = [
   { tool: "addBubble", pageId: "p", id: "reply" },
 ];
 const plan = { commands };
-const staged = { ...turn, operations: [{ tool: "planArtwork", status: "done" }] };
+const staged = { ...turn, operations: [{ tool: "planArtwork", status: "done" }, { tool: "planLettering", status: "running" }] };
 const drawing = { ...staged, status: "drawing", outputs: ["file-a"] };
 const ready = { ...drawing, status: "ready", outputs: ["file-a", "file-b"] };
 const current = { checks: new Map() };
 const states = steps => steps.map(step => step.state);
 
-test("le plan est prévisionnel dès l’envoi, puis suit les deux étapes et leur correction", () => {
-  expect(states(workPlan(turn))).toEqual(["running", "next", "next", "next", "next"]);
-  expect(states(workPlan(staged))).toEqual(["done", "running", "next", "next", "next"]);
-  const retry = [...staged.operations, { tool: "planLettering", status: "review" }, { tool: "repairPlan", status: "running" }];
+test("le plan suit les étapes choisies par le modèle, sans prédiction d’après le message", () => {
+  expect(workPlan(turn)).toEqual([]);
+  expect(states(workPlan(staged))).toEqual(["done", "running"]);
+  const retry = [staged.operations[0], { tool: "planLettering", status: "review" }, { tool: "repairPlan", status: "running" }];
   expect(workPlan({ ...staged, operations: retry })[1]).toMatchObject({ state: "running", detail: "Correction" });
-  expect(states(workPlan({ ...staged, status: "failed" }))).toEqual(["done", "error", "next", "next", "next"]);
+  expect(states(workPlan({ ...staged, status: "failed" }))).toEqual(["done", "error"]);
+  const operations = [{ tool: "planBatch", status: "done" }, { tool: "planBatch", status: "running" }];
+  const batches = workPlan({ ...turn, text: "Et après ?", operations });
+  expect(states(batches)).toEqual(["done", "running"]);
+  expect(batches[1].label).toBe("Poursuivre la composition");
   expect(states(workPlan({ ...staged, status: "approval" }, plan)))
     .toEqual(["done", "done", "waiting", "next", "next", "next", "next"]);
 });
@@ -57,5 +61,5 @@ test("les questions et petites corrections n’encombrent pas le fil", () => {
   expect(workPlan(simple)).toEqual([]);
   expect(workPlan({ ...simple, status: "ready" }, { commands: [{ tool: "updateLayer" }] })).toEqual([]);
   expect(workPlan({ ...staged, status: "answered" }, { commands: [] })).toEqual([]);
-  expect(workPlan({ ...turn, text: "Dessine une planche de 4 cases" })[0].state).toBe("running");
+  expect(workPlan({ ...turn, text: "Dessine une planche de 4 cases" })).toEqual([]);
 });

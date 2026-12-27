@@ -90,7 +90,7 @@ test("refuse avant génération les jonctions impossibles, les doublons, les gro
 });
 
 test("le directeur peut déplacer une coupe libre sans perdre l’arrêt ni réinterpréter un choix explicite", () => {
-  const command = { ...cut, columns: undefined, cuts: [vertical, { ...horizontal, perpendicularTo: 1, toStop: 1 }],
+  const command = { ...cut, fixed: false, columns: undefined, cuts: [vertical, { ...horizontal, perpendicularTo: 1, toStop: 1 }],
     newIds: ["top", "bottom"] };
   const proposal = plan(layout, image, command);
   const reply = { message: "Éviter le visage", changes: [
@@ -99,7 +99,6 @@ test("le directeur peut déplacer une coupe libre sans perdre l’arrêt ni réi
   const revised = refine(proposal, context, reply).plan;
   expect(resolveCuts(bounds, revised.commands[2])[1].to.x).toBeCloseTo(.43);
   expect(proposal.commands[2].cuts[0].from.x).toBe(.5);
-  for (const instruction of ["Deux cases de même largeur", "Coupe à 45 degrés", "Au milieu, une séparation verticale"])
-    expect(refine(proposal, context, reply, instruction).plan).toBeUndefined();
+  expect(refine(plan(layout, image, { ...command, fixed: undefined }), context, reply).plan).toBeUndefined();
   expect(refine(plan(layout, image, { ...command, fixed: true }), context, reply).plan).toBeUndefined();
 });
