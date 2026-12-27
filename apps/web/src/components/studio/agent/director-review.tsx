@@ -1,4 +1,6 @@
-import { Columns2, Download, LoaderCircle, ScanEye } from "lucide-react";
+import { useState } from "react";
+import { Columns2, Download, LoaderCircle, RotateCw, ScanEye } from "lucide-react";
+import { providerForModel, type ProviderConnections } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
@@ -6,6 +8,7 @@ import type { ComicPage } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import { ComicSurface } from "../comic-surface";
 import { ContinuityReview } from "./continuity-review";
+import { TurnModel, useTurnModel } from "./turn-model";
 import type { Turn } from "./types";
 import type { useDirector } from "./use-director";
 
@@ -62,22 +65,57 @@ export function ComparisonContent({ comparison, verdict }: { comparison: NonNull
   );
 }
 
-export function DirectorReview({ turn, director, disabled, run }: {
-  turn: Turn; director?: Director; disabled: boolean; run: (fn: () => Promise<unknown>) => void;
-}) {
+type Props = {
+  turn: Turn; director?: Director; disabled: boolean; connections: ProviderConnections;
+  run: (fn: () => Promise<unknown>) => void;
+};
+
+function ResumeReview({ turn, disabled, connections, run, resume }: Props & { resume: NonNullable<Director["resume"]> }) {
+  const [model, setModel] = useState(turn.direction?.model ?? turn.settings.chatModel);
+  const { locked, insufficient } = useTurnModel(turn, model);
+  const connected = connections[providerForModel(model)];
+  return (
+    <div className="space-y-2 text-xs">
+      <TurnModel image={false} value={model} change={setModel} connections={connections} busy={disabled} />
+      {(!connected || locked || insufficient) && (
+        <p className="text-primary">Ce modèle est indisponible. Choisissez un autre modèle pour reprendre.</p>
+      )}
+      <Button type="button" variant="outline" size="sm" className="w-full justify-start rounded-md"
+        disabled={disabled || !connected || locked || insufficient} onClick={() => run(() => resume(model))}>
+        <RotateCw className="text-primary" />
+        {turn.direction?.plan ? "Reprendre la comparaison" : "Reprendre l’analyse"}
+      </Button>
+      <p className="leading-5 text-muted-foreground">Les illustrations sont conservées. Chaque nouvel appel utilise votre quota ou peut être facturé.</p>
+    </div>
+  );
+}
+
+export function DirectorReview(props: Props) {
+  const { turn, director, disabled, run } = props;
   const result = turn.direction;
   const error = director?.error ?? result?.error;
   if (!result && !director?.pending && !error) return null;
   const comparison = director?.comparison;
   const busy = director?.pending;
+  const saved = result?.savedStages;
   const Icon = busy ? LoaderCircle : ScanEye;
   return (
     <section className="space-y-2 rounded-lg border bg-muted/25 p-3" aria-label="Direction artistique">
       <div role="status" className="flex items-center gap-1.5 font-semibold">
         <Icon className={cn("size-4 text-primary", busy && "motion-safe:animate-spin")} />
-        {busy ? result?.plan ? "Vérification des corrections…" : "Analyse de la composition…" : "Directeur"}
+        {turn.pauseRequested ? "Arrêt après l’appel en cours…" : result?.stage === "paused" ? "Directeur en pause"
+          : busy ? result?.plan ? "Comparaison des rendus…" : "Analyse de la composition…" : "Directeur"}
       </div>
+      {!!saved && (busy || director?.resume) && (
+        <p className="text-xs text-muted-foreground">{saved === 1 ? "1 étape sauvegardée" : `${saved} étapes sauvegardées`}</p>
+      )}
       {error && <p role="alert">{error}</p>}
+      {director?.resume && <ResumeReview {...props} resume={director.resume} />}
+      {director?.retryRender && (
+        <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={director.retryRender}>
+          <RotateCw /> Réessayer l’envoi des aperçus
+        </Button>
+      )}
       {error && comparison && <p>Les deux versions restent disponibles. Comparez-les pour choisir votre rendu.</p>}
       {result?.retouchError && <p role="alert">Retouche interrompue. {result.retouchError} Les originaux restent disponibles.</p>}
       {result?.stage === "review" && turn.status === "ready" && director ? (

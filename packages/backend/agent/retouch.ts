@@ -12,7 +12,8 @@ export function pendingRetouch(turn: Pick<Turn, "status" | "direction">) {
 // or comparing them failed. Never race an in-flight comparison.
 export function canSelectAfter(direction?: Direction) {
   return !!direction?.plan && (direction.stage === "complete" ||
-    (direction.stage === "proposed" || direction.stage === "failed") && !!direction.issues?.some(issue => issue.replacement));
+    (direction.stage === "proposed" || direction.stage === "failed" || direction.stage === "paused") &&
+    !!direction.issues?.some(issue => issue.replacement));
 }
 
 // Keep A intact until the author applies B. Stop the batch at the first

@@ -39,6 +39,7 @@ export const planningOperation = v.object({
   // Some operations (notably proposeChanges) also run locally, outside the SDK.
   toolCall: v.optional(v.literal(true)),
   creativeNote: v.optional(v.string()),
+  model: v.optional(v.string()),
   invalidPlan: v.optional(v.literal(true)),
   repair: v.optional(v.union(v.literal("local"), v.literal("model"))),
   correctedCommands: v.optional(v.array(v.number())),

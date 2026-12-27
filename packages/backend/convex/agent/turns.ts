@@ -312,6 +312,7 @@ export const finish = mutation({
       links: applied ? links : undefined,
       status: applied ? "applied" : "dismissed", running: false, partial: undefined, excluded: rejected,
       checkpoint: undefined, pendingInput: undefined, pauseRequested: undefined,
+      directorCheckpoint: undefined, directorCalling: undefined,
       ...(turn.direction && applied && {
         plan: after ? turn.direction.plan : turn.plan,
         ...(after && { outputs: correctedImages(turn) }),

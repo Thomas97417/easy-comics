@@ -55,17 +55,22 @@ function legacyPageId(context: string) {
 
 // Une pause ou une proposition immédiate peut avoir une pastille dans l’atelier
 // sans envoyer de notification au compte. Chaque reprise change l’étape.
-function pendingActivity(turn?: Doc<"agentTurns"> | null) {
-  if (!turn) return;
-  const status = turn.pauseRequested ? "paused" : turn.status;
+function turnActivity(turn?: Doc<"agentTurns"> | null) {
+  if (!turn) return {};
+  // La proposition reste prête pendant que le Directeur vérifie les rendus.
+  const stage = turn.status === "ready" ? turn.direction?.stage : undefined;
+  if (stage === "looking" || stage === "comparing") return { directing: true };
+  const status = turn.pauseRequested || stage === "paused" ? "paused"
+    : stage === "failed" ? "failed" : turn.status;
   if (status === "paused" || status === "approval" || status === "ready" || status === "failed") {
-    return { status, id: `${turn._id}:${turn.step}:${status}` } as const;
+    return { pending: { status, id: `${turn._id}:${turn.step}:${status}` } as const };
   }
+  return {};
 }
 
 async function pendingIdWithoutCompletion(ctx: QueryCtx, thread: Doc<"agentThreads">) {
   if (thread.completion || thread.working || !thread.active) return;
-  return pendingActivity(await ctx.db.get(thread.active))?.id;
+  return turnActivity(await ctx.db.get(thread.active)).pending?.id;
 }
 
 export const conversations = query({
@@ -81,7 +86,7 @@ export const conversations = query({
     return Promise.all(list.map(async (entry) => {
       const { thread, index } = entry;
       const turn = !archived && thread?.active && !thread.working ? await ctx.db.get(thread.active) : undefined;
-      const pending = pendingActivity(turn);
+      const { directing, pending } = turnActivity(turn);
       // Older threads did not store their page. Only read their last turn until the next message.
       const legacy = thread && thread.pageId === undefined && (thread.title || thread.active)
         ? turn ?? await historyFor(ctx, thread).first() : undefined;
@@ -95,7 +100,7 @@ export const conversations = query({
         pageId: legacy ? legacyPageId(legacy.context) : thread?.pageId,
         updatedAt: Math.max(thread?.lastMessageAt ?? legacy?._creationTime ?? thread?._creationTime ?? 0,
           thread?.completion?.at ?? 0),
-        working: thread?.working ?? (turn?.status === "planning" || turn?.status === "drawing"),
+        working: directing || (thread?.working ?? (turn?.status === "planning" || turn?.status === "drawing")),
         // Reading the notification does not resolve a pending decision.
         pendingStatus: pending?.status,
         completion: thread?.completion ?? (pending && { ...pending, unread: thread?.readPendingId !== pending.id }),
@@ -318,6 +323,7 @@ export const messages = query({
           spent,
           costs: turn.costs,
           direction: turn.direction,
+          directorStep: status === "ready" && turn.direction ? turn.step : undefined,
           replayedFrom: turn.replayedFrom,
           costKnown,
           imagePrice: providerForModel(settings.imageModel) === "trame" ? undefined : imagePrice,
