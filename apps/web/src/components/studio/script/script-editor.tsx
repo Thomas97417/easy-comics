@@ -8,6 +8,7 @@ import { downloadBlob } from "@/lib/comic/export";
 import { scriptText } from "@/lib/comic/script";
 import { planText } from "@/lib/comic/story/plan";
 import { StoryBoard } from "./board/story-board";
+import { ChapterNavigation } from "./chapter-navigation";
 import { Manuscript } from "./manuscript";
 import { ReferenceTab } from "./reference-tab";
 import type { Locate } from "./script-page";
@@ -60,15 +61,16 @@ export function ScriptEditor({ editor, save, onLocate, onClose, onReturnToChat }
         const tab = views.find(t => t.id === value);
         if (tab && tab.id !== view) { commitField(); show(tab.id); }
       }} className="min-h-0 flex-1 gap-0">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-          <span className="min-w-0 flex-1 truncate text-[13px] font-medium @min-[810px]/script:hidden">{title}</span>
-          <ScriptTabs editor={editor} navigation={navigation} />
-          <div className="flex items-center gap-2">
+        <header className="flex shrink-0 flex-col-reverse border-b px-2 @min-[840px]/script:flex-row @min-[840px]/script:items-center @min-[840px]/script:gap-4 @min-[840px]/script:px-4">
+          <ScriptTabs />
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2 pt-2 @min-[840px]/script:gap-3 @min-[840px]/script:pt-0">
+            {navigation ? <ChapterNavigation editor={editor} navigation={navigation} /> :
+              <span title={title} className="flex-1 truncate px-1 text-[13px]/9 font-semibold @min-[840px]/script:hidden">{title}</span>}
             {view !== "references" && <>
               <SeriesAttachment editor={editor} save={save} />
-              <Button variant="outline" aria-label="Exporter (.txt)" title="Exporter le scénario au format texte"
-                className="cursor-pointer rounded-md @max-[640px]/script:px-1.5" onClick={download}>
-                <Download /><span className="hidden @min-[1110px]/script:inline">Exporter (.txt)</span>
+              <Button variant="outline" size="lg" aria-label="Exporter (.txt)" title="Exporter le scénario au format texte (.txt)"
+                className="rounded-lg @max-[420px]/script:w-9 @max-[420px]/script:px-0" onClick={download}>
+                <Download /><span className="@max-[420px]/script:hidden">Exporter</span>
               </Button>
             </>}
           </div>

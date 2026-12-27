@@ -35,8 +35,8 @@ export function SeriesAttachment({ editor, save }: Props) {
   return (
     <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value); }}>
       <DialogTrigger title="Rattacher à une série" aria-label="Rattacher à une série"
-        render={<Button variant="outline" className="cursor-pointer rounded-md @max-[1024px]/script:px-2" />}>
-        <Link2 className="text-primary" /> <span className="hidden @min-[1024px]/script:inline">Rattacher à une série</span>
+        render={<Button variant="ghost" size="lg" className="rounded-lg @max-[520px]/script:w-9 @max-[520px]/script:px-0" />}>
+        <Link2 className="text-primary" /> <span className="@max-[520px]/script:hidden">Rattacher à une série</span>
       </DialogTrigger>
       <DialogContent className="studio-scroll-area max-h-[90dvh] overflow-y-auto rounded-xl p-5 sm:max-w-md" showCloseButton={!busy}>
         <DialogHeader className="gap-2">

@@ -1,11 +1,10 @@
 import { BookOpen, Library, MessagesSquare, Workflow } from "lucide-react";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { ComicEditor } from "@/hooks/use-comic-editor";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useDraftValue } from "@/hooks/use-draft-value";
+import { cn } from "@/lib/utils";
 import { referenceLists } from "../agent/reference-preview";
-import { ChapterNavigation } from "./chapter-navigation";
 import { useStory } from "./story-studio";
-import type { useChapterNavigation } from "./use-chapter-navigation";
 
 export const views = [
   { id: "series", label: "Série", Icon: Library, hint: "Construis ton univers et l’intrigue de la série." },
@@ -21,40 +20,44 @@ function ReferenceCount() {
   const { count } = referenceLists(preview);
   const label = count === 1 ? "référence jointe" : "références jointes";
   return (
-    <span title={count + " " + label} aria-live="polite"
-      className="inline-flex min-w-4 justify-center rounded bg-accent px-1 text-[10px] leading-4 font-semibold text-accent-foreground tabular-nums">
+    <span aria-live="polite" className={cn(
+      "inline-flex min-w-4 justify-center rounded-full px-1 text-[10px] leading-4 font-semibold tabular-nums",
+      count ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground",
+    )}>
       {count}<span className="sr-only"> {label}</span>
     </span>
   );
 }
 
-export function ScriptTabs({ editor, navigation }: {
-  editor: ComicEditor;
-  navigation: ReturnType<typeof useChapterNavigation>;
-}) {
-  const { view } = useStory();
-  const hint = view === "chapter" && editor.comic.webtoon ? "Organise les scènes et relie-les aux séquences." :
-    views.find(item => item.id === view)?.hint;
+export function ScriptTabs() {
+  const { comic } = useStory();
   return (
-    <div className="grid min-w-0 justify-items-center gap-1.5 @max-[810px]/script:order-last @max-[810px]/script:w-full">
-      <TabsList aria-label="Vues de la trame" className="rounded-lg @max-[810px]/script:w-full @max-[410px]/script:[&_[role=tab]]:text-[11px]">
-        {views.map(({ id, label, Icon }) => id === "chapter" && navigation ?
-          <ChapterNavigation key={id} editor={editor} navigation={navigation} /> : (
-          <TabsTrigger key={id} value={id} aria-label={label}
-            className="cursor-pointer rounded-md px-2.5 font-medium @max-[640px]/script:gap-1 @max-[640px]/script:px-1 @min-[1280px]/script:px-4">
-            <Icon className="size-3.5 @max-[640px]/script:hidden" />
-            {id === "pages" ? <>
-              <span className="@min-[640px]/script:hidden">Dialogues</span>
-              <span className="@max-[640px]/script:hidden">{label}</span>
-            </> : id === "references" && navigation ? <>
-              <span className="@min-[416px]/script:hidden">Réf. IA</span>
-              <span className="@max-[416px]/script:hidden">{label}</span>
-            </> : label}
-            {id === "references" && <ReferenceCount />}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      <p className="text-center text-[11px] leading-4 text-muted-foreground @min-[640px]/script:text-xs">{hint}</p>
-    </div>
+    <TabsList variant="line" aria-label="Vues de la trame"
+      className="w-full shrink-0 gap-1 p-0 group-data-horizontal/tabs:h-11 @min-[840px]/script:w-fit @min-[840px]/script:group-data-horizontal/tabs:h-13">
+      {views.map(({ id, label, Icon, hint }) => {
+        const description = id === "chapter" && comic.webtoon ? "Organise les scènes et relie-les aux séquences." : hint;
+        return (
+          <Tooltip key={id}>
+            <TooltipTrigger delay={450} render={
+              <TabsTrigger value={id} aria-label={label} aria-description={description}
+                className={cn(
+                  "h-full flex-auto gap-1 border-0 px-1 text-muted-foreground transition-colors hover:text-foreground",
+                  "data-active:text-primary dark:data-active:text-primary after:rounded-t-full after:bg-primary group-data-horizontal/tabs:after:-bottom-px",
+                  "focus-visible:rounded-md focus-visible:-outline-offset-4 focus-visible:ring-0",
+                  "@min-[540px]/script:gap-1.5 @min-[540px]/script:px-2 @min-[540px]/script:text-[13px] @min-[960px]/script:px-3",
+                )}>
+                <Icon aria-hidden="true" className="size-4 @max-[540px]/script:hidden" />
+                {id === "pages" ? <>
+                  <span className="@max-[400px]/script:hidden">{label}</span>
+                  <span className="@min-[400px]/script:hidden">Dialogues</span>
+                </> : label}
+                {id === "references" && <ReferenceCount />}
+              </TabsTrigger>
+            } />
+            <TooltipContent side="bottom" className="rounded-md">{description}</TooltipContent>
+          </Tooltip>
+        );
+      })}
+    </TabsList>
   );
 }

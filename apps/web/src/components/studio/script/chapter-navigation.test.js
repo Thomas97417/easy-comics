@@ -22,7 +22,7 @@ async function setup(options = {}) {
     await waitFor(() => expect(button(name).disabled).toBe(false), { timeout: 2000 });
   }
   async function chapter(number) {
-    await waitFor(() => expect(dialog().getByRole("tab", { name: "Chapitre" }).title).toStartWith("Chapitre " + number + " ·"),
+    await waitFor(() => expect(button("Choisir un chapitre").title).toStartWith("Chapitre " + number + " ·"),
       { timeout: 2000 });
   }
   async function menu() {
@@ -31,6 +31,20 @@ async function setup(options = {}) {
   }
   return { ...studio, download, button, click, dialog, ready, chapter, menu };
 }
+
+test("les quatre vues et le sélecteur de chapitre se pilotent séparément", async () => {
+  const { dialog, button, menu, ready } = await setup();
+  await ready("Chapitre suivant");
+  const tabs = within(dialog().getByRole("tablist", { name: "Vues de la trame" }));
+  expect(tabs.getAllByRole("tab")).toHaveLength(4);
+  expect(tabs.queryByRole("button")).toBeNull();
+  fireEvent.click(tabs.getByRole("tab", { name: "Chapitre", selected: true }));
+  expect(button("Choisir un chapitre").getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(tabs.getByRole("tab", { name: "Pages et dialogues" }));
+  const list = await menu();
+  fireEvent.click(list.getByRole("menuitem", { current: true }));
+  expect(tabs.getByRole("tab", { name: "Pages et dialogues", selected: true })).toBeTruthy();
+});
 
 test("les flèches changent de projet et retrouvent la saisie, le zoom et la position de chaque trame", async () => {
   window.PointerEvent ??= window.MouseEvent;
@@ -74,7 +88,7 @@ test("le menu ouvre les brouillons locaux et du compte, puis crée un chapitre d
   const key = crypto.randomUUID();
   await writeDraft(draftStorageKey(key), { draftKey: key,
     comic: { targetSeries: series._id, title: "Sur la grève", pages: [newPage("Écume")] } });
-  const { menu, chapter, router, dialog, ready } = await setup({ drafts: [{ ...project, targetSeries: series._id }] });
+  const { menu, chapter, router, button, ready } = await setup({ drafts: [{ ...project, targetSeries: series._id }] });
   await ready("Chapitre suivant");
   let list = await menu();
   expect(list.getByRole("menuitem", { name: /Sous la coquille/ })).toBeTruthy();
@@ -84,11 +98,11 @@ test("le menu ouvre les brouillons locaux et du compte, puis crée un chapitre d
   await ready("Chapitre précédent");
   list = await menu();
   fireEvent.click(list.getByRole("menuitem", { name: /Le rivage/ }));
-  await waitFor(() => expect(dialog().getByRole("tab", { name: "Chapitre" }).title).toContain(project.title));
+  await waitFor(() => expect(button("Choisir un chapitre").title).toContain(project.title));
   expect(router.state.location.search.projet).toBe(project._id);
   list = await menu();
   fireEvent.click(list.getByRole("menuitem", { name: "Nouveau chapitre" }));
-  await waitFor(() => expect(dialog().getByRole("tab", { name: "Chapitre" }).title).toContain("Sans titre"));
+  await waitFor(() => expect(button("Choisir un chapitre").title).toContain("Sans titre"));
   const { brouillon, serie } = router.state.location.search;
   expect(brouillon).not.toBe(key);
   expect(serie).toBe(series._id);

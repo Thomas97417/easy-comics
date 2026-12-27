@@ -44,8 +44,7 @@ test("rattacher le brouillon local conserve ses planches, sa trame et son histor
   expect(form.popup.getByRole("button", { name: "Rattacher le projet" }).disabled).toBe(true);
   form.click(/Le Dernier Dragon/);
   form.click("Rattacher le projet");
-  await linked();
-  expect(dialog.getByRole("tab", { name: "Chapitre" }).title).toBe("Chapitre 3 · L’orage · Brouillon");
+  expect((await linked()).title).toBe("Chapitre 3 · L’orage · Brouillon");
   expect(studio.router.state.location.href).toBe("/atelier");
   expect(dialog.queryByRole("button", { name: link })).toBeNull();
   await waitFor(async () => {
