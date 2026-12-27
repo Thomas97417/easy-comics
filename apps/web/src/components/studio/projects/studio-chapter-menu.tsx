@@ -1,10 +1,12 @@
 import { Check, LockKeyhole, Plus } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import {
   DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import type { OwnedSeries } from "@/lib/comic/cloud";
+import { shortChapterTitle } from "@/lib/comic/format";
 import { newChapterSearch } from "@/lib/comic/studio-session";
+import { cn } from "@/lib/utils";
 import { StudioMenu } from "../studio-controls";
 import type { StudioSearch } from "./project-tab";
 import { StudioChapterDrafts } from "./studio-chapter-drafts";
@@ -21,21 +23,30 @@ type Props = {
   scheduled: boolean;
 };
 
-type ContentProps = Props & {
+type ContentProps = Props & Pick<ComponentProps<typeof StudioMenu>, "anchor" | "className"> & {
   lists?: StudioChapterLists;
   draftsOnly?: boolean;
-  anchor?: HTMLElement | null;
   side?: "right" | "bottom";
   onChoose: (target: StudioSearch) => void;
   onCurrent?: () => void;
 };
 
+export function ChapterLabel({ number, title }: { number: number; title: string }) {
+  return <>
+    <span className="whitespace-nowrap text-muted-foreground tabular-nums">Ch. {number}</span>
+    {title && ` · ${title}`}
+  </>;
+}
+
 export function ChapterMenuContent({ children, series, projectId, chapter, title, scheduled, draftKey, pageCount,
-  lists, onChoose, onCurrent, draftsOnly, anchor, side }: ContentProps) {
+  lists, onChoose, onCurrent, draftsOnly, anchor, side, className }: ContentProps) {
   const nextChapter = series.chapterCount + 1;
   const number = chapter ?? nextChapter;
   return (
-    <StudioMenu anchor={anchor} side={side} className="flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl [&_[role=menuitem]]:text-[13px]">
+    <StudioMenu anchor={anchor} side={side} className={cn(
+      "flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl [&_[role=menuitem]]:text-[13px]",
+      className,
+    )}>
       <DropdownMenuGroup className="studio-scroll-area min-h-0 overflow-y-auto">
         {children}
         <DropdownMenuLabel className="truncate">{draftsOnly ? `Développer dans le chapitre ${nextChapter}` : series.title}</DropdownMenuLabel>
@@ -50,8 +61,9 @@ export function ChapterMenuContent({ children, series, projectId, chapter, title
               className="gap-2.5 aria-current:bg-muted aria-current:font-semibold"
               onClick={() => current ? onCurrent?.() : onChoose({ projet: item.projectId })}
             >
-              <span className="shrink-0 text-muted-foreground tabular-nums">Ch. {item.chapter}</span>
-              <span className="min-w-0 flex-1 wrap-anywhere">{current ? title : item.title}</span>
+              <span className="min-w-0 flex-1 wrap-anywhere">
+                <ChapterLabel number={item.chapter} title={shortChapterTitle(current ? title : item.title, series.title, item.chapter)} />
+              </span>
               {item.isPrivate && <LockKeyhole aria-label="Privé" className="size-3.5 text-muted-foreground" />}
               {current && <Check className="size-4 text-primary" aria-label="Chapitre actif" />}
             </DropdownMenuItem>
@@ -59,8 +71,9 @@ export function ChapterMenuContent({ children, series, projectId, chapter, title
         })}
         {scheduled && (
           <DropdownMenuItem aria-current="true" onClick={onCurrent} className="bg-muted font-semibold">
-            <span className="shrink-0 text-muted-foreground">Ch. {number}</span>
-            <span className="min-w-0 flex-1 wrap-anywhere">{title}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">
+              <ChapterLabel number={number} title={shortChapterTitle(title, series.title, number)} />
+            </span>
             <span className="text-[11px] text-muted-foreground">Programmé</span>
             <Check className="size-4 text-primary" aria-label="Chapitre actif" />
           </DropdownMenuItem>
