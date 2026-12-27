@@ -1,11 +1,12 @@
 import { Check, LockKeyhole, Plus } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import {
   DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import type { OwnedSeries } from "@/lib/comic/cloud";
 import { shortChapterTitle } from "@/lib/comic/format";
 import { newChapterSearch } from "@/lib/comic/studio-session";
+import { cn } from "@/lib/utils";
 import { StudioMenu } from "../studio-controls";
 import type { StudioSearch } from "./project-tab";
 import { StudioChapterDrafts } from "./studio-chapter-drafts";
@@ -22,10 +23,9 @@ type Props = {
   scheduled: boolean;
 };
 
-type ContentProps = Props & {
+type ContentProps = Props & Pick<ComponentProps<typeof StudioMenu>, "anchor" | "className"> & {
   lists?: StudioChapterLists;
   draftsOnly?: boolean;
-  anchor?: HTMLElement | null;
   side?: "right" | "bottom";
   onChoose: (target: StudioSearch) => void;
   onCurrent?: () => void;
@@ -39,11 +39,14 @@ export function ChapterLabel({ number, title }: { number: number; title: string 
 }
 
 export function ChapterMenuContent({ children, series, projectId, chapter, title, scheduled, draftKey, pageCount,
-  lists, onChoose, onCurrent, draftsOnly, anchor, side }: ContentProps) {
+  lists, onChoose, onCurrent, draftsOnly, anchor, side, className }: ContentProps) {
   const nextChapter = series.chapterCount + 1;
   const number = chapter ?? nextChapter;
   return (
-    <StudioMenu anchor={anchor} side={side} className="flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl [&_[role=menuitem]]:text-[13px]">
+    <StudioMenu anchor={anchor} side={side} className={cn(
+      "flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl [&_[role=menuitem]]:text-[13px]",
+      className,
+    )}>
       <DropdownMenuGroup className="studio-scroll-area min-h-0 overflow-y-auto">
         {children}
         <DropdownMenuLabel className="truncate">{draftsOnly ? `Développer dans le chapitre ${nextChapter}` : series.title}</DropdownMenuLabel>
