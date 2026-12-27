@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpen, ChevronRight, FolderClosed, FolderPlus, LibraryBig, Moon, Search, SquarePen, Sun } from "lucide-react";
+import { BookOpen, ChevronRight, FolderClosed, FolderPlus, LibraryBig, Moon, Plus, Search, SlidersHorizontal, SquarePen, Sun } from "lucide-react";
 import { useState, type Ref } from "react";
 import { BrandLink } from "@/components/brand-link";
 import { useTheme } from "@/components/theme-provider";
@@ -8,6 +8,8 @@ import { Sidebar, SidebarContent, SidebarTrigger, useSidebar } from "@/component
 import { cn } from "@/lib/utils";
 import { IconButton } from "../studio-controls";
 import { ProjectConversations } from "./project-conversations";
+import { rowActionClass } from "./project-row-actions";
+import { ProjectSidebarGroup } from "./project-sidebar-group";
 import { findTab, type ProjectDialog, type StudioSearch } from "./project-tab";
 import { ProjectTabBar, type ProjectTabBarProps } from "./project-tab-bar";
 import type { ProjectLists } from "./use-project-lists";
@@ -76,19 +78,24 @@ export function ProjectSidebar({ account, lists, openDialog, ...projects }: Prop
         <Button variant="ghost" className={action} onClick={() => show("sample")}><BookOpen /> Exemples</Button>
       </div>
       <SidebarContent className="studio-scroll-area px-2.5 pb-4 [scrollbar-gutter:auto]">
-        <div className="mt-5 mb-1 flex items-center justify-between pl-2.5 text-xs font-medium text-muted-foreground">
-          <h2>Projets</h2>
-          <button type="button" className="rounded-md px-2.5 py-1.5 hover:bg-foreground/5 hover:text-foreground"
-            onClick={() => show("open")}>Tout voir</button>
-        </div>
-        <ProjectTabBar {...projects} />
-        {!!recent?.length && <>
-          <h2 className="mt-5 mb-1 px-2.5 py-1.5 text-xs font-medium text-muted-foreground">Récents</h2>
-          {recent.map(({ title, search, draftKey }) => (
-            <RecentProject key={search.projet ?? search.brouillon ?? "local"} title={title}
-              search={search} draftKey={lists?.isAuthenticated ? draftKey : undefined} onOpen={projects.onOpen} />
-          ))}
-        </>}
+        <ProjectSidebarGroup title="Projets" actions={<>
+          <IconButton label="Voir tous les projets" className={rowActionClass} onClick={() => show("open")}>
+            <SlidersHorizontal className="size-3.5" />
+          </IconButton>
+          <IconButton label="Créer un nouveau projet" className={rowActionClass} onClick={() => show("new")}>
+            <Plus className="size-[17px]" />
+          </IconButton>
+        </>}>
+          <ProjectTabBar {...projects} />
+        </ProjectSidebarGroup>
+        {!!recent?.length && (
+          <ProjectSidebarGroup title="Récents">
+            {recent.map(({ title, search, draftKey }) => (
+              <RecentProject key={search.projet ?? search.brouillon ?? "local"} title={title}
+                search={search} draftKey={lists?.isAuthenticated ? draftKey : undefined} onOpen={projects.onOpen} />
+            ))}
+          </ProjectSidebarGroup>
+        )}
       </SidebarContent>
       <div className="flex items-center gap-1 px-2.5 py-2">
         <Link to="/mes-creations" className={cn(action, "flex-1")}><LibraryBig className="size-4" /> Mes créations</Link>

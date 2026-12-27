@@ -526,7 +526,9 @@ Déployer le schéma et les fonctions Convex avant le nouveau lecteur. Le nettoy
 
 ## Naviguer dans l’atelier
 
-La barre latérale regroupe les conversations de l’agent sous chaque projet ouvert. Cliquez sur un fil pour le reprendre ou sur **Nouvelle conversation** pour écrire dans le projet actif. **Tout voir** permet de retrouver une série, un chapitre ou un brouillon. Faites glisser les projets pour les réordonner. **Ctrl/Cmd + B** affiche ou masque la barre latérale.
+La barre latérale regroupe les conversations de l’agent sous chaque projet ouvert. Cliquez sur un fil pour le reprendre ou sur **Nouvelle conversation** pour écrire dans le projet actif. Faites glisser les projets pour les réordonner. **Ctrl/Cmd + B** affiche ou masque la barre latérale.
+
+Cliquez sur **Projets** ou **Récents** pour replier ou déplier chaque liste séparément. Survolez le titre **Projets** ou accédez-y au clavier pour afficher les deux raccourcis. L’icône des curseurs ouvre **Voir tous les projets** et **+** crée un nouveau projet.
 
 L’état d’enregistrement apparaît sous le titre du projet actif. Survolez un projet ou placez le focus sur sa ligne pour afficher **⋯** et **+**. Le menu **⋯** permet de renommer, configurer, enregistrer, publier ou exporter le projet. **+** ouvre une nouvelle conversation dans ce projet. Sur écran tactile, ces commandes sont directement visibles.
 
