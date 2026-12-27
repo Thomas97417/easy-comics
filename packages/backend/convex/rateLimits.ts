@@ -45,7 +45,7 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
   r2Sync: perMinute(20, 10),
 
   openRouterConnect: perMinute(5, 3),
-  // Lecture initiale, réponse, jusqu’à 16 illustrations et deux analyses du Directeur.
+  // Limite les lectures du solde pendant les appels successifs du chat et les illustrations.
   openRouterBalance: perMinute(30, 20),
   billing: perMinute(6, 3),
   agentDictation: perMinute(12, 6),

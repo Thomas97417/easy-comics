@@ -73,13 +73,13 @@ test("Directeur se choisit indépendamment de l’application automatique et ann
   }
   const ui = render(createElement(Mode));
   expect(ui.getByText(/Appels selon la demande/)).toBeTruthy();
-  expect(ui.queryByText(/Le Directeur peut ajouter/)).toBeNull();
+  expect(ui.queryByText(/Le Directeur choisit/)).toBeNull();
   fireEvent.mouseDown(ui.getByRole("button", { name: /Mode d’application · Aperçu/ }), { button: 0 });
   const option = name => ui.getByRole("menuitemradio", { name });
   await ui.findByRole("menu");
   expect(option(/^Standard/).getAttribute("aria-checked")).toBe("true");
   fireEvent.click(option(/^Directeur/));
-  expect(ui.getByText(/Le Directeur peut ajouter jusqu’à deux appels/)).toBeTruthy();
+  expect(ui.getByText(/Le Directeur choisit le nombre d’appels supplémentaires/)).toBeTruthy();
   expect(ui.getByText(/Chaque appel peut être facturé/)).toBeTruthy();
   expect(manual).not.toHaveBeenCalled();
   await waitFor(() => expect(ui.queryByRole("menu")).toBeNull());
@@ -88,7 +88,7 @@ test("Directeur se choisit indépendamment de l’application automatique et ann
   expect(option(/^Aperçu/).getAttribute("aria-checked")).toBe("true");
   fireEvent.click(option(/^Standard/));
   expect(ui.getByText(/Appels selon la demande/)).toBeTruthy();
-  expect(ui.queryByText(/Le Directeur peut ajouter/)).toBeNull();
+  expect(ui.queryByText(/Le Directeur choisit/)).toBeNull();
 });
 
 test("les choix de dictée, chat et image restent indépendants et modifiables dans le même menu", async () => {

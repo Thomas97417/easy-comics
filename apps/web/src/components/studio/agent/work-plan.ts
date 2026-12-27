@@ -87,6 +87,8 @@ export function workPlan(turn: Turn, plan?: AgentPlan, proposal?: Proposal): Wor
     if (direction?.stage === "review") {
       const current = pendingRetouch(turn);
       add("Vérifier les raccords", current ? "running" : "waiting", current ? "Retouche n° " + current.image : "À vérifier");
+    } else if (direction?.stage === "paused") {
+      add(direction.plan ? "Comparer les rendus" : "Vérifier avec le Directeur", "waiting", "En pause");
     } else {
       add("Vérifier avec le Directeur", error ? "error" : direction?.stage === "complete" ? "done" : directing ? "running" : "next",
         direction?.stage === "comparing" ? "Comparaison" : undefined);

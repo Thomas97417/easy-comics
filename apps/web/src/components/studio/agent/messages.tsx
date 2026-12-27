@@ -159,13 +159,14 @@ export function Messages({
                 generationTotal={current && turn.status === "drawing" ? count : 0}
               />
               <TurnSummary turn={turn} />
-              <DirectorReview turn={turn} director={current ? proposal.director : undefined} disabled={busy} run={run} />
+              <DirectorReview turn={turn} director={current ? proposal.director : undefined}
+                connections={connections} disabled={busy} run={run} />
               {replay && turn.status === "applied" && !turn.excluded?.length && !!turn.outputs.length &&
                 plan && canDirect(plan) && !plan.commands.some(c => c.tool === "createPage" || c.tool === "editImage") && (
                 <div className="space-y-1">
                   <Button type="button" variant="outline" size="sm" className="rounded-md"
                     disabled={busy} onClick={() => replay(turn._id)}>Recomposer avec Directeur</Button>
-                  <p className="text-[11px] leading-4 text-muted-foreground">Nouvelle page, mêmes illustrations. Jusqu’à 2 appels de chat.</p>
+                  <p className="text-[11px] leading-4 text-muted-foreground">Nouvelle page, mêmes illustrations. Le nombre d’appels de chat dépend du rendu.</p>
                 </div>
               )}
               {current && (

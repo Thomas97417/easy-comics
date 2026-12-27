@@ -68,6 +68,16 @@ export const planningDraft = v.object({
   title: v.optional(v.string()),
 });
 export const continuityIssue = v.object({ image: v.number(), correction: v.string() });
+export const directorRenders = {
+  renders: v.array(v.id("agentFiles")), geometry: v.string(), warnings: v.boolean(),
+};
+// Cumulative, verified work for one phase. Never expose a partial alternative
+// as a selectable composition, or a proposed repair as an authorized image.
+export const directorCheckpoint = v.object({
+  checks: v.array(v.object({ targets: v.array(v.number()), message: v.string() })),
+  plan: v.optional(v.string()),
+  issues: v.optional(v.array(continuityIssue)),
+});
 export const status = v.union(
   v.literal("planning"),
   v.literal("approval"),
@@ -153,10 +163,16 @@ export const agentTables = {
     annotations: v.optional(v.array(annotation)),
     revisionOf: v.optional(v.id("agentTurns")),
     replayedFrom: v.optional(v.id("agentTurns")),
+    directorCheckpoint: v.optional(directorCheckpoint),
+    directorCalling: v.optional(v.literal(true)),
     direction: v.optional(v.object({
       stage: v.union(v.literal("looking"), v.literal("review"), v.literal("proposed"), v.literal("comparing"),
-        v.literal("complete"), v.literal("failed")),
-      fingerprint: v.string(),
+        v.literal("complete"), v.literal("failed"), v.literal("paused")),
+      fingerprint: v.optional(v.string()), // An initial pause can precede the first render.
+      afterFingerprint: v.optional(v.string()),
+      comparisonWarnings: v.optional(v.literal(true)),
+      savedStages: v.optional(v.number()),
+      model: v.optional(v.string()),
       plan: v.optional(v.string()),
       critique: v.optional(v.string()),
       issues: v.optional(v.array(continuityIssue.extend({

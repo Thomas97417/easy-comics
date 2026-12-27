@@ -101,6 +101,34 @@ test("refuser les retouches laisse la proposition intacte sans appel", async () 
   expect(globalThis.fetch).toHaveBeenCalledTimes(before);
 });
 
+test("reprendre une comparaison conserve la retouche achetée sans nouvelle génération", async () => {
+  const { alice, id, queued, state, original, calls, args, file } = await inspect();
+  await alice.mutation(agent.director.resolveIssues, { id, images: [2] });
+  await queued.shift()();
+  const replacement = (await state()).turns[0].direction.issues[1].replacement;
+  expect(replacement).toBeTruthy();
+  const initial = { ...args, compare: true, renders: [...args.renders, await file()] };
+  await alice.mutation(agent.director.begin, initial);
+  globalThis.fetch.mockResolvedValueOnce(reply({ nextStep: "continue", reviewed: [2], message: "Horloge rétablie." }))
+    .mockRejectedValueOnce(new Error("Erreur réseau"));
+  while (queued.length) await queued.shift()();
+  const [failed] = (await state()).turns;
+  expect(failed.direction).toMatchObject({ stage: "failed", savedStages: 2 });
+  expect(failed.direction.issues[1].replacement).toBe(replacement);
+  expect(failed.outputs).toEqual(original);
+  await alice.mutation(agent.director.resume, { ...initial, step: failed.directorStep, renders: [await file(), await file()] });
+  globalThis.fetch.mockResolvedValueOnce(reply({ message: "Les raccords sont cohérents.", preferAfter: true }));
+  await queued.shift()();
+  expect(calls).toHaveLength(4);
+  const input = (await requestsTo("/chat/completions")).at(-1).messages.at(-1).content;
+  expect(JSON.parse(input[0].text)).toMatchObject({
+    etapesValidees: [{ targets: [2], message: "Horloge rétablie." }],
+    raccordsRetouches: [{ id: "b", correction: issues[1].correction }],
+  });
+  await alice.mutation(agent.turns.finish, { id, applied: true, after: true });
+  expect((await state()).turns[0].outputs).toEqual([original[0], replacement, original[2]]);
+});
+
 test("un refus arrête les retouches et conserve la première version sans réessai", async () => {
   const { alice, id, queued, state, original, calls } = await inspect(4);
   await alice.mutation(agent.director.resolveIssues, { id, images: [1, 2] });
