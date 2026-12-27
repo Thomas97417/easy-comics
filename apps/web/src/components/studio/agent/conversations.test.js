@@ -333,6 +333,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(grouped.getByText("À valider")).toBeTruthy();
     act(() => agent.setPending(second, "failed"));
     expect(grouped.getByRole("button", { name: /^Préparer la chute.*Erreur/ })).toBeTruthy();
+    act(() => agent.setPending(second, "paused"));
+    expect(grouped.getByRole("button", { name: /^Préparer la chute.*En pause/ })).toBeTruthy();
     act(() => agent.setPending(main, undefined));
     expect(grouped.queryByText("À appliquer")).toBeNull();
 

@@ -298,6 +298,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     const listeners = new Set();
     const savedKeys = [];
     const finished = [];
+    const planningActions = [];
     const retouches = [];
     const client = {
       setAuth: (_, reportAuthenticated) => reportAuthenticated(true),
@@ -319,6 +320,10 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
         for (const listener of listeners) listener();
       },
       mutation: async (mutation, args) => {
+        if (["agent/steps:pause", "agent/turns:resume"].includes(getFunctionName(mutation))) {
+          planningActions.push([getFunctionName(mutation), args]);
+          return;
+        }
         if (getFunctionName(mutation) === "agent/director:resolveIssues") {
           retouches.push(args);
           return;
@@ -545,8 +550,17 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
       // Stop must cancel the default click even when the button immediately returns to submit.
       expect(fireEvent.click(stopButton())).toBe(false);
     });
-    expect(finished).toEqual([{ id: active._id, applied: false }]);
+    expect(planningActions).toEqual([["agent/steps:pause", { id: active._id }]]);
+    expect(finished).toHaveLength(0);
     expect(field.value).toBe(draft);
+
+    await act(async () => updateConversation(true, [{
+      ...active, status: "failed", plan: undefined, savedStages: 2, resumeStep: "lettering", pauseRequested: true, calls: 2,
+    }], active._id));
+    expect(getByText(/2 étapes sauvegardées.*préparer les effets et le lettrage/)).toBeTruthy();
+    expect(queryByRole("button", { name: "Réessayer" })).toBeNull();
+    await act(async () => fireEvent.click(getByRole("button", { name: "Reprendre la préparation" })));
+    expect(planningActions[1]).toEqual(["agent/turns:resume", { id: active._id, model: active.settings.chatModel }]);
 
     await act(async () => {
       updateConversation(true, [{
@@ -583,8 +597,8 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(getByRole("button", { name: /^Références · Mémoire narrative/ })).toBeTruthy();
     expect(mode.disabled).toBe(true);
     await act(async () => fireEvent.click(stopButton()));
-    expect(finished).toHaveLength(2);
-    expect(finished[1]).toEqual({ id: active._id, applied: false });
+    expect(finished).toHaveLength(1);
+    expect(finished[0]).toEqual({ id: active._id, applied: false });
     const apply = { name: "Appliquer" };
     expect(within(reply).queryByRole("button", apply)).toBeNull();
     const result = {
@@ -638,8 +652,8 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     await act(async () => fireEvent.click(getByRole("button", { name: "Retoucher 1 image" })));
     expect(retouches).toEqual([{ id: active._id, images: [2] }]);
     await act(async () => fireEvent.click(discard));
-    expect(finished).toHaveLength(3);
-    expect(finished[2]).toEqual({ id: active._id, applied: false });
+    expect(finished).toHaveLength(2);
+    expect(finished[1]).toEqual({ id: active._id, applied: false });
     expect(drawingBlob).toHaveBeenCalledTimes(2);
 
     await act(async () => {

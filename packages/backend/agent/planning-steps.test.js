@@ -3,6 +3,7 @@ import { agent, requestsTo, respond, restoreMocks, routerPlanSchema, routerText,
 import { defaultOptions } from "./models";
 import { providerTimeout } from "../convex/agent/generation";
 import { planRequest } from "../convex/agent/planner";
+import { internal } from "../convex/_generated/api";
 
 afterEach(restoreMocks);
 const text = "J’aimerais que tu continues l’histoire avec 2 nouvelles pages, avec des rebondissements, des plans dynamiques et des effets.";
@@ -21,7 +22,7 @@ async function run(...replies) {
   const { alice, state, queued } = await setup();
   const calls = respond(...replies);
   await alice.mutation(agent.turns.send, { ...sendArgs, text });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const [turn] = (await state()).turns;
   expect(await requestsTo("/images/jobs")).toHaveLength(0);
   expect(turn.outputs).toEqual([]);
@@ -113,24 +114,66 @@ test("une boucle de modifications déjà validées est interrompue même si le m
   expect(turn.plan).toBeUndefined();
 });
 
-test("le délai global interrompt la préparation entre deux étapes, même si les commandes progressent", async () => {
+test("les trois étapes dépassent ensemble cinq minutes et chaque appel garde son propre délai", async () => {
+  const { alice, state, queued, timeouts } = await setup();
   const calls = respond(first, second, finish);
   const started = Date.now();
   const clock = spyOn(Date, "now").mockReturnValue(started);
-  const turn = { _id: "test", settings: defaultOptions, text, costKnown: true, spent: 0 };
-  await expect(planRequest("test", turn, "{}", JSON.parse(sendArgs.context), [], async update => {
-    if (update.tokens >= 300) clock.mockReturnValue(started + providerTimeout + 1);
-    return true;
-  })).rejects.toThrow("Délai");
-  expect(calls).toHaveLength(2);
+  await alice.mutation(agent.turns.send, { ...sendArgs, text });
+  for (let index = 1; index <= 3; index++) {
+    const expire = timeouts.at(-1);
+    await queued.shift()();
+    expect(calls).toHaveLength(index);
+    clock.mockReturnValue(started + index * (providerTimeout - 5_000));
+    await expire();
+    const [turn] = (await state()).turns;
+    if (index < 3) {
+      expect(turn).toMatchObject({ status: "planning", savedStages: index });
+      expect(turn.plan).toBeUndefined();
+      expect(JSON.stringify(turn)).not.toContain("Le quai sous la pluie");
+    } else {
+      expect(turn).toMatchObject({ status: "approval", calls: 3, planningUsage: { calls: 3, tokens: 450 } });
+      expect(turn.savedStages).toBeUndefined();
+    }
+  }
+  expect(setTimeout.mock.calls.filter(([, ms]) => ms === providerTimeout)).toHaveLength(3);
+  expect(queued).toHaveLength(0);
 });
 
-test("l’annulation avant le quatrième appel empêche sa facturation", async () => {
+test("une expiration après deux pages reprend au lettrage une seule fois et ignore les anciens tickets", async () => {
+  const { t, alice, bob, queued, state, timeouts } = await setup();
   const calls = respond(inspect, first, second, finish);
-  const turn = { _id: "test", settings: defaultOptions, text, costKnown: true, spent: 0 };
-  await expect(planRequest("test", turn, "{}", JSON.parse(sendArgs.context), [], async u => u.calls < 4))
-    .rejects.toThrow();
+  const id = await alice.mutation(agent.turns.send, { ...sendArgs, text });
+  while (calls.length < 3 && queued.length) await queued.shift()();
+  expect(await t.run(ctx => ctx.db.get(id))).toMatchObject({ step: 3, running: false, status: "planning" });
+  const ticket = { id, step: 3 };
+  const job = await t.mutation(internal.agent.steps.take, ticket);
+  expect(job.turn.checkpoint).toMatchObject({ nextStep: "lettering", stages: 2 });
+  await timeouts.at(-1)();
+  const [failed] = (await state()).turns;
+  expect(failed).toMatchObject({ status: "failed", savedStages: 2, resumeStep: "lettering" });
+  expect(failed.plan).toBeUndefined();
+  expect(failed.retryPages).toBeUndefined();
   expect(calls).toHaveLength(3);
+  await expect(bob.mutation(agent.turns.resume, { id })).rejects.toThrow();
+  await expect(alice.mutation(agent.turns.approve, { id, changes: [] })).rejects.toThrow();
+  await alice.mutation(agent.turns.resume, { id });
+  await expect(alice.mutation(agent.turns.resume, { id })).rejects.toThrow();
+  expect(await t.mutation(internal.agent.steps.advance, {
+    ...ticket, operations: [], next: { pendingInput: "obsolete" },
+  })).toBe(false);
+  await t.mutation(internal.agent.steps.fail, { ...ticket, error: "Ancienne expiration" });
+  while (queued.length) await queued.shift()();
+  expect(calls).toHaveLength(4);
+  const data = JSON.parse(routerText(calls[3].messages.at(-1)).split("\n").at(-1));
+  expect(data.structure.commands).toEqual([...first.commands, ...second.commands]);
+  const [ready] = (await state()).turns;
+  expect(ready).toMatchObject({ status: "approval", calls: 4, tokens: 600, planningUsage: { calls: 1, tokens: 150 } });
+  expect(ready.spent).toBeCloseTo(.10);
+  expect(ready.operations.map(o => o.tool)).toEqual(["inspectPage", "planArtwork", "planBatch", "planLettering", "proposeChanges"]);
+  expect(JSON.parse(ready.plan).commands).toEqual([...first.commands, ...second.commands, ...finish.commands]);
+  expect((await t.run(ctx => ctx.db.get(id))).checkpoint).toBeUndefined();
+  expect(await requestsTo("/images/jobs")).toHaveLength(0);
 });
 
 test("une étape inconnue ne déclenche aucun outil, dessin ou appel supplémentaire", async () => {
@@ -152,8 +195,12 @@ test("une révision garde le titre et la mémoire de la première étape, hors d
   const meta = { conversationTitle: "Le quai", memory: [{ page: 1, summary: "Départ du bateau." }] };
   const turn = { _id: "test", revisionOf: "prior", settings: defaultOptions, text, costKnown: true, spent: 0 };
   const calls = respond({ ...first, ...meta }, { ...second, nextStep: null });
-  const result = await planRequest("test", turn, "{}", JSON.parse(sendArgs.context), [], async () => true, true);
+  const args = ["{}", JSON.parse(sendArgs.context), [], async () => true, true];
+  const saved = await planRequest("test", turn, ...args);
+  const checkpoint = { nextStep: saved.nextStep, plan: JSON.stringify(saved.plan), title: saved.title, notes: saved.notes };
+  const result = await planRequest("test", { ...turn, checkpoint, operations: saved.operations }, ...args);
   expect(calls).toHaveLength(2);
-  expect(result).toEqual({ ...meta, commands: [...first.commands, ...second.commands], message: second.message });
+  expect(result).toMatchObject({ title: meta.conversationTitle, notes: meta.memory, nextStep: "finish" });
+  expect(result.plan).toEqual({ commands: [...first.commands, ...second.commands], message: second.message });
   expect(routerText(calls[1].messages.at(-1))).not.toContain(meta.memory[0].summary);
 });

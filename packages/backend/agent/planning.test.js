@@ -46,7 +46,7 @@ for (const webtoon of [false, true]) {
       ...sendArgs, text: webtoon ? "Ajoute un silence après cette séquence." : "Passe la planche au format carré.",
       context: JSON.stringify({ ...context, pages: [page], ...(webtoon && { webtoon, coverPageId: page.id }) }),
     });
-    await queued.shift()();
+    while (queued.length) await queued.shift()();
     const [turn] = (await state()).turns;
     expect(turn).toMatchObject({ status: "ready", outputs: [] });
     expect(JSON.parse(turn.plan)).toEqual(result);
@@ -83,7 +83,7 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
     return routerStream({ content: JSON.stringify(plan) }, 0.03);
   });
   await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify(context) });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const turn = (await state()).turns[0];
   expect(turn).toMatchObject({ status: "ready", calls: 3, tokens: 450, costKnown: true, settings: defaultOptions });
   expect(turn.spent).toBeCloseTo(0.06);
@@ -146,7 +146,7 @@ test("les outils retrouvent et modifient une bulle déverrouillée sans sélecti
     return routerStream({ content: JSON.stringify(plan) });
   });
   await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify({ ...context, selection: [] }) });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   expect(routerText(requests[0].messages[1])).toContain("Bonjour");
   const result = (name) =>
     JSON.parse(routerText(requests[1].messages.find((m) => m.tool_call_id === "call_" + name)));
@@ -188,13 +188,15 @@ test("le texte arrive progressivement sans commandes, et l’arrêt interdit l�
     routerChunk({ content: 'jour","commands":[]}' }, "stop") + "data: [DONE]\n\n",
     { headers: { "content-type": "text/event-stream" } },
   ));
-  expect(await planRequest(...args, async (update) => { updates.push(update); return true; }))
+  expect((await planRequest(...args, async (update) => { updates.push(update); return true; })).plan)
     .toEqual({ message: "Bonjour", commands: [] });
   expect(updates.some((u) => u.partial === "Bon")).toBe(true);
   expect(JSON.stringify(updates)).not.toContain("commands");
   expect(updates.at(-1).costKnown).toBe(false);
   response.mockImplementation(async () => routerStream(toolCalls(["inspectLayer", { id: "speech" }])));
-  await expect(planRequest(...args, async (update) => update.calls < 2)).rejects.toThrow();
+  const { pending } = await planRequest(...args, async update => { updates.push(update); return true; });
+  Object.assign(args[1], updates.at(-1));
+  await expect(planRequest(...args, async update => update.calls < 2, false, pending)).rejects.toThrow();
   expect(response).toHaveBeenCalledTimes(2);
 });
 
@@ -207,7 +209,7 @@ test("seule la réponse finale peut fournir un plan, même si le brouillon de l�
     }))
     .mockResolvedValueOnce(routerStream({ content: "```json\n" + answer + "\n```" }));
   await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify(context) });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const [input, init] = calls.mock.calls[1];
   const { messages } = await new Request(input, init).json();
   expect(JSON.parse(routerText(messages.at(-1)))).toEqual({ valid: true, commands: 1, images: 0 });
@@ -258,8 +260,9 @@ test("les refus 400 indiquent la cause reconnue sans exposer la réponse du four
   expect(calls).toHaveBeenCalledTimes(cases.length);
 });
 
-test("un zoom ne lit que les pages jointes et le modèle reçoit une vraie image", async () => {
-  const zoom = async ({ x, y, width, height }) => `https://files.test/page?crop=${x},${y},${width},${height}`;
+test("un zoom ne lit que les pages jointes et renouvelle son lien temporaire à chaque appel", async () => {
+  let version = 0;
+  const zoom = async ({ x, y, width, height }) => `https://files.test/page?crop=${x},${y},${width},${height}&v=${++version}`;
   const references = [
     { label: "Pièce jointe", mimeType: "image/png", url: "https://files.test/attachment" },
     { label: "Page de référence · Planche A", file: "local-reference", page: true, mimeType: "image/png", url: "https://files.test/page", zoom },
@@ -270,17 +273,25 @@ test("un zoom ne lit que les pages jointes et le modèle reçoit une vraie image
     if (requests.length === 1) return routerStream(toolCalls(
       ["getPagePreview", { page: 1, x: 25, y: 30, width: 50, height: 40 }],
     ));
+    if (requests.length === 2) return routerStream(toolCalls(["inspectPage", { pageId: "p1", offset: 0 }]));
     return routerStream({ content: JSON.stringify({ message: "Détail examiné.", commands: [] }) });
   });
   const turn = { settings: defaultOptions, _id: "test", spent: 0, costKnown: true, sources: [] };
   const updates = [];
-  await planRequest("test", turn, "{}", context, references, async progress => { updates.push(progress); return true; });
+  const publish = async progress => { updates.push(progress); return true; };
+  let result = await planRequest("test", turn, "{}", context, references, publish);
+  for (let i = 0; i < 2; i++) {
+    expect(JSON.stringify(result.pending)).not.toContain("files.test");
+    result = await planRequest("test", { ...turn, ...updates.at(-1) }, "{}", context, references, publish, false, result.pending);
+  }
   expect(updates.at(-1).operations[0].reference).toBe("local-reference");
   expect(JSON.stringify(requests)).not.toContain("local-reference");
-  expect(requests).toHaveLength(2);
-  const last = requests[1].messages.at(-1);
-  const url = last.content.find((part) => part.type === "image_url").image_url.url;
-  expect(url).toBe("https://files.test/page?crop=25,30,50,40");
+  expect(requests).toHaveLength(3);
+  for (const i of [1, 2]) {
+    const parts = requests[i].messages.slice(2).flatMap(message => message.content ?? []);
+    const url = parts.find((part) => part.type === "image_url").image_url.url;
+    expect(url).toBe(`https://files.test/page?crop=25,30,50,40&v=${i}`);
+  }
 });
 
 test("un ancien fil peut combiner dialogue et retouche sans générer avant validation, même en mode auto", async () => {
@@ -379,7 +390,7 @@ test("les modèles de découpe et la simulation donnent à l’agent les cadres 
   await alice.mutation(agent.turns.send, {
     ...sendArgs, text: "Découpe l’image en deux, puis recoupe la droite.", context: JSON.stringify({ ...context, layers, selection: ["vue"] }),
   });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const result = name => JSON.parse(routerText(requests[1].messages.find(m => m.tool_call_id === "call_" + name)));
   expect(result("getStudioPresets")).toMatchObject({ groupAfterCut: true, examples: expect.any(Array) });
   const simulation = result("proposeChanges");
@@ -418,7 +429,7 @@ test("l’agent consulte les modèles, retrouve un effet écrêté et valide un 
     return routerStream({ content: JSON.stringify(result) });
   });
   await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify({ ...context, layers, selection: [] }) });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const turn = (await state()).turns[0];
   expect(turn).toMatchObject({ status: "ready", outputs: [] });
   const schema = JSON.stringify(routerPlanSchema(requests[0]));
@@ -485,7 +496,7 @@ test("l’agent lit le tracé et les catalogues, puis vérifie des retouches de 
   await alice.mutation(agent.turns.send, {
     ...sendArgs, context: JSON.stringify(page), text: "Retravaille les bulles et choisis une écriture qui évoque un souvenir.",
   });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const { turns, supportsBubbleSettings } = await state();
   expect(supportsBubbleSettings).toBe(true);
   expect(turns[0]).toMatchObject({ status: "ready", outputs: [] });

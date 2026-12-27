@@ -55,6 +55,7 @@ export function ChatCosts({ provider: chatProvider, dictationProvider, includesM
       </summary>
       <p className="pt-1.5">
         L’agent choisit le nombre d’appels nécessaires à la préparation. Vous pouvez l’arrêter après l’appel en cours.
+        Chaque étape validée est sauvegardée pour pouvoir reprendre la préparation.
         {director && " Le Directeur peut ajouter jusqu’à deux appels pour analyser les illustrations et comparer les pages rendues, y compris les calques visibles existants."}
         {chatProvider === "trame"
           ? " Chaque appel utilise le quota Trame partagé avec les images."

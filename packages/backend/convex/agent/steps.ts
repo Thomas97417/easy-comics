@@ -1,21 +1,20 @@
 import { fileId } from "../files/model";
 import { ConvexError, v } from "convex/values";
 import { reserve, settle } from "../billing/quota";
-import { internalMutation, type MutationCtx } from "../_generated/server";
+import { internalMutation, mutation, type MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { closeOperations, closePlanning, planningOperation, planningUsage } from "../../agent/activity";
 import { planDetail } from "../../agent/activity-details";
-import { annotationSources } from "../../agent/annotations";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { attemptCharge, chatCosts, imageTotals } from "../../agent/costs";
 import { providerForModel } from "../../agent/models";
 import { pendingRetouch, retouchResult } from "../../agent/retouch";
 import { validatePlan } from "../../agent/validate";
-import { annotatedTurn, findThread, historyFor } from "./access";
+import { activeFor, findThread } from "./access";
 import { invalidateOpenRouterBalance, missingConnection, sealedProviderKey } from "./credentials";
 import { rememberNarrative } from "./memory";
-import { reviewedPlan } from "./review";
-import { narrativeNote } from "./tables";
+import { planningHistory } from "./review";
+import { narrativeNote, planningDraft } from "./tables";
 import { schedule } from "./turns";
 
 const ticket = { id: v.id("agentTurns"), step: v.number() };
@@ -64,7 +63,7 @@ async function failTurn(ctx: MutationCtx, turn: Doc<"agentTurns">, error: string
     await invalidateOpenRouterBalance(ctx, turn.ownerId, turn.settings.chatModel);
   }
   await ctx.db.patch(turn._id, {
-    running: false, partial: undefined,
+    running: false, partial: undefined, pendingInput: undefined, pauseRequested: undefined,
     ...(retouch ? {
       status: "ready" as const, direction: retouchResult(turn, retouch.image, { error }).direction,
     } : { status: "failed" as const, error }),
@@ -86,33 +85,6 @@ async function admit(ctx: MutationCtx, turn: Doc<"agentTurns">, bucket: "images"
   }
 }
 
-async function planningHistory(ctx: MutationCtx, turn: Doc<"agentTurns">) {
-  const recent = await historyFor(ctx, turn).take(7);
-  const previous = recent.slice(1);
-  const sources = annotationSources(turn.annotations);
-  // A referenced plan can predate the six most recent exchanges. Keep its original command indices.
-  for (const sourceId of sources) {
-    if (previous.some((item) => item._id === sourceId)) continue;
-    const source = await annotatedTurn(ctx, turn, sourceId);
-    if (source) previous.push(source);
-  }
-  return previous.sort((a, b) => a._creationTime - b._creationTime).map((item, index, list) => {
-    const annotated = sources.has(item._id);
-    const plan = item.excluded?.length && !annotated
-      ? JSON.stringify(reviewedPlan(item, item.excluded).plan)
-      : item.plan;
-    return {
-      request: item.text,
-      annotations: item.annotations,
-      sourceTurnId: annotated ? item._id : undefined,
-      revisionTarget: item._id === turn.revisionOf || undefined,
-      response: index === list.length - 1 || annotated ? plan : plan?.slice(0, 8000),
-      excluded: annotated ? item.excluded : undefined,
-      result: item.status,
-    };
-  });
-}
-
 export const take = internalMutation({
   args: ticket,
   handler: async (ctx, { id, step }) => {
@@ -131,7 +103,7 @@ export const take = internalMutation({
     const retouch = pendingRetouch(turn);
     const suggestTitle = turn.status === "planning" && !history.length && (await findThread(ctx, turn))?.pendingTitleFor === id;
     await ctx.db.patch(id, {
-      running: true,
+      running: true, pendingInput: undefined,
       ...(turn.status === "drawing" && {
         operations: [
           ...(turn.operations ?? []),
@@ -141,6 +113,68 @@ export const take = internalMutation({
       }),
     });
     return { turn, history, sealed, provider, suggestTitle };
+  },
+});
+
+// Keep the active turn resumable without sending an error notification.
+async function pausePlanning(ctx: MutationCtx, turn: Doc<"agentTurns">) {
+  await settle(ctx, turn);
+  await ctx.db.patch(turn._id, {
+    status: "failed", pauseRequested: true, running: false, partial: undefined, pendingInput: undefined,
+    checkpoint: turn.checkpoint, operations: closeOperations(turn.operations, "interrupted"),
+    planningUsage: closePlanning(turn.planningUsage),
+  });
+  const thread = await findThread(ctx, turn);
+  if (thread?.active === turn._id) await ctx.db.patch(thread._id, { working: false, completion: undefined });
+  await invalidateOpenRouterBalance(ctx, turn.ownerId, turn.settings.chatModel);
+}
+
+export const pause = mutation({
+  args: { id: ticket.id },
+  handler: async (ctx, { id }) => {
+    const { turn } = await activeFor(ctx, id);
+    if (turn.status !== "planning" || turn.pauseRequested) return;
+    // Let an admitted call settle and save its result. Do not start another.
+    if (turn.running) await ctx.db.patch(id, { pauseRequested: true });
+    else await pausePlanning(ctx, turn);
+  },
+});
+
+// Rotate the ticket and enqueue its successor in the same transaction. An
+// expired worker, its watchdog, or a duplicate delivery cannot advance twice.
+export const advance = internalMutation({
+  args: {
+    ...ticket, operations: v.array(planningOperation),
+    next: v.union(v.object({ draft: planningDraft }), v.object({ pendingInput: v.string() })),
+  },
+  handler: async (ctx, { id, step, operations, next }): Promise<boolean> => {
+    const turn = await ctx.db.get(id);
+    if (!current(turn, step) || turn.status !== "planning" || !turn.running) return false;
+    let checkpoint = turn.checkpoint;
+    if ("draft" in next) {
+      const { plan } = validatePlan(JSON.parse(next.draft.plan), contextSchema.parse(JSON.parse(turn.context)));
+      const previous = checkpoint ? planSchema.parse(JSON.parse(checkpoint.plan)).commands : [];
+      if (plan.commands.length <= previous.length ||
+          JSON.stringify(plan.commands.slice(0, previous.length)) !== JSON.stringify(previous) ||
+          operations.some(op => op.status === "running")) {
+        throw new ConvexError("Étape de préparation invalide.");
+      }
+      checkpoint = {
+        ...next.draft, plan: JSON.stringify(plan),
+        stages: (checkpoint?.stages ?? 0) + 1, operationCount: operations.length,
+      };
+    }
+    if (turn.pauseRequested) {
+      await pausePlanning(ctx, { ...turn, checkpoint, operations });
+      return true;
+    }
+    await settle(ctx, turn);
+    await ctx.db.patch(id, {
+      checkpoint, operations, partial: undefined, running: false, step: step + 1,
+      pendingInput: "pendingInput" in next ? next.pendingInput : undefined,
+    });
+    await schedule(ctx, id, step + 1);
+    return true;
   },
 });
 
@@ -164,8 +198,12 @@ export const progress = internalMutation({
     if (!turn || turn.step !== step || update.calls < (turn.calls ?? 0)) return false;
     if (turn.reservation?.bucket === "chat" && usageCost !== undefined) await settle(ctx, turn, usageCost);
     if (turn.status !== "planning" || !turn.running) return false;
-    if (providerForModel(turn.settings.chatModel) === "trame" && update.calls > (turn.calls ?? 0)) {
-      if (!await admit(ctx, turn, "chat")) return false;
+    if (update.calls > (turn.calls ?? 0)) {
+      if (turn.pauseRequested) {
+        await pausePlanning(ctx, turn);
+        return false;
+      }
+      if (providerForModel(turn.settings.chatModel) === "trame" && !await admit(ctx, turn, "chat")) return false;
     }
     await ctx.db.patch(id, { ...update, costs: chatCosts(turn.settings.chatModel, update) });
     return true;
@@ -205,7 +243,9 @@ export const complete = internalMutation({
       const status = drawings.length ? "approval" : parsed.commands.length ? "ready" : "answered";
       if (notes?.length) await rememberNarrative(ctx, turn, notes);
       await ctx.db.patch(id, {
-        running: false, partial: undefined, plan, status, imagePrice,
+        running: false, partial: undefined, checkpoint: undefined, plan, status, imagePrice,
+        // A stop may race the final response. Keep it available for manual review.
+        ...(turn.pauseRequested && { pauseRequested: undefined, settings: { ...turn.settings, direct: false, director: false } }),
         planningUsage: closePlanning(turn.planningUsage, planDetail(parsed)),
         // Only final plan validation supersedes an invalid simulation. Layout checks are independent.
         operations: closeOperations(turn.operations, "interrupted")?.map(op =>

@@ -28,7 +28,7 @@ export class ProviderError extends Error {
   }
 }
 
-// Only an invalid completion may be corrected inside the planning budget.
+// Only an invalid completion may trigger a single correction for this step.
 // Never replay a payment, network failure, cancellation or content refusal.
 export class PlanFormatError extends ProviderError {
   constructor(message: string, readonly reason: PlanIssue["reason"] | "format" | "fields" | "phase" | "scope" = "format") {

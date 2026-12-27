@@ -14,10 +14,9 @@ import { pendingRetouch } from "../../agent/retouch";
 import * as direct from "./direct";
 import { checkPlan, planningInput, ProviderError } from "./generation";
 import * as openrouter from "./openrouter";
-import { planRequest } from "./planner";
+import { planRequest, type PendingInput } from "./planner";
 import { references, retouchReferences } from "./references";
-import { separateMetadata } from "./planSchema";
-import { unseal } from "./vault";
+import { seal, unseal } from "./vault";
 
 export const run = internalAction({
   args: { id: v.id("agentTurns"), step: v.number() },
@@ -35,13 +34,28 @@ export const run = internalAction({
       if (!turn.plan) {
         const { context, text } = planningInput(turn, history);
         const inputs = await references(ctx, turn);
-        const response = await planRequest(
+        // Tool messages and rejected commands are private to the next worker.
+        // Bind the encrypted hand-off to its owner, turn, provider and ticket.
+        const scope = (step: number) => JSON.stringify([turn.ownerId, turn._id, step]);
+        const pending: PendingInput | undefined = turn.pendingInput
+          ? JSON.parse(unseal(scope(ticket.step), turn.pendingInput, provider)) : undefined;
+        const result = await planRequest(
           key, turn, text, context, inputs,
           (progress) => ctx.runMutation(steps.progress, { ...ticket, ...progress }),
-          job.suggestTitle,
+          job.suggestTitle, pending,
         );
-        const { content, notes, title } = separateMetadata(response);
-        const { plan, drawings } = checkPlan(content, context);
+        const { operations, notes, title } = result;
+        if ("pending" in result) {
+          const pendingInput = seal(scope(ticket.step + 1), JSON.stringify(result.pending), provider);
+          await ctx.runMutation(steps.advance, { ...ticket, operations, next: { pendingInput } });
+          return;
+        }
+        const { plan, drawings } = checkPlan(result.plan, context);
+        if (result.nextStep !== "finish") {
+          const draft = { plan: JSON.stringify(plan), nextStep: result.nextStep, notes, title };
+          await ctx.runMutation(steps.advance, { ...ticket, operations, next: { draft } });
+          return;
+        }
         const image = imageModels[turn.settings.imageModel as keyof typeof imageModels];
         const imagePrice = drawings.length && (image.provider === "openrouter" || image.provider === "trame")
           ? await openrouter.pricePerImage(image.model)

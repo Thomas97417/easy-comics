@@ -22,6 +22,7 @@ import type * as agent_generation from "../agent/generation.js";
 import type * as agent_keys from "../agent/keys.js";
 import type * as agent_layoutTools from "../agent/layoutTools.js";
 import type * as agent_memory from "../agent/memory.js";
+import type * as agent_modelRequest from "../agent/modelRequest.js";
 import type * as agent_oauth from "../agent/oauth.js";
 import type * as agent_openrouter from "../agent/openrouter.js";
 import type * as agent_planSchema from "../agent/planSchema.js";
@@ -140,6 +141,7 @@ declare const fullApi: ApiFromModules<{
   "agent/keys": typeof agent_keys;
   "agent/layoutTools": typeof agent_layoutTools;
   "agent/memory": typeof agent_memory;
+  "agent/modelRequest": typeof agent_modelRequest;
   "agent/oauth": typeof agent_oauth;
   "agent/openrouter": typeof agent_openrouter;
   "agent/planSchema": typeof agent_planSchema;

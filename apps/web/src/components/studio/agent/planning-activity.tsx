@@ -39,12 +39,13 @@ export function PlanningActivity({ turn, targets, preview }: Props) {
   if (!planning && !details) return null;
 
   const review = steps.filter(step => step.status === "review" && !step.repair).length;
-  const interrupted = turn.status === "failed" || steps.some((step) => step.status === "interrupted");
+  const interrupted = !turn.pauseRequested && (turn.status === "failed" || steps.some((step) => step.status === "interrupted"));
   const corrections = steps.filter(step => step.repair && step.status === "done").length;
   const failedRepair = steps.find(step => step.repair && (step.status === "review" || step.status === "interrupted"));
-  const live = running?.repair ? "Correction automatique en cours…"
+  const live = turn.pauseRequested ? "Arrêt après l’appel en cours…" : running?.repair ? "Correction automatique en cours…"
     : !planning && running ? running.label + "…" : turn.partial ? "Rédaction de la réponse…" : "Préparation de la proposition…";
-  const summary = failedRepair ? (failedRepair.status === "review" ? "Échec de la correction automatique" : "Correction automatique interrompue")
+  const summary = turn.pauseRequested ? "Préparation en pause"
+    : failedRepair ? (failedRepair.status === "review" ? "Échec de la correction automatique" : "Correction automatique interrompue")
     : interrupted ? "Activité interrompue" : !count ? turn.planningUsage?.detail ?? "Détails de l’activité"
     : count === 1 ? "1 étape effectuée" : `${count} étapes effectuées`;
   const usage = turn.planningUsage;

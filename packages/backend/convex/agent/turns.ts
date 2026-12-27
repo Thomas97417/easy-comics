@@ -27,7 +27,7 @@ const planChanges = v.array(v.object({ index: v.number(), value: v.string() }));
 
 export async function schedule(ctx: MutationCtx, id: Id<"agentTurns">, step: number) {
   await ctx.scheduler.runAfter(0, internal.agent.worker.run, { id, step });
-  // Scheduled actions may die without a response. Never automatically repeat a paid call.
+  // One watchdog per ticket, including each new planning call. Never replay a paid call.
   await ctx.scheduler.runAfter(300_000, internal.agent.steps.fail, {
     id,
     step,
@@ -285,9 +285,10 @@ export const resume = mutation({
       status: turn.plan ? "drawing" : "planning",
       retries, planningUsage: image ? turn.planningUsage : undefined,
       activity: turn.plan ? turn.activity : undefined,
-      operations: image ? turn.operations?.filter(op => op.tool !== "illustration" || op.image !== image) : undefined,
+      operations: image ? turn.operations?.filter(op => op.tool !== "illustration" || op.image !== image)
+        : turn.checkpoint ? turn.operations?.slice(0, turn.checkpoint.operationCount) : undefined,
       settings, imagePrice, openRouterCompatibility: undefined,
-      error: undefined,
+      error: undefined, pauseRequested: undefined,
       step: turn.step + 1,
     });
     await ctx.db.patch(thread._id, { working: true });
@@ -310,6 +311,7 @@ export const finish = mutation({
     await ctx.db.patch(id, {
       links: applied ? links : undefined,
       status: applied ? "applied" : "dismissed", running: false, partial: undefined, excluded: rejected,
+      checkpoint: undefined, pendingInput: undefined, pauseRequested: undefined,
       ...(turn.direction && applied && {
         plan: after ? turn.direction.plan : turn.plan,
         ...(after && { outputs: correctedImages(turn) }),

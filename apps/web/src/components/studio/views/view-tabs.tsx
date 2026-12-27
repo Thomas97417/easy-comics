@@ -40,7 +40,8 @@ function ViewTab({ id, editor, selection, views }: ViewTabProps & { id: StudioVi
   const composing = draftId !== undefined && selected === draftId;
   const title = chat ? current?.title ?? (composing ? "Nouvelle conversation" : label) : label;
   const status = chat && selection.activity;
-  const message = status && (status === "working" ? "Génération en cours" : agentCompletionMessages[status]);
+  const message = status && (status === "working" ? "Génération en cours"
+    : status === "paused" ? "Préparation en pause" : agentCompletionMessages[status]);
   const notification = status === "answered" ? "Nouveau résultat" : message;
   const hint = pinned ? "Agrandir la vue de gauche" : views.left ? "Afficher à droite · " + title : title;
   const closable = !pinned && !chat;

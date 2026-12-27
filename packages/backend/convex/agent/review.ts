@@ -1,12 +1,12 @@
 import { ConvexError } from "convex/values";
-import { isImageSource } from "../../agent/annotations";
+import { annotationSources, isImageSource } from "../../agent/annotations";
 import { contextSchema, planSchema, type AgentContext, type AgentPlan } from "../../agent/commands";
 import { layerReferences, resultLayers } from "../../agent/references";
 import { reviewPlan } from "../../agent/review";
 import { revisePlan, validatePlan, type Drawing } from "../../agent/validate";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
-import { isUuid, owned } from "./access";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { annotatedTurn, historyFor, isUuid, owned } from "./access";
 
 type Turn = Doc<"agentTurns">;
 
@@ -89,6 +89,33 @@ export function reviewedPlan(
   if (!review.count) throw new ConvexError("Aucun changement retenu.");
   if (links) checkLinks(review.plan, context, links);
   return { ...validatePlan(review.plan, context), excluded: review.excluded, indexes: review.indexes };
+}
+
+export async function planningHistory(ctx: QueryCtx, turn: Turn) {
+  const recent = await historyFor(ctx, turn).take(7);
+  const previous = recent.slice(1);
+  const sources = annotationSources(turn.annotations);
+  // A referenced plan can predate the six most recent exchanges. Keep its original command indices.
+  for (const sourceId of sources) {
+    if (previous.some((item) => item._id === sourceId)) continue;
+    const source = await annotatedTurn(ctx, turn, sourceId);
+    if (source) previous.push(source);
+  }
+  return previous.sort((a, b) => a._creationTime - b._creationTime).map((item, index, list) => {
+    const annotated = sources.has(item._id);
+    const plan = item.excluded?.length && !annotated
+      ? JSON.stringify(reviewedPlan(item, item.excluded).plan)
+      : item.plan;
+    return {
+      request: item.text,
+      annotations: item.annotations,
+      sourceTurnId: annotated ? item._id : undefined,
+      revisionTarget: item._id === turn.revisionOf || undefined,
+      response: index === list.length - 1 || annotated ? plan : plan?.slice(0, 8000),
+      excluded: annotated ? item.excluded : undefined,
+      result: item.status,
+    };
+  });
 }
 
 // Only approved retouches need a source. The chat may already have supplied it.

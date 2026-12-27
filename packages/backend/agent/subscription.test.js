@@ -102,7 +102,7 @@ test("les appels d’outils et les illustrations partagent le quota Trame avec u
     index: 0, id: "inspect", type: "function", function: { name: "inspectPage", arguments: '{"pageId":"p1","offset":0}' },
   }] }, 0.015));
   const id = await alice.mutation(agent.turns.send, sendArgs);
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   expect((await state()).turns[0]).toMatchObject({ status: "approval", imageQuota: 20, spent: 0, calls: 2 });
   expect(await usage()).toMatchObject({ remaining: 87.5, usage: { chat: 12.5, images: 0 } });
   await alice.mutation(agent.turns.approve, { id, changes: [] });
@@ -135,7 +135,7 @@ test("Trame compte chaque appel de correction une fois et garde les prix interne
     return routerStream({ content: JSON.stringify({ message: "Marges", commands }) }, .015);
   });
   await alice.mutation(agent.turns.send, sendArgs);
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const [turn] = (await state()).turns;
   expect(mock).toHaveBeenCalledTimes(2);
   expect(turn).toMatchObject({ status: "ready", calls: 2, spent: 0, planningUsage: { cost: "included" } });
@@ -150,14 +150,23 @@ test("le quota Trame est contrôlé à chaque étape, même au-delà de trois ap
     const commands = [{ tool: "updatePage", pageId: "p1", patch: { margin: 10 * mock.mock.calls.length } }];
     return routerStream({ content: JSON.stringify({ message: "Marges", commands, nextStep: "continue" }) }, .01);
   });
-  await alice.mutation(agent.turns.send, sendArgs);
-  await queued.shift()();
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  while (queued.length) await queued.shift()();
   const [turn] = (await state()).turns;
   expect(mock).toHaveBeenCalledTimes(4);
-  expect(turn).toMatchObject({ status: "failed", error: expect.stringContaining("Quota Trame"), calls: 4 });
+  expect(turn).toMatchObject({ status: "failed", error: expect.stringContaining("Quota Trame"), calls: 4, savedStages: 4 });
   expect(turn.plan).toBeUndefined();
   expect(turn.operations.slice(0, 4).every(op => op.status === "done" && op.cost === "included")).toBe(true);
   expect(turn.operations[4]).toMatchObject({ tool: "planBatch", status: "interrupted" });
+  expect((await usage()).remaining).toBe(0);
+  await expect(alice.mutation(agent.turns.resume, { id })).rejects.toThrow("Quota Trame");
+  mock.mockResolvedValueOnce(routerStream({ content: JSON.stringify({ message: "Fini", commands: [], nextStep: "finish" }) }, .01));
+  await alice.mutation(agent.turns.resume, { id, model: defaultOptions.chatModel });
+  await queued.shift()();
+  const [ready] = (await state()).turns;
+  expect(ready).toMatchObject({ status: "ready", calls: 5, spent: .01 });
+  expect(JSON.parse(ready.plan).commands).toHaveLength(4);
+  expect(mock).toHaveBeenCalledTimes(5);
   expect((await usage()).remaining).toBe(0);
 });
 
@@ -168,7 +177,7 @@ test("un quota épuisé entre le diagnostic et la correction bloque l’appel su
   const mock = spyOn(globalThis, "fetch").mockImplementation(async () =>
     routerStream({ content: JSON.stringify({ message: "Marges", commands }) }, .01));
   await alice.mutation(agent.turns.send, sendArgs);
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const [turn] = (await state()).turns;
   expect(mock).toHaveBeenCalledTimes(1);
   expect(turn).toMatchObject({ status: "failed", error: expect.stringContaining("Quota Trame"), calls: 1 });

@@ -28,7 +28,7 @@ test("les références, zooms et résultats OpenRouter circulent par liens sans 
   const id = await alice.mutation(agent.turns.send, {
     ...sendArgs, attachments: [file], referencePages: [{ file, name: "Gare" }],
   });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const chats = await requestsTo("/chat/completions");
   const zoom = chats[1].messages.at(-1).content.find(part => part.type === "image_url").image_url.url;
   expect(new URL(zoom).searchParams.get("crop")).toBe("10,20,30,40");

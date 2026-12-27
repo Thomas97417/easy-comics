@@ -10,8 +10,8 @@ import { effectGuide } from "../../agent/graphics";
 import { soundGuide } from "../../agent/sound-guide";
 import { shapes } from "../../panel-shapes";
 import { cutPresets, newFrameIds } from "../../agent/cuts";
-import { planStep, type Correction } from "./corrections";
-import { checkPlan, omitNullFields, PlanFormatError, ProviderError } from "./generation";
+import { planStep, type Correction, type RepairInput } from "./corrections";
+import { checkPlan, omitNullFields, PlanFormatError } from "./generation";
 import { graphicTools, type GraphicReview, type NextStep, type Phase } from "./planSchema";
 import type { startPlanning } from "./progress";
 import { fontInstructions } from "./prompt";
@@ -37,7 +37,7 @@ Si le récit s'y prête, place le bruitage avec addSound près de la source, dan
 // The only allowed additions are editable graphics in already planned frames.
 async function reviewGraphics(
   plan: AgentPlan, review: GraphicReview, context: AgentContext, session: Session,
-  deadline: number, request: StageRequest,
+  request: StageRequest,
 ) {
   const allowed = graphicTools[review];
   const illustrated = new Set<string>();
@@ -56,7 +56,7 @@ async function reviewGraphics(
     operation.detail = "Effets et onomatopées à vérifier";
   };
   let result = plan;
-  if (!frames.length || Date.now() >= deadline) warn();
+  if (!frames.length) warn();
   else {
     await session.flush();
     try {
@@ -91,31 +91,25 @@ La proposition est déjà valide. Analyse la séquence et ses temps forts. Déci
   return result;
 }
 
-// Every step shares the original deadline, usage counter and cancellation ticket.
-// Only verified commands carry forward. A required step must finish before approval.
+// Each worker performs only the next step chosen by the model.
 export async function continuePlan(
-  plan: AgentPlan, nextStep: NextStep, context: AgentContext, session: Session, deadline: number, request: StageRequest,
+  plan: AgentPlan, phase: Exclude<NextStep, "finish">, context: AgentContext, session: Session,
+  request: StageRequest, repair?: RepairInput,
 ) {
-  while (nextStep !== "finish") {
-    if (nextStep !== "continue" && nextStep !== "lettering") {
-      plan = await reviewGraphics(plan, nextStep, context, session, deadline, request);
-      break;
-    }
-    if (Date.now() >= deadline) throw new ProviderError("Délai de préparation dépassé.");
-    const phase = nextStep;
+  if (phase === "continue" || phase === "lettering") {
     const data = {
       structure: plan, cadres: frameGuide(plan, context), bubbles, fonts, ...graphicPresets,
       ...(phase === "continue" && { shapes, ...cutPresets, pages: pagePresets(context.webtoon) }),
     };
     const instruction = phase === "lettering" ? [continuation, lettering, graphicInstructions].join("\n") : continuation;
     const result = await planStep({
-      session, phase, context, base: plan, deadline,
+      session, phase, context, base: plan, repair,
       request: correction => request(phase, instruction, data, correction),
     });
+    if ("pending" in result || result.nextStep !== "finish") return result;
     plan = result.plan;
-    nextStep = result.nextStep;
-  }
+  } else plan = await reviewGraphics(plan, phase, context, session, request);
   session.operations.push({ tool: "proposeChanges", status: "done", startedAt: Date.now(), detail: planDetail(plan) });
   await session.flush();
-  return plan;
+  return { plan, nextStep: "finish" as const };
 }

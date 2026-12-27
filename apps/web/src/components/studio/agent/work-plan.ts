@@ -8,6 +8,14 @@ type State = "done" | "running" | "waiting" | "next" | "stopped" | "error";
 export type WorkStep = { label: string; state: State; detail?: string };
 type Proposal = Pick<ReturnType<typeof useProposal>, "review" | "director" | "failure">;
 
+export const planningSteps = {
+  continue: "Poursuivre la composition",
+  lettering: "Préparer les effets et le lettrage",
+  graphics: "Vérifier les effets et les sons",
+  effects: "Vérifier les effets",
+  sounds: "Vérifier les onomatopées",
+} satisfies Record<NonNullable<Turn["resumeStep"]>, string>;
+
 // Derive the checklist from the same durable state after a reload or retry.
 export function workPlan(turn: Turn, plan?: AgentPlan, proposal?: Proposal): WorkStep[] {
   const { status, operations = [], outputs, direction } = turn;
@@ -23,7 +31,7 @@ export function workPlan(turn: Turn, plan?: AgentPlan, proposal?: Proposal): Wor
   if (!phases.length && !complex && !direction) return [];
 
   const steps: WorkStep[] = [];
-  const stopped = status === "dismissed";
+  const stopped = status === "dismissed" || (status === "failed" && turn.pauseRequested);
   const applied = status === "applied";
   function add(label: string, state: State, detail?: string) {
     if (stopped && state !== "done") {
@@ -36,14 +44,14 @@ export function workPlan(turn: Turn, plan?: AgentPlan, proposal?: Proposal): Wor
   if (phases.length) {
     phases.forEach((op, index) => {
       const label = op.tool === "planArtwork" ? "Découper la planche"
-        : op.tool === "planLettering" ? "Préparer les effets et le lettrage"
-        : op.tool === "reviewGraphics" ? "Vérifier les effets et les sons"
-        : index ? "Poursuivre la composition" : "Préparer la composition";
+        : op.tool === "planLettering" ? planningSteps.lettering
+        : op.tool === "reviewGraphics" ? planningSteps.graphics
+        : index ? planningSteps.continue : "Préparer la composition";
       const done = !!plan || op.status === "done" || op.status === "corrected";
       add(label, done ? "done" : preparing, !done && repair ? "Correction" : op.detail);
     });
     if (!plan && steps.every(step => step.state === "done")) {
-      add("Vérifier la proposition", preparing, repair ? "Relecture" : undefined);
+      add(turn.resumeStep ? planningSteps[turn.resumeStep] : "Vérifier la proposition", preparing, repair ? "Relecture" : undefined);
     }
   } else {
     add(turn.replayedFrom ? "Reprendre le découpage" : "Préparer la composition", plan ? "done" : preparing,

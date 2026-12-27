@@ -4,6 +4,7 @@ import type { ConversationSummary } from "../types";
 
 const activities = {
   working: { label: "En cours", color: "text-muted-foreground" },
+  paused: { label: "En pause", color: "text-muted-foreground" },
   answered: { label: "Terminé", color: "text-emerald-700 dark:text-emerald-400" },
   approval: { label: "À valider", color: "text-primary" },
   ready: { label: "À appliquer", color: "text-primary" },
@@ -43,7 +44,7 @@ export function ActivityLabel({ activity, unread }: { activity: Activity; unread
   );
 }
 
-const priority: Activity[] = ["approval", "ready", "failed", "answered", "working"];
+const priority: Activity[] = ["approval", "ready", "failed", "paused", "answered", "working"];
 
 export function backgroundActivity(conversations: ConversationSummary[], current?: ConversationSummary) {
   const statuses = new Set(conversations.map((item) => item === current ? undefined : conversationActivity(item)));

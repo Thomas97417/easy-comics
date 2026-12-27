@@ -2,8 +2,6 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { agent, provider, requestsTo, respond, restoreMocks, routerStream, routerText, sendArgs, setup } from "./fixtures";
 import { fonts } from "./font-guide";
 import { soundGuide } from "./sound-guide";
-import { planRequest } from "../convex/agent/planner";
-import { defaultOptions } from "./models";
 
 afterEach(restoreMocks);
 const text = "Crée une planche de deux cases, découpe un panorama et ajoute une trame de points et un son.";
@@ -70,7 +68,7 @@ test("un effet oublié passe sous le son de la même case, avec le bon lien dans
   const sound = { ...ink.commands[1], panelId: "sea" };
   respond(next(layout, "lettering"), next(plan(sound), "effects"), plan(ink.commands[0]));
   await alice.mutation(agent.turns.send, { ...sendArgs, text });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const [turn] = (await state()).turns;
   expect(JSON.parse(turn.plan).commands).toEqual([...layout.commands, ink.commands[0], sound]);
   expect(turn.operations.at(-2)).toMatchObject({ status: "done", correctedCommands: [3] });
@@ -80,7 +78,7 @@ test("le modèle peut demander une relecture limitée aux sons", async () => {
   const { alice, state, queued } = await setup();
   const requests = respond(next(layout, "lettering"), next(plan(ink.commands[0]), "sounds"), plan(ink.commands[1]));
   await alice.mutation(agent.turns.send, { ...sendArgs, text });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const [turn] = (await state()).turns;
   expect(turn).toMatchObject({ status: "approval", calls: 3, outputs: [] });
   expect(JSON.parse(turn.plan).commands).toEqual([...layout.commands, ...ink.commands]);
@@ -102,7 +100,7 @@ test("une relecture de séquence ne peut ni remplacer le plan ni commander une i
   );
   respond(next(first, "graphics"), plan({ tool: "generateImage", id: "autre", prompt: "Autre dessin" }));
   await alice.mutation(agent.turns.send, { ...sendArgs, text: "Génère la suite en deux cases" });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const [turn] = (await state()).turns;
   expect(turn).toMatchObject({ status: "approval", calls: 2, outputs: [] });
   expect(JSON.parse(turn.plan)).toEqual(first);
@@ -114,7 +112,7 @@ test("corrige seulement la finition invalide et soumet le plan complet avant tou
   const { alice, state, queued } = await setup();
   const requests = respond(next(layout, "lettering"), plan({ ...ink.commands[0], panelId: "absent" }), ink);
   await alice.mutation(agent.turns.send, { ...sendArgs, text });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const [turn] = (await state()).turns;
   expect(turn).toMatchObject({ status: "approval", calls: 3, costKnown: true, tokens: 450, outputs: [] });
   expect(turn.spent).toBeCloseTo(.06);
@@ -154,8 +152,14 @@ test("corrige seulement la finition invalide et soumet le plan complet avant tou
 });
 
 test("annuler entre deux étapes empêche tout nouvel appel payant", async () => {
+  const { alice, queued, state, t } = await setup();
   const calls = spyOn(globalThis, "fetch").mockImplementation(async () => reply(next(layout, "lettering")));
-  const turn = { _id: "test", settings: defaultOptions, text, costKnown: true, spent: 0 };
-  await expect(planRequest("test", turn, "{}", JSON.parse(sendArgs.context), [], async u => u.calls < 2)).rejects.toThrow();
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  await queued.shift()();
+  expect((await state()).turns[0]).toMatchObject({ status: "planning", savedStages: 1 });
+  await alice.mutation(agent.turns.finish, { id, applied: false });
+  await queued.shift()();
   expect(calls).toHaveBeenCalledTimes(1);
+  expect((await state()).turns[0].status).toBe("dismissed");
+  expect((await t.run(ctx => ctx.db.get(id))).checkpoint).toBeUndefined();
 });

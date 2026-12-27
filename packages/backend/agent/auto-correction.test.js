@@ -20,7 +20,7 @@ async function run(answers, args = {}) {
   const { alice, state, queued } = await setup();
   const calls = respond(...answers);
   await alice.mutation(agent.turns.send, { ...sendArgs, text: "Génère une seconde page avec la suite", ...args });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const [turn] = (await state()).turns;
   expect(await requestsTo("/images/jobs")).toHaveLength(0);
   expect(turn.outputs).toEqual([]);
@@ -102,11 +102,13 @@ test("un champ hors limites est corrigé sans perdre les métadonnées et sans p
   });
   const updates = [];
   const turn = { _id: "test", settings: defaultOptions, text: sendArgs.text, spent: 0, costKnown: true };
-  const result = await planRequest("test", turn, "{}", context, [], async update => {
+  const publish = async update => {
     updates.push(update);
     return true;
-  });
-  expect(result).toEqual({ ...corrected, conversationTitle: "Le passage", memory: [{ page: 1, summary: "Départ" }] });
+  };
+  const { pending } = await planRequest("test", turn, "{}", context, [], publish);
+  const result = await planRequest("test", { ...turn, ...updates.at(-1) }, "{}", context, [], publish, false, pending);
+  expect(result).toMatchObject({ plan: corrected, title: "Le passage", notes: [{ page: 1, summary: "Départ" }] });
   expect(routerText(calls[1].messages.at(-1))).toContain("commands.2.prompt");
   expect(updates.filter(update => update.calls === 2).every(update => !update.partial)).toBe(true);
 });
