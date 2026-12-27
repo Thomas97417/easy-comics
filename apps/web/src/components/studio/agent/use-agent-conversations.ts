@@ -5,7 +5,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { toast } from "@/components/ui/toast";
 import { mainConversation } from "@/lib/comic/agent/notifications";
 import { useAgentPanelView } from "./agent-notifications";
-import { backgroundActivity } from "./conversations/activity";
+import { conversationTabActivity } from "./conversations/activity";
 import type { ConversationKey, ConversationSummary } from "./types";
 
 type Options = {
@@ -94,20 +94,11 @@ function useCompletionRead(draftKey: string, conversation?: ConversationSummary)
         : item,
     ));
   });
-  const conversationKey = conversation?.conversationKey;
-  const completion = conversation?.completion;
-  const waitForClick = completion?.status === "failed";
-
-  function markCurrentRead() {
-    if (!completion?.unread) return;
+  if (!conversation?.completion?.unread) return;
+  const { conversationKey, completion } = conversation;
+  return () => {
     void markRead({ draftKey, conversationKey, completionId: completion.id }).catch(() => undefined);
-  }
-
-  const markViewed = useEffectEvent(markCurrentRead);
-  useEffect(() => {
-    if (!waitForClick) markViewed();
-  }, [completion?.id, waitForClick, conversationKey, draftKey]);
-  return waitForClick ? markCurrentRead : undefined;
+  };
 }
 
 export function useAgentConversations({ draftKey, ready, visible, focus, onOpen }: Options) {
@@ -134,6 +125,6 @@ export function useAgentConversations({ draftKey, ready, visible, focus, onOpen 
     openConversation,
     onConversationClick,
     visible,
-    activity: conversations && backgroundActivity(conversations, visibleConversation),
+    activity: conversations && conversationTabActivity(conversations, visibleConversation),
   };
 }

@@ -105,6 +105,7 @@ test("un refus conserve le nouveau brouillon et le message identique déjà dans
     await waitFor(() => expect(agent.sent).toHaveLength(1));
     act(() => agent.finish(undefined, "Voici une variante."));
     const original = ui.getByRole("article", message);
+    fireEvent.click(field());
     const confirmation = Promise.withResolvers();
     const mutation = spyOn(agent.client, "mutation").mockReturnValueOnce(confirmation.promise);
     const error = spyOn(toast, "error").mockImplementation(() => "toast");

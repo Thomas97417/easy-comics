@@ -7,6 +7,28 @@ const pagination = { paginationOpts: { cursor: null, numItems: 10 } };
 
 afterEach(restoreMocks);
 
+test("une nouvelle pause dans le même fil garde sa propre pastille sans alerte de compte", async () => {
+  const { alice, bob } = await setup();
+  const id = await alice.mutation(agent.turns.send, sendArgs);
+  const current = async () => (await alice.query(agent.studio.conversations, { draftKey }))[0].completion;
+  await alice.mutation(agent.steps.pause, { id });
+  const first = await current();
+  await alice.mutation(agent.studio.markCompletionRead, { draftKey, completionId: first.id });
+  await alice.mutation(agent.turns.resume, { id });
+  await alice.mutation(agent.steps.pause, { id });
+  const second = await current();
+  expect(second.id).not.toBe(first.id);
+  expect(second).toMatchObject({ status: "paused", unread: true });
+  await alice.mutation(agent.studio.markCompletionRead, { draftKey, completionId: first.id });
+  await bob.mutation(agent.studio.markCompletionRead, { draftKey, completionId: second.id });
+  expect(await current()).toEqual(second);
+  expect(await alice.query(api.comicNotifications.hasUnread, {})).toBe(false);
+  expect((await alice.query(agent.studio.recentCompletions, {})).items).toEqual([]);
+  await alice.mutation(agent.studio.setConversationArchived, { draftKey, archived: true });
+  await alice.mutation(agent.studio.setConversationArchived, { draftKey, archived: false });
+  expect(await current()).toEqual({ ...second, unread: false });
+});
+
 test("l’agent notifie les validations dans la cloche du compte et dans le flux de toasts", async () => {
   const { t, alice, bob, queued, timeouts } = await setup();
   const conversation = { draftKey, conversationKey: crypto.randomUUID() };

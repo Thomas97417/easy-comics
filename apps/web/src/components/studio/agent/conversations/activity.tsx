@@ -15,9 +15,9 @@ export type Activity = keyof typeof activities;
 
 export function conversationActivity(item: ConversationSummary): Activity | undefined {
   if (item.working) return "working";
-  if (item.pendingStatus && item.pendingStatus !== "failed") return item.pendingStatus;
-  if (item.proposal) return "ready";
   if (!item.completion?.unread) return;
+  if (item.pendingStatus) return item.pendingStatus;
+  if (item.proposal) return "ready";
   // A proposal applied automatically in the background is already complete.
   return item.completion.status === "ready" ? "answered" : item.completion.status;
 }
@@ -46,7 +46,8 @@ export function ActivityLabel({ activity, unread }: { activity: Activity; unread
 
 const priority: Activity[] = ["approval", "ready", "failed", "paused", "answered", "working"];
 
-export function backgroundActivity(conversations: ConversationSummary[], current?: ConversationSummary) {
-  const statuses = new Set(conversations.map((item) => item === current ? undefined : conversationActivity(item)));
+export function conversationTabActivity(conversations: ConversationSummary[], current?: ConversationSummary) {
+  // Le sélecteur affiche déjà la progression du fil ouvert.
+  const statuses = new Set(conversations.map((item) => item === current && item.working ? undefined : conversationActivity(item)));
   return priority.find((status) => statuses.has(status));
 }
