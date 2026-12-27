@@ -15,7 +15,7 @@ export type Activity = keyof typeof activities;
 
 export function conversationActivity(item: ConversationSummary): Activity | undefined {
   if (item.working) return "working";
-  if (item.pendingStatus) return item.pendingStatus;
+  if (item.pendingStatus && item.pendingStatus !== "failed") return item.pendingStatus;
   if (item.proposal) return "ready";
   if (!item.completion?.unread) return;
   // A proposal applied automatically in the background is already complete.

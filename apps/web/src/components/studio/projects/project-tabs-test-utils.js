@@ -54,9 +54,8 @@ function installDom() {
   };
 }
 
-export function delayedPage() {
+export function queryResult(result) {
   const listeners = new Set();
-  let result;
   return {
     listeners,
     localQueryResult: () => result,
@@ -64,9 +63,19 @@ export function delayedPage() {
       listeners.add(update);
       return () => listeners.delete(update);
     },
-    resolve(page, continueCursor = "") {
-      result = { page, isDone: !continueCursor, continueCursor };
+    resolve(next) {
+      result = next;
       listeners.forEach((update) => update());
+    },
+  };
+}
+
+export function delayedPage() {
+  const query = queryResult();
+  return {
+    ...query,
+    resolve(page, continueCursor = "") {
+      query.resolve({ page, isDone: !continueCursor, continueCursor });
     },
   };
 }
