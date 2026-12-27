@@ -76,16 +76,25 @@ async function mount(chapters, signedIn = true, page = delayedPage()) {
   return { ui, changePeriod, page, audience };
 }
 
-test("dès la première ouverture, l’en-tête est utilisable pendant le chargement des statistiques", async () => {
+test("dès la première ouverture, l’en-tête reste utilisable au-dessus des squelettes des statistiques", async () => {
   const { ui, changePeriod, page } = await mount();
   const title = ui.getByRole("heading", { level: 1, name: "Tableau de bord" });
   expect(ui.getByRole("link", { name: "Mes créations" }).getAttribute("href")).toBe("/mes-creations");
   expect(ui.getByRole("link", { name: "30 jours", current: "page" })).toBeTruthy();
-  expect(ui.getByRole("status").textContent).toContain("Chargement des statistiques");
+  const loading = ui.getByRole("status");
+  expect(loading.textContent).toContain("Chargement des statistiques");
+  const metrics = loading.querySelectorAll("dl > div");
+  expect(metrics).toHaveLength(4);
+  for (const metric of metrics) expect(metric.querySelector('[data-slot="skeleton"]')).toBeTruthy();
+  expect(loading.querySelector('[data-slot="card-content"] [data-slot="skeleton"]')).toBeTruthy();
+  expect(ui.container.querySelector('header [data-slot="skeleton"]')).toBeNull();
   await changePeriod(7);
   expect(ui.getByRole("link", { name: "7 jours", current: "page" })).toBeTruthy();
+  expect(ui.getByRole("status").querySelector('[data-slot="skeleton"]')).toBeTruthy();
   await act(async () => page.resolve(data(utcDay(Date.now()))));
   expect(await ui.findByText("6 sur 8 lectures")).toBeTruthy();
+  await ui.findByRole("application", { name: "Vues par jour" });
+  expect(ui.container.querySelector('[data-slot="skeleton"]')).toBeNull();
   expect(ui.getByRole("heading", { level: 1 })).toBe(title);
 });
 
@@ -159,6 +168,7 @@ test("les vues historiques seules gardent le message d’attente, sans courbe ni
 test("un créateur sans publication retrouve ses projets et ses nouveaux abonnés", async () => {
   const { ui } = await mount([]);
   expect(await ui.findByText("Aucun chapitre en ligne")).toBeTruthy();
+  expect(ui.container.querySelector('[data-slot="skeleton"]')).toBeNull();
   expect(ui.getByText("4")).toBeTruthy();
   expect(ui.queryByRole("application")).toBeNull();
 });
@@ -177,6 +187,7 @@ test("une panne des statistiques laisse la navigation accessible et le chargemen
   try {
     const { ui } = await mount(data(utcDay(Date.now())), true, page);
     const retry = await ui.findByRole("button", { name: "Réessayer" });
+    expect(ui.container.querySelector('[data-slot="skeleton"]')).toBeNull();
     expect(ui.getByRole("link", { name: "Mes créations" }).getAttribute("href")).toBe("/mes-creations");
     page.localQueryResult = localResult;
     fireEvent.click(retry);

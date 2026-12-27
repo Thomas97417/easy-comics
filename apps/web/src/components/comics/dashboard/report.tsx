@@ -1,39 +1,21 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpen, BookOpenCheck, Eye, MoveRight, UserRoundPlus } from "lucide-react";
-import { CompactCount } from "@/components/compact-count";
+import { BookOpen } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { rate, type CreatorReport } from "@/lib/comic/creator-dashboard";
-import { fullNumber } from "@/lib/format-count";
-import { ComicEmpty, ComicLoading } from "../comic-layout";
+import type { CreatorReport } from "@/lib/comic/creator-dashboard";
+import { ComicEmpty } from "../comic-layout";
 import { ReadingBreakdown } from "./reading-breakdown";
 import { Rankings } from "./rankings";
+import { ReportSkeleton } from "./report-skeleton";
+import { ReportSummary } from "./report-summary";
 import { ViewsChart } from "./views-chart";
 
 export default function Report({ report }: { report?: CreatorReport }) {
-  if (!report) return <ComicLoading label="Chargement des statistiques…" />;
+  if (!report) return <ReportSkeleton />;
 
-  const { totals: { views, started, finished, continued, eligible }, newFollowers, allTime, chapters } = report;
-  const cards = [
-    { icon: Eye, name: "Vues", value: report.since === undefined && allTime > 0 ? "—" : <CompactCount count={views} />, detail: `${fullNumber.format(allTime)} depuis la publication` },
-    { icon: UserRoundPlus, name: "Nouveaux abonnés", value: <CompactCount count={newFollowers} />, detail: "Toujours abonnés au profil" },
-    { icon: BookOpenCheck, name: "Lectures complètes", value: rate(finished, started),
-      detail: started ? `${fullNumber.format(finished)} sur ${fullNumber.format(started)} lectures` : "Aucune lecture mesurée" },
-    { icon: MoveRight, name: "Passage à la suite", value: rate(continued, eligible),
-      detail: eligible ? `${fullNumber.format(continued)} sur ${fullNumber.format(eligible)} fins avec suite` : "Aucune suite à mesurer" },
-  ];
+  const { chapters } = report;
   return (
     <div className="min-w-0 space-y-5 sm:space-y-7">
-      <dl className="grid grid-cols-2 overflow-hidden rounded-xl border bg-card lg:grid-cols-4">
-        {cards.map(({ name, value, icon: Icon, detail }) => (
-          <div key={name} className="space-y-1.5 p-3 even:border-l nth-[n+3]:border-t sm:p-5 lg:border-l lg:first:border-l-0 lg:nth-[n+3]:border-t-0">
-            <dt className="flex items-center gap-2 text-xs font-semibold sm:text-sm">
-              <Icon className="size-4 shrink-0 text-primary max-[420px]:hidden" aria-hidden="true" />{name}
-            </dt>
-            <dd className="text-[clamp(1.55rem,4vw,2.35rem)] leading-tight font-bold tracking-tight tabular-nums">{value}</dd>
-            <dd className="text-xs leading-5 text-muted-foreground">{detail}</dd>
-          </div>
-        ))}
-      </dl>
+      <ReportSummary report={report} />
       {chapters.length ? <>
         <ViewsChart report={report} />
         <Rankings report={report} />

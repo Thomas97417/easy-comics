@@ -9,10 +9,10 @@ import { useCompleteRouteList } from "@/hooks/use-route-list";
 import { creatorReport } from "@/lib/comic/creator-dashboard";
 import { dashboardAudience, dashboardChapters } from "@/lib/comic/route-lists";
 import { cn } from "@/lib/utils";
-import { collectionNavButton, ComicCollectionHeader, ComicEmpty, ComicLoading } from "../comic-layout";
+import { collectionNavButton, ComicCollectionHeader, ComicEmpty } from "../comic-layout";
+import { ReportSkeleton } from "./report-skeleton";
 
 const Report = lazy(() => import("./report"));
-const loading = <ComicLoading label="Chargement des statistiques…" />;
 
 function useToday() {
   const [today, setToday] = useState(() => utcDay(Date.now()));
@@ -49,7 +49,7 @@ export default function Dashboard({ period }: { period: Period }) {
           ))}
         </nav>
       </ComicCollectionHeader>
-      {isLoading ? loading : !isAuthenticated ?
+      {isLoading ? <ReportSkeleton /> : !isAuthenticated ?
         <ComicEmpty icon={BookOpen} title="Connectez-vous pour retrouver vos statistiques."
           action={<Link to="/sign-in" search={{ retour: `/mes-creations?statistiques=${period}` }} className={buttonVariants()}>Se connecter</Link>} />
         : <CatchBoundary getResetKey={() => today} errorComponent={StatsUnavailable}>
@@ -72,7 +72,7 @@ function ReportData({ today, period }: { today: number; period: Period }) {
 
   // Le rapport se télécharge pendant que Convex récupère les deux listes.
   return (
-    <Suspense fallback={loading}>
+    <Suspense fallback={<ReportSkeleton />}>
       <Report report={report} />
     </Suspense>
   );
