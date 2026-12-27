@@ -19,6 +19,10 @@ export function AgentView({ selection, ...props }: Props) {
 
   return (
     <aside aria-label="Agent IA" hidden={!visible}
+      onClickCapture={event => {
+        // Les outils d’annotation sont rendus dans un portail sur le canevas.
+        if (event.currentTarget.contains(event.target as Node)) selection.onConversationClick?.();
+      }}
       className={visible ? "@container/chat flex min-h-0 min-w-0 flex-col bg-background" : undefined}>
       <Suspense fallback={<AgentLoading />}>
         <AgentPanel {...props} visible={visible} conversations={conversations}

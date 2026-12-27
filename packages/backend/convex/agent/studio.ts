@@ -1,6 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "../_generated/server";
+import type { Doc } from "../_generated/dataModel";
+import { mutation, query, type QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
 import { markNotificationRead } from "../comicNotifications";
 import { comicText, requireComicUser } from "../comics/shared";
@@ -52,6 +53,21 @@ function legacyPageId(context: string) {
   }
 }
 
+// Une pause ou une proposition immédiate peut avoir une pastille dans l’atelier
+// sans envoyer de notification au compte. Chaque reprise change l’étape.
+function pendingActivity(turn?: Doc<"agentTurns"> | null) {
+  if (!turn) return;
+  const status = turn.pauseRequested ? "paused" : turn.status;
+  if (status === "paused" || status === "approval" || status === "ready" || status === "failed") {
+    return { status, id: `${turn._id}:${turn.step}:${status}` } as const;
+  }
+}
+
+async function pendingIdWithoutCompletion(ctx: QueryCtx, thread: Doc<"agentThreads">) {
+  if (thread.completion || thread.working || !thread.active) return;
+  return pendingActivity(await ctx.db.get(thread.active))?.id;
+}
+
 export const conversations = query({
   args: { draftKey: v.string(), archived: v.optional(v.boolean()) },
   handler: async (ctx, { draftKey, archived = false }) => {
@@ -65,6 +81,7 @@ export const conversations = query({
     return Promise.all(list.map(async (entry) => {
       const { thread, index } = entry;
       const turn = !archived && thread?.active && !thread.working ? await ctx.db.get(thread.active) : undefined;
+      const pending = pendingActivity(turn);
       // Older threads did not store their page. Only read their last turn until the next message.
       const legacy = thread && thread.pageId === undefined && (thread.title || thread.active)
         ? turn ?? await historyFor(ctx, thread).first() : undefined;
@@ -80,10 +97,8 @@ export const conversations = query({
           thread?.completion?.at ?? 0),
         working: thread?.working ?? (turn?.status === "planning" || turn?.status === "drawing"),
         // Reading the notification does not resolve a pending decision.
-        pendingStatus: turn?.pauseRequested ? "paused" as const
-          : turn?.status === "approval" || turn?.status === "ready" || turn?.status === "failed"
-          ? turn.status : undefined,
-        completion: thread?.completion,
+        pendingStatus: pending?.status,
+        completion: thread?.completion ?? (pending && { ...pending, unread: thread?.readPendingId !== pending.id }),
         proposal: turn ? summarizeProposal(turn) : undefined,
       };
     }));
@@ -121,6 +136,7 @@ export const setConversationArchived = mutation({
       archivedAt: archived ? Date.now() : undefined,
       lastSelected: undefined,
       completion: thread.completion && { ...thread.completion, unread: false },
+      readPendingId: archived ? undefined : await pendingIdWithoutCompletion(ctx, thread),
     });
   },
 });
@@ -160,9 +176,12 @@ export const markCompletionRead = mutation({
   args: { ...conversationArgs, completionId: v.string() },
   handler: async (ctx, { draftKey, conversationKey, completionId }) => {
     const thread = await findThread(ctx, { ...(await identity(ctx, draftKey)), conversationKey });
-    if (thread?.completion?.id === completionId && thread.completion.unread) {
+    if (!thread || thread.archivedAt !== undefined) return;
+    if (thread.completion?.id === completionId && thread.completion.unread) {
       await ctx.db.patch(thread._id, { completion: { ...thread.completion, unread: false } });
       await markNotificationRead(ctx, thread.ownerId, thread.completion.notificationId);
+    } else if (thread.readPendingId !== completionId && await pendingIdWithoutCompletion(ctx, thread) === completionId) {
+      await ctx.db.patch(thread._id, { readPendingId: completionId });
     }
   },
 });

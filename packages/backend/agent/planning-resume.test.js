@@ -94,11 +94,16 @@ test("l’arrêt durant un appel conserve son étape validée et attend une repr
     status: "failed", pauseRequested: true, savedStages: 1, calls: 1, spent: .01,
   });
   const [thread] = await alice.query(agent.studio.conversations, { draftKey });
-  expect(thread).toMatchObject({ working: false, pendingStatus: "paused" });
-  expect(thread.completion).toBeUndefined();
+  expect(thread).toMatchObject({ working: false, pendingStatus: "paused", completion: { status: "paused", unread: true } });
+  expect((await alice.query(agent.studio.recentCompletions, {})).items).toEqual([]);
+  await alice.mutation(agent.studio.markCompletionRead, { draftKey, completionId: thread.completion.id });
+  expect((await alice.query(agent.studio.conversations, { draftKey }))[0]).toMatchObject({
+    pendingStatus: "paused", completion: { unread: false },
+  });
   await alice.mutation(agent.turns.resume, { id });
   await queued.shift()();
   expect((await state()).turns[0]).toMatchObject({ status: "ready", calls: 2, spent: .02 });
+  expect((await alice.query(agent.studio.conversations, { draftKey }))[0].completion).toMatchObject({ status: "ready", unread: true });
 });
 
 test("une pause avant la réservation de quota empêche le paiement et conserve le dernier découpage", async () => {

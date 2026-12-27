@@ -1,11 +1,12 @@
 import { AlertCircle, LoaderCircle, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export const comicWidth = "mx-auto w-full max-w-[90rem] px-5 sm:px-8 lg:px-[min(5.55vw,5rem)]";
 export const comicHeadline = "comic-type print-title";
 export const comicButton = "h-10 gap-2 rounded-md px-4 text-sm font-semibold";
+export const collectionNavButton = cn(buttonVariants({ variant: "outline" }), "h-10 gap-2 rounded-lg text-sm font-semibold");
 export const collectionCreateButton = "mr-0.5 mb-0.5 h-9 rounded-lg px-3 text-[13px] font-bold shadow-[2px_2px_0_var(--foreground)] @max-[24rem]/toolbar:px-2 pointer-coarse:h-11";
 
 export function ComicCollectionPage({ children, className }: { children: ReactNode; className?: string }) {
@@ -16,7 +17,11 @@ export function ComicCollectionPage({ children, className }: { children: ReactNo
   );
 }
 
-export function ComicCollectionHeader({ title, children }: { title: string; children: ReactNode }) {
+export function ComicCollectionHeader({ title, children, actionsClassName }: {
+  title: string;
+  children: ReactNode;
+  actionsClassName?: string;
+}) {
   return (
     <header className="@container/toolbar">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-4 @max-[20rem]/toolbar:-mx-2 @min-[30rem]/toolbar:pb-6">
@@ -24,7 +29,7 @@ export function ComicCollectionHeader({ title, children }: { title: string; chil
           <img alt="" src="/trame.svg" className="hidden w-[0.94em] @min-[25rem]/toolbar:block" />
           {title}
         </h1>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-1 @min-[30rem]/toolbar:gap-3">
+        <div className={cn("ml-auto flex flex-wrap items-center justify-end gap-1 @min-[30rem]/toolbar:gap-3", actionsClassName)}>
           {children}
         </div>
       </div>

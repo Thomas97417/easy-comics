@@ -50,7 +50,7 @@ function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan)
           case "agent/studio:conversations": return archived ? archives : recent;
           case "agent/studio:recentCompletions": return {
             ownerId: "creator",
-            items: recent.flatMap(({ conversationKey, title, completion }) => completion ? [{
+            items: recent.flatMap(({ conversationKey, title, completion }) => completion && completion.status !== "paused" ? [{
               ...completion, draftKey, conversationKey, title,
             }] : []),
           };
@@ -149,7 +149,10 @@ function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan)
       publish();
     },
     setPending(conversationKey, pendingStatus) {
-      update(conversationKey, { pendingStatus });
+      update(conversationKey, {
+        pendingStatus,
+        completion: pendingStatus && { id: crypto.randomUUID(), status: pendingStatus, unread: true },
+      });
       publish();
     },
     finish(conversationKey, message) {
@@ -283,7 +286,7 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
     async function reopen() {
       await act(async () => router.navigate({ to: "/decouvrir" }));
       await act(async () => router.navigate({ to: "/atelier" }));
-      fireEvent.click(ui.getByRole("button", { name: "Agent IA" }));
+      fireEvent.click(agents());
       return within(await ui.findByRole("article", { name: "Réponse de l’agent" }));
     }
 

@@ -2,14 +2,12 @@ import { Link } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
 import { ChartNoAxesCombined, PanelsTopLeft } from "lucide-react";
 import { useState } from "react";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { useCompleteRouteList } from "@/hooks/use-route-list";
 import type { OwnedSeries } from "@/lib/comic/cloud";
 import { creationGroups, type CreationFilters } from "@/lib/comic/creations";
 import { ownSeries, studioProjects } from "@/lib/comic/route-lists";
-import { ComicCollectionHeader, ComicEmpty, ComicLoading } from "../comic-layout";
+import { collectionNavButton, ComicCollectionHeader, ComicEmpty, ComicLoading } from "../comic-layout";
 import { LayoutToggle, type CollectionLayout } from "../layout-toggle";
 import { publishButton } from "./creation-ui";
 import { NewCreation } from "./new-creation";
@@ -32,8 +30,7 @@ export function ProjectList({ counts }: { counts?: ProjectCounts }) {
   return (
     <div className="@container/projects">
       <ComicCollectionHeader title="Mes créations">
-        <Link to="/mes-creations" search={{ statistiques: 30 }}
-          className={cn(buttonVariants({ variant: "outline" }), "h-10 gap-2 rounded-lg text-sm font-semibold")}>
+        <Link to="/mes-creations" search={{ statistiques: 30 }} className={collectionNavButton}>
           <ChartNoAxesCombined aria-hidden="true" /> Tableau de bord
         </Link>
         {!filters.folder && <ProjectControls filters={filters} onChange={setFilters} counts={projectCounts} />}
