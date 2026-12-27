@@ -1,14 +1,7 @@
 import { v, type Infer } from "convex/values";
 import { charge, type Charge } from "./costs";
 
-export const planningLabels = {
-  directComposition: "Analyse des illustrations et de la composition",
-  compareComposition: "Comparaison avant et après",
-  planBatch: "Composition de la planche",
-  planArtwork: "Découpage et illustrations",
-  planLettering: "Effets et lettrage",
-  reviewGraphics: "Relecture des effets et des sons",
-  repairPlan: "Correction de la proposition",
+const toolLabels = {
   inspectPage: "Lecture de la planche",
   inspectLayer: "Lecture du calque",
   getStudioPresets: "Consultation des modèles de l’atelier",
@@ -17,6 +10,18 @@ export const planningLabels = {
   measureText: "Estimation de la place du texte",
   validateLayout: "Vérification des chevauchements",
   proposeChanges: "Vérification de la proposition",
+};
+
+export const studioToolNames = Object.keys(toolLabels) as (keyof typeof toolLabels)[];
+export const planningLabels = {
+  directComposition: "Analyse des illustrations et de la composition",
+  compareComposition: "Comparaison avant et après",
+  planBatch: "Composition de la planche",
+  planArtwork: "Découpage et illustrations",
+  planLettering: "Effets et lettrage",
+  reviewGraphics: "Relecture des effets et des sons",
+  repairPlan: "Correction de la proposition",
+  ...toolLabels,
 };
 
 export const planningTools = Object.keys(planningLabels) as (keyof typeof planningLabels)[];
@@ -31,6 +36,9 @@ const timing = {
 };
 export const planningOperation = v.object({
   ...timing, tool: v.union(...planningTools.map((tool) => v.literal(tool))),
+  // Some operations (notably proposeChanges) also run locally, outside the SDK.
+  toolCall: v.optional(v.literal(true)),
+  creativeNote: v.optional(v.string()),
   invalidPlan: v.optional(v.literal(true)),
   repair: v.optional(v.union(v.literal("local"), v.literal("model"))),
   correctedCommands: v.optional(v.array(v.number())),
@@ -56,6 +64,12 @@ export function retainedOperations(operations: Operation[] | undefined, indexes:
 export const planningUsage = v.object({
   startedAt: v.number(), durationMs: v.optional(v.number()), calls: v.number(), tokens: v.number(),
   cost: v.optional(charge), detail: v.optional(v.string()),
+  preparingTool: v.optional(v.union(...studioToolNames.map(tool => v.literal(tool)))),
+  // Only public counts for the current model call. Never a resumable plan.
+  draft: v.optional(v.object({
+    kind: v.union(v.literal("layout"), v.literal("artwork"), v.literal("lettering"), v.literal("graphics"), v.literal("edit")),
+    detail: v.string(),
+  })),
 });
 export type PlanningUsage = Infer<typeof planningUsage>;
 
@@ -65,9 +79,14 @@ export function closeOperations(operations: Operation[] | undefined, status: "do
     : item);
 }
 
+export function clearDraft(usage: PlanningUsage | undefined) {
+  return usage?.draft || usage?.preparingTool ? { ...usage, draft: undefined, preparingTool: undefined } : usage;
+}
+
 export function closePlanning(usage: PlanningUsage | undefined, detail?: string) {
   if (!usage || usage.durationMs !== undefined) return usage;
-  return { ...usage, durationMs: Math.max(0, Date.now() - usage.startedAt), detail };
+  return { ...usage, durationMs: Math.max(0, Date.now() - usage.startedAt), detail,
+    preparingTool: undefined, draft: detail ? undefined : usage.draft };
 }
 
 // Keep the text-only history readable by clients already open during rollout.

@@ -9,6 +9,7 @@ import { illustrationTargets } from "@/lib/comic/agent/activity";
 import { organizeStoryboard } from "@/lib/comic/agent/storyboard";
 import type { ComicPage } from "@/lib/comic/model";
 import { GeneratedImages } from "./message-images";
+import { DrawingActivity } from "./drawing-activity";
 import { Storyboard } from "./storyboard";
 import { PlanningActivity } from "./planning-activity";
 import { WorkPlanPanel } from "./work-plan-panel";
@@ -120,16 +121,20 @@ export function Messages({
             !!plan?.commands.length && (current || turn.status === "applied" || turn.outputs.length > 0);
           const sheets = plan && (hasActions || count) ? organizeStoryboard(plan.commands, pages, turn.storyboardSource) : [];
           const targets = illustrationTargets(sheets);
+          const partial = current && turn.status === "planning" && turn.partial && (
+            <p className="whitespace-pre-wrap" aria-busy="true">{turn.partial}</p>
+          );
+          // Keep the new comment within view when the journal has grown beyond the chat height.
+          const hasHistory = !!turn.operations?.length;
           return (
             <MessageExchange key={turn.requestId ?? turn._id} draftKey={draftKey} message={turn}>
+              {!hasHistory && partial}
               <WorkPlanPanel turn={turn} plan={plan} proposal={current ? proposal : undefined} />
               <TraceNavigation turn={turn} pages={pages} draftKey={draftKey} plan={plan}
                 director={current ? proposal.director : undefined}>
                 <PlanningActivity turn={turn} targets={targets} preview={current ? proposal.director.current : undefined} />
               </TraceNavigation>
-              {current && turn.status === "planning" && turn.partial && (
-                <p className="whitespace-pre-wrap" aria-busy="true">{turn.partial}</p>
-              )}
+              {hasHistory && partial}
               {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
               {author && plan && !plan.commands.length && (
                 <Button variant="link" className="h-auto cursor-pointer p-0 text-[11px]" onClick={() => author.collect(plan.message)}>
@@ -152,6 +157,9 @@ export function Messages({
                   connections={connections}
                   openConnections={openConnections}
                 />
+              )}
+              {current && (turn.status === "drawing" || turn.status === "failed") && count > 0 && (
+                <DrawingActivity turn={turn} sheets={sheets} targets={targets} />
               )}
               <GeneratedImages
                 draftKey={draftKey}

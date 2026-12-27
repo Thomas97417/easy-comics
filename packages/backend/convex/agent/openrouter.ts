@@ -46,6 +46,11 @@ function remainingCredits(credits: unknown, usage: unknown) {
   if (Number.isFinite(remaining)) return remaining;
 }
 
+// A short introductory line is allowed only before one JSON object or fence.
+export function withoutPlanIntro(content: string) {
+  return content.trim().replace(/^[^{}\[\]`\r\n]{1,240}:\s*\n(?=\s*(?:\{|```))/u, "").trim();
+}
+
 // Only parse the final assistant turn. Partial text and tool arguments are never plans.
 export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "content" | "finishReason">): unknown {
   if (finishReason === "content_filter") throw new ProviderError("Réponse bloquée par le fournisseur.");
@@ -54,7 +59,7 @@ export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "cont
   try {
     // Allow a short introductory line, never extract one candidate from several
     // objects or repair a truncated answer. The full plan still needs validation.
-    const answer = content.trim().replace(/^[^{}\[\]`\r\n]{1,240}:\s*\n(?=\s*(?:\{|```))/u, "").trim();
+    const answer = withoutPlanIntro(content);
     const fenced = /^```(?:json)?\s*\n([\s\S]*?)\n```$/i.exec(answer);
     return JSON.parse(fenced?.[1] ?? answer);
   } catch {

@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/trace";
 import { activitySteps, traceModel } from "@/lib/comic/agent/activity";
 import { OperationLine } from "./operation-line";
+import { DraftActivity } from "./draft-activity";
 import { ChatUsage, TraceCost } from "./trace-cost";
 import type { Turn } from "./types";
 
@@ -27,6 +28,7 @@ function HistoryList({ turn, image = 0 }: Props) {
           {activitySteps(operations, activity, [], locations).map((step, index) => (
             <OperationLine key={index} step={{ ...step, correctedCommands: undefined }} />
           ))}
+          {planningUsage?.draft && <DraftActivity draft={planningUsage.draft} />}
           {planningUsage && <ChatUsage usage={planningUsage} model={model} />}
           {!planningUsage && !operations?.some(op => op.cost) && (
             <div>{traceModel(model)} · Coût non détaillé</div>

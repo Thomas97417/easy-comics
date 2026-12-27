@@ -281,6 +281,7 @@ export const messages = query({
           operations,
           trace: {
             locations: traceLocations(operations, context),
+            memoryPages: turn.narrative?.length,
             links: turn.links,
             cards: [
               ...turn.cards.map(({ kind, name }) => ({ kind, name })),

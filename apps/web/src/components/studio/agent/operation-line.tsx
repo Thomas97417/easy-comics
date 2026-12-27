@@ -3,7 +3,9 @@ import {
   Check, CircleAlert, ClipboardCheck, FileText, Image, Layers3, Ruler, ScanSearch, ScanText, SquareDashedMousePointer, Wrench, X,
 } from "lucide-react";
 import type { Operation } from "@my-better-t-app/backend/agent/activity";
-import { TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
+import {
+  TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceDescription, TraceIcon, TraceLine, TraceTitle,
+} from "@/components/ui/trace";
 import { traceModel, type ActivityStep } from "@/lib/comic/agent/activity";
 import { cn } from "@/lib/utils";
 import { TraceCost, TraceDuration } from "./trace-cost";
@@ -38,40 +40,56 @@ export function Elapsed({ startedAt }: { startedAt: number }) {
   return elapsed > 0 ? <TraceDescription aria-hidden="true">{elapsed} s</TraceDescription> : null;
 }
 
-export function OperationLine({ step }: { step: ActivityStep }) {
+export function OperationLine({ step, live = false }: { step: ActivityStep; live?: boolean }) {
   const action = useContext(TraceActions)?.action(step);
   const { tool, status, durationMs, startedAt, label } = step;
   const Icon = tool ? icons[tool] : ClipboardCheck;
   const running = status === "running";
   const problem = status === "review" || status === "interrupted";
   const Indicator = status === "review" ? CircleAlert : status === "interrupted" ? X : Check;
+  const line = (
+    <TraceLine status={running ? "running" : problem ? "error" : undefined} className="w-full flex-wrap gap-x-1.5 gap-y-0.5">
+      <TraceIcon className={cn(running && "text-primary")}><Icon /></TraceIcon>
+      <TraceTitle className="flex-[1_1_5rem] overflow-visible text-clip whitespace-normal">
+        {label}{running && "…"}
+        {status === "corrected" && <span className="font-medium text-foreground"> · correction validée</span>}
+        {status === "review" && " · à revoir"}
+        {status === "interrupted" && " · étape interrompue"}
+      </TraceTitle>
+      {running && <span className="sr-only">En cours</span>}
+      {status === "done" && <span className="sr-only">Étape terminée</span>}
+      {running && startedAt !== undefined && <Elapsed startedAt={startedAt} />}
+      {!running && (
+        <span className="ml-auto flex items-center gap-1">
+          {durationMs !== undefined && <TraceDuration ms={durationMs} />}
+          <TraceIcon><Indicator className="size-3" /></TraceIcon>
+        </span>
+      )}
+      {step.cost && !live && <TraceCost cost={step.cost} />}
+    </TraceLine>
+  );
+  const caption = (step.target || step.detail || step.model) && (
+    <span className="mt-0.5 block pl-5 text-[11px] leading-4 text-muted-foreground">
+      {step.target && <span className="font-medium text-foreground">{step.target}</span>}
+      {step.target && step.detail && " · "}{step.detail}
+      {step.model && <span className="block">{traceModel(step.model)}</span>}
+    </span>
+  );
+  if (step.toolCall) return (
+    <TraceCollapsible>
+      <TraceCollapsibleTrigger className="min-h-6 w-full">{line}</TraceCollapsibleTrigger>
+      {caption && <TraceAction action={action} className="w-full! min-w-0 flex-col">{caption}</TraceAction>}
+      <TraceCollapsibleContent className="mt-1 mb-0 flex items-center gap-2 pl-3 text-[11px]">
+        Outil <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">{tool}</code>
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
+  );
   return (
     <TraceAction action={action} className="w-full! min-w-0 flex-col">
-      <TraceLine status={running ? "running" : problem ? "error" : undefined} className="w-full flex-wrap gap-x-1.5 gap-y-0.5">
-        <TraceIcon className={cn(running && "text-primary")}><Icon /></TraceIcon>
-        <TraceTitle className="flex-[1_1_5rem] overflow-visible text-clip whitespace-normal">
-          {label}{running && "…"}
-          {status === "corrected" && <span className="font-medium text-foreground"> · correction validée</span>}
-          {status === "review" && " · à revoir"}
-          {status === "interrupted" && " · étape interrompue"}
-        </TraceTitle>
-        {running && <span className="sr-only">En cours</span>}
-        {status === "done" && <span className="sr-only">Étape terminée</span>}
-        {running && startedAt !== undefined && <Elapsed startedAt={startedAt} />}
-        {!running && (
-          <span className="ml-auto flex items-center gap-1">
-            {durationMs !== undefined && <TraceDuration ms={durationMs} />}
-            <TraceIcon><Indicator className="size-3" /></TraceIcon>
-          </span>
-        )}
-        {step.cost && <TraceCost cost={step.cost} />}
-      </TraceLine>
-      {(step.target || step.detail || step.model) && (
-        <span className="mt-0.5 block pl-5 text-[11px] leading-4 text-muted-foreground">
-          {step.target && <span className="font-medium text-foreground">{step.target}</span>}
-          {step.target && step.detail && " · "}{step.detail}
-          {step.model && <span className="block">{traceModel(step.model)}</span>}
-        </span>
+      {line}
+      {caption}
+      {step.creativeNote && (
+        <span className="mt-1 block pl-5 text-xs leading-5 text-foreground">{step.creativeNote}</span>
       )}
     </TraceAction>
   );

@@ -34,6 +34,13 @@ export type StoryboardPage = {
   sections: StoryboardSection[];
 };
 
+export function casePosition(bounds: Bounds, size: NonNullable<StoryboardPage["size"]>) {
+  return {
+    left: `${100 * bounds.x / size.width}%`, top: `${100 * bounds.y / size.height}%`,
+    width: `${100 * bounds.width / size.width}%`, height: `${100 * bounds.height / size.height}%`,
+  };
+}
+
 // A continuous panorama has one illustration section but several final frames.
 export function storyboardCaseCount(page: StoryboardPage) {
   return page.sections.reduce((sum, section) =>

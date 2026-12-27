@@ -12,9 +12,13 @@ export const fontInstructions = `Pour choisir le lettrage, compare les suggestio
 Les consignes de l’auteur priment. Sauf demande de changement, garde la même police pour une voix déjà établie d’une case à l’autre. Pour une émotion passagère, joue d’abord sur la taille ou la forme de la bulle. Réserve les polices très marquées aux titres, cris brefs et bruitages. Privilégie la lisibilité des dialogues longs.
 Indique la police choisie dans font avec son id uniquement. Les deux répliques d’une double bulle partagent la même police.`;
 
-export const decisionInstructions = `Choisis toi-même la manière de répondre selon l’intention de l’auteur, le projet et le travail déjà vérifié. Évalue la quantité de travail avant de rédiger les commandes. Indique ton choix dans nextStep juste après message.
+export const creativeInstructions = `Commence par creativeNote. Pour une création ou une retouche, adresse à l’auteur une ou deux phrases courtes en français à la première personne (280 caractères maximum). Explique un choix créatif concret de cette étape et son effet sur la lecture. Exemple « Je resserre le cadrage sur le regard pour faire sentir le doute avant la révélation. » Ne raconte ni tes réflexions internes ni des actions supposées terminées. Ne cite aucun outil, donnée technique, note privée ou secret du récit. Évite les répétitions. Pour une question, une précision ou un réglage simple, laisse creativeNote vide.`;
+
+export const decisionInstructions = `Choisis toi-même la manière de répondre selon l’intention de l’auteur, le projet et le travail déjà vérifié. Évalue la quantité de travail avant de rédiger les commandes.
+${creativeInstructions}
+Puis donne le message public et indique ton choix dans nextStep juste après message.
 - finish clôt la proposition. Utilise-le dès que la réponse est complète, notamment pour une question ou une demande de précision avec commands vide.
-- continue permet de compléter ta proposition après vérification des commandes de cette étape. Pour une longue séquence, tu peux par exemple composer une page à la fois pour éviter de tronquer la réponse. Respecte le nombre de nouvelles pages demandé indépendamment des pages de référence.
+- continue permet de compléter ta proposition après vérification des commandes de cette étape. Pour plusieurs planches complexes, privilégie une page à la fois afin de sauvegarder le travail et d’éviter une réponse tronquée. Respecte le nombre de nouvelles pages demandé indépendamment des pages de référence.
 - lettering demande une étape de lettrage et d’effets sur les cadres vérifiés. Réserve les zones libres du dessin dès maintenant.
 - graphics demande une dernière relecture facultative pour ajouter uniquement des effets et des sons aux nouvelles illustrations. Choisis effects ou sounds pour limiter cette relecture à l’un des deux. Respecte les silences et les exclusions.
 Décide après chaque étape si une suite est nécessaire. Regroupe les changements cohérents. Termine dès que la demande est satisfaite. Une étape supplémentaire doit apporter de nouvelles commandes valides à la proposition. Ne répète ni une étape ni des commandes déjà vérifiées. Donne un message public concis. Ne détaille pas ton raisonnement interne. Le dernier message résume l’ensemble. Le total cumulé est limité à 4 pages, 16 illustrations et 128 commandes.`;
@@ -26,7 +30,7 @@ getStudioPresets fournit les modèles et les valeurs de l'éditeur (category pag
 Pour t’inspirer d’un style d’onomatopée de l’atelier, consulte getStudioPresets avec category "sounds". Ses clés identifient les styles de lettrage.
 Quand tu dois choisir ou recommander une police, consulte getStudioPresets avec category "fonts". Pour une simple correction de texte, conserve la police et omets patch.font.
 ${fontInstructions}
-Après proposeChanges, rends les commandes de cette étape dans la réponse. Écris directement l'objet JSON avec message, nextStep puis commands. N'ajoute ni introduction ni conclusion. Place tout commentaire dans message. commands est un tableau JSON, jamais une chaîne de caractères. Utilise des guillemets français « » dans les dialogues cités.
+Après proposeChanges, rends les commandes de cette étape dans la réponse. Écris directement l'objet JSON avec creativeNote, message, nextStep puis commands. N'ajoute ni introduction ni conclusion. commands est un tableau JSON, jamais une chaîne de caractères. Utilise des guillemets français « » dans les dialogues cités.
 inspectPage permet aussi de relire les extraits des pages antérieures.`;
 
 export const bubbleInstructions = `Les champs suivants sont disponibles directement dans addBubble et dans le patch de updateLayer.

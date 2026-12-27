@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { reserve, settle } from "../billing/quota";
 import { internalMutation, mutation, type MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
-import { closeOperations, closePlanning, planningOperation, planningUsage } from "../../agent/activity";
+import { clearDraft, closeOperations, closePlanning, planningOperation, planningUsage } from "../../agent/activity";
 import { planDetail } from "../../agent/activity-details";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { attemptCharge, chatCosts, imageTotals } from "../../agent/costs";
@@ -165,12 +165,12 @@ export const advance = internalMutation({
       };
     }
     if (turn.pauseRequested) {
-      await pausePlanning(ctx, { ...turn, checkpoint, operations });
+      await pausePlanning(ctx, { ...turn, checkpoint, operations, planningUsage: clearDraft(turn.planningUsage) });
       return true;
     }
     await settle(ctx, turn);
     await ctx.db.patch(id, {
-      checkpoint, operations, partial: undefined, running: false, step: step + 1,
+      checkpoint, operations, partial: undefined, planningUsage: clearDraft(turn.planningUsage), running: false, step: step + 1,
       pendingInput: "pendingInput" in next ? next.pendingInput : undefined,
     });
     await schedule(ctx, id, step + 1);

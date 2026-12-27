@@ -40,7 +40,7 @@ type Step = {
 };
 
 function validate(response: unknown, { context, phase, base }: Step, nextStep: NextStep) {
-  const { content, notes, title } = separateMetadata(response);
+  const { content, notes, title, creativeNote } = separateMetadata(response);
   const meta = { ...(notes.length && { memory: notes }), ...(title && { conversationTitle: title }) };
   if (!content || typeof content !== "object" || !("commands" in content) ||
     !Array.isArray(content.commands) || !("message" in content)) throw new PlanFormatError("Plan JSON incomplet.");
@@ -59,12 +59,12 @@ function validate(response: unknown, { context, phase, base }: Step, nextStep: N
   }
   const candidate = base ? { ...content, commands: [...base.commands, ...commands] } : content;
   try {
-    return { plan: checkPlan(candidate, context, "simulation").plan, meta };
+    return { plan: checkPlan(candidate, context, "simulation").plan, meta, creativeNote };
   } catch (error) {
     if (!(error instanceof PlanFormatError) || error.reason !== "frame") throw error;
     const fixed = fillEmptyFrames(omitNullFields(candidate), context);
     if (!fixed || fixed.indexes.some(index => index < (base?.commands.length ?? 0))) throw error;
-    return { plan: checkPlan(fixed.plan, context, "simulation").plan, meta, fixed: fixed.indexes };
+    return { plan: checkPlan(fixed.plan, context, "simulation").plan, meta, creativeNote, fixed: fixed.indexes };
   }
 }
 
@@ -102,13 +102,19 @@ export async function planStep(step: Step) {
     nextStep = decision.nextStep;
     if (!phase) Object.assign(original, session.lastCall);
     const result = validate(response, step, nextStep);
+    // Keep the author's commentary with the verified step, outside the editable plan.
+    if (result.creativeNote && changes(result.plan).length && result.creativeNote !== result.plan.message)
+      original.creativeNote = result.creativeNote;
     if (!result.fixed) {
-      if (!phase && nextStep !== "finish") {
+      if (!phase && (nextStep !== "finish" || original.creativeNote)) {
         original.tool = result.plan.commands.length && result.plan.commands.every(c => construction.has(c.tool))
           ? "planArtwork" : "planBatch";
         operations.push(original);
       }
-      if (phase || nextStep !== "finish") finish(original, "done", planDetail({ ...result.plan, commands: changes(result.plan) }));
+      if (phase || nextStep !== "finish" || original.creativeNote) {
+        finish(original, "done", planDetail({ ...result.plan, commands: changes(result.plan) }));
+        if (!phase && nextStep === "finish") await session.flush();
+      }
       return { ...result, nextStep };
     }
     if (!phase) operations.push(original);

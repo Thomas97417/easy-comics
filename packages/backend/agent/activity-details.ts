@@ -1,5 +1,5 @@
-import type { Operation, PlanningOperation } from "./activity";
-import type { AgentContext, AgentPlan } from "./commands";
+import type { Operation, PlanningOperation, PlanningUsage } from "./activity";
+import { toolLabels, type AgentContext, type AgentPlan } from "./commands";
 import { lockedLayerIds } from "./layer-validation";
 
 type Tool = PlanningOperation["tool"];
@@ -14,6 +14,39 @@ function count(n: number, label: string) {
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? value as Record<string, unknown> : {};
+}
+
+// Streaming can stop in the middle of any field. Count recognized work in
+// progress, never copy a page name, prompt, dialogue or identifier into the log.
+export function draftProgress(value: unknown): PlanningUsage["draft"] {
+  if (!Array.isArray(value)) return;
+  const pages = new Set<string>();
+  const totals = new Map<string, number>();
+  let kind: NonNullable<PlanningUsage["draft"]>["kind"] = "edit";
+  function add(label: string, category: typeof kind, amount = 1) {
+    kind = category;
+    if (amount) totals.set(label, amount + (totals.get(label) ?? 0));
+  }
+  for (const item of value.slice(0, 128)) {
+    const { tool, pageId, frames } = record(item);
+    if (typeof tool !== "string" || !Object.prototype.hasOwnProperty.call(toolLabels, tool)) continue;
+    if (typeof pageId === "string" && pageId) pages.add(pageId);
+    switch (tool) {
+      case "createPage": kind = "layout"; break;
+      case "createLayout": add("case", "layout", Array.isArray(frames) ? Math.min(16, frames.length) : 0); break;
+      case "cutPanel": add("découpe", "layout"); break;
+      case "generateImage": add("scène", "artwork"); break;
+      case "editImage": add("retouche", "edit"); break;
+      case "addBubble": add("bulle", "lettering"); break;
+      case "addText": add("texte", "lettering"); break;
+      case "addEffect": add("effet", "graphics"); break;
+      case "addSound": add("onomatopée", "graphics"); break;
+      default: add("modification", "edit");
+    }
+  }
+  const detail = [...totals].map(([label, n]) => count(n, label));
+  if (pages.size) detail.unshift(count(pages.size, "page"));
+  if (detail.length) return { kind, detail: detail.join(" · ") };
 }
 
 // Keep only indices into the immutable project snapshot, never tool-supplied IDs.

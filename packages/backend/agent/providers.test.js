@@ -4,6 +4,7 @@ import * as storage from "../convex/files/storage";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import { seal, unseal } from "../convex/agent/vault";
+import { planRequest } from "../convex/agent/planner";
 import { agent, draftKey, restoreMocks, sendArgs, setup } from "./fixtures";
 import { defaultOptionsByProvider } from "./models";
 
@@ -34,13 +35,36 @@ function eventStream(events) {
 
 for (const provider of ["gemini", "openai"]) {
   function response(body, output) {
-    return provider === "gemini" ? eventStream([
-      { candidates: [{ content: { role: "model", parts: [{ text: output }] }, finishReason: "STOP" }] },
-    ]) : eventStream([
-      { type: "response.output_text.delta", delta: output, item_id: "text" },
+    const chunks = Array.isArray(output) ? output : [output];
+    return provider === "gemini" ? eventStream(chunks.map((text, i) => ({
+      candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason: i === chunks.length - 1 ? "STOP" : undefined }],
+    }))) : eventStream([
+      ...chunks.map(delta => ({ type: "response.output_text.delta", delta, item_id: "text" })),
       { type: "response.completed", response: { id: "result", model: body.model, status: "completed", output: [] } },
     ]);
   }
+
+  test(`${provider} transmet l’intention et le bilan de la composition sans exposer la commande`, async () => {
+    const creativeNote = "Je place la rupture au milieu de la planche.";
+    const layout = { tool: "createLayout", pageId: "p1", layout: "split", frames: [{ id: "gauche" }, { id: "droite" }] };
+    const output = JSON.stringify({ creativeNote, message: "Deux cases", nextStep: "finish", commands: [layout] });
+    const updates = [];
+    const requests = spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const body = await new Request(input, init).json();
+      const offset = output.indexOf('"message"');
+      return response(body, [output.slice(0, offset), output.slice(offset)]);
+    });
+    const turn = { _id: "test", settings: defaultOptionsByProvider[provider], costKnown: true, spent: 0 };
+    const result = await planRequest("test", turn, "{}", JSON.parse(sendArgs.context), [], async progress => {
+      updates.push(progress);
+      return true;
+    });
+    expect(requests).toHaveBeenCalledTimes(1);
+    expect(updates.some(update => update.partial === creativeNote && !update.planningUsage.draft)).toBe(true);
+    expect(updates.some(update => update.partial === creativeNote && update.planningUsage.draft?.kind === "layout")).toBe(true);
+    expect(JSON.stringify(updates)).not.toMatch(/gauche|droite|frames|commands/);
+    expect(result.plan).toEqual({ message: "Deux cases", commands: [layout] });
+  });
 
   test(`l’agent enrichit la mémoire dans la réponse ${provider} sans appel dédié`, async () => {
     const { alice, queued, state } = await setup();

@@ -12,17 +12,25 @@ const noteSchema = z.strictObject({
   summary: z.string().max(maxNarrativeSummary),
 });
 const withMemory = planSchema.extend({ memory: z.array(noteSchema).max(maxNarrativePreviews) });
+const noteLength = 280;
+
+export function publicCreativeNote(value: unknown) {
+  if (typeof value !== "string") return;
+  const text = value.replace(/\s+/gu, " ").trim();
+  if (text && text.length <= noteLength && !/[{}`]/u.test(text)) return text;
+}
 
 // Keep metadata out of editable commands, conversation history and dry runs.
 export function separateMetadata(response: unknown) {
   if (!response || typeof response !== "object" || Array.isArray(response)) return { content: response, notes: [] };
-  const { memory, conversationTitle, ...content } = response as Record<string, unknown>;
+  const { memory, conversationTitle, creativeNote, ...content } = response as Record<string, unknown>;
   const title = typeof conversationTitle === "string" ? conversationTitle.replace(/\s+/g, " ").trim() : "";
   const notes = Array.isArray(memory) ? memory.slice(0, maxNarrativePreviews).flatMap((note) => {
     const parsed = noteSchema.safeParse(note);
     return parsed.success ? [parsed.data] : [];
   }) : [];
-  return { content, notes, title: title && title.length <= maxConversationTitle ? title : undefined };
+  return { content, notes, title: title && title.length <= maxConversationTitle ? title : undefined,
+    creativeNote: publicCreativeNote(creativeNote) };
 }
 
 const nextStepSchema = z.enum(["finish", "continue", "lettering", "graphics", "effects", "sounds"]);
@@ -55,7 +63,10 @@ export function providerSchema({ remember, suggestTitle, phase, webtoon, decide 
   const titled = suggestTitle ? base.extend({ conversationTitle: z.string().max(maxConversationTitle) }) : base;
   // Decide on a continuation before writing a potentially long command list.
   const { message, ...fields } = titled.shape;
-  const output = decide ? z.strictObject({ message, nextStep: nextStepSchema, ...fields }) : titled;
+  const output = decide || (phase && phase in graphicTools) ? z.strictObject({
+    creativeNote: z.string().max(noteLength).optional(), message,
+    ...(decide && { nextStep: nextStepSchema }), ...fields,
+  }) : titled;
   const { $schema, ...schema } = z.toJSONSchema(output, {
     target: "draft-7",
     override({ jsonSchema: node }) {

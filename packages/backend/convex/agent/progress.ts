@@ -1,13 +1,14 @@
 "use node";
 import { isDeepStrictEqual } from "node:util";
-import { parsePartialJSON, type ChatMiddleware, type ModelMessage } from "@tanstack/ai";
-import { planningTools, type PlanningOperation, type PlanningUsage } from "../../agent/activity";
+import type { ChatMiddleware, ModelMessage } from "@tanstack/ai";
+import { studioToolNames, type PlanningOperation, type PlanningUsage } from "../../agent/activity";
 import { checkScope, layoutFocus, toolDetail, toolFocus, toolTarget } from "../../agent/activity-details";
 import type { AgentContext } from "../../agent/commands";
 import { attemptCharge } from "../../agent/costs";
 import { providerForModel } from "../../agent/models";
 import type { Doc } from "../_generated/dataModel";
 import { ProviderError, type Reference } from "./generation";
+import { planStream } from "./planStream";
 
 const maxTools = 8;
 
@@ -69,16 +70,15 @@ export function startPlanning(
   let tokens = 0;
   let spent = 0;
   let toolsClosed = history?.closed ?? false;
-  let partial = "";
-  let nextUpdate = 0;
-  let updates = 0;
+  let stream = planStream();
 
   const included = providerForModel(turn.settings.chatModel) === "trame";
   function send(usageCost?: number) {
+    const { partial, draft, preparingTool } = stream.current;
     const update: Progress = {
       operations: operations.map(op => ({ ...op })), partial, calls: (turn.calls ?? 0) + calls,
       planningUsage: {
-        startedAt, calls: (prior?.calls ?? 0) + calls, tokens: (prior?.tokens ?? 0) + tokens,
+        startedAt, draft, preparingTool, calls: (prior?.calls ?? 0) + calls, tokens: (prior?.tokens ?? 0) + tokens,
         cost: included ? "included" : { amount: (priorCost?.amount ?? 0) + spent, known: (priorCost?.known ?? true) && priced === calls },
       },
       spent: turn.spent + (included ? 0 : spent), tokens: (turn.tokens ?? 0) + tokens,
@@ -111,7 +111,7 @@ export function startPlanning(
       }
       calls++;
       lastCall = { startedAt: Date.now() };
-      partial = "";
+      stream = planStream();
       // Recheck cancellation and reserve quota before each paid call, including after local tools.
       await send();
       if (toolsClosed && !inStep()) return { toolChoice: "none" };
@@ -119,8 +119,9 @@ export function startPlanning(
     async onBeforeToolCall(_, { toolName, toolCallId, args }) {
       if (toolsClosed || consulted.length >= maxTools)
         return { type: "skip", result: { error: "Limite des outils atteinte. Utilise les résultats disponibles." } };
-      const tool = planningTools.find((name) => name === toolName);
+      const tool = studioToolNames.find((name) => name === toolName);
       if (!tool) return;
+      stream = planStream();
       // Only a previous round has returned results the model can reuse.
       const call = (prior?.calls ?? 0) + calls;
       if (consulted.some(item => item.call < call && item.name === tool && isDeepStrictEqual(item.args, args))) {
@@ -132,7 +133,7 @@ export function startPlanning(
       pending.set(toolCallId, operations.length);
       const page = tool === "getPagePreview" && args && typeof args === "object" && "page" in args ? args.page : undefined;
       operations.push({
-        tool, startedAt: Date.now(), status: "running", target: toolTarget(tool, args, context),
+        tool, toolCall: true, startedAt: Date.now(), status: "running", target: toolTarget(tool, args, context),
         focus: toolFocus(tool, args, context),
         reference: typeof page === "number" && Number.isSafeInteger(page) ? pages?.[page - 1]?.file : undefined,
       });
@@ -160,16 +161,8 @@ export function startPlanning(
       await send();
     },
     async onChunk(ctx, chunk) {
-      // Only display the assistant's public message. Commands, arguments and
-      // reasoning never reach the panel before validation.
-      if (inStep() || chunk.type !== "TEXT_MESSAGE_CONTENT" || Date.now() < nextUpdate || updates >= 30) return;
-      const draft = parsePartialJSON(ctx.accumulatedContent);
-      if (typeof draft?.message !== "string") return;
-      nextUpdate = Date.now() + 450;
-      if (partial === draft.message) return;
-      partial = draft.message.slice(0, 4000);
-      updates++;
-      await send();
+      if (director || (inStep() && lastOperation()?.tool === "repairPlan")) return;
+      if (stream.read(chunk, ctx.accumulatedContent, !inStep())) await send();
     },
     async onUsage(_, usage) {
       const phase = inStep() ? lastOperation() : undefined;
@@ -191,7 +184,7 @@ export function startPlanning(
     }),
     get lastCall() { return lastCall; },
     flush() {
-      partial = "";
+      stream = planStream();
       return send();
     },
   };

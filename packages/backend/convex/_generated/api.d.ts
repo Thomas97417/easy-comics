@@ -26,6 +26,7 @@ import type * as agent_modelRequest from "../agent/modelRequest.js";
 import type * as agent_oauth from "../agent/oauth.js";
 import type * as agent_openrouter from "../agent/openrouter.js";
 import type * as agent_planSchema from "../agent/planSchema.js";
+import type * as agent_planStream from "../agent/planStream.js";
 import type * as agent_planner from "../agent/planner.js";
 import type * as agent_progress from "../agent/progress.js";
 import type * as agent_prompt from "../agent/prompt.js";
@@ -145,6 +146,7 @@ declare const fullApi: ApiFromModules<{
   "agent/oauth": typeof agent_oauth;
   "agent/openrouter": typeof agent_openrouter;
   "agent/planSchema": typeof agent_planSchema;
+  "agent/planStream": typeof agent_planStream;
   "agent/planner": typeof agent_planner;
   "agent/progress": typeof agent_progress;
   "agent/prompt": typeof agent_prompt;

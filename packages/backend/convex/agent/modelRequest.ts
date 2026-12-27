@@ -27,7 +27,7 @@ export async function requestModel(
     // AI Studio accepts them for the same OpenRouter model. Keep outputSchema off
     // tool-enabled requests. Independent composition passes can use JSON mode.
     systemPrompts.push(
-      "Pour la réponse finale, fournis uniquement un objet JSON conforme à ce schéma, sans Markdown. Commence par message.\n" +
+      "Pour la réponse finale, fournis uniquement un objet JSON conforme à ce schéma, dans l’ordre des champs, sans Markdown.\n" +
         JSON.stringify(outputSchema),
     );
     middleware.push({ name: "openrouter-plan", onFinish(_, result) { completion = result; } });

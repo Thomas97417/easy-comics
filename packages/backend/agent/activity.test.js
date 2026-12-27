@@ -22,14 +22,14 @@ test("deux lectures en parallèle restent dans l’ordre de départ et ne publie
   const second = { ...first, toolCallId: "private-b" };
   await track.onBeforeToolCall({}, first);
   const snapshot = await read();
-  expect(snapshot.operations).toEqual([{ tool: "inspectPage", status: "running", startedAt: expect.any(Number) }]);
+  expect(snapshot.operations).toEqual([{ tool: "inspectPage", toolCall: true, status: "running", startedAt: expect.any(Number) }]);
   expect(snapshot.activity).toEqual([]);
   await track.onBeforeToolCall({}, second);
   await track.onAfterToolCall({}, { ...second, ok: true, duration: 12, result: { error: "secret" } });
   const partial = await read();
   expect(partial.operations).toEqual([
     snapshot.operations[0],
-    { tool: "inspectPage", startedAt: expect.any(Number), status: "review", durationMs: 12, detail: "Vérification impossible" },
+    { tool: "inspectPage", toolCall: true, startedAt: expect.any(Number), status: "review", durationMs: 12, detail: "Vérification impossible" },
   ]);
   expect(partial.activity).toEqual(["Lecture de la planche · à revoir"]);
   await track.onAfterToolCall({}, { ...first, ok: true, duration: 37, result: { layers: ["secret"] } });

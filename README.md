@@ -261,6 +261,14 @@ Le serveur chiffre les clés avec AES-256-GCM et une clé dérivée par compte e
 7. Convex poursuit la génération après fermeture de l’onglet. **Reprendre** conserve les illustrations terminées. Dans le détail de la préparation ou d’une illustration, déplier **tentative précédente** pour retrouver son modèle, ses étapes, l’erreur et le coût communiqué. Le total sous le découpage inclut les essais facturés sur les comptes personnels, même en cas d’échec. Un prix non communiqué rend ce total partiel. Les anciens échanges conservent le niveau de détail disponible à l’époque. Après une interruption réseau, vérifier la facturation avant de relancer un appel sans réponse.
 8. Les conversations privées suivent le brouillon lors du premier enregistrement. À la réouverture de l’atelier, **Agent IA** retrouve la dernière conversation sélectionnée pour cette BD et ce compte. Un lien de notification ouvre directement la conversation concernée. Après réouverture ou modification du projet, examiner la proposition sur le canevas. L’application crée une seule entrée dans l’historique. Enregistrer une première fois pour activer la synchronisation des calques et des images sur le compte (100 pages et 80 Mio maximum).
 
+#### Suivre la génération
+
+Pendant la préparation, le journal affiche le temps écoulé, les pages fournies en contexte et les fiches jointes. L’agent peut expliquer un choix de cadrage, de rythme ou de lettrage au début de chaque étape créative. Déplier un outil pour lire son nom technique. Son résultat, la cible et la durée restent visibles dans le journal. **Détails techniques** regroupe le modèle, les appels, les jetons et le coût disponible.
+
+Le **Brouillon de l’étape** compte les éléments repérés dans la réponse en cours, notamment les pages, les cases, les scènes, les bulles et les effets. Ces chiffres provisoires dépendent des fragments envoyés par le fournisseur. Les compteurs repartent à zéro à chaque appel. Seules les étapes vérifiées et sauvegardées permettent une reprise. Un **Brouillon non validé** reste consultable sous forme de compteurs dans la tentative interrompue.
+
+Une fois le découpage approuvé, le chat indique la planche et la case de l’illustration en cours, avec son résumé lorsqu’il est disponible. Les miniatures situent les dessins terminés et celui en cours sur les planches dont le découpage est connu. Les choix créatifs des étapes validées se retrouvent en dépliant le résumé de l’activité.
+
 #### Continuité et composition
 
 Dans le découpage, ouvrir **Prompt et repères de continuité** pour vérifier les personnages visibles, le décor et les détails à reprendre des références lorsque l’agent les a indiqués. Modifier le prompt retire les repères de cette case pour éviter de réintroduire des consignes périmées.

@@ -81,7 +81,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
             : "L’agent reprendra à l’étape suivante."}
         </p>
       )}
-      {failed && turn.pauseRequested && !turn.savedStages && (
+      {failed && !turn.plan && !turn.savedStages && (turn.pauseRequested || turn.planningUsage) && (
         <p className="text-xs leading-5 text-muted-foreground" role="status">
           Aucune étape validée. La préparation recommencera à partir de la demande d’origine.
         </p>
