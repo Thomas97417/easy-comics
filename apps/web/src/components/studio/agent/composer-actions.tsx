@@ -1,5 +1,5 @@
 import { ArrowUp, ChevronDown, Info, LoaderCircle, Square } from "lucide-react";
-import { maxPlanningCalls, providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
+import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
 import { Button } from "@/components/ui/button";
 import { ActionTooltip } from "./action-tooltip";
 
@@ -50,15 +50,17 @@ export function ChatCosts({ provider: chatProvider, dictationProvider, includesM
       <summary className="flex cursor-pointer items-center gap-1.5 rounded-sm hover:text-foreground [&::-webkit-details-marker]:hidden">
         <Info aria-hidden="true" className="size-3.5 shrink-0" />
         <span>{chatProvider === "trame" ? "Assistant inclus avec Trame" : "Chat facturé via " + providerNames[chatProvider]}</span>
-        <span className="shrink-0">· {maxPlanningCalls + (director ? 2 : 0)} appels max.</span>
+        <span>· Appels selon la demande</span>
         <ChevronDown aria-hidden="true" className="ml-auto size-3.5 shrink-0 group-open:rotate-180" />
       </summary>
       <p className="pt-1.5">
-        L’agent peut effectuer jusqu’à {maxPlanningCalls} appels par tentative pour consulter les outils, préparer la proposition et la corriger si nécessaire.
-        {director && " Le Directeur peut faire deux appels de plus pour analyser les illustrations et comparer les pages rendues, y compris les calques visibles existants."}
-        {chatProvider === "trame" && " Chaque appel utilise le quota Trame partagé avec les images."}{" "}
+        L’agent choisit le nombre d’appels nécessaires à la préparation. Vous pouvez l’arrêter après l’appel en cours.
+        {director && " Le Directeur peut ajouter jusqu’à deux appels pour analyser les illustrations et comparer les pages rendues, y compris les calques visibles existants."}
+        {chatProvider === "trame"
+          ? " Chaque appel utilise le quota Trame partagé avec les images."
+          : " Chaque appel peut être facturé par votre fournisseur."}{" "}
         Le contexte du projet, les fiches et les pièces jointes accompagnent votre message.
-        {includesMemory && " La mémoire partage le même appel et peut augmenter le coût en jetons."}
+        {includesMemory && " La mémoire peut augmenter le nombre de jetons par appel."}
       </p>
       <p className="pt-1.5">
         {dictationProvider

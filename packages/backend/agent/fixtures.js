@@ -97,6 +97,15 @@ export function routerStream(delta, cost = 0.01) {
   return new Response(part + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
 }
 
+export function toolCalls(...calls) {
+  return {
+    role: "assistant",
+    tool_calls: calls.map(([name, args], index) => ({
+      index, id: "call_" + name, type: "function", function: { name, arguments: JSON.stringify(args) },
+    })),
+  };
+}
+
 export function respond(...answers) {
   const calls = [];
   spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {

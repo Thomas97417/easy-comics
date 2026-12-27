@@ -1,12 +1,12 @@
 "use node";
-import { chat, maxIterations, type FinishInfo, type ImagePart, type ModelMessage, type TextPart } from "@tanstack/ai";
+import { chat, type AgentLoopStrategy, type FinishInfo, type ImagePart, type ModelMessage, type TextPart } from "@tanstack/ai";
 import { createGeminiChat } from "@tanstack/ai-gemini";
 import { createOpenaiChat } from "@tanstack/ai-openai";
 import { createOpenRouterText } from "@tanstack/ai-openrouter";
 import type { AgentContext } from "../../agent/commands";
 import { continuePlan, type StageRequest } from "./stages";
 import { correctionPrompt, planStep } from "./corrections";
-import { chatModels, maxPlanningCalls } from "../../agent/models";
+import { chatModels } from "../../agent/models";
 import { narrativeTargets } from "../../agent/narrative";
 import type { Doc } from "../_generated/dataModel";
 import { geminiConfig, openaiConfig } from "./direct";
@@ -15,7 +15,7 @@ import { readRouterPlan } from "./openrouter";
 import { openRouterError } from "./routerErrors";
 import { providerSchema } from "./planSchema";
 import {
-  decisionInstructions, imageInstructions, instructions, memoryInstructions, pageInstructions, planningBudget,
+  decisionInstructions, imageInstructions, instructions, memoryInstructions, pageInstructions,
   storyInstructions, toolInstructions,
 } from "./prompt";
 import { startPlanning, type Publish } from "./progress";
@@ -70,7 +70,7 @@ export async function planRequest(
   const planningPrompts = suggestTitle ? [...prompts, titlePrompt] : prompts;
   const router = model.provider === "openrouter" || model.provider === "trame";
   const toolSchema = router ? undefined : providerSchema({ webtoon });
-  const session = startPlanning(turn, publish, { context, pages: references.filter(r => r.page) });
+  const session = startPlanning(turn, publish, { context, deadline, pages: references.filter(r => r.page) });
   const first = await planStep({
     session, context, deadline,
     request: correction => correction
@@ -83,10 +83,8 @@ export async function planRequest(
   if (first.nextStep === "finish") return { ...first.meta, ...first.plan };
 
   const stageRequest: StageRequest = (phase, instruction, data, correction) => {
-    const decide = !correction && (phase === "continue" || phase === "lettering") && session.remaining > 1;
-    const guidance = correction ? correctionPrompt : decide
-      ? decisionInstructions + "\n" + planningBudget(session.remaining - 1)
-      : "Termine la proposition à cette étape.";
+    const decide = !correction && (phase === "continue" || phase === "lettering");
+    const guidance = correction ? correctionPrompt : decide ? decisionInstructions : "Termine la proposition à cette étape.";
     return requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify({ ...data, correction }) }],
       [...prompts, instruction, guidance], providerSchema({ phase, webtoon, decide }), session.middleware, deadline);
   };
@@ -119,6 +117,10 @@ export async function requestModel(
   const abortController = new AbortController();
   let httpStatus: number | undefined;
   let routerError: ProviderError | undefined;
+  // The SDK defaults to five turns. Only tool results need another model turn
+  // here. Further composition steps go through validation in continuePlan.
+  const agentLoopStrategy: AgentLoopStrategy = ({ lastTurnToolCallCount, finishReason }) =>
+    !!tools && lastTurnToolCallCount > 0 && finishReason !== "length" && finishReason !== "content_filter";
   const options = {
     messages, threadId: turn._id, stream: true as const, debug: false, abortController,
     // The adapters can drop the HTTP status when parsing a provider error.
@@ -132,8 +134,7 @@ export async function requestModel(
       return response;
     },
     systemPrompts, middleware,
-    tools,
-    agentLoopStrategy: maxIterations(tools ? maxPlanningCalls : 1),
+    tools, agentLoopStrategy,
   };
   const timeout = setTimeout(() => abortController.abort(), remaining);
   try {
@@ -142,7 +143,7 @@ export async function requestModel(
           ...options,
           // Hydrogen is available on OpenRouter but missing from the adapter's generated model list.
           adapter: createOpenRouterText(model.model as Parameters<typeof createOpenRouterText>[0], key, {
-            appTitle: "Trame", timeoutMs: providerTimeout, retryConfig: { strategy: "none" },
+            appTitle: "Trame", timeoutMs: remaining, retryConfig: { strategy: "none" },
           }),
           modelOptions: { maxCompletionTokens: planTokenLimit, ...(!tools && { responseFormat: { type: "json_object" as const } }) },
         })

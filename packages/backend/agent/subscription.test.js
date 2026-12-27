@@ -143,20 +143,21 @@ test("Trame compte chaque appel de correction une fois et garde les prix interne
   expect(await usage()).toMatchObject({ remaining: 85, usage: { chat: 15, images: 0 } });
 });
 
-test("un quota épuisé après une étape choisie par l’agent empêche la suite sans publier de plan partiel", async () => {
-  process.env.TRAME_MONTHLY_USD = "0.01";
+test("le quota Trame est contrôlé à chaque étape, même au-delà de trois appels", async () => {
+  process.env.TRAME_MONTHLY_USD = "0.04";
   const { alice, usage, queued, state } = await subscriber();
-  const commands = [{ tool: "updatePage", pageId: "p1", patch: { margin: 40 } }];
-  const mock = spyOn(globalThis, "fetch").mockImplementation(async () =>
-    routerStream({ content: JSON.stringify({ message: "Marges", commands, nextStep: "continue" }) }, .01));
+  const mock = spyOn(globalThis, "fetch").mockImplementation(async () => {
+    const commands = [{ tool: "updatePage", pageId: "p1", patch: { margin: 10 * mock.mock.calls.length } }];
+    return routerStream({ content: JSON.stringify({ message: "Marges", commands, nextStep: "continue" }) }, .01);
+  });
   await alice.mutation(agent.turns.send, sendArgs);
   await queued.shift()();
   const [turn] = (await state()).turns;
-  expect(mock).toHaveBeenCalledTimes(1);
-  expect(turn).toMatchObject({ status: "failed", error: expect.stringContaining("Quota Trame"), calls: 1 });
+  expect(mock).toHaveBeenCalledTimes(4);
+  expect(turn).toMatchObject({ status: "failed", error: expect.stringContaining("Quota Trame"), calls: 4 });
   expect(turn.plan).toBeUndefined();
-  expect(turn.operations[0]).toMatchObject({ status: "done", cost: "included" });
-  expect(turn.operations[1]).toMatchObject({ tool: "planBatch", status: "interrupted" });
+  expect(turn.operations.slice(0, 4).every(op => op.status === "done" && op.cost === "included")).toBe(true);
+  expect(turn.operations[4]).toMatchObject({ tool: "planBatch", status: "interrupted" });
   expect((await usage()).remaining).toBe(0);
 });
 

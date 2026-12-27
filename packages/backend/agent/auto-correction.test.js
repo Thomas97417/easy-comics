@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { planRequest } from "../convex/agent/planner";
-import { agent, respond, restoreMocks, routerText, sendArgs, setup } from "./fixtures";
-import { defaultOptions, maxPlanningCalls } from "./models";
+import { agent, requestsTo, respond, restoreMocks, routerText, sendArgs, setup, toolCalls } from "./fixtures";
+import { defaultOptions } from "./models";
 import { validatePlan } from "./validate";
 
 afterEach(restoreMocks);
@@ -14,9 +14,7 @@ const plan = (...commands) => ({ message: "La suite", commands: [page, layout, .
 const conflict = plan({ ...image, panelId: "haut" }, { ...image, id: "bas", panelId: "bas" });
 const invalid = plan({ ...image, id: "dessin", panelId: "case_absente" });
 const corrected = plan({ ...image, id: "dessin", panelId: "haut" });
-const tool = { role: "assistant", tool_calls: [{
-  index: 0, id: "inspect", type: "function", function: { name: "inspectPage", arguments: '{"pageId":"p1"}' },
-}] };
+const tool = toolCalls(["inspectPage", { pageId: "p1", offset: 0 }]);
 
 async function run(answers, args = {}) {
   const { alice, state, queued } = await setup();
@@ -24,7 +22,7 @@ async function run(answers, args = {}) {
   await alice.mutation(agent.turns.send, { ...sendArgs, text: "Génère une seconde page avec la suite", ...args });
   await queued.shift()();
   const [turn] = (await state()).turns;
-  expect(queued).toHaveLength(0);
+  expect(await requestsTo("/images/jobs")).toHaveLength(0);
   expect(turn.outputs).toEqual([]);
   expect(JSON.stringify(turn.operations)).not.toMatch(/confidentielle|absente|Le passage|panelId/);
   return { calls, turn };
@@ -91,7 +89,7 @@ test("la correction d’un identifiant en double reste possible après un appel 
   const duplicate = plan(image, { ...image, id: "haut", panelId: "bas" });
   const valid = plan(image, { ...image, id: "autre", panelId: "bas" });
   const { turn, calls } = await run([tool, duplicate, valid]);
-  expect(calls).toHaveLength(maxPlanningCalls);
+  expect(calls).toHaveLength(3);
   expect(turn.status).toBe("approval");
   expect(turn.operations.at(-1)).toMatchObject({ repair: "model", status: "done", correctedCommands: [3] });
   expect(JSON.parse(turn.plan)).toEqual(valid);
@@ -123,12 +121,12 @@ test("une case verrouillée reste protégée et l’agent ne choisit pas une aut
   expect(turn.plan).toBeUndefined();
 });
 
-test("le budget est partagé avec les outils, y compris au dernier appel", async () => {
-  const { calls, turn } = await run([tool, tool, invalid]);
-  expect(calls).toHaveLength(maxPlanningCalls);
-  expect(turn.status).toBe("failed");
-  expect(turn.operations.at(-1)).toMatchObject({ tool: "proposeChanges", status: "review" });
-  expect(turn.error).toContain("Limite");
+test("une correction reste possible après plusieurs consultations d’outils", async () => {
+  const { calls, turn } = await run([tool, toolCalls(["inspectSelection", { offset: 0 }]), invalid, corrected]);
+  expect(calls).toHaveLength(4);
+  expect(turn.status).toBe("approval");
+  expect(turn.operations.at(-1)).toMatchObject({ tool: "repairPlan", status: "done" });
+  expect(JSON.parse(turn.plan)).toEqual(corrected);
 });
 
 test("annuler la correction visible dans la trace empêche le deuxième appel", async () => {

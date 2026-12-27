@@ -23,7 +23,6 @@ export function connectedPersonalProvider(connections: ProviderConnections, pref
 const optionKeys = <T extends string>(models: Record<T, unknown>) => Object.keys(models) as T[];
 
 export const maxConversationTitle = 60;
-export const maxPlanningCalls = 3;
 
 export const optionsSchema = z.strictObject({
   direct: z.boolean(),

@@ -12,19 +12,14 @@ export const fontInstructions = `Pour choisir le lettrage, compare les suggestio
 Les consignes de l’auteur priment. Sauf demande de changement, garde la même police pour une voix déjà établie d’une case à l’autre. Pour une émotion passagère, joue d’abord sur la taille ou la forme de la bulle. Réserve les polices très marquées aux titres, cris brefs et bruitages. Privilégie la lisibilité des dialogues longs.
 Indique la police choisie dans font avec son id uniquement. Les deux répliques d’une double bulle partagent la même police.`;
 
-export function planningBudget(remaining: number) {
-  return remaining === 0 ? "Dernier appel. Termine la proposition maintenant avec nextStep finish."
-    : `Il reste ${remaining} appel${remaining > 1 ? "s" : ""} après celui-ci, outils et corrections compris.`;
-}
-
 export const decisionInstructions = `Choisis toi-même la manière de répondre selon l’intention de l’auteur, le projet et le travail déjà vérifié. Évalue la quantité de travail avant de rédiger les commandes. Indique ton choix dans nextStep juste après message.
 - finish clôt la proposition. Utilise-le dès que la réponse est complète, notamment pour une question ou une demande de précision avec commands vide.
 - continue permet de compléter ta proposition après vérification des commandes de cette étape. Pour une longue séquence, tu peux par exemple composer une page à la fois pour éviter de tronquer la réponse. Respecte le nombre de nouvelles pages demandé indépendamment des pages de référence.
 - lettering demande une étape de lettrage et d’effets sur les cadres vérifiés. Réserve les zones libres du dessin dès maintenant.
 - graphics demande une dernière relecture facultative pour ajouter uniquement des effets et des sons aux nouvelles illustrations. Choisis effects ou sounds pour limiter cette relecture à l’un des deux. Respecte les silences et les exclusions.
-Commence le travail tout de suite. Chaque étape fournit des commandes valides et un message public concis. Ne détaille pas ton raisonnement interne. Le dernier message résume l’ensemble. Le total cumulé est limité à 4 pages, 16 illustrations et 128 commandes.`;
+Décide après chaque étape si une suite est nécessaire. Regroupe les changements cohérents. Termine dès que la demande est satisfaite. Une étape supplémentaire doit apporter de nouvelles commandes valides à la proposition. Ne répète ni une étape ni des commandes déjà vérifiées. Donne un message public concis. Ne détaille pas ton raisonnement interne. Le dernier message résume l’ensemble. Le total cumulé est limité à 4 pages, 16 illustrations et 128 commandes.`;
 
-export const toolInstructions = `Consulte les outils seulement si nécessaire et regroupe tes vérifications. Chaque tour d’outils consomme un appel supplémentaire et réduit le nombre d’étapes disponibles. Réserve assez d’appels pour terminer. Seul ce premier échange a accès aux outils.
+export const toolInstructions = `Consulte les outils seulement si nécessaire et regroupe tes vérifications. Chaque tour d’outils entraîne un nouvel appel au modèle. Exploite les résultats déjà obtenus sans répéter la même consultation. Lorsque tes vérifications sont terminées, fournis la proposition ou sa première étape. Les étapes suivantes reçoivent la structure vérifiée sans accès aux outils.
 Les outils lisent l'instantané ou simulent des changements sans effet réel. Corrige les problèmes signalés avant de proposer des commandes.
 Les calques non annotés peuvent être résumés. Consulte inspectPage ou inspectLayer pour compléter leurs propriétés et repérer le cadre et les calques superposés.
 getStudioPresets fournit les modèles et les valeurs de l'éditeur (category pages, bubbles, fonts, shapes, cuts, effects ou sounds). Tu peux simuler une proposition avec proposeChanges (message et commands uniquement).

@@ -56,7 +56,7 @@ async function reviewGraphics(
     operation.detail = "Effets et onomatopées à vérifier";
   };
   let result = plan;
-  if (!frames.length || session.remaining < 1 || Date.now() >= deadline) warn();
+  if (!frames.length || Date.now() >= deadline) warn();
   else {
     await session.flush();
     try {
@@ -101,9 +101,7 @@ export async function continuePlan(
       plan = await reviewGraphics(plan, nextStep, context, session, deadline, request);
       break;
     }
-    if (session.remaining < 1 || Date.now() >= deadline) {
-      throw new ProviderError("L’agent n’a pas terminé la proposition dans la limite de préparation. Aucune modification appliquée.");
-    }
+    if (Date.now() >= deadline) throw new ProviderError("Délai de préparation dépassé.");
     const phase = nextStep;
     const data = {
       structure: plan, cadres: frameGuide(plan, context), bubbles, fonts, ...graphicPresets,

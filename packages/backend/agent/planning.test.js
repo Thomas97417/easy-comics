@@ -4,8 +4,8 @@ import { soundExamples } from "../sound-catalog";
 import { internal } from "../convex/_generated/api";
 import { planRequest } from "../convex/agent/planner";
 import { readRouterPlan } from "../convex/agent/openrouter";
-import { agent, draftKey, provider, restoreMocks, routerChunk, routerPlanSchema, routerStream, routerText, sendArgs, setup } from "./fixtures";
-import { defaultOptions, maxPlanningCalls } from "./models";
+import { agent, draftKey, provider, restoreMocks, routerChunk, routerPlanSchema, routerStream, routerText, sendArgs, setup, toolCalls } from "./fixtures";
+import { defaultOptions } from "./models";
 
 afterEach(restoreMocks);
 
@@ -22,15 +22,6 @@ const plan = {
   message: "Bulle déplacée",
   commands: [{ tool: "updateLayer", pageId: "p1", id: "speech", patch: { x: 280, text: null, bubbleTail: null } }],
 };
-
-function toolCalls(...calls) {
-  return {
-    role: "assistant",
-    tool_calls: calls.map(([name, args], index) => ({
-      index, id: "call_" + name, type: "function", function: { name, arguments: JSON.stringify(args) },
-    })),
-  };
-}
 
 for (const webtoon of [false, true]) {
   test(`les outils de page suivent le mode ${webtoon ? "webtoon" : "planches"} jusqu’à la validation`, async () => {
@@ -94,7 +85,7 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
   await alice.mutation(agent.turns.send, { ...sendArgs, context: JSON.stringify(context) });
   await queued.shift()();
   const turn = (await state()).turns[0];
-  expect(turn).toMatchObject({ status: "ready", calls: maxPlanningCalls, tokens: 450, costKnown: true, settings: defaultOptions });
+  expect(turn).toMatchObject({ status: "ready", calls: 3, tokens: 450, costKnown: true, settings: defaultOptions });
   expect(turn.spent).toBeCloseTo(0.06);
   expect(turn.costs).toEqual({ chat: { amount: turn.spent, known: true }, images: [] });
   expect(turn.partial).toBeUndefined();
@@ -133,7 +124,7 @@ test("les outils examinent le brouillon, simulent une correction et additionnent
   expect(schema).toContain("anyOf");
   expect(schema).not.toContain("oneOf");
   expect(schema).toContain("generateImage");
-  expect(final.tool_choice).toBe("none");
+  expect(final.tool_choice).not.toBe("none");
   const result = (body, name) =>
     JSON.parse(routerText(body.messages.find((m) => m.tool_call_id === "call_" + name)));
   expect(result(second, "inspectLayer")).toMatchObject({ editable: false, layer: { text: "Salut" } });

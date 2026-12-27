@@ -1,13 +1,13 @@
 "use node";
-import { parsePartialJSON, type ChatMiddleware, type SystemPrompt } from "@tanstack/ai";
+import { isDeepStrictEqual } from "node:util";
+import { parsePartialJSON, type ChatMiddleware } from "@tanstack/ai";
 import { planningTools, type PlanningOperation, type PlanningUsage } from "../../agent/activity";
 import { checkScope, layoutFocus, toolDetail, toolFocus, toolTarget } from "../../agent/activity-details";
 import type { AgentContext } from "../../agent/commands";
 import { attemptCharge } from "../../agent/costs";
-import { maxPlanningCalls, providerForModel } from "../../agent/models";
+import { providerForModel } from "../../agent/models";
 import type { Doc } from "../_generated/dataModel";
 import { ProviderError, type Reference } from "./generation";
-import { planningBudget } from "./prompt";
 
 const maxTools = 8;
 
@@ -37,7 +37,9 @@ export function trackPlanning(...args: Parameters<typeof startPlanning>) {
 
 export function startPlanning(
   turn: Doc<"agentTurns">, publish: Publish,
-  { context, pages, director }: { context?: AgentContext; pages?: Reference[]; director?: boolean } = {},
+  { context, pages, director, deadline }: {
+    context?: AgentContext; pages?: Reference[]; director?: boolean; deadline?: number;
+  } = {},
 ) {
   const operations: PlanningOperation[] = [];
   // Provider IDs only correlate callbacks in this worker. Never publish them or tool inputs/results.
@@ -45,13 +47,13 @@ export function startPlanning(
   const checks = new Map<number, { scope: string; call: number }>();
   let published = Promise.resolve();
   let lastCall: Pick<PlanningOperation, "startedAt" | "cost"> = { startedAt: Date.now() };
-  let initialPrompts: SystemPrompt[] | undefined;
   let calls = 0;
   let priced = 0;
   const startedAt = Date.now();
   let tokens = 0;
   let spent = 0;
-  let toolCount = 0;
+  const consulted: { name: string; args: unknown; call: number }[] = [];
+  let toolsClosed = false;
   let partial = "";
   let nextUpdate = 0;
   let updates = 0;
@@ -82,23 +84,30 @@ export function startPlanning(
     name: "atelier",
     async onConfig(ctx, config) {
       if (ctx.phase !== "beforeModel") return;
-      if (++calls > maxPlanningCalls) throw new ProviderError("Limite de conversation atteinte.");
+      if (deadline !== undefined && Date.now() >= deadline) throw new ProviderError("Délai de préparation dépassé.");
+      if (!inStep() && config?.tools.length) {
+        // If a round yielded no new lookup, give the agent one chance to answer
+        // from the existing results. Some providers can ignore toolChoice.
+        if (toolsClosed) throw new ProviderError("L’agent répète ses consultations. Préparation arrêtée pour éviter une boucle.");
+        toolsClosed = consulted.length >= maxTools || (calls > 0 && !consulted.some(item => item.call === calls));
+      }
+      calls++;
       lastCall = { startedAt: Date.now() };
       partial = "";
-      // Recheck the ticket before each paid call, including after local tools.
+      // Recheck cancellation and reserve quota before each paid call, including after local tools.
       await send();
-      if (inStep() || !config?.tools.length) return;
-      // The SDK can call the model again after tools. Keep the final JSON schema last.
-      initialPrompts ??= config.systemPrompts;
-      const systemPrompts = [...initialPrompts];
-      const last = calls === maxPlanningCalls;
-      systemPrompts.splice(-1, 0, planningBudget(maxPlanningCalls - calls));
-      return { systemPrompts, ...(last || toolCount >= maxTools ? { toolChoice: "none" as const } : {}) };
+      if (toolsClosed && !inStep()) return { toolChoice: "none" };
     },
     async onBeforeToolCall(_, { toolName, toolCallId, args }) {
-      if (++toolCount > maxTools) return { type: "skip", result: { error: "Limite atteinte, fournis le plan final." } };
+      if (toolsClosed || consulted.length >= maxTools)
+        return { type: "skip", result: { error: "Limite des outils atteinte. Utilise les résultats disponibles." } };
       const tool = planningTools.find((name) => name === toolName);
       if (!tool) return;
+      // Only a previous round has returned results the model can reuse.
+      if (consulted.some(item => item.call < calls && item.name === tool && isDeepStrictEqual(item.args, args))) {
+        return { type: "skip", result: { error: "Consultation déjà effectuée. Réutilise son résultat." } };
+      }
+      consulted.push({ name: tool, args, call: calls });
       const scope = checkScope(tool, args);
       if (scope) checks.set(operations.length, { scope, call: calls });
       pending.set(toolCallId, operations.length);
@@ -159,7 +168,6 @@ export function startPlanning(
   return {
     middleware, operations,
     get lastCall() { return lastCall; },
-    get remaining() { return maxPlanningCalls - calls; },
     flush() {
       partial = "";
       return send();

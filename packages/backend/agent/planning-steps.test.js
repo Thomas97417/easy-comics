@@ -1,6 +1,7 @@
-import { afterEach, expect, test } from "bun:test";
-import { agent, requestsTo, respond, restoreMocks, routerPlanSchema, routerText, sendArgs, setup } from "./fixtures";
-import { defaultOptions, maxPlanningCalls } from "./models";
+import { afterEach, expect, spyOn, test } from "bun:test";
+import { agent, requestsTo, respond, restoreMocks, routerPlanSchema, routerText, sendArgs, setup, toolCalls } from "./fixtures";
+import { defaultOptions } from "./models";
+import { providerTimeout } from "../convex/agent/generation";
 import { planRequest } from "../convex/agent/planner";
 
 afterEach(restoreMocks);
@@ -14,10 +15,7 @@ const finish = {
   message: "Deux pages pour révéler le passager.",
   commands: [{ tool: "addEffect", pageId: "p3", id: "impact", panelId: "ombre", effect: { pattern: "burst" } }],
 };
-const inspect = {
-  role: "assistant", tool_calls: [{ index: 0, id: "read", type: "function",
-    function: { name: "inspectPage", arguments: '{"pageId":"p1","offset":0}' } }],
-};
+const inspect = toolCalls(["inspectPage", { pageId: "p1", offset: 0 }]);
 
 async function run(...replies) {
   const { alice, state, queued } = await setup();
@@ -47,24 +45,92 @@ test("l’agent choisit la suite page par page, puis ajoute un effet sur la seco
   expect(JSON.stringify(turn.operations)).not.toContain("Le quai");
 });
 
-test("l’agent peut utiliser un outil puis terminer en deux étapes avec le même budget", async () => {
-  const { calls, turn } = await run(inspect, first, { ...second, nextStep: "finish" });
-  expect(turn.status).toBe("approval");
-  expect(calls).toHaveLength(maxPlanningCalls);
-  expect(routerText(calls[1].messages[0])).toContain("Il reste 1 appel");
-  expect(routerText(calls[1].messages[0])).not.toContain("Il reste 2 appels");
+test("après une consultation et deux pages, le modèle peut demander un quatrième appel de lettrage", async () => {
+  const { calls, turn } = await run(inspect, first, second, finish);
+  expect(turn).toMatchObject({ status: "approval", calls: 4, tokens: 600, costKnown: true });
+  expect(turn.spent).toBeCloseTo(.10);
+  expect(calls).toHaveLength(4);
+  expect(routerText(calls[1].messages[0])).not.toContain("Dernier appel");
   expect(calls[2].tools).toBeUndefined();
   expect(turn.operations[0]).toMatchObject({ tool: "inspectPage", status: "done" });
   expect(turn.operations[1].cost.amount).toBeCloseTo(.02);
-  expect(JSON.parse(turn.plan).commands).toEqual([...first.commands, ...second.commands]);
+  expect(JSON.parse(turn.plan).commands).toEqual([...first.commands, ...second.commands, ...finish.commands]);
 });
 
-test("une suite obligatoire hors budget ne publie jamais un découpage partiel", async () => {
-  const { calls, turn } = await run(inspect, first, second);
-  expect(calls).toHaveLength(maxPlanningCalls);
-  expect(turn.status).toBe("failed");
-  expect(turn.error).toContain("limite de préparation");
+test("huit lectures distinctes peuvent précéder plusieurs étapes sans plafond de tours du SDK", async () => {
+  const reads = Array.from({ length: 8 }, (_, index) =>
+    toolCalls(["inspectPage", { pageId: "p1", offset: 12 * index }]));
+  const { calls, turn } = await run(...reads, first, second, finish);
+  expect(turn).toMatchObject({ status: "approval", calls: 11, tokens: 1650, planningUsage: { calls: 11 } });
+  expect(turn.spent).toBeCloseTo(.66);
+  expect(turn.operations.filter(op => op.tool === "inspectPage")).toHaveLength(8);
+  expect(calls[7].tool_choice).not.toBe("none");
+  expect(calls[8].tool_choice).toBe("none");
+  expect(JSON.parse(turn.plan).commands).toHaveLength(5);
+});
+
+test("le modèle choisit quand terminer une longue composition et peut conclure sans nouveaux calques", async () => {
+  const effects = Array.from({ length: 8 }, (_, i) => ({
+    message: "Finitions", nextStep: "lettering", commands: [{ ...finish.commands[0], id: "effet" + i }],
+  }));
+  const summary = { message: "Les deux planches sont prêtes.", commands: [], nextStep: "finish" };
+  const { calls, turn } = await run(first, second, ...effects, summary);
+  expect(calls).toHaveLength(11);
+  expect(turn.status).toBe("approval");
+  expect(JSON.parse(turn.plan)).toEqual({
+    message: summary.message, commands: [...first.commands, ...second.commands, ...effects.flatMap(e => e.commands)],
+  });
+});
+
+test("une consultation déjà faite ferme les outils et permet une réponse", async () => {
+  const { calls, turn } = await run(inspect, inspect, { message: "La page est vide.", commands: [] });
+  expect(calls[2].tool_choice).toBe("none");
+  expect(turn.operations.filter(op => op.tool === "inspectPage")).toHaveLength(1);
+  expect(turn.status).toBe("answered");
+});
+
+test("un fournisseur ignorant la fermeture des outils ne peut pas boucler", async () => {
+  const { calls, turn } = await run(inspect, inspect, inspect, inspect);
+  expect(calls).toHaveLength(3);
+  expect(turn).toMatchObject({ status: "failed", calls: 3 });
   expect(turn.plan).toBeUndefined();
+});
+
+test("une étape vide qui demande de continuer ne provoque aucun appel supplémentaire", async () => {
+  const { calls, turn } = await run(first, { message: "Encore", commands: [], nextStep: "continue" });
+  expect(calls).toHaveLength(2);
+  expect(turn.error).toContain("boucle");
+  expect(turn.plan).toBeUndefined();
+});
+
+test("une boucle de modifications déjà validées est interrompue même si le message change", async () => {
+  const margin = n => ({ message: "Marge", commands: [{ tool: "updatePage", pageId: "p1", patch: { margin: n } }],
+    nextStep: "continue" });
+  const { calls, turn } = await run(margin(10), margin(20), margin(30), { ...margin(10), message: "Autre texte" });
+  expect(calls).toHaveLength(4);
+  expect(turn.status).toBe("failed");
+  expect(turn.error).toContain("boucle");
+  expect(turn.plan).toBeUndefined();
+});
+
+test("le délai global interrompt la préparation entre deux étapes, même si les commandes progressent", async () => {
+  const calls = respond(first, second, finish);
+  const started = Date.now();
+  const clock = spyOn(Date, "now").mockReturnValue(started);
+  const turn = { _id: "test", settings: defaultOptions, text, costKnown: true, spent: 0 };
+  await expect(planRequest("test", turn, "{}", JSON.parse(sendArgs.context), [], async update => {
+    if (update.tokens >= 300) clock.mockReturnValue(started + providerTimeout + 1);
+    return true;
+  })).rejects.toThrow("Délai");
+  expect(calls).toHaveLength(2);
+});
+
+test("l’annulation avant le quatrième appel empêche sa facturation", async () => {
+  const calls = respond(inspect, first, second, finish);
+  const turn = { _id: "test", settings: defaultOptions, text, costKnown: true, spent: 0 };
+  await expect(planRequest("test", turn, "{}", JSON.parse(sendArgs.context), [], async u => u.calls < 4))
+    .rejects.toThrow();
+  expect(calls).toHaveLength(3);
 });
 
 test("une étape inconnue ne déclenche aucun outil, dessin ou appel supplémentaire", async () => {
@@ -75,9 +141,9 @@ test("une étape inconnue ne déclenche aucun outil, dessin ou appel supplément
 });
 
 test("les contraintes portent sur l’ensemble de la proposition, même en plusieurs étapes", async () => {
-  const { calls, turn } = await run(inspect, { ...first, commands: [page("p2"), page("p3")] },
-    { message: "Trois autres pages", commands: [page("p4"), page("p5"), page("p6")] });
-  expect(calls).toHaveLength(maxPlanningCalls);
+  const extra = { message: "Trois autres pages", commands: [page("p4"), page("p5"), page("p6")] };
+  const { calls, turn } = await run(inspect, { ...first, commands: [page("p2"), page("p3")] }, extra, extra);
+  expect(calls).toHaveLength(4);
   expect(turn.status).toBe("failed");
   expect(turn.plan).toBeUndefined();
 });

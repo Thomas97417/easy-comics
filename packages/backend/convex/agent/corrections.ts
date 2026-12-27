@@ -35,12 +35,21 @@ type Step = {
   request: (correction?: Correction) => Promise<unknown>;
 };
 
-function validate(response: unknown, { context, phase, base }: Step) {
+function validate(response: unknown, { context, phase, base }: Step, nextStep: NextStep) {
   const { content, notes, title } = separateMetadata(response);
   const meta = { ...(notes.length && { memory: notes }), ...(title && { conversationTitle: title }) };
   if (!content || typeof content !== "object" || !("commands" in content) ||
     !Array.isArray(content.commands) || !("message" in content)) throw new PlanFormatError("Plan JSON incomplet.");
   const { commands } = content;
+  // A final summary can close a plan. Rewording a message alone cannot
+  // request another paid step or replay a previously accepted batch.
+  const repeated = base && commands.length > 0 && commands.every(command => {
+    const normalized = omitNullFields(command);
+    return base.commands.some(previous => isDeepStrictEqual(previous, normalized));
+  });
+  if (repeated || (!commands.length && nextStep !== "finish")) {
+    throw new ProviderError("L’agent n’a proposé aucune nouvelle modification. Préparation arrêtée pour éviter une boucle.");
+  }
   if (phase === "lettering" && commands.some(c => !c || construction.has(c.tool))) {
     throw new PlanFormatError("Respecte uniquement les commandes de cette étape, sans répéter la précédente.", "phase");
   }
@@ -85,7 +94,7 @@ export async function planStep(step: Step) {
     response = decision.content;
     nextStep = decision.nextStep;
     if (!phase) Object.assign(original, session.lastCall);
-    const result = validate(response, step);
+    const result = validate(response, step, nextStep);
     if (!result.fixed) {
       if (!phase && nextStep !== "finish") {
         original.tool = result.plan.commands.length && result.plan.commands.every(c => construction.has(c.tool))
@@ -115,11 +124,9 @@ export async function planStep(step: Step) {
   const commands = draftCommands(omitNullFields(response));
   const protectedTarget = problem.reason === "locked" || problem.reason === "page" ||
     (problem.reason === "missing" && commands.some(isEdit));
-  // Keep a call available for a required continuation, even after a repair.
-  const required = nextStep === "continue" || nextStep === "lettering";
-  const exhausted = session.remaining <= (required ? 1 : 0) || Date.now() >= deadline;
-  if (protectedTarget || exhausted) {
-    if (exhausted) original.detail += " · Limite de préparation atteinte";
+  const expired = Date.now() >= deadline;
+  if (protectedTarget || expired) {
+    if (expired) original.detail += " · Délai de préparation dépassé";
     await session.flush();
     throw new ProviderError(original.detail ?? problem.message);
   }
@@ -129,7 +136,7 @@ export async function planStep(step: Step) {
   await session.flush();
   try {
     const retry = await request({ problem: problem.message, commands });
-    const result = validate(retry, step);
+    const result = validate(retry, step, nextStep);
     const corrected = changes(result.plan);
     if (problem.reason !== "phase" && problem.reason !== "format" && !preservesRequest(commands, corrected)) {
       throw new PlanFormatError("La correction change la demande.", "scope");
