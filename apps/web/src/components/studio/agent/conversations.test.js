@@ -197,7 +197,9 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     fireEvent.click(list.getByRole("button", { name: /Préparer le décor.*Non lu/ }));
     await waitFor(() => expect(field().value).toBe("Brouillon du décor"));
     expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(false);
+    expect(agent.read).toEqual([]);
     fireEvent.click(references());
+    expect(agent.read).toEqual([main]);
     fireEvent.click(story());
     fireEvent.click(await edit());
     await ui.findByRole("textbox", { name: "Résumé de la page" });
@@ -235,6 +237,9 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     act(() => notifications.mock.calls[1][0].actionProps.onClick());
     expect(ui.getByRole("complementary", { name: "Agent IA" }).classList.contains("flex")).toBe(true);
     expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le dialogue est prêt.")).toBeTruthy();
+    expect(agent.read).toEqual([main]);
+    fireEvent.click(field());
+    expect(agent.read).toEqual([main, second]);
 
     const beforeExample = agent.mutations.length;
     fireEvent.click(ui.getByRole("button", { name: "Exemples de demande" }));
@@ -248,6 +253,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     await waitFor(() => expect(agent.memories).toHaveLength(3));
     expect(agent.memories[2]).toBeUndefined();
     act(() => agent.finish(second, "Le dialogue est révisé."));
+    expect(agent.read).toEqual([main, second]);
+    fireEvent.click(ui.getByText("Le dialogue est révisé."));
     expect(agent.read).toEqual([main, second, second]);
     expect(notifications).toHaveBeenCalledTimes(2);
     expect(ui.getByRole("button", { name: "Agent IA" })).toBeTruthy();
@@ -267,6 +274,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(router.state.location.search).toMatchObject({ brouillon: draftKey, conversation: second });
     const answer = await ui.findByRole("article", { name: "Réponse de l’agent" });
     expect(within(answer).getByText("La chute est prête.")).toBeTruthy();
+    expect(agent.read).toEqual([main, second, second]);
+    fireEvent.click(answer);
     expect(agent.read).toEqual([main, second, second, second]);
     expect(enabled()).toBe(false);
 

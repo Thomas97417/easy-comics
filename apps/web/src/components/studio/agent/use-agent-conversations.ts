@@ -5,7 +5,7 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { toast } from "@/components/ui/toast";
 import { mainConversation } from "@/lib/comic/agent/notifications";
 import { useAgentPanelView } from "./agent-notifications";
-import { backgroundActivity } from "./conversations/activity";
+import { conversationTabActivity } from "./conversations/activity";
 import type { ConversationKey, ConversationSummary } from "./types";
 
 type Options = {
@@ -83,12 +83,30 @@ function useConversationSelection(draftKey: string, summaries: ConversationSumma
   return { conversations, current, selected, select, draftId: created ? undefined : draftId, start };
 }
 
+function useCompletionRead(draftKey: string, conversation?: ConversationSummary) {
+  const markRead = useMutation(api.agent.studio.markCompletionRead).withOptimisticUpdate((store, args) => {
+    const query = { draftKey: args.draftKey };
+    const items = store.getQuery(api.agent.studio.conversations, query);
+    if (!items) return;
+    store.setQuery(api.agent.studio.conversations, query, items.map(item =>
+      item.conversationKey === args.conversationKey && item.completion?.id === args.completionId
+        ? { ...item, completion: { ...item.completion, unread: false } }
+        : item,
+    ));
+  });
+  if (!conversation?.completion?.unread) return;
+  const { conversationKey, completion } = conversation;
+  return () => {
+    void markRead({ draftKey, conversationKey, completionId: completion.id }).catch(() => undefined);
+  };
+}
+
 export function useAgentConversations({ draftKey, ready, visible, focus, onOpen }: Options) {
   const { isAuthenticated } = useConvexAuth();
   const summaries = useQuery(api.agent.studio.conversations, isAuthenticated && ready ? { draftKey } : "skip");
-  const markRead = useMutation(api.agent.studio.markCompletionRead);
   const { conversations, current, selected, select, draftId, start } = useConversationSelection(draftKey, summaries, focus);
-  const viewedId = visible ? current?.completion?.id : undefined;
+  const visibleConversation = visible ? current : undefined;
+  const onConversationClick = useCompletionRead(draftKey, visibleConversation);
 
   function openConversation(key: ConversationKey) {
     select(key);
@@ -96,15 +114,6 @@ export function useAgentConversations({ draftKey, ready, visible, focus, onOpen 
   }
 
   useAgentPanelView(ready ? { draftKey, selected, visible, openConversation } : undefined);
-
-  const markViewed = useEffectEvent((completionId: string) => {
-    if (current?.completion?.unread) {
-      void markRead({ draftKey, conversationKey: selected, completionId }).catch(() => undefined);
-    }
-  });
-  useEffect(() => {
-    if (viewedId) markViewed(viewedId);
-  }, [viewedId, selected, draftKey]);
 
   return {
     conversations,
@@ -114,7 +123,8 @@ export function useAgentConversations({ draftKey, ready, visible, focus, onOpen 
     draftId,
     start,
     openConversation,
+    onConversationClick,
     visible,
-    activity: conversations && backgroundActivity(conversations, visible ? current : undefined),
+    activity: conversations && conversationTabActivity(conversations, visibleConversation),
   };
 }

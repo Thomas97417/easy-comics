@@ -107,6 +107,7 @@ export const agentTables = {
     disabledCardIds: v.optional(v.array(cardId)),
     active: v.optional(v.id("agentTurns")),
     working: v.optional(v.boolean()),
+    readPendingId: v.optional(v.string()),
     completion: v.optional(v.object({
       id: v.string(),
       status: v.union(v.literal("approval"), v.literal("ready"), v.literal("answered"), v.literal("failed")),

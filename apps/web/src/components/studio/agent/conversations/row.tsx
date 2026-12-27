@@ -73,7 +73,7 @@ export function ConversationRow({ draftKey, item, selected, editing, rename, cur
           >
             {activity ? <ActivityIcon activity={activity} /> :
               <Icon aria-hidden="true" className={selected ? "text-primary" : "text-muted-foreground"} />}
-            <ConversationLabel title={item.title} pageName={pageName} activity={activity} unread={item.completion?.unread} />
+            <ConversationLabel title={item.title} pageName={pageName} activity={activity ?? item.pendingStatus} unread={item.completion?.unread} />
             {!selected && !activity && <ConversationTime updatedAt={item.updatedAt} />}
           </Button>
           {selected && (
