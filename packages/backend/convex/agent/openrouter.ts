@@ -8,7 +8,7 @@ import { action } from "../_generated/server";
 import { imageModels } from "../../agent/models";
 import type { Drawing } from "../../agent/validate";
 import {
-  closestRatio, drawingPrompt, imageRatios, PlanFormatError, ProviderError, providerTimeout,
+  closestRatio, drawingPrompt, imageRatios, PlanFormatError, ProviderError, providerTimeout, UnreadablePlanError,
   type DrawingResponse, type Reference,
 } from "./generation";
 import { openRouterError } from "./routerErrors";
@@ -63,7 +63,7 @@ export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "cont
     const fenced = /^```(?:json)?\s*\n([\s\S]*?)\n```$/i.exec(answer);
     return JSON.parse(fenced?.[1] ?? answer);
   } catch {
-    throw new PlanFormatError("Réponse JSON illisible ou incomplète. Réessayez la demande.");
+    throw new UnreadablePlanError("Réponse JSON illisible ou incomplète. Réessayez la demande.");
   }
 }
 

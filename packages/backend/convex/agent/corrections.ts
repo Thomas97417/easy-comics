@@ -5,7 +5,7 @@ import { planDetail } from "../../agent/activity-details";
 import { toolLabels, type AgentContext, type AgentPlan } from "../../agent/commands";
 import { construction } from "../../agent/composition";
 import { draftCommands, fillEmptyFrames, isEdit, preservesRequest } from "../../agent/plan-repair";
-import { checkPlan, omitNullFields, PlanFormatError, ProviderError } from "./generation";
+import { checkPlan, omitNullFields, PlanFormatError, ProviderError, UnreadablePlanError } from "./generation";
 import { readDecision, separateMetadata, type NextStep, type Phase } from "./planSchema";
 import { ToolRound, type startPlanning } from "./progress";
 
@@ -75,6 +75,27 @@ function finish(op: PlanningOperation, status: PlanningOperation["status"], deta
   op.durationMs = Date.now() - op.startedAt;
 }
 
+// Only tool results can survive an unreadable answer. Never reconstruct
+// a page command or a creative choice from partial JSON.
+async function recoverStoryAnswer(step: Step, error: UnreadablePlanError) {
+  const { session, writing } = step;
+  const history = session.retryProposal();
+  if (!history && !writing) {
+    const rejected = session.operations.slice().reverse().find(op => op.status === "review" &&
+      (op.tool === "proposeStoryChanges" || op.tool === "proposeReferences"));
+    if (rejected?.detail) throw new ProviderError("L’agent n’a pas pu corriger la proposition. " + rejected.detail);
+    throw error;
+  }
+  session.operations.push({
+    tool: "repairPlan", repair: "local", target: "Réponse finale illisible", status: "done", startedAt: Date.now(),
+    detail: history ? "Reprise à partir des outils déjà consultés" : "Propositions vérifiées conservées",
+  });
+  await session.flush();
+  if (history) return { pending: { history } };
+  const message = "La réponse finale de l’agent est illisible. Vous pouvez vérifier les propositions de Trame ci-dessous. Aucune modification de planche n’a été retenue.";
+  return { ...validate({ message, commands: [] }, step, "finish"), nextStep: "finish" as const };
+}
+
 // Only the planner can amend a draft. Simulation, approval and rendering always
 // validate the submitted commands exactly as supplied.
 export async function planStep(step: Step) {
@@ -131,6 +152,7 @@ export async function planStep(step: Step) {
     await session.flush();
     return { ...result, nextStep };
   } catch (error) {
+    if (!phase && error instanceof UnreadablePlanError) return recoverStoryAnswer(step, error);
     if (!(error instanceof PlanFormatError) || (!phase && error.reason === "format")) throw error;
     problem = error;
   }

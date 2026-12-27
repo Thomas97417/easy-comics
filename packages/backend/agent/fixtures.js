@@ -115,7 +115,8 @@ export function respond(...answers) {
     calls.push(await req.json());
     const answer = answers.shift();
     if (!answer || !req.url.endsWith("/chat/completions")) throw new Error("Appel inattendu");
-    return routerStream(answer.tool_calls ? answer : { content: JSON.stringify(answer) }, .01 * calls.length);
+    const delta = answer.tool_calls ? answer : { content: typeof answer === "string" ? answer : JSON.stringify(answer) };
+    return routerStream(delta, .01 * calls.length);
   });
   return calls;
 }

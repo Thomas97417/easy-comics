@@ -3,6 +3,7 @@ import { cardText, maxCardText } from "../story-content";
 import { connect, nextBeat, patchBeat } from "../story-graph";
 import { beatTypes, colorNames, maxLinks, maxThreads, plotSchema, relations, threadColors, type Beat, type StoryPlan } from "../story-plan";
 import { sha256 } from "../storage/signature";
+import { proposalErrors } from "./proposal-errors";
 
 const id = z.string().min(1).max(100);
 export const storyScope = z.enum(["series", "chapter"]);
@@ -40,9 +41,9 @@ function changeBoard(source: StoryPlan, edit: StoryEdit, keys: Keys, refs: Sourc
   const resolve = (key: string) => aliases.get(key) ?? key;
   const used = new Set<string>();
   function created(key: string, exists: boolean) {
-    if (used.has(key)) throw new Error("Une seule modification par identifiant.");
+    if (used.has(key)) throw new Error(proposalErrors.duplicate);
     used.add(key);
-    if (exists === aliases.has(key)) throw new Error("Identifiant inconnu ou déjà utilisé. Préfixer les créations par new:.");
+    if (exists === aliases.has(key)) throw new Error(proposalErrors.id);
     return !exists;
   }
   if (edit.summary !== undefined && edit.summary !== plan.summary) {
@@ -72,27 +73,27 @@ function changeBoard(source: StoryPlan, edit: StoryEdit, keys: Keys, refs: Sourc
     const id = resolve(node.id);
     const previous = plan.beats.find(b => b.id === id);
     const add = created(node.id, !!previous);
-    if (add && !node.title) throw new Error("Donne un titre à chaque nouvelle carte.");
+    if (add && !node.title) throw new Error(proposalErrors.title);
     if (edit.scope === "series" ? node.pageId !== undefined || node.seriesBeatId !== undefined : node.chapter !== undefined)
-      throw new Error("chapter concerne la série, pageId et seriesBeatId le chapitre.");
+      throw new Error(proposalErrors.scope);
     const { id: _key, thread, body, chapter, pageId, seriesBeatId, ...fields } = node;
     const patch: Partial<Beat> = { ...fields, id };
     if (thread) patch.thread = resolve(thread);
     if (chapter !== undefined) patch.chapter = chapter || undefined;
     if (pageId !== undefined) {
-      if (pageId && !refs.pages.some(p => p.id === pageId)) throw new Error("Page introuvable.");
+      if (pageId && !refs.pages.some(p => p.id === pageId)) throw new Error(proposalErrors.page);
       patch.pageId = pageId || undefined;
     }
     if (seriesBeatId !== undefined) {
       const idea = refs.series?.beats.find(b => b.id === seriesBeatId);
       if (seriesBeatId && (!idea || (idea.chapter && refs.chapterNumber && idea.chapter !== refs.chapterNumber)))
-        throw new Error("Carte de série indisponible pour ce chapitre.");
+        throw new Error(proposalErrors.origin);
       patch.seriesBeatId = seriesBeatId || undefined;
     }
     // Ne jamais aplatir un corps de carte riche renvoyé tel quel par le modèle.
     if (body !== undefined && (!previous || cardText(previous.body) !== body)) patch.body = body;
     const beat = previous ? { ...previous, ...patch } : nextBeat(plan, undefined, patch);
-    if (!plan.threads.some(t => t.id === beat.thread)) throw new Error("Fil inconnu.");
+    if (!plan.threads.some(t => t.id === beat.thread)) throw new Error(proposalErrors.thread);
     if (previous && Object.entries(patch).every(([key, value]) => previous[key as keyof Beat] === value)) continue;
     rows.push({ kind: "node", label: add ? "Nouvelle carte" : "Carte modifiée", before: previous && describe(previous),
       after: describe(beat), node: id, plainText: previous && typeof previous.body !== "string" && patch.body !== undefined });
@@ -103,7 +104,9 @@ function changeBoard(source: StoryPlan, edit: StoryEdit, keys: Keys, refs: Sourc
     const from = resolve(link.from), to = resolve(link.to);
     const a = plan.beats.find(b => b.id === from), b = plan.beats.find(b => b.id === to);
     const key = JSON.stringify([from, to]);
-    if (!a || !b || a === b || pairs.has(key)) throw new Error("Lien invalide, dupliqué ou carte inconnue.");
+    if (!a || !b) throw new Error(proposalErrors.endpoint);
+    if (a === b) throw new Error(proposalErrors.loop);
+    if (pairs.has(key)) throw new Error(proposalErrors.duplicateLink);
     pairs.add(key);
     const previous = plan.links.find(l => l.from === from && l.to === to);
     if (previous?.relation === link.relation) continue;
@@ -112,9 +115,9 @@ function changeBoard(source: StoryPlan, edit: StoryEdit, keys: Keys, refs: Sourc
       before: previous && describeLink(previous.relation), after: describeLink(link.relation) });
     plan = connect(plan, { from, to, relation: link.relation });
   }
-  if (!rows.length) throw new Error("Aucun changement.");
+  if (!rows.length) throw new Error(proposalErrors.unchanged);
   if (!plotSchema.safeParse(plan).success || (edit.scope === "series" && new TextEncoder().encode(JSON.stringify(plan)).length > 500_000))
-    throw new Error("La trame dépasse ses limites. Réduis le nombre de cartes ou de liens.");
+    throw new Error(proposalErrors.capacity);
   return { plan, rows };
 }
 

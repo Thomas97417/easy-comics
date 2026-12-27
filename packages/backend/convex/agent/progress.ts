@@ -1,8 +1,8 @@
 "use node";
 import { isDeepStrictEqual } from "node:util";
-import type { ChatMiddleware, ModelMessage } from "@tanstack/ai";
+import { StandardSchemaValidationError, type ChatMiddleware, type ModelMessage } from "@tanstack/ai";
 import { studioToolNames, type PlanningOperation, type PlanningUsage } from "../../agent/activity";
-import { checkScope, layoutFocus, readingResult, toolDetail, toolFocus, toolTarget } from "../../agent/activity-details";
+import { checkScope, layoutFocus, proposalScope, readingResult, toolDetail, toolFocus, toolTarget } from "../../agent/activity-details";
 import type { AgentContext } from "../../agent/commands";
 import { attemptCharge } from "../../agent/costs";
 import { providerForModel } from "../../agent/models";
@@ -10,10 +10,11 @@ import type { Doc } from "../_generated/dataModel";
 import { ProviderError, type Reference } from "./generation";
 import { planStream } from "./planStream";
 
-const maxTools = 8;
+const maxLookups = 8;
+const maxProposalsPerScope = 2;
 
 type Consultation = { name: PlanningOperation["tool"]; args: unknown; call: number; index: number };
-export type ToolHistory = { messages: ModelMessage[]; consulted: Consultation[]; closed: boolean };
+export type ToolHistory = { messages: ModelMessage[]; consulted: Consultation[]; closed: boolean; retryAfter?: number };
 
 // Only an actual SDK tool round can produce this value, never JSON from the model.
 export class ToolRound {
@@ -56,9 +57,29 @@ export function startPlanning(
   const pending = new Map<string, number>();
   const checks = new Map<number, { scope: string; call: number }>();
   const consulted = history?.consulted ?? [];
+  // Reading the project must leave room for a proposal and a correction in
+  // each shared scope. Recount from sealed history, including failed attempts.
+  const remaining = {
+    chapter: boards?.chapter ? maxProposalsPerScope : 0,
+    series: boards?.series ? maxProposalsPerScope : 0,
+    references: boards ? maxProposalsPerScope : 0,
+    lookups: maxLookups,
+  };
   for (const { index, name, args, call } of consulted) {
+    remaining[proposalScope(name, args) ?? "lookups"]--;
     const scope = checkScope(name, args);
     if (scope) checks.set(index, { scope, call });
+  }
+  // Once an unreadable answer has been discarded, only missing proposals
+  // can be prepared. Do not replay reads or overwrite a validated draft.
+  if (history?.retryAfter !== undefined) {
+    remaining.lookups = 0;
+    for (const draft of turn.storyProposals ?? []) remaining[draft.scope] = 0;
+  }
+  function available(name: string) {
+    if (name === "proposeStoryChanges") return remaining.chapter > 0 || remaining.series > 0;
+    if (name === "proposeReferences") return remaining.references > 0;
+    return remaining.lookups > 0;
   }
   let published = Promise.resolve();
   let lastCall: Pick<PlanningOperation, "startedAt" | "cost"> = { startedAt: Date.now() };
@@ -103,12 +124,14 @@ export function startPlanning(
     name: "atelier",
     async onConfig(ctx, config) {
       if (ctx.phase !== "beforeModel") return;
+      const tools = config?.tools.filter(tool => available(tool.name));
       if (!inStep() && config?.tools.length) {
         // If a round yielded no new lookup, give the agent one chance to answer
         // from the existing results. Some providers can ignore toolChoice.
         if (toolsClosed) throw new ProviderError("L’agent répète ses consultations. Préparation arrêtée pour éviter une boucle.");
         const previous = (prior?.calls ?? 0) + calls;
-        toolsClosed = consulted.length >= maxTools || (previous > 0 && !consulted.some(item => item.call === previous));
+        toolsClosed = !tools?.length || (previous > 0 && previous !== history?.retryAfter &&
+          !consulted.some(item => item.call === previous));
       }
       calls++;
       lastCall = { startedAt: Date.now() };
@@ -116,18 +139,24 @@ export function startPlanning(
       // Recheck cancellation and reserve quota before each paid call, including after local tools.
       await send();
       if (toolsClosed && !inStep()) return { toolChoice: "none" };
+      if (tools?.length && tools.length !== config.tools.length) return { tools };
     },
     async onBeforeToolCall(_, { toolName, toolCallId, args }) {
-      if (toolsClosed || consulted.length >= maxTools)
-        return { type: "skip", result: { error: "Limite des outils atteinte. Utilise les résultats disponibles." } };
       const tool = studioToolNames.find((name) => name === toolName);
       if (!tool) return;
+      const proposal = proposalScope(tool, args);
+      const budget = proposal ?? "lookups";
+      if (toolsClosed || remaining[budget] <= 0)
+        return { type: "skip", result: { error: "Limite atteinte pour cette opération. Utilise les résultats disponibles." } };
       stream = planStream();
       // Only a previous round has returned results the model can reuse.
       const call = (prior?.calls ?? 0) + calls;
+      if (proposal && consulted.some(item => item.call === call && proposalScope(item.name, item.args) === proposal))
+        return { type: "skip", result: { error: "Regroupe les modifications du même périmètre dans un seul lot." } };
       if (consulted.some(item => item.call < call && item.name === tool && isDeepStrictEqual(item.args, args))) {
         return { type: "skip", result: { error: "Consultation déjà effectuée. Réutilise son résultat." } };
       }
+      remaining[budget]--;
       consulted.push({ name: tool, args, call, index: operations.length });
       const scope = checkScope(tool, args);
       if (scope) checks.set(operations.length, { scope, call });
@@ -142,15 +171,17 @@ export function startPlanning(
       });
       await send();
     },
-    async onAfterToolCall(_, { toolCallId, ok, result, duration }) {
+    async onAfterToolCall(_, { toolCallId, ok, result, duration, error }) {
       const index = pending.get(toolCallId);
       if (index === undefined) return;
       pending.delete(toolCallId);
       const status = !ok || needsReview(result) ? "review" : "done";
       const op = operations[index];
+      const path = error instanceof StandardSchemaValidationError ? error.issues[0]?.path : undefined;
+      const field = path?.filter(key => typeof key === "string").pop();
       const invalid = op.tool === "proposeChanges" && result && typeof result === "object" && "valid" in result && result.valid === false;
       operations[index] = {
-        ...op, status, durationMs: duration, detail: toolDetail(op.tool, result, ok, context),
+        ...op, status, durationMs: duration, detail: toolDetail(op.tool, result, ok, context, field),
         focus: op.tool === "validateLayout" && ok ? layoutFocus(result, context) ?? op.focus : op.focus,
         ...(status === "done" && readingResult(op.tool, result, turn, boards)),
         invalidPlan: invalid ? true : undefined,
@@ -183,8 +214,19 @@ export function startPlanning(
   };
   return {
     middleware, operations,
+    // Keep only the real tool exchanges. The malformed answer is never sent
+    // back, and the next worker reserves its own quota before calling the model.
+    retryProposal(): ToolHistory | undefined {
+      if (!history || history.retryAfter !== undefined || toolsClosed) return;
+      const rejected = consulted.some(({ name, args, index }) => {
+        const scope = proposalScope(name, args);
+        const canRetry = scope ? remaining[scope] > 0 : name === "proposeStoryChanges" && available(name);
+        return canRetry && operations[index].status === "review";
+      });
+      if (rejected) return { ...history, retryAfter: (prior?.calls ?? 0) + calls };
+    },
     history: (messages: ModelMessage[]): ToolHistory => ({
-      messages: [...(history?.messages ?? []), ...messages], consulted, closed: toolsClosed,
+      messages: [...(history?.messages ?? []), ...messages], consulted, closed: toolsClosed, retryAfter: history?.retryAfter,
     }),
     get lastCall() { return lastCall; },
     flush() {

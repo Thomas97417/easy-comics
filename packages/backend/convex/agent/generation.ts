@@ -36,6 +36,10 @@ export class PlanFormatError extends ProviderError {
   }
 }
 
+// A completed response that could not be decoded. Length limits, refusals
+// and transport errors must never start another tool round.
+export class UnreadablePlanError extends PlanFormatError {}
+
 // Only explicitly attached or selected images can be assigned a role by the planner.
 // Annotation previews and files uploaded later to perform edits stay out of this list.
 export function visualReferences(turn: Doc<"agentTurns">, selection: string[]) {

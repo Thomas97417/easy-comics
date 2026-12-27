@@ -85,6 +85,9 @@ export async function planRequest(
 
   const planningPrompts = suggestTitle ? [...prompts, titlePrompt] : prompts;
   if (writing) planningPrompts.push(authoringInstructions);
+  if (history?.retryAfter !== undefined && history.retryAfter === turn.planningUsage?.calls) {
+    planningPrompts.push("Ta réponse finale était illisible. Reprends les résultats des outils. Corrige le lot refusé et prépare les autres lots demandés encore manquants avec les outils dédiés. Ne répète aucune lecture ni proposition acceptée. Réponds ensuite uniquement par un objet JSON conforme au schéma.");
+  }
   const router = model.provider === "openrouter" || model.provider === "trame";
   const messages = history && await toolMessages(history.messages, pages);
   const first = await planStep({

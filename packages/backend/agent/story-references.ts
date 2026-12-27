@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { maxStoryGuideLength, maxVisualCards, storyGuideName } from "./cards";
 import type { BoardProposal, StoryRow } from "./story-edits";
+import { proposalErrors } from "./proposal-errors";
 
 const kinds = ["character", "style", "story"] as const;
 const referenceEdit = z.strictObject({
@@ -35,16 +36,16 @@ export function proposeReferences(source: Snapshot, edits: Reference[]): Referen
   for (const edit of edits) {
     const { number, kind, description } = edit;
     const before = originals[number - 1];
-    if (number && (before?.kind !== kind || used.has(number))) throw new Error("Numéro de fiche inconnu, incompatible ou répété.");
+    if (number && (before?.kind !== kind || used.has(number))) throw new Error(proposalErrors.number);
     if (number) used.add(number);
     const name = kind === "story" ? storyGuideName : edit.name;
     const key = kind + "/" + name.toLowerCase();
     if (names.has(key) || originals.some(c => c.number !== number && c.kind === kind && c.name.toLowerCase() === name.toLowerCase()))
-      throw new Error("Fiche déjà présente. Pour la modifier, utilise son numéro.");
+      throw new Error(proposalErrors.name);
     names.add(key);
-    if (!description && !before?.hasImage) throw new Error("Renseigne la description de la fiche.");
+    if (!description && !before?.hasImage) throw new Error(proposalErrors.description);
     if (kind !== "story" && (description.length > 1500 || (!number && ++total > maxVisualCards)))
-      throw new Error("Maximum huit fiches visuelles et 1 500 caractères par description.");
+      throw new Error(proposalErrors.cards);
     if (name === before?.name && description === before.description) continue;
     const describe = (card: Reference) => (kind === "story" ? "" : card.name + "\n") + card.description;
     const card = { number, name, kind, description };
@@ -52,6 +53,6 @@ export function proposeReferences(source: Snapshot, edits: Reference[]): Referen
       before: before && describe(before), after: describe(card) });
     cards.push(card);
   }
-  if (!cards.length) throw new Error("Aucun changement.");
+  if (!cards.length) throw new Error(proposalErrors.unchanged);
   return { scope: "references", cards, rows };
 }

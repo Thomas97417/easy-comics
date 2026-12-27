@@ -67,14 +67,14 @@ function narrativeTools(context: AgentContext, story: Entry[], previews: Referen
 export function chapterTools(context: AgentContext, turn: Snapshot, previews: Reference[]) {
   const story = turn.narrative ?? [];
   const sections = { ...context.storyPlan, guide: turn.storyGuide };
-  const available = Object.entries(sections).flatMap(([key, text]) => text ? [key] : []);
+  const available = (["series", "chapter", "pages", "guide"] as const).filter(key => sections[key]);
   const cast = turn.cards?.filter(c => c.kind === "character") ?? [];
   return [
     ...(story.length ? narrativeTools(context, story, previews) : []),
     ...(available.length ? [toolDefinition({
       name: "readStoryPlan",
       description: "Consulte un extrait du scénario partagé ou le guide de l’univers. Sections disponibles " + available.join(", ") + ". Ces pistes ne sont pas forcément réalisées.",
-      inputSchema: z.strictObject({ section: z.enum(["series", "chapter", "pages", "guide"]) }),
+      inputSchema: z.strictObject({ section: z.enum(available) }),
     }).server(({ section }) => {
       const text = sections[section];
       return text ? { section, text } : { error: "Extrait non partagé." };

@@ -3,6 +3,7 @@ import { toolLabels, type AgentContext, type AgentPlan } from "./commands";
 import { lockedLayerIds } from "./layer-validation";
 import { storyGuideName } from "./cards";
 import { sharedReferences } from "./story-references";
+import { proposalDetail } from "./proposal-errors";
 import type { StoryPlan } from "../story-plan";
 import type { Doc } from "../convex/_generated/dataModel";
 
@@ -90,11 +91,17 @@ export function traceLocations(operations?: Operation[], context?: AgentContext)
   });
 }
 
+export function proposalScope(tool: string, args: unknown) {
+  const { scope } = record(args);
+  if (tool === "proposeReferences") return "references";
+  if (tool === "proposeStoryChanges" && (scope === "chapter" || scope === "series")) return scope;
+}
+
 // Worker-local only. A successful check on different layers must not clear an earlier alert.
 export function checkScope(tool: Tool, args: unknown) {
-  const { boxes, text, scope } = record(args);
-  if (tool === "proposeReferences") return "references";
-  if (tool === "proposeStoryChanges" && (scope === "chapter" || scope === "series")) return "story:" + scope;
+  const { boxes, text } = record(args);
+  const proposal = proposalScope(tool, args);
+  if (proposal) return proposal;
   if (tool === "measureText" && typeof text === "string" && text.length <= 1200) return "text:" + text;
   if (tool !== "validateLayout" || !Array.isArray(boxes) || !boxes.length || boxes.length > 64) return;
   const ids = boxes.map(box => record(box).id);
@@ -198,12 +205,13 @@ export function planDetail(plan: AgentPlan) {
 }
 
 // Project results onto a short allowlist. Never serialize dialogue, tool errors, images or model output.
-export function toolDetail(tool: Tool, value: unknown, ok: boolean, context?: AgentContext) {
+export function toolDetail(tool: Tool, value: unknown, ok: boolean, context?: AgentContext, invalidField?: unknown) {
   const r = record(value);
   if (!ok || "error" in r) {
-    if (tool === "proposeReferences" || tool === "proposeStoryChanges") return "Proposition invalide";
+    if (tool === "proposeReferences" || tool === "proposeStoryChanges") return proposalDetail(r.error, invalidField);
+    if (tool === "readStoryPlan") return "Extrait non partagé";
     if (tool === "readChapter") return "Point de départ indisponible";
-    if (tool === "readPage" || tool === "readStoryPlan" || tool === "readCharacters") return "Référence indisponible";
+    if (tool === "readPage" || tool === "readCharacters") return "Référence indisponible";
     return tool === "proposeChanges" && r.valid === false ? "Simulation invalide" : "Vérification impossible";
   }
   switch (tool) {
