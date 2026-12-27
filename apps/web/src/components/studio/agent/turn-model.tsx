@@ -17,7 +17,7 @@ export function useTurnModel(turn: Turn, selected: string, count = 1) {
   const imageRate = sub?.imageRates[selected];
   const rate = selected === turn.settings.imageModel ? turn.imageQuota ?? imageRate : imageRate;
   const estimate = rate && rate * count;
-  const insufficient = !!sub && (turn.plan
+  const insufficient = !!sub && (Object.prototype.hasOwnProperty.call(imageModels, selected)
     ? insufficientImages(sub, estimate)
     : sub.chatAvailable[selected] === false);
   const projectedRemaining = sub && !locked && !insufficient && estimate !== undefined

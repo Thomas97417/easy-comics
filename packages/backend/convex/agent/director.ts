@@ -1,18 +1,19 @@
-import { ConvexError, v } from "convex/values";
+import { ConvexError, v, type Infer } from "convex/values";
 import { canDirect } from "../../agent/direction";
 import { attemptCharge } from "../../agent/costs";
 import { contextSchema, isImageCommand, planSchema } from "../../agent/commands";
-import { providerForModel } from "../../agent/models";
+import { closeOperations } from "../../agent/activity";
+import { optionsSchema, providerForModel } from "../../agent/models";
 import { validatePlan } from "../../agent/validate";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, internalQuery, mutation } from "../_generated/server";
+import { internalMutation, mutation, type MutationCtx } from "../_generated/server";
 import { reserve, settle } from "../billing/quota";
 import { markNotificationRead } from "../comicNotifications";
 import { rateLimiter } from "../rateLimits";
 import { activeFor, annotatedTurn, identity, threadFor } from "./access";
 import { invalidateOpenRouterBalance, requireProvider, sealedProviderKey } from "./credentials";
-import { continuityIssue, conversationArgs, currentSettings } from "./tables";
+import { continuityIssue, conversationArgs, currentSettings, directorCheckpoint, directorRenders } from "./tables";
 import { schedule } from "./turns";
 
 // Reopen a self-contained creation on a fresh page. The source and its files stay intact.
@@ -89,46 +90,114 @@ function reviewing(turn: Turn | null, step: number): turn is Turn & { direction:
     (turn.direction?.stage === "looking" || turn.direction?.stage === "comparing");
 }
 
-// Browser-created previews expire with the normal pending-upload TTL. Never repeat a paid
-// stage on re-render, reconnect, double-click or from another tab.
+type Direction = NonNullable<Turn["direction"]>;
+const render = v.object(directorRenders);
+type RenderInput = Infer<typeof render>;
+const request = {
+  id: ticket.id, compare: v.boolean(), fingerprint: v.string(), afterFingerprint: v.optional(v.string()),
+  ...directorRenders,
+};
+
+// Claim a new ticket, record the operation and schedule its watchdog atomically.
+// References are signed anew by each worker. No URL is part of the checkpoint.
+async function enqueue(
+  ctx: MutationCtx, turn: Turn, direction: Direction, input: RenderInput,
+) {
+  const id = turn._id;
+  const step = turn.step + 1;
+  const compare = direction.stage === "comparing";
+  const pages = input.renders.length / (compare ? 2 : 1);
+  await ctx.db.patch(id, {
+    step, direction, running: false, directorCalling: undefined, pauseRequested: undefined,
+    operations: [...(turn.operations ?? []), {
+      tool: compare ? "compareComposition" : "directComposition", status: "running", startedAt: Date.now(),
+      model: direction.model ?? turn.settings.chatModel,
+      target: pages === 1 ? "1 page" : pages + " pages",
+    }],
+  });
+  await ctx.scheduler.runAfter(0, internal.agent.directorWorker.run, { id, step, ...input });
+  await ctx.scheduler.runAfter(300_000, internal.agent.director.finish, {
+    id, step, error: "Délai dépassé. Vérifiez votre consommation avant de reprendre l’analyse.",
+  });
+}
+
+const digest = /^[a-f0-9]{64}$/;
+async function start(
+  ctx: MutationCtx, turn: Turn, { compare, fingerprint, afterFingerprint, renders, geometry, warnings }: RenderInput & {
+    compare: boolean; fingerprint: string; afterFingerprint?: string;
+  }, model?: string,
+) {
+  if (!turn.settings.director || turn.status !== "ready" || !turn.plan || turn.running)
+    throw new ConvexError("Composition indisponible.");
+  const d = turn.direction;
+  if ((d?.fingerprint && d.fingerprint !== fingerprint) || (d?.afterFingerprint && d.afterFingerprint !== afterFingerprint))
+    throw new ConvexError("La planche a changé depuis l’analyse. Vérifiez la composition initiale.");
+  const plan = planSchema.parse(JSON.parse(turn.plan));
+  const pages = new Set(plan.commands.map(c => c.pageId));
+  if (!canDirect(plan) || renders.length !== pages.size * (compare ? 2 : 1) ||
+    !digest.test(fingerprint) || (afterFingerprint !== undefined && (!compare || !digest.test(afterFingerprint))) ||
+    geometry.length > 60000) throw new ConvexError("Aperçu invalide.");
+  for (const file of renders) {
+    const row = await ctx.db.get(file);
+    if (!row?.pending || row.ownerId !== turn.ownerId || row.draftKey !== turn.draftKey)
+      throw new ConvexError("Aperçu expiré.");
+  }
+  const selected = model === undefined ? d?.model : optionsSchema.shape.chatModel.parse(model);
+  const direction: Direction = {
+    ...d, stage: compare ? "comparing" : "looking", fingerprint, afterFingerprint, model: selected, error: undefined,
+    comparisonWarnings: compare && (warnings || d?.comparisonWarnings) ? true : undefined,
+  };
+  try {
+    await requireProvider(ctx, turn.ownerId, selected ?? turn.settings.chatModel, "chat");
+  } catch (error) {
+    if (!(error instanceof ConvexError) || d?.stage === "paused" || d?.stage === "failed") throw error;
+    await interrupt(ctx, { ...turn, direction }, String(error.data));
+    return;
+  }
+  await enqueue(ctx, turn, direction, { renders, geometry, warnings: warnings || !!direction.comparisonWarnings });
+}
+
+// Automatic rendering can only start a new phase, never retry a failed payment.
 export const begin = mutation({
-  args: {
-    id: ticket.id, compare: v.boolean(), fingerprint: v.string(), renders: v.array(v.id("agentFiles")),
-    geometry: v.string(), warnings: v.boolean(),
-  },
-  handler: async (ctx, { id, compare, fingerprint, renders, geometry, warnings }): Promise<void> => {
+  args: request,
+  handler: async (ctx, { id, ...input }): Promise<void> => {
     const { turn } = await activeFor(ctx, id);
-    if (!turn.settings.director || turn.status !== "ready" || !turn.plan) throw new ConvexError("Composition indisponible.");
-    if (compare ? turn.direction?.stage !== "proposed" : !!turn.direction) return;
-    if (compare && turn.direction?.fingerprint !== fingerprint) throw new ConvexError("La planche a changé.");
-    const plan = planSchema.parse(JSON.parse(turn.plan));
-    const pages = new Set(plan.commands.map(c => c.pageId));
-    if (!canDirect(plan) || renders.length !== pages.size * (compare ? 2 : 1) ||
-      !/^[a-f0-9]{64}$/.test(fingerprint) || geometry.length > 60000) throw new ConvexError("Aperçu invalide.");
-    for (const file of renders) {
-      const row = await ctx.db.get(file);
-      if (!row?.pending || row.ownerId !== turn.ownerId || row.draftKey !== turn.draftKey)
-        throw new ConvexError("Aperçu expiré.");
-    }
-    await requireProvider(ctx, turn.ownerId, turn.settings.chatModel, "chat");
-    const step = turn.step + 1;
-    await ctx.db.patch(id, {
-      step, direction: { ...turn.direction, stage: compare ? "comparing" : "looking", fingerprint },
-      operations: [...(turn.operations ?? []), {
-        tool: compare ? "compareComposition" : "directComposition", status: "running", startedAt: Date.now(),
-        target: pages.size === 1 ? "1 page" : pages.size + " pages",
-      }],
-    });
-    await ctx.scheduler.runAfter(0, internal.agent.directorWorker.run, { id, step, renders, geometry, warnings });
-    await ctx.scheduler.runAfter(300000, internal.agent.director.finish, {
-      id, step, error: "Délai dépassé. La composition initiale reste disponible.",
-    });
+    if (input.compare ? turn.direction?.stage !== "proposed" : !!turn.direction) return;
+    await start(ctx, turn, input);
   },
 });
 
-export const current = internalQuery({
-  args: ticket,
-  handler: async (ctx, { id, step }) => reviewing(await ctx.db.get(id), step),
+export const resume = mutation({
+  args: { ...request, step: ticket.step, model: v.optional(v.string()) },
+  handler: async (ctx, { id, step, model, ...input }): Promise<void> => {
+    const { turn } = await activeFor(ctx, id);
+    const d = turn.direction;
+    if (turn.step !== step || !d || (d.stage !== "failed" && d.stage !== "paused") || input.compare !== !!d.plan)
+      throw new ConvexError("Cette étape n’est plus en attente.");
+    await rateLimiter.limit(ctx, "agentRequest", { key: turn.ownerId, throws: true });
+    await start(ctx, turn, input, model);
+  },
+});
+
+async function interrupt(ctx: MutationCtx, turn: Turn, error?: string) {
+  await ctx.db.patch(turn._id, {
+    direction: { ...turn.direction, stage: error ? "failed" : "paused", error },
+    running: false, directorCalling: undefined, pauseRequested: undefined,
+    operations: closeOperations(turn.operations, "interrupted"),
+  });
+}
+
+export const pause = mutation({
+  args: { id: ticket.id },
+  handler: async (ctx, { id }) => {
+    const { turn } = await activeFor(ctx, id);
+    if (turn.status !== "ready" || !turn.settings.director || !turn.plan || turn.pauseRequested) return;
+    const stage = turn.direction?.stage;
+    if (stage && stage !== "looking" && stage !== "comparing" && stage !== "proposed") return;
+    if (!stage && !canDirect(planSchema.parse(JSON.parse(turn.plan)))) return;
+    if (turn.directorCalling) await ctx.db.patch(id, { pauseRequested: true });
+    else await interrupt(ctx, turn);
+  },
 });
 
 export const take = internalMutation({
@@ -136,30 +205,54 @@ export const take = internalMutation({
   handler: async (ctx, { id, step }) => {
     const turn = await ctx.db.get(id);
     if (!reviewing(turn, step) || turn.running) return null;
-    const provider = providerForModel(turn.settings.chatModel);
+    const chatModel = turn.direction.model ?? turn.settings.chatModel;
+    const provider = providerForModel(chatModel);
     const sealed = await sealedProviderKey(ctx, turn.ownerId, provider);
-    if (provider === "trame") await reserve(ctx, turn, "chat");
     await ctx.db.patch(id, { running: true });
-    return { turn, sealed, provider };
+    return { turn: { ...turn, settings: { ...turn.settings, chatModel } }, sealed, provider };
+  },
+});
+
+// Reserve only once, immediately before sending the request. A pause while
+// generating URLs must neither consume quota nor leave a call in flight.
+export const admit = internalMutation({
+  args: ticket,
+  handler: async (ctx, { id, step }): Promise<boolean> => {
+    const turn = await ctx.db.get(id);
+    if (!reviewing(turn, step) || !turn.running || turn.directorCalling) return false;
+    const chatModel = turn.direction.model ?? turn.settings.chatModel;
+    if (providerForModel(chatModel) === "trame") {
+      try {
+        await reserve(ctx, { ...turn, settings: { ...turn.settings, chatModel } }, "chat");
+      } catch (error) {
+        if (!(error instanceof ConvexError)) throw error;
+        await interrupt(ctx, turn, String(error.data));
+        return false;
+      }
+    }
+    await ctx.db.patch(id, { directorCalling: true });
+    return true;
   },
 });
 
 export const finish = internalMutation({
   args: {
     ...ticket, plan: v.optional(v.string()), message: v.optional(v.string()), preferAfter: v.optional(v.boolean()),
-    issues: v.optional(v.array(continuityIssue)),
-    error: v.optional(v.string()), called: v.optional(v.boolean()), tokens: v.optional(v.number()), cost: v.optional(v.number()),
+    issues: v.optional(v.array(continuityIssue)), next: v.optional(v.object({ checkpoint: directorCheckpoint, input: render })),
+    error: v.optional(v.string()), tokens: v.optional(v.number()), cost: v.optional(v.number()),
   },
-  handler: async (ctx, { id, step, plan, message, issues, preferAfter, error, called, tokens, cost }) => {
+  handler: async (ctx, { id, step, plan, message, issues, preferAfter, next, error, tokens, cost }): Promise<void> => {
     const turn = await ctx.db.get(id);
     if (turn?.step !== step) return;
     if (turn.status === "dismissed" || turn.status === "applied") return await settle(ctx, turn, cost);
-    if (!reviewing(turn, step)) return;
+    if (!reviewing(turn, step) || (!error && !turn.directorCalling)) return;
     await settle(ctx, turn, cost);
-    if (called) await invalidateOpenRouterBalance(ctx, turn.ownerId, turn.settings.chatModel);
     const d = turn.direction;
+    const called = !!turn.directorCalling;
+    const model = d.model ?? turn.settings.chatModel;
+    if (called) await invalidateOpenRouterBalance(ctx, turn.ownerId, model);
     const comparing = d.stage === "comparing";
-    const included = providerForModel(turn.settings.chatModel) === "trame";
+    const included = providerForModel(model) === "trame";
     const previous = turn.costs?.chat;
     const chat = included ? previous ?? "included" as const : {
       amount: (typeof previous === "object" ? previous.amount : 0) + (cost ?? 0),
@@ -168,22 +261,29 @@ export const finish = internalMutation({
     const operations = [...(turn.operations ?? [])];
     const current = operations[operations.length - 1];
     if (current?.status === "running") {
-      current.status = error ? "review" : "done";
+      current.status = error ? "interrupted" : "done";
       current.durationMs = Date.now() - current.startedAt;
-      if (called) current.cost = attemptCharge(turn.settings.chatModel, cost);
-      current.detail = error ? "Analyse indisponible" : comparing
+      if (called) current.cost = attemptCharge(model, cost);
+      current.detail = error ? "Analyse interrompue" : next ? "Étape vérifiée et sauvegardée" : comparing
         ? preferAfter ? "Version ajustée recommandée" : "Version initiale recommandée"
         : plan ? "Ajustements proposés" : "Composition conservée";
     }
+    const savedStages = (d.savedStages ?? 0) + 1;
+    const direction: Direction = error ? { ...d, stage: "failed", error }
+      : next ? { ...d, savedStages, stage: turn.pauseRequested ? "paused" : d.stage }
+      : comparing ? { ...d, savedStages, stage: "complete", verdict: message, preferAfter }
+      : { ...d, savedStages, stage: issues?.length ? "review" : plan ? turn.pauseRequested ? "paused" : "proposed" : "complete",
+          critique: message, issues: issues?.length ? issues : undefined, plan };
     await ctx.db.patch(id, {
-      operations, running: false,
-      calls: (turn.calls ?? 0) + Number(!!called), tokens: (turn.tokens ?? 0) + (tokens ?? 0),
+      operations, direction, running: false, directorCalling: undefined, pauseRequested: undefined,
+      directorCheckpoint: error ? turn.directorCheckpoint : next?.checkpoint,
+      ...(turn.pauseRequested && direction.stage === "complete" && { settings: { ...turn.settings, direct: false } }),
+      calls: (turn.calls ?? 0) + Number(called), tokens: (turn.tokens ?? 0) + (tokens ?? 0),
       spent: turn.spent + (included ? 0 : cost ?? 0), costKnown: turn.costKnown && (included || !called || cost !== undefined),
       costs: { chat, images: turn.costs?.images ?? [] },
-      direction: error ? { ...d, stage: "failed", error } : comparing
-        ? { ...d, stage: "complete", verdict: message, preferAfter }
-        : { ...d, stage: issues?.length ? "review" : plan ? "proposed" : "complete",
-            critique: message, issues: issues?.length ? issues : undefined, plan },
     });
+    if (next && !error && !turn.pauseRequested) {
+      await enqueue(ctx, { ...turn, operations }, direction, next.input);
+    }
   },
 });

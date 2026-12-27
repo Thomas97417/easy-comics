@@ -73,7 +73,7 @@ export function Approval({
               </label>
               <p className="max-w-prose text-[11px] leading-4 text-muted-foreground">
                 Si vous activez cette option, {providerNames[chat]} reçoit les références, les illustrations et les pages visibles pour vérifier les raccords et ajuster les calques.
-                {" "}Jusqu’à 2 appels de chat {chat === "trame" ? "sur votre quota" : "facturés en plus"} pour cette demande.
+                {" "}Le nombre d’appels dépend du rendu. Chaque appel {chat === "trame" ? "utilise votre quota" : "peut être facturé en plus"}.
               </p>
             </div>
           )}

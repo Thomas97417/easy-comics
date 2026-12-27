@@ -211,10 +211,12 @@ flowchart TD
 
     rendu -->|Standard| fin
     rendu -->|Directeur| analyse["Comparer les pages rendues<br/>aux références visuelles"]
+    analyse -->|Autres éléments à vérifier| analyse
     analyse -->|Mise en page| calques["Ajuster le cadrage, les bulles,<br/>les sons et les effets"]
     analyse -->|Raccord à corriger| retouche["Vous acceptez ou refusez<br/>chaque retouche proposée"]
     analyse -->|Rien à corriger| fin
     calques --> comparer["Comparer la variante<br/>à l’original"]
+    comparer -->|Autres éléments à comparer| comparer
     retouche -->|Dessins retouchés| comparer
     retouche -->|Sans modification| fin
     comparer --> fin(["Appliquer ou écarter<br/>la proposition"])
@@ -229,7 +231,7 @@ flowchart TD
     class demande,fin borne
 ```
 
-L’agent choisit le nombre d’appels de chat nécessaires à la préparation. Chaque appel consomme du quota Trame ou peut être facturé par le fournisseur personnel. Vous pouvez arrêter la préparation après l’appel en cours. Le Directeur peut en ajouter **jusqu’à deux** pour examiner le rendu et comparer les versions. Chaque retouche confirmée correspond à une nouvelle image facturable, même si vous conservez l’original.
+L’agent choisit le nombre d’appels de chat nécessaires à la préparation. En mode Directeur, il fait de même pour examiner le rendu et comparer les versions. Chaque appel consomme du quota Trame ou peut être facturé par le fournisseur personnel. Vous pouvez suspendre la préparation ou l’analyse après l’appel en cours. Chaque retouche confirmée correspond à une nouvelle image facturable, même si vous conservez l’original.
 
 #### Images de l’agent
 
@@ -275,7 +277,11 @@ Le contrôle local du rendu s’effectue dans l’atelier avant application, san
 
 Pour une seule demande, activer **Vérifier le rendu avec le Directeur** avant de valider les illustrations. Pour toute la conversation, ouvrir **Aperçu** ou **Auto** sous le message, puis choisir **Directeur** dans **Composition**. **Standard** reste le choix par défaut.
 
-Le modèle de conversation reçoit les illustrations, jusqu’à quatre références visuelles, le rendu des pages concernées avec leurs calques visibles, les positions des éléments et les alertes locales. Il vérifie les raccords et peut ajuster le cadrage, les effets, les sons et le lettrage des nouveaux éléments. Une seconde lecture compare les rendus avant et après si une variante a été créée. Prévoir un modèle capable de lire des images et jusqu’à deux appels de conversation supplémentaires, facturés par le fournisseur ou décomptés du quota Trame. Les aperçus temporaires expirent au bout d’une heure.
+Le modèle de conversation reçoit les illustrations, jusqu’à quatre références visuelles, le rendu des pages concernées avec leurs calques visibles, les positions des éléments et les alertes locales. Il vérifie les raccords et peut ajuster le cadrage, les effets, les sons et le lettrage des nouveaux éléments. Si une variante est créée, il compare les deux rendus. Choisir un modèle capable de lire des images.
+
+Le Directeur peut réaliser l’analyse et la comparaison en plusieurs étapes. Il décide quand conclure. Chaque étape supplémentaire exige une avancée vérifiable sur un nouvel élément du découpage. Les étapes validées sont enregistrées avant la suite. Chaque appel dispose de 220 secondes et d’une tâche distincte surveillée pendant cinq minutes. Le serveur vérifie le quota Trame avant chaque appel.
+
+**Arrêter après cet appel** conserve le travail validé. Après une pause ou une interruption, choisir **Reprendre l’analyse** ou **Reprendre la comparaison**, éventuellement avec un autre modèle. L’atelier recrée les aperçus temporaires, qui expirent au bout d’une heure, et vérifie que les rendus correspondent toujours à la sauvegarde. La reprise conserve les réglages vérifiés et les illustrations déjà réalisées, y compris les retouches. Un appel interrompu peut avoir été facturé. Il ne sera pas relancé automatiquement.
 
 Si une incohérence concerne le dessin lui-même, le Directeur indique la correction proposée pour chaque illustration. Cocher uniquement les dessins à reprendre et confirmer le nombre de retouches, ou choisir **Continuer sans retouche**. Chaque retouche confirmée lance une nouvelle génération, facturable même si vous conservez l’original. Les autres dessins signalés sont exclus des modèles visuels de la retouche. Le premier échec arrête la série sans relance automatique.
 

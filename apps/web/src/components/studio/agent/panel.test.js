@@ -264,6 +264,8 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     new Blob([draftKey, file], { type: "image/jpeg" }),
   );
   const drawingBlob = spyOn(agentFiles, "drawingBlob").mockImplementation(async () => new Blob(["illustration"]));
+  const picture = spyOn(agentFiles, "pageReference").mockImplementation(async () => new Blob(["aperçu"]));
+  const upload = spyOn(agentFiles, "uploadJpeg").mockImplementation(async () => "fichier-" + upload.mock.calls.length);
   const queryClient = new QueryClient();
   try {
     const root = createRootRoute();
@@ -320,7 +322,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
         for (const listener of listeners) listener();
       },
       mutation: async (mutation, args) => {
-        if (["agent/steps:pause", "agent/turns:resume"].includes(getFunctionName(mutation))) {
+        if (["agent/steps:pause", "agent/turns:resume", "agent/director:pause", "agent/director:resume"].includes(getFunctionName(mutation))) {
           planningActions.push([getFunctionName(mutation), args]);
           return;
         }
@@ -525,7 +527,7 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(visualCheck.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(visualCheck);
     expect(visualCheck.getAttribute("aria-checked")).toBe("true");
-    expect(getByText(/2 appels de chat facturés en plus/)).toBeTruthy();
+    expect(getByText(/Le nombre d’appels dépend du rendu. Chaque appel peut être facturé en plus/)).toBeTruthy();
     expect(getByRole("button", { name: "Ouvrir le découpage" }).getAttribute("aria-haspopup")).toBe("dialog");
     expect(getByText("1 planche · 2 cases · 2 illustrations")).toBeTruthy();
     expect(queryByRole("list", illustrations)).toBeNull();
@@ -637,6 +639,32 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     expect(within(reply).queryByRole("button", { name: "Masquer les modifications" })).toBeNull();
     expect(queryByRole("button", { name: "Arrêter après cet appel" })).toBeNull();
     expect(sendButton().disabled).toBe(true);
+    const directing = { ...result, status: "ready", settings: { ...result.settings, director: true }, directorStep: 4 };
+    const direction = { stage: "looking", savedStages: 1 };
+    await act(async () => updateConversation(true, [{ ...directing, direction }], active._id));
+    expect(applyButton.disabled).toBe(true);
+    await act(async () => fireEvent.click(stopButton()));
+    expect(planningActions[2]).toEqual(["agent/director:pause", { id: active._id }]);
+    expect(finished).toHaveLength(1);
+    await act(async () => updateConversation(true, [{ ...directing, direction: { ...direction, stage: "paused" } }], active._id));
+    expect(getByText("Directeur en pause")).toBeTruthy();
+    expect(getByText("1 étape sauvegardée")).toBeTruthy();
+    expect(upload).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(getByRole("button", { name: "Reprendre l’analyse" })));
+    await waitFor(() => expect(planningActions[3]?.[1]).toMatchObject({
+      step: 4, compare: false, renders: ["fichier-1"], model: defaultOptions.chatModel,
+    }));
+    await act(async () => updateConversation(true, [{ ...directing, directorStep: 6, direction: {
+      stage: "failed", error: "Comparaison interrompue", plan: result.plan, savedStages: 2,
+      fingerprint: planningActions[3][1].fingerprint,
+    } }], active._id));
+    expect(upload).toHaveBeenCalledTimes(1);
+    await act(async () => fireEvent.click(getByRole("button", { name: "Reprendre la comparaison" })));
+    await waitFor(() => expect(planningActions[4]?.[1]).toMatchObject({
+      step: 6, compare: true, renders: ["fichier-2", "fichier-3"], afterFingerprint: expect.any(String),
+    }));
+    expect(planningActions[4][0]).toBe("agent/director:resume");
+    expect(drawingBlob).toHaveBeenCalledTimes(2);
     await act(async () => {
       updateConversation(true, [{
         ...result, status: "ready", settings: { ...result.settings, director: true },
@@ -834,6 +862,8 @@ test("le champ de message suit la connexion à OpenRouter et l’état de la dem
     queryClient.clear();
     fetchImage.mockRestore();
     drawingBlob.mockRestore();
+    picture.mockRestore();
+    upload.mockRestore();
     restore();
   }
 });

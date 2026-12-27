@@ -48,8 +48,30 @@ async function render(proposal: Proposal) {
   return { images, signature };
 }
 
+// Pending previews expire. Rebuild them from the saved plan and purchased files
+// on explicit resume, checking both versions before uploading anything.
+async function prepareReview(before: Proposal, after: Proposal | undefined, direction: Turn["direction"], signal?: AbortSignal) {
+  const { images, signature } = await render(before);
+  signal?.throwIfAborted();
+  const alternative = after && await render(after);
+  signal?.throwIfAborted();
+  if ((direction?.fingerprint && signature !== direction.fingerprint) ||
+      (direction?.afterFingerprint && alternative?.signature !== direction.afterFingerprint)) {
+    throw new Error("La planche a changé depuis l’analyse. Vérifiez la version initiale.");
+  }
+  if (alternative) images.push(...alternative.images);
+  const renders = await Promise.all(images.map(image => uploadJpeg(before.draftKey, image)));
+  signal?.throwIfAborted();
+  return {
+    id: before.turn._id, renders, compare: !!after, fingerprint: signature, afterFingerprint: alternative?.signature,
+    geometry: JSON.stringify(geometry(after ?? before)),
+    warnings: [...(after ?? before).checks.values()].some(check => !!check.warnings.length),
+  };
+}
+
 export function useDirector(before?: Proposal, active?: Turn) {
   const begin = useMutation(api.agent.director.begin);
+  const resumeAnalysis = useMutation(api.agent.director.resume);
   const [problem, setProblem] = useState<{ id: string; error: string }>();
   const [choice, setChoice] = useState<{ id: string; after: boolean }>();
   const direction = active?.direction;
@@ -71,41 +93,42 @@ export function useDirector(before?: Proposal, active?: Turn) {
     }
   }, [before, planJson, images, stage]);
   const after = projected?.after;
-  const error = corrected.error ?? projected?.error ?? direction?.error ?? (problem?.id === id ? problem?.error : undefined);
+  const localError = problem?.id === id ? problem?.error : undefined;
+  const error = corrected.error ?? projected?.error ?? direction?.error ?? localError;
   const partial = !!before?.excluded?.length;
   const loadingAlternative = !!before && !!planJson && !images && !corrected.error;
-  const pending = loadingAlternative ||
-    (eligible && !error && !partial && stage !== "review" && stage !== "complete" && stage !== "failed");
-  const fingerprint = direction?.fingerprint;
+  const interrupted = stage === "paused" || stage === "failed";
+  const pending = loadingAlternative || (active?.status === "ready" && (stage === "looking" || stage === "comparing")) ||
+    (eligible && !error && !partial && !interrupted && stage !== "review" && stage !== "complete");
+  const step = active?.directorStep;
+  const resume = before && !partial && interrupted && !pending && (!planJson || after) && step !== undefined
+    ? async (model: string) => {
+        const input = await prepareReview(before, after, direction);
+        await resumeAnalysis({ ...input, step, model });
+        setProblem(undefined);
+        setChoice(undefined);
+      } : undefined;
+  const retryRender = localError && !partial && !interrupted && (!stage || stage === "proposed")
+    ? () => setProblem(undefined) : undefined;
 
   // If the tab closes, the durable state says which render is still needed. The
   // server claims the stage atomically even if two clients finish painting together.
   useEffect(() => {
     if (!id || !before || !pending || (stage && (stage !== "proposed" || !after))) return;
-    let cancelled = false;
-    async function send(proposal: Proposal, turnId: Turn["_id"]) {
-      const { images, signature } = await render(proposal);
-      if (cancelled) return;
-      if (fingerprint && signature !== fingerprint) throw new Error("La planche a changé depuis l’analyse. Vérifiez la version initiale.");
-      if (after) images.push(...await Promise.all(after.pages.map(pageReference)));
-      if (cancelled) return;
-      const renders = await Promise.all(images.map(image => uploadJpeg(proposal.draftKey, image)));
-      if (cancelled) return;
-      await begin({
-        id: turnId, renders, compare: !!after, fingerprint: signature, geometry: JSON.stringify(geometry(after ?? proposal)),
-        warnings: [...(after ?? proposal).checks.values()].some(check => !!check.warnings.length),
-      });
-    }
-    void send(before, id).catch(cause => {
-      if (!cancelled) setProblem({ id, error: comicActionMessage(cause, "Analyse visuelle indisponible. La composition initiale reste accessible.") });
+    const controller = new AbortController();
+    const { signal } = controller;
+    void prepareReview(before, after, direction, signal).then(input => {
+      if (!signal.aborted) return begin(input);
+    }).catch(cause => {
+      if (!signal.aborted) setProblem({ id, error: comicActionMessage(cause, "Analyse visuelle indisponible. La composition initiale reste accessible.") });
     });
-    return () => { cancelled = true; };
-  }, [before, after, begin, pending, id, stage, fingerprint]);
+    return () => controller.abort();
+  }, [before, after, begin, pending, id, stage, direction?.fingerprint, direction?.afterFingerprint]);
 
   const selected = choice?.id === id ? choice?.after : direction?.preferAfter;
   const comparison = id && after && !pending && canSelectAfter(direction) ? {
     before: before!.pages, after: after.pages, selected: !!selected, recommended: direction?.preferAfter,
     choose: (value: boolean) => setChoice({ id, after: value }),
   } : undefined;
-  return { current: comparison?.selected ? after : before, comparison, pending, error, eligible };
+  return { current: comparison?.selected ? after : before, comparison, pending, error, eligible, resume, retryRender };
 }

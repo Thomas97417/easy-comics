@@ -31,6 +31,7 @@ const timing = {
 };
 export const planningOperation = v.object({
   ...timing, tool: v.union(...planningTools.map((tool) => v.literal(tool))),
+  model: v.optional(v.string()),
   invalidPlan: v.optional(v.literal(true)),
   repair: v.optional(v.union(v.literal("local"), v.literal("model"))),
   correctedCommands: v.optional(v.array(v.number())),
