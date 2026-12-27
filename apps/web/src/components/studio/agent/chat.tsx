@@ -64,6 +64,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   }, [thread.archived, proposal.origin]);
   const transcribe = useAction(api.agent.dictation.transcribe);
   const send = useMutation(api.agent.turns.send);
+  const pause = useMutation(api.agent.steps.pause);
   const replay = useMutation(api.agent.director.replay);
   const chatProvider = providerForModel(thread.settings.chatModel);
   const connected = Object.values(connections).some(Boolean);
@@ -271,7 +272,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         attachSelection={pictures.attach}
         empty={empty}
         sending={!!outgoing}
-        busy={busy}
+        busy={busy || (active?.status === "planning" && !!active.pauseRequested)}
         active={!!thread.active}
         chatProvider={chatProvider}
         director={thread.settings.director}
@@ -279,7 +280,9 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         exhausted={exhausted}
         reuseAttachments={!!draft.revisionOf && !!active?.attachments.length}
         submit={submit}
-        stop={proposal.working ? () => run(proposal.dismiss) : undefined}
+        stop={active?.status === "planning" && !thread.archived
+          ? () => run(() => pause({ id: active._id }))
+          : proposal.working ? () => run(proposal.dismiss) : undefined}
         options={connected && <>
           <ModelMenu settings={thread.settings} change={change} connections={connections}
             openConnections={openConnections} disabled={proposal.working || busy} />

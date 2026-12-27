@@ -13,13 +13,12 @@ import { PagePreview } from "./number-preview";
 import { StudioToolbar } from "./studio-toolbar";
 import type { ImageAdjustment } from "./use-image-placement";
 import type { TextFieldDraft } from "./use-studio-text-draft";
+import type { StudioPanels } from "./use-studio-panels";
 import { WorkspaceHeader } from "./workspace-header";
 
-export type StudioPanel = "layers" | "properties";
-
 type Props = {
-  agent: boolean;
-  showProperties: () => void;
+  openChat: () => void;
+  panels: StudioPanels;
   editor: ComicEditor;
   page: ComicPage;
   textDraft?: TextFieldDraft;
@@ -32,8 +31,6 @@ type Props = {
   setTool: (tool: CanvasTool) => void;
   showMeasurements: boolean;
   toggleMeasurements: () => void;
-  panel: StudioPanel | null;
-  togglePanel: (panel: StudioPanel) => void;
   imageAdjustment?: ImageAdjustment;
   onSelectLayer: (id: string | null, toggle?: boolean) => void;
   onEditImage: (id: string | null) => void;
@@ -41,8 +38,8 @@ type Props = {
 };
 
 export function Workspace({
-  agent,
-  showProperties,
+  openChat,
+  panels,
   editor,
   page: original,
   textDraft,
@@ -55,8 +52,6 @@ export function Workspace({
   setTool,
   showMeasurements,
   toggleMeasurements,
-  panel,
-  togglePanel,
   imageAdjustment,
   onSelectLayer,
   onEditImage,
@@ -66,10 +61,6 @@ export function Workspace({
   const preview = useContext(PagePreview);
   const page = useMemo(() => preview && original === editor.page
     ? fitPageSettings({ ...original, ...preview }) : original, [preview, original, editor.page]);
-  function showInspector() {
-    showProperties();
-    if (!window.matchMedia("(min-width: 1024px)").matches && panel !== "properties") togglePanel("properties");
-  }
   const editableImage =
     tool === "select" && layer?.kind === "image" && !layer.locked && !layer.hidden ? layer : undefined;
   const viewport = useRef<HTMLDivElement>(null);
@@ -145,14 +136,13 @@ export function Workspace({
       <WorkspaceHeader
         guide={guide}
         toggleGuide={() => { setZoom(null); setGuide((show) => !show); }}
-        agent={agent}
-        showProperties={showInspector}
+        openChat={openChat}
+        panels={panels}
+        selectPage={selectPage}
         editor={editor}
         page={page}
         review={review}
         showReview={showReview}
-        panel={panel}
-        togglePanel={togglePanel}
         editableImage={editableImage}
         imageAdjustment={imageAdjustment}
         onEditImage={onEditImage}
@@ -160,7 +150,7 @@ export function Workspace({
       {book ? <SpreadControls editor={editor} spread={spread} selectPage={selectPage} /> : <div />}
       <ComicCanvas
         editor={editor}
-        onProperties={showInspector}
+        onProperties={() => panels.show("properties")}
         key={strip ? editor.draftKey : viewId}
         spread={spread}
         strip={strip ? {

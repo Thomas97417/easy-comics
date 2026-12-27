@@ -1,5 +1,5 @@
 "use node";
-import { toolDefinition } from "@tanstack/ai";
+import { toolDefinition, type ModelMessage } from "@tanstack/ai";
 import { z } from "zod";
 import { effectGuide } from "../../agent/graphics";
 import { soundGuide } from "../../agent/sound-guide";
@@ -10,7 +10,7 @@ import { templateHandles } from "../../manga-outline";
 import type { AgentContext } from "../../agent/commands";
 import { pagePresets } from "../../agent/pages";
 import { lockedLayerIds } from "../../agent/validate";
-import { frameGuide, graphicReview } from "../../agent/composition";
+import { frameGuide } from "../../agent/composition";
 import { cutPresets, newFrameIds } from "../../agent/cuts";
 import type { Doc } from "../_generated/dataModel";
 import { checkPlan, imagePart, ProviderError, type Reference } from "./generation";
@@ -19,31 +19,49 @@ import type { providerSchema } from "./planSchema";
 
 const id = z.string().min(1).max(100);
 const percent = z.number().min(0).max(100);
+const preview = z.strictObject({
+  page: z.number().int().min(1),
+  x: percent, y: percent, width: percent.min(1), height: percent.min(1),
+});
 
 function previewTool(pages: Reference[]) {
   return toolDefinition({
     name: "getPagePreview",
     description: "Agrandit une zone d'une planche fournie. Utilise le numéro getPagePreview ou l'ordre des planches à partir de 1. Rectangle en pourcentages depuis le coin supérieur gauche.",
-    inputSchema: z.strictObject({
-      page: z.number().int().min(1).max(pages.length),
-      x: percent, y: percent, width: percent.min(1), height: percent.min(1),
-    }),
-  }).server(async ({ page, x, y, width, height }) => {
-    const input = pages[page - 1];
-    if (!input || x + width > 100 || y + height > 100) return { error: "Zone indisponible." };
-    try {
-      const url = await input.zoom?.({ x, y, width, height });
-      if (!url) return { error: "Aperçu indisponible." };
-      return [{ type: "text", content: input.label }, imagePart({ url, mimeType: "image/jpeg" })];
-    } catch {
-      return { error: "Aperçu indisponible." };
-    }
+    inputSchema: preview.extend({ page: preview.shape.page.max(pages.length) }),
+  }).server(({ page, x, y, width, height }) => {
+    if (!pages[page - 1]?.zoom || x + width > 100 || y + height > 100) return { error: "Zone indisponible." };
+    return { page, x, y, width, height };
   });
+}
+
+// Keep validated crop coordinates across workers. Only the outgoing request
+// should contain signed URLs, which expire during long tool sequences.
+export async function toolMessages(history: ModelMessage[], pages: Reference[]): Promise<ModelMessage[]> {
+  const previews = new Set<string>();
+  return Promise.all(history.map(async message => {
+    for (const call of message.toolCalls ?? []) {
+      if (call.function.name === "getPagePreview") previews.add(call.id);
+    }
+    if (message.role !== "tool" || !message.toolCallId || !previews.has(message.toolCallId)
+      || typeof message.content !== "string") return message;
+    try {
+      const parsed = preview.safeParse(JSON.parse(message.content));
+      if (!parsed.success) return message;
+      const { page, ...crop } = parsed.data;
+      const input = pages[page - 1];
+      const url = await input?.zoom?.(crop);
+      if (url) return { ...message, content: [{ type: "text" as const, content: input.label }, imagePart({ url, mimeType: "image/jpeg" })] };
+    } catch {
+      // The agent can still answer using the full page.
+    }
+    return { ...message, content: JSON.stringify({ error: "Aperçu indisponible." }) };
+  }));
 }
 
 export function studioTools(
   context: AgentContext,
-  turn: Pick<Doc<"agentTurns">, "narrative"> & { text?: string },
+  turn: Pick<Doc<"agentTurns">, "narrative">,
   references: Reference[],
   schema?: ReturnType<typeof providerSchema>,
 ) {
@@ -124,12 +142,9 @@ export function studioTools(
       try {
         const content = !schema && "plan" in candidate ? JSON.parse(candidate.plan) : candidate;
         const { plan, drawings } = checkPlan(content, context, "simulation");
-        const review = graphicReview(turn.text ?? "", plan);
         const pieces = new Set(plan.commands.flatMap(c => c.tool === "cutPanel" ? [c.id, ...newFrameIds(c)] : []));
         return {
           valid: true, commands: plan.commands.length, images: drawings.length,
-          ...(review && { graphics: review.missing.length ? { missing: review.missing } :
-            { check: "Vérifie si des effets ou des onomatopées en calques séparés servent l’action. Respecte les silences." } }),
           ...(pieces.size && { frames: frameGuide(plan, context).filter(frame => pieces.has(frame.id)).slice(0, 64) }),
         };
       } catch (error) {

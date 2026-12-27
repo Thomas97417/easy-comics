@@ -2,7 +2,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { memo, useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { LayerClipboardProvider } from "@/components/studio/layer-clipboard";
 import { Dialog } from "@/components/ui/dialog";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Tabs } from "@base-ui/react/tabs";
+import { TabsContent } from "@/components/ui/tabs";
 import { useEventCallback } from "@/hooks/use-event-callback";
 import { mainConversation } from "@/lib/comic/agent/notifications";
 import { moveById } from "@/lib/comic/order";
@@ -18,7 +19,10 @@ import {
   type Correction, type OpenProjectTab, type ProjectDialog, type ProjectInfo, type ProjectTab, type ScriptDestination,
   type ScriptRequest, type StudioSearch,
 } from "./project-tab";
-import { ProjectTabBar } from "./project-tab-bar";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { ProjectNavigation, type ActiveAgent, type ProjectTools } from "./project-navigation";
+import { ProjectSidebar } from "./project-sidebar";
+import { useProjectLists } from "./use-project-lists";
 
 type PanelProps = {
   correction?: Correction;
@@ -42,7 +46,7 @@ const ProjectPanel = memo(function ProjectPanel({ id, ownerId, search, active, c
     <TabsContent
       keepMounted
       value={id}
-      className="col-start-1 row-span-3 row-start-1 grid min-h-0 min-w-0 grid-cols-1 grid-rows-subgrid text-base/normal [&[inert]]:hidden"
+      className="@container/studio grid h-full min-h-0 min-w-0 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-background text-base/normal [&[inert]]:hidden [&[hidden]]:hidden"
     >
       <ProjectTabContext value={{ active, ownerId, report, openProject, script, correction, setCorrection }}>
         {visited && <ProjectEditor search={search} conversation={conversation === mainConversation ? null : conversation} />}
@@ -54,8 +58,12 @@ const ProjectPanel = memo(function ProjectPanel({ id, ownerId, search, active, c
 export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId?: string }) {
   const navigate = useNavigate();
   const [scenes] = useState(openScenes);
+  const [account, setAccount] = useState<HTMLDivElement | null>(null);
+  const [agent, register] = useState<ActiveAgent>();
+  const [tools, setTools] = useState<ProjectTools | null>(null);
   const [correction, setCorrection] = useState<Correction>();
   const [dialog, setDialog] = useState<ProjectDialog>();
+  const lists = useProjectLists(ownerId, dialog === "open");
   const [script, setScript] = useState<ScriptRequest & { id: string }>();
   const [closingId, setClosingId] = useState<string>();
   const key = studioSessionKey(ownerId);
@@ -79,6 +87,9 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
   const current = findTab(tabs, target);
   const active = current ?? { id: projectKey(target), search: target, openingIndex: (panels.at(-1)?.openingIndex ?? -1) + 1 };
   if (!current) setTabs([...tabs, active]);
+  const navigation = useMemo(() => ({
+    account, register, setTools, tools: tools?.id === active.id ? tools : null,
+  }), [account, tools, active.id]);
 
   const serialized = useMemo(() => serializeStudioSession(tabs, active.id), [tabs, active.id]);
   useLayoutEffect(() => {
@@ -93,8 +104,9 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
     setDialog(undefined);
     const opened = findTab(tabs, target);
     setScript(destination ? { id: opened?.id ?? projectKey(target), ...destination, complete: () => setScript(undefined) } : undefined);
-    if (opened === active) return;
-    return navigate({ to: "/atelier", search: opened?.search ?? target, replace: true, resetScroll: false });
+    if (opened === active && !target.conversation) return;
+    const search = opened ? { ...opened.search, conversation: target.conversation } : target;
+    return navigate({ to: "/atelier", search, replace: true, resetScroll: false });
   });
 
   async function close(tab: ProjectTab, confirmed = false) {
@@ -106,50 +118,53 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
     setClosingId(undefined);
     if (tab === active) {
       const index = tabs.indexOf(tab);
-      await open((tabs[index + 1] ?? tabs[index - 1]).search);
+      await open({ ...(tabs[index + 1] ?? tabs[index - 1]).search, conversation: undefined });
     }
     setTabs((previous) => previous.filter(({ id }) => id !== tab.id));
   }
 
   return (
-    <Tabs
-      data-studio=""
-      value={active.id}
-      onValueChange={(id) => {
-        const tab = tabs.find((item) => item.id === id);
-        if (tab) void open(tab.search);
-      }}
-      className="grid h-svh grid-cols-1 grid-rows-[minmax(52px,auto)_38px_minmax(0,1fr)] gap-0 overflow-hidden bg-background sm:grid-rows-[minmax(60px,auto)_38px_minmax(0,1fr)]"
-    >
-      <ProjectTabBar
-        tabs={tabs} panels={panels} active={active} onOpen={open} onClose={close} openDialog={setDialog}
-        onMove={(id, target) => setTabs((previous) => moveById(previous, id, target))}
-      />
-      <OpenScenes value={scenes}>
-        <LayerClipboardProvider>
-          {panels.map((tab) => (
-            <ProjectPanel
-              key={tab.id} id={tab.id} ownerId={ownerId}
-              correction={tab === active ? correction : undefined} setCorrection={setCorrection} search={tab.search} active={tab === active}
-              conversation={tab === active ? target.conversation : undefined}
-              script={tab === active && script?.id === tab.id ? script : undefined}
-              update={update} openProject={open}
-            />
-          ))}
-        </LayerClipboardProvider>
-      </OpenScenes>
-      {closing?.info && (
-        <CloseProject title={closing.info.title} onClose={() => void close(closing, true)} onCancel={() => setClosingId(undefined)} />
-      )}
-      <Dialog open={!!dialog} onOpenChange={(visible) => { if (!visible) setDialog(undefined); }}>
-        <OpenProject
-          open={dialog === "open"} ownerId={ownerId} tabs={tabs} active={active}
-          onOpen={open} onSample={() => setDialog("sample")}
-        />
-        {dialog && dialog !== "open" && (
-          <NewProject dialog={dialog} initialWebtoon={active.info?.webtoon} onOpen={open} />
+    <SidebarProvider>
+      <Tabs.Root orientation="vertical"
+        data-studio=""
+        value={active.id}
+        onValueChange={(id) => {
+          const tab = tabs.find((item) => item.id === id);
+          if (tab) void open({ ...tab.search, conversation: undefined });
+        }}
+        className="flex h-dvh min-w-0 gap-0 overflow-hidden bg-background"
+      >
+        <ProjectNavigation value={navigation}>
+          <ProjectSidebar lists={lists} account={setAccount} agent={agent}
+            tabs={tabs} panels={panels} active={active} onOpen={open} onClose={close} openDialog={setDialog}
+            onMove={(id, target) => setTabs((previous) => moveById(previous, id, target))}
+          />
+          <OpenScenes value={scenes}>
+            <LayerClipboardProvider>
+              {panels.map((tab) => (
+                <ProjectPanel
+                  key={tab.id} id={tab.id} ownerId={ownerId}
+                  correction={tab === active ? correction : undefined} setCorrection={setCorrection} search={tab.search} active={tab === active}
+                  conversation={tab === active ? target.conversation : undefined}
+                  script={tab === active && script?.id === tab.id ? script : undefined}
+                  update={update} openProject={open}
+                />
+              ))}
+            </LayerClipboardProvider>
+          </OpenScenes>
+        </ProjectNavigation>
+        {closing?.info && (
+          <CloseProject title={closing.info.title} onClose={() => void close(closing, true)} onCancel={() => setClosingId(undefined)} />
         )}
-      </Dialog>
-    </Tabs>
+        <Dialog open={!!dialog} onOpenChange={(visible) => { if (!visible) setDialog(undefined); }}>
+          {dialog === "open" && lists && (
+            <OpenProject {...lists} tabs={tabs} active={active} onOpen={open} onSample={() => setDialog("sample")} />
+          )}
+          {dialog && dialog !== "open" && (
+            <NewProject dialog={dialog} initialWebtoon={active.info?.webtoon} onOpen={open} />
+          )}
+        </Dialog>
+      </Tabs.Root>
+    </SidebarProvider>
   );
 }

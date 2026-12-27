@@ -56,7 +56,7 @@ export function PropertiesPanel({
   };
   return (
     <div
-      className="studio-scroll-area min-h-0 flex-1 overflow-y-auto"
+      className="studio-scroll-area min-h-0 flex-1 overflow-y-auto @max-[17rem]/inspector:[&>section]:px-3"
       data-layer-id={entry?.id}
       key={entry?.id ?? page.id}
     >

@@ -77,7 +77,7 @@ test("sans compte, la fermeture et la navigation au clavier préservent les brou
   const second = await selected("Sans titre (2)");
   await waitFor(() => expect(button("Fermer Sans titre (2)").disabled).toBe(false));
   second.focus();
-  fireEvent.keyDown(second, { key: "ArrowLeft" });
+  fireEvent.keyDown(second, { key: "ArrowUp" });
   const first = await selected("Sans titre");
   expect(router.state.location.search.brouillon).toBe(draftId);
   fireEvent.keyDown(first, { key: "Delete" });

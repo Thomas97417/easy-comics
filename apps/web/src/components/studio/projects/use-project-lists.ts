@@ -46,7 +46,7 @@ function useLocalProjects() {
   return drafts;
 }
 
-export function useProjectLists(ownerId?: string) {
+export function useProjectLists(ownerId: string | undefined, showThumbnails: boolean) {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const account = useCompleteRouteList(studioProjects, isAuthenticated ? {} : "skip");
   const series = useCompleteRouteList(studioSeries, isAuthenticated ? {} : "skip");
@@ -61,12 +61,12 @@ export function useProjectLists(ownerId?: string) {
   });
   const covers = previews.map((item) => `${item._id}:${item.revision}`).join();
   const preload = useEffectEvent(() => {
-    if (queries && isAuthenticated && ownerId) {
+    if (showThumbnails && queries && isAuthenticated && ownerId) {
       prefetchThumbnails(queries, client, ownerId, previews, visibleRows);
     }
   });
   // La liste est recréée à chaque rendu de l’atelier, même quand les couvertures n’ont pas changé.
-  useEffect(() => { preload(); }, [queries, client, ownerId, isAuthenticated, covers]);
+  useEffect(() => { preload(); }, [showThumbnails, queries, client, ownerId, isAuthenticated, covers]);
 
   if (!ready) return;
   return { groups, isAuthenticated, localUnavailable: drafts === null };

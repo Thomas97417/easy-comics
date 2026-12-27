@@ -22,9 +22,9 @@ function Tools({ board, panelId }: { board: Board; panelId: string }) {
   const SideIcon = board.panelOpen ? PanelRightClose : PanelRightOpen;
   const BottomIcon = board.panelOpen ? PanelBottomClose : PanelBottomOpen;
   return (
-    <div className="flex items-center gap-1 border-b bg-card px-2 py-2 sm:gap-3 sm:px-4">
+    <div className="flex items-center gap-1 border-b bg-card px-2 py-2 @min-[640px]/board:gap-3 @min-[640px]/board:px-4">
       <Button className="cursor-pointer rounded-md font-semibold" onClick={() => board.add()}>
-        <Plus /> <span className="max-sm:hidden">Nouvelle</span> carte
+        <Plus /> <span className="@max-[640px]/board:hidden">Nouvelle</span> carte
       </Button>
       <div className="studio-scroll-area flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
         {plan.threads.map(item => (
@@ -44,14 +44,14 @@ function Tools({ board, panelId }: { board: Board; panelId: string }) {
       </div>
       <Button size="sm" variant="ghost" aria-label="Nouveau fil" title="Nouveau fil"
         className="cursor-pointer rounded-md px-2" disabled={plan.threads.length >= maxThreads} onClick={board.addThread}>
-        <GitBranch /><span className="max-sm:hidden">Nouveau fil</span>
+        <GitBranch /><span className="@max-[640px]/board:hidden">Nouveau fil</span>
       </Button>
       {series && sync.shared && (
         <Button size="sm" variant="outline" disabled={!sync.dirty || sync.saving || sync.conflict}
-          className={cn("rounded-md max-sm:size-8 max-sm:px-0", !sync.dirty && "max-sm:hidden")}
+          className={cn("rounded-md @max-[640px]/board:size-8 @max-[640px]/board:px-0", !sync.dirty && "@max-[640px]/board:hidden")}
           onClick={() => void sync.commit()}>
-          {sync.dirty ? <><Save className="sm:hidden" /><span className="max-sm:sr-only">{sync.saving ? "Enregistrement…" : "Enregistrer"}</span></> :
-            <><Check /> <span className="max-xl:hidden">Intrigue enregistrée</span><span className="xl:hidden">Intrigue</span></>}
+          {sync.dirty ? <><Save className="@min-[640px]/board:hidden" /><span className="@max-[640px]/board:sr-only">{sync.saving ? "Enregistrement…" : "Enregistrer"}</span></> :
+            <><Check /> <span className="@max-[1280px]/board:hidden">Intrigue enregistrée</span><span className="@min-[1280px]/board:hidden">Intrigue</span></>}
         </Button>
       )}
       <div className="flex border-l pl-1">
@@ -60,9 +60,9 @@ function Tools({ board, panelId }: { board: Board; panelId: string }) {
       </div>
       <Button type="button" variant="outline" aria-label={action} title={action}
         aria-expanded={board.panelOpen} aria-controls={panelId} onClick={board.togglePanel}
-        className="cursor-pointer rounded-md aria-expanded:border-primary/40 aria-expanded:bg-accent max-lg:size-8 max-lg:px-0">
-        <SideIcon className="max-md:hidden" /><BottomIcon className="md:hidden" />
-        <span className="max-lg:hidden">{label}</span>
+        className="cursor-pointer rounded-md aria-expanded:border-primary/40 aria-expanded:bg-accent @max-[1024px]/board:size-8 @max-[1024px]/board:px-0">
+        <SideIcon className="@max-[768px]/board:hidden" /><BottomIcon className="@min-[768px]/board:hidden" />
+        <span className="@max-[1024px]/board:hidden">{label}</span>
       </Button>
     </div>
   );
@@ -79,7 +79,7 @@ export function StoryBoard({ editor }: { editor: ComicEditor }) {
     </p>;
   }
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col" onKeyDown={event => {
+    <div className="@container/board flex min-h-0 min-w-0 flex-1 flex-col" onKeyDown={event => {
       if (event.defaultPrevented || event.nativeEvent.isComposing || !plan.beats.length ||
         (event.target as Element).closest("input, textarea, select, [contenteditable], [role=menu], [role=listbox]")) return;
       if (multiple && event.key === "Escape") board.focus();
@@ -95,11 +95,11 @@ export function StoryBoard({ editor }: { editor: ComicEditor }) {
           {sync.conflict && <Button variant="outline" className="rounded-md" onClick={sync.reset}>Recharger la version partagée</Button>}
         </div>
       )}
-      <div className="relative isolate min-h-0 flex-1 overflow-hidden bg-surround [--panel-height:51%] [--panel-width:292px] lg:[--panel-width:304px] xl:[--panel-width:320px]"
+      <div className="relative isolate min-h-0 flex-1 overflow-hidden bg-surround [--panel-height:51%] [--panel-width:292px] @min-[1024px]/board:[--panel-width:304px] @min-[1280px]/board:[--panel-width:320px]"
         style={{ backgroundImage: "radial-gradient(circle, color-mix(in srgb,var(--foreground) 12%,transparent) 1px, transparent 1px)", backgroundSize: "20px 20px" }}>
         <StoryCanvas board={board} />
         <aside id={panelId} hidden={!panelOpen} key={multiple ? "selection" : board.selected?.id ?? board.editing?.id ?? "overview"} aria-label="Écriture du scénario"
-          className="studio-scroll-area absolute inset-x-0 bottom-0 z-30 h-(--panel-height) space-y-3 overflow-y-auto overscroll-contain border-t bg-card p-4 shadow-xl md:left-auto md:h-full md:w-(--panel-width) md:border-t-0 md:border-l">
+          className="studio-scroll-area absolute inset-x-0 bottom-0 z-30 h-(--panel-height) space-y-3 overflow-y-auto overscroll-contain border-t bg-card p-4 shadow-xl @min-[768px]/board:left-auto @min-[768px]/board:h-full @min-[768px]/board:w-(--panel-width) @min-[768px]/board:border-t-0 @min-[768px]/board:border-l">
           {multiple ? <SelectionDetails board={board} /> : board.searching ? <CardIndex board={board} /> : board.selected ?
             board.trail.length ? <ThreadReader board={board} beat={board.selected} /> : <BeatInspector board={board} beat={board.selected} /> :
             (panelOpen || board.editing) && <Overview board={board} />}

@@ -49,8 +49,8 @@ function remainingCredits(credits: unknown, usage: unknown) {
 // Only parse the final assistant turn. Partial text and tool arguments are never plans.
 export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "content" | "finishReason">): unknown {
   if (finishReason === "content_filter") throw new ProviderError("Réponse bloquée par le fournisseur.");
-  if (finishReason === "length") throw new PlanFormatError("Réponse incomplète. Réduisez le nombre de cases.");
-  if (finishReason !== "stop") throw new ProviderError("Réponse incomplète. Réduisez le nombre de cases.");
+  if (finishReason === "length") throw new PlanFormatError("Réponse incomplète. Le modèle a atteint sa limite de longueur.");
+  if (finishReason !== "stop") throw new ProviderError("Réponse incomplète. Le modèle s’est arrêté avant de terminer la proposition.");
   try {
     // Allow a short introductory line, never extract one candidate from several
     // objects or repair a truncated answer. The full plan still needs validation.

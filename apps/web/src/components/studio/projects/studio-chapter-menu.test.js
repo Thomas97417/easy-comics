@@ -31,7 +31,7 @@ test("le menu retrouve le brouillon local fermé avec ses calques après recharg
   const back = await mount(first, "/atelier", first.title, collection);
   fireEvent.mouseDown(await back.ui.findByRole("button", { name: /Chapitre 1 ·/ }), { button: 0 });
   const row = await back.ui.findByRole("menuitem", { name: /Sans titre/ });
-  expect(back.ui.queryByText("Série voisine")).toBeNull();
+  expect(back.ui.queryByRole("menuitem", { name: /Série voisine/ })).toBeNull();
   fireEvent.click(row);
   await back.selected("Sans titre");
   expect(back.router.state.location.search.brouillon).toBe(brouillon);
@@ -74,7 +74,7 @@ test("les brouillons du compte utilisent les titres locaux modifiés et réouvre
   expect(ui.getAllByRole("tab")).toHaveLength(3);
 });
 
-test("l’en-tête sépare série et chapitre et réutilise l’onglet du chapitre déjà ouvert", async () => {
+test("la barre latérale sépare série et chapitre et réutilise l’onglet du chapitre déjà ouvert", async () => {
   const download = await mockSeries();
   const [first, second] = chapters;
   const { ui, button, selected, router } = await mount(second, "/atelier?projet=" + second._id, second.title, { series, chapters });

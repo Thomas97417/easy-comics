@@ -1,5 +1,5 @@
 .reader-stage {
-  --gutter: clamp(7.5rem, 12vw, 12rem);
+  --gutter: clamp(7.5rem, 12cqw, 12rem);
   --page-padding: clamp(0.5rem, 2svh, 1.5rem);
   position: relative;
   min-height: 0;
@@ -90,7 +90,7 @@
   width: calc(var(--page-width, 100%) * var(--scale));
 }
 
-@media (width >= 48rem) {
+@container reader (width >= 48rem) {
   .comic-reader:not([data-reader-scroll]) .reader-stage[data-navigation] {
     padding-inline: var(--gutter);
   }

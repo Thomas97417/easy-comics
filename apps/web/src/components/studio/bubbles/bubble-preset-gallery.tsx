@@ -32,7 +32,7 @@ export function BubblePresetGallery({ layer, onChange, onPreview }: Props) {
               variant="outline"
               aria-pressed={current}
               disabled={layer.locked}
-              className="h-14 min-w-0 cursor-pointer flex-col gap-0.5 rounded-[8px] px-0.5 text-[10px] aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-foreground"
+              className="h-14 min-w-0 cursor-pointer flex-col gap-0.5 rounded-[8px] px-0.5 text-[10px] @max-[17rem]/inspector:px-0 @max-[17rem]/inspector:tracking-tighter aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-foreground"
               onPointerEnter={(event) => { if (event.pointerType !== "touch") preview(); }}
               onPointerLeave={() => onPreview?.(null)}
               onFocus={preview}

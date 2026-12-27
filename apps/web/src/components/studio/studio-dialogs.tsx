@@ -1,27 +1,27 @@
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import type { StudioSave } from "@/hooks/use-studio-save";
 import { AdaptDialog } from "./adapt-dialog";
 import { ProjectSettings } from "./book/reading-settings";
 import { layerShortcuts, shortcutText } from "./layer-shortcuts";
-import { StudioRename } from "./projects/studio-rename";
-import { ScriptEditor } from "./script/script-editor";
+import { StudioRename, type RenameTarget } from "./projects/studio-rename";
 import { StudioExport } from "./studio-export";
-import { StudioPreview } from "./studio-preview";
-import type { StudioDialog } from "./studio-header";
+
+export type StudioDialog = "adapt" | "shortcuts" | "export" | "settings" | RenameTarget;
 
 type Props = {
   editor: ComicEditor;
-  save: StudioSave;
   dialog: StudioDialog;
-  onLocate: (pageId: string, ids: string[]) => void;
   onClose: () => void;
 };
 
 const shortcuts = [
-  ["Changer de projet dans la barre d’onglets", "← / →"],
-  ["Déplacer l’onglet ciblé", "Maj + ← / →"],
-  ["Fermer l’onglet ciblé", "Suppr"],
+  ["Afficher ou masquer les projets", "Ctrl / Cmd + B"],
+  ["Changer de projet dans la liste", "↑ / ↓"],
+  ["Déplacer le projet ciblé", "Maj + ↑ / ↓"],
+  ["Fermer le projet ciblé", "Suppr"],
+  ["Changer de vue dans la barre du haut", "← / →"],
+  ["Fermer l’onglet de vue ciblé", "Suppr"],
+  ["Redimensionner les vues depuis le séparateur", "← / →"],
   ["Annuler", "Ctrl / Cmd + Z"],
   ["Rétablir", "Ctrl / Cmd + Maj + Z"],
   ...Object.values(layerShortcuts).map((shortcut) => [shortcut.label, shortcutText(shortcut)]),
@@ -34,13 +34,9 @@ const shortcuts = [
   ["Déplacer la vue", "H"],
 ];
 
-export function StudioDialogs({ editor, save, dialog, onLocate, onClose }: Props) {
+export function StudioDialogs({ editor, dialog, onClose }: Props) {
   if (typeof dialog === "object") return <StudioRename target={dialog} editor={editor} onClose={onClose} />;
   if (dialog === "export") return <StudioExport editor={editor} onClose={onClose} />;
-  if (dialog === "script") return <ScriptEditor key={editor.draftKey} editor={editor} save={save} onLocate={onLocate} onClose={onClose} />;
-  if (dialog === "preview") {
-    return <StudioPreview comic={editor.comic} startPageId={editor.page.id} startSpread={editor.spreadMode} onClose={onClose} />;
-  }
   return (
     <Dialog
       open

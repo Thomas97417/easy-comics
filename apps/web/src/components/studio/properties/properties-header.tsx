@@ -61,7 +61,7 @@ export function PropertiesHeader({ editor }: Props) {
   }
 
   return (
-    <div className="flex items-center gap-3.5 border-b p-4">
+    <div className="flex items-center gap-3.5 border-b p-4 @max-[17rem]/inspector:gap-2 @max-[17rem]/inspector:p-3 @max-[17rem]/inspector:[&>:first-child]:size-10">
       <SelectionPreview subject={panelFrame(group) ?? entry ?? (multiple ? "selection" : pageType)} />
       <div className="min-w-0 flex-1 text-base font-semibold tracking-tight">
         {multiple ? (

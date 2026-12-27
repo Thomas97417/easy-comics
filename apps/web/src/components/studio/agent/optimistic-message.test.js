@@ -86,7 +86,7 @@ test("un échec de transfert retire la bulle et restitue le texte et la pièce j
       expect(agent.sent).toHaveLength(0);
       expect(ui.queryByRole("article", message)).toBeNull();
       expect(ui.queryByText(preparing)).toBeNull();
-      expect(ui.getByText("Nouvelle demande")).toBeTruthy();
+      expect(ui.getByRole("heading", { name: /Que voulez-vous créer/ })).toBeTruthy();
       expect(field().value).toBe(text);
       expect(within(form).getByRole("button", { name: "Retirer Phare.png" }).disabled).toBe(false);
       expect(ui.getByRole("button", { name: "Envoyer" }).disabled).toBe(false);

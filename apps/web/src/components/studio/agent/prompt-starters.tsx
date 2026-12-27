@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from "react";
-import { ChevronRight, ListPlus } from "lucide-react";
+import { ListPlus, MessagesSquare } from "lucide-react";
 import type { PromptExample } from "./prompt-examples";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IconButton, StudioMenu } from "../studio-controls";
@@ -7,39 +7,35 @@ import { ActionTooltip } from "./action-tooltip";
 
 type Props = {
   examples: PromptExample[];
+  project?: string;
   busy?: boolean;
   choose: (prompt: string) => void;
 };
 
-export function PromptStarters({ examples, busy, choose }: Props) {
+export function PromptStarters({ examples, busy, choose, project }: Props) {
   return (
-    <section className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5">
-      <h2 className="comic-type section-title text-xl">Nouvelle demande</h2>
-      <p className="mt-2 text-[13px] leading-5 text-pretty text-muted-foreground">
-        Décrivez votre idée, annotez la planche ou choisissez un exemple. Vous pouvez l’envoyer tel quel ou le modifier.
-      </p>
-      <ul className="mt-4 divide-y border-y">
-        {examples.map(({ icon: Icon, label, prompt }) => (
-          <li key={label}>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => choose(prompt)}
-              className="group flex min-h-10 w-full items-center gap-2.5 px-1.5 text-left text-[13px] font-semibold enabled:hover:bg-accent enabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:text-muted-foreground disabled:opacity-65"
-            >
-              <Icon
-                aria-hidden="true"
-                className="size-4 shrink-0 text-muted-foreground group-enabled:group-hover:text-primary"
-              />
-              <span className="flex-1">{label}</span>
-              <ChevronRight
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-muted-foreground group-disabled:invisible"
-              />
-            </button>
-          </li>
-        ))}
-      </ul>
+    <section className="studio-scroll-area flex min-h-0 flex-1 flex-col items-center overflow-y-auto overscroll-contain px-4 py-6 text-center [scrollbar-gutter:auto]">
+      <div className="my-auto w-full max-w-3xl">
+        <MessagesSquare aria-hidden="true" className="mx-auto mb-5 size-10 stroke-[1.4] text-primary" />
+        <h2 className="text-[22px] leading-tight font-medium tracking-tight text-balance wrap-anywhere @min-[600px]/chat:text-[28px]">
+          Que voulez-vous créer{project && project !== "Sans titre" ? <> pour <span className="text-primary">{project}</span></> : ""} ?
+        </h2>
+        <ul className="mx-auto mt-6 flex max-w-sm flex-wrap justify-center gap-2 @min-[760px]/chat:max-w-none">
+          {examples.map(({ icon: Icon, label, prompt }) => (
+            <li key={label}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => choose(prompt)}
+                className="flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] font-medium text-muted-foreground enabled:hover:bg-muted enabled:hover:text-foreground disabled:opacity-50"
+              >
+                <Icon aria-hidden="true" className="size-4 shrink-0" />
+                {label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

@@ -1,103 +1,75 @@
-import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { useConvex } from "convex/react";
-import { PublishDialog } from "@/components/comics/creations/publish-dialog";
-import { VersionHistory } from "@/components/comics/creations/version-history";
-import type { StudioSave } from "@/hooks/use-studio-save";
-import { CorrectionDialog } from "./correction-dialog";
-import { ImportEpisodeDialog } from "./import-episode-dialog";
-import { useContext, useState } from "react";
-import { Eye, Waypoints } from "lucide-react";
-import { BrandLink } from "@/components/brand-link";
-import { Button } from "@/components/ui/button";
-import { toast } from "@/components/ui/toast";
-import type { ComicEditor } from "@/hooks/use-comic-editor";
-import { ProjectTabContext } from "./projects/project-tab";
+import { ChevronLeft, ChevronRight, SquarePen } from "lucide-react";
+import { useContext } from "react";
+import { SidebarTrigger } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
 import { AnnotateButton } from "./agent/annotations/button";
 import { StudioAnnotationContext } from "./agent/annotations/mode";
-import { StudioProjectMenu } from "./projects/studio-project-menu";
-import type { RenameTarget } from "./projects/studio-rename";
-import { StudioCloudSave } from "./studio-cloud-save";
-import { StudioSaveStatus } from "./studio-save-status";
+import { ProjectTabContext } from "./projects/project-tab";
+import { IconButton } from "./studio-controls";
+import { AddView, DisplayControls, SplitMenu } from "./views/view-menu";
+import { ViewTabs, navigateTabs, type ViewTabProps } from "./views/view-tabs";
 
-export type StudioDialog = "adapt" | "preview" | "script" | "shortcuts" | "export" | "settings" | RenameTarget;
+type Props = ViewTabProps & { onStart: () => void };
 
-export function StudioHeader({
-  editor,
-  save,
-  openDialog,
-}: {
-  editor: ComicEditor;
-  save: StudioSave;
-  openDialog: (dialog: StudioDialog) => void;
-}) {
-  const annotations = useContext(StudioAnnotationContext);
-  const [preparing, setPreparing] = useState(false);
+function Navigation({ views, onStart }: Pick<Props, "views" | "onStart">) {
   const tab = useContext(ProjectTabContext);
-  const client = useConvex();
-  const cloudProject = save.cloud;
-  const id = cloudProject?.projectId;
-  const { project, stale } = save;
-  const [history, setHistory] = useState(false);
-  const [publication, setPublication] = useState<NonNullable<typeof project>>();
-
-  async function publish() {
-    if (preparing) return;
-    if (project?.scheduledAt) return setPublication(project);
-    setPreparing(true);
-    try {
-      const saved = cloudProject && editor.isCloudCurrent ? cloudProject : await save.commit("publish");
-      if (!saved) return;
-      const projectId = "projectId" in saved ? saved.projectId : saved._id;
-      // Après l’envoi HTTP, l’abonnement de l’atelier peut encore refléter la révision précédente.
-      const confirmed = await client.query(api.comicProjects.getMine, { projectId, revision: saved.revision });
-      if (!confirmed || confirmed.revision !== saved.revision) {
-        toast.error("Le brouillon a changé sur le compte. Rouvrez le projet pour vérifier la version à publier.");
-        return;
-      }
-      setPublication(confirmed);
-    } catch {
-      toast.error("Impossible de préparer la publication. Réessayez.");
-    } finally {
-      setPreparing(false);
-    }
-  }
-
   return (
-    <header ref={annotations?.header} className="relative z-10 flex min-w-0 flex-col justify-center gap-2 border-b bg-background px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-1.5">
-      <div className="flex min-w-0 items-center gap-2 sm:flex-1 md:gap-4 max-md:[&_.brand-name]:hidden">
-        <BrandLink compact />
-        <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border" />
-        <div className="min-w-0 flex-1">
-          <StudioProjectMenu editor={editor} save={save} openDialog={openDialog} onHistory={() => setHistory(true)} />
-          <StudioSaveStatus key={editor.draftKey} editor={editor} save={save} />
+    <div className="mr-1 flex shrink-0 items-center text-muted-foreground @min-[650px]/bar:mr-2">
+      {tab && <SidebarTrigger className="size-8 rounded-lg text-muted-foreground hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-muted" />}
+      <div className={cn("flex items-center", !views.left && "@max-[660px]/bar:hidden")}>
+        <IconButton label="Vue précédente" disabled={!views.back} onClick={views.back}
+          className="w-7 rounded-lg hover:text-foreground disabled:opacity-35">
+          <ChevronLeft />
+        </IconButton>
+        <IconButton label="Vue suivante" disabled={!views.forward} onClick={views.forward}
+          className="w-7 rounded-lg hover:text-foreground disabled:opacity-35">
+          <ChevronRight />
+        </IconButton>
+      </div>
+      <IconButton label={tab ? "Créer une conversation" : "Nouvelle conversation"}
+        onClick={onStart} className={cn("rounded-lg hover:text-foreground", !views.left && "@max-[352px]/bar:hidden")}>
+        <SquarePen />
+      </IconButton>
+    </div>
+  );
+}
+
+export function StudioHeader({ onStart, ...props }: Props) {
+  const annotations = useContext(StudioAnnotationContext);
+  const { views, editor } = props;
+  const navigation = <Navigation views={views} onStart={onStart} />;
+  const annotate = annotations && (
+    <AnnotateButton active={annotations.active} disabled={!editor.ready}
+      onClick={() => {
+        if (annotations.active) return annotations.finish();
+        views.inspectCanvas();
+        annotations.start();
+      }} />
+  );
+  return (
+    <header ref={annotations?.header} className="relative z-10 h-12 min-w-0 border-b bg-background">
+      <div role="group" aria-label="Vues du projet" data-studio-views="" onKeyDown={navigateTabs}
+        className="grid h-full min-w-0 grid-cols-1" style={{ gridTemplateColumns: views.columns }}>
+        {views.left && (
+          <>
+            <div className="@container/bar flex min-w-0 items-center gap-1 px-2">
+              {navigation}
+              <ViewTabs {...props} pinned />
+              <div className="flex shrink-0 items-center">{annotate}<SplitMenu views={views} /></div>
+            </div>
+            <div aria-hidden="true" className="bg-border" />
+          </>
+        )}
+        <div className="@container/bar flex min-w-0 items-center gap-1 px-1 @min-[460px]/studio:px-2">
+          {!views.left && navigation}
+          <div className="@container/strip flex min-w-0 flex-1 items-center gap-1">
+            <ViewTabs {...props} />
+            <AddView views={views} onStart={onStart} />
+          </div>
+          {!views.left && <div className="ml-auto flex shrink-0 items-center">{annotate}</div>}
+          <DisplayControls views={views} />
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
-        {annotations && (
-          <AnnotateButton active={annotations.active} disabled={!editor.ready}
-            onClick={annotations.active ? annotations.finish : annotations.start} />
-        )}
-        <Button
-          type="button" variant="outline" aria-label="Trame" aria-haspopup="dialog" title="Trame · Scénario, dialogues et références IA"
-          disabled={!editor.ready} onClick={() => openDialog("script")}
-          className="h-9 cursor-pointer gap-1.5 rounded-md px-2 text-xs font-semibold max-sm:grow sm:px-3 pointer-coarse:h-11"
-        >
-          <Waypoints className="size-4" aria-hidden="true" /> <span className="max-[365px]:hidden">Trame</span>
-        </Button>
-        <Button
-          type="button" variant="outline" aria-label="Aperçu"
-          className="h-9 cursor-pointer gap-1.5 rounded-md px-2 text-xs font-semibold max-sm:grow sm:px-3 pointer-coarse:h-11"
-          onClick={() => openDialog("preview")}
-        >
-          <Eye className="size-4" aria-hidden="true" /> <span className="max-[405px]:hidden">Aperçu</span>
-        </Button>
-        <StudioCloudSave editor={editor} save={save} preparing={preparing} onPublish={() => void publish()} />
-      </div>
-      {history && project && <VersionHistory project={project} draft={editor.comic} modified={!editor.isCloudCurrent || stale} replace={save.replace} onClose={() => setHistory(false)} />}
-      {publication && <PublishDialog project={publication} studio onClose={() => setPublication(undefined)} />}
-      {tab?.correction && tab.correction.targetId === id && editor.ready &&
-        <CorrectionDialog editor={editor} save={save} source={tab.correction.source} onClose={() => tab.setCorrection()} />}
-      {editor.incoming && <ImportEpisodeDialog editor={editor} save={save} seriesId={project?.seriesId ?? editor.comic.targetSeries} />}
     </header>
   );
 }

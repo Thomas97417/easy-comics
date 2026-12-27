@@ -36,7 +36,7 @@ export function BubbleToolbar({ page, viewport, onPreview, onAdd, disabled }: Pr
 
   return (
     <div className="flex shrink-0 items-center">
-      <IconButton label="Ajouter une bulle" className="size-7 sm:size-8" disabled={disabled} onClick={() => onAdd()}>
+      <IconButton label="Ajouter une bulle" className="size-7 @max-[375px]:size-6 @[525px]:size-8" disabled={disabled} onClick={() => onAdd()}>
         <MessageSquare />
       </IconButton>
       <DropdownMenu
@@ -50,7 +50,7 @@ export function BubbleToolbar({ page, viewport, onPreview, onAdd, disabled }: Pr
       >
         <DropdownMenuTrigger
           render={
-            <IconButton label="Choisir un modèle de bulle" className="h-7 w-5 sm:h-8">
+            <IconButton label="Choisir un modèle de bulle" className="h-7 w-5 @[525px]:h-8">
               <ChevronDown className="size-3" />
             </IconButton>
           }

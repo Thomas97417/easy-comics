@@ -10,6 +10,7 @@ import { blankComic } from "@/lib/comic/webtoon";
 import { LayersPanel } from "../layers-panel";
 import { useLayerPanel } from "../use-layer-panel";
 import { useStudioReview } from "../use-studio-review";
+import { useStudioPanels } from "../use-studio-panels";
 import { Workspace } from "../workspace";
 
 test("une découpe en T sélectionne le groupe dès l’application et s’annule en une fois", async () => {
@@ -72,9 +73,9 @@ test("l’aperçu webtoon montre l’espace proposé et la suite du chapitre ava
       reviewPageId: preview.page.id,
     }, turn);
     return createElement(Workspace, {
-      agent: true, editor, showProperties: noop, page: preview.page, readOnly: preview.readOnly,
+      agent: true, editor, panels: useStudioPanels(1200), page: preview.page, readOnly: preview.readOnly,
       review: preview.review, selectPage: preview.selectPage, keepAspect: false, tool: "select", setTool: noop,
-      showMeasurements: false, toggleMeasurements: noop, panel: null, togglePanel: noop, onEditImage: noop, onImport: noop,
+      showMeasurements: false, toggleMeasurements: noop, onEditImage: noop, onImport: noop,
     });
   }
   try {
@@ -139,13 +140,13 @@ test("l’aperçu conserve le cadrage et affiche les nouvelles pages et les page
     return createElement("div", null,
       createElement(LayersPanel, {
         editor, layerPanel, page: preview.page, readOnly, layerChanges: preview.layerChanges, review: preview.review,
-        pendingPages: preview.pendingPages, open: true, onSelectPage: preview.selectPage, onClose: noop,
+        pendingPages: preview.pendingPages, position: "docked", onSelectPage: preview.selectPage, onClose: noop,
         onSelectionChange: noop, onImport: noop,
       }),
       createElement(Workspace, {
-        agent: true, showProperties: noop, editor, page: preview.page, readOnly, review: preview.review, selectPage: preview.selectPage,
+        agent: true, panels: useStudioPanels(1200), editor, page: preview.page, readOnly, review: preview.review, selectPage: preview.selectPage,
         keepAspect: false, tool: "select", setTool: noop, showMeasurements: false, toggleMeasurements: noop,
-        panel: null, togglePanel: noop, onEditImage: noop, onImport: noop,
+        onEditImage: noop, onImport: noop,
       }),
       createElement("button", { onClick: () => setActive(turn) }, "Recevoir la proposition"),
     );

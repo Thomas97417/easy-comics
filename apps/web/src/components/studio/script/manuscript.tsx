@@ -56,7 +56,7 @@ export function Manuscript({ editor, onLocate, focus }: {
     <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)]">
       <ScriptToolbar editor={editor} filter={filter} onFilter={search} count={count} />
       <div className="flex min-h-0">
-        <nav aria-label="Sommaire du scénario" className="hidden w-51 shrink-0 border-r bg-muted/30 md:flex md:flex-col">
+        <nav aria-label="Sommaire du scénario" className="hidden w-51 shrink-0 border-r bg-muted/30 @min-[768px]/script:flex @min-[768px]/script:flex-col">
           {showScenario && (
             <Button variant="ghost" className="m-2 cursor-pointer justify-start rounded-md" onClick={() => {
               setScenarioOpen(true);
@@ -84,7 +84,7 @@ export function Manuscript({ editor, onLocate, focus }: {
             ))}
           </ol>
         </nav>
-        <div ref={body} className="studio-scroll-area min-w-0 flex-1 divide-y overflow-y-auto overscroll-contain px-4 sm:px-7">
+        <div ref={body} className="studio-scroll-area min-w-0 flex-1 divide-y overflow-y-auto overscroll-contain px-4 @min-[640px]/script:px-7">
           {showScenario && (
             <section id={prefix + "scenario"}>
               <ScenarioReminder editor={editor} open={scenarioOpen} onChange={setScenarioOpen} />

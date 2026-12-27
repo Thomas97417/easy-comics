@@ -130,7 +130,7 @@ export function Composer({
   return (
     <>
       {connected && empty && (
-        <PromptStarters
+        <PromptStarters project={editor.comic.title}
           examples={examples}
           busy={busy}
           choose={(prompt) => {
@@ -141,7 +141,7 @@ export function Composer({
       )}
       <form
         aria-label={revising ? "Réviser le découpage" : "Écrire à l’agent"}
-        className="z-10 flex max-h-[clamp(65%,23rem,85%)] shrink-0 flex-col overflow-y-auto overscroll-contain border-t bg-card p-3 [scrollbar-width:thin]"
+        className="z-10 mx-auto flex max-h-[clamp(65%,23rem,85%)] w-full max-w-3xl shrink-0 flex-col overflow-y-auto overscroll-contain px-3 pt-2 pb-3 [scrollbar-width:thin] @min-[500px]/chat:px-5 @min-[500px]/chat:pb-5"
         onSubmit={async (event) => {
           event.preventDefault();
           if (!canSend) return;
@@ -181,7 +181,7 @@ export function Composer({
             onChange: enabled => setRecapSeries(enabled ? references.series?.id : undefined),
           } : undefined,
         }} /> : <span id={contextId} className="sr-only">{page.name}</span>}
-        <div className="flex min-h-20 flex-col overflow-y-auto rounded-xl border border-input bg-background transition-colors focus-within:border-foreground/50 [scrollbar-width:thin]">
+        <div className="flex min-h-24 flex-col overflow-y-auto rounded-[20px] border border-border bg-muted/60 shadow-sm transition-colors focus-within:border-foreground/40 dark:bg-muted [scrollbar-width:thin]">
           {!sending && <div className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
             {unsent && (
               <div className="px-3 pt-2 text-xs">

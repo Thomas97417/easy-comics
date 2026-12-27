@@ -79,13 +79,13 @@ test("la fin du premier envoi ne rouvre pas le fil si on a changé de conversati
   }));
 
 test("l’atelier garde les conversations actives et signale les réponses reçues hors du fil", () =>
-  withStudio(async ({ agent, agents, properties, ui, field, picker, menu, choose, openDraft, typeMessage, send, reopen,
+  withStudio(async ({ agent, agents, canvas, ui, field, picker, menu, choose, openDraft, typeMessage, send, reopen,
     page, notifications, router, draftKey }) => {
-    expect(properties().getAttribute("aria-pressed")).toBe("true");
+    expect(canvas().getAttribute("aria-pressed")).toBe("true");
     expect(agents().getAttribute("aria-pressed")).toBe("false");
-    fireEvent.keyDown(properties(), { key: "ArrowRight" });
+    fireEvent.keyDown(canvas(), { key: "ArrowLeft" });
     expect(document.activeElement).toBe(agents());
-    expect(properties().getAttribute("aria-pressed")).toBe("false");
+    expect(canvas().getAttribute("aria-pressed")).toBe("false");
     expect(agents().getAttribute("aria-pressed")).toBe("true");
     await ui.findByRole("textbox", { name: "Message à l’agent" });
     const { references, toggle, enabled, toggleMemory } = memoryControls(ui);
@@ -139,8 +139,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     typeMessage("Brouillon du décor");
     expect(agents().querySelector(".lucide-loader-circle")).toBeNull();
     expect(picker().querySelector(".lucide-loader-circle")).toBeTruthy();
-    fireEvent.keyDown(agents(), { key: "ArrowLeft" });
-    expect(document.activeElement).toBe(properties());
+    fireEvent.keyDown(agents(), { key: "ArrowRight" });
+    expect(document.activeElement).toBe(canvas());
     expect(agents().textContent).toContain("Génération en cours");
     fireEvent.click(agents());
     expect(field().value).toBe("Brouillon du décor");
@@ -226,12 +226,12 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(running.firstElementChild.matches("svg.lucide-loader-circle")).toBe(true);
     expect(running.querySelectorAll("svg")).toHaveLength(1);
     await act(async () => fireEvent.click(running));
-    fireEvent.click(ui.getByRole("button", { name: "Propriétés" }));
+    fireEvent.click(ui.getByRole("button", { name: "Planches" }));
     act(() => agent.finish(second, "Le dialogue est prêt."));
     expect(ui.getByRole("button", { name: "Agent IA Nouveau résultat" })).toBeTruthy();
     expect(notifications).toHaveBeenCalledTimes(2);
     expect(agent.read).toEqual([main]);
-    fireEvent.click(ui.getByRole("button", { name: "Fermer le panneau de droite" }));
+    expect(ui.queryByRole("complementary", { name: "Agent IA" })).toBeNull();
     act(() => notifications.mock.calls[1][0].actionProps.onClick());
     expect(ui.getByRole("complementary", { name: "Agent IA" }).classList.contains("flex")).toBe(true);
     expect(within(ui.getByRole("article", { name: "Réponse de l’agent" })).getByText("Le dialogue est prêt.")).toBeTruthy();
@@ -333,6 +333,8 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     expect(grouped.getByText("À valider")).toBeTruthy();
     act(() => agent.setPending(second, "failed"));
     expect(grouped.getByRole("button", { name: /^Préparer la chute.*Erreur/ })).toBeTruthy();
+    act(() => agent.setPending(second, "paused"));
+    expect(grouped.getByRole("button", { name: /^Préparer la chute.*En pause/ })).toBeTruthy();
     act(() => agent.setPending(main, undefined));
     expect(grouped.queryByText("À appliquer")).toBeNull();
 

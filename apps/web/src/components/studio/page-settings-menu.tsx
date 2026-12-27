@@ -17,7 +17,7 @@ export function PageSettingsMenu({ editor }: { editor: ComicEditor }) {
           className="h-8 cursor-pointer gap-1.5 rounded-[7px] bg-background/80 px-2 text-xs font-medium text-muted-foreground tabular-nums data-popup-open:bg-accent data-popup-open:text-foreground" />}
       >
         <span aria-hidden="true" className="size-3 rounded-[3px] border border-foreground/25" style={{ backgroundColor: page.background }} />
-        <span className={cn(editor.panel?.group && "min-[520px]:@max-[665px]:hidden")}>
+        <span className={cn("@max-[360px]:hidden", editor.panel?.group && "@min-[540px]:@max-[665px]:hidden")}>
           {page.width} × {page.height} px
         </span>
         <ChevronDown aria-hidden="true" className="size-3.5" />

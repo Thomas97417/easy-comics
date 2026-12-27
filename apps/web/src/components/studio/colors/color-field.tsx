@@ -23,14 +23,14 @@ export function ColorField({ label, value, disabled, onCommit }: Props) {
   const beside = open && window.innerWidth >= 768;
   return (
     // Garder les repères de focus du popover hors des espacements « space-y » du parent.
-    <span className="flex min-w-0">
+    <span className="@container/swatch flex min-w-0">
       <Popover open={open && !disabled} onOpenChange={setOpen}>
         <PopoverTrigger aria-label={label} title={label} disabled={disabled}
           render={<Button type="button" variant="ghost"
-            className="h-8 w-full min-w-0 cursor-pointer justify-start gap-1.5 rounded-[7px] bg-muted px-2 text-[10px] font-medium text-muted-foreground" />}>
+            className="h-8 w-full min-w-0 cursor-pointer justify-start gap-1.5 rounded-[7px] bg-muted px-2 text-[10px] font-medium text-muted-foreground @max-[112px]/swatch:gap-1 @max-[112px]/swatch:px-1.5" />}>
           <span className="size-4 shrink-0 rounded-[4px] border border-foreground/10" style={{ backgroundColor: value }} />
           <span className="truncate">{value.toUpperCase()}</span>
-          <ChevronDown className="ml-auto size-3" />
+          <ChevronDown className="ml-auto size-3 @max-[102px]/swatch:hidden" />
         </PopoverTrigger>
         <PopoverContent side={beside ? "left" : "bottom"} align={beside ? "center" : "end"} sideOffset={7}
           className="max-h-[min(90dvh,var(--available-height))] w-72 max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl p-0 shadow-xl">

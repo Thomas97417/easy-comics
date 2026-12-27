@@ -7,7 +7,7 @@ import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import { toast } from "@/components/ui/toast";
 import { prepareCuts, selectionAfterCut } from "@/lib/comic/agent/panels";
 import { compose } from "@/lib/comic/agent/compose";
-import { compositionScope, useDirector, wantsDirection } from "./use-director";
+import { useDirector, wantsDirection } from "./use-director";
 import { prepareLettering, reviewComposition } from "@/lib/comic/agent/composition/review";
 import { drawingBlob } from "@/lib/comic/agent/files";
 import { readAgentImage } from "@/lib/comic/agent/image-cache";
@@ -70,7 +70,7 @@ export function useProposal({
   const projection = useMemo<{ prepared?: Proposal; error?: string }>(() => {
     if (!selected || !stored || stored.base === comic) return { prepared: stored };
     try {
-      const result = compose(comic, compositionScope(stored.turn), stored.plan, stored.images, false, stored);
+      const result = compose(comic, stored.turn.scope, stored.plan, stored.images, false, stored);
       return { prepared: { ...stored, ...reviewComposition(stored.plan, result), base: comic, changed: true } };
     } catch (error) {
       return { error: proposalError(error) };
@@ -164,7 +164,7 @@ export function useProposal({
       }
       signal.throwIfAborted();
       const base = editor.comic;
-      const result = compose(base, compositionScope(active), plan, images, false, cache.current);
+      const result = compose(base, active.scope, plan, images, false, cache.current);
       const pending = prepareLettering(plan, result);
       if (pending) await pending;
       if (!signal.aborted) show(active, plan, images, action, base, result);
@@ -181,7 +181,7 @@ export function useProposal({
     if (turn._id !== ready || !turn.plan || applied.current === turn._id) return;
     const ids = cache.current;
     const result = reviewComposition(plan, base === editor.comic ? initial :
-      compose(editor.comic, compositionScope(turn), plan, images, false, initial));
+      compose(editor.comic, turn.scope, plan, images, false, initial));
     result.pageIds.forEach((value, key) => ids?.pageIds.set(key, value));
     result.layerIds.forEach((value, key) => ids?.layerIds.set(key, value));
     const original = origin.current;
@@ -195,7 +195,10 @@ export function useProposal({
     const automatic = !action && !excluded && turn.settings.direct && document.visibilityState === "visible";
     const warning = [...result.checks.values()].some(check => check.warnings.length);
     if (!wantsDirection(turn, plan) && !warning && !changed &&
-      (action === "apply" || automatic) && commit(proposal, action === "apply" || visible)) return;
+      (action === "apply" || automatic) && commit(proposal, action === "apply" || visible)) {
+      if (selected && action === "apply") closePanel();
+      return;
+    }
     setPreview(proposal);
     if (selected && action) {
       setView({ id: turn._id, visible: true });
@@ -255,8 +258,9 @@ export function useProposal({
     if (director.pending) return;
     if (!currentPreview) return request("apply");
     const warning = active?.direction?.issues?.length || [...currentPreview.checks.values()].some(check => check.warnings.length);
-    if (showing || (!director.error && !warning && !currentPreview.changed && !cloudChanged)) commit(currentPreview, true, pageId);
-    else showPreview();
+    if (showing || (!director.error && !warning && !currentPreview.changed && !cloudChanged)) {
+      if (commit(currentPreview, true, pageId)) closePanel();
+    } else showPreview();
   }
 
   async function dismiss() {

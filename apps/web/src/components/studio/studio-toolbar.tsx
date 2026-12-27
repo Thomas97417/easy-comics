@@ -46,8 +46,8 @@ type Props = {
   onPreviewBubble: (layer: BubbleLayer | null) => void;
 };
 
-const divider = <span aria-hidden="true" className="hidden @[455px]:block mx-0.5 h-5 w-px shrink-0 bg-border sm:mx-1" />;
-const toolSize = "size-7 sm:size-8";
+const divider = <span aria-hidden="true" className="hidden @[455px]:block mx-0.5 h-5 w-px shrink-0 bg-border @[525px]:mx-1" />;
+const toolSize = "size-7 @max-[375px]:size-6 @[525px]:size-8";
 
 export function StudioToolbar({
   editor, viewport, tool, readOnly, setTool, showMeasurements, toggleMeasurements, scale, onZoom, onImport, onPreviewBubble,
@@ -66,7 +66,7 @@ export function StudioToolbar({
       <div
         role="group"
         aria-label="Outils du canevas"
-        className="studio-toolbar flex max-w-full items-center gap-px overflow-x-auto rounded-lg border bg-background p-1.5 sm:gap-0.5"
+        className="studio-toolbar flex max-w-full items-center gap-px overflow-x-auto rounded-lg border bg-background p-1.5 @max-[375px]:gap-0 @max-[375px]:px-1 @[525px]:gap-0.5"
       >
         <IconButton
           label="Annuler"
@@ -167,20 +167,20 @@ export function StudioToolbar({
                 ))}
               </StudioMenu>
             </DropdownMenu>
-            <IconButton label="Ajouter une onomatopée" className="h-7 w-auto gap-1 px-2 sm:h-8" disabled={readOnly}
+            <IconButton label="Ajouter une onomatopée" className="size-7 gap-1 @max-[375px]:size-6 @[525px]:size-8 @[640px]:w-auto @[640px]:px-2" disabled={readOnly}
               onClick={() => create("sound")}>
-              <Zap /><span className="hidden text-[11px] font-semibold @[615px]:inline">Onomatopées</span>
+              <Zap /><span className="hidden text-[11px] font-semibold @[640px]:inline">Onomatopées</span>
             </IconButton>
-            <IconButton label="Effets et trames" className="h-7 w-auto gap-1 px-2 sm:h-8" disabled={readOnly}
+            <IconButton label="Effets et trames" className="size-7 gap-1 @max-[375px]:size-6 @[525px]:size-8 @[640px]:w-auto @[640px]:px-2" disabled={readOnly}
               onClick={() => create("effect")}>
-              <Sparkles /><span className="hidden text-[11px] font-semibold @[615px]:inline">Effets</span>
+              <Sparkles /><span className="hidden text-[11px] font-semibold @[640px]:inline">Effets</span>
             </IconButton>
           </>
         )}
         {divider}
         <IconButton
           label="Zoom arrière"
-          className="hidden size-8 @[550px]:@max-[615px]:inline-flex @[700px]:inline-flex"
+          className="hidden size-8 @[585px]:@max-[640px]:inline-flex @[700px]:inline-flex"
           disabled={scale <= 0.1}
           onClick={() => onZoom(scale / 1.2)}
         >
@@ -193,7 +193,7 @@ export function StudioToolbar({
               <Button
                 type="button"
                 variant="ghost"
-                className="h-7 min-w-12 cursor-pointer gap-0.5 rounded-[7px] px-1 text-[11px] tabular-nums sm:h-8 sm:min-w-16 sm:gap-1 sm:px-2 sm:text-xs"
+                className="h-7 min-w-12 cursor-pointer gap-0.5 rounded-[7px] px-1 text-[11px] tabular-nums @max-[330px]:min-w-8 @max-[330px]:[&_svg]:hidden @[525px]:h-8 @[525px]:min-w-16 @[525px]:gap-1 @[525px]:px-2 @[525px]:text-xs"
               />
             }
           >
@@ -222,7 +222,7 @@ export function StudioToolbar({
         </DropdownMenu>
         <IconButton
           label="Zoom avant"
-          className="hidden size-8 @[550px]:@max-[615px]:inline-flex @[700px]:inline-flex"
+          className="hidden size-8 @[585px]:@max-[640px]:inline-flex @[700px]:inline-flex"
           disabled={scale >= 2.5}
           onClick={() => onZoom(scale * 1.2)}
         >

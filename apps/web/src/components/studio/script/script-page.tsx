@@ -40,7 +40,7 @@ export function ScriptPage({ section: { page, number, scene, lines }, editor, on
         </h3>
         <Button type="button" variant="ghost" size="sm" className="cursor-pointer rounded-md text-muted-foreground"
           aria-label={`Ouvrir ${page.name} dans l’atelier`} onClick={() => onLocate(page.id, [])}>
-          <span className="max-sm:hidden">Voir dans l’atelier</span> <ArrowUpRight />
+          <span className="@max-[640px]/script:hidden">Voir dans l’atelier</span> <ArrowUpRight />
         </Button>
       </div>
       {scene && !!beats.length && (
@@ -75,8 +75,8 @@ export function ScriptPage({ section: { page, number, scene, lines }, editor, on
         const label = [title, layer.name === title ? undefined : layer.name, group, page.name].filter(Boolean).join(" · ");
         const context = [group, layer.name === title ? undefined : layer.name].filter(Boolean).join(" / ");
         return (
-          <div key={lineKey(line)} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1 gap-y-1.5 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:gap-x-3">
-            <div className="flex min-w-0 items-center gap-2 sm:grid sm:gap-1">
+          <div key={lineKey(line)} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1 gap-y-1.5 @min-[640px]/script:grid-cols-[9rem_minmax(0,1fr)_auto] @min-[640px]/script:gap-x-3">
+            <div className="flex min-w-0 items-center gap-2 @min-[640px]/script:grid @min-[640px]/script:gap-1">
               <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Icon className="size-3.5 shrink-0" />
                 <span className="truncate">{title}</span>
@@ -85,7 +85,7 @@ export function ScriptPage({ section: { page, number, scene, lines }, editor, on
               </div>
               {kind === "bubble" ? (
                 <CharacterField label={`Personnage · ${label}`} value={line.speaker ?? ""} placeholder="Personnage"
-                  className="h-7 w-32 bg-muted/70 sm:w-full" editable={!locked}
+                  className="h-7 w-32 bg-muted/70 @min-[640px]/script:w-full" editable={!locked}
                   onCommit={value => editor.editScriptLine(page.id, line, "speaker", value)} />
               ) : null}
               {context && (kind !== "bubble" || group) && (
@@ -94,7 +94,7 @@ export function ScriptPage({ section: { page, number, scene, lines }, editor, on
             </div>
             <TextField label={label} multiline commitOnPause value={line.text} editable={!locked}
               autoFocus={added === layer.id} placeholder={kind === "bubble" ? "Écrire la réplique…" : "Écrire le texte…"}
-              className={writingClass + " max-sm:col-span-2 max-sm:row-start-2"}
+              className={writingClass + " @max-[640px]/script:col-span-2 @max-[640px]/script:row-start-2"}
               onCommit={value => editor.editScriptLine(page.id, line, "text", value)} />
             <IconButton label={`Localiser · ${label}`} onClick={() => onLocate(page.id, [layer.id])}>
               <LocateFixed />

@@ -166,7 +166,9 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
   const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
   const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   Object.assign(process.env, env);
-  const { StudioSidebar } = await import("./sidebar");
+  const { AgentView } = await import("./agent-view");
+  const { StudioHeader } = await import("../studio-header");
+  const { useStudioViews } = await import("../views/use-studio-views");
   const { StoryStudio, useStoryStudio } = await import("../script/story-studio");
   const { ScriptEditor } = await import("../script/script-editor");
   const { StudioAgentProvider } = await import("./studio-agent");
@@ -210,19 +212,19 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
   const auth = { isAuthenticated: true, isLoading: false, fetchAccessToken: async () => "test" };
 
   function Sidebar({ conversation }) {
-    const [agent, onMode] = useState(conversation !== undefined);
-    const [open, setOpen] = useState(true);
+    const views = useStudioViews(conversation);
     const agentConversations = useAgentConversations({
-      draftKey, ready: true, agent, open, focus: conversation,
-      onOpen: () => {
-        onMode(true);
-        setOpen(true);
-      },
+      draftKey, ready: true, visible: views.showing("chat"), focus: conversation,
+      onOpen: () => views.reveal("chat"),
     });
     const [opened, setOpened] = useState(false);
-    const story = useStoryStudio(editor, opened, () => setOpened(true), () => onMode(true));
+    const story = useStoryStudio(editor, opened, () => setOpened(true), () => views.reveal("chat"));
     return createElement(StudioAgentProvider, null, createElement(StoryStudio, { value: story },
-      createElement(StudioSidebar, { editor, agent, onMode, open, agentConversations, onClose: () => setOpen(false) }),
+      createElement(StudioHeader, { views, editor, selection: agentConversations, onStart: () => {
+        agentConversations.start();
+        views.reveal("chat");
+      } }),
+      createElement(AgentView, { editor, selection: agentConversations, closePanel: () => views.inspectCanvas() }),
       opened && createElement(ScriptEditor, { editor, save: {}, onClose: () => setOpened(false) }),
     ));
   }
@@ -249,9 +251,9 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
     ));
     const field = () => ui.getByRole("textbox", { name: "Message à l’agent" });
     const picker = () => ui.getByRole("button", { name: /Changer de conversation/ });
-    const modes = () => within(ui.getByRole("group", { name: "Panneau de droite" }));
+    const modes = () => within(ui.getByRole("group", { name: "Vues du projet" }));
     const agents = () => modes().getByRole("button", { name: /^Agent IA/ });
-    const properties = () => modes().getByRole("button", { name: "Propriétés" });
+    const canvas = () => modes().getByRole("button", { name: "Planches" });
     async function menu() {
       fireEvent.click(picker());
       return within(await ui.findByRole("dialog", { name: /Conversations récentes/ }));
@@ -285,7 +287,7 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
       return within(await ui.findByRole("article", { name: "Réponse de l’agent" }));
     }
 
-    await run({ agent, agents, properties, ui, field, picker, menu, choose, openDraft, typeMessage, send, reopen,
+    await run({ agent, agents, canvas, ui, field, picker, menu, choose, openDraft, typeMessage, send, reopen,
       page, notifications, router, draftKey });
   } finally {
     await act(async () => cleanup());

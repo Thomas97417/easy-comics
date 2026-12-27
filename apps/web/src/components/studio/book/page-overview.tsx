@@ -23,9 +23,11 @@ export function PageOverview({ editor, current, onSelect }: Props) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger aria-label="Vue d’ensemble" title="Vue d’ensemble · Chemin de fer"
-        render={<Button variant="ghost" className="h-7 cursor-pointer gap-1 rounded-md px-1 text-[11px] text-muted-foreground" />}>
-        <Grid2X2 className="size-3.5 @min-[196px]:@max-[217px]:hidden" />
-        <span className="hidden @min-[196px]:inline">Vue d’ensemble</span>
+        render={<Button variant="ghost" className="h-8 cursor-pointer gap-1.5 rounded-lg px-1.5 text-xs text-muted-foreground hover:bg-background hover:text-foreground" />}>
+        <Grid2X2 className={cn("size-3.5", !editor.panel?.group && "@min-[176px]/page-nav:@max-[196px]/page-nav:hidden")} />
+        <span className={cn("hidden", editor.panel?.group ? "@min-[380px]/page-nav:inline" : "@min-[176px]/page-nav:inline")}>
+          Vue d’ensemble
+        </span>
       </DialogTrigger>
       <DialogContent className="grid h-[min(90dvh,820px)] grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[min(92vw,1000px)]">
         <header className="space-y-1 px-5 pt-4 pr-12 pb-3">

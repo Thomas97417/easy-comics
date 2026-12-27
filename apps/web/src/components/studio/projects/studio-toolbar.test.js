@@ -17,8 +17,11 @@ async function openChapter(item = chapter) {
 test("un chapitre à jour ouvre la lecture et retrouve l’historique dans son menu", async () => {
   const { ui, button } = await openChapter();
   const bar = within(ui.getByRole("banner"));
-  expect(await bar.findByText("Enregistré · En ligne")).toBeTruthy();
-  expect(bar.getByRole("link", { name: "Voir en ligne" }).getAttribute("href")).toBe("/publications/" + chapter.publicationId);
+  const sidebar = within(ui.getByRole("complementary", { name: "Navigation de l’atelier" }));
+  expect(await sidebar.findByText("Enregistré · En ligne")).toBeTruthy();
+  expect(bar.queryByText("Enregistré · En ligne")).toBeNull();
+  expect(bar.queryByRole("link", { name: "Voir en ligne" })).toBeNull();
+  expect(sidebar.getByRole("link", { name: "Voir en ligne" }).getAttribute("href")).toBe("/publications/" + chapter.publicationId);
   expect(bar.getByRole("button", { name: "Aperçu" })).toBeTruthy();
   expect(bar.queryByText(/v3|Brouillon synchronisé|Publication|^Enregistrer$/)).toBeNull();
   expect(bar.queryByRole("button", { name: /Historique|Exporter/ })).toBeNull();

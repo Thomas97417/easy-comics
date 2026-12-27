@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, GalleryVertical, Maximize, Minimize, Moon, MoveHorizontal, RectangleVertical, Sun } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
-import { DialogClose } from "@/components/ui/dialog";
 import type { Comic } from "@/lib/comic/model";
 import type { Publication, ReadingMode } from "@/lib/comic/reader";
 import { cn } from "@/lib/utils";
@@ -15,6 +14,7 @@ type Props = {
   changeMode: (mode: ReadingMode) => void;
   fullscreen: boolean;
   toggleFullscreen: () => void;
+  onClosePreview?: () => void;
 };
 
 function ReadingModes({ mode, changeMode, multiple }: Pick<Props, "mode" | "changeMode"> & { multiple: boolean }) {
@@ -33,12 +33,12 @@ function ReadingModes({ mode, changeMode, multiple }: Pick<Props, "mode" | "chan
             changeMode(id);
           }}
           className={cn(
-            "h-8 gap-2 rounded-md px-2 text-[13px] font-semibold sm:h-9 sm:px-3",
+            "h-8 gap-2 rounded-md px-2 text-[13px] font-semibold @min-[640px]/reader:h-9 @min-[640px]/reader:px-3",
             mode === id ? "bg-card shadow-sm hover:bg-card dark:hover:bg-card" : "text-muted-foreground hover:text-foreground",
           )}
         >
           <Icon className={cn("size-[18px]", mode === id && "text-primary")} aria-hidden="true" />
-          <span className="hidden lg:inline">{label}</span>
+          <span className="hidden @min-[1024px]/reader:inline">{label}</span>
         </Button>
       ))}
     </div>
@@ -89,7 +89,7 @@ function ReaderTitle({ title, series, creator, webtoon, season }: Publication) {
   );
 }
 
-export function ReaderHeader({ chapter, mode, changeMode, fullscreen, toggleFullscreen }: Props) {
+export function ReaderHeader({ chapter, mode, changeMode, fullscreen, toggleFullscreen, onClosePreview }: Props) {
   const { resolvedTheme, setTheme } = useTheme();
   const Expand = fullscreen ? Minimize : Maximize;
   const label = fullscreen ? "Quitter le plein écran" : "Plein écran";
@@ -105,26 +105,26 @@ export function ReaderHeader({ chapter, mode, changeMode, fullscreen, toggleFull
   );
 
   return (
-    <header className="reader-bar top-0 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b bg-background px-2 py-2 sm:gap-5 sm:px-5 sm:py-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-7">
+    <header className="reader-bar top-0 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b bg-background px-2 py-2 @min-[640px]/reader:gap-5 @min-[640px]/reader:px-5 @min-[640px]/reader:py-3 @min-[768px]/reader:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @min-[1024px]/reader:px-7">
       {publication ? <ReaderTitle {...publication} /> : (
-        <DialogClose aria-label="Retour à l’atelier"
-          className="group flex min-w-0 max-w-full cursor-pointer items-center justify-self-start gap-1 rounded-md text-left sm:gap-3">
+        <button type="button" onClick={onClosePreview} aria-label="Retour à l’atelier"
+          className="group flex min-w-0 max-w-full cursor-pointer items-center justify-self-start gap-1 rounded-md text-left @min-[640px]/reader:gap-3">
           <ArrowLeft aria-hidden="true" className="size-9 shrink-0 p-2 transition-colors group-hover:text-primary" />
           <span className="min-w-0">
-            <span className="comic-type block truncate py-0.5 text-lg sm:text-[22px]">{chapter.title}</span>
+            <span className="comic-type block truncate py-0.5 text-lg @min-[640px]/reader:text-[22px]">{chapter.title}</span>
             <span className="block truncate text-xs text-muted-foreground">
               Aperçu · <span className="transition-colors group-hover:text-primary">Retour à l’atelier</span>
             </span>
           </span>
-        </DialogClose>
+        </button>
       )}
       {webtoon
-        ? chapters ?? <span className="hidden text-xs font-bold tracking-widest text-primary uppercase sm:block">Webtoon</span>
+        ? chapters ?? <span className="hidden text-xs font-bold tracking-widest text-primary uppercase @min-[640px]/reader:block">Webtoon</span>
         : <ReadingModes mode={mode} changeMode={changeMode} multiple={chapter.pages.length > 1} />}
-      <div className="flex items-center justify-end gap-2 xl:gap-4">
+      <div className="flex items-center justify-end gap-2 @min-[1280px]/reader:gap-4">
         {!webtoon && chapters}
         <Button
-          type="button" variant="ghost" size="icon" className="hidden size-10 rounded-full sm:inline-flex"
+          type="button" variant="ghost" size="icon" className="hidden size-10 rounded-full @min-[640px]/reader:inline-flex"
           aria-label="Changer le thème" title="Changer le thème"
           onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
         >
@@ -134,10 +134,10 @@ export function ReaderHeader({ chapter, mode, changeMode, fullscreen, toggleFull
         <Button
           type="button" variant="brand" onClick={toggleFullscreen}
           aria-label={label} title={`${label} (F)`} aria-keyshortcuts="F"
-          className="mr-1 mb-0.5 size-9 gap-2 rounded-md px-0 text-[13px] font-semibold sm:h-10 sm:w-auto sm:px-4"
+          className="mr-1 mb-0.5 size-9 gap-2 rounded-md px-0 text-[13px] font-semibold @min-[640px]/reader:h-10 @min-[640px]/reader:w-auto @min-[640px]/reader:px-4"
         >
           <Expand className="size-[18px]" aria-hidden="true" />
-          <span className="hidden sm:inline">{fullscreen ? "Quitter" : label}</span>
+          <span className="hidden @min-[640px]/reader:inline">{fullscreen ? "Quitter" : label}</span>
         </Button>
       </div>
     </header>

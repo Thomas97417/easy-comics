@@ -53,7 +53,7 @@ export function PropertyName({ target, name, locked, onRename }: Props) {
       variant="ghost"
       aria-label={`${action} · ${name}`}
       title={name}
-      className="relative flex h-7 max-w-full gap-2 rounded-md border-0 px-0 text-base font-semibold tracking-tight hover:bg-transparent dark:hover:bg-transparent pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2 pointer-coarse:after:inset-x-0"
+      className="relative flex h-7 max-w-full gap-2 rounded-md border-0 px-0 text-base font-semibold tracking-tight @max-[17rem]/inspector:gap-1.5 @max-[17rem]/inspector:text-sm hover:bg-transparent dark:hover:bg-transparent pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2 pointer-coarse:after:inset-x-0"
       onClick={() => setEditing(true)}
     >
       <span className="truncate">{name}</span>

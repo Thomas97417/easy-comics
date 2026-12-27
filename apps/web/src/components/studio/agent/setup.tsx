@@ -1,6 +1,6 @@
 import { useContext, useId } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowRight, KeyRound } from "lucide-react";
+import { ArrowRight, KeyRound, MessagesSquare } from "lucide-react";
 import { providerNames, type AgentProvider } from "@my-better-t-app/backend/agent/models";
 import { directProviders, ProviderPanelContent, providerPanelAction } from "@/components/agent-access/provider-panel";
 import { OpenRouterConnect } from "@/components/openrouter-connect";
@@ -16,19 +16,19 @@ const compactProviderAction = cn(providerPanelAction, "h-full min-h-11 gap-1 px-
 function SignIn() {
   const returnTo = useLocation({ select: (location) => location.href });
   return (
-    <section className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
-      <h2 className="comic-type section-title text-[1.35rem]">Compte Trame</h2>
-      <p className="mt-2.5 text-[13px] leading-5 text-pretty text-muted-foreground">
-        Connectez-vous à Trame pour utiliser l’agent dans l’atelier.
-      </p>
-      <Link
-        to="/sign-in"
-        search={{ retour: returnTo }}
-        className={cn(buttonVariants({ variant: "brand", size: "lg" }), "mt-4 w-full justify-between rounded-md px-3 font-semibold")}
-      >
-        Se connecter à Trame
-        <ArrowRight aria-hidden="true" />
-      </Link>
+    <section className="studio-scroll-area flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 py-10 text-center">
+      <div className="my-auto max-w-sm">
+        <MessagesSquare aria-hidden="true" className="mx-auto mb-6 size-11 stroke-[1.4] text-primary" />
+        <h2 className="text-2xl font-semibold tracking-tight text-balance">Une idée pour la suite ?</h2>
+        <p className="mt-3 text-sm leading-6 text-pretty text-muted-foreground">
+          Connectez-vous pour écrire un dialogue, illustrer une scène ou retravailler cette planche avec l’agent.
+        </p>
+        <Link to="/sign-in" search={{ retour: returnTo }}
+          className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "mt-6 gap-2 rounded-full px-4 text-[13px]")}>
+          Se connecter à Trame
+          <ArrowRight aria-hidden="true" />
+        </Link>
+      </div>
     </section>
   );
 }
@@ -56,7 +56,7 @@ export function AgentSetup({ mode, provider = "openrouter", canChooseModel = fal
     </div>
   );
   return (
-    <div className={cn("min-h-0 overflow-y-auto px-4", reconnect ? "border-b bg-card py-3" : "flex-1 py-5")}>
+    <div className={cn("mx-auto min-h-0 w-full max-w-xl overflow-y-auto px-4", reconnect ? "border-b bg-card py-3" : "flex-1 py-5")}>
       {showOffer && (
         <>
           <TrameOffer />

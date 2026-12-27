@@ -19,12 +19,12 @@ export function MessageExchange({ draftKey, message, children }: {
 }) {
   const saved = "_id" in message;
   return (
-    <li className="space-y-4 px-4 py-4 text-[13px] leading-5 [overflow-wrap:anywhere]">
+    <li className="space-y-5 px-4 py-5 text-sm leading-[1.65] @min-[600px]/chat:px-6 @min-[600px]/chat:text-[15px] [overflow-wrap:anywhere]">
       <article
         aria-label="Votre message"
-        className="ml-auto w-fit max-w-[92%] space-y-1.5 rounded-lg rounded-tr-sm border border-brand/25 bg-accent/70 px-3 py-2.5"
+        className="ml-auto w-fit max-w-[88%] space-y-1.5 rounded-2xl bg-muted px-4 py-2.5"
       >
-        <h3 className="text-[11px] leading-4 font-semibold text-accent-foreground">Vous</h3>
+        <h3 className="sr-only">Vous</h3>
         {message.text && <p className="whitespace-pre-wrap">{message.text}</p>}
         {!!message.annotations?.length && <MessageAnnotations notes={message.annotations} />}
         {saved ? <MessageAttachments draftKey={draftKey} turn={message} />

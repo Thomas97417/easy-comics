@@ -10,6 +10,7 @@ import { useTurnProvider } from "./studio-agent";
 import { ConnectProvider } from "./connections";
 import type { OpenConnections, Turn } from "./types";
 import type { useProposal } from "./use-proposal";
+import { planningSteps } from "./work-plan";
 
 type Props = {
   turn: Turn;
@@ -60,8 +61,8 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
               {!!turn.retryPages && (
                 <p className="text-xs leading-5 text-muted-foreground">
                   {turn.retryPages > 1
-                    ? `La reprise conserve les ${turn.retryPages} pages de la demande initiale.`
-                    : "La reprise conserve la page de la demande initiale."}
+                    ? `La reprise réutilise ${turn.retryPages} pages existantes comme contexte.`
+                    : "La reprise réutilise la page existante comme contexte."}
                 </p>
               )}
               {failed && imageCount > 0 && (
@@ -72,6 +73,18 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
             </div>
           </div>
         </div>
+      )}
+      {failed && !!turn.savedStages && (
+        <p className="text-xs leading-5 text-muted-foreground" role="status">
+          {turn.savedStages === 1 ? "1 étape sauvegardée." : `${turn.savedStages} étapes sauvegardées.`}{" "}
+          {turn.resumeStep ? `À la reprise, l’agent va ${planningSteps[turn.resumeStep].toLowerCase()}.`
+            : "L’agent reprendra à l’étape suivante."}
+        </p>
+      )}
+      {failed && turn.pauseRequested && !turn.savedStages && (
+        <p className="text-xs leading-5 text-muted-foreground" role="status">
+          Aucune étape validée. La préparation recommencera à partir de la demande d’origine.
+        </p>
       )}
       {hasChanges && (
         <div className="flex flex-wrap gap-2" aria-busy={proposal.loading}>
@@ -116,7 +129,7 @@ export function TurnActivity({ turn, imageCount, busy, connections, openConnecti
           onClick={() => run(() => resume({ id: turn._id, model }))}
         >
           <RotateCw aria-hidden="true" className="text-primary" />
-          {imageCount ? "Reprendre la génération" : "Réessayer"}
+          {imageCount ? "Reprendre la génération" : turn.savedStages ? "Reprendre la préparation" : "Réessayer"}
         </Button>
       )}
       {!proposal.working && !hasChanges && (

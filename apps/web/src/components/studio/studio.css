@@ -1,8 +1,5 @@
 .studio-layout {
   --studio-child: #2786ff;
-  --studio-left-min: 230px;
-  --studio-right-min: 320px;
-  --studio-canvas-min: 360px;
 }
 
 /* Keep the tools in the dialog's focus scope, but position them against the viewport.
@@ -114,22 +111,6 @@ body > .storyboard-tools {
   box-shadow: 0 1px 5px rgb(0 0 0 / 25%);
 }
 
-@media (width >= 64rem) {
-  .studio-layout {
-    grid-template-columns:
-      minmax(var(--studio-left-min), calc(var(--studio-left-min) + var(--studio-left-extra)))
-      minmax(var(--studio-canvas-min), 1fr)
-      minmax(var(--studio-right-min), calc(var(--studio-right-min) + var(--studio-right-extra)));
-  }
-}
-
-@media (width >= 80rem) {
-  .studio-layout {
-    --studio-left-min: 248px;
-    --studio-right-min: 360px;
-  }
-}
-
 .studio-section-split:not(:has(> section[data-closed])) > section:first-child {
   flex: 0 0 var(--studio-pages-height, calc((100% - 1px) / 2));
 }
@@ -149,6 +130,10 @@ body > .storyboard-tools {
 .dark .studio-workspace {
   --grid-dot: var(--border);
   background-color: var(--surround);
+}
+
+.studio-reader > .comic-reader:not(.reader-fullscreen) {
+  height: 100%;
 }
 
 .studio-paper {

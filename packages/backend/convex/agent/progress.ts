@@ -1,14 +1,23 @@
 "use node";
-import { parsePartialJSON, type ChatMiddleware } from "@tanstack/ai";
+import { isDeepStrictEqual } from "node:util";
+import { parsePartialJSON, type ChatMiddleware, type ModelMessage } from "@tanstack/ai";
 import { planningTools, type PlanningOperation, type PlanningUsage } from "../../agent/activity";
 import { checkScope, layoutFocus, toolDetail, toolFocus, toolTarget } from "../../agent/activity-details";
 import type { AgentContext } from "../../agent/commands";
 import { attemptCharge } from "../../agent/costs";
-import { maxPlanningCalls, providerForModel } from "../../agent/models";
+import { providerForModel } from "../../agent/models";
 import type { Doc } from "../_generated/dataModel";
 import { ProviderError, type Reference } from "./generation";
 
 const maxTools = 8;
+
+type Consultation = { name: PlanningOperation["tool"]; args: unknown; call: number; index: number };
+export type ToolHistory = { messages: ModelMessage[]; consulted: Consultation[]; closed: boolean };
+
+// Only an actual SDK tool round can produce this value, never JSON from the model.
+export class ToolRound {
+  constructor(readonly messages: ModelMessage[]) {}
+}
 
 function needsReview(result: unknown) {
   if (!result || typeof result !== "object") return false;
@@ -35,19 +44,31 @@ export function trackPlanning(...args: Parameters<typeof startPlanning>) {
 }
 
 export function startPlanning(
-  turn: Doc<"agentTurns">, publish: Publish, phases?: PlanningOperation[], context?: AgentContext, pages?: Reference[],
+  turn: Doc<"agentTurns">, publish: Publish,
+  { context, pages, director, history }: {
+    context?: AgentContext; pages?: Reference[]; director?: boolean; history?: ToolHistory;
+  } = {},
 ) {
-  const operations: PlanningOperation[] = phases ?? [];
-  // Provider IDs only correlate callbacks in this worker. Never publish them or tool inputs/results.
+  const operations = director ? [] : (turn.operations ?? []).filter((op): op is PlanningOperation => op.tool !== "illustration");
+  // Provider IDs, tool inputs and results must stay out of public progress.
   const pending = new Map<string, number>();
   const checks = new Map<number, { scope: string; call: number }>();
+  const consulted = history?.consulted ?? [];
+  for (const { index, name, args, call } of consulted) {
+    const scope = checkScope(name, args);
+    if (scope) checks.set(index, { scope, call });
+  }
   let published = Promise.resolve();
+  let lastCall: Pick<PlanningOperation, "startedAt" | "cost"> = { startedAt: Date.now() };
   let calls = 0;
   let priced = 0;
-  const startedAt = Date.now();
+  // Attempt totals span workers. turn.calls/spent also include earlier attempts.
+  const prior = director ? undefined : turn.planningUsage;
+  const priorCost = prior?.cost && prior.cost !== "included" ? prior.cost : undefined;
+  const startedAt = prior?.startedAt ?? Date.now();
   let tokens = 0;
   let spent = 0;
-  let toolCount = 0;
+  let toolsClosed = history?.closed ?? false;
   let partial = "";
   let nextUpdate = 0;
   let updates = 0;
@@ -56,7 +77,10 @@ export function startPlanning(
   function send(usageCost?: number) {
     const update: Progress = {
       operations: operations.map(op => ({ ...op })), partial, calls: (turn.calls ?? 0) + calls,
-      planningUsage: { startedAt, calls, tokens, cost: included ? "included" : { amount: spent, known: priced === calls } },
+      planningUsage: {
+        startedAt, calls: (prior?.calls ?? 0) + calls, tokens: (prior?.tokens ?? 0) + tokens,
+        cost: included ? "included" : { amount: (priorCost?.amount ?? 0) + spent, known: (priorCost?.known ?? true) && priced === calls },
+      },
       spent: turn.spent + (included ? 0 : spent), tokens: (turn.tokens ?? 0) + tokens,
       costKnown: turn.costKnown && (included || priced === calls),
       usageCost: included ? usageCost : undefined,
@@ -69,23 +93,42 @@ export function startPlanning(
   }
 
   const lastOperation = () => operations[operations.length - 1];
-  const inRepair = () => lastOperation()?.tool === "repairPlan";
+  const inStep = () => {
+    const op = lastOperation();
+    return director || (op?.status === "running" &&
+      (op.tool === "repairPlan" || op.tool === "planBatch" || op.tool === "planLettering" || op.tool === "reviewGraphics"));
+  };
   const middleware: ChatMiddleware = {
     name: "atelier",
-    async onConfig(ctx) {
+    async onConfig(ctx, config) {
       if (ctx.phase !== "beforeModel") return;
-      if (++calls > maxPlanningCalls) throw new ProviderError("Limite de conversation atteinte.");
+      if (!inStep() && config?.tools.length) {
+        // If a round yielded no new lookup, give the agent one chance to answer
+        // from the existing results. Some providers can ignore toolChoice.
+        if (toolsClosed) throw new ProviderError("L’agent répète ses consultations. Préparation arrêtée pour éviter une boucle.");
+        const previous = (prior?.calls ?? 0) + calls;
+        toolsClosed = consulted.length >= maxTools || (previous > 0 && !consulted.some(item => item.call === previous));
+      }
+      calls++;
+      lastCall = { startedAt: Date.now() };
       partial = "";
-      // Recheck the ticket before each paid call, including after local tools.
+      // Recheck cancellation and reserve quota before each paid call, including after local tools.
       await send();
-      if (!phases && !inRepair() && (calls === maxPlanningCalls || toolCount >= maxTools)) return { toolChoice: "none" };
+      if (toolsClosed && !inStep()) return { toolChoice: "none" };
     },
     async onBeforeToolCall(_, { toolName, toolCallId, args }) {
-      if (++toolCount > maxTools) return { type: "skip", result: { error: "Limite atteinte, fournis le plan final." } };
+      if (toolsClosed || consulted.length >= maxTools)
+        return { type: "skip", result: { error: "Limite des outils atteinte. Utilise les résultats disponibles." } };
       const tool = planningTools.find((name) => name === toolName);
       if (!tool) return;
+      // Only a previous round has returned results the model can reuse.
+      const call = (prior?.calls ?? 0) + calls;
+      if (consulted.some(item => item.call < call && item.name === tool && isDeepStrictEqual(item.args, args))) {
+        return { type: "skip", result: { error: "Consultation déjà effectuée. Réutilise son résultat." } };
+      }
+      consulted.push({ name: tool, args, call, index: operations.length });
       const scope = checkScope(tool, args);
-      if (scope) checks.set(operations.length, { scope, call: calls });
+      if (scope) checks.set(operations.length, { scope, call });
       pending.set(toolCallId, operations.length);
       const page = tool === "getPagePreview" && args && typeof args === "object" && "page" in args ? args.page : undefined;
       operations.push({
@@ -119,7 +162,7 @@ export function startPlanning(
     async onChunk(ctx, chunk) {
       // Only display the assistant's public message. Commands, arguments and
       // reasoning never reach the panel before validation.
-      if (phases || inRepair() || chunk.type !== "TEXT_MESSAGE_CONTENT" || Date.now() < nextUpdate || updates >= 30) return;
+      if (inStep() || chunk.type !== "TEXT_MESSAGE_CONTENT" || Date.now() < nextUpdate || updates >= 30) return;
       const draft = parsePartialJSON(ctx.accumulatedContent);
       if (typeof draft?.message !== "string") return;
       nextUpdate = Date.now() + 450;
@@ -129,9 +172,10 @@ export function startPlanning(
       await send();
     },
     async onUsage(_, usage) {
-      const phase = phases || inRepair() ? lastOperation() : undefined;
+      const phase = inStep() ? lastOperation() : undefined;
       const cost = typeof usage.cost === "number" && Number.isFinite(usage.cost) ? usage.cost : undefined;
-      if (phase?.status === "running") phase.cost = attemptCharge(turn.settings.chatModel, cost);
+      lastCall.cost = attemptCharge(turn.settings.chatModel, cost);
+      if (phase?.status === "running") phase.cost = lastCall.cost;
       if (cost !== undefined) {
         spent += cost;
         priced++;
@@ -142,7 +186,10 @@ export function startPlanning(
   };
   return {
     middleware, operations,
-    get remaining() { return maxPlanningCalls - calls; },
+    history: (messages: ModelMessage[]): ToolHistory => ({
+      messages: [...(history?.messages ?? []), ...messages], consulted, closed: toolsClosed,
+    }),
+    get lastCall() { return lastCall; },
     flush() {
       partial = "";
       return send();

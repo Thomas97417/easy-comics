@@ -66,7 +66,7 @@ export function ResumeChapter({ board, templates }: { board: Board; templates: (
   const summary = board.plan.summary.trim();
   return (
     <div className="m-auto w-full max-w-lg space-y-4 py-4">
-      <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">Reprendre le chapitre</h3>
+      <h3 className="text-xl font-semibold tracking-tight @min-[640px]/board:text-2xl">Reprendre le chapitre</h3>
       {summary ? (
         <button type="button" aria-label="Reprendre le scénario" onClick={board.showOverview}
           className="flex w-full cursor-pointer items-start gap-3 rounded-xl border bg-card p-3.5 text-left hover:bg-muted">

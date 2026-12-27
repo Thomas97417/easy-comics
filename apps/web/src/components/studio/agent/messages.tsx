@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef } from "react";
+import { useContext } from "react";
 import { StoryStudio } from "../script/story-studio";
 import { Check, ChevronUp, LoaderCircle, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
@@ -13,6 +13,7 @@ import { Storyboard } from "./storyboard";
 import { PlanningActivity } from "./planning-activity";
 import { WorkPlanPanel } from "./work-plan-panel";
 import { TraceNavigation } from "./trace-navigation";
+import { MessageViewport } from "./message-viewport";
 import { MessageExchange, type PendingMessage } from "./message-exchange";
 import { draftForTurn, type StoryboardDraft } from "./use-storyboard-draft";
 import { TurnActivity } from "./turn-activity";
@@ -85,32 +86,14 @@ export function Messages({
   connections,
   openConnections,
 }: Props) {
-  const viewport = useRef<HTMLDivElement>(null);
   const author = useContext(StoryStudio);
-  const keepLatestInView = useRef(true);
   const messages = pending ? [...turns, pending] : turns;
   const latest = messages.at(-1)?.requestId ?? turns.at(-1)?._id;
 
-  useEffect(() => {
-    keepLatestInView.current = true;
-  }, [latest, visible]);
-
-  useEffect(() => {
-    const scroll = viewport.current;
-    if (visible && scroll && keepLatestInView.current) scroll.scrollTop = scroll.scrollHeight;
-  }, [visible, latest, active?.status, active?.direction?.stage, active?.outputs.length, active?.partial, active?.calls, active?.operations?.length]);
-
   return (
-    <div
-      ref={viewport}
-      className="studio-scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:auto]"
-      onScroll={(event) => {
-        const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
-        keepLatestInView.current = scrollHeight - scrollTop - clientHeight < 72;
-      }}
-    >
+    <MessageViewport visible={visible} latest={latest}>
       {(loadEarlier || loadingEarlier) && (
-        <div className="border-b px-4 py-2">
+        <div className="mx-auto max-w-3xl px-5 py-2">
           <Button
             variant="ghost"
             size="sm"
@@ -127,7 +110,7 @@ export function Messages({
           </Button>
         </div>
       )}
-      <ol aria-label="Conversation avec l’agent" className="divide-y">
+      <ol aria-label="Conversation avec l’agent" className="mx-auto max-w-3xl">
         {messages.map((turn) => {
           if (!("_id" in turn)) return <MessageExchange key={turn.requestId} draftKey={draftKey} message={turn} />;
           const plan: AgentPlan | undefined = turn.plan ? JSON.parse(turn.plan) : undefined;
@@ -200,6 +183,6 @@ export function Messages({
           );
         })}
       </ol>
-    </div>
+    </MessageViewport>
   );
 }

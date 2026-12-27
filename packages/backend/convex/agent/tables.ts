@@ -59,6 +59,14 @@ const narration = { excerpt: v.string(), illustrated: v.boolean() };
 export const narrativeInput = v.object({ ...narrativePage, ...narration });
 const memoryPage = v.object({ ...narrativePage, summary: v.optional(v.string()), corrected: v.optional(v.boolean()) });
 export const narrativeNote = v.object({ page: v.number(), summary: v.string() });
+// Only a fully validated, cumulative draft can become a resume point. It is
+// never a published plan, an approval, or part of the conversation history.
+export const planningDraft = v.object({
+  plan: v.string(),
+  nextStep: v.union(v.literal("continue"), v.literal("lettering"), v.literal("graphics"), v.literal("effects"), v.literal("sounds")),
+  notes: v.optional(v.array(narrativeNote)),
+  title: v.optional(v.string()),
+});
 export const continuityIssue = v.object({ image: v.number(), correction: v.string() });
 export const status = v.union(
   v.literal("planning"),
@@ -164,6 +172,10 @@ export const agentTables = {
     storyGuide: v.optional(v.string()),
     status,
     plan: v.optional(v.string()),
+    checkpoint: v.optional(planningDraft.extend({ stages: v.number(), operationCount: v.number() })),
+    pauseRequested: v.optional(v.literal(true)),
+    // Encrypted, single-use input for a tool follow-up or a repair. Cleared on pickup.
+    pendingInput: v.optional(v.string()),
     excluded: v.optional(v.array(v.string())),
     links: v.optional(appliedLinks),
     partial: v.optional(v.string()),

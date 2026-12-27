@@ -8,7 +8,7 @@ import { ComicStudio } from "./comic-studio";
 import { SavedComicStudio } from "./saved-comic-studio";
 import { StudioMessage, StudioSignIn } from "./studio-message";
 
-type Props = { draftKey: string; conversation: string | null };
+type Props = { draftKey: string; conversation?: string | null };
 
 export function AgentProjectStudio({ draftKey, conversation }: Props) {
   const { isAuthenticated, isLoading } = useConvexAuth();

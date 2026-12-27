@@ -1,34 +1,32 @@
 "use node";
-import { chat, maxIterations, type FinishInfo, type ImagePart, type ModelMessage, type TextPart } from "@tanstack/ai";
-import { createGeminiChat } from "@tanstack/ai-gemini";
-import { createOpenaiChat } from "@tanstack/ai-openai";
-import { createOpenRouterText } from "@tanstack/ai-openrouter";
+import type { ImagePart, TextPart } from "@tanstack/ai";
 import type { AgentContext } from "../../agent/commands";
-import { needsComposition } from "../../agent/composition";
-import { planInStages, reviewGraphics, type StageRequest } from "./stages";
-import { correctionPrompt, planStep } from "./corrections";
-import { chatModels, maxPlanningCalls } from "../../agent/models";
+import { continuePlan, type StageRequest } from "./stages";
+import { correctionPrompt, planStep, type RepairInput } from "./corrections";
+import { chatModels } from "../../agent/models";
 import { narrativeTargets } from "../../agent/narrative";
 import type { Doc } from "../_generated/dataModel";
-import { geminiConfig, openaiConfig } from "./direct";
-import { imagePart, PlanFormatError, planTokenLimit, ProviderError, providerTimeout, type Reference } from "./generation";
-import { readRouterPlan } from "./openrouter";
-import { openRouterError } from "./routerErrors";
+import { checkPlan, imagePart, ProviderError, type Reference } from "./generation";
+import { requestModel } from "./modelRequest";
 import { providerSchema } from "./planSchema";
-import { imageInstructions, instructions, memoryInstructions, pageInstructions, storyInstructions, toolInstructions } from "./prompt";
-import { startPlanning, type Publish } from "./progress";
-import { studioTools } from "./tools";
+import {
+  decisionInstructions, imageInstructions, instructions, memoryInstructions, pageInstructions,
+  storyInstructions, toolInstructions,
+} from "./prompt";
+import { startPlanning, type Publish, type ToolHistory } from "./progress";
+import { studioTools, toolMessages } from "./tools";
+
+export type PendingInput = { repair: RepairInput } | { history: ToolHistory };
 
 export async function planRequest(
   key: string, turn: Doc<"agentTurns">, text: string, context: AgentContext, references: Reference[], publish: Publish,
-  suggestTitle = false,
-): Promise<unknown> {
+  suggestTitle = false, pending?: PendingInput,
+) {
   const model = chatModels[turn.settings.chatModel as keyof typeof chatModels];
   if (!model) throw new ProviderError("Modèle de conversation indisponible.");
   const parts: (TextPart | ImagePart)[] = [{ type: "text", content: text }];
   for (const reference of references) parts.push({ type: "text", content: reference.label }, imagePart(reference));
   const remember = narrativeTargets(turn.narrative).length > 0;
-  const staged = !turn.revisionOf && !turn.annotations?.length && needsComposition(turn.text);
   const prompts = [
     instructions, pageInstructions(context.webtoon), imageInstructions,
     ...(turn.storyGuide ? [storyInstructions] : []),
@@ -64,116 +62,37 @@ export async function planRequest(
       "les identifiants actuels de readProject. Demande une précision uniquement si la cible reste ambiguë.",
     );
   }
-  const deadline = Date.now() + providerTimeout;
   const { webtoon } = context;
-  const stageRequest: StageRequest = (phase, instruction, data, tracker) => {
-    const title = suggestTitle && phase === "artwork";
-    const schema = providerSchema({ remember: remember && phase === "artwork", suggestTitle: title, phase, webtoon });
-    return requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify(data) }],
-      [...prompts, ...(title ? [titlePrompt] : []), instruction], schema, tracker, deadline);
+  const { checkpoint } = turn;
+  const history = pending && "history" in pending ? pending.history : undefined;
+  const repair = pending && "repair" in pending ? pending.repair : undefined;
+  const pages = references.filter(r => r.page);
+  const session = startPlanning(turn, publish, { context, history, pages });
+  const { middleware, operations } = session;
+  const stageRequest: StageRequest = (phase, instruction, data, correction) => {
+    const decide = !correction && (phase === "continue" || phase === "lettering");
+    const guidance = correction ? correctionPrompt : decide ? decisionInstructions : "Termine la proposition à cette étape.";
+    return requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify({ ...data, correction }) }],
+      [...prompts, instruction, guidance], providerSchema({ phase, webtoon, decide }), middleware);
   };
-  if (staged) return planInStages(turn, context, publish, deadline, stageRequest);
+  if (checkpoint) {
+    const { plan } = checkPlan(JSON.parse(checkpoint.plan), context);
+    const result = await continuePlan(plan, checkpoint.nextStep, context, session, stageRequest, repair);
+    return { ...result, operations, notes: checkpoint.notes, title: checkpoint.title };
+  }
+
   const planningPrompts = suggestTitle ? [...prompts, titlePrompt] : prompts;
-  const outputSchema = providerSchema({ remember, suggestTitle, webtoon });
   const router = model.provider === "openrouter" || model.provider === "trame";
-  const toolSchema = router ? undefined : remember || suggestTitle ? providerSchema({ webtoon }) : outputSchema;
-  const session = startPlanning(turn, publish, undefined, context, references.filter(r => r.page));
-  const { plan, meta } = await planStep({
-    session, context, deadline,
+  const messages = history && await toolMessages(history.messages, pages);
+  const first = await planStep({
+    session, context, repair,
     request: correction => correction
       ? requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify({ correction }) }],
-          [...planningPrompts, correctionPrompt], outputSchema, session.middleware, deadline)
-      : requestModel(key, turn, parts, [...planningPrompts, toolInstructions], outputSchema, session.middleware, deadline,
-          studioTools(context, turn, references, toolSchema)),
+          [...planningPrompts, correctionPrompt], providerSchema({ remember, suggestTitle, webtoon }), middleware)
+      : requestModel(key, turn, parts, [...planningPrompts, toolInstructions, decisionInstructions],
+          providerSchema({ remember, suggestTitle, webtoon, decide: true }), middleware,
+          studioTools(context, turn, references, router ? undefined : providerSchema({ webtoon })), messages),
   });
-  const reviewed = turn.revisionOf || turn.annotations?.length ? plan :
-    await reviewGraphics(turn, plan, context, session, deadline, stageRequest);
-  return { ...meta, ...reviewed };
-}
-
-export async function requestModel(
-  key: string, turn: Doc<"agentTurns">, parts: (TextPart | ImagePart)[], systemPrompts: string[],
-  outputSchema: Record<string, unknown>, tracker: ReturnType<typeof startPlanning>["middleware"], deadline: number,
-  tools?: ReturnType<typeof studioTools>,
-) {
-  const model = chatModels[turn.settings.chatModel as keyof typeof chatModels];
-  const router = model.provider === "openrouter" || model.provider === "trame";
-  const messages: ModelMessage[] = [{ role: "user", content: parts }];
-  const middleware = [tracker];
-  const remaining = deadline - Date.now();
-  if (remaining <= 0) throw new ProviderError("Délai de préparation dépassé.");
-  let completion: FinishInfo | undefined;
-  if (router) {
-    // Vertex rejects response_format + tools (400 INVALID_ARGUMENT), even though
-    // AI Studio accepts them for the same OpenRouter model. Keep outputSchema off
-    // tool-enabled requests. Independent composition passes can use JSON mode.
-    systemPrompts.push(
-      "Pour la réponse finale, fournis uniquement un objet JSON conforme à ce schéma, sans Markdown. Commence par message.\n" +
-        JSON.stringify(outputSchema),
-    );
-    middleware.push({ name: "openrouter-plan", onFinish(_, result) { completion = result; } });
-  }
-  const abortController = new AbortController();
-  let httpStatus: number | undefined;
-  let routerError: ProviderError | undefined;
-  const options = {
-    messages, threadId: turn._id, stream: true as const, debug: false, abortController,
-    // The adapters can drop the HTTP status when parsing a provider error.
-    wrapFetch: (next: typeof fetch) => async (input: RequestInfo | URL, init?: RequestInit) => {
-      const response = await next(input, init);
-      httpStatus = response.ok ? undefined : response.status;
-      if (router && httpStatus === 400) {
-        const detail = await response.clone().text().catch(() => "");
-        routerError = openRouterError(httpStatus, undefined, detail);
-      }
-      return response;
-    },
-    systemPrompts, middleware,
-    tools,
-    agentLoopStrategy: maxIterations(tools ? maxPlanningCalls : 1),
-  };
-  const timeout = setTimeout(() => abortController.abort(), remaining);
-  try {
-    const stream = router
-      ? chat({
-          ...options,
-          // Hydrogen is available on OpenRouter but missing from the adapter's generated model list.
-          adapter: createOpenRouterText(model.model as Parameters<typeof createOpenRouterText>[0], key, {
-            appTitle: "Trame", timeoutMs: providerTimeout, retryConfig: { strategy: "none" },
-          }),
-          modelOptions: { maxCompletionTokens: planTokenLimit, ...(!tools && { responseFormat: { type: "json_object" as const } }) },
-        })
-      : model.provider === "gemini"
-        ? chat({
-            ...options,
-            outputSchema,
-            adapter: createGeminiChat(model.model, key, geminiConfig),
-            modelOptions: { maxOutputTokens: planTokenLimit },
-          })
-        : chat({
-            ...options,
-            outputSchema,
-            adapter: createOpenaiChat(model.model, key, openaiConfig),
-            modelOptions: { store: false, max_output_tokens: planTokenLimit },
-          });
-
-    let plan: unknown;
-    for await (const event of stream) {
-      if (event.type === "CUSTOM" && event.name === "structured-output.complete") plan = event.value.object;
-      if (event.type === "RUN_ERROR") {
-        if (routerError) throw routerError;
-        if (String(event.code).startsWith("structured-output")) throw new PlanFormatError("Réponse incomplète. Réduisez le nombre de cases.");
-        const status = httpStatus ?? Number(event.code);
-        if (router && status) {
-          throw openRouterError(status, undefined, JSON.stringify(event.rawEvent ?? event.message));
-        }
-        throw Object.assign(new Error(event.message), { code: event.code, status });
-      }
-    }
-    if (completion) plan = readRouterPlan(completion);
-    if (!plan || abortController.signal.aborted) throw new ProviderError("Demande interrompue. Vérifiez la facturation avant de reprendre.");
-    return plan;
-  } finally {
-    clearTimeout(timeout);
-  }
+  const meta = "meta" in first ? first.meta : undefined;
+  return { ...first, operations, notes: meta?.memory, title: meta?.conversationTitle };
 }

@@ -12,8 +12,10 @@ import { TraceAction, TraceActions } from "./trace-action";
 const icons = {
   directComposition: ScanSearch,
   compareComposition: ClipboardCheck,
+  planBatch: Layers3,
   planArtwork: Image,
   planLettering: ScanText,
+  reviewGraphics: ScanSearch,
   repairPlan: Wrench,
   inspectPage: FileText,
   inspectLayer: Layers3,

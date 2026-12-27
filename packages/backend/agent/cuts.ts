@@ -94,7 +94,8 @@ export function cutParts(frame: Size, command: PanelCut, splits?: number[][]) {
 // to the same branch, including downstream T-junctions and relative angles.
 export function reviseDivider(frame: Size, command: PanelCut, index: number, { from, to }: Pick<Cut, "from" | "to">) {
   const line = command.cuts?.[index] ?? (index === 0 && command.secondId ? command : undefined);
-  if (command.fixed || !line?.from || !line.to) return;
+  // Older or unspecified cuts keep their original coordinates.
+  if (command.fixed !== false || !line?.from || !line.to) return;
   for (const key of ["x", "y"] as const) {
     const span = line.from[key] - line.to[key];
     if (Math.abs(span) === 1 ? line.from[key] !== from[key] || line.to[key] !== to[key]

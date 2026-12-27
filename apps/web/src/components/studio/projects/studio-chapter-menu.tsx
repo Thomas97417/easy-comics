@@ -1,15 +1,13 @@
-import { Check, ChevronDown, LockKeyhole, Plus } from "lucide-react";
-import { type ReactNode, useContext, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Check, LockKeyhole, Plus } from "lucide-react";
+import type { ReactNode } from "react";
 import {
-  DropdownMenu, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import type { OwnedSeries } from "@/lib/comic/cloud";
 import { newChapterSearch } from "@/lib/comic/studio-session";
 import { StudioMenu } from "../studio-controls";
-import { ProjectTabContext, type StudioSearch } from "./project-tab";
+import type { StudioSearch } from "./project-tab";
 import { StudioChapterDrafts } from "./studio-chapter-drafts";
-import { useStory } from "../script/story-studio";
 import type { StudioChapterLists } from "./use-studio-chapter-lists";
 
 type Props = {
@@ -23,54 +21,21 @@ type Props = {
   scheduled: boolean;
 };
 
-export function StudioChapterMenu(props: Props) {
-  const { series, chapter, title, scheduled } = props;
-  const tab = useContext(ProjectTabContext);
-  const [open, setOpen] = useState(false);
-  const { chapterLists: lists } = useStory();
-  const nextChapter = series.chapterCount + 1;
-  const number = chapter ?? nextChapter;
-  const draft = scheduled ? "Programmé" : "Brouillon";
-  const label = `Chapitre ${number} · ${title}${chapter === undefined ? " · " + draft : ""}`;
-
-  return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger
-        aria-label={label} title={label}
-        aria-busy={open && !lists || undefined}
-        render={
-          <Button
-            type="button" variant="ghost"
-            className="h-7 min-w-0 shrink gap-1 rounded-md px-1.5 text-xs font-semibold @xs:gap-1.5 @xs:text-[13px] @md:text-sm"
-          />
-        }
-      >
-        <span className="shrink-0">
-          <span className="hidden @md:inline">Chapitre </span><span className="@md:hidden">Ch. </span>{number}
-        </span>
-        <span className="text-muted-foreground" aria-hidden="true">·</span>
-        <span className="truncate">{title}</span>
-        <ChevronDown className="size-3.5 text-muted-foreground" />
-      </DropdownMenuTrigger>
-      {/* L’éditeur masqué suspend les animations. Démonter le menu avant le changement d’onglet. */}
-      {open && <ChapterMenuContent {...props} lists={lists} onChoose={target => tab?.openProject(target)} />}
-    </DropdownMenu>
-  );
-}
-
 type ContentProps = Props & {
   lists?: StudioChapterLists;
   draftsOnly?: boolean;
+  anchor?: HTMLElement | null;
+  side?: "right" | "bottom";
   onChoose: (target: StudioSearch) => void;
   onCurrent?: () => void;
 };
 
 export function ChapterMenuContent({ children, series, projectId, chapter, title, scheduled, draftKey, pageCount,
-  lists, onChoose, onCurrent, draftsOnly }: ContentProps) {
+  lists, onChoose, onCurrent, draftsOnly, anchor, side }: ContentProps) {
   const nextChapter = series.chapterCount + 1;
   const number = chapter ?? nextChapter;
   return (
-    <StudioMenu className="flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden">
+    <StudioMenu anchor={anchor} side={side} className="flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl [&_[role=menuitem]]:text-[13px]">
       <DropdownMenuGroup className="studio-scroll-area min-h-0 overflow-y-auto">
         {children}
         <DropdownMenuLabel className="truncate">{draftsOnly ? `Développer dans le chapitre ${nextChapter}` : series.title}</DropdownMenuLabel>

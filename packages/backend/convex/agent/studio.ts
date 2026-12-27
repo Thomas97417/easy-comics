@@ -80,7 +80,8 @@ export const conversations = query({
           thread?.completion?.at ?? 0),
         working: thread?.working ?? (turn?.status === "planning" || turn?.status === "drawing"),
         // Reading the notification does not resolve a pending decision.
-        pendingStatus: turn?.status === "approval" || turn?.status === "ready" || turn?.status === "failed"
+        pendingStatus: turn?.pauseRequested ? "paused" as const
+          : turn?.status === "approval" || turn?.status === "ready" || turn?.status === "failed"
           ? turn.status : undefined,
         completion: thread?.completion,
         proposal: turn ? summarizeProposal(turn) : undefined,
@@ -303,7 +304,10 @@ export const messages = query({
           imageQuota: (status === "approval" || (status === "failed" && !!plan) || turn.direction?.stage === "review") &&
             providerForModel(settings.imageModel) === "trame"
             ? await imageEstimate(ctx, turn) : undefined,
-          retryPages: status === "failed" && !plan ? turn.narrative?.length : undefined,
+          savedStages: turn.checkpoint?.stages,
+          resumeStep: turn.checkpoint?.nextStep,
+          pauseRequested: turn.pauseRequested,
+          retryPages: status === "failed" && !plan && !turn.checkpoint && !turn.pauseRequested ? turn.narrative?.length : undefined,
           scope: pending && context ? { active: context.active, selection: context.selection } : { active: "", selection: [] },
           excluded: turn.excluded,
           sourceIds: status === "approval" ? turn.sources.map((s) => s.layerId) : undefined,

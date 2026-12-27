@@ -16,7 +16,7 @@ import type { Comic, ComicPage, Layer } from "../model";
 import { encodeComicFile } from "../project-file";
 import { readProject } from "./project";
 
-export type Scope = { active: string; selection: string[]; refineCuts?: boolean };
+export type Scope = { active: string; selection: string[] };
 type ProposalIds = { pageIds: ReadonlyMap<string, string>; layerIds: ReadonlyMap<string, string> };
 
 export function compose(
@@ -124,7 +124,7 @@ export function compose(
         layers = moveArtwork(layers, c, resolve, groupId);
         break;
       case "cutPanel": {
-        const flexible = scope.refineCuts && !draft && !c.fixed && !plan.commands.some(other =>
+        const flexible = !draft && c.fixed === false && !plan.commands.some(other =>
           other !== c && other.tool === "cutPanel" && (other.id === c.id || newFrameIds(c).includes(other.id)));
         const cut = flexible ? refineCut(layers, resolve(c.id), c) : c;
         if (cut !== c) cutAdjustments.set(page.id, (cutAdjustments.get(page.id) ?? 0) + 1);

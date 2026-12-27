@@ -20,7 +20,7 @@ export function NewProject({ dialog, onOpen, initialWebtoon }: {
       <DialogHeader>
         <DialogTitle>{blank ? "Nouveau projet" : "Ouvrir un exemple"}</DialogTitle>
         <DialogDescription>
-          Le brouillon s’ouvrira dans un nouvel onglet de l’atelier.
+          Le brouillon rejoindra les projets ouverts dans l’atelier.
         </DialogDescription>
       </DialogHeader>
       <FormatPicker webtoon={webtoon} onChange={setWebtoon} />

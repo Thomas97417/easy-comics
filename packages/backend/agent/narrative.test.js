@@ -58,7 +58,7 @@ test("après le 400 Vertex, la reprise consulte les quatre pages avec les outils
     function: { name: "inspectPage", arguments: JSON.stringify({ pageId: "p4", offset: 0 }) },
   }] }));
   await alice.mutation(agent.turns.resume, { id });
-  await queued.shift()();
+  while (queued.length) await queued.shift()();
   const [input, init] = globalThis.fetch.mock.calls[1];
   const retry = await new Request(input, init).json();
   const parts = retry.messages[1].content;

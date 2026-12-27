@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
@@ -8,23 +8,10 @@ import { useAgentPanelView } from "./agent-notifications";
 import { backgroundActivity } from "./conversations/activity";
 import type { ConversationKey, ConversationSummary } from "./types";
 
-const desktopQuery = "(min-width: 1024px)";
-
-function subscribeToDesktop(change: () => void) {
-  const media = window.matchMedia?.(desktopQuery);
-  media?.addEventListener("change", change);
-  return () => media?.removeEventListener("change", change);
-}
-
-function isDesktop() {
-  return window.matchMedia?.(desktopQuery).matches ?? false;
-}
-
 type Options = {
   draftKey: string;
   ready: boolean;
-  agent: boolean;
-  open: boolean;
+  visible: boolean;
   focus?: string | null;
   onOpen: () => void;
 };
@@ -96,10 +83,8 @@ function useConversationSelection(draftKey: string, summaries: ConversationSumma
   return { conversations, current, selected, select, draftId: created ? undefined : draftId, start };
 }
 
-export function useAgentConversations({ draftKey, ready, agent, open, focus, onOpen }: Options) {
+export function useAgentConversations({ draftKey, ready, visible, focus, onOpen }: Options) {
   const { isAuthenticated } = useConvexAuth();
-  const desktop = useSyncExternalStore(subscribeToDesktop, isDesktop, () => false);
-  const visible = agent && (open || desktop);
   const summaries = useQuery(api.agent.studio.conversations, isAuthenticated && ready ? { draftKey } : "skip");
   const markRead = useMutation(api.agent.studio.markCompletionRead);
   const { conversations, current, selected, select, draftId, start } = useConversationSelection(draftKey, summaries, focus);

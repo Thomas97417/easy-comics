@@ -124,7 +124,7 @@ export function StoryCanvas({ board }: { board: Board }) {
           }} />
       )}
       <div ref={controls} className={cn("pointer-events-none @container absolute inset-0 z-20 [&>div]:pointer-events-auto",
-        board.panelOpen && "max-md:bottom-(--panel-height) md:right-(--panel-width)")}>
+        board.panelOpen && "@max-[768px]/board:bottom-(--panel-height) @min-[768px]/board:right-(--panel-width)")}>
         {linking && (
           <div className="absolute inset-x-3 top-3 mx-auto flex w-fit max-w-[94%] items-center gap-2 rounded-lg border border-primary/40 bg-card px-3 py-1 shadow-md">
             <span className="truncate">Relier « {beatTitle(linking)} » à une carte ou cliquer dans le vide pour en créer une</span>

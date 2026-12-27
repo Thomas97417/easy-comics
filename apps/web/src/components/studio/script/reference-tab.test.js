@@ -56,8 +56,8 @@ test("Trame donne accès aux références du brouillon avant d’ouvrir l’agen
   expect(dialog.getByRole("heading", { name: /Références jointes.*1/ })).toBeTruthy();
   expect(within(dialog.getByRole("list", { name: "Pour cette conversation" })).getByText("Extraits de la trame")).toBeTruthy();
   click("Terminer");
-  const modes = within(studio.ui.getByRole("group", { name: "Panneau de droite" }));
-  expect(modes.getByRole("button", { name: "Propriétés", pressed: true })).toBeTruthy();
+  const modes = within(studio.ui.getByRole("group", { name: "Vues du projet" }));
+  expect(modes.getByRole("button", { name: "Planches", pressed: true })).toBeTruthy();
   await act(async () => fireEvent.click(modes.getByRole("button", { name: "Agent IA" })));
   const references = studio.button(/Références · Mémoire narrative désactivée/);
   expect(references.textContent).toContain("Extraits de la trame");
@@ -67,7 +67,7 @@ test("Trame donne accès aux références du brouillon avant d’ouvrir l’agen
   expect(reopened.getByRole("switch", { name: /Inclure la mémoire narrative/ }).getAttribute("aria-checked")).toBe("false");
   fireEvent.click(reopened.getByRole("button", { name: "Retour à la conversation" }));
   expect(calls).toEqual([]);
-  fireEvent.click(modes.getByRole("button", { name: "Propriétés" }));
+  fireEvent.click(modes.getByRole("button", { name: "Planches" }));
   const again = await openBoard(studio);
   expect(again.dialog.getByRole("tab", { name: "Chapitre", selected: true })).toBeTruthy();
   again.tab("Références IA");

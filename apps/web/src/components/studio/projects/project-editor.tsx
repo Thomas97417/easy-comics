@@ -13,7 +13,7 @@ export function ProjectEditor({ search, conversation }: { search: StudioSearch; 
   const { projet, brouillon } = search;
   if (projet) return <SavedComicStudio projectId={projet} conversation={conversation} />;
   if (brouillon && search.conversation !== undefined) {
-    return <AgentProjectStudio draftKey={brouillon} conversation={conversation ?? null} />;
+    return <AgentProjectStudio draftKey={brouillon} conversation={conversation} />;
   }
   if (brouillon) return <NewDraft search={search} draftKey={brouillon} conversation={conversation} />;
   return <ComicStudio conversation={conversation} />;
