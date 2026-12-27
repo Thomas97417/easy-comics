@@ -1,11 +1,11 @@
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { TabsTrigger } from "@/components/ui/tabs";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import { ChapterMenuContent } from "../projects/studio-chapter-menu";
+import { shortChapterTitle } from "@/lib/comic/format";
+import { ChapterLabel, ChapterMenuContent } from "../projects/studio-chapter-menu";
 import { IconButton } from "../studio-controls";
-import { useStory } from "./story-studio";
 import type { useChapterNavigation } from "./use-chapter-navigation";
 
 type Props = {
@@ -14,35 +14,32 @@ type Props = {
 };
 
 export function ChapterNavigation({ editor, navigation }: Props) {
+  const menuAnchor = useRef<HTMLDivElement>(null);
   const { series, project, lists, number, open, setOpen, jump, busy, previous, next } = navigation;
   const { title, pages } = editor.comic;
-  const { view } = useStory();
-  const label = `Chapitre ${number} · ${title}` +
+  const name = shortChapterTitle(title, series.title, number);
+  const label = `Chapitre ${number}` + (name ? " · " + name : "") +
     (project?.chapter ? "" : project?.scheduledAt ? " · Programmé" : " · Brouillon");
   return (
-    <>
-      <IconButton size="icon-sm" label="Chapitre précédent" disabled={busy || previous === undefined}
+    <div ref={menuAnchor} role="group" aria-label="Navigation entre les chapitres"
+      className="flex min-w-0 flex-1 items-center rounded-lg bg-muted/50 ring-1 ring-border ring-inset @min-[840px]/script:max-w-80">
+      <IconButton size="icon-lg" label="Chapitre précédent" disabled={busy || previous === undefined}
         onClick={() => previous !== undefined && jump(previous)}><ChevronLeft /></IconButton>
-      <TabsTrigger value="chapter" aria-label="Chapitre" aria-description={label} title={label}
-        onClick={() => { if (view === "chapter" && !busy) setOpen(true); }}
-        className="peer min-w-0 flex-none cursor-pointer gap-1 rounded-l-md border-r-0 pl-2 font-semibold @max-[640px]/script:px-1 @min-[1024px]/script:w-55 @min-[1280px]/script:w-64">
-        <span className="@min-[640px]/script:hidden">Ch. {number}</span>
-        <span className="hidden @min-[640px]/script:inline">Chapitre {number}</span>
-        <span className="hidden truncate font-medium @min-[1024px]/script:inline">· {title}</span>
-      </TabsTrigger>
       <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger aria-label="Choisir un chapitre" title={"Choisir un chapitre · " + label}
-          disabled={busy} render={<Button size="icon-sm" variant="ghost"
-            className="h-[calc(100%-1px)] cursor-pointer rounded-r-md border-l-0 text-foreground/75 hover:bg-background peer-data-active:bg-background dark:peer-data-active:border-input dark:peer-data-active:bg-input/30" />}>
-          <ChevronDown />
+        <DropdownMenuTrigger aria-label="Choisir un chapitre" aria-description={label} title={label}
+          disabled={busy} render={<Button variant="ghost" size="lg"
+            className="min-w-0 flex-1 justify-start gap-2 border-x-border px-2 hover:bg-muted dark:hover:bg-muted" />}>
+          <span className="truncate"><ChapterLabel number={number} title={name} /></span>
+          <ChevronDown className="ml-auto size-3.5 text-muted-foreground" />
         </DropdownMenuTrigger>
-        {open && <ChapterMenuContent series={series} lists={lists} chapter={project?.chapter} draftsOnly={navigation.draftsOnly}
+        {open && <ChapterMenuContent anchor={menuAnchor} className="w-(--anchor-width) min-w-0 rounded-lg ring-inset"
+          series={series} lists={lists} chapter={project?.chapter} draftsOnly={navigation.draftsOnly}
           projectId={project?._id} scheduled={!!project?.scheduledAt}
           draftKey={editor.draftKey} pageCount={pages.length} title={title}
           onChoose={navigation.choose} onCurrent={navigation.current} />}
       </DropdownMenu>
-      <IconButton size="icon-sm" label="Chapitre suivant" disabled={busy || next === undefined}
+      <IconButton size="icon-lg" label="Chapitre suivant" disabled={busy || next === undefined}
         onClick={() => next !== undefined && jump(next)}><ChevronRight /></IconButton>
-    </>
+    </div>
   );
 }
