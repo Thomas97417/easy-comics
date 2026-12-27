@@ -191,13 +191,27 @@ test("en vue partagée, un tiroir temporaire préserve le panneau déjà ouvert 
   expect(expanded("Pages et calques")).toBe(false);
 });
 
+test("sur un écran étroit, le chevron sépare l’agent du premier onglet ouvert", async () => {
+  enableSplit(480);
+  const { button } = await mount();
+  const arrow = button("Agent IA").parentElement.nextElementSibling;
+  expect(arrow.matches("svg.lucide-chevron-right")).toBe(true);
+  expect(arrow.getAttribute("aria-hidden")).toBe("true");
+  expect(arrow.nextElementSibling.contains(button("Planches"))).toBe(true);
+  fireEvent.click(button("Agent IA"));
+  fireEvent.click(button("Fermer l’onglet Planches"));
+  expect(arrow.nextElementSibling.contains(button("Trame"))).toBe(true);
+});
+
 test("le bandeau suit la séparation et la vue complète restitue la paire et ses dimensions", async () => {
   enableSplit();
   const { ui, button } = await mount();
   const bar = ui.getByRole("group", { name: "Vues du projet" });
   const restore = () => within(bar).queryByRole("button", { name: "Restaurer la vue partagée" });
   expect(restore()).toBeNull();
+  expect(button("Agent IA").parentElement.nextElementSibling.matches("svg.lucide-chevron-right")).toBe(true);
   fireEvent.click(button("Scinder la vue"));
+  expect(button("Agent IA").parentElement.nextElementSibling?.matches("svg.lucide-chevron-right")).toBeFalsy();
   const separator = () => ui.getByRole("separator", { name: "Redimensionner les vues" });
   fireEvent.keyDown(separator(), { key: "ArrowLeft" });
   const width = separator().getAttribute("aria-valuenow");
