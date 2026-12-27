@@ -19,6 +19,27 @@ const turn = {
 const draft = { kind: "artwork", detail: "2 pages · 5 scènes" };
 const view = data => h(PlanningActivity, { turn: { ...turn, ...data } });
 
+test("l’activité distingue le contexte, les consultations et le départ retenu pour la suite", async () => {
+  const trace = { cards: [], memoryPages: 6,
+    chapter: { activePage: 1, pageCount: 6, lastStoryPage: 6, chapterNumber: 1, previewPages: [1, 5, 6] } };
+  const ui = render(view({ trace }));
+  expect(ui.getByText("Chapitre 1 · 6 pages")).toBeTruthy();
+  expect(ui.getByText("Page active 1 · Fin du récit p. 6")).toBeTruthy();
+  expect(ui.getByText("Aperçus joints · p. 1, 5, 6")).toBeTruthy();
+  expect(ui.queryByText("Lecture du chapitre")).toBeNull();
+  expect(ui.queryByText(/Suite après/)).toBeNull();
+  const op = { tool: "readChapter", status: "running", startedAt, toolCall: true };
+  ui.rerender(view({ trace, operations: [op] }));
+  expect(ui.queryByText(/Suite après/)).toBeNull();
+  const operations = [{ ...op, status: "done", continueFrom: 6, detail: "Détail p. 5 et 6" }];
+  ui.rerender(view({ trace, operations }));
+  expect(ui.getByText("Suite après la page 6")).toBeTruthy();
+  await act(async () => fireEvent.click(ui.getByRole("button", { name: /Lecture du chapitre/ })));
+  expect(ui.getByText("readChapter")).toBeTruthy();
+  ui.rerender(view({ trace, operations, status: "approval" }));
+  expect(ui.getByRole("button", { name: /Suite après la page 6/, expanded: false })).toBeTruthy();
+});
+
 test("dès le premier appel, le journal affiche le contexte puis le brouillon et replie les coûts", async () => {
   const ui = render(view({}));
   expect(ui.getByRole("status").textContent).toBe("En attente du modèle…");

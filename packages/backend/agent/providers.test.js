@@ -119,19 +119,20 @@ for (const provider of ["gemini", "openai"]) {
     expect(schemas[1]).not.toContain("generateImage");
   });
 
-  test(`${provider} reçoit les résultats d’outil et leurs identifiants dans la tâche suivante`, async () => {
+  for (const name of ["inspectPage", "readChapter"]) test(`${provider} reçoit le résultat de ${name} dans la tâche suivante`, async () => {
     const { alice, queued, state } = await setup();
     await alice.action(agent.providerKeys.save, { provider, apiKey: "test-" + provider });
     await alice.mutation(agent.studio.configure, { draftKey, settings: defaultOptionsByProvider[provider] });
     const requests = [];
-    const args = { pageId: "p1", offset: 0 };
-    const call = { type: "function_call", id: "fc_turn", name: "inspectPage", call_id: "call_1", arguments: JSON.stringify(args) };
+    const reading = name === "readChapter";
+    const args = reading ? { mode: "continue", page: 0 } : { pageId: "p1", offset: 0 };
+    const call = { type: "function_call", id: "fc_turn", name, call_id: "call_1", arguments: JSON.stringify(args) };
     spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const body = await new Request(input, init).json();
       requests.push(body);
       if (requests.length > 1) return response(body, JSON.stringify({ message: "Page lue", commands: [], nextStep: "finish" }));
       if (provider === "gemini") return eventStream([{ candidates: [{ content: { role: "model", parts: [{
-        functionCall: { id: "call_1", name: "inspectPage", args }, thoughtSignature: "privateSignature",
+        functionCall: { id: "call_1", name, args }, thoughtSignature: "privateSignature",
       }] }, finishReason: "STOP" }] }]);
       return eventStream([
         { type: "response.output_item.added", output_index: 0, item: { ...call, arguments: "" } },
@@ -141,13 +142,16 @@ for (const provider of ["gemini", "openai"]) {
         { type: "response.completed", response: { id: "result", model: body.model, status: "completed", output: [call] } },
       ]);
     });
-    await alice.mutation(agent.turns.send, sendArgs);
+    await alice.mutation(agent.turns.send, reading ? {
+      ...sendArgs, narrative: [{ pageId: "p1", fingerprint: "a".repeat(64), illustrated: false, excerpt: "Le quai." }],
+    } : sendArgs);
     await queued.shift()();
     expect(requests).toHaveLength(1);
     expect(JSON.stringify(await state())).not.toMatch(/privateSignature|call_1/);
     while (queued.length) await queued.shift()();
     const [turn] = (await state()).turns;
-    expect(turn).toMatchObject({ status: "answered", calls: 2, operations: [{ tool: "inspectPage", status: "done" }] });
+    expect(turn).toMatchObject({ status: "answered", calls: 2, operations: [{ tool: name, status: "done" }] });
+    if (reading) expect(turn.operations[0].continueFrom).toBe(1);
     expect(requests).toHaveLength(2);
     if (provider === "gemini") {
       expect(JSON.stringify(requests[1].contents)).toContain("privateSignature");

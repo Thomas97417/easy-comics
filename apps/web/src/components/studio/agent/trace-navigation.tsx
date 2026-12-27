@@ -51,6 +51,9 @@ export function TraceNavigation({ children, turn, pages, draftKey, plan, directo
       card: index => setView({ kind: "card", index }),
       action(step) {
         if (step.status === "interrupted") return;
+        const index = step.cardIndex;
+        if (index !== undefined && turn.trace?.cards[index])
+          return { title: "Ouvrir la fiche", open: () => setView({ kind: "card", index }) };
         if (comparison && (step.tool === "compareComposition" || step.tool === "directComposition"))
           return { title: "Comparer avant et après", open: () => setView({ kind: "compare" }) };
         const target = step.correctedCommands ? correction(step.correctedCommands)

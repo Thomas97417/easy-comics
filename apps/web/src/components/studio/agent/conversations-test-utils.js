@@ -55,7 +55,7 @@ function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan)
             }] : []),
           };
           case "agent/studio:get": return {
-            supportsStoryPlan, supportsStoryPlanSettings: supportsStoryPlan,
+            supportsStoryPlan, supportsStoryPlanSettings: supportsStoryPlan, supportsChapterMemory: supportsStoryPlan,
             series: seriesId === series?.id ? series : undefined,
             archived: archives.some((item) => item.conversationKey === conversationKey),
             settings: settingsByConversation.get(conversationKey) ?? defaultOptions,
@@ -165,7 +165,7 @@ function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan)
   };
 }
 
-export async function withStudio(run, { implicit = false, cards = [], series, scenario, supportsStoryPlan = true } = {}) {
+export async function withStudio(run, { implicit = false, cards = [], series, scenario, supportsStoryPlan = true, otherPages = [] } = {}) {
   const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
   const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   Object.assign(process.env, env);
@@ -204,7 +204,7 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
   const editor = {
     ready: true, draftKey, selectedEntries: [], selectedEntryIds: new Set(), selectedLayers: [],
     isPageProtected: () => false, protectedIdsFor: () => new Set(),
-    page, comic: { title: "Test", scenario, targetSeries: series?.id, pages: [page] },
+    page, comic: { title: "Test", scenario, targetSeries: series?.id, pages: [page, ...otherPages] },
   };
   const root = createRootRoute();
   const routeTree = root.addChildren(["/atelier", "/decouvrir"].map((path) => createRoute({

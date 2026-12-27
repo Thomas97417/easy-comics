@@ -17,6 +17,7 @@ export type ReferenceSources = {
   onCardChange: (card: Card, enabled: boolean) => void;
   selection?: Blob | string;
   story: Story;
+  wholeChapter?: boolean;
   memory: Memory;
   includeMemory: boolean;
   onMemoryChange: (enabled: boolean) => void;

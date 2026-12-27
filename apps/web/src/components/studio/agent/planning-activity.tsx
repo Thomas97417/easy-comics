@@ -4,6 +4,7 @@ import {
   Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceIcon, TraceLine, TraceTitle,
 } from "@/components/ui/trace";
 import { activitySteps, renderSteps } from "@/lib/comic/agent/activity";
+import { continuationPage } from "@my-better-t-app/backend/agent/narrative";
 import { DraftActivity, liveTitle, PendingTool } from "./draft-activity";
 import { Elapsed, OperationLine } from "./operation-line";
 import { ChatUsage, TraceDuration, TraceTechnical } from "./trace-cost";
@@ -34,6 +35,7 @@ export function PlanningActivity({ turn, targets, preview }: Props) {
   const running = steps.find(step => step.status === "running");
   const busy = planning || !!running;
   const expanded = open ?? (busy || (preparing && !!draft));
+  const start = continuationPage(turn.operations);
   const retries = turn.retries?.reduce((sum, n) => sum + n, 0) ?? 0;
   const legacyCosts = !turn.costs && turn.spent > 0 && turn.outputs.length > 0;
   const actions = useContext(TraceActions);
@@ -65,6 +67,7 @@ export function PlanningActivity({ turn, targets, preview }: Props) {
       </TraceIcon>
       <TraceTitle role={busy ? "status" : undefined} className="whitespace-normal">
         {busy ? liveTitle(turn, expanded, running) : summary}
+        {!expanded && !!start && <span className="block text-xs text-primary">Suite après la page {start}</span>}
         {!busy && corrections > 0 && ` · ${corrections} correction${corrections > 1 ? "s" : ""} automatique${corrections > 1 ? "s" : ""}`}
         {!busy && !failedRepair && review > 0 && <span className="text-destructive"> · {review} à revoir</span>}
         {retries > 0 && ` · ${retries} reprise${retries > 1 ? "s" : ""}`}

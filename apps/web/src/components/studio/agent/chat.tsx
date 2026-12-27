@@ -79,7 +79,8 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
   const studio = useMemo(() => studioRequest(comic, page, draft.notes, thread.turns), [comic, page, draft.notes, thread.turns]);
   const pictures = useDraftImages(draftKey, studio.images);
   const chatInputs = draftImageInputs(studio.page, pictures.chat.images);
-  const story = useMemo(() => storyPages(comic, studio.page.id), [comic, studio.page.id]);
+  const wholeChapter = !!thread.supportsChapterMemory;
+  const story = useMemo(() => storyPages(comic, studio.page.id, wholeChapter), [comic, studio.page.id, wholeChapter]);
   const change = useAgentSettings(draftKey, conversationKey, thread.settings, onDraftSettings);
   const seriesId = thread.series?.id;
   const sharing = usePlanSharing(comic, studio.page, draft.notes, thread, change);
@@ -146,6 +147,9 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         ...readProject(comic, studio.page, inputs.selected,
           !!thread.supportsPageSettings, !!thread.supportsBubbleSettings),
         ...(recap && { previousEpisodes: recap.episodes }),
+        ...(wholeChapter && includeMemory && thread.memory && {
+          memoryScope: "chapter", chapterNumber: sharing.chapterNumber,
+        }),
         storyPlan: storyInput?.context,
       });
       if (context.storyPlan && JSON.stringify(context).length > 100_000)
@@ -260,7 +264,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
           selected: props.selected, title: props.conversationTitle, draftKey, series: thread.series,
           guide: references.guide, cards: references.cards, activeCards: references.activeCards, onCardChange: references.setEnabled,
           selection: selectedLayers.find(layer => layer.kind === "image")?.source,
-          story, memory: thread.memory, includeMemory, onMemoryChange: includeMemory => change({ includeMemory }),
+          story, wholeChapter, memory: thread.memory, includeMemory, onMemoryChange: includeMemory => change({ includeMemory }),
           sharing, extraImages: chatInputs.attachments.length,
         }}
         receivePrompt={!!props.selected && visible}

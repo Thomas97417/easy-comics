@@ -5,6 +5,28 @@ import { TraceAction, TraceActions } from "./trace-action";
 import { TraceCanvas } from "./trace-canvas";
 import type { Turn } from "./types";
 
+function ChapterContext({ turn }: { turn: Turn }) {
+  const chapter = turn.trace?.chapter;
+  if (!chapter) return null;
+  const { activePage, lastStoryPage, chapterNumber, pageCount, previewPages } = chapter;
+  const shared = turn.trace.memoryPages;
+  return (
+    <div className="flex items-start gap-1.5 text-xs leading-5 text-muted-foreground">
+      <BookOpen aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      <div>
+        <p className="font-medium text-foreground">
+          {chapterNumber ? "Chapitre " + chapterNumber : "Chapitre"} · {pageCount === 1 ? "1 page" : pageCount + " pages"}
+        </p>
+        <p>Page active {activePage}{lastStoryPage ? " · Fin du récit p. " + lastStoryPage : " · Mémoire partielle"}</p>
+        {!!shared && shared !== pageCount && <p>{shared === 1 ? "1 page en contexte" : shared + " pages en contexte"}</p>}
+        {previewPages.length > 0 && (
+          <p>{previewPages.length === 1 ? "Aperçu joint" : "Aperçus joints"} · p. {previewPages.join(", ")}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function TraceLinks({ turn }: { turn: Turn }) {
   const actions = useContext(TraceActions);
   const canvas = useContext(TraceCanvas);
@@ -16,7 +38,7 @@ export function TraceLinks({ turn }: { turn: Turn }) {
   if (!changes.length && !cards.length && !memory) return null;
   if (live) return (
     <div className="space-y-1.5 text-xs text-muted-foreground">
-      {!!memory && (
+      {turn.trace?.chapter ? <ChapterContext turn={turn} /> : !!memory && (
         <div className="flex items-center gap-1.5">
           <Check aria-hidden className="size-3.5 shrink-0" />
           {memory === 1 ? "1 page fournie en contexte" : `${memory} pages fournies en contexte`}
@@ -63,7 +85,8 @@ export function TraceLinks({ turn }: { turn: Turn }) {
           <h4 className="flex items-center gap-1.5 font-medium text-foreground">
             <BookOpen aria-hidden className="size-3.5" />Références fournies à l’agent
           </h4>
-          {!!memory && <p>{memory === 1 ? "1 page en contexte" : `${memory} pages en contexte`}</p>}
+          {turn.trace?.chapter ? <ChapterContext turn={turn} /> :
+            !!memory && <p>{memory === 1 ? "1 page en contexte" : `${memory} pages en contexte`}</p>}
           {cards.map(({ name, kind }, index) => (
             <TraceAction key={index} action={{ title: "Ouvrir la fiche", open: () => actions.card(index) }}
               className="py-0.5">

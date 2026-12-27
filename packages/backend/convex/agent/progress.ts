@@ -2,7 +2,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { ChatMiddleware, ModelMessage } from "@tanstack/ai";
 import { studioToolNames, type PlanningOperation, type PlanningUsage } from "../../agent/activity";
-import { checkScope, layoutFocus, toolDetail, toolFocus, toolTarget } from "../../agent/activity-details";
+import { checkScope, layoutFocus, readingResult, toolDetail, toolFocus, toolTarget } from "../../agent/activity-details";
 import type { AgentContext } from "../../agent/commands";
 import { attemptCharge } from "../../agent/costs";
 import { providerForModel } from "../../agent/models";
@@ -132,10 +132,12 @@ export function startPlanning(
       if (scope) checks.set(operations.length, { scope, call });
       pending.set(toolCallId, operations.length);
       const page = tool === "getPagePreview" && args && typeof args === "object" && "page" in args ? args.page : undefined;
+      const reference = typeof page === "number" && Number.isSafeInteger(page) ? pages?.[page - 1]?.file : undefined;
+      const source = reference && turn.narrative?.find(p => p.preview === reference);
       operations.push({
-        tool, toolCall: true, startedAt: Date.now(), status: "running", target: toolTarget(tool, args, context),
-        focus: toolFocus(tool, args, context),
-        reference: typeof page === "number" && Number.isSafeInteger(page) ? pages?.[page - 1]?.file : undefined,
+        tool, toolCall: true, startedAt: Date.now(), status: "running",
+        target: source ? "Page " + source.page : toolTarget(tool, args, context),
+        focus: toolFocus(tool, args, context), reference,
       });
       await send();
     },
@@ -149,6 +151,7 @@ export function startPlanning(
       operations[index] = {
         ...op, status, durationMs: duration, detail: toolDetail(op.tool, result, ok, context),
         focus: op.tool === "validateLayout" && ok ? layoutFocus(result, context) ?? op.focus : op.focus,
+        ...(status === "done" && readingResult(op.tool, result, turn)),
         invalidPlan: invalid ? true : undefined,
       };
       const check = checks.get(index);

@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import {
-  Check, CircleAlert, ClipboardCheck, FileText, Image, Layers3, Ruler, ScanSearch, ScanText, SquareDashedMousePointer, Wrench, X,
+  BookOpen, Check, CircleAlert, ClipboardCheck, FileText, Image, Layers3, Route, Ruler, ScanSearch, ScanText,
+  SquareDashedMousePointer, Users, Waypoints, Wrench, X,
 } from "lucide-react";
 import type { Operation } from "@my-better-t-app/backend/agent/activity";
 import {
@@ -19,6 +20,10 @@ const icons = {
   planLettering: ScanText,
   reviewGraphics: ScanSearch,
   repairPlan: Wrench,
+  readChapter: BookOpen,
+  readPage: FileText,
+  readStoryPlan: Waypoints,
+  readCharacters: Users,
   inspectPage: FileText,
   inspectLayer: Layers3,
   getStudioPresets: Layers3,
@@ -68,11 +73,17 @@ export function OperationLine({ step, live = false }: { step: ActivityStep; live
       {step.cost && !live && <TraceCost cost={step.cost} />}
     </TraceLine>
   );
-  const caption = (step.target || step.detail || step.model) && (
+  const caption = (step.target || step.detail || step.model || step.continueFrom) && (
     <span className="mt-0.5 block pl-5 text-[11px] leading-4 text-muted-foreground">
       {step.target && <span className="font-medium text-foreground">{step.target}</span>}
       {step.target && step.detail && " · "}{step.detail}
       {step.model && <span className="block">{traceModel(step.model)}</span>}
+      {step.continueFrom && (
+        <span className="mt-1 flex items-center gap-1.5 text-xs font-medium text-primary">
+          <Route aria-hidden className="size-3.5 shrink-0" />
+          Suite après la page {step.continueFrom}
+        </span>
+      )}
     </span>
   );
   if (step.toolCall) return (

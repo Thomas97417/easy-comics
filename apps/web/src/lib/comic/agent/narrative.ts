@@ -42,9 +42,9 @@ function excerpt(page: ComicPage, layers: Layer[], limit: number) {
   return text.slice(0, start) + "\n…\n" + text.slice(start + 3 - limit);
 }
 
-export function storyPages(comic: Comic, active: string) {
-  const end = comic.pages.findIndex((p) => p.id === active);
-  return comic.pages.slice(0, end + 1).flatMap((page, index) => {
+export function storyPages(comic: Comic, active: string, wholeChapter = false) {
+  const pages = wholeChapter ? comic.pages : comic.pages.slice(0, comic.pages.findIndex(p => p.id === active) + 1);
+  return pages.flatMap((page, index) => {
     const layers = layerLocations(page.layers).flatMap(({ entry: layer }) => {
       if (layer.kind === "group" || layer.hidden || !layer.opacity) return [];
       const { x, y, width, height } = rotatedBounds(layer);
@@ -52,7 +52,7 @@ export function storyPages(comic: Comic, active: string) {
     });
     const illustrated = layers.some(layer => layer.kind === "image");
     return illustrated || layers.some(layer => "text" in layer && layer.text.trim())
-      ? [{ page, layers, illustrated, number: index + 1 }] : [];
+      ? [{ page, layers, illustrated, number: index + 1, active: page.id === active }] : [];
   });
 }
 
@@ -64,10 +64,10 @@ export async function readStory(story: Story) {
   const olderLimit = Math.min(maxNarrativeExcerpt, Math.floor(remaining / Math.max(1, older)));
   // Read one page at a time to avoid buffering the entire comic in memory.
   const entries = [];
-  for (const { page, layers, number, illustrated } of story) {
+  for (const { page, layers, number, illustrated, active } of story) {
     const hash = await fingerprint(page, layers);
     entries.push({
-      page, number, fingerprint: hash, illustrated,
+      page, number, fingerprint: hash, illustrated, active,
       excerpt: excerpt(page, layers, entries.length < older ? olderLimit : maxNarrativeExcerpt),
     });
   }
@@ -97,6 +97,9 @@ export function narrativePreviews(entries: NarrativeEntry[], request: string) {
   for (const entry of newestFirst) {
     if (previews.size < maxNarrativePreviews && mentioned.has(entry.number)) previews.add(entry);
   }
+  // Local edits still need the working page when the story continues beyond it.
+  const active = newestFirst.find(entry => entry.active);
+  if (active && previews.size < maxNarrativePreviews) previews.add(active);
   // Recurring names can otherwise occupy every slot on every request.
   const unseen = newestFirst.filter(entry => !entry.cached?.summary);
   if (previews.size < maxNarrativePreviews && unseen.length && !unseen.some(entry => previews.has(entry))) {

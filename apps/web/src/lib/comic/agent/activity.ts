@@ -13,6 +13,8 @@ export type ActivityStep = {
   tool?: Operation["tool"];
   toolCall?: boolean;
   creativeNote?: string;
+  continueFrom?: number;
+  cardIndex?: number;
   status: Operation["status"];
   startedAt?: number;
   durationMs?: number;

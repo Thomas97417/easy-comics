@@ -39,7 +39,7 @@ export function usePlanSharing(
     ] as const;
     return { context: supported ? context : undefined, suffix, parts: parts.filter(part => part.text), tooLong, enabled };
   }
-  return { available, setEnabled, read };
+  return { available, setEnabled, read, chapterNumber: series?.chapter };
 }
 
 export type Sharing = ReturnType<typeof usePlanSharing>;

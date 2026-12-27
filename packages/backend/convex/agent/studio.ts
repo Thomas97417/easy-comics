@@ -8,6 +8,7 @@ import { comicText, requireComicUser } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { activityLabels } from "../../agent/activity";
 import { traceLocations } from "../../agent/activity-details";
+import { chapterOverview } from "../../agent/narrative";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { layerReferences } from "../../agent/references";
 import { maxStoryGuideLength, maxVisualCards, storyGuideName } from "../../agent/cards";
@@ -204,6 +205,7 @@ export const get = query({
       settings: thread ? optionsSchema.parse(currentSettings(thread.settings)) : await initialOptions(ctx, scope.ownerId),
       supportsPageSettings: true,
       supportsBubbleSettings: true,
+      supportsChapterMemory: true,
       supportsStoryPlan: true,
       supportsStoryPlanSettings: true,
       cards: conversationCards(cards, thread),
@@ -262,7 +264,7 @@ export const messages = query({
           c.tool === "moveLayer" || c.tool === "removeFromPanel" || c.tool === "transformGroup" ||
           c.tool === "ungroupLayers" || ("panelId" in c && c.panelId));
         const context = pending ? contextSchema.parse(JSON.parse(turn.context))
-          : existing || turn.excluded?.length || turn.operations?.some(op => "focus" in op && op.focus)
+          : existing || turn.narrative?.length || turn.excluded?.length || turn.operations?.some(op => "focus" in op && op.focus)
             ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined;
         const original = context?.pages.find((page) =>
           page.id === context.active && sourcePlan?.commands.some((c) => c.pageId === page.id));
@@ -306,6 +308,7 @@ export const messages = query({
           trace: {
             locations: traceLocations(operations, context),
             memoryPages: turn.narrative?.length,
+            chapter: context && turn.narrative?.length ? chapterOverview(context, turn.narrative) : undefined,
             links: turn.links,
             cards: [
               ...turn.cards.map(({ kind, name }) => ({ kind, name })),

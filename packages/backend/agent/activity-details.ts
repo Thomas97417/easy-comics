@@ -1,11 +1,16 @@
 import type { Operation, PlanningOperation, PlanningUsage } from "./activity";
 import { toolLabels, type AgentContext, type AgentPlan } from "./commands";
 import { lockedLayerIds } from "./layer-validation";
+import { storyGuideName } from "./cards";
+import type { Doc } from "../convex/_generated/dataModel";
 
 type Tool = PlanningOperation["tool"];
 const categories = new Map([
   ["pages", "Formats de page"], ["bubbles", "Bulles"], ["fonts", "Polices"], ["shapes", "Formes"],
   ["cuts", "Découpes"], ["effects", "Effets"], ["sounds", "Onomatopées"],
+]);
+const sections = new Map([
+  ["series", "Série"], ["chapter", "Chapitre"], ["pages", "Pages et dialogues"], ["guide", storyGuideName],
 ]);
 
 function count(n: number, label: string) {
@@ -95,10 +100,17 @@ export function checkScope(tool: Tool, args: unknown) {
 // Only use names from the user's snapshot. Tool arguments are unvalidated at this point.
 export function toolTarget(tool: Tool, args: unknown, context?: AgentContext) {
   if (!context) return;
-  const { pageId, id, page, category, boxes } = record(args);
+  const { pageId, id, page, category, boxes, section } = record(args);
   const pages = context.pages;
   const active = pages.find(p => p.id === context.active)?.name;
   switch (tool) {
+    case "readChapter": return context.chapterNumber ? "Chapitre " + context.chapterNumber : undefined;
+    case "readPage": {
+      if (typeof page !== "number" || !Number.isInteger(page) || !pages[page - 1]) return;
+      const name = pages[page - 1].name;
+      return name && name !== "Page " + page ? `Page ${page} · ${name}` : "Page " + page;
+    }
+    case "readStoryPlan": return typeof section === "string" ? sections.get(section) : undefined;
     case "inspectPage": return pages.find(p => p.id === pageId)?.name;
     case "inspectLayer": {
       const index = context.layers.findIndex(l => l.id === id);
@@ -119,6 +131,33 @@ export function toolTarget(tool: Tool, args: unknown, context?: AgentContext) {
   }
 }
 
+// Project a successful lookup back onto the immutable snapshot. The model
+// cannot set a starting point or a navigation target by printing a tool name.
+export function readingResult(
+  tool: Tool, result: unknown, turn: Pick<Doc<"agentTurns">, "cards" | "storyGuide" | "narrative">,
+): Partial<PlanningOperation> {
+  const r = record(result);
+  if (tool === "readChapter" || tool === "readPage") {
+    const number = tool === "readChapter" ? r.continueFrom : r.page;
+    const entry = turn.narrative?.find(p => p.page === number);
+    if (entry) return {
+      focus: { page: entry.page - 1, layers: [] },
+      ...(tool === "readChapter" && { continueFrom: entry.page }),
+    };
+  }
+  if (tool === "readStoryPlan" && r.section === "guide" && turn.storyGuide) return { cardIndex: turn.cards.length };
+  if (tool === "readCharacters" && Array.isArray(r.characters)) {
+    const names = new Set(r.characters.map(c => record(c).name));
+    const matches = turn.cards.flatMap((card, index) =>
+      card.kind === "character" && names.has(card.name) ? [{ index, name: card.name }] : []);
+    if (matches.length) return {
+      target: matches.map(c => c.name).join(", "),
+      ...(matches.length === 1 && { cardIndex: matches[0].index }),
+    };
+  }
+  return {};
+}
+
 export function planDetail(plan: AgentPlan) {
   const commands = plan.commands;
   if (!commands.length) return "Réponse sans modification";
@@ -129,8 +168,26 @@ export function planDetail(plan: AgentPlan) {
 // Project results onto a short allowlist. Never serialize dialogue, tool errors, images or model output.
 export function toolDetail(tool: Tool, value: unknown, ok: boolean, context?: AgentContext) {
   const r = record(value);
-  if (!ok || "error" in r) return tool === "proposeChanges" && r.valid === false ? "Simulation invalide" : "Vérification impossible";
+  if (!ok || "error" in r) {
+    if (tool === "readChapter") return "Point de départ indisponible";
+    if (tool === "readPage" || tool === "readStoryPlan" || tool === "readCharacters") return "Référence indisponible";
+    return tool === "proposeChanges" && r.valid === false ? "Simulation invalide" : "Vérification impossible";
+  }
   switch (tool) {
+    case "readChapter": {
+      const ending = Array.isArray(r.ending) && r.ending.slice(-2).flatMap(item => {
+        const page = record(item).page;
+        return typeof page === "number" && Number.isInteger(page) && context?.pages[page - 1] ? [page] : [];
+      });
+      if (ending && ending.length) return "Détail p. " + ending.join(" et ");
+      if (Array.isArray(r.pages)) return count(r.pages.length, "page") + " dans le récit";
+      break;
+    }
+    case "readPage":
+      return [r.corrected ? "Résumé de l’auteur" : r.summary && "Résumé", r.excerpt && "Extrait",
+        r.getPagePreview && "Aperçu joint"].filter(Boolean).join(" · ") || "Page en contexte";
+    case "readCharacters": return Array.isArray(r.characters) ? count(r.characters.length, "fiche") : undefined;
+    case "readStoryPlan": return r.section === "guide" ? "Fiche jointe" : "Extrait partagé";
     case "inspectPage": {
       if (!Array.isArray(r.layers)) return "Page de référence en lecture seule";
       const protectedIds = context && lockedLayerIds(context.layers);

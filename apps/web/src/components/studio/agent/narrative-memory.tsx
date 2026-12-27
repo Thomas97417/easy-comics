@@ -15,15 +15,21 @@ function memoryContents({ story }: ReferencePreview) {
   return "Textes et résumés" + (images > 1 ? ` · Jusqu’à ${images} aperçus` : images ? " · 1 aperçu" : "");
 }
 
+function memoryScope({ story, wholeChapter }: ReferencePreview) {
+  if (!wholeChapter) return "Jusqu’à la page active";
+  const end = story.at(-1)?.number;
+  return end ? "Tout le chapitre · Fin du récit p. " + end : "Tout le chapitre";
+}
+
 export function NarrativeMemory({ preview }: { preview: ReferencePreview }) {
   const { story, includeMemory, onMemoryChange, busy } = preview;
   const count = comicPages(story.length);
   return (
     <ReferenceSection icon={BookOpen} title="Mémoire narrative" action="Inclure la mémoire narrative dans cette conversation"
-      detail={story.length ? count + " · " + memoryContents(preview) : "Aucune page à inclure"}
+      detail={story.length ? [count, memoryContents(preview), memoryScope(preview)].join(" · ") : "Aucune page à inclure"}
       enabled={includeMemory} included={includeMemory && story.length > 0} disabled={busy} onChange={onMemoryChange}>
       {story.length ? (
-        <DialogTrigger type="button" aria-label={"Consulter le récit · " + count + " · Jusqu’à la page active"}
+        <DialogTrigger type="button" aria-label={"Consulter le récit · " + count + " · " + memoryScope(preview)}
           className="inline-flex cursor-pointer items-center gap-1 font-medium hover:underline">
           <ChevronRight aria-hidden="true" className="size-3.5" /> Consulter le récit
         </DialogTrigger>
@@ -45,8 +51,8 @@ export function MemoryDialog({ preview }: { preview: ReferencePreview }) {
         </span>
         <div className="min-w-0">
           <DialogTitle className="comic-type text-lg">Mémoire narrative</DialogTitle>
-          <DialogDescription className="mt-1 truncate">
-            {comicPages(story.length)} · Jusqu’à la page active
+          <DialogDescription className="mt-1 text-pretty">
+            {comicPages(story.length)} · {memoryScope(preview)}
           </DialogDescription>
         </div>
       </header>
