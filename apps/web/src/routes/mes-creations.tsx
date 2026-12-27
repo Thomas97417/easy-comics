@@ -1,12 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { lazy, Suspense, useEffect } from "react";
-import { ComicCollectionPage, ComicLoading } from "@/components/comics/comic-layout";
+import { useEffect } from "react";
+import { ComicCollectionPage } from "@/components/comics/comic-layout";
 import { ProjectList } from "@/components/comics/creations/project-list";
 import { PublishDialog } from "@/components/comics/creations/publish-dialog";
-
-const Dashboard = lazy(() => import("@/components/comics/dashboard/dashboard"));
+import Dashboard from "@/components/comics/dashboard/dashboard";
 
 export const Route = createFileRoute("/mes-creations")({
   validateSearch: (search: Record<string, unknown>): { publier?: string; statistiques?: 7 | 30 | 90 } => ({
@@ -22,14 +21,11 @@ export const Route = createFileRoute("/mes-creations")({
 
 function CreationsPage() {
   const { statistiques } = Route.useSearch();
-  if (statistiques) return (
-    <ComicCollectionPage className="py-6 sm:py-9">
-      <Suspense fallback={<ComicLoading label="Chargement du tableau de bord…" />}>
-        <Dashboard period={statistiques} />
-      </Suspense>
+  return (
+    <ComicCollectionPage className="pt-4 pb-12 sm:pt-7 sm:pb-16">
+      {statistiques ? <Dashboard period={statistiques} /> : <Creations />}
     </ComicCollectionPage>
   );
-  return <Creations />;
 }
 
 function Creations() {
@@ -45,7 +41,7 @@ function Creations() {
   }, [initialize, needsInitialization]);
   const project = useQuery(api.comicProjects.getMine, publier && isAuthenticated ? { projectId: publier } : "skip");
   return (
-    <ComicCollectionPage className="pt-4 pb-12 sm:pt-7 sm:pb-16">
+    <>
       <ProjectList counts={counts?.projects} />
       {publier && (
         <PublishDialog
@@ -53,6 +49,6 @@ function Creations() {
           onClose={() => void navigate({ search: { publier: undefined }, replace: true, resetScroll: false })}
         />
       )}
-    </ComicCollectionPage>
+    </>
   );
 }
