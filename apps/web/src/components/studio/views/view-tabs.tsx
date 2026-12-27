@@ -104,7 +104,14 @@ function ViewTab({ id, editor, selection, views }: ViewTabProps & { id: StudioVi
   );
 }
 
-function RestoreSplit({ restore }: { restore: () => void }) {
+function ChatChevron({ restore }: { restore?: () => void }) {
+  if (!restore) {
+    return (
+      <ChevronRight aria-hidden="true"
+        className="size-4 shrink-0 text-muted-foreground @min-[455px]/strip:mx-1.5 [&+div]:before:hidden" />
+    );
+  }
+
   const label = "Restaurer la vue partagée";
   return (
     <Tooltip>
@@ -126,7 +133,7 @@ export function ViewTabs({ pinned, ...props }: ViewTabProps & { pinned?: boolean
   return tabs.filter(id => pinned ? id === left : id !== left).map(id => (
     <Fragment key={id}>
       <ViewTab id={id} {...props} />
-      {id === "chat" && canSplit && restore && <RestoreSplit restore={restore} />}
+      {id === "chat" && !left && <ChatChevron restore={canSplit ? restore : undefined} />}
     </Fragment>
   ));
 }
