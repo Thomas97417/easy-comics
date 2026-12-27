@@ -25,6 +25,17 @@ export function usePlanSharing(
   const source = studio?.series;
   const series = source && !source.loading && source.seriesId === seriesId ?
     { plan: source.plan, title: source.series?.title, chapter: source.chapter } : undefined;
+  const editable = !!(thread.supportsStoryEditing && studio);
+  // Sérialiser une seule fois à l'envoi, jamais à chaque frappe dans le chat.
+  function workspace() {
+    if (!editable) return;
+    if (!enabled) return {};
+    return {
+      chapter: JSON.stringify(studio.chapter),
+      series: series && (!seriesId || source?.shared) ? JSON.stringify(series.plan) : undefined,
+      chapterNumber: series?.chapter,
+    };
+  }
   const available = !!(series?.plan.summary || series?.plan.beats.length || comic.scenario || comic.plot?.beats.length ||
     comic.pages.some(p => p.scene || flattenLayers(p.layers).some(l => l.kind === "bubble" && (l.speaker || l.secondSpeaker))));
 
@@ -39,7 +50,7 @@ export function usePlanSharing(
     ] as const;
     return { context: supported ? context : undefined, suffix, parts: parts.filter(part => part.text), tooLong, enabled };
   }
-  return { available, setEnabled, read, chapterNumber: series?.chapter };
+  return { available, setEnabled, read, chapterNumber: series?.chapter, editable, workspace };
 }
 
 export type Sharing = ReturnType<typeof usePlanSharing>;
@@ -52,9 +63,10 @@ export function SharedPlan({ sharing, plan, busy }: { sharing: Sharing; plan: Re
     tooLong ? "Message trop long pour joindre les extraits" : enabled ? "Aucun passage trouvé pour cette demande" :
     "Passages choisis selon la demande et la page active";
   return (
-    <ReferenceSection icon={Waypoints} title="Extraits de la trame" action="Joindre les extraits de la trame"
-      detail={detail}
-      enabled={enabled} included={included} disabled={busy} onChange={sharing.setEnabled}>
+    <ReferenceSection icon={Waypoints} title={sharing.editable ? "Trame" : "Extraits de la trame"}
+      action={sharing.editable ? "Partager la trame avec l’agent" : "Joindre les extraits de la trame"}
+      detail={sharing.editable ? "L’agent peut lire les cartes, les liens et les textes de la série et du chapitre. Tu valides chaque proposition." : detail}
+      enabled={enabled} included={sharing.editable ? enabled : included} disabled={busy} onChange={sharing.setEnabled}>
       {!sharing.available ? (
         <button type="button" className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
           onClick={() => show("chapter")}>Écrire la trame du chapitre <ArrowUpRight className="size-3.5" /></button>
@@ -77,7 +89,7 @@ export function SharedPlan({ sharing, plan, busy }: { sharing: Sharing; plan: Re
             ))}
           </div>
         </details>
-      ) : enabled && !tooLong ? (
+      ) : enabled && !tooLong && !sharing.editable ? (
         <p className="text-pretty text-muted-foreground">Cite une page, un personnage ou un chapitre pour cibler les extraits.</p>
       ) : null}
     </ReferenceSection>

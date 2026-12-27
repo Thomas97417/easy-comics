@@ -46,7 +46,8 @@ export function trackPlanning(...args: Parameters<typeof startPlanning>) {
 
 export function startPlanning(
   turn: Doc<"agentTurns">, publish: Publish,
-  { context, pages, director, history }: {
+  { context, pages, director, history, boards }: {
+    boards?: { chapter?: string; series?: string };
     context?: AgentContext; pages?: Reference[]; director?: boolean; history?: ToolHistory;
   } = {},
 ) {
@@ -151,7 +152,7 @@ export function startPlanning(
       operations[index] = {
         ...op, status, durationMs: duration, detail: toolDetail(op.tool, result, ok, context),
         focus: op.tool === "validateLayout" && ok ? layoutFocus(result, context) ?? op.focus : op.focus,
-        ...(status === "done" && readingResult(op.tool, result, turn)),
+        ...(status === "done" && readingResult(op.tool, result, turn, boards)),
         invalidPlan: invalid ? true : undefined,
       };
       const check = checks.get(index);

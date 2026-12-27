@@ -5,6 +5,11 @@ const toolLabels = {
   readChapter: "Lecture du chapitre",
   readPage: "Lecture d’une page",
   readStoryPlan: "Consultation du scénario",
+  readStoryGraph: "Lecture de la trame",
+  readStoryNodes: "Lecture des cartes",
+  readReferences: "Lecture des références",
+  proposeStoryChanges: "Préparation des changements de trame",
+  proposeReferences: "Préparation des fiches",
   readCharacters: "Consultation des personnages",
   inspectPage: "Lecture de la planche",
   inspectLayer: "Lecture du calque",
@@ -18,6 +23,7 @@ const toolLabels = {
 
 export const studioToolNames = Object.keys(toolLabels) as (keyof typeof toolLabels)[];
 export const planningLabels = {
+  planStory: "Choix narratif",
   directComposition: "Analyse des illustrations et de la composition",
   compareComposition: "Comparaison avant et après",
   planBatch: "Composition de la planche",
@@ -45,6 +51,7 @@ export const planningOperation = v.object({
   creativeNote: v.optional(v.string()),
   continueFrom: v.optional(v.number()),
   cardIndex: v.optional(v.number()),
+  board: v.optional(v.object({ scope: v.union(v.literal("series"), v.literal("chapter")), node: v.optional(v.string()) })),
   model: v.optional(v.string()),
   invalidPlan: v.optional(v.literal(true)),
   repair: v.optional(v.union(v.literal("local"), v.literal("model"))),

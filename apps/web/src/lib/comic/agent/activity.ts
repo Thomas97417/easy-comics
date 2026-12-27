@@ -15,6 +15,7 @@ export type ActivityStep = {
   creativeNote?: string;
   continueFrom?: number;
   cardIndex?: number;
+  board?: PlanningOperation["board"];
   status: Operation["status"];
   startedAt?: number;
   durationMs?: number;

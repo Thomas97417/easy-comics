@@ -10,11 +10,12 @@ import { createElement, useLayoutEffect, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { mainConversation } from "@/lib/comic/agent/notifications";
 import { newPage, newText } from "@/lib/comic/model";
+import { changePlan } from "@/lib/comic/story/plan";
 import { notificationLink } from "@/lib/comic/notifications";
 import { AgentNotifications } from "./agent-notifications";
 import { useAgentConversations } from "./use-agent-conversations";
 
-function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan) {
+function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan, supportsStoryEditing) {
   const listeners = new Set();
   const turns = new Map();
   const settingsByConversation = new Map();
@@ -55,7 +56,7 @@ function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan)
             }] : []),
           };
           case "agent/studio:get": return {
-            supportsStoryPlan, supportsStoryPlanSettings: supportsStoryPlan, supportsChapterMemory: supportsStoryPlan,
+            supportsStoryEditing, supportsStoryPlan, supportsStoryPlanSettings: supportsStoryPlan, supportsChapterMemory: supportsStoryPlan,
             series: seriesId === series?.id ? series : undefined,
             archived: archives.some((item) => item.conversationKey === conversationKey),
             settings: settingsByConversation.get(conversationKey) ?? defaultOptions,
@@ -76,6 +77,15 @@ function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan)
       if (series && /:(saveCard|setCardEnabled|removeCard|send)$/.test(getFunctionName(mutation)))
         expect(args.seriesId).toBe(series.id);
       switch (getFunctionName(mutation)) {
+        case "agent/storyReview:decide": {
+          for (const [key, turn] of turns) {
+            if (turn._id !== args.id) continue;
+            const storyProposals = turn.storyProposals.map(group => group.proposal.scope === args.scope
+              ? { ...group, outcome: args.apply ? "applied" : "dismissed" } : group);
+            turns.set(key, { ...turn, storyProposals });
+          }
+          break;
+        }
         case "agent/studio:saveCard": {
           const { id, kind, name, description, image } = args;
           if (kind === "story" && series)
@@ -155,17 +165,18 @@ function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan)
       });
       publish();
     },
-    finish(conversationKey, message) {
+    finish(conversationKey, message, extra = {}) {
       const turn = turns.get(conversationKey);
       if (!memory.length && memories.at(-1)?.length) memory = [{ ...memories.at(-1)[0], summary: "Au port" }];
-      turns.set(conversationKey, { ...turn, status: "answered", plan: JSON.stringify({ message, commands: [] }) });
+      turns.set(conversationKey, { ...turn, status: "answered", plan: JSON.stringify({ message, commands: [] }), ...extra });
       update(conversationKey, { working: false, completion: { id: turn._id, status: "answered", unread: true } });
       publish();
     },
   };
 }
 
-export async function withStudio(run, { implicit = false, cards = [], series, scenario, supportsStoryPlan = true, otherPages = [] } = {}) {
+export async function withStudio(run, { implicit = false, cards = [], series, scenario, supportsStoryPlan = true,
+  supportsStoryEditing = false, otherPages = [] } = {}) {
   const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
   const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   Object.assign(process.env, env);
@@ -198,13 +209,14 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
   const layoutEffect = spyOn(effects, "useIsoLayoutEffect").mockImplementation(useLayoutEffect);
   const notifications = spyOn(toast, "add").mockImplementation(() => "toast");
   const draftKey = crypto.randomUUID();
-  const agent = mockConversations(draftKey, implicit, cards, series, supportsStoryPlan);
+  const agent = mockConversations(draftKey, implicit, cards, series, supportsStoryPlan, supportsStoryEditing);
   const page = newPage("Page 1");
   page.layers.push({ ...newText(page, "bubble"), text: "Direction le port !" });
   const editor = {
     ready: true, draftKey, selectedEntries: [], selectedEntryIds: new Set(), selectedLayers: [],
     isPageProtected: () => false, protectedIdsFor: () => new Set(),
     page, comic: { title: "Test", scenario, targetSeries: series?.id, pages: [page, ...otherPages] },
+    updatePlan: (scope, update) => { editor.comic = changePlan(editor.comic, scope, update); },
   };
   const root = createRootRoute();
   const routeTree = root.addChildren(["/atelier", "/decouvrir"].map((path) => createRoute({
@@ -291,7 +303,7 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
     }
 
     await run({ agent, agents, canvas, ui, field, picker, menu, choose, openDraft, typeMessage, send, reopen,
-      page, notifications, router, draftKey });
+      editor, page, notifications, router, draftKey });
   } finally {
     await act(async () => cleanup());
     layoutEffect.mockRestore();

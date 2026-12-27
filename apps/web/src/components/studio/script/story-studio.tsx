@@ -74,7 +74,14 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
     openAgent(pageId);
   }
 
+  function openBoard(scope: Scope, id?: string) {
+    const plan = scope === "series" ? series.plan : chapter;
+    show(scope, plan.beats.some(b => b.id === id) ? id : undefined);
+    if (!opened) openScript();
+  }
+
   return { ...views, series, chapterLists, chapter, comic: editor.comic, cameras, collect, develop, ask, openAgent, guideDraft,
+    openBoard, changeChapter: (plan: typeof chapter) => editor.updatePlan("chapter", () => plan),
     references: opened ? preview : undefined,
     prompt: prompt?.draftKey === editor.draftKey ? prompt : undefined,
     clearPrompt: () => setPrompt(undefined),

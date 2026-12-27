@@ -15,12 +15,14 @@ import {
 } from "./prompt";
 import { startPlanning, type Publish, type ToolHistory } from "./progress";
 import { studioTools, toolMessages } from "./tools";
+import { authoringInstructions, type Boards } from "./storyTools";
 
 export type PendingInput = { repair: RepairInput } | { history: ToolHistory };
 
 export async function planRequest(
   key: string, turn: Doc<"agentTurns">, text: string, context: AgentContext, references: Reference[], publish: Publish,
   suggestTitle = false, pending?: PendingInput,
+  writing?: { boards: Boards; drafts: NonNullable<Doc<"agentTurns">["storyProposals"]> },
 ) {
   const model = chatModels[turn.settings.chatModel as keyof typeof chatModels];
   if (!model) throw new ProviderError("Modèle de conversation indisponible.");
@@ -67,7 +69,7 @@ export async function planRequest(
   const history = pending && "history" in pending ? pending.history : undefined;
   const repair = pending && "repair" in pending ? pending.repair : undefined;
   const pages = references.filter(r => r.page);
-  const session = startPlanning(turn, publish, { context, history, pages });
+  const session = startPlanning(turn, publish, { context, history, pages, boards: writing?.boards });
   const { middleware, operations } = session;
   const stageRequest: StageRequest = (phase, instruction, data, correction) => {
     const decide = !correction && (phase === "continue" || phase === "lettering");
@@ -82,16 +84,17 @@ export async function planRequest(
   }
 
   const planningPrompts = suggestTitle ? [...prompts, titlePrompt] : prompts;
+  if (writing) planningPrompts.push(authoringInstructions);
   const router = model.provider === "openrouter" || model.provider === "trame";
   const messages = history && await toolMessages(history.messages, pages);
   const first = await planStep({
-    session, context, repair,
+    session, context, repair, writing: !!turn.storyProposals?.length,
     request: correction => correction
       ? requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify({ correction }) }],
           [...planningPrompts, correctionPrompt], providerSchema({ remember, suggestTitle, webtoon }), middleware)
       : requestModel(key, turn, parts, [...planningPrompts, toolInstructions, decisionInstructions],
           providerSchema({ remember, suggestTitle, webtoon, decide: true }), middleware,
-          studioTools(context, turn, references, router ? undefined : providerSchema({ webtoon })), messages),
+          studioTools(context, turn, references, router ? undefined : providerSchema({ webtoon }), writing), messages),
   });
   const meta = "meta" in first ? first.meta : undefined;
   return { ...first, operations, notes: meta?.memory, title: meta?.conversationTitle };

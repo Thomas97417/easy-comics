@@ -2,6 +2,8 @@ import type { Operation, PlanningOperation, PlanningUsage } from "./activity";
 import { toolLabels, type AgentContext, type AgentPlan } from "./commands";
 import { lockedLayerIds } from "./layer-validation";
 import { storyGuideName } from "./cards";
+import { sharedReferences } from "./story-references";
+import type { StoryPlan } from "../story-plan";
 import type { Doc } from "../convex/_generated/dataModel";
 
 type Tool = PlanningOperation["tool"];
@@ -90,7 +92,9 @@ export function traceLocations(operations?: Operation[], context?: AgentContext)
 
 // Worker-local only. A successful check on different layers must not clear an earlier alert.
 export function checkScope(tool: Tool, args: unknown) {
-  const { boxes, text } = record(args);
+  const { boxes, text, scope } = record(args);
+  if (tool === "proposeReferences") return "references";
+  if (tool === "proposeStoryChanges" && (scope === "chapter" || scope === "series")) return "story:" + scope;
   if (tool === "measureText" && typeof text === "string" && text.length <= 1200) return "text:" + text;
   if (tool !== "validateLayout" || !Array.isArray(boxes) || !boxes.length || boxes.length > 64) return;
   const ids = boxes.map(box => record(box).id);
@@ -100,10 +104,16 @@ export function checkScope(tool: Tool, args: unknown) {
 // Only use names from the user's snapshot. Tool arguments are unvalidated at this point.
 export function toolTarget(tool: Tool, args: unknown, context?: AgentContext) {
   if (!context) return;
-  const { pageId, id, page, category, boxes, section } = record(args);
+  const { pageId, id, page, category, boxes, section, scope, kind } = record(args);
   const pages = context.pages;
   const active = pages.find(p => p.id === context.active)?.name;
   switch (tool) {
+    case "readStoryNodes":
+    case "readStoryGraph":
+    case "proposeStoryChanges":
+      return scope === "series" ? "Série" : scope === "chapter" ? "Chapitre" : undefined;
+    case "readReferences":
+      return kind === "story" ? storyGuideName : kind === "style" ? "Styles" : kind === "character" ? "Personnages" : "Fiches actives";
     case "readChapter": return context.chapterNumber ? "Chapitre " + context.chapterNumber : undefined;
     case "readPage": {
       if (typeof page !== "number" || !Number.isInteger(page) || !pages[page - 1]) return;
@@ -135,8 +145,30 @@ export function toolTarget(tool: Tool, args: unknown, context?: AgentContext) {
 // cannot set a starting point or a navigation target by printing a tool name.
 export function readingResult(
   tool: Tool, result: unknown, turn: Pick<Doc<"agentTurns">, "cards" | "storyGuide" | "narrative">,
+  boards?: { chapter?: string; series?: string },
 ): Partial<PlanningOperation> {
   const r = record(result);
+  if (tool === "readStoryPlan" && (r.section === "chapter" || r.section === "series") && boards?.[r.section])
+    return { board: { scope: r.section } };
+  if ((tool === "readStoryGraph" || tool === "readStoryNodes") && (r.scope === "series" || r.scope === "chapter")) {
+    const data = boards?.[r.scope];
+    if (!data) return {};
+    const plan = JSON.parse(data) as StoryPlan;
+    const ids = new Set(Array.isArray(r.nodes) ? r.nodes.map(n => record(n).id) : []);
+    const nodes = tool === "readStoryNodes" || (r.filtered && ids.size === 1) ? plan.beats.filter(b => ids.has(b.id)) : [];
+    return {
+      board: { scope: r.scope, node: nodes.length === 1 ? nodes[0].id : undefined },
+      target: [sections.get(r.scope), ...nodes.map(b => b.title || b.type)].join(" · "),
+    };
+  }
+  if (tool === "readReferences" && Array.isArray(r.cards)) {
+    const numbers = new Set(r.cards.map(c => record(c).number));
+    const cards = sharedReferences(turn).filter(c => numbers.has(c.number));
+    if (cards.length) return {
+      target: cards.map(c => c.name).join(", "),
+      ...(cards.length === 1 && { cardIndex: cards[0].number - 1 }),
+    };
+  }
   if (tool === "readChapter" || tool === "readPage") {
     const number = tool === "readChapter" ? r.continueFrom : r.page;
     const entry = turn.narrative?.find(p => p.page === number);
@@ -169,11 +201,29 @@ export function planDetail(plan: AgentPlan) {
 export function toolDetail(tool: Tool, value: unknown, ok: boolean, context?: AgentContext) {
   const r = record(value);
   if (!ok || "error" in r) {
+    if (tool === "proposeReferences" || tool === "proposeStoryChanges") return "Proposition invalide";
     if (tool === "readChapter") return "Point de départ indisponible";
     if (tool === "readPage" || tool === "readStoryPlan" || tool === "readCharacters") return "Référence indisponible";
     return tool === "proposeChanges" && r.valid === false ? "Simulation invalide" : "Vérification impossible";
   }
   switch (tool) {
+    case "readStoryNodes":
+    case "readStoryGraph":
+      if (typeof r.summary === "string" && !r.nodes) return "Texte complet";
+      return [Array.isArray(r.threads) && count(r.threads.length, "fil"),
+        Array.isArray(r.nodes) && count(r.nodes.length, "carte"), Array.isArray(r.links) && count(r.links.length, "lien")]
+        .filter(Boolean).join(" · ");
+    case "readReferences": return Array.isArray(r.cards) ? count(r.cards.length, "fiche") : undefined;
+    case "proposeStoryChanges":
+      return [r.summary && "Texte", ...(["threads", "nodes", "links"] as const).map((field, i) => {
+        const n = r[field];
+        return typeof n === "number" && n > 0 && count(n, ["fil", "carte", "lien"][i]);
+      })].filter(Boolean).join(" · ");
+    case "proposeReferences": {
+      const kinds = new Set(Array.isArray(r.kinds) ? r.kinds : []);
+      return [kinds.has("story") && storyGuideName, kinds.has("character") && "Personnages",
+        kinds.has("style") && "Styles"].filter(Boolean).join(" · ");
+    }
     case "readChapter": {
       const ending = Array.isArray(r.ending) && r.ending.slice(-2).flatMap(item => {
         const page = record(item).page;

@@ -31,6 +31,7 @@ export type RepairInput = {
 };
 
 type Step = {
+  writing?: boolean;
   session: ReturnType<typeof startPlanning>;
   context: AgentContext;
   repair?: RepairInput;
@@ -103,16 +104,18 @@ export async function planStep(step: Step) {
     if (!phase) Object.assign(original, session.lastCall);
     const result = validate(response, step, nextStep);
     // Keep the author's commentary with the verified step, outside the editable plan.
-    if (result.creativeNote && changes(result.plan).length && result.creativeNote !== result.plan.message)
+    if (result.creativeNote && (changes(result.plan).length || step.writing) && result.creativeNote !== result.plan.message)
       original.creativeNote = result.creativeNote;
     if (!result.fixed) {
       if (!phase && (nextStep !== "finish" || original.creativeNote)) {
-        original.tool = result.plan.commands.length && result.plan.commands.every(c => construction.has(c.tool))
+        original.tool = step.writing && !result.plan.commands.length ? "planStory"
+          : result.plan.commands.length && result.plan.commands.every(c => construction.has(c.tool))
           ? "planArtwork" : "planBatch";
         operations.push(original);
       }
       if (phase || nextStep !== "finish" || original.creativeNote) {
-        finish(original, "done", planDetail({ ...result.plan, commands: changes(result.plan) }));
+        finish(original, "done", original.tool === "planStory" ? "Proposition préparée"
+          : planDetail({ ...result.plan, commands: changes(result.plan) }));
         if (!phase && nextStep === "finish") await session.flush();
       }
       return { ...result, nextStep };

@@ -204,6 +204,7 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
         },
         text: message,
         context: JSON.stringify(context),
+        workspace: from === "chat" ? sharing.workspace() : undefined,
         narrative,
         attachments: uploaded.map(({ file }) => file),
         referencePages: referencePages.length ? referencePages : undefined,
@@ -237,6 +238,8 @@ export function Chat({ thread, connections, conversationKey, onDraftSettings, op
       {!empty && (
         <Messages
           draftKey={draftKey}
+          archived={thread.archived}
+          storyEnabled={thread.settings.includeStoryPlan !== false}
           pending={preview}
           replay={!active && thread.settings.director && chatConnected
             ? source => run(() => replay({ draftKey, conversationKey, source })) : undefined}

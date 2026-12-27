@@ -114,6 +114,7 @@ export async function planningHistory(ctx: QueryCtx, turn: Turn) {
       response: index === list.length - 1 || annotated ? plan : plan?.slice(0, 8000),
       excluded: annotated ? item.excluded : undefined,
       result: item.status,
+      story: item.plan && item.storyProposals?.map(({ scope, outcome }) => ({ scope, result: outcome ?? "pending" })),
     };
   });
 }

@@ -39,15 +39,18 @@ export const run = internalAction({
         const scope = (step: number) => JSON.stringify([turn.ownerId, turn._id, step]);
         const pending: PendingInput | undefined = turn.pendingInput
           ? JSON.parse(unseal(scope(ticket.step), turn.pendingInput, provider)) : undefined;
+        const writing = job.boards && { boards: job.boards, drafts: [...turn.storyProposals ?? []] };
         const result = await planRequest(
           key, turn, text, context, inputs,
           (progress) => ctx.runMutation(steps.progress, { ...ticket, ...progress }),
-          job.suggestTitle, pending,
+          job.suggestTitle, pending, writing,
         );
         const { operations, notes, title } = result;
         if ("pending" in result) {
           const pendingInput = seal(scope(ticket.step + 1), JSON.stringify(result.pending), provider);
-          await ctx.runMutation(steps.advance, { ...ticket, operations, next: { pendingInput } });
+          await ctx.runMutation(steps.advance, { ...ticket, operations, next: {
+            pendingInput, storyProposals: writing?.drafts.length ? writing.drafts : undefined,
+          } });
           return;
         }
         const { plan, drawings } = checkPlan(result.plan, context);

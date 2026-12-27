@@ -21,7 +21,7 @@ function referenceLabel(preview: ReferencePreview, summary: ReturnType<typeof re
     ? "Mémoire narrative activée · " + (story.length ? comicPages(story.length) : "Aucune page à inclure")
     : "Mémoire narrative désactivée";
   return [
-    "Références", cards.length && sheets, memory, !plan.enabled && "Extraits désactivés",
+    "Références", cards.length && sheets, memory, !plan.enabled && (preview.sharing.editable ? "Trame désactivée" : "Extraits désactivés"),
     count === 0 ? "Contexte seul" : count === 1 ? "1 référence jointe" : count + " références jointes",
     ...conversation.filter(item => item.kind !== "memory").map(item => item.detail),
     message.length && "Pour ce message uniquement", ...message.map(item => item.detail),

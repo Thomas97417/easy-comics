@@ -20,6 +20,10 @@ export function referenceSummary(preview: ReferencePreview) {
 
   for (const { kind } of included) {
     if (kind === "plan") {
+      if (preview.sharing.editable) {
+        conversation.push({ kind, Icon: Waypoints, label: "Trame", detail: "Trame · Cartes, liens et textes" });
+        continue;
+      }
       const parts = preview.plan.parts;
       const sources = parts.map(part => part.label).join(", ");
       const detail = "Extraits de la trame · " + sources;

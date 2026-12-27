@@ -1,5 +1,5 @@
 import { useContext, useState } from "react";
-import { BookOpen, Check, Layers3 } from "lucide-react";
+import { BookOpen, Check, Layers3, Waypoints } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TraceAction, TraceActions } from "./trace-action";
 import { TraceCanvas } from "./trace-canvas";
@@ -35,7 +35,7 @@ export function TraceLinks({ turn }: { turn: Turn }) {
   const cards = turn.trace?.cards ?? [];
   const memory = turn.trace?.memoryPages;
   const live = turn.status === "planning" || (turn.status === "failed" && !turn.plan);
-  if (!changes.length && !cards.length && !memory) return null;
+  if (!changes.length && !cards.length && !memory && !turn.storyProposals?.length) return null;
   if (live) return (
     <div className="space-y-1.5 text-xs text-muted-foreground">
       {turn.trace?.chapter ? <ChapterContext turn={turn} /> : !!memory && (
@@ -61,6 +61,20 @@ export function TraceLinks({ turn }: { turn: Turn }) {
   if (!actions) return null;
   return (
     <div className="space-y-2.5 border-t pt-2 text-xs">
+      {!!turn.storyProposals?.length && (
+        <section className="space-y-1">
+          <h4 className="flex items-center gap-1.5 font-medium text-foreground">
+            <Waypoints aria-hidden className="size-3.5" />Décisions dans Trame
+          </h4>
+          {turn.storyProposals.map(({ proposal: { scope, rows }, outcome }) => (
+            <p key={scope}>
+              {scope === "series" ? "Série" : scope === "chapter" ? "Chapitre" : "Références"} ·{" "}
+              {rows.length} changement{rows.length > 1 ? "s" : ""} ·{" "}
+              {outcome === "applied" ? "Proposition appliquée" : outcome ? "Proposition écartée" : "En attente de validation"}
+            </p>
+          ))}
+        </section>
+      )}
       {!!changes.length && (
         <section className="space-y-1">
           <h4 className="flex items-center gap-1.5 font-medium text-foreground">

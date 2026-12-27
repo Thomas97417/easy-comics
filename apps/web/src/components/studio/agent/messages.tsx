@@ -11,6 +11,7 @@ import type { ComicPage } from "@/lib/comic/model";
 import { GeneratedImages } from "./message-images";
 import { DrawingActivity } from "./drawing-activity";
 import { Storyboard } from "./storyboard";
+import { StoryProposals } from "./story-proposals";
 import { PlanningActivity } from "./planning-activity";
 import { WorkPlanPanel } from "./work-plan-panel";
 import { TraceNavigation } from "./trace-navigation";
@@ -36,6 +37,8 @@ type Props = {
   loadingEarlier: boolean;
   visible: boolean;
   busy: boolean;
+  archived?: boolean;
+  storyEnabled?: boolean;
   run: (action: () => Promise<unknown>) => void;
   check: (plan: AgentPlan) => void;
   proposal: ReturnType<typeof useProposal>;
@@ -54,6 +57,7 @@ function TurnSummary({ turn }: { turn: Turn }) {
       {completed && (
         <span className="inline-flex items-center gap-1">
           <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+          {!!turn.storyProposals?.length && "Planches · "}
           {turn.status === "applied" ? turn.excluded?.length ? "Appliquée en partie" : "Appliquée au projet" : "Proposition écartée"}
         </span>
       )}
@@ -81,6 +85,8 @@ export function Messages({
   loadingEarlier,
   visible,
   busy,
+  archived,
+  storyEnabled,
   run,
   check,
   proposal,
@@ -136,7 +142,10 @@ export function Messages({
               </TraceNavigation>
               {hasHistory && partial}
               {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
-              {author && plan && !plan.commands.length && (
+              {turn.storyProposals?.length ? (
+                <StoryProposals turn={turn} draftKey={draftKey} busy={busy} run={run}
+                  archived={archived} storyEnabled={storyEnabled} />
+              ) : author && plan && !plan.commands.length && (
                 <Button variant="link" className="h-auto cursor-pointer p-0 text-[11px]" onClick={() => author.collect(plan.message)}>
                   + Garder comme idée du chapitre
                 </Button>

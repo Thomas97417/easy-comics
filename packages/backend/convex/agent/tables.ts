@@ -43,6 +43,14 @@ const visualCard = {
 export const card = { ...visualCard, kind: v.union(visualCard.kind, v.literal("story")) };
 export const cardId = v.union(v.id("agentCards"), v.id("seriesNotes"));
 export const cardScope = { draftKey: v.string(), seriesId: v.optional(v.string()) };
+export const storyInput = v.object({
+  series: v.optional(v.string()), chapter: v.optional(v.string()), chapterNumber: v.optional(v.number()),
+});
+export const storyArea = v.union(v.literal("series"), v.literal("chapter"), v.literal("references"));
+export const storyProposal = v.object({
+  scope: storyArea, data: v.string(),
+  outcome: v.optional(v.union(v.literal("applied"), v.literal("dismissed"))),
+});
 export const references = {
   attachments: v.array(v.id("agentFiles")),
   referencePages: v.optional(v.array(v.object({ file: v.id("agentFiles"), name: v.string() }))),
@@ -89,6 +97,8 @@ export const status = v.union(
   v.literal("answered"),
 );
 export const agentTables = {
+  // Keep the two potentially large working copies out of paginated chat history.
+  agentStoryBoards: defineTable({ ...scope, data: v.string() }).index("by_draft", ["ownerId", "draftKey"]),
   agentKeys: defineTable({
     ownerId: v.string(),
     sealed: v.optional(v.string()),
@@ -187,6 +197,11 @@ export const agentTables = {
     context: v.string(),
     cards: v.array(v.object({ ...visualCard, imageDraftKey: v.optional(v.string()) })),
     storyGuide: v.optional(v.string()),
+    workspace: v.optional(v.object({
+      seriesId: v.optional(v.id("series")), cardIds: v.array(cardId), chapterNumber: v.optional(v.number()),
+      series: v.optional(v.id("agentStoryBoards")), chapter: v.optional(v.id("agentStoryBoards")),
+    })),
+    storyProposals: v.optional(v.array(storyProposal)),
     status,
     plan: v.optional(v.string()),
     checkpoint: v.optional(planningDraft.extend({ stages: v.number(), operationCount: v.number() })),

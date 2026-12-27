@@ -17,6 +17,9 @@ export function liveTitle(turn: Turn, expanded: boolean, running?: ActivityStep)
   const usage = turn.planningUsage;
   if (turn.pauseRequested) return "Arrêt après l’appel en cours…";
   if (running?.repair) return "Correction automatique en cours…";
+  const tool = usage?.preparingTool ?? running?.tool;
+  if (tool === "proposeStoryChanges" || tool === "proposeReferences" || tool === "readStoryGraph" ||
+      tool === "readStoryNodes" || tool === "readReferences") return planningLabels[tool] + "…";
   if (running && (!expanded || turn.status !== "planning")) return running.label + "…";
   if (usage?.preparingTool) return "Préparation d’un outil…";
   if (running?.toolCall) return "Consultation de l’atelier…";

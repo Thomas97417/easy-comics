@@ -2,6 +2,7 @@ import { z } from "zod";
 import { cardBodySchema } from "./story-content";
 
 export const threadColors = ["coral", "mint", "iris", "gold", "sky", "rose"] as const;
+export const colorNames = { coral: "Corail", mint: "Menthe", iris: "Violet", gold: "Or", sky: "Bleu", rose: "Rose" };
 export const beatTypes = ["Idée", "Scène", "Indice", "Question", "Tournant", "Révélation", "Résolution"] as const;
 export const relations = ["Puis", "Provoque", "Prépare", "Résout", "En parallèle"] as const;
 export const maxBeats = 200;

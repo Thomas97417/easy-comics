@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
+import { StoryStudio } from "../script/story-studio";
 import { useQuery } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import type { AgentPlan } from "@my-better-t-app/backend/agent/commands";
@@ -43,6 +44,7 @@ type Props = {
 
 export function TraceNavigation({ children, turn, pages, draftKey, plan, director }: Props) {
   const [view, setView] = useState<View>();
+  const studio = useContext(StoryStudio);
   const { locate, images, changes, correction } = traceTargets(turn, pages, plan, director?.current);
   const comparison = director?.comparison;
   return (
@@ -51,6 +53,9 @@ export function TraceNavigation({ children, turn, pages, draftKey, plan, directo
       card: index => setView({ kind: "card", index }),
       action(step) {
         if (step.status === "interrupted") return;
+        const board = step.board;
+        if (studio && board)
+          return { title: "Ouvrir dans Trame", open: () => studio.openBoard(board.scope, board.node) };
         const index = step.cardIndex;
         if (index !== undefined && turn.trace?.cards[index])
           return { title: "Ouvrir la fiche", open: () => setView({ kind: "card", index }) };
