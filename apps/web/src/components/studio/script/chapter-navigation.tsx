@@ -2,7 +2,8 @@ import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import { ChapterMenuContent } from "../projects/studio-chapter-menu";
+import { shortChapterTitle } from "@/lib/comic/format";
+import { ChapterLabel, ChapterMenuContent } from "../projects/studio-chapter-menu";
 import { IconButton } from "../studio-controls";
 import type { useChapterNavigation } from "./use-chapter-navigation";
 
@@ -14,7 +15,8 @@ type Props = {
 export function ChapterNavigation({ editor, navigation }: Props) {
   const { series, project, lists, number, open, setOpen, jump, busy, previous, next } = navigation;
   const { title, pages } = editor.comic;
-  const label = `Chapitre ${number} · ${title}` +
+  const name = shortChapterTitle(title, series.title, number);
+  const label = `Chapitre ${number}` + (name ? " · " + name : "") +
     (project?.chapter ? "" : project?.scheduledAt ? " · Programmé" : " · Brouillon");
   return (
     <div role="group" aria-label="Navigation entre les chapitres"
@@ -25,8 +27,7 @@ export function ChapterNavigation({ editor, navigation }: Props) {
         <DropdownMenuTrigger aria-label="Choisir un chapitre" aria-description={label} title={label}
           disabled={busy} render={<Button variant="ghost" size="lg"
             className="min-w-0 flex-1 justify-start gap-2 border-x-border px-2 hover:bg-muted dark:hover:bg-muted" />}>
-          <span className="shrink-0 text-muted-foreground tabular-nums">Ch. {number}</span>
-          <span className="truncate">{title}</span>
+          <span className="truncate"><ChapterLabel number={number} title={name} /></span>
           <ChevronDown className="ml-auto size-3.5 text-muted-foreground" />
         </DropdownMenuTrigger>
         {open && <ChapterMenuContent series={series} lists={lists} chapter={project?.chapter} draftsOnly={navigation.draftsOnly}

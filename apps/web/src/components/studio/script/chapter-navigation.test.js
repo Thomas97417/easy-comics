@@ -46,6 +46,22 @@ test("les quatre vues et le sélecteur de chapitre se pilotent séparément", as
   expect(tabs.getByRole("tab", { name: "Pages et dialogues", selected: true })).toBeTruthy();
 });
 
+test("le sélecteur retire la série et le numéro du titre sans renommer le projet", async () => {
+  const second = { ...chapters[1], title: "Ligne Zéro · 02 · Huit secondes" };
+  const { button, menu, ready, download, selected } = await setup({
+    series: { ...series, title: "Ligne Zéro" }, chapters: [chapters[0], second],
+  });
+  await ready("Chapitre suivant");
+  download.mockResolvedValueOnce({ title: second.title, pages: [newPage("Départ")] });
+  const label = "Ch. 2 · Huit secondes";
+  fireEvent.click((await menu()).getByRole("menuitem", { name: label }));
+  await selected(second.title);
+  await ready("Chapitre précédent");
+  expect(button("Choisir un chapitre").textContent).toBe(label);
+  expect(button("Choisir un chapitre").title).toBe("Chapitre 2 · Huit secondes");
+  expect((await menu()).getByRole("menuitem", { current: true }).textContent).toBe(label);
+});
+
 test("les flèches changent de projet et retrouvent la saisie, le zoom et la position de chaque trame", async () => {
   window.PointerEvent ??= window.MouseEvent;
   const { click, dialog, button, ready, chapter, download, router } = await setup();

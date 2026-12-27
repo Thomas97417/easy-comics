@@ -4,6 +4,7 @@ import {
   DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import type { OwnedSeries } from "@/lib/comic/cloud";
+import { shortChapterTitle } from "@/lib/comic/format";
 import { newChapterSearch } from "@/lib/comic/studio-session";
 import { StudioMenu } from "../studio-controls";
 import type { StudioSearch } from "./project-tab";
@@ -30,6 +31,13 @@ type ContentProps = Props & {
   onCurrent?: () => void;
 };
 
+export function ChapterLabel({ number, title }: { number: number; title: string }) {
+  return <>
+    <span className="whitespace-nowrap text-muted-foreground tabular-nums">Ch. {number}</span>
+    {title && ` · ${title}`}
+  </>;
+}
+
 export function ChapterMenuContent({ children, series, projectId, chapter, title, scheduled, draftKey, pageCount,
   lists, onChoose, onCurrent, draftsOnly, anchor, side }: ContentProps) {
   const nextChapter = series.chapterCount + 1;
@@ -50,8 +58,9 @@ export function ChapterMenuContent({ children, series, projectId, chapter, title
               className="gap-2.5 aria-current:bg-muted aria-current:font-semibold"
               onClick={() => current ? onCurrent?.() : onChoose({ projet: item.projectId })}
             >
-              <span className="shrink-0 text-muted-foreground tabular-nums">Ch. {item.chapter}</span>
-              <span className="min-w-0 flex-1 wrap-anywhere">{current ? title : item.title}</span>
+              <span className="min-w-0 flex-1 wrap-anywhere">
+                <ChapterLabel number={item.chapter} title={shortChapterTitle(current ? title : item.title, series.title, item.chapter)} />
+              </span>
               {item.isPrivate && <LockKeyhole aria-label="Privé" className="size-3.5 text-muted-foreground" />}
               {current && <Check className="size-4 text-primary" aria-label="Chapitre actif" />}
             </DropdownMenuItem>
@@ -59,8 +68,9 @@ export function ChapterMenuContent({ children, series, projectId, chapter, title
         })}
         {scheduled && (
           <DropdownMenuItem aria-current="true" onClick={onCurrent} className="bg-muted font-semibold">
-            <span className="shrink-0 text-muted-foreground">Ch. {number}</span>
-            <span className="min-w-0 flex-1 wrap-anywhere">{title}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">
+              <ChapterLabel number={number} title={shortChapterTitle(title, series.title, number)} />
+            </span>
             <span className="text-[11px] text-muted-foreground">Programmé</span>
             <Check className="size-4 text-primary" aria-label="Chapitre actif" />
           </DropdownMenuItem>

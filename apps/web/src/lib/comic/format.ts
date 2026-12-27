@@ -24,6 +24,17 @@ export function comicChapters(count: number, numbers = fullNumber) {
   return `${numbers.format(count)} ${count > 1 ? "chapitres" : "chapitre"}`;
 }
 
+// Certains projets importés portent déjà le nom de la série et le numéro, par exemple « Ligne Zéro · 02 · Huit secondes ».
+export function shortChapterTitle(title: string, seriesTitle: string, chapter: number) {
+  let name = title.trim();
+  if (name.startsWith(seriesTitle)) {
+    const rest = name.slice(seriesTitle.length).trimStart();
+    if (!rest || rest.startsWith("·")) name = rest.slice(1).trimStart();
+  }
+  const prefix = /^(?:Ch\.\s*|Chapitre\s+)?(\d+)(?:\s*·\s*|$)/i.exec(name);
+  return prefix && Number(prefix[1]) === chapter ? name.slice(prefix[0].length) : name;
+}
+
 export function comicSeriesCount(count: number) {
   return `${fullNumber.format(count)} ${count > 1 ? "séries" : "série"}`;
 }
