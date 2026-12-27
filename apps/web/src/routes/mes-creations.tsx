@@ -22,14 +22,15 @@ export const Route = createFileRoute("/mes-creations")({
 
 function CreationsPage() {
   const { statistiques } = Route.useSearch();
-  if (statistiques) return (
-    <ComicCollectionPage className="py-6 sm:py-9">
-      <Suspense fallback={<ComicLoading label="Chargement du tableau de bord…" />}>
-        <Dashboard period={statistiques} />
-      </Suspense>
+  return (
+    <ComicCollectionPage className="pt-4 pb-12 sm:pt-7 sm:pb-16">
+      {statistiques ? (
+        <Suspense fallback={<ComicLoading label="Chargement du tableau de bord…" />}>
+          <Dashboard period={statistiques} />
+        </Suspense>
+      ) : <Creations />}
     </ComicCollectionPage>
   );
-  return <Creations />;
 }
 
 function Creations() {
@@ -45,7 +46,7 @@ function Creations() {
   }, [initialize, needsInitialization]);
   const project = useQuery(api.comicProjects.getMine, publier && isAuthenticated ? { projectId: publier } : "skip");
   return (
-    <ComicCollectionPage className="pt-4 pb-12 sm:pt-7 sm:pb-16">
+    <>
       <ProjectList counts={counts?.projects} />
       {publier && (
         <PublishDialog
@@ -53,6 +54,6 @@ function Creations() {
           onClose={() => void navigate({ search: { publier: undefined }, replace: true, resetScroll: false })}
         />
       )}
-    </ComicCollectionPage>
+    </>
   );
 }

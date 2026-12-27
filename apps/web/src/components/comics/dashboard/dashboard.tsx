@@ -5,13 +5,13 @@ import { useConvexAuth } from "convex/react";
 import { ArrowLeft, BookOpen, BookOpenCheck, ChartNoAxesCombined, Eye, MoveRight, UserRoundPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CompactCount } from "@/components/compact-count";
-import { ComicEmpty, ComicLoading } from "../comic-layout";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useCompleteRouteList } from "@/hooks/use-route-list";
 import { creatorReport, rate, type CreatorReport } from "@/lib/comic/creator-dashboard";
 import { dashboardAudience, dashboardChapters } from "@/lib/comic/route-lists";
 import { fullNumber } from "@/lib/format-count";
 import { cn } from "@/lib/utils";
+import { collectionNavButton, ComicCollectionHeader, ComicEmpty, ComicLoading } from "../comic-layout";
 import { ReadingBreakdown } from "./reading-breakdown";
 import { Rankings } from "./rankings";
 import { ViewsChart } from "./views-chart";
@@ -35,32 +35,29 @@ export default function Dashboard({ period }: { period: Period }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
 
   return (
-    <div className="min-w-0 space-y-5 sm:space-y-7">
-      <header className="space-y-3">
-        <Link to="/mes-creations" search={{}} className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground">
-          <ArrowLeft aria-hidden="true" className="size-4" /> Mes créations
+    <>
+      <ComicCollectionHeader title="Tableau de bord" actionsClassName="@max-[40rem]/toolbar:contents">
+        <Link to="/mes-creations" search={{}} activeOptions={{ exact: true }} className={collectionNavButton}>
+          <ArrowLeft aria-hidden="true" /> Mes créations
         </Link>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="comic-type text-[clamp(2.25rem,5vw,4.25rem)]">Tableau de bord<span className="text-brand">.</span></h1>
-          <nav aria-label="Période des statistiques" className="flex rounded-lg border bg-muted p-1">
-            {periods.map(days => (
-              <Link key={days} to="/mes-creations" search={{ statistiques: days }} replace resetScroll={false}
-                aria-current={days === period ? "page" : undefined} activeOptions={{ exact: true, includeSearch: true }}
-                className={cn("rounded-md px-3 py-2 text-sm font-semibold transition-colors sm:px-4",
-                  days === period ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>
-                {days} jours
-              </Link>
-            ))}
-          </nav>
-        </div>
-      </header>
+        <nav aria-label="Période des statistiques" className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5 @max-[40rem]/toolbar:w-full">
+          {periods.map(days => (
+            <Link key={days} to="/mes-creations" search={{ statistiques: days }} replace resetScroll={false}
+              aria-current={days === period ? "page" : undefined} activeOptions={{ exact: true, includeSearch: true }}
+              className={cn("flex h-8 items-center justify-center rounded-md border px-3 text-[13px] font-semibold whitespace-nowrap transition-colors pointer-coarse:h-10",
+                days === period ? "border-border bg-card shadow-sm" : "border-transparent text-muted-foreground hover:text-foreground")}>
+              {days} jours
+            </Link>
+          ))}
+        </nav>
+      </ComicCollectionHeader>
       {isLoading ? <ComicLoading label="Chargement des statistiques…" /> : !isAuthenticated ?
         <ComicEmpty icon={BookOpen} title="Connectez-vous pour retrouver vos statistiques."
           action={<Link to="/sign-in" search={{ retour: `/mes-creations?statistiques=${period}` }} className={buttonVariants()}>Se connecter</Link>} />
         : <CatchBoundary getResetKey={() => today} errorComponent={StatsUnavailable}>
           <ReportData today={today} period={period} />
         </CatchBoundary>}
-    </div>
+    </>
   );
 }
 
@@ -88,7 +85,7 @@ function Report({ report }: { report: CreatorReport }) {
       detail: eligible ? `${fullNumber.format(continued)} sur ${fullNumber.format(eligible)} fins avec suite` : "Aucune suite à mesurer" },
   ];
   return (
-    <>
+    <div className="min-w-0 space-y-5 sm:space-y-7">
       <dl className="grid grid-cols-2 overflow-hidden rounded-xl border bg-card lg:grid-cols-4">
         {cards.map(({ name, value, icon: Icon, detail }) => (
           <div key={name} className="space-y-1.5 p-3 even:border-l nth-[n+3]:border-t sm:p-5 lg:border-l lg:first:border-l-0 lg:nth-[n+3]:border-t-0">
@@ -115,6 +112,6 @@ function Report({ report }: { report: CreatorReport }) {
       </> : <ComicEmpty icon={BookOpen} title="Aucun chapitre en ligne"
         detail="Les statistiques de lecture apparaîtront ici dès que vos premiers chapitres seront publics."
         action={<Link to="/mes-creations" search={{}} className={buttonVariants({ variant: "outline" })}>Voir mes projets</Link>} />}
-    </>
+    </div>
   );
 }
