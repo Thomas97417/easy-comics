@@ -1,9 +1,12 @@
-import { BookOpen, BotMessageSquare, Eye, FileText, Smartphone, Layers3, SlidersHorizontal } from "lucide-react";
+import {
+  BookOpen, BotMessageSquare, Eye, FileText, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Smartphone,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import type { ComicPage } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import { Review } from "./agent/review";
+import { PageOverview } from "./book/page-overview";
 import type { ProposalReview } from "./agent/types";
 import { ImageAdjustmentControls } from "./image-adjustment-controls";
 import { PanelBreadcrumbs } from "./panel-selection/breadcrumbs";
@@ -11,45 +14,54 @@ import { PageMarginField } from "./page-margin-field";
 import { PageSettingsMenu } from "./page-settings-menu";
 import { IconButton } from "./studio-controls";
 import type { ImageAdjustment } from "./use-image-placement";
-import type { StudioPanel } from "./workspace";
+import type { StudioPanels } from "./use-studio-panels";
 import { useStudioIds } from "./studio-ids";
 
 type Props = {
   openChat: () => void;
   guide: boolean;
   toggleGuide: () => void;
-  showProperties: () => void;
+  panels: StudioPanels;
+  selectPage: (id: string) => void;
   editor: ComicEditor;
   page: ComicPage;
   review?: ProposalReview;
   showReview?: () => void;
-  panel: StudioPanel | null;
-  togglePanel: (panel: StudioPanel) => void;
   editableImage?: ImageAdjustment["layer"];
   imageAdjustment?: ImageAdjustment;
   onEditImage: (id: string | null) => void;
 };
 
 export function WorkspaceHeader({
-  guide, toggleGuide, openChat, showProperties, editor, page, review, showReview, panel, togglePanel, editableImage, imageAdjustment, onEditImage,
+  guide, toggleGuide, openChat, panels, selectPage, editor, page, review, showReview,
+  editableImage, imageAdjustment, onEditImage,
 }: Props) {
   const ids = useStudioIds();
   const original = editor.page;
   const inPanel = editor.panel?.group;
+  const showProperties = () => panels.show("properties");
   function showPage() {
     editor.selectLayer(null);
     showProperties();
   }
   const reviewing = review?.visible ?? false;
   const openReview = showReview ?? review?.show;
+  const showImageControls = editableImage && (!inPanel || imageAdjustment || editor.layer?.id === editor.frame?.id);
+  const pagesOpen = panels.layers !== "closed";
+  const propertiesOpen = panels.properties !== "closed";
+  const pagesLabel = editor.comic.webtoon ? "Séquences et calques" : "Pages et calques";
   const pagesButton = (
-    <IconButton label={editor.comic.webtoon ? "Séquences et calques" : "Pages et calques"} aria-controls={ids.left} aria-expanded={panel === "layers"} className="@min-[1040px]/canvas:hidden" onClick={() => togglePanel("layers")}>
-      <Layers3 aria-hidden="true" />
+    <IconButton label={pagesLabel} aria-controls={ids.left} aria-expanded={pagesOpen}
+      title={`${pagesOpen ? "Replier" : "Afficher"} les ${pagesLabel.toLowerCase()}`}
+      onClick={() => panels.toggle("layers")}>
+      {pagesOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
     </IconButton>
   );
   const propertiesButton = (
-    <IconButton label="Propriétés" aria-controls={ids.right} aria-expanded={panel === "properties"} className="@min-[1040px]/canvas:hidden" onClick={() => togglePanel("properties")}>
-      <SlidersHorizontal aria-hidden="true" />
+    <IconButton label="Propriétés" aria-controls={ids.right} aria-expanded={propertiesOpen}
+      title={propertiesOpen ? "Replier les propriétés" : "Afficher les propriétés"}
+      onClick={() => panels.toggle("properties")}>
+      {propertiesOpen ? <PanelRightClose /> : <PanelRightOpen />}
     </IconButton>
   );
 
@@ -68,37 +80,42 @@ export function WorkspaceHeader({
           inert={reviewing}
           className={cn(
             "flex min-h-12 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-2 sm:min-h-[49px]",
-            !openReview && "px-2.5 @min-[660px]/canvas:px-5",
+            !openReview && "px-2.5 @min-[660px]:px-5",
             reviewing && "invisible opacity-0",
           )}
         >
-          <div className="flex min-w-0 flex-1 items-center gap-1">
-            {pagesButton}
+          {pagesButton}
+          <div className="@container/page-nav flex min-w-0 flex-1 items-center gap-1">
             {inPanel ? (
               <PanelBreadcrumbs editor={editor} showPage={showPage} showProperties={showProperties} />
             ) : (
               <Button variant="ghost" onClick={showPage}
-                className="min-w-0 shrink cursor-pointer gap-2 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground">
+                title={original.name}
+                className="min-w-0 shrink cursor-pointer gap-1.5 rounded-lg px-1.5 text-muted-foreground hover:bg-background hover:text-foreground">
                 <FileText className="size-3.5" /> <span className="truncate">{original.name}</span>
               </Button>
             )}
+            <PageOverview editor={editor} current={page.id} onSelect={selectPage} />
           </div>
-          {editableImage && (!inPanel || imageAdjustment || editor.layer?.id === editor.frame?.id) && (
-            <ImageAdjustmentControls
-              key={editableImage.id}
-              layer={editableImage}
-              adjusting={!!imageAdjustment}
-              placement={imageAdjustment?.placement}
-              onToggle={() => onEditImage(imageAdjustment ? null : editableImage.id)}
-              onChange={(patch) => editor.updateLayer(editableImage.id, patch)}
-            />
-          )}
-          <div className="order-last flex w-full shrink-0 items-center justify-end gap-1 @min-[520px]:order-none @min-[520px]:w-auto">
+          <div className={cn(
+            "order-last flex w-full shrink-0 flex-wrap items-center justify-end gap-1",
+            showImageControls ? "@min-[760px]:order-none @min-[760px]:w-auto" : "@min-[540px]:order-none @min-[540px]:w-auto",
+          )}>
+            {showImageControls && (
+              <ImageAdjustmentControls
+                key={editableImage.id}
+                layer={editableImage}
+                adjusting={!!imageAdjustment}
+                placement={imageAdjustment?.placement}
+                onToggle={() => onEditImage(imageAdjustment ? null : editableImage.id)}
+                onChange={(patch) => editor.updateLayer(editableImage.id, patch)}
+              />
+            )}
             {!editor.comic.webtoon && (
               <Button variant="ghost" aria-pressed={editor.spreadMode} aria-label="Afficher en double page"
                 title="Afficher en double page" className="h-8 cursor-pointer rounded-lg px-2 text-muted-foreground aria-pressed:bg-accent aria-pressed:text-primary"
                 onClick={() => editor.setSpreadMode(!editor.spreadMode)}>
-                <BookOpen /> <span className="hidden @min-[660px]:inline">Double page</span>
+                <BookOpen /> <span className="hidden @min-[704px]:inline">Double page</span>
               </Button>
             )}
             {!imageAdjustment && <PageSettingsMenu key={original.id + reviewing} editor={editor} />}
@@ -118,7 +135,8 @@ export function WorkspaceHeader({
           <Eye aria-hidden="true" />
         </IconButton>
       )}
-      {reviewing ? <IconButton label="Agent IA" onClick={openChat}><BotMessageSquare /></IconButton> : openReview && propertiesButton}
+      {reviewing && <IconButton label="Agent IA" onClick={openChat}><BotMessageSquare /></IconButton>}
+      {openReview && propertiesButton}
     </div>
   );
 }

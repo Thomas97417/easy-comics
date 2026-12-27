@@ -21,7 +21,7 @@ export function ImageAdjustmentControls({ layer, adjusting, placement, onToggle,
     <div role="group" aria-label="Cadrage de l’image" className="flex shrink-0 items-center gap-1">
       {adjusting && (
         <>
-          <div className="w-24">
+          <div className="w-24 @max-[344px]:w-18">
             <NumberField
               label="Largeur de l’image"
               prefix="L"
@@ -49,7 +49,7 @@ export function ImageAdjustmentControls({ layer, adjusting, placement, onToggle,
       <ImageAdjustmentButton
         adjusting={adjusting}
         compact
-        className={adjusting ? undefined : "w-32"}
+        className={adjusting ? undefined : "@min-[480px]:w-32"}
         onToggle={onToggle}
       />
     </div>
@@ -77,12 +77,12 @@ export function ImageAdjustmentButton({
       size="sm"
       aria-label={label}
       title={label}
-      className={cn("h-8 cursor-pointer rounded-[7px] px-2.5", className)}
+      className={cn("h-8 cursor-pointer rounded-[7px] px-2.5", compact && "@max-[480px]:size-8", className)}
       disabled={disabled}
       onClick={onToggle}
     >
       {adjusting ? <Check /> : <Crop />}
-      <span className={adjusting && compact ? "hidden min-[480px]:inline" : undefined}>
+      <span className={compact ? "hidden @min-[480px]:inline" : undefined}>
         {adjusting ? "Terminer" : label}
       </span>
     </Button>

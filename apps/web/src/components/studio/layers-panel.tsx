@@ -10,6 +10,7 @@ import { IconButton } from "./studio-controls";
 import { StudioSectionSplit } from "./studio-section-split";
 import type { LayerPanel } from "./use-layer-panel";
 import { useStudioIds } from "./studio-ids";
+import type { PanelPosition } from "./use-studio-panels";
 
 type Props = {
   editor: ComicEditor;
@@ -19,7 +20,7 @@ type Props = {
   page: ComicPage;
   readOnly: boolean;
   layerChanges: ReadonlyMap<string, LayerChange>;
-  open: boolean;
+  position: PanelPosition;
   onClose: () => void;
   onSelectionChange: (keepOpen: boolean) => void;
   onSelectPage: (id: string) => void;
@@ -27,24 +28,28 @@ type Props = {
 };
 
 export function LayersPanel({
-  editor, layerPanel, review, pendingPages, page, layerChanges, readOnly, open, onClose, onSelectionChange, onSelectPage, onImport,
+  editor, layerPanel, review, pendingPages, page, layerChanges, readOnly, position, onClose, onSelectionChange, onSelectPage, onImport,
 }: Props) {
   const ids = useStudioIds();
   return (
     <aside
       id={ids.left}
       aria-label={editor.comic.webtoon ? "Séquences et calques" : "Pages et calques"}
+      hidden={position === "closed"}
       className={cn(
-        "absolute inset-y-0 left-0 z-30 min-h-0 w-64 flex-col border-r bg-background shadow-lg @min-[1040px]/canvas:static @min-[1040px]/canvas:z-auto @min-[1040px]/canvas:flex @min-[1040px]/canvas:w-auto @min-[1040px]/canvas:shadow-none",
-        open ? "flex" : "hidden",
+        "min-h-0 min-w-0 flex-col border-r bg-background",
+        position === "closed" ? "hidden" : "flex",
+        position === "drawer" && "absolute inset-y-0 left-0 z-30 w-64 max-w-full shadow-lg",
       )}
     >
-      <div className="flex shrink-0 items-center justify-between border-b px-3.5 py-1.5 @min-[1040px]/canvas:hidden">
-        <span className="pl-1 text-[13px] font-semibold">{editor.comic.webtoon ? "Séquences et calques" : "Pages et calques"}</span>
-        <IconButton label="Fermer les pages et calques" onClick={onClose}>
-          <X />
-        </IconButton>
-      </div>
+      {position === "drawer" && (
+        <div className="flex shrink-0 items-center justify-between border-b px-3.5 py-1.5">
+          <span className="pl-1 text-[13px] font-semibold">{editor.comic.webtoon ? "Séquences et calques" : "Pages et calques"}</span>
+          <IconButton label="Fermer les pages et calques" onClick={onClose}>
+            <X />
+          </IconButton>
+        </div>
+      )}
       <StudioSectionSplit pages={
         <PagesPanel
           editor={editor}

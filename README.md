@@ -490,7 +490,9 @@ L’état d’enregistrement apparaît sous le titre du projet actif. Survolez u
 
 En haut, les onglets donnent accès à la conversation de l’agent, aux **Planches**, à la **Trame** et à l’**Aperçu**. Cliquez sur le titre de la conversation active pour changer de fil ou consulter les archives. Les flèches de navigation parcourent les vues déjà consultées dans le projet. **×** ferme un onglet de travail et **+** permet de le rouvrir ou de démarrer une conversation.
 
-Pour garder la conversation visible pendant le dessin, ouvrez **Planches** et choisissez **Scinder la vue**. Le titre du volet gauche reste au-dessus de son contenu quand vous déplacez le séparateur à la souris ou au clavier. Les onglets de droite changent le second volet. Le menu **Options de la vue partagée** permet de changer le volet de gauche ou de permuter les deux vues. Agrandissez un volet puis choisissez **Quitter la vue complète** pour retrouver les deux volets à la même largeur.
+Pour garder la conversation visible pendant le dessin, ouvrez **Planches** et choisissez **Scinder la vue**. Le titre du volet gauche reste au-dessus de son contenu quand vous déplacez le séparateur à la souris ou au clavier. Les onglets de droite changent le second volet. Le menu **Options de la vue partagée** permet de changer le volet de gauche ou de permuter les deux vues. En vue complète, cliquez sur le chevron à droite de l’onglet de conversation ou sur **Quitter la vue complète** pour retrouver les deux volets à leur largeur précédente.
+
+Dans **Planches**, les boutons aux deux extrémités de la barre de la page replient et déplient séparément **Pages et calques** et **Propriétés**. Si la place manque, le panneau demandé s’ouvre temporairement par-dessus la planche.
 
 Quand la zone de travail fait moins de 720 px de large, l’atelier affiche une seule vue à la fois. Sur téléphone, le bouton **Afficher les projets** ouvre la navigation.
 
@@ -506,7 +508,7 @@ Dans **Onomatopées**, le menu **Exemples** regroupe les modèles par format (BD
 
 ### Organiser le livre et les doubles pages
 
-1. Dans **Pages → Vue d’ensemble**, le **Chemin de fer** affiche toutes les miniatures et signale les pages vides. Glissez une page pour la déplacer ou cliquez dessus pour l’ouvrir. Au clavier, placez le focus sur sa poignée, appuyez sur **Espace**, déplacez-la avec les flèches et confirmez avec **Espace**. Le bouton **Annuler** rétablit l’ordre précédent.
+1. À côté du nom de la page, cliquez sur **Vue d’ensemble**. Le **Chemin de fer** affiche toutes les miniatures et signale les pages vides. Glissez une page pour la déplacer ou cliquez dessus pour l’ouvrir. Au clavier, placez le focus sur sa poignée, appuyez sur **Espace**, déplacez-la avec les flèches et confirmez avec **Espace**. Le bouton **Annuler** rétablit l’ordre précédent.
 2. Ouvrez le menu **⋯** du projet ou du chapitre dans la barre latérale, puis **Paramètres du projet**. Choisissez **Gauche à droite** ou **Droite à gauche**. Activez **Première page seule** pour associer les pages 2 et 3, puis 4 et 5. Sans cette option, les paires commencent aux pages 1 et 2. Ces réglages sont aussi disponibles dans le chemin de fer et sont enregistrés avec le projet.
 3. Cliquez sur l’icône du livre ouvert en haut du canevas pour basculer en **Double page**. Cliquez sur l’une des deux planches pour y travailler. Les flèches passent d’une paire à l’autre. Une page sans vis-à-vis reste seule. Pour les webtoons, le chemin de fer organise les séquences et la lecture reste verticale.
 4. **Importer un panorama** cadre la même image sur les deux pages et place un calque modifiable au-dessus de chaque pile. Le trait central indique la reliure. Une seule annulation retire les deux calques. Ils restent ensuite indépendants si vous les recadrez ou réorganisez les pages.

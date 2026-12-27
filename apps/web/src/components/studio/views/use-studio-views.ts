@@ -35,6 +35,7 @@ export function useStudioViews(conversation?: string | null) {
   const min = 344;
   const max = width - min - 1;
   const value = left ? clamp(Math.round(width * share), min, max) : 0;
+  const canvasWidth = left === "canvas" ? value : left && main === "canvas" ? width - value - 1 : width;
   const columns = left ? value + "px 1px minmax(0,1fr)" : undefined;
 
   // Les raccourcis, l’historique et les liens directs peuvent rouvrir un onglet fermé.
@@ -94,7 +95,7 @@ export function useStudioViews(conversation?: string | null) {
   }, [conversation, ref]);
 
   return {
-    ref, columns, resize: { min, max, value, onResize: (next: number) => setShare(next / width) },
+    ref, columns, canvasWidth, resize: { min, max, value, onResize: (next: number) => setShare(next / width) },
     left, main, tabs, showing, canSplit, single, reveal, pin, close, inspectCanvas, dismiss, maximize,
     restore: restore ? () => open(restore) : undefined,
     back: history.index > 0 ? () => move(-1) : undefined,

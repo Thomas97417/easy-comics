@@ -13,13 +13,12 @@ import { PagePreview } from "./number-preview";
 import { StudioToolbar } from "./studio-toolbar";
 import type { ImageAdjustment } from "./use-image-placement";
 import type { TextFieldDraft } from "./use-studio-text-draft";
+import type { StudioPanels } from "./use-studio-panels";
 import { WorkspaceHeader } from "./workspace-header";
-
-export type StudioPanel = "layers" | "properties";
 
 type Props = {
   openChat: () => void;
-  showProperties: () => void;
+  panels: StudioPanels;
   editor: ComicEditor;
   page: ComicPage;
   textDraft?: TextFieldDraft;
@@ -32,8 +31,6 @@ type Props = {
   setTool: (tool: CanvasTool) => void;
   showMeasurements: boolean;
   toggleMeasurements: () => void;
-  panel: StudioPanel | null;
-  togglePanel: (panel: StudioPanel) => void;
   imageAdjustment?: ImageAdjustment;
   onSelectLayer: (id: string | null, toggle?: boolean) => void;
   onEditImage: (id: string | null) => void;
@@ -42,7 +39,7 @@ type Props = {
 
 export function Workspace({
   openChat,
-  showProperties,
+  panels,
   editor,
   page: original,
   textDraft,
@@ -55,8 +52,6 @@ export function Workspace({
   setTool,
   showMeasurements,
   toggleMeasurements,
-  panel,
-  togglePanel,
   imageAdjustment,
   onSelectLayer,
   onEditImage,
@@ -142,13 +137,12 @@ export function Workspace({
         guide={guide}
         toggleGuide={() => { setZoom(null); setGuide((show) => !show); }}
         openChat={openChat}
-        showProperties={showProperties}
+        panels={panels}
+        selectPage={selectPage}
         editor={editor}
         page={page}
         review={review}
         showReview={showReview}
-        panel={panel}
-        togglePanel={togglePanel}
         editableImage={editableImage}
         imageAdjustment={imageAdjustment}
         onEditImage={onEditImage}
@@ -156,7 +150,7 @@ export function Workspace({
       {book ? <SpreadControls editor={editor} spread={spread} selectPage={selectPage} /> : <div />}
       <ComicCanvas
         editor={editor}
-        onProperties={showProperties}
+        onProperties={() => panels.show("properties")}
         key={strip ? editor.draftKey : viewId}
         spread={spread}
         strip={strip ? {

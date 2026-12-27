@@ -32,7 +32,7 @@ import { useStudioReview } from "./use-studio-review";
 import { useStudioShortcuts } from "./use-studio-shortcuts";
 import { useStudioTextDraft } from "./use-studio-text-draft";
 import { Workspace } from "./workspace";
-import type { StudioPanel } from "./workspace";
+import { useStudioPanels } from "./use-studio-panels";
 import type { CanvasTool } from "./comic-canvas";
 
 type Props = ComicProjectOptions & { conversation?: string | null };
@@ -60,13 +60,14 @@ function StudioEditor({ project, conversation, ownerId }: { project: ComicProjec
   const [creation, setCreation] = useState<CreationTool | null>(null);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
-  const [panel, setPanel] = useState<StudioPanel | null>(null);
   const views = useStudioViews(conversation);
+  const panels = useStudioPanels(views.canvasWidth);
+  const closePanel = panels.closeDrawer;
   const [aspectPreference, setAspectPreference] = useState<boolean>();
   const [showMeasurements, setShowMeasurements] = useState(false);
   const [imageEditId, setImageEditId] = useState<string | null>(null);
   function openChat() {
-    setPanel(null);
+    closePanel();
     views.reveal("chat");
   }
   const agentConversations = useAgentConversations({
@@ -92,7 +93,7 @@ function StudioEditor({ project, conversation, ownerId }: { project: ComicProjec
     ? [...preview.showing.pages, ...editor.comic.pages] : editor.comic.pages, openChat);
   const layerPanel = useLayerPanel(editor, () => {
     setTool("select");
-    setPanel(null);
+    closePanel();
   });
   const textDraft = useStudioTextDraft(editor, preview.page, views.showing("canvas") && !readOnly);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -111,7 +112,7 @@ function StudioEditor({ project, conversation, ownerId }: { project: ComicProjec
     preview.locate(pageId, layerIds, reviewId);
     setTool("select");
     setImageEditId(null);
-    setPanel(null);
+    closePanel();
     views.inspectCanvas();
   }
 
@@ -124,7 +125,6 @@ function StudioEditor({ project, conversation, ownerId }: { project: ComicProjec
     input.click();
   }
 
-  const closePanel = () => setPanel(null);
   const manga = useMangaEditor(editor, !readOnly && !annotations.active && tool === "select", closePanel);
   const toggleMeasurements = () => setShowMeasurements((previous) => !previous);
   function editImage(id: string | null) {
@@ -161,7 +161,7 @@ function StudioEditor({ project, conversation, ownerId }: { project: ComicProjec
         <LayersPanel
           editor={editor}
           layerPanel={layerPanel}
-          open={panel === "layers"}
+          position={panels.layers}
           onClose={closePanel}
           review={preview.review}
           pendingPages={preview.pendingPages}
@@ -185,16 +185,16 @@ function StudioEditor({ project, conversation, ownerId }: { project: ComicProjec
           textDraft={textDraft.field}
           onToggleAspect={() => setAspectPreference(!keepAspect)}
           onEditImage={editImage}
-          open={panel === "properties"}
+          position={panels.properties}
           onClose={closePanel}
           onImport={chooseImages}
         />
       )}
-      closePanel={panel ? closePanel : undefined}
+      panels={panels}
     >
       <Workspace
         openChat={openChat}
-        showProperties={() => setPanel("properties")}
+        panels={panels}
         editor={editor}
         page={preview.page}
         textDraft={textDraft.field}
@@ -207,8 +207,6 @@ function StudioEditor({ project, conversation, ownerId }: { project: ComicProjec
         setTool={setTool}
         showMeasurements={showMeasurements}
         toggleMeasurements={toggleMeasurements}
-        panel={panel}
-        togglePanel={(next) => setPanel(panel === next ? null : next)}
         imageAdjustment={imageAdjustment}
         onSelectLayer={(id, toggle) => {
           // A canvas selection can unmount the text field on pointerdown, before blur.

@@ -14,7 +14,6 @@ import type { ComicPage } from "@/lib/comic/model";
 import { cn } from "@/lib/utils";
 import type { PendingPages, ProposalReview } from "./agent/types";
 import { PageListButton, type PageChange } from "./page-list-button";
-import { PageOverview } from "./book/page-overview";
 import { SidebarSection } from "./sidebar-section";
 import { SortableList, SortableRow } from "./sortable-list";
 import { IconButton, MoveMenuItems, StudioMenu } from "./studio-controls";
@@ -44,7 +43,6 @@ export function PagesPanel({ editor, pageId, review, pendingPages, onSelect, onC
     <SidebarSection
       title={webtoon ? "Séquences" : "Pages"}
       titleId={ids.pages}
-      action={<PageOverview editor={editor} current={pageId} onSelect={onSelect} />}
       addLabel={webtoon ? "Ajouter une séquence" : "Ajouter une page"}
       addItems={
         <>

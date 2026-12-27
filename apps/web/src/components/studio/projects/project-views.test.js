@@ -115,16 +115,88 @@ test("fermer puis rouvrir un onglet garde l’historique des vues et le projet a
   expect(button("Vue suivante").disabled).toBe(true);
 });
 
-function enableSplit() {
+function enableSplit(width = 1100) {
   Object.defineProperty(window.HTMLElement.prototype, "clientWidth", {
-    configurable: true, get() { return this.firstElementChild?.hasAttribute("data-view") ? 1100 : 0; },
+    configurable: true, get() { return this.firstElementChild?.hasAttribute("data-view") ? width : 0; },
   });
 }
+
+test("les panneaux se replient séparément et retrouvent leur largeur et leurs sections", async () => {
+  enableSplit(1400);
+  const { ui, button } = await mount();
+  const left = () => ui.queryByRole("complementary", { name: "Pages et calques" });
+  const right = () => ui.queryByRole("complementary", { name: "Propriétés de la sélection" });
+  const handle = () => ui.queryByRole("separator", { name: "Redimensionner le panneau de gauche" });
+
+  fireEvent.keyDown(handle(), { key: "ArrowRight" });
+  const width = handle().getAttribute("aria-valuenow");
+  fireEvent.click(button("Calques"));
+  fireEvent.click(button("Pages et calques"));
+  expect(left()).toBeNull();
+  expect(handle()).toBeNull();
+  expect(right()).toBeTruthy();
+  fireEvent.click(button("Propriétés"));
+  expect(right()).toBeNull();
+
+  const canvas = within(ui.getByRole("main", { name: "Canevas" }));
+  fireEvent.click(canvas.getByRole("button", { name: "Vue d’ensemble" }));
+  const overview = within(await ui.findByRole("dialog", { name: "Chemin de fer" }));
+  fireEvent.click(overview.getByRole("button", { name: "Ouvrir Interlude" }));
+  expect(canvas.getByRole("img", { name: "Planche Interlude" })).toBeTruthy();
+  expect(left()).toBeNull();
+  expect(right()).toBeNull();
+
+  fireEvent.click(button("Pages et calques"));
+  expect(handle().getAttribute("aria-valuenow")).toBe(width);
+  expect(button("Calques").getAttribute("aria-expanded")).toBe("false");
+  expect(button("Pages").getAttribute("aria-expanded")).toBe("true");
+  expect(right()).toBeNull();
+  fireEvent.click(button("Propriétés"));
+  expect(left()).toBeTruthy();
+  expect(right()).toBeTruthy();
+});
+
+test("en vue partagée, un tiroir temporaire préserve le panneau déjà ouvert et le réglage de la vue complète", async () => {
+  enableSplit(1450);
+  const { ui, button } = await mount();
+  const expanded = name => button(name).getAttribute("aria-expanded") === "true";
+  fireEvent.click(button("Pages et calques"));
+  fireEvent.click(button("Scinder la vue"));
+  expect(expanded("Pages et calques")).toBe(false);
+  expect(expanded("Propriétés")).toBe(false);
+  fireEvent.click(button("Pages et calques"));
+  expect(ui.getByRole("separator", { name: "Redimensionner le panneau de gauche" })).toBeTruthy();
+  fireEvent.click(button("Propriétés"));
+  expect(expanded("Propriétés")).toBe(true);
+  fireEvent.click(button("Fermer les propriétés"));
+  expect(expanded("Pages et calques")).toBe(true);
+  expect(expanded("Propriétés")).toBe(false);
+
+  fireEvent.click(button("Agrandir la vue de droite"));
+  expect(expanded("Pages et calques")).toBe(false);
+  expect(expanded("Propriétés")).toBe(true);
+  fireEvent.click(button("Quitter la vue complète"));
+  expect(expanded("Pages et calques")).toBe(true);
+  expect(expanded("Propriétés")).toBe(false);
+  const divider = ui.getByRole("separator", { name: "Redimensionner les vues" });
+  fireEvent.keyDown(divider, { key: "ArrowLeft" });
+  fireEvent.click(button("Propriétés"));
+  expect(ui.getByRole("separator", { name: "Redimensionner le panneau de droite" })).toBeTruthy();
+  expect(expanded("Pages et calques")).toBe(true);
+  expect(ui.queryByRole("button", { name: "Fermer le panneau" })).toBeNull();
+
+  fireEvent.keyDown(divider, { key: "End" });
+  fireEvent.click(button("Pages et calques"));
+  fireEvent.click(button("Fermer le panneau"));
+  expect(expanded("Pages et calques")).toBe(false);
+});
 
 test("le bandeau suit la séparation et la vue complète restitue la paire et ses dimensions", async () => {
   enableSplit();
   const { ui, button } = await mount();
   const bar = ui.getByRole("group", { name: "Vues du projet" });
+  const restore = () => within(bar).queryByRole("button", { name: "Restaurer la vue partagée" });
+  expect(restore()).toBeNull();
   fireEvent.click(button("Scinder la vue"));
   const separator = () => ui.getByRole("separator", { name: "Redimensionner les vues" });
   fireEvent.keyDown(separator(), { key: "ArrowLeft" });
@@ -135,7 +207,9 @@ test("le bandeau suit la séparation et la vue complète restitue la paire et se
   expect(bar.style.gridTemplateColumns).toBe("");
   expect(button("Agent IA").getAttribute("aria-pressed")).toBe("false");
   expect(button("Trame").getAttribute("aria-pressed")).toBe("true");
+  expect(restore()).toBeTruthy();
   fireEvent.click(button("Quitter la vue complète"));
+  expect(restore()).toBeNull();
   expect(separator().getAttribute("aria-valuenow")).toBe(width);
   expect(button("Agent IA").getAttribute("aria-pressed")).toBe("true");
   expect(button("Trame").getAttribute("aria-pressed")).toBe("true");
@@ -145,8 +219,14 @@ test("le bandeau suit la séparation et la vue complète restitue la paire et se
   fireEvent.click(await ui.findByRole("menuitem", { name: "Agrandir la vue de gauche" }));
   expect(button("Agent IA").getAttribute("aria-pressed")).toBe("true");
   expect(button("Trame").getAttribute("aria-pressed")).toBe("false");
-  fireEvent.click(button("Quitter la vue complète"));
+  const arrow = restore();
+  expect(arrow.previousElementSibling.contains(button("Agent IA"))).toBe(true);
+  expect(arrow.nextElementSibling.contains(button("Planches"))).toBe(true);
+  fireEvent.click(arrow);
+  expect(restore()).toBeNull();
   expect(separator().getAttribute("aria-valuenow")).toBe(width);
+  expect(button("Agent IA").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Trame").getAttribute("aria-pressed")).toBe("true");
 });
 
 test("la vue partagée garde le volet épinglé, se redimensionne au clavier et se permute", async () => {

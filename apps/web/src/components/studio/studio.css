@@ -1,7 +1,5 @@
 .studio-layout {
   --studio-child: #2786ff;
-  --studio-panel-min: 230px;
-  --studio-canvas-min: 360px;
 }
 
 /* Keep the tools in the dialog's focus scope, but position them against the viewport.
@@ -111,21 +109,6 @@ body > .storyboard-tools {
   border: 2px solid white;
   border-radius: 50% 50% 50% 0;
   box-shadow: 0 1px 5px rgb(0 0 0 / 25%);
-}
-
-@container canvas (width >= 1040px) {
-  .studio-layout {
-    grid-template-columns:
-      minmax(var(--studio-panel-min), calc(var(--studio-panel-min) + var(--studio-left-extra)))
-      minmax(var(--studio-canvas-min), 1fr)
-      minmax(var(--studio-panel-min), calc(var(--studio-panel-min) + var(--studio-right-extra)));
-  }
-}
-
-@container canvas (width >= 1280px) {
-  .studio-layout {
-    --studio-panel-min: 248px;
-  }
 }
 
 .studio-section-split:not(:has(> section[data-closed])) > section:first-child {

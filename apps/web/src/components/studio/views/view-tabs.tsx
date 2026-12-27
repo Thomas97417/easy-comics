@@ -1,6 +1,7 @@
-import { X } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import { ChevronRight, X } from "lucide-react";
+import { Fragment, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { agentCompletionMessages } from "@/lib/comic/agent/notifications";
 import { cn } from "@/lib/utils";
@@ -102,9 +103,29 @@ function ViewTab({ id, editor, selection, views }: ViewTabProps & { id: StudioVi
   );
 }
 
+function RestoreSplit({ restore }: { restore: () => void }) {
+  const label = "Restaurer la vue partagée";
+  return (
+    <Tooltip>
+      <TooltipTrigger delay={250} render={
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} onClick={restore}
+          className="cursor-pointer rounded-full text-muted-foreground hover:text-foreground [&+div]:before:hidden">
+          <ChevronRight />
+        </Button>
+      } />
+      <TooltipContent side="bottom" showArrow={false} className="rounded-full border bg-popover text-popover-foreground shadow-sm">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function ViewTabs({ pinned, ...props }: ViewTabProps & { pinned?: boolean }) {
-  const { left, tabs } = props.views;
+  const { left, tabs, canSplit, restore } = props.views;
   return tabs.filter(id => pinned ? id === left : id !== left).map(id => (
-    <ViewTab key={id} id={id} {...props} />
+    <Fragment key={id}>
+      <ViewTab id={id} {...props} />
+      {id === "chat" && canSplit && restore && <RestoreSplit restore={restore} />}
+    </Fragment>
   ));
 }
