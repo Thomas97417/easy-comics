@@ -577,7 +577,9 @@ L’état d’enregistrement apparaît sous le titre du projet actif. Survolez u
 
 En haut, les onglets donnent accès à la conversation de l’agent, aux **Planches**, à la **Trame** et à l’**Aperçu**. Cliquez sur le titre de la conversation active pour changer de fil ou consulter les archives. Les flèches de navigation parcourent les vues déjà consultées dans le projet. **×** ferme un onglet de travail et **+** permet de le rouvrir ou de démarrer une conversation.
 
-Pour garder la conversation visible pendant le dessin, ouvrez **Planches** et choisissez **Scinder la vue**. Le titre du volet gauche reste au-dessus de son contenu quand vous déplacez le séparateur à la souris ou au clavier. Les onglets de droite changent le second volet. Le menu **Options de la vue partagée** permet de changer le volet de gauche ou de permuter les deux vues. En vue complète, cliquez sur le chevron à droite de l’onglet de conversation ou sur **Quitter la vue complète** pour retrouver les deux volets à leur largeur précédente.
+Cliquez sur le chevron à droite de la conversation ou sur **Scinder la vue** pour afficher l’agent à gauche et l’onglet actif à droite. Si vous êtes déjà dans la conversation, l’atelier affiche à droite le dernier onglet consulté encore ouvert. Si tous les autres onglets sont fermés, il rouvre **Planches**.
+
+Le titre du volet gauche reste au-dessus de son contenu quand vous déplacez le séparateur à la souris ou au clavier. Les onglets de droite changent le second volet. Le menu **Options de la vue partagée** permet de changer le volet de gauche ou de permuter les deux vues. En vue complète, cliquez sur le chevron à droite de l’onglet de conversation ou sur **Quitter la vue complète** pour retrouver les deux volets à leur largeur précédente.
 
 Dans **Planches**, les boutons aux deux extrémités de la barre de la page replient et déplient séparément **Pages et calques** et **Propriétés**. Si la place manque, le panneau demandé s’ouvre temporairement par-dessus la planche.
 

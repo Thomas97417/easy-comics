@@ -11,6 +11,15 @@ type History = { entries: Layout[]; index: number };
 const splitWidth = 720;
 const measureWidth = (element: HTMLDivElement) => element.clientWidth;
 
+function companionForChat(history: History, tabs: StudioView[]) {
+  for (let i = history.index; i >= 0; i--) {
+    const { main, left } = history.entries[i];
+    if (main !== "chat" && tabs.includes(main)) return main;
+    if (left && left !== "chat" && tabs.includes(left)) return left;
+  }
+  return tabs.find(id => id !== "chat") ?? "canvas";
+}
+
 function visit(history: History, next: Layout): History {
   const { entries, index } = history;
   const current = entries[index];
@@ -28,10 +37,13 @@ export function useStudioViews(conversation?: string | null) {
   const [share, setShare] = useState(0.44);
   const layout = history.entries[history.index];
   const canSplit = width >= splitWidth;
-  const { main, restore } = layout;
+  const { main } = layout;
   const left = canSplit ? layout.left : undefined;
   const showing = (view: StudioView) => main === view || left === view;
   const tabs = viewOrder.filter(id => !closed.includes(id) || showing(id));
+  const chatPartner = companionForChat(history, tabs);
+  const restore = layout.restore && tabs.includes(layout.restore.left) && tabs.includes(layout.restore.main)
+    ? layout.restore : undefined;
   const min = 344;
   const max = width - min - 1;
   const value = left ? clamp(Math.round(width * share), min, max) : 0;
@@ -57,9 +69,10 @@ export function useStudioViews(conversation?: string | null) {
     if (left) open({ main: view, restore: { left, main } });
   }
   function reveal(view: StudioView) {
-    if (!showing(view)) open({ left, main: view, restore: layout.restore });
+    if (!showing(view)) open({ left, main: view, restore });
   }
   function pin(view: StudioView) {
+    if (view === "chat") return open({ left: view, main: chatPartner });
     const other = main !== view ? main : left ?? (view === "canvas" ? "chat" : "canvas");
     open({ left: view, main: other });
   }
@@ -97,7 +110,7 @@ export function useStudioViews(conversation?: string | null) {
   return {
     ref, columns, canvasWidth, resize: { min, max, value, onResize: (next: number) => setShare(next / width) },
     left, main, tabs, showing, canSplit, single, reveal, pin, close, inspectCanvas, dismiss, maximize,
-    restore: restore ? () => open(restore) : undefined,
+    chatPartner, maximized: !!restore, split: () => restore ? open(restore) : pin("chat"),
     back: history.index > 0 ? () => move(-1) : undefined,
     forward: history.index + 1 < history.entries.length ? () => move(1) : undefined,
   };
