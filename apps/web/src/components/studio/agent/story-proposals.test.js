@@ -17,6 +17,28 @@ test("le chat soumet les cartes de Trame et permet d’accepter le chapitre ind�
     const chapter = JSON.parse(workspace.chapter);
     expect(chapter.summary).toBe("Version initiale");
     expect(JSON.parse(workspace.series).beats).toEqual([]);
+    const usage = { startedAt: Date.now(), calls: 1, tokens: 0 };
+    const card = (text, prepared) => ({ scope: "chapter", earlier: 0, prepared,
+      items: [{ label: "Scène", title: "L’arrivée", text }] });
+    await act(async () => agent.progress(conversationKey, "", {
+      ...usage, preparingTool: "proposeStoryChanges", writing: [card("Le quai est", false)],
+    }));
+    const preview = name => ui.getByRole("region", { name: "Brouillon · " + name });
+    expect(within(preview("Chapitre")).getByText("Le quai est")).toBeTruthy();
+    expect(preview("Chapitre").getAttribute("aria-busy")).toBe("true");
+    await act(async () => agent.progress(conversationKey, "L’arrivée prépare", {
+      ...usage, liveNote: "Je joue sur le silence.", writing: [card("Le quai est désert.", true), {
+        scope: "references", earlier: 0, prepared: true, items: [{ label: "Style", title: "Nocturne", text: "Brume" }],
+      }],
+    }));
+    expect(within(preview("Chapitre")).getByText("Le quai est désert.")).toBeTruthy();
+    expect(preview("Chapitre").getAttribute("aria-busy")).toBe("false");
+    expect(within(preview("Références")).getByText("Brume")).toBeTruthy();
+    expect(ui.getByText(/Je joue sur le silence/)).toBeTruthy();
+    expect(ui.getByText("L’arrivée prépare").getAttribute("aria-busy")).toBe("true");
+    expect(ui.queryByRole("button", { name: /^(Appliquer|Écarter)$/ })).toBeNull();
+    expect(editor.comic.scenario).toBe("Version initiale");
+    expect(agent.mutations).not.toContain("agent/storyReview:decide");
     const proposal = await proposeBoard(chapter, {
       scope: "chapter", threads: [], summary: "Le quai est désert.",
       nodes: [{ id: "new:a", title: "L’arrivée" }, { id: "new:b", title: "Le départ" }],
@@ -28,6 +50,8 @@ test("le chat soumet les cartes de Trame et permet d’accepter le chapitre ind�
         { tool: "proposeStoryChanges", toolCall: true, status: "done", target: "Chapitre", detail: "2 cartes · 1 lien" }],
       trace: { cards: [] }, storyProposals: [{ proposal }, { proposal: cards }],
     }));
+    expect(ui.queryByRole("region", { name: /^Brouillon ·/ })).toBeNull();
+    expect(ui.getAllByText("L’arrivée prépare le départ.")).toHaveLength(1);
     expect(editor.comic.plot).toBeUndefined();
     expect(ui.queryByText(/Garder comme idée du chapitre/)).toBeNull();
     const area = name => within(ui.getByRole("region", { name: "Proposition · " + name }));

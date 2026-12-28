@@ -75,10 +75,24 @@ export function retainedOperations(operations: Operation[] | undefined, indexes:
     : op);
 }
 
+export const storyArea = v.union(v.literal("series"), v.literal("chapter"), v.literal("references"));
+
+// Read-only text for the current conversation. No edit, IDs or before/after
+// data that could be mistaken for an actionable proposal.
+const writingPreview = v.object({
+  scope: storyArea,
+  items: v.array(v.object({ label: v.string(), title: v.string(), text: v.string() })),
+  earlier: v.number(),
+  prepared: v.boolean(),
+});
+export type WritingPreview = Infer<typeof writingPreview>;
+
 export const planningUsage = v.object({
   startedAt: v.number(), durationMs: v.optional(v.number()), calls: v.number(), tokens: v.number(),
   cost: v.optional(charge), detail: v.optional(v.string()),
   preparingTool: v.optional(v.union(...studioToolNames.map(tool => v.literal(tool)))),
+  liveNote: v.optional(v.string()),
+  writing: v.optional(v.array(writingPreview)),
   // Only public counts for the current model call. Never a resumable plan.
   draft: v.optional(v.object({
     kind: v.union(v.literal("layout"), v.literal("artwork"), v.literal("lettering"), v.literal("graphics"), v.literal("edit")),
@@ -94,13 +108,16 @@ export function closeOperations(operations: Operation[] | undefined, status: "do
 }
 
 export function clearDraft(usage: PlanningUsage | undefined) {
-  return usage?.draft || usage?.preparingTool ? { ...usage, draft: undefined, preparingTool: undefined } : usage;
+  if (!usage) return;
+  const writing = usage.writing?.filter(group => group.prepared);
+  return { ...usage, draft: undefined, preparingTool: undefined, liveNote: undefined,
+    writing: writing?.length ? writing : undefined };
 }
 
 export function closePlanning(usage: PlanningUsage | undefined, detail?: string) {
   if (!usage || usage.durationMs !== undefined) return usage;
   return { ...usage, durationMs: Math.max(0, Date.now() - usage.startedAt), detail,
-    preparingTool: undefined, draft: detail ? undefined : usage.draft };
+    preparingTool: undefined, liveNote: undefined, writing: undefined, draft: detail ? undefined : usage.draft };
 }
 
 // Keep the text-only history readable by clients already open during rollout.

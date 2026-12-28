@@ -39,6 +39,9 @@ test("les vrais appels de lecture et préparation produisent un lot vérifié, t
   while (queued.length && calls.length < 2) await queued.shift()();
   const preparing = (await state()).turns[0];
   expect(preparing.storyProposals).toBeUndefined();
+  expect(preparing.planningUsage.writing).toMatchObject([{ scope: "chapter", prepared: true, items: [
+    { label: "Fil", title: "Le passé" }, { title: "Le port", text: "" }, { title: "Un signal", text: "La balise." },
+  ] }]);
   expect(preparing.operations[2]).toMatchObject({ status: "done", detail: "1 fil · 2 cartes · 1 lien" });
   expect(JSON.stringify(preparing)).not.toContain("Le secret du phare");
   await expect(decide(alice, id, "chapter")).rejects.toThrow("introuvable");
@@ -49,6 +52,8 @@ test("les vrais appels de lecture et préparation produisent un lot vérifié, t
   expect(tool(calls[2], "proposeStoryChanges").pendingApproval).toBe(true);
   const [turn] = (await state()).turns;
   expect(turn.status).toBe("answered");
+  expect(turn.planningUsage.writing).toBeUndefined();
+  expect(turn.planningUsage.liveNote).toBeUndefined();
   expect(turn.operations.at(-1)).toMatchObject({ tool: "planStory", creativeNote: answer.creativeNote });
   const [{ proposal }] = turn.storyProposals;
   expect(proposal.rows.at(-1).after).toBe("Le port → Prépare → Un signal");

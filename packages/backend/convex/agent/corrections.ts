@@ -137,7 +137,7 @@ export async function planStep(step: Step) {
       if (phase || nextStep !== "finish" || original.creativeNote) {
         finish(original, "done", original.tool === "planStory" ? "Proposition préparée"
           : planDetail({ ...result.plan, commands: changes(result.plan) }));
-        if (!phase && nextStep === "finish") await session.flush();
+        if (!phase && nextStep === "finish") await session.flush(result.plan.message);
       }
       return { ...result, nextStep };
     }
@@ -149,7 +149,7 @@ export async function planStep(step: Step) {
       tool: "repairPlan", repair: "local", target, status: "done", startedAt: Date.now(), correctedCommands: result.fixed,
       detail: detail + " · Plan vérifié sans appel IA supplémentaire",
     });
-    await session.flush();
+    await session.flush(nextStep === "finish" ? result.plan.message : undefined);
     return { ...result, nextStep };
   } catch (error) {
     if (!phase && error instanceof UnreadablePlanError) return recoverStoryAnswer(step, error);

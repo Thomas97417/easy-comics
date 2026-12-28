@@ -165,10 +165,14 @@ function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan,
       });
       publish();
     },
+    progress(conversationKey, partial, planningUsage) {
+      turns.set(conversationKey, { ...turns.get(conversationKey), partial, planningUsage });
+      publish();
+    },
     finish(conversationKey, message, extra = {}) {
       const turn = turns.get(conversationKey);
       if (!memory.length && memories.at(-1)?.length) memory = [{ ...memories.at(-1)[0], summary: "Au port" }];
-      turns.set(conversationKey, { ...turn, status: "answered", plan: JSON.stringify({ message, commands: [] }), ...extra });
+      turns.set(conversationKey, { ...turn, status: "answered", partial: undefined, planningUsage: undefined, plan: JSON.stringify({ message, commands: [] }), ...extra });
       update(conversationKey, { working: false, completion: { id: turn._id, status: "answered", unread: true } });
       publish();
     },

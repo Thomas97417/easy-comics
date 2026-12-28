@@ -1,7 +1,7 @@
 import { fileId } from "../files/model";
 import { defineTable } from "convex/server";
 import { v, type Infer } from "convex/values";
-import { operation, planningUsage } from "../../agent/activity";
+import { operation, planningUsage, storyArea } from "../../agent/activity";
 import { annotation } from "../../agent/annotations";
 import { turnCosts } from "../../agent/costs";
 import { reservation } from "../billing/tables";
@@ -46,7 +46,7 @@ export const cardScope = { draftKey: v.string(), seriesId: v.optional(v.string()
 export const storyInput = v.object({
   series: v.optional(v.string()), chapter: v.optional(v.string()), chapterNumber: v.optional(v.number()),
 });
-export const storyArea = v.union(v.literal("series"), v.literal("chapter"), v.literal("references"));
+export { storyArea };
 export const storyProposal = v.object({
   scope: storyArea, data: v.string(),
   outcome: v.optional(v.union(v.literal("applied"), v.literal("dismissed"))),

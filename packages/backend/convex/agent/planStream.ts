@@ -1,48 +1,54 @@
 "use node";
 import { parsePartialJSON, type ChatMiddleware } from "@tanstack/ai";
 import { studioToolNames, type PlanningUsage } from "../../agent/activity";
-import { draftProgress } from "../../agent/activity-details";
+import { draftProgress, previewText } from "../../agent/activity-details";
 import { withoutPlanIntro } from "./openrouter";
 import { publicCreativeNote } from "./planSchema";
+import type { writingStream } from "./writingStream";
 
 type Chunk = Parameters<NonNullable<ChatMiddleware["onChunk"]>>[1];
-type Preview = Pick<PlanningUsage, "draft" | "preparingTool"> & { partial: string };
+type Preview = Pick<PlanningUsage, "draft" | "preparingTool" | "liveNote"> & { partial: string };
 
-// Each model call owns one buffer. Only the public note and aggregates leave
-// the worker. Native structured output may stream outside accumulatedContent.
-export function planStream() {
+// The response and creative note are separate fields in the same JSON stream.
+// Native structured output may stream outside accumulatedContent.
+export function planStream(writing: ReturnType<typeof writingStream>, partial = "") {
   let text = "";
   let nextUpdate = 0;
-  let updates = 0;
-  let preview: Preview = { partial: "" };
+  let preview: Preview = { partial };
 
   function read(chunk: Chunk, accumulated: string, initial: boolean) {
-    if (chunk.type === "TOOL_CALL_START" && initial && !preview.preparingTool) {
+    if (chunk.type === "TOOL_CALL_START" && initial) {
       // An expensive proposal can take a long time to write. Announce the
       // invocation here, but only onBeforeToolCall records an actual operation.
       const preparingTool = studioToolNames.find(name => name === chunk.toolCallName);
       if (!preparingTool) return false;
+      writing.start(chunk.toolCallId, preparingTool);
+      if (preparingTool === preview.preparingTool) return false;
       preview = { partial: "", preparingTool };
       return true;
     }
+    if (initial && chunk.type === "TOOL_CALL_ARGS")
+      return writing.read(chunk.toolCallId, chunk.delta, false);
+    if (initial && chunk.type === "TOOL_CALL_END")
+      return writing.read(chunk.toolCallId, "", true, chunk.input);
     if (preview.preparingTool) return false;
     if (chunk.type === "TEXT_MESSAGE_CONTENT") {
       text = chunk.delta ? text + chunk.delta : accumulated;
-      if (Date.now() < nextUpdate || updates >= 90) return false;
+      if (Date.now() < nextUpdate) return false;
     } else if (chunk.type !== "TEXT_MESSAGE_END") return false;
 
-    // Sample more sparsely during long compositions. Always process the tail.
-    nextUpdate = Date.now() + (updates < 15 ? 450 : updates < 40 ? 1500 : 4000);
+    // Batch deltas rather than persisting every token. Always process the tail.
     const data = parsePartialJSON(withoutPlanIntro(text).replace(/^```(?:json)?\s*/i, ""));
     if (!data || typeof data !== "object" || Array.isArray(data)) return false;
-    const partial = publicCreativeNote(data.creativeNote) ??
-      (initial && typeof data.message === "string" ? data.message.slice(0, 4000) : "");
+    const liveNote = publicCreativeNote(previewText(data.creativeNote));
+    const partial = previewText(data.message, 4000);
     const draft = draftProgress(data.commands);
-    if (partial === preview.partial && draft?.kind === preview.draft?.kind && draft?.detail === preview.draft?.detail)
+    if (draft || partial || liveNote) nextUpdate = Date.now() + (draft ? 500 : 200);
+    if (partial === preview.partial && liveNote === preview.liveNote &&
+        draft?.kind === preview.draft?.kind && draft?.detail === preview.draft?.detail)
       return false;
-    preview = { partial, draft };
-    updates++;
+    preview = { partial, liveNote, draft };
     return true;
   }
-  return { read, get current() { return preview; } };
+  return { read, get current() { return { ...preview, writing: writing.groups }; } };
 }

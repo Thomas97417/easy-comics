@@ -41,7 +41,7 @@ test("les choix et le brouillon progressent dans le même appel sans divulguer l
   expect(updates).toHaveLength(1);
   await track.onChunk({}, chunk(JSON.stringify(first).slice(0, -2)));
   expect(updates.at(-1)).toMatchObject({
-    partial: creativeNote, calls: 1, planningUsage: { draft: { kind: "artwork", detail: "1 page · 2 cases · 1 scène" } },
+    partial: first.message, calls: 1, planningUsage: { liveNote: creativeNote, draft: { kind: "artwork", detail: "1 page · 2 cases · 1 scène" } },
   });
   await track.onChunk({}, chunk("," + JSON.stringify({ ...image, id: "b" })));
   expect(updates).toHaveLength(2);
@@ -51,7 +51,24 @@ test("les choix et le brouillon progressent dans le même appel sans divulguer l
   await track.onChunk({}, chunk(',{"tool":"addEffect","pageId":"p2"}]}'));
   await track.onChunk({}, { type: "TEXT_MESSAGE_END" });
   expect(updates.at(-1).planningUsage.draft).toEqual({ kind: "graphics", detail: "2 pages · 2 cases · 2 scènes · 1 bulle · 1 effet" });
-  expect(JSON.stringify(updates)).not.toMatch(/privé|pageId|commands|prompt|Deux cases/);
+  expect(JSON.stringify(updates)).not.toMatch(/privé|pageId|commands|prompt/);
+  expect(updates.every(update => update.calls === 1)).toBe(true);
+});
+
+test("la réponse se complète à côté du choix créatif et publie le dernier fragment sans attendre", async () => {
+  const updates = [];
+  const track = trackPlanning(base, async update => { updates.push(update); return true; });
+  const now = spyOn(Date, "now").mockReturnValue(0);
+  await track.onConfig({ phase: "beforeModel" });
+  await track.onChunk({}, chunk('{"creativeNote":"' + creativeNote + '","message":"Le quai'));
+  expect(updates.at(-1)).toMatchObject({ partial: "Le quai", planningUsage: { liveNote: creativeNote } });
+  now.mockReturnValue(250);
+  await track.onChunk({}, chunk(' est vide'));
+  expect(updates.at(-1).partial).toBe("Le quai est vide");
+  await track.onChunk({}, chunk('.","commands":[]}'));
+  expect(updates.at(-1).partial).toBe("Le quai est vide");
+  await track.onChunk({}, { type: "TEXT_MESSAGE_END" });
+  expect(updates.at(-1).partial).toBe("Le quai est vide.");
   expect(updates.every(update => update.calls === 1)).toBe(true);
 });
 
@@ -70,7 +87,8 @@ test("le flux OpenRouter simulé montre la note avant la fin puis conserve le pl
     return true;
   });
   expect(fetch).toHaveBeenCalledTimes(1);
-  expect(updates.some(u => u.partial === creativeNote && !u.planningUsage.draft)).toBe(true);
+  expect(updates.some(u => u.planningUsage.liveNote === creativeNote && !u.partial && !u.planningUsage.draft)).toBe(true);
+  expect(updates.some(u => u.partial === first.message && u.planningUsage.liveNote === creativeNote)).toBe(true);
   expect(updates.some(u => u.planningUsage.draft?.detail.includes("1 scène"))).toBe(true);
   expect(result.plan).toEqual({ message: first.message, commands: first.commands });
   expect(result.operations[0]).toMatchObject({ creativeNote, status: "done" });
@@ -89,6 +107,7 @@ test("les notes suivent les étapes validées et restent hors des entrées du mo
   expect(saved).toMatchObject({ status: "planning", savedStages: 1 });
   expect(saved.operations.at(-1).creativeNote).toBe(creativeNote);
   expect(saved.partial).toBeUndefined();
+  expect(saved.planningUsage.liveNote).toBeUndefined();
   expect(saved.planningUsage.draft).toBeUndefined();
   expect(saved.plan).toBeUndefined();
   while (queued.length) await queued.shift()();

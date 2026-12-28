@@ -44,6 +44,39 @@ for (const provider of ["gemini", "openai"]) {
     ]);
   }
 
+  function toolResponse(body, name, args) {
+    if (provider === "gemini") return eventStream([{ candidates: [{ content: { role: "model", parts: [{
+      functionCall: { id: "call_1", name, args }, thoughtSignature: "privateSignature",
+    }] }, finishReason: "STOP" }] }]);
+    const call = { type: "function_call", id: "fc_turn", name, call_id: "call_1", arguments: JSON.stringify(args) };
+    const pieces = [call.arguments.slice(0, -6), call.arguments.slice(-6)];
+    return eventStream([
+      { type: "response.output_item.added", output_index: 0, item: { ...call, arguments: "" } },
+      ...pieces.map(delta => ({ type: "response.function_call_arguments.delta", output_index: 0, item_id: call.id, delta })),
+      { type: "response.function_call_arguments.done", output_index: 0, item_id: call.id, arguments: call.arguments },
+      { type: "response.output_item.done", output_index: 0, item: call },
+      { type: "response.completed", response: { id: "result", model: body.model, status: "completed", output: [call] } },
+    ]);
+  }
+
+  test(`${provider} rend la fiche en lecture seule pendant l’appel et en attendant la réponse`, async () => {
+    const updates = [];
+    const cards = [{ number: 0, kind: "character", name: "Lou", description: "Navigatrice" }];
+    spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+      toolResponse(await new Request(input, init).json(), "proposeReferences", { cards }));
+    const turn = { _id: "test", settings: defaultOptionsByProvider[provider], costKnown: true, spent: 0, cards: [] };
+    await planRequest("test", turn, "{}", JSON.parse(sendArgs.context), [], async progress => {
+      updates.push(progress);
+      return true;
+    }, false, undefined, { boards: {}, drafts: [] });
+    const groups = updates.flatMap(u => u.planningUsage.writing ?? []);
+    const first = groups[0];
+    expect(first).toMatchObject({ scope: "references", prepared: false,
+      items: [{ title: "Lou", text: provider === "gemini" ? "Navigatrice" : "Navigatri" }] });
+    expect(groups.at(-1)).toMatchObject({ prepared: true, items: [{ title: "Lou", text: "Navigatrice" }] });
+    expect(JSON.stringify(updates)).not.toMatch(/privateSignature|call_1|fc_turn/);
+  });
+
   test(`${provider} transmet l’intention et le bilan de la composition sans exposer la commande`, async () => {
     const creativeNote = "Je place la rupture au milieu de la planche.";
     const layout = { tool: "createLayout", pageId: "p1", layout: "split", frames: [{ id: "gauche" }, { id: "droite" }] };
@@ -60,8 +93,9 @@ for (const provider of ["gemini", "openai"]) {
       return true;
     });
     expect(requests).toHaveBeenCalledTimes(1);
-    expect(updates.some(update => update.partial === creativeNote && !update.planningUsage.draft)).toBe(true);
-    expect(updates.some(update => update.partial === creativeNote && update.planningUsage.draft?.kind === "layout")).toBe(true);
+    expect(updates.some(update => update.planningUsage.liveNote === creativeNote && !update.partial && !update.planningUsage.draft)).toBe(true);
+    expect(updates.some(update => update.planningUsage.liveNote === creativeNote && update.partial === "Deux cases" &&
+      update.planningUsage.draft?.kind === "layout")).toBe(true);
     expect(JSON.stringify(updates)).not.toMatch(/gauche|droite|frames|commands/);
     expect(result.plan).toEqual({ message: "Deux cases", commands: [layout] });
   });
@@ -126,21 +160,11 @@ for (const provider of ["gemini", "openai"]) {
     const requests = [];
     const reading = name === "readChapter";
     const args = reading ? { mode: "continue", page: 0 } : { pageId: "p1", offset: 0 };
-    const call = { type: "function_call", id: "fc_turn", name, call_id: "call_1", arguments: JSON.stringify(args) };
     spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const body = await new Request(input, init).json();
       requests.push(body);
       if (requests.length > 1) return response(body, JSON.stringify({ message: "Page lue", commands: [], nextStep: "finish" }));
-      if (provider === "gemini") return eventStream([{ candidates: [{ content: { role: "model", parts: [{
-        functionCall: { id: "call_1", name, args }, thoughtSignature: "privateSignature",
-      }] }, finishReason: "STOP" }] }]);
-      return eventStream([
-        { type: "response.output_item.added", output_index: 0, item: { ...call, arguments: "" } },
-        { type: "response.function_call_arguments.delta", output_index: 0, item_id: call.id, delta: call.arguments },
-        { type: "response.function_call_arguments.done", output_index: 0, item_id: call.id, arguments: call.arguments },
-        { type: "response.output_item.done", output_index: 0, item: call },
-        { type: "response.completed", response: { id: "result", model: body.model, status: "completed", output: [call] } },
-      ]);
+      return toolResponse(body, name, args);
     });
     await alice.mutation(agent.turns.send, reading ? {
       ...sendArgs, narrative: [{ pageId: "p1", fingerprint: "a".repeat(64), illustrated: false, excerpt: "Le quai." }],
@@ -156,7 +180,7 @@ for (const provider of ["gemini", "openai"]) {
     if (provider === "gemini") {
       expect(JSON.stringify(requests[1].contents)).toContain("privateSignature");
       expect(JSON.stringify(requests[1].contents)).toContain("functionResponse");
-    } else expect(requests[1].input).toContainEqual(expect.objectContaining({ type: "function_call_output", call_id: call.call_id }));
+    } else expect(requests[1].input).toContainEqual(expect.objectContaining({ type: "function_call_output", call_id: "call_1" }));
   });
 }
 

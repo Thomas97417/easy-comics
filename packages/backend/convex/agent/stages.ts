@@ -89,7 +89,7 @@ La proposition est déjà valide. Analyse la séquence et ses temps forts. Déci
     }
   }
   operation.durationMs = Date.now() - operation.startedAt;
-  await session.flush();
+  await session.flush(result.message);
   return result;
 }
 
@@ -112,6 +112,6 @@ export async function continuePlan(
     plan = result.plan;
   } else plan = await reviewGraphics(plan, phase, context, session, request);
   session.operations.push({ tool: "proposeChanges", status: "done", startedAt: Date.now(), detail: planDetail(plan) });
-  await session.flush();
+  await session.flush(plan.message);
   return { plan, nextStep: "finish" as const };
 }

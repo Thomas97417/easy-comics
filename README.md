@@ -282,6 +282,10 @@ Vérifiez **Version à l’envoi** et le résultat proposé. **Appliquer** et **
 
 #### Suivre la génération
 
+La réponse et le **Choix créatif** apparaissent séparément, au fil des fragments reçus. Pendant la rédaction, le chat affiche aussi des **brouillons** repliables pour la série, le chapitre et les fiches. Certains fournisseurs envoient le texte d’un outil en un seul bloc. Pour les lots longs, l’aperçu privilégie les derniers éléments rédigés.
+
+Les brouillons sont en lecture seule. À la fin, les propositions vérifiées les remplacent et vous pouvez relire chaque lot complet avant de choisir **Appliquer** ou **Écarter**. En cas d’interruption, les textes provisoires disparaissent.
+
 Pendant la préparation, le journal affiche le temps écoulé, les pages fournies en contexte et les fiches jointes. L’agent peut expliquer un choix de cadrage, de rythme ou de lettrage au début de chaque étape créative. Déplier un outil pour lire son nom technique. Son résultat, la cible et la durée restent visibles dans le journal. **Détails techniques** regroupe le modèle, les appels, les jetons et le coût disponible.
 
 La page active, la fin du récit et les aperçus joints décrivent le contexte de la demande. Les lignes de consultation apparaissent lorsqu’un outil est effectivement appelé. L’agent choisit les lectures utiles selon le sens de la demande. Il peut relire le chapitre (`readChapter`), examiner une page (`readPage`), agrandir un aperçu joint (`getPagePreview`), consulter une section du scénario partagé (`readStoryPlan`) ou retrouver les mentions d’un personnage (`readCharacters`). Plusieurs consultations peuvent être regroupées. Chaque tour d’outils entraîne un nouvel appel au modèle pour exploiter les résultats.

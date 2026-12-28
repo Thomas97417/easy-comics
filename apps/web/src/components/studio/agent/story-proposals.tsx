@@ -1,10 +1,11 @@
 import { useContext, useLayoutEffect, useRef } from "react";
 import { useMutation } from "convex/react";
-import { ArrowUpRight, BookOpen, Check, ChevronRight, Library, Waypoints } from "lucide-react";
+import { ArrowUpRight, Check, ChevronRight } from "lucide-react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { applyBoard, type StoryRow } from "@my-better-t-app/backend/agent/story-edits";
 import { Button } from "@/components/ui/button";
 import { StoryStudio } from "../script/story-studio";
+import { storyAreas } from "./story-areas";
 import type { Turn } from "./types";
 
 type Group = NonNullable<Turn["storyProposals"]>[number];
@@ -15,12 +16,6 @@ type Props = {
   archived?: boolean;
   storyEnabled?: boolean;
   run: (action: () => Promise<unknown>) => void;
-};
-
-const areas = {
-  series: { title: "Série", Icon: Waypoints },
-  chapter: { title: "Chapitre", Icon: BookOpen },
-  references: { title: "Références", Icon: Library },
 };
 
 function Change({ row }: { row: StoryRow }) {
@@ -49,7 +44,7 @@ function Review({ group, busy, draftKey, turn, archived, storyEnabled, run }: Pr
   const decide = useMutation(api.agent.storyReview.decide);
   const { proposal, outcome, seriesId } = group;
   const { scope, rows } = proposal;
-  const { title, Icon } = areas[scope];
+  const { title, Icon } = storyAreas[scope];
   const applied = outcome === "applied";
   const wrongSeries = !author || author.series.seriesId !== seriesId;
   const unavailable = author?.series.loading || (!!seriesId && !author?.series.shared);

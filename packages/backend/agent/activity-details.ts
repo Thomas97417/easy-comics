@@ -20,8 +20,13 @@ function count(n: number, label: string) {
   return `${n} ${label}${n > 1 ? "s" : ""}`;
 }
 
-function record(value: unknown): Record<string, unknown> {
+export function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? value as Record<string, unknown> : {};
+}
+
+// A provider can split a Unicode character across two chunks.
+export function previewText(value: unknown, limit?: number) {
+  return typeof value === "string" ? value.slice(0, limit).replace(/[\uD800-\uDFFF]/gu, "") : "";
 }
 
 // Streaming can stop in the middle of any field. Count recognized work in

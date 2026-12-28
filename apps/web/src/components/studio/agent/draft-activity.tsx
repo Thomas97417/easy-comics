@@ -26,6 +26,7 @@ export function liveTitle(turn: Turn, expanded: boolean, running?: ActivityStep)
   if (usage?.draft) return draftLabels[usage.draft.kind] + " en cours…";
   if (running && usage) return running.label + "…";
   if (turn.partial) return "Rédaction de la réponse…";
+  if (usage?.liveNote) return "Choix créatif en cours…";
   if (turn.operations?.some(op => op.tool !== "illustration" && op.toolCall && op.status === "done"))
     return "Préparation de la réponse…";
   return usage ? "En attente du modèle…" : "Préparation de la proposition…";

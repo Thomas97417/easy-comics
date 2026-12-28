@@ -79,7 +79,7 @@ export function storyTools(context: AgentContext, turn: Turn, boards: Boards, dr
       }),
       toolDefinition({
         name: "proposeStoryChanges",
-        description: 'Prépare un lot pour une trame. Reprends les id exacts de readStoryGraph pour modifier ou relier un élément existant. Donne un titre aux nouvelles cartes et un alias distinct commençant par « new: » à chaque nouveau fil ou carte. ' +
+        description: 'Prépare un lot pour une trame. Écris scope en premier et le titre de chaque nouvelle carte avant son texte. Reprends les id exacts de readStoryGraph pour modifier ou relier un élément existant. Donne un titre aux nouvelles cartes et un alias distinct commençant par « new: » à chaque nouveau fil ou carte. ' +
           'Exemple pour relier la carte existante d’id a à une nouvelle carte sur le fil principal ' +
           '{"scope":"chapter","nodes":[{"id":"new:b","title":"Le signal","type":"Indice"}],"links":[{"from":"a","to":"new:b","relation":"Prépare"}]}. ' +
           'Omets les champs inchangés. summary remplace le texte entier. Réserve chapter à la série (0 détache), pageId et seriesBeatId au chapitre (chaîne vide détache).',
@@ -106,7 +106,7 @@ export function storyTools(context: AgentContext, turn: Turn, boards: Boards, dr
     }).server(({ kind }) => ({ cards: cards.filter(c => kind === "all" || c.kind === kind) })),
     toolDefinition({
       name: "proposeReferences",
-      description: "Prépare les fiches à créer (number 0) ou modifier (number de readReferences). Donne le nom et le texte complet. Images conservées. Une seule fiche story nommée Histoire et univers. 1 500 caractères pour character ou style, 6 000 pour story.",
+      description: "Prépare les fiches à créer (number 0) ou modifier (number de readReferences). Donne kind et le nom avant le texte complet. Images conservées. Une seule fiche story nommée Histoire et univers. 1 500 caractères pour character ou style, 6 000 pour story.",
       inputSchema: referenceEdits,
     }).server(({ cards }) => {
       try {

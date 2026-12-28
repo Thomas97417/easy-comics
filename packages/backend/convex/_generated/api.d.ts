@@ -48,6 +48,7 @@ import type * as agent_tools from "../agent/tools.js";
 import type * as agent_turns from "../agent/turns.js";
 import type * as agent_vault from "../agent/vault.js";
 import type * as agent_worker from "../agent/worker.js";
+import type * as agent_writingStream from "../agent/writingStream.js";
 import type * as auth from "../auth.js";
 import type * as billing_account from "../billing/account.js";
 import type * as billing_client from "../billing/client.js";
@@ -173,6 +174,7 @@ declare const fullApi: ApiFromModules<{
   "agent/turns": typeof agent_turns;
   "agent/vault": typeof agent_vault;
   "agent/worker": typeof agent_worker;
+  "agent/writingStream": typeof agent_writingStream;
   auth: typeof auth;
   "billing/account": typeof billing_account;
   "billing/client": typeof billing_client;

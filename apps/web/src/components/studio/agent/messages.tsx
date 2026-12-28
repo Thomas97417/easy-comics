@@ -11,6 +11,7 @@ import type { ComicPage } from "@/lib/comic/model";
 import { GeneratedImages } from "./message-images";
 import { DrawingActivity } from "./drawing-activity";
 import { Storyboard } from "./storyboard";
+import { LiveReply } from "./live-reply";
 import { StoryProposals } from "./story-proposals";
 import { PlanningActivity } from "./planning-activity";
 import { WorkPlanPanel } from "./work-plan-panel";
@@ -127,22 +128,16 @@ export function Messages({
             !!plan?.commands.length && (current || turn.status === "applied" || turn.outputs.length > 0);
           const sheets = plan && (hasActions || count) ? organizeStoryboard(plan.commands, pages, turn.storyboardSource) : [];
           const targets = illustrationTargets(sheets);
-          const partial = current && turn.status === "planning" && turn.partial && (
-            <p className="whitespace-pre-wrap" aria-busy="true">{turn.partial}</p>
-          );
-          // Keep the new comment within view when the journal has grown beyond the chat height.
-          const hasHistory = !!turn.operations?.length;
           return (
             <MessageExchange key={turn.requestId ?? turn._id} draftKey={draftKey} message={turn}>
-              {!hasHistory && partial}
               <WorkPlanPanel turn={turn} plan={plan} proposal={current ? proposal : undefined} />
               <TraceNavigation turn={turn} pages={pages} draftKey={draftKey} plan={plan}
                 director={current ? proposal.director : undefined}>
                 <PlanningActivity turn={turn} targets={targets} preview={current ? proposal.director.current : undefined} />
               </TraceNavigation>
-              {hasHistory && partial}
+              {current && turn.status === "planning" && !plan && <LiveReply turn={turn} />}
               {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
-              {turn.storyProposals?.length ? (
+              {plan && turn.storyProposals?.length ? (
                 <StoryProposals turn={turn} draftKey={draftKey} busy={busy} run={run}
                   archived={archived} storyEnabled={storyEnabled} />
               ) : author && plan && !plan.commands.length && (

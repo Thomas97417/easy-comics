@@ -9,6 +9,7 @@ import type { Doc } from "../_generated/dataModel";
 import { ProviderError, type Reference } from "./generation";
 import { planStream } from "./planStream";
 import { toolRounds, type ToolHistory } from "./toolRounds";
+import { writingStream } from "./writingStream";
 
 export type { ToolHistory } from "./toolRounds";
 
@@ -49,7 +50,7 @@ export function startPlanning(
   } = {},
 ) {
   const operations = director ? [] : (turn.operations ?? []).filter((op): op is PlanningOperation => op.tool !== "illustration");
-  // Provider IDs, tool inputs and results must stay out of public progress.
+  // Only explicitly selected prose may leave the tool stream. Keep raw inputs and results private.
   const rounds = toolRounds(history, operations, boards, turn.storyProposals);
   let published = Promise.resolve();
   let lastCall: Pick<PlanningOperation, "startedAt" | "cost"> = { startedAt: Date.now() };
@@ -61,15 +62,17 @@ export function startPlanning(
   const startedAt = prior?.startedAt ?? Date.now();
   let tokens = 0;
   let spent = 0;
-  let stream = planStream();
+  const writing = writingStream(boards, prior?.writing?.filter(group =>
+    turn.storyProposals?.some(proposal => proposal.scope === group.scope)));
+  let stream = planStream(writing);
 
   const included = providerForModel(turn.settings.chatModel) === "trame";
   function send(usageCost?: number) {
-    const { partial, draft, preparingTool } = stream.current;
+    const { partial, ...preview } = stream.current;
     const update: Progress = {
       operations: operations.map(op => ({ ...op })), partial, calls: (turn.calls ?? 0) + calls,
       planningUsage: {
-        startedAt, draft, preparingTool, calls: (prior?.calls ?? 0) + calls, tokens: (prior?.tokens ?? 0) + tokens,
+        ...preview, startedAt, calls: (prior?.calls ?? 0) + calls, tokens: (prior?.tokens ?? 0) + tokens,
         cost: included ? "included" : { amount: (priorCost?.amount ?? 0) + spent, known: (priorCost?.known ?? true) && priced === calls },
       },
       spent: turn.spent + (included ? 0 : spent), tokens: (turn.tokens ?? 0) + tokens,
@@ -101,7 +104,7 @@ export function startPlanning(
       }
       calls++;
       lastCall = { startedAt: Date.now() };
-      stream = planStream();
+      stream = planStream(writing);
       // Recheck cancellation and reserve quota before each paid call, including after local tools.
       await send();
       if (rounds.closed && !inStep()) return {
@@ -117,8 +120,13 @@ export function startPlanning(
       const tool = studioToolNames.find((name) => name === toolName);
       if (!tool) return;
       const skip = rounds.begin(tool, toolCallId, args, (prior?.calls ?? 0) + calls);
-      if (skip) return { type: "skip", result: { error: skip } };
-      stream = planStream();
+      stream = planStream(writing);
+      if (skip) {
+        writing.finish(toolCallId, false);
+        await send();
+        return { type: "skip", result: { error: skip } };
+      }
+      writing.executing(toolCallId, tool, args);
       const page = tool === "getPagePreview" && args && typeof args === "object" && "page" in args ? args.page : undefined;
       const reference = typeof page === "number" && Number.isSafeInteger(page) ? pages?.[page - 1]?.file : undefined;
       const source = reference && turn.narrative?.find(p => p.preview === reference);
@@ -144,6 +152,8 @@ export function startPlanning(
         ...(status === "done" && readingResult(op.tool, result, turn, boards)),
         invalidPlan: invalid ? true : undefined,
       };
+      writing.finish(toolCallId, status === "done" && !!result && typeof result === "object" &&
+        "pendingApproval" in result && result.pendingApproval === true);
       rounds.finish(item, result);
       await send();
     },
@@ -169,8 +179,8 @@ export function startPlanning(
     retryProposal: () => rounds.retryProposal((prior?.calls ?? 0) + calls),
     history: rounds.history,
     get lastCall() { return lastCall; },
-    flush() {
-      stream = planStream();
+    flush(message = "") {
+      stream = planStream(writing, message);
       return send();
     },
   };
