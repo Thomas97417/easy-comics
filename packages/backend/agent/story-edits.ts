@@ -24,20 +24,30 @@ export const storyEdit = z.strictObject({
 export type StoryScope = z.infer<typeof storyScope>;
 export type StoryEdit = z.infer<typeof storyEdit>;
 export type StoryRow = {
-  kind: "summary" | "thread" | "node" | "link" | "reference";
+  kind: "summary" | "thread" | "node" | "link" | "reference" | "chapter";
   label: string; before?: string; after: string; node?: string; plainText?: boolean;
 };
 type Sources = { pages: { id: string; name: string }[]; series?: StoryPlan; chapterNumber?: number };
 type Keys = [string, string][];
+export type ChapterDestination = {
+  number: number; source: number; action: "open" | "create" | "auto"; title?: string; draftKey: string;
+  confirmed?: string;
+};
 export type BoardProposal = {
   scope: StoryScope; edit: StoryEdit; keys: Keys; rows: StoryRow[]; base: string; result: string;
+  destination?: ChapterDestination;
 };
 
 // Validation et application utilisent les mêmes règles et les mêmes identifiants,
 // même après la réouverture du chapitre ou le changement d'onglet.
-function changeBoard(source: StoryPlan, edit: StoryEdit, keys: Keys, refs: Sources) {
+function changeBoard(source: StoryPlan, edit: StoryEdit, keys: Keys, refs: Sources, destination?: ChapterDestination) {
   let plan = source;
   const rows: StoryRow[] = [];
+  if (destination) {
+    const verb = destination.action === "create" ? "Créer" : destination.action === "open" ? "Ouvrir" : "Ouvrir ou créer";
+    rows.push({ kind: "chapter", label: verb + " dans l’atelier",
+      after: ["Chapitre " + destination.number, destination.title].filter(Boolean).join(" · ") });
+  }
   const aliases = new Map(keys);
   const resolve = (key: string) => aliases.get(key) ?? key;
   const used = new Set<string>();
@@ -126,7 +136,7 @@ export function boardFingerprint(plan: StoryPlan) {
   return sha256(JSON.stringify(plotSchema.parse(plan)));
 }
 
-export async function proposeBoard(plan: StoryPlan, edit: StoryEdit, refs: Sources): Promise<BoardProposal> {
+export async function proposeBoard(plan: StoryPlan, edit: StoryEdit, refs: Sources, destination?: ChapterDestination): Promise<BoardProposal> {
   // Matérialiser les liens avant la prévisualisation et la vérification.
   // Une proposition déjà envoyée reste strictement celle qui a été relue.
   if (!edit.independent && !edit.links.length) {
@@ -134,15 +144,15 @@ export async function proposeBoard(plan: StoryPlan, edit: StoryEdit, refs: Sourc
     edit = { ...edit, links: sequenceLinks(created, plan.threads[0].id) };
   }
   const keys: Keys = [...edit.threads, ...edit.nodes].filter(t => t.id.startsWith("new:")).map(t => [t.id, crypto.randomUUID()]);
-  const { rows, plan: next } = changeBoard(plan, edit, keys, refs);
-  return { scope: edit.scope, edit, keys, rows, base: await boardFingerprint(plan), result: await boardFingerprint(next) };
+  const { rows, plan: next } = changeBoard(plan, edit, keys, refs, destination);
+  return { scope: edit.scope, edit, keys, rows, base: await boardFingerprint(plan), result: await boardFingerprint(next), destination };
 }
 
 export async function applyBoard(plan: StoryPlan, proposal: BoardProposal, refs: Sources) {
   const fingerprint = await boardFingerprint(plan);
   if (fingerprint === proposal.result) return plan;
   if (fingerprint !== proposal.base) throw new Error("La trame a changé. Demande à l’agent une proposition à jour.");
-  const next = changeBoard(plan, proposal.edit, proposal.keys, refs);
+  const next = changeBoard(plan, proposal.edit, proposal.keys, refs, proposal.destination);
   if (next.rows.some((row, i) => row.before !== proposal.rows[i]?.before || row.after !== proposal.rows[i]?.after) ||
       await boardFingerprint(next.plan) !== proposal.result)
     throw new Error("Les repères de la trame ont changé. Vérifie les cartes et les pages liées.");

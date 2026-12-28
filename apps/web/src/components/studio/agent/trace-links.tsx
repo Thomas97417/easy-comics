@@ -66,10 +66,11 @@ export function TraceLinks({ turn }: { turn: Turn }) {
           <h4 className="flex items-center gap-1.5 font-medium text-foreground">
             <Waypoints aria-hidden className="size-3.5" />Décisions dans Trame
           </h4>
-          {turn.storyProposals.map(({ proposal: { scope, rows }, outcome }) => (
-            <p key={scope}>
-              {scope === "series" ? "Série" : scope === "chapter" ? "Chapitre" : "Références"} ·{" "}
-              {rows.length} changement{rows.length > 1 ? "s" : ""} ·{" "}
+          {turn.storyProposals.map(({ proposal, outcome }) => (
+            <p key={proposal.scope}>
+              {proposal.scope === "series" ? "Série" : proposal.scope === "references" ? "Références"
+                : proposal.destination ? "Chapitre " + proposal.destination.number : "Chapitre"} ·{" "}
+              {proposal.rows.length} changement{proposal.rows.length > 1 ? "s" : ""} ·{" "}
               {outcome === "applied" ? "Proposition appliquée" : outcome ? "Proposition écartée" : "En attente de validation"}
             </p>
           ))}

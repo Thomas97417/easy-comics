@@ -209,6 +209,7 @@ export const get = query({
       supportsChapterMemory: true,
       supportsStoryPlan: true,
       supportsStoryEditing: true,
+      supportsChapterTargets: true,
       supportsStoryPlanSettings: true,
       cards: conversationCards(cards, thread),
       series: series ? { id: series._id, title: series.title } : undefined,

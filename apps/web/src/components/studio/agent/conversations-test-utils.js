@@ -6,14 +6,17 @@ import { Link, RouterContextProvider, createMemoryHistory, createRootRoute, crea
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react/pure";
 import { JSDOM } from "jsdom";
+import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { createElement, useLayoutEffect, useState } from "react";
 import { toast } from "@/components/ui/toast";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { mainConversation } from "@/lib/comic/agent/notifications";
 import { newPage, newText } from "@/lib/comic/model";
 import { changePlan } from "@/lib/comic/story/plan";
 import { notificationLink } from "@/lib/comic/notifications";
 import { AgentNotifications } from "./agent-notifications";
 import { useAgentConversations } from "./use-agent-conversations";
+import { ProjectTabContext } from "../projects/project-tab";
 
 function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan, supportsStoryEditing) {
   const listeners = new Set();
@@ -56,7 +59,7 @@ function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan,
             }] : []),
           };
           case "agent/studio:get": return {
-            supportsStoryEditing, supportsStoryPlan, supportsStoryPlanSettings: supportsStoryPlan, supportsChapterMemory: supportsStoryPlan,
+            supportsStoryEditing, supportsChapterTargets: supportsStoryEditing, supportsStoryPlan, supportsStoryPlanSettings: supportsStoryPlan, supportsChapterMemory: supportsStoryPlan,
             series: seriesId === series?.id ? series : undefined,
             archived: archives.some((item) => item.conversationKey === conversationKey),
             settings: settingsByConversation.get(conversationKey) ?? defaultOptions,
@@ -181,7 +184,7 @@ function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan,
 }
 
 export async function withStudio(run, { implicit = false, cards = [], series, scenario, supportsStoryPlan = true,
-  supportsStoryEditing = false, otherPages = [] } = {}) {
+  supportsStoryEditing = false, otherPages = [], tab } = {}) {
   const env = { VITE_CONVEX_URL: "http://localhost:3210", VITE_CONVEX_SITE_URL: "http://localhost:3211" };
   const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   Object.assign(process.env, env);
@@ -201,6 +204,7 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
   dom.window.HTMLCanvasElement.prototype.getContext = () => null;
   Object.defineProperty(dom.window.document, "fonts", { value: { load: async () => [] } });
   const globals = {
+    ...(tab && { indexedDB: new IDBFactory(), IDBKeyRange }),
     window: dom.window, document: dom.window.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement,
     FormData: dom.window.FormData,
     MutationObserver: dom.window.MutationObserver, ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
@@ -260,7 +264,8 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
       );
     }
     const conversation = search.conversation === mainConversation ? null : search.conversation;
-    return createElement(Sidebar, { conversation });
+    return tab ? createElement(SidebarProvider, null, createElement(ProjectTabContext, { value: tab }, createElement(Sidebar, { conversation })))
+      : createElement(Sidebar, { conversation });
   }
 
   try {
@@ -312,6 +317,7 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
       editor, page, notifications, router, draftKey });
   } finally {
     await act(async () => cleanup());
+    if (tab) await new Promise(resolve => { indexedDB.deleteDatabase("easy-comics").onsuccess = resolve; });
     layoutEffect.mockRestore();
     notifications.mockRestore();
     dom.window.close();

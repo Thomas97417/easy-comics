@@ -2,6 +2,7 @@ import { createContext, useContext, useLayoutEffect } from "react";
 import type { SavedProject } from "@/lib/comic/cloud";
 import type { ComicProject } from "@/hooks/use-comic-project";
 import { currentDraftKey } from "@/lib/comic/storage";
+import type { StoryPlan } from "@/lib/comic/story/plan";
 import { projectKey, type StoredTab, type StudioSearch } from "@/lib/comic/studio-session";
 import { useReportScenes } from "./open-scenes";
 
@@ -22,6 +23,7 @@ export type Correction = { source: SavedProject; targetId: string };
 export type ScriptDestination = {
   view: "chapter" | "pages";
   idea?: { seriesId: string; chapter: number; id: string };
+  chapter?: { seriesId?: string; number: number; draftKey?: string; addition?: StoryPlan };
 };
 export type ScriptRequest = ScriptDestination & { complete: () => void };
 export type OpenProjectTab = (search: StudioSearch, script?: ScriptDestination) => void;

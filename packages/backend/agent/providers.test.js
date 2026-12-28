@@ -59,6 +59,27 @@ for (const provider of ["gemini", "openai"]) {
     ]);
   }
 
+  test(`${provider} peut corriger une réponse JSON native illisible après une lecture`, async () => {
+    const { alice, queued, state } = await setup();
+    await alice.action(agent.providerKeys.save, { provider, apiKey: "test-" + provider });
+    await alice.mutation(agent.studio.configure, { draftKey, settings: defaultOptionsByProvider[provider] });
+    const requests = [];
+    spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const body = await new Request(input, init).json();
+      requests.push(body);
+      if (requests.length === 1) return toolResponse(body, "readReferences", { kind: "all" });
+      return response(body, requests.length === 2 ? '{"message":"brouillon tronqué'
+        : JSON.stringify({ message: "Vérifié.", commands: [] }));
+    });
+    await alice.mutation(agent.turns.send, { ...sendArgs, workspace: {} });
+    while (queued.length) await queued.shift()();
+    const [turn] = (await state()).turns;
+    expect(turn.status).toBe("answered");
+    expect(requests).toHaveLength(3);
+    expect(JSON.stringify(requests[2])).not.toContain("brouillon tronqué");
+    expect(turn.operations.map(op => op.tool)).toEqual(["readReferences", "repairPlan"]);
+  });
+
   test(`${provider} rend la fiche en lecture seule pendant l’appel et en attendant la réponse`, async () => {
     const updates = [];
     const cards = [{ number: 0, kind: "character", name: "Lou", description: "Navigatrice" }];

@@ -7,6 +7,14 @@ export const proposalErrors = {
   scope: "Le numéro de chapitre est réservé à la série. Les liens vers une page ou une carte de série sont réservés au chapitre.",
   page: "Page introuvable.",
   origin: "Carte de série indisponible pour ce chapitre.",
+  destination: "Indique le numéro du chapitre cible avec scope chapter.",
+  current: "Ce chapitre est déjà ouvert. Utilise la trame active.",
+  destinationPage: "Une carte du chapitre cible fait référence à une page. Retire cette référence de la carte.",
+  destinationNode: "Une carte réutilise un identifiant de la trame ouverte. Donne-lui un nouvel identifiant et adapte ses liens.",
+  destinationThread: "Un fil réutilise un identifiant de la trame ouverte. Utilise le fil principal ou crée un nouveau fil.",
+  destinationNumber: "Une carte indique un autre numéro que le chapitre cible. Indique le numéro uniquement sur la proposition.",
+  destinationLink: "Un lien sort du chapitre cible. Relie uniquement les nouvelles cartes de cette proposition.",
+  destinationLane: "Le fil de cette carte est absent du chapitre cible. Utilise le fil principal ou déclare le fil dans la proposition.",
   thread: "Fil inconnu.",
   endpoint: "Lien invalide, carte de départ ou d’arrivée inconnue.",
   loop: "Une carte ne peut pas être reliée à elle-même.",
@@ -21,6 +29,7 @@ export const proposalErrors = {
 };
 
 const fields = new Map([
+  ["targetChapter", "Numéro du chapitre cible invalide"], ["chapterTitle", "Titre du chapitre invalide"],
   ["scope", "Trame non partagée ou non précisée"], ["summary", "Résumé vide ou trop long"],
   ["nodes", "Format des cartes invalide"], ["type", "Type de carte inconnu"],
   ["id", "Identifiant manquant ou invalide"], ["title", "Titre de carte vide ou trop long"],

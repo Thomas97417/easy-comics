@@ -52,7 +52,7 @@ export function withoutPlanIntro(content: string) {
 }
 
 // Only parse the final assistant turn. Partial text and tool arguments are never plans.
-export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "content" | "finishReason">): unknown {
+export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "content" | "finishReason">, summary = false): unknown {
   if (finishReason === "content_filter") throw new ProviderError("Réponse bloquée par le fournisseur.");
   if (finishReason === "length") throw new PlanFormatError("Réponse incomplète. Le modèle a atteint sa limite de longueur.");
   if (finishReason !== "stop") throw new ProviderError("Réponse incomplète. Le modèle s’est arrêté avant de terminer la proposition.");
@@ -63,6 +63,11 @@ export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "cont
     const fenced = /^```(?:json)?\s*\n([\s\S]*?)\n```$/i.exec(answer);
     return JSON.parse(fenced?.[1] ?? answer);
   } catch {
+    // A verified tool batch can stand on its own. Only accept ordinary prose
+    // as its caption, never turn partial JSON, tool arguments or markup into actions.
+    const text = typeof content === "string" ? content.trim() : "";
+    if (summary && text.length <= 4000 && /^\p{L}/u.test(text) && !/[{}\[\]`<>]/u.test(text))
+      return { message: text, commands: [] };
     throw new UnreadablePlanError("Réponse JSON illisible ou incomplète. Réessayez la demande.");
   }
 }

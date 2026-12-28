@@ -2,6 +2,7 @@ import { Check, CheckCheck, ChevronRight, Waypoints } from "lucide-react";
 import type { StoryRow } from "@my-better-t-app/backend/agent/story-edits";
 import { Button } from "@/components/ui/button";
 import { AppliedStoryActions } from "./applied-story-actions";
+import { ChapterProposal, useTargetPages } from "./chapter-proposal";
 import type { StoryGroup, StoryReview } from "./use-story-review";
 import { storyAreas } from "./story-areas";
 import type { Turn } from "./types";
@@ -28,7 +29,10 @@ function Review({ group, turn, review, grouped }: Props & { group: StoryGroup; g
   const { busy, archived, choose } = review;
   const { proposal, outcome, seriesId } = group;
   const { scope, rows } = proposal;
-  const { title, Icon } = storyAreas[scope];
+  const { Icon } = storyAreas[scope];
+  const target = scope === "chapter" ? proposal.destination : undefined;
+  useTargetPages(outcome === "dismissed" ? undefined : target, review);
+  const title = target ? "Chapitre " + target.number : storyAreas[scope].title;
   const applied = outcome === "applied";
   const issue = review.issue(group);
 
@@ -53,13 +57,16 @@ function Review({ group, turn, review, grouped }: Props & { group: StoryGroup; g
       </details>
       {!outcome && (
         <div className="space-y-2 border-t bg-muted/25 px-3 py-2">
+          {target && <ChapterProposal target={target} review={review} changes={rows.length > 1} />}
           {issue ? <p className="text-muted-foreground">{issue}</p> : seriesId && scope !== "chapter" && (
             <p className="text-muted-foreground">Partagé entre les chapitres de la série.</p>
           )}
           {!archived && <div className="flex flex-wrap justify-end gap-1.5">
             <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => choose(turn, [group], false)}>Écarter</Button>
             <Button type="button" size="sm" className="rounded-md" variant={grouped ? "outline" : "default"}
-              disabled={busy || !!issue} onClick={() => choose(turn, [group], true)}>Appliquer</Button>
+              disabled={busy || !!issue} onClick={() => choose(turn, [group], true)}>
+              {target ? review.route(target)?.create ? "Créer et ouvrir" : rows.length > 1 ? "Ouvrir et appliquer" : "Ouvrir" : "Appliquer"}
+            </Button>
           </div>}
         </div>
       )}
@@ -81,7 +88,9 @@ export function StoryBatch({ turn, review, pinned }: Props & { pinned?: boolean 
           <div className="min-w-0">
             <p className="font-medium">{groups.length} propositions à valider</p>
             <p className="text-[11px] leading-4 text-muted-foreground @max-[300px]/chat:sr-only">
-              {groups.map(group => storyAreas[group.proposal.scope].title).join(" · ")}
+              {groups.map(({ proposal }) => proposal.scope === "chapter" && proposal.destination
+                ? (review.route(proposal.destination)?.create ? "Créer le chapitre " : "Ouvrir le chapitre ") + proposal.destination.number
+                : storyAreas[proposal.scope].title).join(" · ")}
             </p>
           </div>
         </div>

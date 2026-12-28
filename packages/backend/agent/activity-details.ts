@@ -116,13 +116,15 @@ export function checkScope(tool: Tool, args: unknown) {
 // Only use names from the user's snapshot. Tool arguments are unvalidated at this point.
 export function toolTarget(tool: Tool, args: unknown, context?: AgentContext) {
   if (!context) return;
-  const { pageId, id, page, category, boxes, section, scope, kind } = record(args);
+  const { pageId, id, page, category, boxes, section, scope, kind, targetChapter } = record(args);
   const pages = context.pages;
   const active = pages.find(p => p.id === context.active)?.name;
   switch (tool) {
     case "readStoryNodes":
     case "readStoryGraph":
     case "proposeStoryChanges":
+      if (tool === "proposeStoryChanges" && scope === "chapter" && typeof targetChapter === "number" &&
+        Number.isInteger(targetChapter) && targetChapter > 0 && targetChapter <= 9999) return "Chapitre " + targetChapter;
       return scope === "series" ? "Série" : scope === "chapter" ? "Chapitre" : undefined;
     case "readReferences":
       return kind === "story" ? storyGuideName : kind === "style" ? "Styles" : kind === "character" ? "Personnages" : "Fiches actives";
@@ -228,7 +230,9 @@ export function toolDetail(tool: Tool, value: unknown, ok: boolean, context?: Ag
         .filter(Boolean).join(" · ");
     case "readReferences": return Array.isArray(r.cards) ? count(r.cards.length, "fiche") : undefined;
     case "proposeStoryChanges":
-      return [r.summary && "Texte", ...(["threads", "nodes", "links"] as const).map((field, i) => {
+      return [r.chapterAction === "create" ? "Création proposée" : r.chapterAction === "open" ? "Ouverture proposée"
+        : r.chapterAction === "auto" && "Ouverture ou création proposée", r.summary && "Texte",
+        ...(["threads", "nodes", "links"] as const).map((field, i) => {
         const n = r[field];
         return typeof n === "number" && n > 0 && count(n, ["fil", "carte", "lien"][i]);
       })].filter(Boolean).join(" · ");

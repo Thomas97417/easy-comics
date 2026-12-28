@@ -87,9 +87,14 @@ export function startPlanning(
   }
 
   const lastOperation = () => operations[operations.length - 1];
+  // A JSON retry may still produce the missing Trame tool calls. Keep the
+  // normal tool guards and live preview even while its correction is visible.
+  const priorOperation = lastOperation();
+  const retry = history?.retryAfter !== undefined && history.retryAfter === prior?.calls &&
+    priorOperation?.tool === "repairPlan" && priorOperation.status === "running" ? priorOperation : undefined;
   const inStep = () => {
     const op = lastOperation();
-    return director || (op?.status === "running" &&
+    return director || (op !== retry && op?.status === "running" &&
       (op.tool === "repairPlan" || op.tool === "planBatch" || op.tool === "planLettering" || op.tool === "reviewGraphics"));
   };
   const middleware: ChatMiddleware = {
@@ -162,7 +167,7 @@ export function startPlanning(
       if (stream.read(chunk, ctx.accumulatedContent, !inStep())) await send();
     },
     async onUsage(_, usage) {
-      const phase = inStep() ? lastOperation() : undefined;
+      const phase = inStep() ? lastOperation() : retry;
       const cost = typeof usage.cost === "number" && Number.isFinite(usage.cost) ? usage.cost : undefined;
       lastCall.cost = attemptCharge(turn.settings.chatModel, cost);
       if (phase?.status === "running") phase.cost = lastCall.cost;
@@ -175,7 +180,7 @@ export function startPlanning(
     },
   };
   return {
-    middleware, operations,
+    middleware, operations, retry,
     retryProposal: () => rounds.retryProposal((prior?.calls ?? 0) + calls),
     history: rounds.history,
     get lastCall() { return lastCall; },

@@ -233,7 +233,8 @@ test("un JSON mal formé ou signalé comme tronqué ne devient jamais un plan", 
     .mockResolvedValueOnce(routerStream({ content: '{"message":"incomplet"' }))
     .mockResolvedValueOnce(new Response(routerChunk({ content: JSON.stringify(plan) }, "length") + "data: [DONE]\n\n",
       { headers: { "content-type": "text/event-stream" } }));
-  await expect(planRequest(...args)).rejects.toThrow("JSON");
+  const { pending } = await planRequest(...args);
+  expect(pending.history).toMatchObject({ retryAfter: 1, messages: [] });
   await expect(planRequest(...args)).rejects.toThrow("incomplète");
   expect(calls).toHaveBeenCalledTimes(2);
 });

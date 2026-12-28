@@ -86,12 +86,13 @@ export async function planRequest(
   const planningPrompts = suggestTitle ? [...prompts, titlePrompt] : prompts;
   if (writing) planningPrompts.push(authoringInstructions);
   if (history?.retryAfter !== undefined && history.retryAfter === turn.planningUsage?.calls) {
-    planningPrompts.push("Ta réponse finale était illisible. Reprends les résultats des outils. Corrige le lot refusé et prépare les autres lots demandés encore manquants avec les outils dédiés. Ne répète aucune lecture ni proposition acceptée. Réponds ensuite uniquement par un objet JSON conforme au schéma.");
+    planningPrompts.push("Ta réponse finale était illisible. Reprends les résultats des outils disponibles dans l’historique. Corrige le lot refusé s’il y en a un. Prépare les propositions demandées encore manquantes avec les outils dédiés. Ne répète aucune lecture ni proposition acceptée. Réponds ensuite uniquement par un objet JSON conforme au schéma, avec message et commands.");
   }
   const router = model.provider === "openrouter" || model.provider === "trame";
   const messages = history && await toolMessages(history.messages, pages);
   const first = await planStep({
     session, context, repair, writing: !!turn.storyProposals?.length,
+    otherChapter: turn.storyProposals?.some(p => p.scope === "chapter" && !!JSON.parse(p.data).destination),
     request: correction => correction
       ? requestModel(key, turn, [...parts, { type: "text", content: JSON.stringify({ correction }) }],
           [...planningPrompts, correctionPrompt], providerSchema({ remember, suggestTitle, webtoon }), middleware)

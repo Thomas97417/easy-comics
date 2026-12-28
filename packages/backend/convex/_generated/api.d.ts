@@ -38,6 +38,7 @@ import type * as agent_routerErrors from "../agent/routerErrors.js";
 import type * as agent_seriesGuide from "../agent/seriesGuide.js";
 import type * as agent_stages from "../agent/stages.js";
 import type * as agent_steps from "../agent/steps.js";
+import type * as agent_storyChapters from "../agent/storyChapters.js";
 import type * as agent_storyReview from "../agent/storyReview.js";
 import type * as agent_storyTools from "../agent/storyTools.js";
 import type * as agent_storyWorkspace from "../agent/storyWorkspace.js";
@@ -164,6 +165,7 @@ declare const fullApi: ApiFromModules<{
   "agent/seriesGuide": typeof agent_seriesGuide;
   "agent/stages": typeof agent_stages;
   "agent/steps": typeof agent_steps;
+  "agent/storyChapters": typeof agent_storyChapters;
   "agent/storyReview": typeof agent_storyReview;
   "agent/storyTools": typeof agent_storyTools;
   "agent/storyWorkspace": typeof agent_storyWorkspace;

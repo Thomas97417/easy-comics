@@ -36,6 +36,10 @@ export const plotSchema = z.strictObject({
 });
 
 export type StoryPlan = z.infer<typeof plotSchema>;
+export const emptyPlan: StoryPlan = {
+  threads: [{ id: "main", name: "Fil principal", color: "coral" }],
+  beats: [], links: [], summary: "",
+};
 export type Beat = StoryPlan["beats"][number];
 export type StoryLink = StoryPlan["links"][number];
 export type StoryThread = StoryPlan["threads"][number];

@@ -43,8 +43,10 @@ const visualCard = {
 export const card = { ...visualCard, kind: v.union(visualCard.kind, v.literal("story")) };
 export const cardId = v.union(v.id("agentCards"), v.id("seriesNotes"));
 export const cardScope = { draftKey: v.string(), seriesId: v.optional(v.string()) };
+const chapterDirectory = v.object({ published: v.number(), drafts: v.array(v.number()), complete: v.boolean() });
 export const storyInput = v.object({
   series: v.optional(v.string()), chapter: v.optional(v.string()), chapterNumber: v.optional(v.number()),
+  chapters: v.optional(chapterDirectory),
 });
 export { storyArea };
 export const storyProposal = v.object({
@@ -199,6 +201,7 @@ export const agentTables = {
     storyGuide: v.optional(v.string()),
     workspace: v.optional(v.object({
       seriesId: v.optional(v.id("series")), cardIds: v.array(cardId), chapterNumber: v.optional(v.number()),
+      chapters: v.optional(chapterDirectory),
       series: v.optional(v.id("agentStoryBoards")), chapter: v.optional(v.id("agentStoryBoards")),
     })),
     storyProposals: v.optional(v.array(storyProposal)),

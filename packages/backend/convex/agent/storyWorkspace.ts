@@ -9,9 +9,12 @@ type Turn = Doc<"agentTurns">;
 export async function storeBoards(
   ctx: MutationCtx, scope: Pick<Turn, "draftKey" | "ownerId">, input: Infer<typeof storyInput>,
 ) {
-  const { chapterNumber } = input;
+  const { chapterNumber, chapters } = input;
   if (chapterNumber !== undefined && (!Number.isSafeInteger(chapterNumber) || chapterNumber < 1))
     throw new ConvexError("Numéro de chapitre invalide.");
+  if (chapters && (chapters.drafts.length > 200 || !Number.isSafeInteger(chapters.published) || chapters.published < 0 ||
+      chapters.drafts.some(n => !Number.isSafeInteger(n) || n < 1 || n > 9999)))
+    throw new ConvexError("Liste de chapitres invalide.");
   async function save(area: "chapter" | "series") {
     const data = input[area];
     if (data === undefined) return;
@@ -25,7 +28,7 @@ export async function storeBoards(
     const { ownerId, draftKey } = scope;
     return ctx.db.insert("agentStoryBoards", { ownerId, draftKey, data: JSON.stringify(parsed) });
   }
-  return { chapter: await save("chapter"), series: await save("series"), chapterNumber };
+  return { chapter: await save("chapter"), series: await save("series"), chapterNumber, chapters };
 }
 
 export async function loadBoards(ctx: QueryCtx, turn: Turn) {
@@ -38,7 +41,7 @@ export async function loadBoards(ctx: QueryCtx, turn: Turn) {
 
 export async function discardBoards(ctx: MutationCtx, turn: Turn) {
   if (!turn.workspace) return;
-  const { chapter, series, ...workspace } = turn.workspace;
+  const { chapter, series, chapters: _chapters, ...workspace } = turn.workspace;
   if (chapter) await ctx.db.delete(chapter);
   if (series) await ctx.db.delete(series);
   return workspace;

@@ -105,11 +105,14 @@ export function toolRounds(
       }
     },
     retryProposal(call: number): ToolHistory | undefined {
-      if (!history || recovering || closed) return;
+      if (recovering || closed) return;
       const rejected = consulted.some(({ name, index }) =>
         (name === "proposeStoryChanges" || name === "proposeReferences") && available(name) &&
         operations[index].status === "review");
-      if (rejected) return { ...history, retryAfter: call };
+      // Reuse the encrypted tool results even if the answer failed before
+      // the first proposal. Never pay to rewrite an already verified batch.
+      if (rejected || !drafts?.length)
+        return { messages: [], consulted: [], closed: false, ...history, retryAfter: call };
     },
     history(messages: ModelMessage[]): ToolHistory {
       return {

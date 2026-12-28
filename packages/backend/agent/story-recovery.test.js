@@ -67,7 +67,7 @@ test("Apex · après sept lectures, un lot refusé et une réponse illisible, l�
   expect(turn.operations.slice(6)).toMatchObject([
     { target: "Série", status: "review", detail: "Extrait non partagé" },
     { target: "Chapitre", status: "corrected", detail: expect.stringContaining("carte de départ") },
-    { tool: "repairPlan", repair: "local" },
+    { tool: "repairPlan", repair: "model", status: "done" },
     { tool: "proposeStoryChanges", status: "done", detail: "3 cartes · 3 liens" },
     { tool: "proposeReferences", status: "done" },
   ]);
@@ -168,6 +168,19 @@ test("le quota Trame est contrôlé avant de reprendre une proposition refusée"
   });
 });
 
+test("après une lecture, une réponse illisible ne contourne pas le quota de la correction", async () => {
+  process.env.TRAME_MONTHLY_USD = "0.03";
+  const { alice, queued, state } = await subscriber();
+  const calls = respond(toolCalls(["readStoryGraph", { scope: "chapter", offset: 0 }]), broken, answer);
+  await alice.mutation(agent.turns.send, args);
+  while (queued.length) await queued.shift()();
+  expect(calls).toHaveLength(2);
+  const [turn] = (await state()).turns;
+  expect(turn.error).toContain("Quota Trame");
+  expect(turn.storyProposals).toBeUndefined();
+  expect(turn.operations.at(-1)).toMatchObject({ tool: "repairPlan", status: "interrupted" });
+});
+
 test("une seule reprise est possible, sans reconstituer une commande ni un lot refusé", async () => {
   const { turn, calls } = await run(toolCalls(invalid), broken, broken);
   expect(calls).toHaveLength(3);
@@ -178,12 +191,58 @@ test("une seule reprise est possible, sans reconstituer une commande ni un lot r
   expect(JSON.stringify(turn)).not.toMatch(/texte-illisible|id-privé/);
 });
 
-test("une simple lecture suivie de JSON illisible ne déclenche pas d’écriture ou de reprise", async () => {
-  const { turn, calls } = await run(toolCalls(["readReferences", { kind: "all" }]), broken);
-  expect(calls).toHaveLength(2);
+test("Trame prépare le chapitre 2 sans appel de correction pour un fil principal répété et des alias locaux", async () => {
+  const { alice, state, queued } = await subscriber();
+  const calls = respond(toolCalls(["readStoryGraph", { scope: "chapter", offset: 0 }]),
+    toolCalls(proposal({ scope: "chapter", targetChapter: 2, threads: board.threads, nodes: [
+      { id: "entrée", thread: "main", title: "L’entrée", pageId: "" },
+      { id: "casier", title: "Le casier 17" },
+    ] })), answer);
+  await alice.mutation(agent.turns.send, { ...sendArgs, text: "Prépare moi la trame pour le chapitre 2",
+    workspace: { chapter: JSON.stringify(board) } });
+  while (queued.length) await queued.shift()();
+  const [turn] = (await state()).turns;
+  expect(calls).toHaveLength(3);
+  expect(turn).toMatchObject({ status: "answered", settings: { chatModel: "trame/flash-lite" } });
+  expect(turn.operations.map(op => op.tool)).toEqual(["readStoryGraph", "proposeStoryChanges"]);
+  const [chapter] = turn.storyProposals;
+  expect(chapter.outcome).toBeUndefined();
+  expect(chapter.proposal.destination).toMatchObject({ number: 2, source: 1 });
+  expect(chapter.proposal.rows.map(row => row.kind)).toEqual(["chapter", "node", "node", "link"]);
+  expect(chapter.proposal.rows.at(-1).after).toBe("L’entrée → Puis → Le casier 17");
+});
+
+test("après les lectures, la reprise réutilise les résultats et ne rejoue pas le JSON invalide", async () => {
+  const { turn, calls } = await run(
+    toolCalls(["readStoryGraph", { scope: "chapter", offset: 0 }]),
+    toolCalls(["readStoryNodes", { scope: "chapter", ids: ["a"] }]),
+    broken, toolCalls(proposal(chapter)), answer,
+  );
+  expect(calls).toHaveLength(5);
+  expect(tools(calls[3])).toEqual(["proposeStoryChanges", "proposeReferences"]);
+  expect(calls[3].messages.filter(m => m.role === "tool")).toHaveLength(2);
+  expect(JSON.stringify(calls[3].messages)).toContain("Piste de l’agent");
+  expect(JSON.stringify(calls[3].messages)).not.toContain("texte-illisible");
+  expect(turn.operations.map(op => op.tool)).toEqual(["readStoryGraph", "readStoryNodes", "repairPlan", "proposeStoryChanges"]);
+  expect(turn.status).toBe("answered");
+  expect(turn.storyProposals[0].outcome).toBeUndefined();
+  expect(JSON.parse(turn.plan).commands).toEqual([]);
+});
+
+test("deux réponses illisibles après une lecture interrompent la préparation sans rien appliquer", async () => {
+  const { turn, calls } = await run(toolCalls(["readReferences", { kind: "all" }]), broken, broken);
+  expect(calls).toHaveLength(3);
   expect(turn.status).toBe("failed");
   expect(turn.error).toContain("JSON illisible");
+  expect(turn.operations.at(-1)).toMatchObject({ tool: "repairPlan", repair: "model", status: "review" });
   expect(turn.storyProposals).toBeUndefined();
+});
+
+test.each([{ message: "incomplet" }, "null"])("le premier appel peut aussi corriger une réponse incomplète (%j)", async incomplete => {
+  const { turn, calls } = await run(incomplete, answer);
+  expect(calls).toHaveLength(2);
+  expect(turn.status).toBe("answered");
+  expect(JSON.parse(turn.plan)).toEqual(answer);
 });
 
 test.each(["length", "content_filter"])("un arrêt du fournisseur (%s) ne relance ni ne publie de proposition", async reason => {

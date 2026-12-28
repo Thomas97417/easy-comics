@@ -1,6 +1,6 @@
 import { cardText } from "@my-better-t-app/backend/story-content";
 import { cardBox, cardHeight, gapX, gapY } from "@my-better-t-app/backend/story-graph";
-import type { Beat, StoryLink, StoryPlan, StoryThread } from "@my-better-t-app/backend/story-plan";
+import { emptyPlan, type Beat, type StoryLink, type StoryPlan, type StoryThread } from "@my-better-t-app/backend/story-plan";
 import type { Comic } from "../model";
 
 export type { Beat, StoryLink, StoryPlan, StoryThread };
@@ -8,10 +8,7 @@ export { cardBox, cardHeight, cardWidth, connect, nextBeat, patchBeat, removeBea
 export type PlanChange = (current: StoryPlan) => StoryPlan;
 export type Scope = "chapter" | "series";
 
-export const emptyPlan: StoryPlan = {
-  threads: [{ id: "main", name: "Fil principal", color: "coral" }],
-  beats: [], links: [], summary: "",
-};
+export { emptyPlan };
 
 export function hasStoryContent(plan?: StoryPlan) {
   const initial = emptyPlan.threads[0];

@@ -23,6 +23,22 @@ export function AppliedStoryActions({ group, turn, review }: { group: StoryGroup
   const { proposal, seriesId } = group;
   if (!author || author.series.seriesId !== seriesId) return null;
   const { scope, rows } = proposal;
+  if (scope === "chapter" && proposal.destination) {
+    const target = proposal.destination;
+    const route = review.route(target);
+    if (route?.create && target.confirmed === target.draftKey) return (
+      <Button type="button" size="sm" variant="link" disabled={busy || !!review.issue(group)}
+        onClick={() => review.choose(turn, [group], true)}>
+        Créer le brouillon validé <RotateCcw aria-hidden />
+      </Button>
+    );
+    return (
+      <Button type="button" size="sm" variant="link" disabled={busy || !route?.choice || route.create}
+        title={route?.issue} onClick={() => review.reopen(target)}>
+        Ouvrir le chapitre {target.number} <ArrowUpRight aria-hidden />
+      </Button>
+    );
+  }
   const plan = scope === "series" ? author.series.plan : author.chapter;
   const actions = proposal.scope !== "references" && !review.issue(group) ? boardActions(plan, proposal) : undefined;
   const links = actions?.links;

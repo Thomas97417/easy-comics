@@ -95,6 +95,15 @@ test("les lectures, les trames indisponibles et les champs techniques restent ho
   expect(JSON.stringify(updates)).not.toMatch(/privé|L’alarme|La si/);
 });
 
+test("l’aperçu d’un autre chapitre omet le fil principal déjà présent", () => {
+  const writing = writingStream({ chapter });
+  writing.executing("1", "proposeStoryChanges", {
+    scope: "chapter", targetChapter: 2, threads: [{ id: "main", name: "Quête" }, { id: "second", name: "Le secret" }],
+    nodes: [{ id: "scene", title: "Un indice" }],
+  });
+  expect(writing.groups[0].items.map(item => item.title)).toEqual(["Chapitre 2", "Le secret", "Un indice"]);
+});
+
 test("une longue révision garde la fin du texte visible et un refus rétablit le lot précédent", () => {
   const writing = writingStream({ series: chapter });
   const tool = "proposeStoryChanges";

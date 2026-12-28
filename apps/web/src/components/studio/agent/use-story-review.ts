@@ -1,8 +1,9 @@
-import { useContext, useLayoutEffect, useRef, type ContextType } from "react";
+import { useContext, useLayoutEffect, useRef, useState, type ContextType } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@my-better-t-app/backend/convex/_generated/api";
-import { applyBoard } from "@my-better-t-app/backend/agent/story-edits";
-import type { Scope, StoryPlan } from "@/lib/comic/story/plan";
+import { applyBoard, type ChapterDestination } from "@my-better-t-app/backend/agent/story-edits";
+import { emptyPlan, type Scope, type StoryPlan } from "@/lib/comic/story/plan";
+import { choiceKey } from "@/lib/comic/story/chapter-target";
 import { StoryStudio } from "../script/story-studio";
 import type { Turn } from "./types";
 
@@ -16,20 +17,33 @@ type Options = {
   run: (action: () => Promise<unknown>) => void;
 };
 
-async function preparePlans(author: Author, groups: StoryGroup[]) {
+async function preparePlans(author: Author, groups: StoryGroup[], choices: Record<string, string>) {
   const { comic, chapter, series } = author;
   const plans: Partial<Record<Scope, StoryPlan>> = {};
+  let open: (() => Promise<void>) | undefined;
+  let chapterTarget: { key: string; choice: string } | undefined;
+  let destination: ChapterDestination | undefined;
   // Vérifier le chapitre avec les repères de la série telle qu'elle sera après le lot.
   for (const scope of ["series", "chapter"] as const) {
     const proposal = groups.find(group => group.proposal.scope === scope)?.proposal;
     if (!proposal || proposal.scope === "references") continue;
+    const target = proposal.destination;
+    if (target) {
+      destination = target;
+      const story = plans.series ?? series.plan;
+      const addition = await applyBoard(emptyPlan, proposal, { pages: [], series: story, chapterNumber: target.number });
+      const prepared = await author.targets.prepare(target, choices[target.draftKey], addition, story);
+      chapterTarget = { key: prepared.key, choice: prepared.choice };
+      open = prepared.open;
+      continue;
+    }
     const source = scope === "chapter" ? chapter : series.plan;
     const next = await applyBoard(source, proposal, {
       pages: comic.pages, series: plans.series ?? series.plan, chapterNumber: series.chapter,
     });
     if (next !== source) plans[scope] = next;
   }
-  return plans;
+  return { plans, open, chapterTarget, destination };
 }
 
 export type StoryReview = ReturnType<typeof useStoryReview>;
@@ -42,14 +56,30 @@ export function useStoryReview({ draftKey, archived, storyEnabled, busy, run }: 
     return () => { latest.current = null; };
   }, [author]);
   const decide = useMutation(api.agent.storyReview.decide);
+  const [choices, setChoices] = useState<Record<string, string>>({});
+  function route(target: ChapterDestination) {
+    return author?.targets.route(target, choices[target.draftKey]);
+  }
+  function select(target: ChapterDestination, key: string) {
+    setChoices(previous => ({ ...previous, [target.draftKey]: key }));
+  }
+  function reopen(target: ChapterDestination) {
+    if (!author) return;
+    run(async () => {
+      const { open } = await author.targets.prepare(target, choices[target.draftKey], emptyPlan, author.series.plan, true);
+      await open();
+    });
+  }
 
-  function issue({ proposal: { scope }, seriesId }: StoryGroup) {
+  function issue({ proposal, seriesId }: StoryGroup) {
+    const { scope } = proposal;
     if (archived) return "Restaure cette conversation pour faire ton choix.";
     if (author?.series.loading || (seriesId && !author?.series.shared)) return "En attente de la série…";
     if (!author || author.series.seriesId !== seriesId) return "Cette proposition concerne une autre série.";
     if (scope !== "references" && storyEnabled === false) return "Réactive la trame dans Références.";
-    if (scope === "series" && (author.series.conflict || author.series.error))
+    if ((scope === "series" || scope === "chapter" && proposal.destination) && (author.series.conflict || author.series.error))
       return "Vérifie la synchronisation dans Série.";
+    if (scope === "chapter" && proposal.destination) return route(proposal.destination)?.issue;
   }
 
   function unchanged(snapshot: Author) {
@@ -71,19 +101,29 @@ export function useStoryReview({ draftKey, archived, storyEnabled, busy, run }: 
         if (proposal.scope === "references" && proposal.cards.some(c => c.kind === "story") && author.guideDraft.getSnapshot())
           throw new Error("Enregistre ou annule les modifications en cours dans Histoire et univers.");
       }
-      const plans = await preparePlans(author, groups);
+      const prepared = await preparePlans(author, groups, choices);
+      function checkDestination(now: Author | null) {
+        const { chapterTarget, destination } = prepared;
+        if (!chapterTarget || !destination) return;
+        const choice = now?.targets.route(destination, choices[chapterTarget.key]).choice;
+        if (!choice || choiceKey(choice) !== chapterTarget.choice)
+          throw new Error("Le chapitre cible a changé. Vérifie le brouillon dans la conversation.");
+      }
+      checkDestination(latest.current);
       if (!unchanged(author)) throw new Error("Le projet a changé pendant la vérification. Réessaie.");
       // Un refus de fiche ne doit laisser aucune carte dans le projet.
-      await decide({ id: turn._id, draftKey, scope, apply });
-      if (!plans.chapter && !plans.series) return;
+      await decide({ id: turn._id, draftKey, scope, apply, chapterTarget: prepared.chapterTarget });
+      if (!prepared.plans.chapter && !prepared.plans.series && !prepared.open) return;
       const now = latest.current;
       if (!now || now.series.seriesId !== author.series.seriesId)
         throw new Error("Projet fermé ou changé. Vérifie les cartes dans la conversation.");
-      const ready = unchanged(author) ? plans : await preparePlans(now, groups);
+      checkDestination(now);
+      const ready = unchanged(author) ? prepared : await preparePlans(now, groups, choices);
       if (!unchanged(now)) throw new Error("Le projet a changé pendant la validation. Vérifie les cartes dans Trame.");
-      now.applyPlans(ready);
+      now.applyPlans(ready.plans);
+      await ready.open?.();
     });
   }
 
-  return { author, busy, archived, choose, issue };
+  return { author, busy, archived, choose, issue, route, select, reopen };
 }

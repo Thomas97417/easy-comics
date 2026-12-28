@@ -34,6 +34,7 @@ export function usePlanSharing(
       chapter: JSON.stringify(studio.chapter),
       series: series && (!seriesId || source?.shared) ? JSON.stringify(series.plan) : undefined,
       chapterNumber: series?.chapter,
+      ...(thread.supportsChapterTargets && series && { chapters: studio.targets.directory }),
     };
   }
   const available = !!(series?.plan.summary || series?.plan.beats.length || comic.scenario || comic.plot?.beats.length ||

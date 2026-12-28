@@ -4,7 +4,7 @@ import { parsePartialJSON } from "@tanstack/ai";
 import type { WritingPreview } from "../../agent/activity";
 import { previewText, record } from "../../agent/activity-details";
 import { maxStoryGuideLength, maxVisualCards, storyGuideName } from "../../agent/cards";
-import { beatTypes, maxThreads, type StoryPlan } from "../../story-plan";
+import { beatTypes, emptyPlan, maxThreads, type StoryPlan } from "../../story-plan";
 import { cardText, maxCardText } from "../../story-content";
 import type { Boards } from "./storyTools";
 
@@ -54,12 +54,17 @@ export function writingStream(boards?: Boards, previous?: WritingPreview[]) {
     }
     const scope = data.scope;
     if (tool !== "proposeStoryChanges" || (scope !== "series" && scope !== "chapter") || !boards[scope]) return;
-    const plan = plans[scope] ??= JSON.parse(boards[scope]) as StoryPlan;
     const items: Item[] = [];
+    const number = data.targetChapter;
+    const other = scope === "chapter" && typeof number === "number" && Number.isInteger(number) && number > 0 && number <= 9999;
+    const plan = other ? emptyPlan : (plans[scope] ??= JSON.parse(boards[scope]) as StoryPlan);
+    if (other) items.push({ label: "Chapitre cible", title: "Chapitre " + number, text: previewText(data.chapterTitle, 100) });
     if (data.summary) items.push({ label: scope === "series" ? "Intrigue" : "Scénario",
       title: "", text: previewText(data.summary, 60_000) });
-    for (const thread of entries(data.threads, maxThreads))
+    for (const thread of entries(data.threads, maxThreads)) {
+      if (other && thread.id === emptyPlan.threads[0].id) continue;
       items.push({ label: "Fil", title: previewText(thread.name, 80), text: "" });
+    }
     for (const node of entries(data.nodes, 40)) {
       const original = plan.beats.find(beat => beat.id === node.id);
       const body = previewText(node.body, maxCardText);

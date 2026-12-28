@@ -49,8 +49,9 @@ async function applyReferences(ctx: MutationCtx, turn: Turn, thread: Doc<"agentT
 // Les fiches et les décisions d'une même réponse partagent une transaction.
 // Les trames restent dans l'éditeur du projet et son historique.
 export const decide = mutation({
-  args: { id: v.id("agentTurns"), draftKey: v.string(), scope: v.union(storyArea, v.array(storyArea)), apply: v.boolean() },
-  handler: async (ctx, { id, draftKey, scope, apply }) => {
+  args: { id: v.id("agentTurns"), draftKey: v.string(), scope: v.union(storyArea, v.array(storyArea)), apply: v.boolean(),
+    chapterTarget: v.optional(v.object({ key: v.string(), choice: v.string() })) },
+  handler: async (ctx, { id, draftKey, scope, apply, chapterTarget }) => {
     const { ownerId } = await identity(ctx, draftKey);
     const turn = await ctx.db.get(id);
     if (!turn?.plan || !turn.workspace || turn.ownerId !== ownerId || turn.draftKey !== draftKey)
@@ -61,6 +62,20 @@ export const decide = mutation({
     const groups = turn.storyProposals?.filter(p => scopes.includes(p.scope));
     if (!groups?.length || groups.length !== scopes.length || new Set(scopes).size !== scopes.length)
       throw new ConvexError("Proposition introuvable.");
+    // Older clients cannot distinguish a destination from the open chapter.
+    const chapter = groups.find(group => group.scope === "chapter");
+    let confirmed: string | undefined;
+    if (apply && chapter) {
+      const proposal = JSON.parse(chapter.data);
+      if (proposal.destination?.draftKey !== chapterTarget?.key || (chapterTarget &&
+          (!chapterTarget.choice || chapterTarget.choice.length > 128 ||
+          (proposal.destination.confirmed && proposal.destination.confirmed !== chapterTarget.choice))))
+        throw new ConvexError("Vérifiez le chapitre cible avant de valider la proposition.");
+      if (chapterTarget) {
+        proposal.destination.confirmed = chapterTarget.choice;
+        confirmed = JSON.stringify(proposal);
+      }
+    }
     const outcome = apply ? "applied" : "dismissed";
     if (groups.every(group => group.outcome === outcome)) return;
     if (groups.some(group => group.outcome)) throw new ConvexError("Cette proposition a déjà été traitée.");
@@ -69,6 +84,7 @@ export const decide = mutation({
     await rateLimiter.limit(ctx, "agentEdit", { key: ownerId, throws: true });
     const references = groups.find(group => group.scope === "references");
     if (apply && references) await applyReferences(ctx, turn, thread, references.data);
-    await ctx.db.patch(id, { storyProposals: turn.storyProposals?.map(p => scopes.includes(p.scope) ? { ...p, outcome } : p) });
+    await ctx.db.patch(id, { storyProposals: turn.storyProposals?.map(p => scopes.includes(p.scope)
+      ? { ...p, outcome, data: p.scope === "chapter" && confirmed ? confirmed : p.data } : p) });
   },
 });
