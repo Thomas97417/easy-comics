@@ -104,5 +104,7 @@ export function useChapterTargets(editor: ComicEditor, sync: Series, lists?: Stu
     }
   }, [pending, tab, sync]);
 
-  return { current, directory, route, prepare, linked: linked?.number, ready: links !== undefined };
+  const family = linked && !seriesId ? links : undefined;
+  const loading = sync.loading || (!!ownerId && links === undefined);
+  return { current, directory, route, prepare, linked: linked?.number, family, loading, ready: links !== undefined };
 }

@@ -8,7 +8,7 @@ import { downloadBlob } from "@/lib/comic/export";
 import { scriptText } from "@/lib/comic/script";
 import { planText } from "@/lib/comic/story/plan";
 import { StoryBoard } from "./board/story-board";
-import { ChapterNavigation } from "./chapter-navigation";
+import { ChapterNavigation, ChapterTitle } from "./chapter-navigation";
 import { Manuscript } from "./manuscript";
 import { ReferenceTab } from "./reference-tab";
 import type { Locate } from "./script-page";
@@ -27,7 +27,7 @@ export function ScriptEditor({ editor, save, onLocate, onClose, onReturnToChat }
   onReturnToChat?: () => void;
 }) {
   const { comic } = editor;
-  const { view, finish, show, series, focus } = useStory();
+  const { view, finish, show, series, targets, focus } = useStory();
   const [fromChat] = useState(view === "references");
   const body = useRef<HTMLDivElement>(null);
   const title = view === "series" ? series.series?.title ?? "Série · " + comic.title : comic.title;
@@ -63,14 +63,14 @@ export function ScriptEditor({ editor, save, onLocate, onClose, onReturnToChat }
       }} className="min-h-0 flex-1 gap-0">
         <header className="flex shrink-0 flex-col-reverse border-b px-2 @min-[840px]/script:flex-row @min-[840px]/script:items-center @min-[840px]/script:gap-4 @min-[840px]/script:px-4">
           <ScriptTabs />
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-2 pt-2 @min-[840px]/script:gap-3 @min-[840px]/script:pt-0">
+          <div className="@container/chapterbar flex min-w-0 flex-1 items-center justify-end gap-2 pt-2 @min-[840px]/script:gap-3 @min-[840px]/script:pt-0">
             {navigation ? <ChapterNavigation editor={editor} navigation={navigation} /> :
-              <span title={title} className="flex-1 truncate px-1 text-[13px]/9 font-semibold @min-[840px]/script:hidden">{title}</span>}
+              <ChapterTitle number={targets.loading ? undefined : targets.current} title={comic.title} />}
             {view !== "references" && <>
               <SeriesAttachment editor={editor} save={save} />
               <Button variant="outline" size="lg" aria-label="Exporter (.txt)" title="Exporter le scénario au format texte (.txt)"
-                className="rounded-lg @max-[420px]/script:w-9 @max-[420px]/script:px-0" onClick={download}>
-                <Download /><span className="@max-[420px]/script:hidden">Exporter</span>
+                className="rounded-lg @max-[456px]/chapterbar:w-9 @max-[456px]/chapterbar:px-0" onClick={download}>
+                <Download /><span className="@max-[456px]/chapterbar:hidden">Exporter</span>
               </Button>
             </>}
           </div>
@@ -79,7 +79,7 @@ export function ScriptEditor({ editor, save, onLocate, onClose, onReturnToChat }
           <TabsContent key={id} value={id} className="flex min-h-0 min-w-0 flex-col [&[hidden]]:hidden">
             {view === id && (id === "references" ? <ReferenceTab /> :
               id === "pages" ? <Manuscript editor={editor} focus={focus} onLocate={onLocate} /> :
-              <ChapterJump value={navigation?.jump}>
+              <ChapterJump value={navigation?.series ? navigation.jump : undefined}>
                 {id === "series" ? <SeriesBoard><StoryBoard editor={editor} /></SeriesBoard> : <StoryBoard editor={editor} />}
               </ChapterJump>)}
           </TabsContent>

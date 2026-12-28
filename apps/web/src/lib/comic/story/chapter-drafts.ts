@@ -1,12 +1,30 @@
 import type { ChapterDestination } from "@my-better-t-app/backend/agent/story-edits";
 import { database, storeName } from "../draft-db";
 import type { Comic } from "../model";
+import { projectSeriesId, type PickerProject, type ProjectGroup } from "../project-groups";
 import { draftStorageKey, notifyDraft, type LocalComicDraft } from "../storage";
 import { blankComic } from "../webtoon";
 import { changePlan, type StoryPlan } from "./plan";
 
 export type ChapterAddress = { ownerId: string; draftKey: string; seriesId?: string };
 export type ChapterLink = { number: number; draftKey: string; title: string; projectId?: string };
+
+// Le lien donne le numéro. Le catalogue de l’atelier donne le titre et la
+// destination actuels, y compris après un renommage ou un passage sur le compte.
+export function linkedChapters(links: ChapterLink[], groups: ProjectGroup[]) {
+  const projects = new Map<string, PickerProject>();
+  for (const { items } of groups) {
+    for (const item of items) {
+      const { project } = item;
+      if (project.draftKey && !projectSeriesId(project)) projects.set(project.draftKey, item);
+    }
+  }
+  return links.flatMap(({ number, draftKey, projectId }) => {
+    const item = projects.get(draftKey);
+    if (!item || (projectId && projectId !== item.search.projet)) return [];
+    return [{ number, draftKey, title: item.project.title, search: item.search }];
+  }).sort((a, b) => a.number - b.number);
+}
 
 // Le numéro de travail d’un brouillon peut précéder sa publication. Garder les
 // liens hors du fichier exporté et ne jamais confondre deux comptes ou séries.

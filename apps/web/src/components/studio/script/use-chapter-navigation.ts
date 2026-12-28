@@ -1,6 +1,8 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { draftSearch } from "@/lib/comic/project-groups";
+import { linkedChapters } from "@/lib/comic/story/chapter-drafts";
+import { ProjectGroups } from "../projects/project-navigation";
 import { ProjectTabContext, type ScriptDestination, type StudioSearch } from "../projects/project-tab";
 import { useStory } from "./story-studio";
 
@@ -9,12 +11,14 @@ type Idea = ScriptDestination["idea"];
 
 export function useChapterNavigation(commitField: () => void, close: () => void) {
   const tab = useContext(ProjectTabContext);
-  const { view, show, develop, series: sync, chapterLists: lists } = useStory();
+  const groups = useContext(ProjectGroups);
+  const { view, show, develop, series: sync, chapterLists: lists, targets } = useStory();
   const { series, project } = sync;
   const [menu, setMenu] = useState<{ idea?: Idea }>();
   const [requested, request] = useState<{ chapter: number; idea?: Idea }>();
   const [target, setTarget] = useState<{ search: StudioSearch; idea?: Idea }>();
-  const number = sync.chapter ?? 1;
+  const { current: number, family } = targets;
+  const local = useMemo(() => family && groups ? linkedChapters(family, groups) : [], [family, groups]);
   const previous = lists?.chapters.results.filter(item => item.chapter < number).at(-1);
   const next = lists?.chapters.results.find(item => item.chapter > number);
   const chaptersReady = lists?.chapters.status === "Exhausted";
@@ -86,12 +90,24 @@ export function useChapterNavigation(commitField: () => void, close: () => void)
     tab.openProject(target.search, { view: !target.idea && view === "pages" ? "pages" : "chapter", idea: target.idea });
   }, [target, tab, sync, view, close]);
 
-  if (!series || !tab || !sync.shared) return;
+  if (!tab) return;
+  const controls = { number, project, current, open: !!menu, setOpen, busy: !!target || requested !== undefined };
+  if (!series || !sync.shared) {
+    const index = local.findIndex(item => item.number === number);
+    if (index < 0 || local.length < 2) return;
+    return {
+      ...controls, series: undefined, local, previous: local[index - 1]?.number, next: local[index + 1]?.number,
+      jump(chapter: number) {
+        if (chapter === number) return current();
+        const item = local.find(item => item.number === chapter);
+        if (item) choose(item.search);
+      },
+    };
+  }
   const hasDrafts = lists && (lists.combined.length > 0 || !draftsReady);
   const following = next?.chapter ?? (chaptersReady && number === series.chapterCount && hasDrafts ? number + 1 : undefined);
   return {
-    series, project, lists, number, choose, current, open: !!menu, draftsOnly: !!menu?.idea, setOpen, jump,
-    busy: !!target || requested !== undefined,
+    ...controls, series, lists, choose, draftsOnly: !!menu?.idea, jump,
     previous: chaptersReady || next || lists?.chapters.results.at(-1)?.chapter === number ? previous?.chapter : undefined,
     next: following,
   };
