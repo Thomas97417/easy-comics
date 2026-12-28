@@ -16,11 +16,15 @@ type Plans = { chapter?: StoryPlan; series?: StoryPlan };
 
 export function chapterContext(workspace: Workspace) {
   // An older failed turn may still have the shared board, without a directory.
-  const chapters = workspace?.chapters ?? (workspace?.chapter ? { complete: false } : undefined);
+  const directory = workspace?.chapters;
+  // Les clés des brouillons et les identifiants du compte ne partent jamais au modèle.
+  const chapters = directory ? { published: directory.published, drafts: directory.drafts, complete: directory.complete }
+    : workspace?.chapter ? { complete: false } : undefined;
   return {
     chapterNumber: workspace?.chapterNumber ?? (chapters && !workspace?.seriesId ? 1 : undefined),
     chapters,
     attached: !!workspace?.seriesId,
+    canCreateSeries: !workspace?.seriesId && directory?.members?.length ? true : undefined,
   };
 }
 

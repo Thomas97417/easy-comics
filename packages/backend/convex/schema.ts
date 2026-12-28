@@ -62,7 +62,7 @@ export default defineSchema({
     })),
     original: fileId,
     revision: v.number(),
-    // Première révision de l’archive lorsque seul le titre a changé depuis.
+    // Première révision de l’archive lorsque seules les métadonnées ont changé depuis.
     archiveRevision: v.optional(v.number()),
     updatedAt: v.number(),
     publicationId: v.optional(v.id("publications")),
@@ -93,9 +93,12 @@ export default defineSchema({
   seriesPlots: defineTable({
     seriesId: v.id("series"),
     ownerId: v.string(),
+    sourceDraft: v.optional(v.string()),
+    draftNumbers: v.optional(v.array(v.object({ draftKey: v.string(), number: v.number() }))),
     revision: v.number(),
     data: v.string(),
-  }).index("by_series", ["seriesId"]).index("by_owner", ["ownerId"]),
+  }).index("by_series", ["seriesId"]).index("by_owner", ["ownerId"])
+    .index("by_owner_and_source", ["ownerId", "sourceDraft"]),
   seriesNotes: defineTable({
     seriesId: v.id("series"),
     ownerId: v.string(),

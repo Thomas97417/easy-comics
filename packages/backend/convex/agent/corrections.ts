@@ -1,6 +1,6 @@
 "use node";
 import { isDeepStrictEqual } from "node:util";
-import type { PlanningOperation } from "../../agent/activity";
+import { isStoryProposal, type PlanningOperation } from "../../agent/activity";
 import { planDetail } from "../../agent/activity-details";
 import { toolLabels, type AgentContext, type AgentPlan } from "../../agent/commands";
 import { construction } from "../../agent/composition";
@@ -84,7 +84,7 @@ async function recoverStoryAnswer(step: Step, error: UnreadablePlanError) {
   const history = session.retryProposal();
   if (!history && !writing) {
     const rejected = session.operations.slice().reverse().find(op => op.status === "review" &&
-      (op.tool === "proposeStoryChanges" || op.tool === "proposeReferences"));
+      isStoryProposal(op.tool));
     if (rejected?.detail) throw new ProviderError("L’agent n’a pas pu corriger la proposition. " + rejected.detail);
     throw error;
   }

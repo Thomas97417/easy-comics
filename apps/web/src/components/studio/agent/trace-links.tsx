@@ -1,6 +1,7 @@
 import { useContext, useState } from "react";
 import { BookOpen, Check, Layers3, Waypoints } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { proposalCount } from "./story-areas";
 import { TraceAction, TraceActions } from "./trace-action";
 import { TraceCanvas } from "./trace-canvas";
 import type { Turn } from "./types";
@@ -68,9 +69,10 @@ export function TraceLinks({ turn }: { turn: Turn }) {
           </h4>
           {turn.storyProposals.map(({ proposal, outcome }) => (
             <p key={proposal.scope}>
-              {proposal.scope === "series" ? "Série" : proposal.scope === "references" ? "Références"
+              {proposal.scope === "collection" ? `Création de « ${proposal.title} »` :
+                proposal.scope === "series" ? "Série" : proposal.scope === "references" ? "Références"
                 : proposal.destination ? "Chapitre " + proposal.destination.number : "Chapitre"} ·{" "}
-              {proposal.rows.length} changement{proposal.rows.length > 1 ? "s" : ""} ·{" "}
+              {proposalCount(proposal)} ·{" "}
               {outcome === "applied" ? "Proposition appliquée" : outcome ? "Proposition écartée" : "En attente de validation"}
             </p>
           ))}

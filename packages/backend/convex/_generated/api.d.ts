@@ -40,6 +40,7 @@ import type * as agent_stages from "../agent/stages.js";
 import type * as agent_steps from "../agent/steps.js";
 import type * as agent_storyChapters from "../agent/storyChapters.js";
 import type * as agent_storyReview from "../agent/storyReview.js";
+import type * as agent_storySeries from "../agent/storySeries.js";
 import type * as agent_storyTools from "../agent/storyTools.js";
 import type * as agent_storyWorkspace from "../agent/storyWorkspace.js";
 import type * as agent_studio from "../agent/studio.js";
@@ -167,6 +168,7 @@ declare const fullApi: ApiFromModules<{
   "agent/steps": typeof agent_steps;
   "agent/storyChapters": typeof agent_storyChapters;
   "agent/storyReview": typeof agent_storyReview;
+  "agent/storySeries": typeof agent_storySeries;
   "agent/storyTools": typeof agent_storyTools;
   "agent/storyWorkspace": typeof agent_storyWorkspace;
   "agent/studio": typeof agent_studio;

@@ -1,7 +1,8 @@
 "use node";
 import { isDeepStrictEqual } from "node:util";
 import { parsePartialJSON } from "@tanstack/ai";
-import type { WritingPreview } from "../../agent/activity";
+import { maxComicTitleLength } from "../../comic-file";
+import { isStoryProposal, type WritingPreview } from "../../agent/activity";
 import { previewText, record } from "../../agent/activity-details";
 import { maxStoryGuideLength, maxVisualCards, storyGuideName } from "../../agent/cards";
 import { beatTypes, emptyPlan, maxThreads, type StoryPlan } from "../../story-plan";
@@ -45,6 +46,9 @@ export function writingStream(boards?: Boards, previous?: WritingPreview[]) {
   function project(tool: string, value: unknown, complete: boolean) {
     if (!boards) return;
     const data = record(value);
+    if (tool === "proposeSeries" && boards.series) {
+      return group("collection", [{ label: "Titre de la série", title: previewText(data.title, maxComicTitleLength), text: "" }]);
+    }
     if (tool === "proposeReferences") {
       return group("references", entries(data.cards, maxVisualCards + 1).map(card => ({
         label: card.kind === "style" ? "Style" : card.kind === "character" ? "Personnage" : "Fiche",
@@ -84,7 +88,7 @@ export function writingStream(boards?: Boards, previous?: WritingPreview[]) {
 
   return {
     start(id: string, tool: string) {
-      if (boards && (tool === "proposeStoryChanges" || tool === "proposeReferences"))
+      if (boards && isStoryProposal(tool))
         pending.set(id, { tool, raw: "", next: 0 });
     },
     read(id: string, delta: string, end: boolean, input?: unknown) {

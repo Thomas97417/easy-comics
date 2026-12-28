@@ -6,6 +6,7 @@ import { useContext, useLayoutEffect } from "react";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useEventCallback } from "@/hooks/use-event-callback";
 import { Button } from "@/components/ui/button";
+import { shortChapterTitle } from "@/lib/comic/format";
 import {
   DropdownMenu, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -40,13 +41,14 @@ export function StudioProjectMenu({ tools, startChat, ...props }: MenuActions & 
   const { isAuthenticated } = useConvexAuth();
   const { isMobile, setOpenMobile } = useSidebar();
   const tab = useContext(ProjectTabContext);
-  const { chapterLists } = useStory();
+  const { chapterLists, targets } = useStory();
   const seriesId = project?.seriesId ?? project?.targetSeries ?? editor.comic.targetSeries;
   const series = useQuery(api.comicSeries.getMine, isAuthenticated && seriesId ? { seriesId } : "skip");
   const { title, pages } = editor.comic;
-  const number = series ? project?.chapter ?? series.chapterCount + 1 : undefined;
+  const number = series ? project?.chapter ?? targets.linked ?? series.chapterCount + 1 : undefined;
   const suffix = project?.chapter !== undefined ? "" : project?.scheduledAt ? " · Programmé" : " · Brouillon";
-  const label = series ? `Chapitre ${number} · ${title}${suffix}` : "Projet · " + title;
+  const name = targets.linked && !project?.chapter ? shortChapterTitle(title, "", targets.linked) : title;
+  const label = series ? `Chapitre ${number}${name ? " · " + name : ""}${suffix}` : "Projet · " + title;
   const anchor = tools.target.parentElement;
   const side = isMobile ? "bottom" : "right";
   const open = tools.action === "menu" && editor.ready;

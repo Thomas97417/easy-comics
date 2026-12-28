@@ -7,6 +7,7 @@ import { rateLimiter } from "../rateLimits";
 import { findThread, identity } from "./access";
 import { conversationCards, saveLibraryCard, writableLibrary } from "./cardLibrary";
 import { storyArea } from "./tables";
+import { approveSeries } from "./storySeries";
 
 type Turn = Doc<"agentTurns">;
 
@@ -50,8 +51,9 @@ async function applyReferences(ctx: MutationCtx, turn: Turn, thread: Doc<"agentT
 // Les trames restent dans l'éditeur du projet et son historique.
 export const decide = mutation({
   args: { id: v.id("agentTurns"), draftKey: v.string(), scope: v.union(storyArea, v.array(storyArea)), apply: v.boolean(),
+    series: v.optional(v.object({ title: v.string(), plan: v.string() })),
     chapterTarget: v.optional(v.object({ key: v.string(), choice: v.string() })) },
-  handler: async (ctx, { id, draftKey, scope, apply, chapterTarget }) => {
+  handler: async (ctx, { id, draftKey, scope, apply, chapterTarget, series }) => {
     const { ownerId } = await identity(ctx, draftKey);
     const turn = await ctx.db.get(id);
     if (!turn?.plan || !turn.workspace || turn.ownerId !== ownerId || turn.draftKey !== draftKey)
@@ -62,6 +64,11 @@ export const decide = mutation({
     const groups = turn.storyProposals?.filter(p => scopes.includes(p.scope));
     if (!groups?.length || groups.length !== scopes.length || new Set(scopes).size !== scopes.length)
       throw new ConvexError("Proposition introuvable.");
+    if (apply && scopes.includes("collection")) {
+      if (scope !== "collection" || !series || thread.settings.includeStoryPlan === false)
+        throw new ConvexError("Validez séparément la création de la série et ses chapitres.");
+      return approveSeries(ctx, turn, groups[0], series);
+    }
     // Older clients cannot distinguish a destination from the open chapter.
     const chapter = groups.find(group => group.scope === "chapter");
     let confirmed: string | undefined;

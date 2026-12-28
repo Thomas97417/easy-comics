@@ -22,7 +22,7 @@ export function linkedChapters(links: ChapterLink[], groups: ProjectGroup[]) {
   return links.flatMap(({ number, draftKey, projectId }) => {
     const item = projects.get(draftKey);
     if (!item || (projectId && projectId !== item.search.projet)) return [];
-    return [{ number, draftKey, title: item.project.title, search: item.search }];
+    return [{ number, draftKey, title: item.project.title, search: item.search, project: item.project }];
   }).sort((a, b) => a.number - b.number);
 }
 
@@ -35,7 +35,7 @@ function parentKey(ownerId: string, key: string) {
   return "chapter-parent:" + JSON.stringify([ownerId, key]);
 }
 
-function withFamily(store: IDBObjectStore, address: ChapterAddress, read: (links: ChapterLink[], root: string) => void) {
+export function withFamily(store: IDBObjectStore, address: ChapterAddress, read: (links: ChapterLink[], root: string) => void) {
   const parent = store.get(parentKey(address.ownerId, address.draftKey));
   parent.onsuccess = () => {
     const root = parent.result ?? address.draftKey;

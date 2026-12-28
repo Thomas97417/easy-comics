@@ -3,6 +3,7 @@ import { chat, type AgentLoopStrategy, type FinishInfo, type ImagePart, type Mod
 import { createGeminiChat } from "@tanstack/ai-gemini";
 import { createOpenaiChat } from "@tanstack/ai-openai";
 import { createOpenRouterText } from "@tanstack/ai-openrouter";
+import { isStoryProposal } from "../../agent/activity";
 import { chatModels } from "../../agent/models";
 import type { Doc } from "../_generated/dataModel";
 import { geminiConfig, openaiConfig } from "./direct";
@@ -109,7 +110,7 @@ export async function requestModel(
     if (followUp) return followUp;
     if (completion) {
       const verified = !!tools && !!turn.storyProposals?.length && !turn.operations?.some(op =>
-        (op.tool === "proposeStoryChanges" || op.tool === "proposeReferences") && op.status === "review");
+        isStoryProposal(op.tool) && op.status === "review");
       plan = readRouterPlan(completion, verified);
     }
     if (plan === undefined) throw new ProviderError("Demande interrompue. Vérifiez la facturation avant de reprendre.");

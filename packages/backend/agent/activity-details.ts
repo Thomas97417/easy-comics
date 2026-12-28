@@ -1,4 +1,4 @@
-import type { Operation, PlanningOperation, PlanningUsage } from "./activity";
+import { isStoryProposal, type Operation, type PlanningOperation, type PlanningUsage } from "./activity";
 import { toolLabels, type AgentContext, type AgentPlan } from "./commands";
 import { lockedLayerIds } from "./layer-validation";
 import { storyGuideName } from "./cards";
@@ -98,6 +98,7 @@ export function traceLocations(operations?: Operation[], context?: AgentContext)
 
 export function proposalScope(tool: string, args: unknown) {
   const { scope } = record(args);
+  if (tool === "proposeSeries") return "collection";
   if (tool === "proposeReferences") return "references";
   if (tool === "proposeStoryChanges" && (scope === "chapter" || scope === "series")) return scope;
 }
@@ -120,6 +121,7 @@ export function toolTarget(tool: Tool, args: unknown, context?: AgentContext) {
   const pages = context.pages;
   const active = pages.find(p => p.id === context.active)?.name;
   switch (tool) {
+    case "proposeSeries": return context.webtoon ? "Série webtoon" : "Série BD";
     case "readStoryNodes":
     case "readStoryGraph":
     case "proposeStoryChanges":
@@ -215,7 +217,7 @@ export function planDetail(plan: AgentPlan) {
 export function toolDetail(tool: Tool, value: unknown, ok: boolean, context?: AgentContext, invalidField?: unknown) {
   const r = record(value);
   if (!ok || "error" in r) {
-    if (tool === "proposeReferences" || tool === "proposeStoryChanges") return proposalDetail(r.error, invalidField);
+    if (isStoryProposal(tool)) return proposalDetail(r.error, invalidField);
     if (tool === "readStoryPlan") return "Extrait non partagé";
     if (tool === "readChapter") return "Point de départ indisponible";
     if (tool === "readPage" || tool === "readCharacters") return "Référence indisponible";
@@ -236,6 +238,7 @@ export function toolDetail(tool: Tool, value: unknown, ok: boolean, context?: Ag
         const n = r[field];
         return typeof n === "number" && n > 0 && count(n, ["fil", "carte", "lien"][i]);
       })].filter(Boolean).join(" · ");
+    case "proposeSeries": return typeof r.chapters === "number" ? count(r.chapters, "chapitre") + " à rattacher · À valider" : undefined;
     case "proposeReferences": {
       const kinds = new Set(Array.isArray(r.kinds) ? r.kinds : []);
       return [kinds.has("story") && storyGuideName, kinds.has("character") && "Personnages",

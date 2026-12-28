@@ -23,6 +23,10 @@ export function useChapterNavigation(commitField: () => void, close: () => void)
   const next = lists?.chapters.results.find(item => item.chapter > number);
   const chaptersReady = lists?.chapters.status === "Exhausted";
   const draftsReady = lists?.drafts.status === "Exhausted";
+  const upcoming = (series?.chapterCount ?? 0) + 1;
+  const drafts = lists?.combined.map(item => ({
+    item, number: lists.numbers.get(item.draftKey ?? "") ?? upcoming,
+  })).sort((a, b) => a.number - b.number) ?? [];
 
   function setOpen(open: boolean) {
     setMenu(open ? {} : undefined);
@@ -45,7 +49,7 @@ export function useChapterNavigation(commitField: () => void, close: () => void)
   // Les chapitres sont paginés par numéro croissant. Charger jusqu’au voisin ou à la carte demandée.
   useEffect(() => {
     if (!lists || !series) return;
-    const { chapters, combined } = lists;
+    const { chapters } = lists;
     const last = chapters.results.at(-1)?.chapter ?? 0;
     if (chapters.status === "CanLoadMore" && last <= Math.max(number, (requested?.chapter ?? 0) - 1)) chapters.loadMore();
     if (requested === undefined) return;
@@ -64,9 +68,10 @@ export function useChapterNavigation(commitField: () => void, close: () => void)
     if (!item && !chaptersReady && last < chapter) return;
     request(undefined);
     if (item) return choose({ projet: item.projectId }, idea);
-    if (chapter === series.chapterCount + 1) {
+    const matches = drafts.filter(d => d.number === chapter);
+    if (chapter === upcoming || matches.length) {
       // Plusieurs brouillons peuvent prétendre au prochain numéro.
-      if (combined.length === 1 && draftsReady && lists.local !== null) return choose(draftSearch(combined[0], series), idea);
+      if (matches.length === 1 && draftsReady && lists.local !== null) return choose(draftSearch(matches[0].item, series), idea);
       setMenu({ idea });
       return;
     }
@@ -104,11 +109,11 @@ export function useChapterNavigation(commitField: () => void, close: () => void)
       },
     };
   }
-  const hasDrafts = lists && (lists.combined.length > 0 || !draftsReady);
-  const following = next?.chapter ?? (chaptersReady && number === series.chapterCount && hasDrafts ? number + 1 : undefined);
+  const preceding = drafts.filter(d => d.number >= upcoming && d.number < number).at(-1)?.number;
+  const following = next?.chapter ?? (chaptersReady ? drafts.find(d => d.number > number)?.number : undefined);
   return {
     ...controls, series, lists, choose, draftsOnly: !!menu?.idea, jump,
-    previous: chaptersReady || next || lists?.chapters.results.at(-1)?.chapter === number ? previous?.chapter : undefined,
+    previous: preceding ?? (chaptersReady || next || lists?.chapters.results.at(-1)?.chapter === number ? previous?.chapter : undefined),
     next: following,
   };
 }

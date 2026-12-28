@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { AppliedStoryActions } from "./applied-story-actions";
 import { ChapterProposal, useTargetPages } from "./chapter-proposal";
 import type { StoryGroup, StoryReview } from "./use-story-review";
-import { storyAreas } from "./story-areas";
+import { proposalCount, storyAreas } from "./story-areas";
 import type { Turn } from "./types";
 
 type Props = { turn: Turn; review: StoryReview };
@@ -34,7 +34,9 @@ function Review({ group, turn, review, grouped }: Props & { group: StoryGroup; g
   useTargetPages(outcome === "dismissed" ? undefined : target, review);
   const title = target ? "Chapitre " + target.number : storyAreas[scope].title;
   const applied = outcome === "applied";
-  const issue = review.issue(group);
+  const issue = review.issue(group) ?? (scope === "collection" &&
+    turn.storyProposals?.some(g => g.proposal.scope !== "collection" && !g.outcome)
+    ? "Applique ou écarte les autres propositions de cette réponse avant de créer la série." : undefined);
 
   return (
     <section aria-label={"Proposition · " + title} className="overflow-hidden rounded-xl border bg-card text-xs leading-5 wrap-anywhere">
@@ -43,7 +45,7 @@ function Review({ group, turn, review, grouped }: Props & { group: StoryGroup; g
           <Icon className="size-4 shrink-0 text-primary" aria-hidden />
           <span className="mr-auto flex min-w-0 flex-wrap items-baseline gap-x-1.5">
             <span className="font-semibold">{title}</span>
-            <span className="text-muted-foreground @max-[350px]/chat:sr-only">{rows.length} changement{rows.length > 1 ? "s" : ""}</span>
+            <span className="text-muted-foreground @max-[350px]/chat:sr-only">{proposalCount(proposal)}</span>
           </span>
           <span className="inline-flex items-center gap-1 font-medium">
             {applied && <Check aria-hidden className="size-3.5 text-primary" />}
@@ -58,6 +60,12 @@ function Review({ group, turn, review, grouped }: Props & { group: StoryGroup; g
       {!outcome && (
         <div className="space-y-2 border-t bg-muted/25 px-3 py-2">
           {target && <ChapterProposal target={target} review={review} changes={rows.length > 1} />}
+          {proposal.scope === "collection" && <div className="space-y-1">
+            <p className="font-medium">Cette série privée sera créée sur ton compte avec {proposal.members.length === 1 ?
+              "ce brouillon" : `ces ${proposal.members.length} brouillons`}.</p>
+            <p className="text-muted-foreground">La trame de série du chapitre {proposal.source} et les fiches seront partagées
+              entre les chapitres. Les planches locales restent sur cet appareil. Rien ne sera publié.</p>
+          </div>}
           {issue ? <p className="text-muted-foreground">{issue}</p> : seriesId && scope !== "chapter" && (
             <p className="text-muted-foreground">Partagé entre les chapitres de la série.</p>
           )}
@@ -65,7 +73,8 @@ function Review({ group, turn, review, grouped }: Props & { group: StoryGroup; g
             <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => choose(turn, [group], false)}>Écarter</Button>
             <Button type="button" size="sm" className="rounded-md" variant={grouped ? "outline" : "default"}
               disabled={busy || !!issue} onClick={() => choose(turn, [group], true)}>
-              {target ? review.route(target)?.create ? "Créer et ouvrir" : rows.length > 1 ? "Ouvrir et appliquer" : "Ouvrir" : "Appliquer"}
+              {scope === "collection" ? "Créer et rattacher" :
+                target ? review.route(target)?.create ? "Créer et ouvrir" : rows.length > 1 ? "Ouvrir et appliquer" : "Ouvrir" : "Appliquer"}
             </Button>
           </div>}
         </div>
@@ -76,7 +85,7 @@ function Review({ group, turn, review, grouped }: Props & { group: StoryGroup; g
 }
 
 export function StoryBatch({ turn, review, pinned }: Props & { pinned?: boolean }) {
-  const groups = turn.storyProposals?.filter(group => !group.outcome) ?? [];
+  const groups = turn.storyProposals?.filter(group => !group.outcome && group.proposal.scope !== "collection") ?? [];
   if (review.archived || !turn.plan || groups.length < 2) return null;
   const issue = groups.map(review.issue).find(Boolean);
   return (
@@ -106,7 +115,7 @@ export function StoryBatch({ turn, review, pinned }: Props & { pinned?: boolean 
 }
 
 export function StoryProposals({ latest, ...props }: Props & { latest: boolean }) {
-  const grouped = (props.turn.storyProposals?.filter(group => !group.outcome).length ?? 0) > 1;
+  const grouped = (props.turn.storyProposals?.filter(group => !group.outcome && group.proposal.scope !== "collection").length ?? 0) > 1;
   return (
     <>
       {!latest && <StoryBatch {...props} />}

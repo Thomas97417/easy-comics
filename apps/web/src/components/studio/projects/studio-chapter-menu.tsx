@@ -103,7 +103,7 @@ export function ChapterMenuContent({ children, series, projectId, chapter, title
         onClick={() => onChoose(newChapterSearch(series))}
       >
         <Plus aria-hidden="true" className="text-primary" /> Nouveau chapitre
-        <span aria-hidden="true" className="ml-auto font-medium text-muted-foreground">Ch. {nextChapter}</span>
+        {!lists?.numbers?.size && <span aria-hidden="true" className="ml-auto font-medium text-muted-foreground">Ch. {nextChapter}</span>}
       </DropdownMenuItem>
     </StudioMenu>
   );

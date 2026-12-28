@@ -1,7 +1,7 @@
 "use node";
 import { createHash } from "node:crypto";
 import type { ModelMessage } from "@tanstack/ai";
-import type { PlanningOperation } from "../../agent/activity";
+import { isStoryProposal, type PlanningOperation } from "../../agent/activity";
 import { checkScope, proposalScope } from "../../agent/activity-details";
 import type { Doc } from "../_generated/dataModel";
 import type { Boards } from "./storyTools";
@@ -35,7 +35,7 @@ function consultation(name: Tool, args: unknown, call: number, index: number): C
 function observation({ name, scope }: Consultation, op: PlanningOperation, result: unknown) {
   // Different invalid IDs can yield the same diagnostic. Once a proposal
   // passes, repeatedly rewording it does not count as another discovery.
-  if (name === "proposeStoryChanges" || name === "proposeReferences")
+  if (isStoryProposal(name))
     return [name, scope, op.status === "review" ? op.detail : "validated"];
   // A measurement that still overflows can be useful on another bubble.
   // Compare the measured result, not just its pass/fail flag.
@@ -62,6 +62,7 @@ export function toolRounds(
   let closed = history?.closed ?? false;
 
   function available(name: string) {
+    if (name === "proposeSeries") return !!boards?.series && !retained.has("collection");
     if (name === "proposeStoryChanges")
       return (!!boards?.chapter && !retained.has("chapter")) || (!!boards?.series && !retained.has("series"));
     if (name === "proposeReferences") return !!boards && !retained.has("references");
@@ -107,7 +108,7 @@ export function toolRounds(
     retryProposal(call: number): ToolHistory | undefined {
       if (recovering || closed) return;
       const rejected = consulted.some(({ name, index }) =>
-        (name === "proposeStoryChanges" || name === "proposeReferences") && available(name) &&
+        isStoryProposal(name) && available(name) &&
         operations[index].status === "review");
       // Reuse the encrypted tool results even if the answer failed before
       // the first proposal. Never pay to rewrite an already verified batch.

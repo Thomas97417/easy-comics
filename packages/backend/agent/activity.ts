@@ -9,6 +9,7 @@ const toolLabels = {
   readStoryNodes: "Lecture des cartes",
   readReferences: "Lecture des références",
   proposeStoryChanges: "Préparation des changements de trame",
+  proposeSeries: "Préparation d’une nouvelle série",
   proposeReferences: "Préparation des fiches",
   readCharacters: "Consultation des personnages",
   inspectPage: "Lecture de la planche",
@@ -22,6 +23,9 @@ const toolLabels = {
 };
 
 export const studioToolNames = Object.keys(toolLabels) as (keyof typeof toolLabels)[];
+export function isStoryProposal(tool: string) {
+  return tool === "proposeStoryChanges" || tool === "proposeReferences" || tool === "proposeSeries";
+}
 export const planningLabels = {
   planStory: "Choix narratif",
   directComposition: "Analyse des illustrations et de la composition",
@@ -75,7 +79,7 @@ export function retainedOperations(operations: Operation[] | undefined, indexes:
     : op);
 }
 
-export const storyArea = v.union(v.literal("series"), v.literal("chapter"), v.literal("references"));
+export const storyArea = v.union(v.literal("series"), v.literal("chapter"), v.literal("references"), v.literal("collection"));
 
 // Read-only text for the current conversation. No edit, IDs or before/after
 // data that could be mistaken for an actionable proposal.

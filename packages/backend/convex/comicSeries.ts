@@ -38,7 +38,7 @@ const creation = v.object({
   title: v.string(), description: v.string(), tags: v.optional(v.array(v.string())),
 });
 
-async function createSeries(ctx: MutationCtx, { title, description, tags = [], webtoon, releaseInfo, notes }: Infer<typeof creation>) {
+export async function createSeries(ctx: MutationCtx, { title, description, tags = [], webtoon, releaseInfo, notes }: Infer<typeof creation>) {
   const user = await requireComicUser(ctx);
   if (!validSeriesTags(tags)) throw new ConvexError(invalidSeriesTags);
   const entry = {
@@ -182,6 +182,7 @@ export const getMine = query({
     const plot = await seriesPlot(ctx, series._id);
     return {
       ...await ownedSeries(ctx, series), plotRevision: plot?.revision ?? 0,
+      draftNumbers: plot?.draftNumbers,
       plot: plot ? JSON.parse(plot.data) as StoryPlan : undefined,
     };
   },

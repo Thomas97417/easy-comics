@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { maxStoryGuideLength, maxVisualCards, storyGuideName } from "./cards";
 import type { BoardProposal, StoryRow } from "./story-edits";
+import type { SeriesProposal } from "./story-series";
 import { proposalErrors } from "./proposal-errors";
 
 const kinds = ["character", "style", "story"] as const;
@@ -15,7 +16,7 @@ type Snapshot = {
   cards: { kind: "character" | "style"; name: string; description: string; image?: string }[];
 };
 type ReferencesProposal = { scope: "references"; cards: Reference[]; rows: StoryRow[] };
-export type StoryProposal = BoardProposal | ReferencesProposal;
+export type StoryProposal = BoardProposal | ReferencesProposal | SeriesProposal;
 
 export function sharedReferences({ cards, storyGuide }: Snapshot) {
   const visual = cards.map(({ kind, name, description, image }, index) =>

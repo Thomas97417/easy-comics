@@ -19,8 +19,10 @@ export type { StoryView } from "./use-story-views";
 export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript: () => void, openAgent: (pageId?: string) => void) {
   const tab = useContext(ProjectTabContext);
   const sync = useSeriesPlan(editor, opened, tab?.ownerId);
-  const chapterLists = useStudioChapterLists(sync.series?._id, editor.draftKey, tab?.ownerId);
-  const targets = useChapterTargets(editor, sync, chapterLists);
+  const lists = useStudioChapterLists(sync.series?._id, editor.draftKey, tab?.ownerId);
+  const targets = useChapterTargets(editor, sync, lists);
+  const numbers = useMemo(() => new Map(targets.numbers?.map(m => [m.draftKey, m.number])), [targets.numbers]);
+  const chapterLists = lists && { ...lists, numbers };
   const series = targets.linked ? { ...sync, chapter: targets.current } : sync;
   const views = useStoryViews(opened, openScript);
   const { show } = views;

@@ -4,6 +4,8 @@ import { api } from "@my-better-t-app/backend/convex/_generated/api";
 import { applyBoard, type ChapterDestination } from "@my-better-t-app/backend/agent/story-edits";
 import { emptyPlan, type Scope, type StoryPlan } from "@/lib/comic/story/plan";
 import { choiceKey } from "@/lib/comic/story/chapter-target";
+import { sameMembers, seriesDrafts } from "@/lib/comic/story/series-drafts";
+import { toast } from "@/components/ui/toast";
 import { StoryStudio } from "../script/story-studio";
 import type { Turn } from "./types";
 
@@ -26,7 +28,7 @@ async function preparePlans(author: Author, groups: StoryGroup[], choices: Recor
   // Vérifier le chapitre avec les repères de la série telle qu'elle sera après le lot.
   for (const scope of ["series", "chapter"] as const) {
     const proposal = groups.find(group => group.proposal.scope === scope)?.proposal;
-    if (!proposal || proposal.scope === "references") continue;
+    if (!proposal || proposal.scope !== "series" && proposal.scope !== "chapter") continue;
     const target = proposal.destination;
     if (target) {
       destination = target;
@@ -77,6 +79,12 @@ export function useStoryReview({ draftKey, archived, storyEnabled, busy, run }: 
     if (author?.series.loading || (seriesId && !author?.series.shared)) return "En attente de la série…";
     if (!author || author.series.seriesId !== seriesId) return "Cette proposition concerne une autre série.";
     if (scope !== "references" && storyEnabled === false) return "Réactive la trame dans Références.";
+    if (scope === "collection") {
+      if (author.targets.loading || !author.targets.ownerId) return "Vérification des brouillons…";
+      if (proposal.webtoon !== !!author.comic.webtoon || proposal.source !== author.targets.current ||
+          !sameMembers(proposal.members, author.targets.members))
+        return "Les brouillons ont changé ou sont indisponibles sur cet appareil. Vérifie la liste avant de demander une nouvelle proposition.";
+    }
     if ((scope === "series" || scope === "chapter" && proposal.destination) && (author.series.conflict || author.series.error))
       return "Vérifie la synchronisation dans Série.";
     if (scope === "chapter" && proposal.destination) return route(proposal.destination)?.issue;
@@ -94,6 +102,30 @@ export function useStoryReview({ draftKey, archived, storyEnabled, busy, run }: 
       const scope = scopes.length === 1 ? scopes[0] : scopes;
       if (!apply) return decide({ id: turn._id, draftKey, scope, apply });
       if (!author) throw new Error("Éditeur de trame indisponible.");
+      const collection = groups.find(g => g.proposal.scope === "collection");
+      if (collection?.proposal.scope === "collection") {
+        const { proposal } = collection;
+        const { ownerId } = author.targets;
+        if (scope !== "collection" || !ownerId || archived || storyEnabled === false)
+          throw new Error("Vérifie la proposition de série avant de confirmer.");
+        if (!proposal.createdId) {
+          const problem = issue(collection);
+          if (problem) throw new Error(problem);
+          await seriesDrafts(ownerId, proposal);
+          if (!unchanged(author) || !sameMembers(proposal.members, latest.current?.targets.members))
+            throw new Error("Les projets ont changé pendant la vérification.");
+        }
+        const seriesId = await decide({ id: turn._id, draftKey, scope, apply,
+          series: { title: proposal.title, plan: JSON.stringify(author.series.plan) } });
+        if (!seriesId) throw new Error("Création de série non confirmée.");
+        try {
+          await seriesDrafts(ownerId, proposal, seriesId);
+        } catch {
+          throw new Error("Série créée sur le compte. Vérifie les brouillons sur cet appareil puis reprends le rattachement dans la conversation.");
+        }
+        toast.success(`Brouillons rattachés à « ${proposal.title} ».`);
+        return;
+      }
       for (const group of groups) {
         const problem = issue(group);
         if (problem) throw new Error(problem);

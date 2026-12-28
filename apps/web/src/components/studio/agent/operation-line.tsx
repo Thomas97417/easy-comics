@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import {
   BookOpen, Check, CircleAlert, ClipboardCheck, FileText, Image, Layers3, Route, Ruler, ScanSearch, ScanText,
-  SquareDashedMousePointer, Users, Waypoints, Wrench, X,
+  Library, SquareDashedMousePointer, Users, Waypoints, Wrench, X,
 } from "lucide-react";
 import type { Operation } from "@my-better-t-app/backend/agent/activity";
 import {
@@ -27,6 +27,7 @@ const icons = {
   readStoryNodes: FileText,
   readReferences: BookOpen,
   proposeStoryChanges: Waypoints,
+  proposeSeries: Library,
   proposeReferences: ClipboardCheck,
   planStory: Route,
   readCharacters: Users,

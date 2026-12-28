@@ -3,6 +3,7 @@ import { plotSchema } from "../../story-plan";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { storyInput } from "./tables";
+import { isUuid } from "./access";
 
 type Turn = Doc<"agentTurns">;
 
@@ -15,6 +16,16 @@ export async function storeBoards(
   if (chapters && (chapters.drafts.length > 200 || !Number.isSafeInteger(chapters.published) || chapters.published < 0 ||
       chapters.drafts.some(n => !Number.isSafeInteger(n) || n < 1 || n > 9999)))
     throw new ConvexError("Liste de chapitres invalide.");
+  if (chapters?.members) {
+    const members = chapters.members;
+    if (!input.series || !input.chapter || !chapters.complete || chapters.published || !members.length ||
+        members.length !== chapters.drafts.length || new Set(members.map(m => m.draftKey)).size !== members.length ||
+        !members.some(m => m.draftKey === scope.draftKey && m.number === (chapterNumber ?? 1)) ||
+        members.some((m, i) => !isUuid(m.draftKey) || !chapters.drafts.includes(m.number) ||
+          (i && m.number <= members[i - 1].number) || !m.title.trim() || m.title.length > 200 ||
+          (m.projectId !== undefined ? !m.projectId || !Number.isSafeInteger(m.revision) || !m.revision || m.revision < 1 :
+            m.revision !== undefined))) throw new ConvexError("Vérifiez les brouillons à rattacher.");
+  }
   async function save(area: "chapter" | "series") {
     const data = input[area];
     if (data === undefined) return;

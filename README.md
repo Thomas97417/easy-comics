@@ -269,10 +269,15 @@ Dans **Agent IA**, choisissez **Construire la trame** ou **Créer les personnage
 
 Avec **Références → Trame** activé, l’agent peut parcourir les fils, les cartes et leurs liens dans la série et le chapitre ouvert (`readStoryGraph`), puis lire des cartes ou le scénario en entier (`readStoryNodes`). La conversation utilise la version de travail au moment de l’envoi. Le modèle reçoit les extraits choisis et les résultats des consultations qu’il demande. Désactivez **Trame** pour retirer les deux cartes du récit et les extraits. **Histoire et univers**, les personnages et les styles ont leurs propres interrupteurs. Seules les fiches actives sont consultables avec `readReferences`.
 
-Le journal indique les lectures, les outils utilisés et les choix narratifs partagés par l’agent. Cliquez sur une lecture pour retrouver la trame ou la carte, ou sur une fiche pour consulter la version envoyée. Deux outils préparent des changements soumis à votre accord.
+Le journal indique les lectures, les outils utilisés et les choix narratifs partagés par l’agent. Cliquez sur une lecture pour retrouver la trame ou la carte, ou sur une fiche pour consulter la version envoyée. Trois outils préparent des changements soumis à votre accord.
 
 - `proposeStoryChanges` crée ou modifie les fils, les cartes et les relations entre cartes. Il peut aussi retravailler le résumé de l’intrigue ou le scénario, prévoir un événement pour un chapitre et rattacher une carte à une page ou à une idée de série existante.
 - `proposeReferences` prépare les textes des personnages, des styles et de **Histoire et univers**. Les images des fiches existantes sont conservées.
+- `proposeSeries` propose un titre pour une nouvelle série du même format. L’atelier détermine les brouillons à rattacher à partir des liens entre les chapitres. Le modèle reçoit leurs numéros et ne choisit aucun identifiant de projet.
+
+**Regrouper des chapitres en série.** Depuis un brouillon indépendant, choisissez **Regrouper en série** dans les suggestions de la conversation ou demandez « Crée une série avec les chapitres déjà liés ». Vérifiez le titre, les numéros et les projets dans **Créer une série**. Traitez les autres propositions de la réponse, puis choisissez **Créer et rattacher** ou **Écarter**. Même en mode automatique, **Tout accepter** laisse cette décision séparée.
+
+La série est créée sur votre compte avec la trame de l’onglet **Série** du chapitre ouvert. Les fiches sont partagées entre les chapitres. Les planches locales restent sur l’appareil, les projets enregistrés sur le compte y restent, et rien n’est publié. Les numéros de travail servent à naviguer dans **Trame**. Si la connexion ou l’écriture locale s’interrompt après la création, **Terminer le rattachement local** reprend l’opération depuis la conversation sans créer une deuxième série.
 
 Pour travailler dans un autre chapitre, écrivez par exemple « Prépare la trame du chapitre 2 » ou « Ouvre le chapitre 3 ». L’agent indique le numéro visé dans `proposeStoryChanges` avec `targetChapter`. L’atelier recherche le chapitre ou le brouillon correspondant dans la même série. Lorsque plusieurs brouillons correspondent, choisissez celui à ouvrir. **Ouvrir**, **Ouvrir et appliquer** et **Créer et ouvrir** précisent l’action avant votre accord. Une simple demande d’ouverture ne crée aucun brouillon manquant.
 

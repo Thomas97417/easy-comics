@@ -4,6 +4,7 @@ import { sampleComic } from "@/lib/comic/sample";
 import {
   currentDraftKey,
   readDraft,
+  watchDraftWrites,
   writeDraft,
   type CloudRevision,
   type LocalComicDraft,
@@ -61,7 +62,8 @@ function draftToRestore(stored: LocalComicDraft | undefined, initial: LocalComic
   const { cloud } = stored;
   return cloud?.projectId === initial.cloud.projectId &&
     cloud.ownerId === initial.cloud.ownerId &&
-    (!cloud.clean || (cloud.revision === initial.cloud.revision && stored.comic.title === initial.comic.title))
+    (!cloud.clean || (cloud.revision === initial.cloud.revision && stored.comic.title === initial.comic.title &&
+      stored.comic.targetSeries === initial.comic.targetSeries))
     ? stored
     : initial;
 }
@@ -88,6 +90,15 @@ export function useComicProject({ storageKey = currentDraftKey, initialDraft }: 
   const { current } = history;
   const { comic, draftKey } = current;
   const cloudSave = cloudSaves[draftKey];
+
+  // Les autres onglets de l’atelier conservent leur historique, même masqués.
+  useEffect(() => {
+    if (comic.targetSeries || cloudSave || storage !== "ready") return;
+    return watchDraftWrites(write => {
+      if (write.key !== storageKey || write.draftKey !== draftKey || !write.local || !write.seriesId) return;
+      dispatch({ type: "attach", draftKey, source: comic, linked: { ...comic, targetSeries: write.seriesId } });
+    });
+  }, [storageKey, draftKey, storage, comic, cloudSave]);
 
   useEffect(() => {
     let active = true;

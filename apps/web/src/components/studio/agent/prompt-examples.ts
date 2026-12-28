@@ -1,5 +1,5 @@
 import {
-  AlignCenter, Crop, Eye, Image, LayoutGrid, MessageCircle, Pencil, ScanLine, Scissors, Type, Users, Waypoints, Zap,
+  AlignCenter, Crop, Eye, Image, LayoutGrid, LibraryBig, MessageCircle, Pencil, ScanLine, Scissors, Type, Users, Waypoints, Zap,
   type LucideIcon,
 } from "lucide-react";
 import { panelFrame } from "@/lib/comic/layer-stack";
@@ -7,7 +7,7 @@ import type { LayerEntry } from "@/lib/comic/model";
 
 export type PromptExample = { icon: LucideIcon; label: string; prompt: string };
 
-export function promptExamples(selection: LayerEntry[], editable: boolean, annotated: boolean, story = false): PromptExample[] {
+export function promptExamples(selection: LayerEntry[], editable: boolean, annotated: boolean, story = false, canGroup = false): PromptExample[] {
   if (annotated) return [
     { icon: ScanLine, label: "Limiter les modifications", prompt: "Modifie uniquement les éléments annotés." },
     { icon: Eye, label: "Demander un avis", prompt: "Donne-moi ton avis sur mes annotations sans modifier la planche." },
@@ -16,6 +16,10 @@ export function promptExamples(selection: LayerEntry[], editable: boolean, annot
 
   const [entry] = selection;
   if (!entry) return [
+    ...canGroup ? [{
+      icon: LibraryBig, label: "Regrouper en série",
+      prompt: "Propose-moi un titre de série à partir de la trame et prépare la création de cette série avec tous les chapitres liés existants. Garde les brouillons privés.",
+    }] : [],
     {
       icon: LayoutGrid, label: "Créer une planche",
       prompt: "Crée une planche de trois cases avec des dialogues courts et une chute surprenante. Inspire-toi de mon histoire ou invente une scène si le projet est vide.",

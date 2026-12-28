@@ -1,8 +1,11 @@
 import { ArrowUpRight, Link2, RotateCcw } from "lucide-react";
+import { useContext } from "react";
 import { connect, sequenceLinks } from "@my-better-t-app/backend/story-graph";
 import { maxLinks, type StoryPlan } from "@my-better-t-app/backend/story-plan";
 import type { BoardProposal } from "@my-better-t-app/backend/agent/story-edits";
 import { Button } from "@/components/ui/button";
+import { linkedChapters } from "@/lib/comic/story/chapter-drafts";
+import { ProjectGroups } from "../projects/project-navigation";
 import type { StoryGroup, StoryReview } from "./use-story-review";
 import type { Turn } from "./types";
 
@@ -19,8 +22,25 @@ function boardActions(plan: StoryPlan, proposal: BoardProposal) {
 }
 
 export function AppliedStoryActions({ group, turn, review }: { group: StoryGroup; turn: Turn; review: StoryReview }) {
+  const groups = useContext(ProjectGroups);
   const { author, busy } = review;
   const { proposal, seriesId } = group;
+  if (proposal.scope === "collection") {
+    if (!author || !proposal.createdId || !groups) return null;
+    const remaining = linkedChapters(proposal.members.filter(m => !m.projectId), groups);
+    if (remaining.length) return (
+      <Button type="button" size="sm" variant="link" disabled={busy || review.archived}
+        onClick={() => review.choose(turn, [group], true)}>
+        Terminer le rattachement local <RotateCcw aria-hidden />
+      </Button>
+    );
+    if (author.series.seriesId !== proposal.createdId) return null;
+    return (
+      <Button type="button" size="sm" variant="link" onClick={() => author.openBoard("series")}>
+        Ouvrir la série dans Trame <ArrowUpRight aria-hidden />
+      </Button>
+    );
+  }
   if (!author || author.series.seriesId !== seriesId) return null;
   const { scope, rows } = proposal;
   if (scope === "chapter" && proposal.destination) {
