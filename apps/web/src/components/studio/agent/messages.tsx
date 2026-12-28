@@ -1,5 +1,4 @@
-import { useContext } from "react";
-import { StoryStudio } from "../script/story-studio";
+import { useStoryReview } from "./use-story-review";
 import { Check, ChevronUp, LoaderCircle, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
@@ -12,7 +11,7 @@ import { GeneratedImages } from "./message-images";
 import { DrawingActivity } from "./drawing-activity";
 import { Storyboard } from "./storyboard";
 import { LiveReply } from "./live-reply";
-import { StoryProposals } from "./story-proposals";
+import { StoryBatch, StoryProposals } from "./story-proposals";
 import { PlanningActivity } from "./planning-activity";
 import { WorkPlanPanel } from "./work-plan-panel";
 import { TraceNavigation } from "./trace-navigation";
@@ -94,12 +93,15 @@ export function Messages({
   connections,
   openConnections,
 }: Props) {
-  const author = useContext(StoryStudio);
+  const review = useStoryReview({ draftKey, archived, storyEnabled, busy, run });
+  const { author } = review;
   const messages = pending ? [...turns, pending] : turns;
-  const latest = messages.at(-1)?.requestId ?? turns.at(-1)?._id;
+  const last = pending ? undefined : turns.at(-1);
+  const latest = messages.at(-1)?.requestId ?? last?._id;
 
   return (
-    <MessageViewport visible={visible} latest={latest}>
+    <MessageViewport visible={visible} latest={latest}
+      footer={last?.storyProposals?.length ? <StoryBatch turn={last} review={review} pinned /> : null}>
       {(loadEarlier || loadingEarlier) && (
         <div className="mx-auto max-w-3xl px-5 py-2">
           <Button
@@ -138,8 +140,7 @@ export function Messages({
               {current && turn.status === "planning" && !plan && <LiveReply turn={turn} />}
               {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
               {plan && turn.storyProposals?.length ? (
-                <StoryProposals turn={turn} draftKey={draftKey} busy={busy} run={run}
-                  archived={archived} storyEnabled={storyEnabled} />
+                <StoryProposals turn={turn} review={review} latest={last === turn} />
               ) : author && plan && !plan.commands.length && (
                 <Button variant="link" className="h-auto cursor-pointer p-0 text-[11px]" onClick={() => author.collect(plan.message)}>
                   + Garder comme idée du chapitre

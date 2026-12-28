@@ -46,10 +46,10 @@ async function applyReferences(ctx: MutationCtx, turn: Turn, thread: Doc<"agentT
   }
 }
 
-// Les fiches sont enregistrées ici dans la même transaction que leur validation.
-// Les deux cartes appartiennent à l'éditeur qui confirme l'application au brouillon.
+// Les fiches et les décisions d'une même réponse partagent une transaction.
+// Les trames restent dans l'éditeur du projet et son historique.
 export const decide = mutation({
-  args: { id: v.id("agentTurns"), draftKey: v.string(), scope: storyArea, apply: v.boolean() },
+  args: { id: v.id("agentTurns"), draftKey: v.string(), scope: v.union(storyArea, v.array(storyArea)), apply: v.boolean() },
   handler: async (ctx, { id, draftKey, scope, apply }) => {
     const { ownerId } = await identity(ctx, draftKey);
     const turn = await ctx.db.get(id);
@@ -57,15 +57,18 @@ export const decide = mutation({
       throw new ConvexError("Proposition introuvable.");
     const thread = await findThread(ctx, turn);
     if (!thread || thread.archivedAt !== undefined) throw new ConvexError("Restaurez la conversation pour continuer.");
-    const group = turn.storyProposals?.find(p => p.scope === scope);
-    if (!group) throw new ConvexError("Proposition introuvable.");
+    const scopes = Array.isArray(scope) ? scope : [scope];
+    const groups = turn.storyProposals?.filter(p => scopes.includes(p.scope));
+    if (!groups?.length || groups.length !== scopes.length || new Set(scopes).size !== scopes.length)
+      throw new ConvexError("Proposition introuvable.");
     const outcome = apply ? "applied" : "dismissed";
-    if (group.outcome === outcome) return;
-    if (group.outcome) throw new ConvexError("Cette proposition a déjà été traitée.");
-    if (apply && scope !== "references" && thread.settings.includeStoryPlan === false)
+    if (groups.every(group => group.outcome === outcome)) return;
+    if (groups.some(group => group.outcome)) throw new ConvexError("Cette proposition a déjà été traitée.");
+    if (apply && scopes.some(area => area !== "references") && thread.settings.includeStoryPlan === false)
       throw new ConvexError("Réactivez la trame dans Références.");
     await rateLimiter.limit(ctx, "agentEdit", { key: ownerId, throws: true });
-    if (apply && scope === "references") await applyReferences(ctx, turn, thread, group.data);
-    await ctx.db.patch(id, { storyProposals: turn.storyProposals?.map(p => p === group ? { ...p, outcome } : p) });
+    const references = groups.find(group => group.scope === "references");
+    if (apply && references) await applyReferences(ctx, turn, thread, references.data);
+    await ctx.db.patch(id, { storyProposals: turn.storyProposals?.map(p => scopes.includes(p.scope) ? { ...p, outcome } : p) });
   },
 });

@@ -274,11 +274,15 @@ Le journal indique les lectures, les outils utilisés et les choix narratifs par
 - `proposeStoryChanges` crée ou modifie les fils, les cartes et les relations entre cartes. Il peut aussi retravailler le résumé de l’intrigue ou le scénario, prévoir un événement pour un chapitre et rattacher une carte à une page ou à une idée de série existante.
 - `proposeReferences` prépare les textes des personnages, des styles et de **Histoire et univers**. Les images des fiches existantes sont conservées.
 
+Si l’agent propose plusieurs cartes sans préciser de liens, Trame les relie par **Puis** dans l’ordre proposé, séparément pour chaque fil. Les liens apparaissent dans la proposition avant validation. Les relations explicites et les cartes demandées comme indépendantes sont conservées. Pour une ancienne proposition déjà acceptée dont les cartes sont encore isolées, **Relier les cartes** ajoute ces liens sans recréer les cartes.
+
 L’agent peut corriger ses propositions de série, de chapitre et de fiches tant qu’il progresse. Chaque nouvelle proposition valide remplace le lot du même périmètre. Le journal précise les motifs de refus connus, par exemple un lien vers une carte inconnue. Une correction validée reste visible dans la même tentative.
 
 Si le modèle termine avec une réponse JSON illisible après le refus d’une proposition encore corrigeable, l’agent peut reprendre une seule fois à partir des résultats des outils. Les appels supplémentaires sont comptabilisés normalement. Les lots déjà vérifiés sont conservés. Si seule la réponse finale est illisible, la conversation présente les lots vérifiés sans appel supplémentaire. Aucune commande de planche n’est récupérée dans une réponse illisible.
 
-Vérifiez **Version à l’envoi** et le résultat proposé. **Appliquer** et **Écarter** agissent séparément sur la série, le chapitre et les fiches, même en mode **Automatique**. Une proposition de planches conserve ses propres commandes. Les modifications de trame rejoignent l’historique de l’éditeur correspondant. Les fiches sont enregistrées ensemble dans la bibliothèque du projet ou de la série. Si une trame ou une fiche concernée a changé, demandez une proposition mise à jour. Le journal conserve votre décision après réouverture.
+Vérifiez **Version à l’envoi** et le résultat proposé. **Appliquer** et **Écarter** agissent séparément sur la série, le chapitre et les fiches, même en mode **Automatique**. Dès que plusieurs blocs restent à valider pour la dernière réponse, **Tout accepter** apparaît au-dessus de la zone de saisie. Dans une réponse plus ancienne, le bouton reste avec les propositions. Il respecte les choix déjà faits et les planches conservent leurs propres commandes.
+
+Les modifications de trame rejoignent l’historique de l’éditeur correspondant. Les fiches sont enregistrées ensemble dans la bibliothèque du projet ou de la série. Si une trame ou une fiche concernée a changé, demandez une proposition mise à jour. Le journal conserve votre décision après réouverture.
 
 #### Suivre la génération
 

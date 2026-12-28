@@ -80,7 +80,8 @@ function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan,
         case "agent/storyReview:decide": {
           for (const [key, turn] of turns) {
             if (turn._id !== args.id) continue;
-            const storyProposals = turn.storyProposals.map(group => group.proposal.scope === args.scope
+            const scopes = Array.isArray(args.scope) ? args.scope : [args.scope];
+            const storyProposals = turn.storyProposals.map(group => scopes.includes(group.proposal.scope)
               ? { ...group, outcome: args.apply ? "applied" : "dismissed" } : group);
             turns.set(key, { ...turn, storyProposals });
           }
@@ -220,6 +221,7 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
     ready: true, draftKey, selectedEntries: [], selectedEntryIds: new Set(), selectedLayers: [],
     isPageProtected: () => false, protectedIdsFor: () => new Set(),
     page, comic: { title: "Test", scenario, targetSeries: series?.id, pages: [page, ...otherPages] },
+    change: update => { editor.comic = update(editor.comic); },
     updatePlan: (scope, update) => { editor.comic = changePlan(editor.comic, scope, update); },
   };
   const root = createRootRoute();

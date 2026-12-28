@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { cardText, maxCardText } from "../story-content";
-import { connect, nextBeat, patchBeat } from "../story-graph";
+import { connect, nextBeat, patchBeat, sequenceLinks } from "../story-graph";
 import { beatTypes, colorNames, maxLinks, maxThreads, plotSchema, relations, threadColors, type Beat, type StoryPlan } from "../story-plan";
 import { sha256 } from "../storage/signature";
 import { proposalErrors } from "./proposal-errors";
@@ -9,6 +9,7 @@ const id = z.string().min(1).max(100);
 export const storyScope = z.enum(["series", "chapter"]);
 export const storyEdit = z.strictObject({
   scope: storyScope,
+  independent: z.boolean().optional(),
   summary: z.string().trim().min(1).max(60000).optional(),
   threads: z.array(z.strictObject({ id, name: z.string().trim().min(1).max(80), color: z.enum(threadColors) })).max(maxThreads),
   nodes: z.array(z.strictObject({
@@ -126,6 +127,12 @@ export function boardFingerprint(plan: StoryPlan) {
 }
 
 export async function proposeBoard(plan: StoryPlan, edit: StoryEdit, refs: Sources): Promise<BoardProposal> {
+  // Matérialiser les liens avant la prévisualisation et la vérification.
+  // Une proposition déjà envoyée reste strictement celle qui a été relue.
+  if (!edit.independent && !edit.links.length) {
+    const created = edit.nodes.filter(node => node.id.startsWith("new:"));
+    edit = { ...edit, links: sequenceLinks(created, plan.threads[0].id) };
+  }
   const keys: Keys = [...edit.threads, ...edit.nodes].filter(t => t.id.startsWith("new:")).map(t => [t.id, crypto.randomUUID()]);
   const { rows, plan: next } = changeBoard(plan, edit, keys, refs);
   return { scope: edit.scope, edit, keys, rows, base: await boardFingerprint(plan), result: await boardFingerprint(next) };

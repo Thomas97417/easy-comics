@@ -30,6 +30,18 @@ export function connect(plan: StoryPlan, link: StoryLink) {
   return { ...plan, links: previous ? plan.links.map(l => l === previous ? link : l) : [...plan.links, link] };
 }
 
+// L’ordre de rédaction ne vaut qu’à l’intérieur d’un même fil.
+export function sequenceLinks(cards: { id: string; thread?: string }[], mainThread: string) {
+  const last = new Map<string, string>();
+  const links: StoryLink[] = [];
+  for (const { id, thread = mainThread } of cards) {
+    const from = last.get(thread);
+    if (from) links.push({ from, to: id, relation: "Puis" });
+    last.set(thread, id);
+  }
+  return links;
+}
+
 export function removeBeat(plan: StoryPlan, id: string): StoryPlan {
   return { ...plan, beats: plan.beats.filter(b => b.id !== id), links: plan.links.filter(l => l.from !== id && l.to !== id) };
 }

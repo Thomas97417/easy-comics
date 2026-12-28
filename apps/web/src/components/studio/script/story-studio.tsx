@@ -3,7 +3,7 @@ import { maxBeats } from "@my-better-t-app/backend/story-plan";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { draftValue } from "@/hooks/use-draft-value";
 import { toast } from "@/components/ui/toast";
-import { chapterPlan, nextBeat, patchBeat, type Beat, type Scope } from "@/lib/comic/story/plan";
+import { changePlan, chapterPlan, nextBeat, patchBeat, type Beat, type Scope, type StoryPlan } from "@/lib/comic/story/plan";
 import type { Camera, Size } from "@/lib/comic/story/canvas";
 import type { ReferencePreview } from "../agent/reference-preview";
 import { ProjectTabContext } from "../projects/project-tab";
@@ -80,8 +80,22 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
     if (!opened) openScript();
   }
 
+  function applyPlans(plans: Partial<Record<Scope, StoryPlan>>) {
+    const { chapter, series: story } = plans;
+    // Dans un projet sans série partagée, un seul Annuler rétablit les deux trames.
+    if (chapter && story && !series.seriesId) {
+      const base = editor.comic;
+      editor.change(current => current === base
+        ? changePlan(changePlan(current, "chapter", () => chapter), "series", () => story)
+        : current);
+      return;
+    }
+    if (chapter) editor.updatePlan("chapter", () => chapter);
+    if (story) series.change(() => story);
+  }
+
   return { ...views, series, chapterLists, chapter, comic: editor.comic, cameras, collect, develop, ask, openAgent, guideDraft,
-    openBoard, changeChapter: (plan: typeof chapter) => editor.updatePlan("chapter", () => plan),
+    openBoard, applyPlans,
     references: opened ? preview : undefined,
     prompt: prompt?.draftKey === editor.draftKey ? prompt : undefined,
     clearPrompt: () => setPrompt(undefined),
