@@ -28,6 +28,7 @@ export function usePlanSharing(
   const editable = !!(thread.supportsStoryEditing && studio);
   const members = editable && enabled && thread.supportsSeriesCreation && thread.supportsChapterTargets &&
     series && !seriesId ? studio.targets.members : undefined;
+  const canAttach = !!(members?.length && thread.supportsSeriesAttachment);
   // Sérialiser une seule fois à l'envoi, jamais à chaque frappe dans le chat.
   function workspace() {
     if (!editable) return;
@@ -39,6 +40,7 @@ export function usePlanSharing(
       ...(thread.supportsChapterTargets && series && { chapters: {
         ...studio.targets.directory,
         ...(members && { members }),
+        ...(canAttach && { attach: true }),
       } }),
     };
   }
@@ -56,7 +58,8 @@ export function usePlanSharing(
     ] as const;
     return { context: supported ? context : undefined, suffix, parts: parts.filter(part => part.text), tooLong, enabled };
   }
-  return { available, setEnabled, read, chapterNumber: series?.chapter, editable, workspace, canGroup: (members?.length ?? 0) > 1 };
+  return { available, setEnabled, read, chapterNumber: series?.chapter, editable, workspace,
+    canGroup: (members?.length ?? 0) > 1, canAttach };
 }
 
 export type Sharing = ReturnType<typeof usePlanSharing>;
@@ -71,7 +74,7 @@ export function SharedPlan({ sharing, plan, busy }: { sharing: Sharing; plan: Re
   return (
     <ReferenceSection icon={Waypoints} title={sharing.editable ? "Trame" : "Extraits de la trame"}
       action={sharing.editable ? "Partager la trame avec l’agent" : "Joindre les extraits de la trame"}
-      detail={sharing.editable ? "L’agent peut lire les cartes, les liens et les textes de la série et du chapitre. Tu valides chaque proposition. Les brouillons liés peuvent être regroupés après ton accord." : detail}
+      detail={sharing.editable ? "L’agent peut lire les cartes, les liens et les textes de la série et du chapitre. Pour retrouver une série du compte, il peut consulter les titres, résumés et extraits d’intrigue du même format. Tu valides chaque rattachement." : detail}
       enabled={enabled} included={sharing.editable ? enabled : included} disabled={busy} onChange={sharing.setEnabled}>
       {!sharing.available ? (
         <button type="button" className="inline-flex items-center gap-1 font-medium text-primary hover:underline"

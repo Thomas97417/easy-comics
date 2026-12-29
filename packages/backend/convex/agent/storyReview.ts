@@ -51,7 +51,9 @@ async function applyReferences(ctx: MutationCtx, turn: Turn, thread: Doc<"agentT
 // Les trames restent dans l'éditeur du projet et son historique.
 export const decide = mutation({
   args: { id: v.id("agentTurns"), draftKey: v.string(), scope: v.union(storyArea, v.array(storyArea)), apply: v.boolean(),
-    series: v.optional(v.object({ title: v.string(), plan: v.string() })),
+    series: v.optional(v.object({
+      title: v.string(), plan: v.string(), targetId: v.optional(v.string()), after: v.optional(v.number()),
+    })),
     chapterTarget: v.optional(v.object({ key: v.string(), choice: v.string() })) },
   handler: async (ctx, { id, draftKey, scope, apply, chapterTarget, series }) => {
     const { ownerId } = await identity(ctx, draftKey);

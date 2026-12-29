@@ -8,7 +8,8 @@ function Cursor() {
 }
 
 function Writing({ group }: { group: WritingPreview }) {
-  const { title, Icon } = storyAreas[group.scope];
+  const { title: area, Icon } = storyAreas[group.scope];
+  const title = group.scope === "collection" ? "Regrouper en série" : area;
   const { items, earlier, prepared } = group;
   return (
     <section aria-label={"Brouillon · " + title} aria-busy={!prepared}

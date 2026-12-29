@@ -6,7 +6,7 @@ import { useContext, useLayoutEffect } from "react";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useEventCallback } from "@/hooks/use-event-callback";
 import { Button } from "@/components/ui/button";
-import { shortChapterTitle } from "@/lib/comic/format";
+import { shortDraftTitle } from "@/lib/comic/format";
 import {
   DropdownMenu, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -47,7 +47,7 @@ export function StudioProjectMenu({ tools, startChat, ...props }: MenuActions & 
   const { title, pages } = editor.comic;
   const number = series ? project?.chapter ?? targets.linked ?? series.chapterCount + 1 : undefined;
   const suffix = project?.chapter !== undefined ? "" : project?.scheduledAt ? " · Programmé" : " · Brouillon";
-  const name = targets.linked && !project?.chapter ? shortChapterTitle(title, "", targets.linked) : title;
+  const name = targets.linked && !project?.chapter ? shortDraftTitle(title, "", targets.linked) : title;
   const label = series ? `Chapitre ${number}${name ? " · " + name : ""}${suffix}` : "Projet · " + title;
   const anchor = tools.target.parentElement;
   const side = isMobile ? "bottom" : "right";

@@ -1,8 +1,8 @@
-import type { SeriesMember, SeriesProposal } from "@my-better-t-app/backend/agent/story-series";
+import { seriesShift, type SeriesMember, type SeriesProposal } from "@my-better-t-app/backend/agent/story-series";
 import { database, draftIndex, storeName } from "../draft-db";
 import type { ProjectGroup } from "../project-groups";
-import { currentDraftKey, draftStorageKey, hasLocalChanges, notifyDraft, type LocalComicDraft } from "../storage";
-import { linkedChapters, withFamily, type ChapterLink } from "./chapter-drafts";
+import { currentDraftKey, draftStorageKey, hasLocalChanges, listLocalDrafts, notifyDraft, type LocalComicDraft } from "../storage";
+import { linkedChapters, readChapterLinks, withFamily, type ChapterLink } from "./chapter-drafts";
 
 export function seriesMembers(links: ChapterLink[], groups: ProjectGroup[], active: ChapterLink,
   webtoon: boolean, ownerId: string): SeriesMember[] | undefined {
@@ -26,14 +26,23 @@ export function sameMembers(snapshot: SeriesMember[], current?: SeriesMember[]) 
 
 const changed = "Les brouillons ont changé. Vérifie les chapitres et demande une nouvelle proposition.";
 
+export async function lastLocalChapter(ownerId: string, seriesId: string, chapterCount: number) {
+  const [links, drafts] = await Promise.all([
+    readChapterLinks({ ownerId, seriesId, draftKey: "" }),
+    listLocalDrafts({ ownerId, seriesId }),
+  ]);
+  return Math.max(chapterCount + (drafts.some(d => !d.projectId) ? 1 : 0), ...links.map(link => link.number));
+}
+
 // Relire les destinations avant l’appel réseau puis à l’écriture. Une seule
 // transaction locale pour tous les brouillons, sans toucher aux pages ni aux cartes.
 export async function seriesDrafts(ownerId: string, proposal: SeriesProposal, seriesId?: string) {
-  const { members, source, webtoon } = proposal;
+  const { members, source, webtoon, target } = proposal;
   const active = members.find(member => member.number === source);
   if (!active) throw new Error(changed);
   if (seriesId && members.every(m => m.projectId)) return;
   if (!seriesId) {
+    if (target && await lastLocalChapter(ownerId, target.id, target.chapterCount) > target.after) throw new Error(changed);
     for (const { draftKey, projectId, number } of members) {
       if (projectId && await hasLocalChanges({ _id: projectId, ownerId, draftKey }))
         throw new Error(`Enregistre les modifications du chapitre ${number} sur ton compte avant de le rattacher.`);
@@ -47,6 +56,10 @@ export async function seriesDrafts(ownerId: string, proposal: SeriesProposal, se
     const store = tx.objectStore(storeName);
     tx.onabort = () => reject(new Error(changed));
     tx.oncomplete = () => resolve();
+    if (target) withFamily(store, { ownerId, seriesId: target.id, draftKey: active.draftKey }, links => {
+      const shift = seriesShift(members, target.after);
+      if (links.some(link => members.some(m => link.number === m.number + shift && link.draftKey !== m.draftKey))) tx.abort();
+    });
     withFamily(store, { ownerId, draftKey: active.draftKey }, links => {
       if (!links.length && members.length === 1) return;
       // Une reprise ne doit jamais inclure les nouveaux chapitres ajoutés depuis l’accord.

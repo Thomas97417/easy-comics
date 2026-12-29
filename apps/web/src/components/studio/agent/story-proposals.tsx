@@ -3,6 +3,7 @@ import type { StoryRow } from "@my-better-t-app/backend/agent/story-edits";
 import { Button } from "@/components/ui/button";
 import { AppliedStoryActions } from "./applied-story-actions";
 import { ChapterProposal, useTargetPages } from "./chapter-proposal";
+import { SeriesNotice, seriesButton, useSeriesProposal } from "./series-proposal";
 import type { StoryGroup, StoryReview } from "./use-story-review";
 import { proposalCount, storyAreas } from "./story-areas";
 import type { Turn } from "./types";
@@ -25,18 +26,20 @@ function Change({ row }: { row: StoryRow }) {
   );
 }
 
-function Review({ group, turn, review, grouped }: Props & { group: StoryGroup; grouped: boolean }) {
+function Review({ group: initial, turn, review, grouped }: Props & { group: StoryGroup; grouped: boolean }) {
   const { busy, archived, choose } = review;
+  const { group, issue: seriesIssue } = useSeriesProposal(initial, review.author?.targets.ownerId);
   const { proposal, outcome, seriesId } = group;
   const { scope, rows } = proposal;
   const { Icon } = storyAreas[scope];
   const target = scope === "chapter" ? proposal.destination : undefined;
   useTargetPages(outcome === "dismissed" ? undefined : target, review);
-  const title = target ? "Chapitre " + target.number : storyAreas[scope].title;
+  const existing = proposal.scope === "collection" ? proposal.target : undefined;
+  const title = existing ? "Rattacher à une série" : target ? "Chapitre " + target.number : storyAreas[scope].title;
   const applied = outcome === "applied";
-  const issue = review.issue(group) ?? (scope === "collection" &&
+  const issue = review.issue(group) ?? seriesIssue ?? (scope === "collection" &&
     turn.storyProposals?.some(g => g.proposal.scope !== "collection" && !g.outcome)
-    ? "Applique ou écarte les autres propositions de cette réponse avant de créer la série." : undefined);
+    ? "Applique ou écarte les autres propositions de cette réponse avant le rattachement." : undefined);
 
   return (
     <section aria-label={"Proposition · " + title} className="overflow-hidden rounded-xl border bg-card text-xs leading-5 wrap-anywhere">
@@ -53,6 +56,7 @@ function Review({ group, turn, review, grouped }: Props & { group: StoryGroup; g
           </span>
           <ChevronRight className="size-3.5 shrink-0 group-open/changes:rotate-90" aria-hidden />
         </summary>
+        {existing?.summary && <p className="border-t bg-muted/25 px-3 py-2 text-muted-foreground">{existing.summary}</p>}
         <ol className="studio-scroll-area max-h-80 divide-y overflow-y-auto border-t px-3 py-3">
           {rows.map((row, i) => <Change key={i} row={row} />)}
         </ol>
@@ -60,12 +64,7 @@ function Review({ group, turn, review, grouped }: Props & { group: StoryGroup; g
       {!outcome && (
         <div className="space-y-2 border-t bg-muted/25 px-3 py-2">
           {target && <ChapterProposal target={target} review={review} changes={rows.length > 1} />}
-          {proposal.scope === "collection" && <div className="space-y-1">
-            <p className="font-medium">Cette série privée sera créée sur ton compte avec {proposal.members.length === 1 ?
-              "ce brouillon" : `ces ${proposal.members.length} brouillons`}.</p>
-            <p className="text-muted-foreground">La trame de série du chapitre {proposal.source} et les fiches seront partagées
-              entre les chapitres. Les planches locales restent sur cet appareil. Rien ne sera publié.</p>
-          </div>}
+          {proposal.scope === "collection" && <SeriesNotice proposal={proposal} />}
           {issue ? <p className="text-muted-foreground">{issue}</p> : seriesId && scope !== "chapter" && (
             <p className="text-muted-foreground">Partagé entre les chapitres de la série.</p>
           )}
@@ -73,7 +72,7 @@ function Review({ group, turn, review, grouped }: Props & { group: StoryGroup; g
             <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => choose(turn, [group], false)}>Écarter</Button>
             <Button type="button" size="sm" className="rounded-md" variant={grouped ? "outline" : "default"}
               disabled={busy || !!issue} onClick={() => choose(turn, [group], true)}>
-              {scope === "collection" ? "Créer et rattacher" :
+              {proposal.scope === "collection" ? seriesButton(proposal) :
                 target ? review.route(target)?.create ? "Créer et ouvrir" : rows.length > 1 ? "Ouvrir et appliquer" : "Ouvrir" : "Appliquer"}
             </Button>
           </div>}

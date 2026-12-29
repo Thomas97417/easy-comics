@@ -28,6 +28,7 @@ const icons = {
   readReferences: BookOpen,
   proposeStoryChanges: Waypoints,
   proposeSeries: Library,
+  searchSeries: ScanSearch,
   proposeReferences: ClipboardCheck,
   planStory: Route,
   readCharacters: Users,

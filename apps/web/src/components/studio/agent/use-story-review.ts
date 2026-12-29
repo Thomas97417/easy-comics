@@ -108,22 +108,24 @@ export function useStoryReview({ draftKey, archived, storyEnabled, busy, run }: 
         const { ownerId } = author.targets;
         if (scope !== "collection" || !ownerId || archived || storyEnabled === false)
           throw new Error("Vérifie la proposition de série avant de confirmer.");
-        if (!proposal.createdId) {
+        if (collection.outcome !== "applied") {
           const problem = issue(collection);
           if (problem) throw new Error(problem);
           await seriesDrafts(ownerId, proposal);
           if (!unchanged(author) || !sameMembers(proposal.members, latest.current?.targets.members))
             throw new Error("Les projets ont changé pendant la vérification.");
         }
+        const { target } = proposal;
         const seriesId = await decide({ id: turn._id, draftKey, scope, apply,
-          series: { title: proposal.title, plan: JSON.stringify(author.series.plan) } });
-        if (!seriesId) throw new Error("Création de série non confirmée.");
+          series: { title: proposal.title, plan: JSON.stringify(author.series.plan),
+            ...(target && { targetId: target.id, after: target.after }) } });
+        if (!seriesId || target && seriesId !== target.id) throw new Error("Rattachement non confirmé.");
         try {
           await seriesDrafts(ownerId, proposal, seriesId);
         } catch {
-          throw new Error("Série créée sur le compte. Vérifie les brouillons sur cet appareil puis reprends le rattachement dans la conversation.");
+          throw new Error("Accord enregistré sur le compte. Vérifie les brouillons sur cet appareil puis reprends le rattachement dans la conversation.");
         }
-        toast.success(`Brouillons rattachés à « ${proposal.title} ».`);
+        toast.success(`${proposal.members.length === 1 ? "Brouillon rattaché" : "Brouillons rattachés"} à « ${proposal.title} ».`);
         return;
       }
       for (const group of groups) {

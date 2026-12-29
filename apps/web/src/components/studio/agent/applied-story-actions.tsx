@@ -26,7 +26,8 @@ export function AppliedStoryActions({ group, turn, review }: { group: StoryGroup
   const { author, busy } = review;
   const { proposal, seriesId } = group;
   if (proposal.scope === "collection") {
-    if (!author || !proposal.createdId || !groups) return null;
+    const destination = proposal.target?.id ?? proposal.createdId;
+    if (!author || !destination || !groups) return null;
     const remaining = linkedChapters(proposal.members.filter(m => !m.projectId), groups);
     if (remaining.length) return (
       <Button type="button" size="sm" variant="link" disabled={busy || review.archived}
@@ -34,7 +35,7 @@ export function AppliedStoryActions({ group, turn, review }: { group: StoryGroup
         Terminer le rattachement local <RotateCcw aria-hidden />
       </Button>
     );
-    if (author.series.seriesId !== proposal.createdId) return null;
+    if (author.series.seriesId !== destination) return null;
     return (
       <Button type="button" size="sm" variant="link" onClick={() => author.openBoard("series")}>
         Ouvrir la série dans Trame <ArrowUpRight aria-hidden />

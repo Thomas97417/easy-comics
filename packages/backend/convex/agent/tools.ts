@@ -16,7 +16,7 @@ import type { Doc } from "../_generated/dataModel";
 import { checkPlan, imagePart, ProviderError, type Reference } from "./generation";
 import { layoutTool, measureText } from "./layoutTools";
 import { chapterTools } from "./chapterTools";
-import { storyTools, type Boards } from "./storyTools";
+import { storyTools, type StoryWriting } from "./storyTools";
 import type { providerSchema } from "./planSchema";
 
 const id = z.string().min(1).max(100);
@@ -66,7 +66,7 @@ export function studioTools(
   turn: Pick<Doc<"agentTurns">, "narrative" | "cards" | "storyGuide" | "workspace" | "storyProposals">,
   references: Reference[],
   schema?: ReturnType<typeof providerSchema>,
-  writing?: { boards: Boards; drafts: NonNullable<Doc<"agentTurns">["storyProposals"]> },
+  writing?: StoryWriting,
 ) {
   const { active, layers, selection } = context;
   const pages = references.filter((r) => r.page);
@@ -75,7 +75,7 @@ export function studioTools(
   const offset = z.number().int().min(0).max(600);
   return [
     ...chapterTools(context, turn, pages),
-    ...(writing ? storyTools(context, turn, writing.boards, writing.drafts) : []),
+    ...(writing ? storyTools(context, turn, writing.boards, writing.drafts, writing.lookup) : []),
     toolDefinition({
       name: "getStudioPresets",
       description: "Consulte les modèles de bulles, formats de planche, rythmes webtoon, formes, coupes, effets et onomatopées de l’atelier. La catégorie fonts décrit chaque police et ses usages selon l’ambiance, l’émotion, la voix du personnage et le style de BD.",

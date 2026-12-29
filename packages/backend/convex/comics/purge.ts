@@ -46,7 +46,7 @@ export async function purgeDraftData(ctx: MutationCtx, args: DraftBatch): Promis
     await ctx.scheduler.runAfter(0, internal.comicProjects.eraseDraftData, { ownerId, draftKey, cursor });
   };
   if (cursor === null) {
-    for (const table of ["agentThreads", "agentAttempts", "agentTurns", "agentMemories", "agentStoryBoards"] as const) {
+    for (const table of ["agentThreads", "agentAttempts", "agentTurns", "agentMemories", "agentStoryBoards", "seriesDraftNumbers"] as const) {
       const batch = await ctx.db.query(table).withIndex("by_draft", q =>
         q.eq("ownerId", ownerId).eq("draftKey", draftKey)).take(8);
       for (const row of batch) await ctx.db.delete(row._id);

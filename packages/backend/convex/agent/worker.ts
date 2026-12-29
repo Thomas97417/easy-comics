@@ -16,6 +16,7 @@ import * as direct from "./direct";
 import { checkPlan, planningInput, ProviderError } from "./generation";
 import * as openrouter from "./openrouter";
 import { planRequest, type PendingInput } from "./planner";
+import type { StoryWriting } from "./storyTools";
 import { references, retouchReferences } from "./references";
 import { seal, unseal } from "./vault";
 
@@ -53,7 +54,12 @@ export const run = internalAction({
         // Bind the encrypted hand-off to its owner, turn, provider and ticket.
         const scope = (step: number) => JSON.stringify([turn.ownerId, turn._id, step]);
         const pending = turn.pendingInput ? unpack(unseal(scope(ticket.step), turn.pendingInput, provider)) : undefined;
-        const writing = job.boards && { boards: job.boards, drafts: [...turn.storyProposals ?? []] };
+        const writing: StoryWriting | undefined = job.boards && {
+          boards: job.boards, drafts: [...turn.storyProposals ?? []],
+          lookup: turn.workspace?.chapters?.attach
+            ? input => ctx.runQuery(internal.agent.storySeries.lookup, { id: turn._id, ...input })
+            : undefined,
+        };
         const result = await planRequest(
           key, turn, text, context, inputs,
           (progress) => ctx.runMutation(steps.progress, { ...ticket, ...progress }),

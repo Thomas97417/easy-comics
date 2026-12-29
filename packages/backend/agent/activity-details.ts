@@ -121,6 +121,7 @@ export function toolTarget(tool: Tool, args: unknown, context?: AgentContext) {
   const pages = context.pages;
   const active = pages.find(p => p.id === context.active)?.name;
   switch (tool) {
+    case "searchSeries":
     case "proposeSeries": return context.webtoon ? "Série webtoon" : "Série BD";
     case "readStoryNodes":
     case "readStoryGraph":
@@ -164,6 +165,13 @@ export function readingResult(
   boards?: { chapter?: string; series?: string },
 ): Partial<PlanningOperation> {
   const r = record(result);
+  if (tool === "searchSeries" && Array.isArray(r.matches) && r.matches.length) {
+    const titles = r.matches.slice(0, 3).map(item => previewText(record(item).title, 80)).filter(Boolean);
+    if (r.matches.length > 3) titles.push("+" + (r.matches.length - 3));
+    return { target: titles.join(" · ") };
+  }
+  if (tool === "proposeSeries" && r.existing && typeof r.title === "string")
+    return { target: r.title };
   if (tool === "readStoryPlan" && (r.section === "chapter" || r.section === "series") && boards?.[r.section])
     return { board: { scope: r.section } };
   if ((tool === "readStoryGraph" || tool === "readStoryNodes") && (r.scope === "series" || r.scope === "chapter")) {
@@ -238,7 +246,13 @@ export function toolDetail(tool: Tool, value: unknown, ok: boolean, context?: Ag
         const n = r[field];
         return typeof n === "number" && n > 0 && count(n, ["fil", "carte", "lien"][i]);
       })].filter(Boolean).join(" · ");
-    case "proposeSeries": return typeof r.chapters === "number" ? count(r.chapters, "chapitre") + " à rattacher · À valider" : undefined;
+    case "searchSeries": return Array.isArray(r.matches) && r.matches.length
+      ? count(r.matches.length, "série") + " consultée" + (r.matches.length > 1 ? "s" : "") : "Aucune série trouvée";
+    case "proposeSeries":
+      if (r.pendingApproval === false) return "Série à préciser · Aucun changement";
+      if (r.conflicts) return "Conflit de fiches · À vérifier";
+      return typeof r.chapters === "number" ? (r.existing ? "Série existante · " : "") +
+        count(r.chapters, "chapitre") + " à rattacher · À valider" : undefined;
     case "proposeReferences": {
       const kinds = new Set(Array.isArray(r.kinds) ? r.kinds : []);
       return [kinds.has("story") && storyGuideName, kinds.has("character") && "Personnages",

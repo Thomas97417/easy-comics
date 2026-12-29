@@ -211,6 +211,7 @@ export const get = query({
       supportsStoryEditing: true,
       supportsChapterTargets: true,
       supportsSeriesCreation: true,
+      supportsSeriesAttachment: true,
       supportsStoryPlanSettings: true,
       cards: conversationCards(cards, thread),
       series: series ? { id: series._id, title: series.title } : undefined,

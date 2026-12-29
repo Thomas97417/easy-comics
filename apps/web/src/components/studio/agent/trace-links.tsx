@@ -69,7 +69,7 @@ export function TraceLinks({ turn }: { turn: Turn }) {
           </h4>
           {turn.storyProposals.map(({ proposal, outcome }) => (
             <p key={proposal.scope}>
-              {proposal.scope === "collection" ? `Création de « ${proposal.title} »` :
+              {proposal.scope === "collection" ? `${proposal.target ? "Rattachement à" : "Création de"} « ${proposal.title} »` :
                 proposal.scope === "series" ? "Série" : proposal.scope === "references" ? "Références"
                 : proposal.destination ? "Chapitre " + proposal.destination.number : "Chapitre"} ·{" "}
               {proposalCount(proposal)} ·{" "}

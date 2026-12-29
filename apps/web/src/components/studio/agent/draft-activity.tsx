@@ -19,7 +19,7 @@ export function liveTitle(turn: Turn, expanded: boolean, running?: ActivityStep)
   if (running?.repair) return "Correction automatique en cours…";
   const tool = usage?.preparingTool ?? running?.tool;
   if (tool === "proposeSeries" || tool === "proposeStoryChanges" || tool === "proposeReferences" || tool === "readStoryGraph" ||
-      tool === "readStoryNodes" || tool === "readReferences") return planningLabels[tool] + "…";
+      tool === "readStoryNodes" || tool === "readReferences" || tool === "searchSeries") return planningLabels[tool] + "…";
   if (running && (!expanded || turn.status !== "planning")) return running.label + "…";
   if (usage?.preparingTool) return "Préparation d’un outil…";
   if (running?.toolCall) return "Consultation de l’atelier…";

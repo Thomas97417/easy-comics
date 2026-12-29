@@ -90,6 +90,10 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["isSearchable"] }),
+  // Les numéros de travail sont indépendants du contenu et des révisions de la trame.
+  seriesDraftNumbers: defineTable({
+    ownerId: v.string(), seriesId: v.id("series"), draftKey: v.string(), number: v.number(),
+  }).index("by_series", ["seriesId"]).index("by_draft", ["ownerId", "draftKey"]),
   seriesPlots: defineTable({
     seriesId: v.id("series"),
     ownerId: v.string(),

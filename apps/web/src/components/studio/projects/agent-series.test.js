@@ -15,7 +15,7 @@ import { openBoard } from "../script/board-test-utils";
 
 setupProjectTabs();
 
-async function family() {
+async function family(target) {
   const members = ["L’admission", "Chapitre 2 · Le casier 17"].map((title, index) => ({
     title, number: index + 1, draftKey: crypto.randomUUID(),
   }));
@@ -27,15 +27,16 @@ async function family() {
   await writeDraft(keys[0], { draftKey: first.draftKey, comic });
   await createChapterDraft({ ownerId: "creator", draftKey: first.draftKey }, first, comic,
     { ...second, title: "Le casier 17", source: 1, action: "auto" }, { ...emptyPlan, summary: "Le lendemain" }, story);
-  const proposal = await proposeSeries("Les Éveillés", true, 2, members, story);
-  const series = { _id: "school", title: proposal.title, webtoon: true, chapterCount: 0,
-    draftNumbers: members, plotRevision: 1, plot: story };
+  const proposal = await proposeSeries("Les Éveillés", true, 2, members, story, target);
+  const series = { _id: "school", title: proposal.title, webtoon: true, chapterCount: target?.chapterCount ?? 0,
+    draftNumbers: target ? [] : members, plotRevision: 1, plot: target ? { ...emptyPlan, summary: target.summary } : story };
   return { proposal, series, keys, read, first, second };
 }
 
-async function setup({ additional = [], resume = false } = {}) {
-  const drafts = await family();
+async function setup({ additional = [], resume = false, target } = {}) {
+  const drafts = await family(target);
   const { proposal, series, first, second } = drafts;
+  const destination = queryResult(series);
   const group = resume ? { proposal: { ...proposal, createdId: series._id }, outcome: "applied" } : { proposal };
   const turn = {
     _id: "turn", requestId: "request", status: "answered", settings: defaultOptions, text: "Regroupe les chapitres.",
@@ -46,18 +47,21 @@ async function setup({ additional = [], resume = false } = {}) {
   const queries = {
     "agent/studio:conversations": queryResult([{ title: "La suite", lastSelected: true }]),
     "agent/studio:get": queryResult({
-      supportsStoryEditing: true, supportsChapterTargets: true, supportsSeriesCreation: true,
+      supportsStoryEditing: true, supportsChapterTargets: true, supportsSeriesCreation: true, supportsSeriesAttachment: true,
       settings: defaultOptions, cards: [], memory: [],
     }),
     "agent/studio:messages": messages,
     "agent/keys:connection": queryResult({ connected: true }),
     "auth:getCurrentUser": queryResult({ _id: "creator" }),
+    ...(target && { "comicSeries:getMine": destination }),
   };
   const decide = mock(async args => {
     const scopes = [args.scope].flat();
     const createdId = args.apply && args.scope === "collection" ? series._id : undefined;
+    if (createdId && target) destination.resolve({ ...series, draftNumbers: proposal.members.map(m =>
+      ({ draftKey: m.draftKey, number: m.number + args.series.after })) });
     turn.storyProposals = turn.storyProposals.map(entry => scopes.includes(entry.proposal.scope) ? {
-      proposal: createdId ? { ...entry.proposal, createdId } : entry.proposal, outcome: args.apply ? "applied" : "dismissed",
+      proposal: createdId && !target ? { ...entry.proposal, createdId } : entry.proposal, outcome: args.apply ? "applied" : "dismissed",
     } : entry);
     messages.resolve({ page: [{ ...turn }], isDone: true, continueCursor: "" });
     return createdId;
@@ -74,21 +78,68 @@ async function setup({ additional = [], resume = false } = {}) {
   await studio.selected(second.title);
   await waitFor(() => expect(studio.ui.getByRole("button", { name: "Choisir un chapitre" }).textContent).toContain("Ch. 2"));
   fireEvent.click(studio.button("Agent IA"));
-  const region = within(await studio.ui.findByRole("region", { name: "Proposition · Créer une série" }));
-  return { ...drafts, ...studio, region, decide, sent };
+  const label = target ? "Rattacher à une série" : "Créer une série";
+  const region = within(await studio.ui.findByRole("region", { name: "Proposition · " + label }));
+  return { ...drafts, ...studio, region, decide, sent, destination };
 }
 
 test("le raccourci prépare la demande et seuls les chapitres liés sont proposés au serveur après envoi", async () => {
   const { ui, button, sent, decide, proposal } = await setup();
   fireEvent.mouseDown(button("Exemples de demande"), { button: 0 });
+  expect(await ui.findByRole("menuitem", { name: "Retrouver ma série" })).toBeTruthy();
   fireEvent.click(await ui.findByRole("menuitem", { name: "Regrouper en série" }));
   const input = ui.getByRole("textbox", { name: "Message à l’agent" });
   expect(input.value).toContain("tous les chapitres liés");
+  expect(input.value).toContain("Cherche dans mes séries");
   expect(sent).not.toHaveBeenCalled();
   await act(async () => fireEvent.click(button("Envoyer")));
   await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
   expect(sent.mock.calls[0][0].workspace.chapters.members).toEqual(proposal.members);
+  expect(sent.mock.calls[0][0].workspace.chapters.attach).toBe(true);
   expect(decide).not.toHaveBeenCalled();
+});
+
+const existing = { id: "school", title: "Les Éveillés", chapterCount: 2, revision: 1, after: 2,
+  summary: "Le secret de la série existante", conflicts: [], overLimit: false };
+
+test("le rattachement propose les numéros disponibles, conserve les titres et ouvre la série existante", async () => {
+  const { ui, region, decide, read, series } = await setup({ target: existing });
+  const accept = region.getByRole("button", { name: "Rattacher les 2 chapitres" });
+  await waitFor(() => expect(accept.disabled).toBe(false));
+  expect(region.getByText(existing.summary)).toBeTruthy();
+  expect(region.getByText(/Chapitre 1 → 3/)).toBeTruthy();
+  expect(region.getByText(/Chapitre 2 → 4/)).toBeTruthy();
+  expect(region.queryByRole("button", { name: "Créer et rattacher" })).toBeNull();
+  expect(decide).not.toHaveBeenCalled();
+  const before = await read();
+  fireEvent.click(accept);
+  await waitFor(async () => expect((await read()).map(d => d.comic.targetSeries)).toEqual(["school", "school"]));
+  expect(decide.mock.calls[0][0]).toMatchObject({ scope: "collection", series: { targetId: "school", after: 2 }, apply: true });
+  (await read()).forEach((d, i) => expect(d.comic).toEqual({ ...before[i].comic, targetSeries: series._id }));
+  fireEvent.click(await region.findByRole("button", { name: "Ouvrir la série dans Trame" }));
+  await waitFor(() => expect(ui.getByRole("button", { name: "Choisir un chapitre" }).textContent).toBe("Ch. 4 · Le casier 17"));
+});
+
+test("les numéros réservés uniquement sur cet appareil sont visibles et une série renommée bloque la validation", async () => {
+  const local = { number: 5, draftKey: crypto.randomUUID(), title: "Un autre brouillon" };
+  await createChapterDraft({ ownerId: "creator", seriesId: "school", draftKey: "root" },
+    { number: 1, draftKey: "root", title: "Premier" }, blankComic(true), local, emptyPlan, emptyPlan);
+  const { region, decide, destination, series } = await setup({ target: existing });
+  const accept = region.getByRole("button", { name: "Rattacher les 2 chapitres" });
+  expect(await region.findByText(/Chapitre 1 → 6/)).toBeTruthy();
+  expect(accept.disabled).toBe(false);
+  await act(async () => destination.resolve({ ...series, title: "Autre nom" }));
+  await waitFor(() => expect(accept.disabled).toBe(true));
+  expect(decide).not.toHaveBeenCalled();
+});
+
+test("les fiches en conflit sont signalées et le rattachement peut être écarté", async () => {
+  const { region, read } = await setup({ target: { ...existing, conflicts: ["Inès"] } });
+  expect(region.getByText(/Inès/)).toBeTruthy();
+  expect(region.getByRole("button", { name: "Rattacher les 2 chapitres" }).disabled).toBe(true);
+  fireEvent.click(region.getByRole("button", { name: "Écarter" }));
+  await region.findByText("Écartée");
+  expect((await read()).every(d => !d.comic.targetSeries)).toBe(true);
 });
 
 test("Tout accepter ne peut pas valider la création de série à la place de l’auteur", async () => {

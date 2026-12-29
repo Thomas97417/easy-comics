@@ -25,6 +25,7 @@ export function chapterContext(workspace: Workspace) {
     chapters,
     attached: !!workspace?.seriesId,
     canCreateSeries: !workspace?.seriesId && directory?.members?.length ? true : undefined,
+    canAttachSeries: !workspace?.seriesId && directory?.members?.length && directory.attach ? true : undefined,
   };
 }
 

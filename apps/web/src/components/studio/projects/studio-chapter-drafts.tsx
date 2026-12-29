@@ -3,7 +3,7 @@ import {
   DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import type { OwnedSeries } from "@/lib/comic/cloud";
-import { comicPages, comicSequences, comicTime, formatComicDate, shortChapterTitle } from "@/lib/comic/format";
+import { comicPages, comicSequences, comicTime, formatComicDate, shortDraftTitle } from "@/lib/comic/format";
 import type { DraftSummary } from "@/lib/comic/storage";
 import { draftSearch } from "@/lib/comic/project-groups";
 import type { StudioSearch } from "./project-tab";
@@ -34,7 +34,7 @@ export function StudioChapterDrafts({ series, current, lists, onChoose, onCurren
       {drafts.map((item) => {
         const selected = item === current;
         const number = numberOf(item);
-        const name = number && shortChapterTitle(item.title, series.title, number);
+        const name = number && shortDraftTitle(item.title, series.title, number);
         const Icon = item.projectId ? Cloud : HardDrive;
         return (
           <DropdownMenuItem

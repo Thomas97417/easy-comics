@@ -89,8 +89,7 @@ export function Composer({
   const contextId = useId();
   const page = studio?.page ?? editor.page;
   const selectedEntries = page === editor.page ? editor.selectedEntries : [];
-  const examples = promptExamples(selectedEntries, editor.canEditSelection, !!draft?.notes.length,
-    references?.sharing.editable, references?.sharing.canGroup);
+  const examples = promptExamples(selectedEntries, editor.canEditSelection, !!draft?.notes.length, references?.sharing);
   const includeMemory = references?.includeMemory ?? true;
   const attached = attachments.length + (references?.extraImages ?? 0);
   const canShare = !!previous && !revising && (!previous.image || attached < maxAgentAttachments);

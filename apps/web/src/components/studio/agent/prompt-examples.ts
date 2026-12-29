@@ -4,10 +4,13 @@ import {
 } from "lucide-react";
 import { panelFrame } from "@/lib/comic/layer-stack";
 import type { LayerEntry } from "@/lib/comic/model";
+import type { Sharing } from "../script/agent-context";
 
 export type PromptExample = { icon: LucideIcon; label: string; prompt: string };
 
-export function promptExamples(selection: LayerEntry[], editable: boolean, annotated: boolean, story = false, canGroup = false): PromptExample[] {
+export function promptExamples(selection: LayerEntry[], editable: boolean, annotated: boolean,
+  sharing?: Pick<Sharing, "editable" | "canGroup" | "canAttach">): PromptExample[] {
+  const { editable: story, canGroup, canAttach } = sharing ?? {};
   if (annotated) return [
     { icon: ScanLine, label: "Limiter les modifications", prompt: "Modifie uniquement les éléments annotés." },
     { icon: Eye, label: "Demander un avis", prompt: "Donne-moi ton avis sur mes annotations sans modifier la planche." },
@@ -18,7 +21,13 @@ export function promptExamples(selection: LayerEntry[], editable: boolean, annot
   if (!entry) return [
     ...canGroup ? [{
       icon: LibraryBig, label: "Regrouper en série",
-      prompt: "Propose-moi un titre de série à partir de la trame et prépare la création de cette série avec tous les chapitres liés existants. Garde les brouillons privés.",
+      prompt: canAttach
+        ? "Cherche dans mes séries celle qui correspond à cette histoire et propose d’y rattacher tous les chapitres liés. Si aucune ne correspond, propose de créer une série. Garde les brouillons privés."
+        : "Propose-moi un titre de série à partir de la trame et prépare la création de cette série avec tous les chapitres liés existants. Garde les brouillons privés.",
+    }] : [],
+    ...canAttach ? [{
+      icon: ScanLine, label: "Retrouver ma série",
+      prompt: "Compare la trame aux séries de mon compte. Propose de rattacher les brouillons liés à la série qui correspond, sans créer de série ni publier.",
     }] : [],
     {
       icon: LayoutGrid, label: "Créer une planche",

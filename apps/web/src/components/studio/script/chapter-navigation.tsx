@@ -5,7 +5,7 @@ import {
   DropdownMenu, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
-import { shortChapterTitle } from "@/lib/comic/format";
+import { shortChapterTitle, shortDraftTitle } from "@/lib/comic/format";
 import { ChapterLabel, ChapterMenuContent, ChapterMenuItem } from "../projects/studio-chapter-menu";
 import { IconButton, StudioMenu } from "../studio-controls";
 import type { useChapterNavigation } from "./use-chapter-navigation";
@@ -52,7 +52,8 @@ export function ChapterNavigation({ editor, navigation }: Props) {
   const menuAnchor = useRef<HTMLDivElement>(null);
   const { series, project, number, open, setOpen, jump, busy, previous, next } = navigation;
   const { title, pages } = editor.comic;
-  const name = shortChapterTitle(title, series?.title ?? "", number);
+  const name = series && !project?.chapter && navigation.lists?.numbers.has(editor.draftKey)
+    ? shortDraftTitle(title, series.title, number) : shortChapterTitle(title, series?.title ?? "", number);
   const label = `Chapitre ${number}` + (name ? " · " + name : "") +
     (project?.chapter ? "" : project?.scheduledAt ? " · Programmé" : " · Brouillon");
   return (

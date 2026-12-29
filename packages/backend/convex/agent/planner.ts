@@ -15,14 +15,14 @@ import {
 } from "./prompt";
 import { startPlanning, type Publish, type ToolHistory } from "./progress";
 import { studioTools, toolMessages } from "./tools";
-import { authoringInstructions, type Boards } from "./storyTools";
+import { authoringInstructions, type StoryWriting } from "./storyTools";
 
 export type PendingInput = { repair: RepairInput } | { history: ToolHistory };
 
 export async function planRequest(
   key: string, turn: Doc<"agentTurns">, text: string, context: AgentContext, references: Reference[], publish: Publish,
   suggestTitle = false, pending?: PendingInput,
-  writing?: { boards: Boards; drafts: NonNullable<Doc<"agentTurns">["storyProposals"]> },
+  writing?: StoryWriting,
 ) {
   const model = chatModels[turn.settings.chatModel as keyof typeof chatModels];
   if (!model) throw new ProviderError("Modèle de conversation indisponible.");

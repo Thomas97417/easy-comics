@@ -46,7 +46,7 @@ export const cardId = v.union(v.id("agentCards"), v.id("seriesNotes"));
 export const cardScope = { draftKey: v.string(), seriesId: v.optional(v.string()) };
 const chapterDirectory = v.object({
   published: v.number(), drafts: v.array(v.number()), complete: v.boolean(),
-  members: v.optional(v.array(seriesMember)),
+  members: v.optional(v.array(seriesMember)), attach: v.optional(v.boolean()),
 });
 export const storyInput = v.object({
   series: v.optional(v.string()), chapter: v.optional(v.string()), chapterNumber: v.optional(v.number()),

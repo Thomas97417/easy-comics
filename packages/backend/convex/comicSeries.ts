@@ -182,14 +182,21 @@ export const getMine = query({
     const plot = await seriesPlot(ctx, series._id);
     return {
       ...await ownedSeries(ctx, series), plotRevision: plot?.revision ?? 0,
-      draftNumbers: plot?.draftNumbers,
+      draftNumbers: await seriesDraftNumbers(ctx, series._id, plot),
       plot: plot ? JSON.parse(plot.data) as StoryPlan : undefined,
     };
   },
 });
 
 // Le plan de travail reste distinct des résumés publics et des fiches de l’agent.
-function seriesPlot(ctx: QueryCtx, seriesId: Id<"series">) {
+export async function seriesDraftNumbers(ctx: QueryCtx, seriesId: Id<"series">, plot: Doc<"seriesPlots"> | null) {
+  const numbers = await ctx.db.query("seriesDraftNumbers").withIndex("by_series", q => q.eq("seriesId", seriesId)).collect();
+  // Les premiers regroupements étaient enregistrés avec l’intrigue.
+  if (!numbers.length) return plot?.draftNumbers;
+  return [...plot?.draftNumbers ?? [], ...numbers.map(({ draftKey, number }) => ({ draftKey, number }))];
+}
+
+export function seriesPlot(ctx: QueryCtx, seriesId: Id<"series">) {
   return ctx.db.query("seriesPlots").withIndex("by_series", q => q.eq("seriesId", seriesId)).unique();
 }
 
