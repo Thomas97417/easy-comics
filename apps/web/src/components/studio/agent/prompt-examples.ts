@@ -1,13 +1,16 @@
 import {
-  AlignCenter, Crop, Eye, Image, LayoutGrid, MessageCircle, Pencil, ScanLine, Scissors, Type, Zap,
+  AlignCenter, Crop, Eye, Image, LayoutGrid, LibraryBig, MessageCircle, Pencil, ScanLine, Scissors, Type, Users, Waypoints, Zap,
   type LucideIcon,
 } from "lucide-react";
 import { panelFrame } from "@/lib/comic/layer-stack";
 import type { LayerEntry } from "@/lib/comic/model";
+import type { Sharing } from "../script/agent-context";
 
 export type PromptExample = { icon: LucideIcon; label: string; prompt: string };
 
-export function promptExamples(selection: LayerEntry[], editable: boolean, annotated: boolean): PromptExample[] {
+export function promptExamples(selection: LayerEntry[], editable: boolean, annotated: boolean,
+  sharing?: Pick<Sharing, "editable" | "canGroup" | "canAttach">): PromptExample[] {
+  const { editable: story, canGroup, canAttach } = sharing ?? {};
   if (annotated) return [
     { icon: ScanLine, label: "Limiter les modifications", prompt: "Modifie uniquement les éléments annotés." },
     { icon: Eye, label: "Demander un avis", prompt: "Donne-moi ton avis sur mes annotations sans modifier la planche." },
@@ -16,10 +19,26 @@ export function promptExamples(selection: LayerEntry[], editable: boolean, annot
 
   const [entry] = selection;
   if (!entry) return [
+    ...canGroup ? [{
+      icon: LibraryBig, label: "Regrouper en série",
+      prompt: canAttach
+        ? "Cherche dans mes séries celle qui correspond à cette histoire et propose d’y rattacher tous les chapitres liés. Si aucune ne correspond, propose de créer une série. Garde les brouillons privés."
+        : "Propose-moi un titre de série à partir de la trame et prépare la création de cette série avec tous les chapitres liés existants. Garde les brouillons privés.",
+    }] : [],
+    ...canAttach ? [{
+      icon: ScanLine, label: "Retrouver ma série",
+      prompt: "Compare la trame aux séries de mon compte. Propose de rattacher les brouillons liés à la série qui correspond, sans créer de série ni publier.",
+    }] : [],
     {
       icon: LayoutGrid, label: "Créer une planche",
       prompt: "Crée une planche de trois cases avec des dialogues courts et une chute surprenante. Inspire-toi de mon histoire ou invente une scène si le projet est vide.",
     },
+    ...story ? [
+      { icon: Waypoints, label: "Construire la trame",
+        prompt: "Lis la série et le chapitre, puis crée trois cartes liées dans la trame du chapitre. Prépare un retournement avec un indice discret." },
+      { icon: Users, label: "Créer les personnages",
+        prompt: "Repère les personnages du récit et crée les fiches manquantes avec leur apparence, leurs motivations et leur rôle dans l’histoire." },
+    ] : [],
     {
       icon: MessageCircle, label: "Écrire un dialogue",
       prompt: "Écris un dialogue de quatre répliques entre deux personnages dont l’un cache un secret.",

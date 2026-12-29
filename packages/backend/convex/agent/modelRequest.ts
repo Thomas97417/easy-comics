@@ -3,10 +3,11 @@ import { chat, type AgentLoopStrategy, type FinishInfo, type ImagePart, type Mod
 import { createGeminiChat } from "@tanstack/ai-gemini";
 import { createOpenaiChat } from "@tanstack/ai-openai";
 import { createOpenRouterText } from "@tanstack/ai-openrouter";
+import { isStoryProposal } from "../../agent/activity";
 import { chatModels } from "../../agent/models";
 import type { Doc } from "../_generated/dataModel";
 import { geminiConfig, openaiConfig } from "./direct";
-import { PlanFormatError, planTokenLimit, ProviderError, providerTimeout } from "./generation";
+import { PlanFormatError, planTokenLimit, ProviderError, providerTimeout, UnreadablePlanError } from "./generation";
 import { readRouterPlan } from "./openrouter";
 import { openRouterError } from "./routerErrors";
 import { ToolRound, type startPlanning } from "./progress";
@@ -27,7 +28,7 @@ export async function requestModel(
     // AI Studio accepts them for the same OpenRouter model. Keep outputSchema off
     // tool-enabled requests. Independent composition passes can use JSON mode.
     systemPrompts.push(
-      "Pour la réponse finale, fournis uniquement un objet JSON conforme à ce schéma, sans Markdown. Commence par message.\n" +
+      "Pour la réponse finale, fournis uniquement un objet JSON conforme à ce schéma, dans l’ordre des champs, sans Markdown.\n" +
         JSON.stringify(outputSchema),
     );
     middleware.push({ name: "openrouter-plan", onFinish(_, result) { completion = result; } });
@@ -38,7 +39,9 @@ export async function requestModel(
   // Keep the SDK's real tool results and provider metadata, but let Convex
   // schedule the next paid turn. Rebuild the original input with fresh URLs.
   let followUp: ToolRound | undefined;
+  let completed = false;
   const agentLoopStrategy: AgentLoopStrategy = state => {
+    completed = state.finishReason === "stop";
     if (tools && state.lastTurnToolCallCount > 0 &&
         state.finishReason !== "length" && state.finishReason !== "content_filter") {
       followUp = new ToolRound(state.messages.slice(1 + history.length));
@@ -93,6 +96,8 @@ export async function requestModel(
         // the SDK loop ended on a tool result. This turn has no answer yet.
         if (followUp && String(event.code).startsWith("structured-output")) continue;
         if (routerError) throw routerError;
+        if (completed && event.code === "structured-output-parse-failed")
+          throw new UnreadablePlanError("Réponse JSON illisible ou incomplète. Réessayez la demande.");
         if (String(event.code).startsWith("structured-output")) throw new PlanFormatError("Réponse incomplète. Le modèle n’a pas fourni une proposition valide.");
         const status = httpStatus ?? Number(event.code);
         if (router && status) {
@@ -103,8 +108,12 @@ export async function requestModel(
     }
     abortController.signal.throwIfAborted();
     if (followUp) return followUp;
-    if (completion) plan = readRouterPlan(completion);
-    if (!plan) throw new ProviderError("Demande interrompue. Vérifiez la facturation avant de reprendre.");
+    if (completion) {
+      const verified = !!tools && !!turn.storyProposals?.length && !turn.operations?.some(op =>
+        isStoryProposal(op.tool) && op.status === "review");
+      plan = readRouterPlan(completion, verified);
+    }
+    if (plan === undefined) throw new ProviderError("Demande interrompue. Vérifiez la facturation avant de reprendre.");
     return plan;
   } catch (error) {
     if (abortController.signal.aborted) throw new ProviderError("Délai de réponse du modèle dépassé. Vérifiez votre consommation avant de reprendre.");

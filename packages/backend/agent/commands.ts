@@ -140,6 +140,9 @@ export function isImageCommand(c: AgentCommand): c is ImageCommand {
 export const contextSchema = z.strictObject({
   title: z.string().max(200),
   active: id,
+  // Absence means an older client may only have shared pages up to active.
+  memoryScope: z.literal("chapter").optional(),
+  chapterNumber: z.number().int().positive().optional(),
   webtoon: z.literal(true).optional(),
   coverPageId: id.optional(),
   seriesNotes: z.string().max(maxSeriesNotes).optional(),

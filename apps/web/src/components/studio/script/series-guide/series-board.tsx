@@ -28,7 +28,8 @@ export function SeriesBoard({ children }: { children: ReactNode }) {
           <span className="min-w-0 truncate text-muted-foreground @max-[640px]/script:hidden">Place les événements par chapitre.</span>
           {preview && <button type="button" onClick={() => show("references")}
             className="ml-auto inline-flex shrink-0 items-center gap-1 font-medium text-primary hover:underline">
-            {preview.plan.parts.some(part => part.id === "series") ? "Extrait joint à l’IA" :
+            {preview.sharing.editable ? preview.plan.enabled ? "Trame partagée avec l’IA" : "Trame désactivée" :
+              preview.plan.parts.some(part => part.id === "series") ? "Extrait joint à l’IA" :
               preview.plan.enabled ? "Aucun extrait joint" : "Extraits désactivés"} <ArrowUpRight className="size-3.5" />
           </button>}
         </div>

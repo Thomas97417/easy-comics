@@ -1,10 +1,30 @@
 import { normalizeSearchText } from "../search-text";
+import type { AgentContext } from "./commands";
+import type { Operation } from "./activity";
 
 // The active page may itself be the last completed page of the story.
 export const maxNarrativePreviews = 4;
 export const maxNarrativeExcerpt = 1800;
 export const maxNarrativeText = 18_000;
 export const maxNarrativeSummary = 400;
+
+// Page numbers always refer to the editor order, even when some pages are empty.
+export function chapterOverview(context: AgentContext, story: readonly { page: number; preview?: string }[]) {
+  const activePage = context.pages.findIndex(p => p.id === context.active) + 1;
+  const pageCount = context.pages.length;
+  const complete = context.memoryScope === "chapter" || activePage === pageCount;
+  return {
+    chapterNumber: context.chapterNumber, activePage, pageCount,
+    lastStoryPage: complete ? story[story.length - 1]?.page : undefined,
+    previewPages: story.flatMap(p => p.preview ? [p.page] : []),
+  };
+}
+
+// Only a completed lookup may set the starting point for subsequent calls.
+export function continuationPage(operations?: Operation[]) {
+  return operations?.reduce<number | undefined>((page, op) =>
+    op.tool === "readChapter" && op.status === "done" ? op.continueFrom ?? page : page, undefined);
+}
 
 // Author summaries follow the page. Previews and automatic summaries follow its content.
 export function pageMemory<T extends { fingerprint: string; corrected?: boolean }>(prior: T | undefined, fingerprint: string) {

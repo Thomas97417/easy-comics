@@ -58,16 +58,42 @@ test("après une consultation et deux pages, le modèle peut demander un quatri�
   expect(JSON.parse(turn.plan).commands).toEqual([...first.commands, ...second.commands, ...finish.commands]);
 });
 
-test("huit lectures distinctes peuvent précéder plusieurs étapes sans plafond de tours du SDK", async () => {
-  const reads = Array.from({ length: 8 }, (_, index) =>
-    toolCalls(["inspectPage", { pageId: "p1", offset: 12 * index }]));
-  const { calls, turn } = await run(...reads, first, second, finish);
-  expect(turn).toMatchObject({ status: "approval", calls: 11, tokens: 1650, planningUsage: { calls: 11 } });
-  expect(turn.spent).toBeCloseTo(.66);
-  expect(turn.operations.filter(op => op.tool === "inspectPage")).toHaveLength(8);
-  expect(calls[7].tool_choice).not.toBe("none");
-  expect(calls[8].tool_choice).toBe("none");
+test("l’agent explore douze pages distinctes puis décide de passer à la composition", async () => {
+  const { alice, state, queued } = await setup();
+  const context = JSON.parse(sendArgs.context);
+  const pages = Array.from({ length: 12 }, (_, i) =>
+    ({ ...context.pages[0], id: i ? "source" + i : "p1", name: "Page " + (i + 1) }));
+  const calls = respond(...pages.map(({ id }) => toolCalls(["inspectPage", { pageId: id, offset: 0 }])),
+    first, second, finish);
+  await alice.mutation(agent.turns.send, { ...sendArgs, text, context: JSON.stringify({ ...context, pages }) });
+  while (queued.length) await queued.shift()();
+  const [turn] = (await state()).turns;
+  expect(turn).toMatchObject({ status: "approval", calls: 15, tokens: 2250, planningUsage: { calls: 15 } });
+  expect(turn.spent).toBeCloseTo(1.20);
+  expect(turn.operations.filter(op => op.tool === "inspectPage")).toHaveLength(12);
+  expect(calls[12].tools.map(t => t.function.name)).toContain("inspectPage");
+  expect(calls[12].tool_choice).not.toBe("none");
+  expect(calls[12].messages.filter(m => m.role === "tool")).toHaveLength(12);
   expect(JSON.parse(turn.plan).commands).toHaveLength(5);
+});
+
+test("changer le décalage sur une page vide finit par fermer les outils, puis permet de conclure", async () => {
+  const reads = Array.from({ length: 4 }, (_, i) => toolCalls(["inspectPage", { pageId: "p1", offset: 12 * i }]));
+  const { calls, turn } = await run(...reads, { message: "Page vide", commands: [] });
+  expect(calls[3].tool_choice).not.toBe("none");
+  expect(calls[4].tool_choice).toBe("none");
+  expect(routerText(calls[4].messages[0])).toContain("Les consultations sont terminées");
+  expect(turn.status).toBe("answered");
+});
+
+test("un seul résultat nouveau dans un groupe d’appels parallèles relance la progression", async () => {
+  const read = offset => ["inspectPage", { pageId: "p1", offset }];
+  const { calls, turn } = await run(inspect, toolCalls(read(12)), toolCalls(read(24)),
+    toolCalls(read(36), ["getStudioPresets", { category: "pages" }]), toolCalls(read(48)), toolCalls(read(60)),
+    toolCalls(read(0), ["inspectSelection", { offset: 0 }]), { message: "Aucune sélection", commands: [] });
+  expect(calls.every(c => c.tool_choice !== "none")).toBe(true);
+  expect(turn.operations.filter(op => op.tool === "inspectPage")).toHaveLength(6);
+  expect(turn.status).toBe("answered");
 });
 
 test("le modèle choisit quand terminer une longue composition et peut conclure sans nouveaux calques", async () => {

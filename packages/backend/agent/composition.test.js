@@ -66,12 +66,14 @@ test("la même demande complexe peut être terminée directement sans relecture 
 test("un effet oublié passe sous le son de la même case, avec le bon lien dans le détail", async () => {
   const { alice, state, queued } = await setup();
   const sound = { ...ink.commands[1], panelId: "sea" };
-  respond(next(layout, "lettering"), next(plan(sound), "effects"), plan(ink.commands[0]));
+  const creativeNote = "Je place les lignes de vitesse derrière le bruitage pour préserver sa lisibilité.";
+  respond(next(layout, "lettering"), next(plan(sound), "effects"), { ...plan(ink.commands[0]), creativeNote });
   await alice.mutation(agent.turns.send, { ...sendArgs, text });
   while (queued.length) await queued.shift()();
   const [turn] = (await state()).turns;
   expect(JSON.parse(turn.plan).commands).toEqual([...layout.commands, ink.commands[0], sound]);
-  expect(turn.operations.at(-2)).toMatchObject({ status: "done", correctedCommands: [3] });
+  expect(turn.operations.at(-2)).toMatchObject({ status: "done", correctedCommands: [3], creativeNote });
+  expect(turn.plan).not.toContain(creativeNote);
 });
 
 test("le modèle peut demander une relecture limitée aux sons", async () => {

@@ -49,6 +49,8 @@ export async function setup(http) {
     "./billing/orders.ts": () => import("../convex/billing/orders"),
     "./auth.ts": () => import("../convex/auth"),
     "./agent/turns.ts": () => import("../convex/agent/turns"),
+    "./agent/storyReview.ts": () => import("../convex/agent/storyReview"),
+    "./agent/storySeries.ts": () => import("../convex/agent/storySeries"),
     "./agent/keys.ts": () => import("../convex/agent/keys"),
     "./agent/dictation.ts": () => import("../convex/agent/dictation"),
     "./agent/providerKeys.ts": () => import("../convex/agent/providerKeys"),
@@ -114,7 +116,8 @@ export function respond(...answers) {
     calls.push(await req.json());
     const answer = answers.shift();
     if (!answer || !req.url.endsWith("/chat/completions")) throw new Error("Appel inattendu");
-    return routerStream(answer.tool_calls ? answer : { content: JSON.stringify(answer) }, .01 * calls.length);
+    const delta = answer.tool_calls ? answer : { content: typeof answer === "string" ? answer : JSON.stringify(answer) };
+    return routerStream(delta, .01 * calls.length);
   });
   return calls;
 }

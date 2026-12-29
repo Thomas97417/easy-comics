@@ -3,7 +3,7 @@ import type { Crop } from "../../storage/signature";
 import { z } from "zod";
 import { contextSchema, type AgentContext } from "../../agent/commands";
 import { drawingCards } from "../../agent/continuity";
-import { maxNarrativePreviews, narrativeTargets } from "../../agent/narrative";
+import { chapterOverview, continuationPage, maxNarrativePreviews, narrativeTargets } from "../../agent/narrative";
 import { validatePlan, type Drawing } from "../../agent/validate";
 import { PlanIssue } from "../../agent/layer-validation";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -36,6 +36,10 @@ export class PlanFormatError extends ProviderError {
   }
 }
 
+// A completed response that could not be decoded. Length limits, refusals
+// and transport errors must never start another tool round.
+export class UnreadablePlanError extends PlanFormatError {}
+
 // Only explicitly attached or selected images can be assigned a role by the planner.
 // Annotation previews and files uploaded later to perform edits stay out of this list.
 export function visualReferences(turn: Doc<"agentTurns">, selection: string[]) {
@@ -47,6 +51,29 @@ export function visualReferences(turn: Doc<"agentTurns">, selection: string[]) {
   const selected = (turn.messageSources ?? turn.sources).flatMap(({ file, layerId }) =>
     selection.includes(layerId) ? [{ fileId: file, page: false, label: "Calque " + layerId }] : []);
   return [...attachments, ...selected];
+}
+
+function narrativeMemory(context: AgentContext, turn: Doc<"agentTurns">) {
+  const story = turn.narrative;
+  if (!story?.length) return;
+  const chapter = chapterOverview(context, story);
+  const continueFrom = continuationPage(turn.operations);
+  const toSummarize = narrativeTargets(story);
+  const keep = new Set([chapter.activePage, chapter.lastStoryPage, continueFrom, ...toSummarize]);
+  // Later composition steps have no tool history. Preserve the excerpts the
+  // authoring model actually requested, including a branch earlier in the book.
+  for (const op of turn.operations ?? []) {
+    if ((op.tool === "readPage" || op.tool === "inspectPage") && op.status === "done" && op.focus)
+      keep.add(op.focus.page + 1);
+  }
+  return {
+    ...chapter, continueFrom, toSummarize,
+    pages: story.map(({ page, pageId, excerpt, illustrated, summary, corrected, preview }, index) => {
+      const recent = index >= story.length - maxNarrativePreviews;
+      const full = context.memoryScope === "chapter" ? keep.has(page) || preview : !summary || preview || recent;
+      return { page, pageId, illustrated, summary, corrected, hasPreview: !!preview, excerpt: full ? excerpt : undefined };
+    }),
+  };
 }
 
 export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
@@ -70,13 +97,7 @@ export function planningInput(turn: Doc<"agentTurns">, history: unknown) {
     cards: turn.cards.map(({ kind, name, description }) => ({ kind, name, description })),
     visualReferences: visualReferences(turn, context.selection).map(({ label }, i) => ({ number: i + 1, label })),
     storyGuide: turn.storyGuide,
-    narrativeMemory: turn.narrative?.length ? {
-      pages: turn.narrative.map(({ page, pageId, excerpt, illustrated, summary, corrected, preview }, index, pages) => ({
-        page, pageId, illustrated, summary, corrected, hasPreview: !!preview,
-        excerpt: !summary || preview || index >= pages.length - maxNarrativePreviews ? excerpt : undefined,
-      })),
-      toSummarize: narrativeTargets(turn.narrative),
-    } : undefined,
+    narrativeMemory: narrativeMemory(context, turn),
     request: turn.text,
     annotations: turn.annotations,
   });

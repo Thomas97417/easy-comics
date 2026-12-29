@@ -35,6 +35,12 @@ export function shortChapterTitle(title: string, seriesTitle: string, chapter: n
   return prefix && Number(prefix[1]) === chapter ? name.slice(prefix[0].length) : name;
 }
 
+// Le rattachement peut décaler un numéro de travail. Le titre du fichier reste intact.
+export function shortDraftTitle(title: string, seriesTitle: string, chapter: number) {
+  const generated = /^Chapitre (\d+)(?: · |$)/.exec(title);
+  return shortChapterTitle(title, seriesTitle, generated ? Number(generated[1]) : chapter);
+}
+
 export function comicSeriesCount(count: number) {
   return `${fullNumber.format(count)} ${count > 1 ? "séries" : "série"}`;
 }

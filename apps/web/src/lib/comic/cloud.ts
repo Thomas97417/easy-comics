@@ -34,8 +34,8 @@ export async function loadComicDraft(project: SavedProject, signal?: AbortSignal
   const response = await request("/comics/draft", {
     projectId: project._id, revision: String(project.revision),
   }, { signal });
-  // Un renommage ne réécrit le titre du manifeste qu’à la prochaine sauvegarde complète.
-  return { ...await decodeComicFile(await response.blob()), title: project.title };
+  // Les métadonnées peuvent changer sans réécriture de l’archive.
+  return { ...await decodeComicFile(await response.blob()), title: project.title, targetSeries: project.targetSeries };
 }
 
 export type PublicationOptions = {

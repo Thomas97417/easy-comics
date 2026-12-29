@@ -8,18 +8,20 @@ import { comicText, requireComicUser } from "../comics/shared";
 import { rateLimiter } from "../rateLimits";
 import { activityLabels } from "../../agent/activity";
 import { traceLocations } from "../../agent/activity-details";
+import { chapterOverview } from "../../agent/narrative";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { layerReferences } from "../../agent/references";
-import { maxStoryGuideLength, maxVisualCards, storyGuideName } from "../../agent/cards";
+import { storyGuideName } from "../../agent/cards";
 import { checkModelSelection, imageEstimate } from "../billing/quota";
 import { maxConversationTitle, modelProviders, optionsSchema, providerForModel } from "../../agent/models";
 import { storyboardLayers } from "../../agent/storyboard";
-import { findThread, historyFor, identity, isUuid, owned, threadFor, threadsFor } from "./access";
-import { cardLibrary, conversationCards, writableLibrary } from "./cardLibrary";
+import { findThread, historyFor, identity, isUuid, threadFor, threadsFor } from "./access";
+import { cardLibrary, conversationCards, saveLibraryCard, writableLibrary } from "./cardLibrary";
 import { saveGuide } from "./seriesGuide";
 import { initialOptions } from "./credentials";
 import { memoryFor } from "./memory";
 import { messageImages, summarizeProposal } from "./review";
+import { publicProposals } from "./storyReview";
 import { card, cardId, cardScope, conversationArgs, currentSettings, settings } from "./tables";
 
 export const recentCompletions = query({
@@ -204,7 +206,12 @@ export const get = query({
       settings: thread ? optionsSchema.parse(currentSettings(thread.settings)) : await initialOptions(ctx, scope.ownerId),
       supportsPageSettings: true,
       supportsBubbleSettings: true,
+      supportsChapterMemory: true,
       supportsStoryPlan: true,
+      supportsStoryEditing: true,
+      supportsChapterTargets: true,
+      supportsSeriesCreation: true,
+      supportsSeriesAttachment: true,
       supportsStoryPlanSettings: true,
       cards: conversationCards(cards, thread),
       series: series ? { id: series._id, title: series.title } : undefined,
@@ -262,7 +269,7 @@ export const messages = query({
           c.tool === "moveLayer" || c.tool === "removeFromPanel" || c.tool === "transformGroup" ||
           c.tool === "ungroupLayers" || ("panelId" in c && c.panelId));
         const context = pending ? contextSchema.parse(JSON.parse(turn.context))
-          : existing || turn.excluded?.length || turn.operations?.some(op => "focus" in op && op.focus)
+          : existing || turn.narrative?.length || turn.excluded?.length || turn.operations?.some(op => "focus" in op && op.focus)
             ? contextSchema.safeParse(JSON.parse(turn.context)).data : undefined;
         const original = context?.pages.find((page) =>
           page.id === context.active && sourcePlan?.commands.some((c) => c.pageId === page.id));
@@ -297,6 +304,7 @@ export const messages = query({
           annotations,
           attachments,
           messageImages: messageImages(turn, context),
+          storyProposals: publicProposals(turn),
           referencePages,
           outputs,
           plan,
@@ -305,6 +313,8 @@ export const messages = query({
           operations,
           trace: {
             locations: traceLocations(operations, context),
+            memoryPages: turn.narrative?.length,
+            chapter: context && turn.narrative?.length ? chapterOverview(context, turn.narrative) : undefined,
             links: turn.links,
             cards: [
               ...turn.cards.map(({ kind, name }) => ({ kind, name })),
@@ -373,40 +383,8 @@ export const saveCard = mutation({
   handler: async (ctx, { draftKey, seriesId, id, name, description, kind, image, previousText }) => {
     const scope = await identity(ctx, draftKey);
     await rateLimiter.limit(ctx, "agentEdit", { key: scope.ownerId, throws: true });
-    const story = kind === "story";
-    if (story && image) throw new ConvexError("La fiche Histoire et univers accepte uniquement du texte.");
-    const { cards, series, guide } = await writableLibrary(ctx, scope, seriesId);
-    const current = cards.find((item) => item._id === id);
-    if (id) {
-      if (!current) throw new ConvexError("Référence introuvable.");
-      if ((current.kind === "story") !== story) throw new ConvexError("Type de fiche incompatible.");
-    } else if (story) {
-      if (cards.some((item) => item.kind === "story"))
-        throw new ConvexError("La fiche Histoire et univers existe déjà.");
-    } else if (cards.filter((item) => item.kind !== "story").length >= maxVisualCards) {
-      throw new ConvexError("Limite de huit fiches de personnages et de styles.");
-    }
-    if (story && series) {
-      if (!description.trim()) throw new ConvexError("Renseignez le texte de la fiche.");
-      return saveGuide(ctx, series, guide, description, previousText);
-    }
-    const keepImage = image && current?.image === image;
-    if (image && !keepImage) await owned(ctx, scope, image);
-    const data = {
-      ownerId: scope.ownerId, seriesId: series?._id ?? null,
-      draftKey: current && (!image || keepImage) ? current.draftKey : draftKey,
-      kind,
-      name: story ? storyGuideName : comicText(name, 80, "Le nom", true),
-      description: story ? comicText(description, maxStoryGuideLength, "Le texte", true)
-        : comicText(description, 1500, "La description"),
-      image,
-    };
-    if (!id) await ctx.db.insert("agentCards", data);
-    else {
-      const cardId = ctx.db.normalizeId("agentCards", id);
-      if (!cardId) throw new ConvexError("Référence introuvable.");
-      await ctx.db.patch(cardId, data);
-    }
+    const library = await writableLibrary(ctx, scope, seriesId);
+    return saveLibraryCard(ctx, scope, library, { id, name, description, kind, image, previousText });
   },
 });
 

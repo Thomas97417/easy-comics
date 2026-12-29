@@ -36,4 +36,6 @@ export function useStudioChapterLists(seriesId: OwnedSeries["_id"] | undefined, 
   return { chapters, drafts, local, combined: chapterDrafts(drafts.results, local) };
 }
 
-export type StudioChapterLists = NonNullable<ReturnType<typeof useStudioChapterLists>>;
+export type StudioChapterLists = NonNullable<ReturnType<typeof useStudioChapterLists>> & {
+  numbers?: ReadonlyMap<string, number>;
+};

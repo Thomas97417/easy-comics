@@ -1,6 +1,28 @@
 import { expect, test } from "bun:test";
 import { act, fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { withStudio } from "./conversations-test-utils";
+import { newPage, newText } from "@/lib/comic/model";
+
+test("une demande envoyée depuis la première page partage le récit du chapitre jusqu’à la dernière page visible", () => {
+  const otherPages = Array.from({ length: 7 }, (_, i) => {
+    const page = newPage("Page " + (i + 2));
+    if (i !== 5) page.layers.push({ ...newText(page, "bubble"), text: "Scène " + (i + 2), hidden: i === 6 });
+    return page;
+  });
+  return withStudio(async ({ agents, ui, page, send, agent }) => {
+    await act(async () => fireEvent.click(agents()));
+    await ui.findByRole("textbox", { name: "Message à l’agent" });
+    expect(ui.getByRole("button", { name: /Mémoire narrative activée · 6 pages/ })).toBeTruthy();
+    await send("Et ensuite, que se passe-t-il ?");
+    await waitFor(() => expect(agent.sent).toHaveLength(1));
+    const context = JSON.parse(agent.sent[0].context);
+    expect(context.active).toBe(page.id);
+    expect(context.memoryScope).toBe("chapter");
+    expect(context.pages).toHaveLength(8);
+    expect(agent.memories[0]).toHaveLength(6);
+    expect(agent.memories[0].at(-1)).toMatchObject({ pageId: otherPages[4].id, excerpt: "Scène 6" });
+  }, { otherPages });
+});
 
 test("l’aperçu est replié par défaut et conserve le choix d’affichage entre les conversations", () =>
   withStudio(async ({ agents, ui, agent, field, typeMessage, openDraft, choose }) => {

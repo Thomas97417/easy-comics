@@ -60,9 +60,10 @@ export async function snapshotNarrative(
   ctx: MutationCtx, { ownerId, draftKey }: Scope, project: AgentContext, input: Infer<typeof narrativeInput>[],
 ) {
   const active = project.pages.findIndex((p) => p.id === project.active);
+  const end = project.memoryScope === "chapter" ? project.pages.length - 1 : active;
   const positions = new Map(project.pages.map((p, index) => [p.id, index]));
   const previews = input.flatMap((p) => p.preview ? [p.preview] : []);
-  if (active < 0 || input.length > active + 1 || previews.length > maxNarrativePreviews ||
+  if (active < 0 || positions.size !== project.pages.length || input.length > end + 1 || previews.length > maxNarrativePreviews ||
       new Set(previews).size !== previews.length ||
       input.reduce((n, p) => n + p.excerpt.length, 0) > maxNarrativeText) {
     throw new ConvexError("Mémoire narrative invalide ou trop volumineuse.");
@@ -70,7 +71,7 @@ export async function snapshotNarrative(
   let previous = -1;
   for (const p of input) {
     const index = positions.get(p.pageId);
-    if (index === undefined || index <= previous || index > active ||
+    if (index === undefined || index <= previous || index > end ||
         !pageFingerprint.test(p.fingerprint) || p.excerpt.length > maxNarrativeExcerpt) {
       throw new ConvexError("Page de mémoire narrative invalide.");
     }
@@ -88,7 +89,7 @@ export async function snapshotNarrative(
   const current = new Map(snapshot.map((p) => [p.pageId, p]));
   const pages = project.pages.flatMap(({ id }, index) => {
     const prior = saved.get(id);
-    if (index > active) return prior ? [prior] : [];
+    if (index > end) return prior ? [prior] : [];
     const entry = current.get(id);
     if (!entry) return prior?.corrected ? [{ ...prior, preview: undefined }] : [];
     const { pageId, fingerprint, summary, corrected } = entry;

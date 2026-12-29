@@ -17,7 +17,7 @@ export async function localProject(
     if (!draft?.cloud?.clean || !owned(draft) || !draft.comic?.pages?.length) return;
     // Convex garantit que seules les métadonnées ont changé depuis archiveRevision.
     if (!(draft.cloud.revision >= archiveRevision && draft.cloud.revision <= revision)) return;
-    return { ...draft, cloud: { ...draft.cloud, revision }, comic: { ...draft.comic, title } };
+    return { ...draft, cloud: { ...draft.cloud, revision }, comic: { ...draft.comic, title, targetSeries: project.targetSeries } };
   }
 
   signal?.throwIfAborted();

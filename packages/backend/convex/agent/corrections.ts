@@ -1,11 +1,11 @@
 "use node";
 import { isDeepStrictEqual } from "node:util";
-import type { PlanningOperation } from "../../agent/activity";
+import { isStoryProposal, type PlanningOperation } from "../../agent/activity";
 import { planDetail } from "../../agent/activity-details";
 import { toolLabels, type AgentContext, type AgentPlan } from "../../agent/commands";
 import { construction } from "../../agent/composition";
 import { draftCommands, fillEmptyFrames, isEdit, preservesRequest } from "../../agent/plan-repair";
-import { checkPlan, omitNullFields, PlanFormatError, ProviderError } from "./generation";
+import { checkPlan, omitNullFields, PlanFormatError, ProviderError, UnreadablePlanError } from "./generation";
 import { readDecision, separateMetadata, type NextStep, type Phase } from "./planSchema";
 import { ToolRound, type startPlanning } from "./progress";
 
@@ -31,6 +31,8 @@ export type RepairInput = {
 };
 
 type Step = {
+  writing?: boolean;
+  otherChapter?: boolean;
   session: ReturnType<typeof startPlanning>;
   context: AgentContext;
   repair?: RepairInput;
@@ -40,10 +42,11 @@ type Step = {
 };
 
 function validate(response: unknown, { context, phase, base }: Step, nextStep: NextStep) {
-  const { content, notes, title } = separateMetadata(response);
+  const { content, notes, title, creativeNote } = separateMetadata(response);
   const meta = { ...(notes.length && { memory: notes }), ...(title && { conversationTitle: title }) };
   if (!content || typeof content !== "object" || !("commands" in content) ||
-    !Array.isArray(content.commands) || !("message" in content)) throw new PlanFormatError("Plan JSON incomplet.");
+    !Array.isArray(content.commands) || !("message" in content) || typeof content.message !== "string")
+    throw new UnreadablePlanError("Plan JSON incomplet.");
   const { commands } = content;
   // A final summary can close a plan. Rewording a message alone cannot
   // request another paid step or replay a previously accepted batch.
@@ -59,12 +62,12 @@ function validate(response: unknown, { context, phase, base }: Step, nextStep: N
   }
   const candidate = base ? { ...content, commands: [...base.commands, ...commands] } : content;
   try {
-    return { plan: checkPlan(candidate, context, "simulation").plan, meta };
+    return { plan: checkPlan(candidate, context, "simulation").plan, meta, creativeNote };
   } catch (error) {
     if (!(error instanceof PlanFormatError) || error.reason !== "frame") throw error;
     const fixed = fillEmptyFrames(omitNullFields(candidate), context);
     if (!fixed || fixed.indexes.some(index => index < (base?.commands.length ?? 0))) throw error;
-    return { plan: checkPlan(fixed.plan, context, "simulation").plan, meta, fixed: fixed.indexes };
+    return { plan: checkPlan(fixed.plan, context, "simulation").plan, meta, creativeNote, fixed: fixed.indexes };
   }
 }
 
@@ -74,12 +77,35 @@ function finish(op: PlanningOperation, status: PlanningOperation["status"], deta
   op.durationMs = Date.now() - op.startedAt;
 }
 
+// Only tool results can survive an unreadable answer. Never reconstruct
+// a page command or a creative choice from partial JSON.
+async function recoverStoryAnswer(step: Step, error: UnreadablePlanError) {
+  const { session, writing } = step;
+  const history = session.retryProposal();
+  if (!history && !writing) {
+    const rejected = session.operations.slice().reverse().find(op => op.status === "review" &&
+      isStoryProposal(op.tool));
+    if (rejected?.detail) throw new ProviderError("L’agent n’a pas pu corriger la proposition. " + rejected.detail);
+    throw error;
+  }
+  session.operations.push({
+    tool: "repairPlan", repair: history ? "model" : "local", target: "Réponse finale illisible",
+    status: history ? "running" : "done", startedAt: Date.now(),
+    detail: history ? (history.messages.length ? "Reprise à partir des outils déjà consultés" : "Nouvelle tentative de mise en forme")
+      : "Propositions vérifiées conservées",
+  });
+  await session.flush();
+  if (history) return { pending: { history } };
+  const message = "La réponse finale de l’agent est illisible. Vous pouvez vérifier les propositions de Trame ci-dessous. Aucune modification de planche n’a été retenue.";
+  return { ...validate({ message, commands: [] }, step, "finish"), nextStep: "finish" as const };
+}
+
 // Only the planner can amend a draft. Simulation, approval and rendering always
 // validate the submitted commands exactly as supplied.
 export async function planStep(step: Step) {
   if (step.repair) return repairStep(step, step.repair);
   const { session, request, phase, base } = step;
-  const { operations } = session;
+  const { operations, retry } = session;
   const target = phase === "lettering" ? "Effets et lettrage" : phase === "continue" ? "Suite de la composition" : "Proposition";
   const original: PlanningOperation = {
     tool: phase === "lettering" ? "planLettering" : phase ? "planBatch" : "proposeChanges",
@@ -96,19 +122,41 @@ export async function planStep(step: Step) {
   let problem: PlanFormatError;
   try {
     const reply = await request();
-    if (reply instanceof ToolRound) return { pending: { history: session.history(reply.messages) } };
+    if (reply instanceof ToolRound) {
+      if (retry) finish(retry, "done", "Reprise avec les résultats déjà obtenus");
+      return { pending: { history: session.history(reply.messages) } };
+    }
     const decision = readDecision(reply);
     response = decision.content;
     nextStep = decision.nextStep;
+    // The canvas and all its commands belong to the source project. Moving
+    // to another chapter cannot authorize changes to those pages, even in auto mode.
+    if (step.otherChapter && (nextStep !== "finish" || (response && typeof response === "object" &&
+        "commands" in response && Array.isArray(response.commands) && response.commands.length))) {
+      response = { message: "Vérifie le chapitre proposé. Les planches du chapitre actif restent intactes.", commands: [] };
+      nextStep = "finish";
+    }
     if (!phase) Object.assign(original, session.lastCall);
     const result = validate(response, step, nextStep);
+    if (retry) {
+      finish(retry, "done", "Réponse corrigée et vérifiée");
+      await session.flush(result.plan.message);
+    }
+    // Keep the author's commentary with the verified step, outside the editable plan.
+    if (result.creativeNote && (changes(result.plan).length || step.writing) && result.creativeNote !== result.plan.message)
+      original.creativeNote = result.creativeNote;
     if (!result.fixed) {
-      if (!phase && nextStep !== "finish") {
-        original.tool = result.plan.commands.length && result.plan.commands.every(c => construction.has(c.tool))
+      if (!phase && (nextStep !== "finish" || original.creativeNote)) {
+        original.tool = step.writing && !result.plan.commands.length ? "planStory"
+          : result.plan.commands.length && result.plan.commands.every(c => construction.has(c.tool))
           ? "planArtwork" : "planBatch";
         operations.push(original);
       }
-      if (phase || nextStep !== "finish") finish(original, "done", planDetail({ ...result.plan, commands: changes(result.plan) }));
+      if (phase || nextStep !== "finish" || original.creativeNote) {
+        finish(original, "done", original.tool === "planStory" ? "Proposition préparée"
+          : planDetail({ ...result.plan, commands: changes(result.plan) }));
+        if (!phase && nextStep === "finish") await session.flush(result.plan.message);
+      }
       return { ...result, nextStep };
     }
     if (!phase) operations.push(original);
@@ -119,9 +167,14 @@ export async function planStep(step: Step) {
       tool: "repairPlan", repair: "local", target, status: "done", startedAt: Date.now(), correctedCommands: result.fixed,
       detail: detail + " · Plan vérifié sans appel IA supplémentaire",
     });
-    await session.flush();
+    await session.flush(nextStep === "finish" ? result.plan.message : undefined);
     return { ...result, nextStep };
   } catch (error) {
+    if (retry?.status === "running" && error instanceof PlanFormatError) {
+      finish(retry, "review", "Réponse toujours invalide");
+      await session.flush();
+    }
+    if (!phase && error instanceof UnreadablePlanError) return recoverStoryAnswer(step, error);
     if (!(error instanceof PlanFormatError) || (!phase && error.reason === "format")) throw error;
     problem = error;
   }

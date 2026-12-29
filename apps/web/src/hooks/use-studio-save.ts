@@ -27,6 +27,17 @@ export function useStudioSave(editor: ComicEditor, ownerId?: string) {
   // La réponse HTTP peut arriver avant la mise à jour de la requête Convex.
   const modified = !isCloudCurrent || (!!project && !!cloud && cloud.revision > project.revision);
 
+  // Un rattachement groupé modifie seulement les métadonnées de l’archive.
+  // Ne jamais considérer une version locale modifiée comme synchronisée.
+  useEffect(() => {
+    if (!cloud || !isCloudCurrent || !project?.targetSeries || comic.targetSeries || running.current ||
+        project.revision !== cloud.revision + 1 || project.title !== comic.title ||
+        project.archiveRevision === undefined || project.archiveRevision > cloud.revision) return;
+    const linked = { ...comic, targetSeries: project.targetSeries };
+    editor.attachSeries(linked);
+    editor.recordCloudSave(draftKey, linked, { ...cloud, revision: project.revision });
+  }, [cloud, project, isCloudCurrent, comic, draftKey, editor]);
+
   async function commit(mode: "manual" | "auto" | "copy" | "publish" | "replace" | "attach", replacement?: Comic, versionId?: string) {
     if (running.current || !ready || !ownerId) return;
     if (latest.current.comic !== comic) {

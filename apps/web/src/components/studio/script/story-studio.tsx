@@ -3,12 +3,14 @@ import { maxBeats } from "@my-better-t-app/backend/story-plan";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { draftValue } from "@/hooks/use-draft-value";
 import { toast } from "@/components/ui/toast";
-import { chapterPlan, nextBeat, patchBeat, type Beat, type Scope } from "@/lib/comic/story/plan";
+import { changePlan, chapterPlan, nextBeat, patchBeat, type Beat, type Scope, type StoryPlan } from "@/lib/comic/story/plan";
 import type { Camera, Size } from "@/lib/comic/story/canvas";
+import { appendChapter } from "@/lib/comic/story/chapter-target";
 import type { ReferencePreview } from "../agent/reference-preview";
 import { ProjectTabContext } from "../projects/project-tab";
 import { useStudioChapterLists } from "../projects/use-studio-chapter-lists";
 import { useSeriesPlan } from "./use-series-plan";
+import { useChapterTargets } from "./use-chapter-targets";
 import { useStoryViews } from "./use-story-views";
 import type { GuideDraft } from "./series-guide/use-guide";
 
@@ -16,8 +18,12 @@ export type { StoryView } from "./use-story-views";
 
 export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript: () => void, openAgent: (pageId?: string) => void) {
   const tab = useContext(ProjectTabContext);
-  const series = useSeriesPlan(editor, opened, tab?.ownerId);
-  const chapterLists = useStudioChapterLists(series.series?._id, editor.draftKey, tab?.ownerId);
+  const sync = useSeriesPlan(editor, opened, tab?.ownerId);
+  const lists = useStudioChapterLists(sync.series?._id, editor.draftKey, tab?.ownerId);
+  const targets = useChapterTargets(editor, sync, lists);
+  const numbers = useMemo(() => new Map(targets.numbers?.map(m => [m.draftKey, m.number])), [targets.numbers]);
+  const chapterLists = lists && { ...lists, numbers };
+  const series = targets.linked ? { ...sync, chapter: targets.current } : sync;
   const views = useStoryViews(opened, openScript);
   const { show } = views;
   const preview = useMemo(() => draftValue<ReferencePreview>(), [editor.draftKey]);
@@ -31,10 +37,25 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
   const handled = useRef<typeof request>(undefined);
   useLayoutEffect(() => {
     if (!request || !editor.ready || handled.current === request) return;
-    const { idea } = request;
-    if (idea && series.loading) return;
+    const { idea, chapter: target } = request;
+    if ((idea || target) && series.loading) return;
+    if (target && !targets.ready) return;
     handled.current = request;
     show(request.view);
+    if (target) {
+      if (target.seriesId !== series.seriesId || target.number !== targets.current ||
+          (target.draftKey && target.draftKey !== editor.draftKey)) {
+        toast.error("Le chapitre cible a changé. Aucune carte ajoutée.");
+      } else if (target.addition) {
+        try {
+          const next = appendChapter(chapter, target.addition, series.plan, target.number);
+          if (next !== chapter) editor.updatePlan("chapter", () => next);
+          show("chapter", target.addition.beats[0]?.id);
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Vérifie la trame du chapitre.");
+        }
+      }
+    }
     if (idea) {
       const beat = series.plan.beats.find(item => item.id === idea.id);
       if (beat && series.seriesId === idea.seriesId && series.chapter === idea.chapter && beat.chapter === idea.chapter) {
@@ -43,7 +64,7 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
     }
     openScript();
     request.complete();
-  }, [request, editor.ready, series.loading]);
+  }, [request, editor.ready, series.loading, targets.ready]);
 
   function collect(text: string) {
     if (chapter.beats.length >= maxBeats) return toast.error("La carte du chapitre est pleine.");
@@ -74,7 +95,28 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
     openAgent(pageId);
   }
 
-  return { ...views, series, chapterLists, chapter, comic: editor.comic, cameras, collect, develop, ask, openAgent, guideDraft,
+  function openBoard(scope: Scope, id?: string) {
+    const plan = scope === "series" ? series.plan : chapter;
+    show(scope, plan.beats.some(b => b.id === id) ? id : undefined);
+    if (!opened) openScript();
+  }
+
+  function applyPlans(plans: Partial<Record<Scope, StoryPlan>>) {
+    const { chapter, series: story } = plans;
+    // Dans un projet sans série partagée, un seul Annuler rétablit les deux trames.
+    if (chapter && story && !series.seriesId) {
+      const base = editor.comic;
+      editor.change(current => current === base
+        ? changePlan(changePlan(current, "chapter", () => chapter), "series", () => story)
+        : current);
+      return;
+    }
+    if (chapter) editor.updatePlan("chapter", () => chapter);
+    if (story) series.change(() => story);
+  }
+
+  return { ...views, series, chapterLists, chapter, targets, comic: editor.comic, cameras, collect, develop, ask, openAgent, guideDraft,
+    openBoard, applyPlans,
     references: opened ? preview : undefined,
     prompt: prompt?.draftKey === editor.draftKey ? prompt : undefined,
     clearPrompt: () => setPrompt(undefined),

@@ -98,16 +98,17 @@ test("une annulation interrompt la lecture avant tout accès réseau", async () 
   expect(request).not.toHaveBeenCalled();
 });
 
-test("seuls les renommages confirmés par le serveur réutilisent les pages de la révision précédente", async () => {
+test("les changements de titre et de série confirmés par le serveur conservent les pages de la révision précédente", async () => {
   const { loadComicDraft, request } = await setup();
   const { localProject } = await import("./local-project");
   await writeDraft(cloudKey, draft);
-  const renamed = { ...project, revision: 3, archiveRevision: 1, title: "Troisième titre" };
-  expect(await loadComicDraft(renamed)).toEqual({ ...comic, title: renamed.title });
+  const renamed = { ...project, revision: 3, archiveRevision: 1, title: "Troisième titre", targetSeries: "school" };
+  expect(await loadComicDraft(renamed)).toEqual({ ...comic, title: renamed.title, targetSeries: "school" });
   expect((await localProject(renamed, "studio")).draft.cloud.revision).toBe(3);
   expect(request).not.toHaveBeenCalled();
   for (const archiveRevision of [2, undefined]) {
     const updated = await loadComicDraft({ ...renamed, archiveRevision });
     expect(updated.pages[0].name).toBe("Distante");
+    expect(updated.targetSeries).toBe("school");
   }
 });

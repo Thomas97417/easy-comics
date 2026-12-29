@@ -38,6 +38,26 @@ export function ChapterLabel({ number, title }: { number: number; title: string 
   </>;
 }
 
+export function ChapterMenuItem({ number, title, seriesTitle = "", current, onClick, children }: {
+  number: number;
+  title: string;
+  seriesTitle?: string;
+  current: boolean;
+  onClick?: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <DropdownMenuItem aria-current={current || undefined} onClick={onClick}
+      className="gap-2.5 text-[13px] aria-current:bg-muted aria-current:font-semibold">
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        <ChapterLabel number={number} title={shortChapterTitle(title, seriesTitle, number)} />
+      </span>
+      {children}
+      {current && <Check className="size-4 text-primary" aria-label="Chapitre actif" />}
+    </DropdownMenuItem>
+  );
+}
+
 export function ChapterMenuContent({ children, series, projectId, chapter, title, scheduled, draftKey, pageCount,
   lists, onChoose, onCurrent, draftsOnly, anchor, side, className }: ContentProps) {
   const nextChapter = series.chapterCount + 1;
@@ -55,28 +75,17 @@ export function ChapterMenuContent({ children, series, projectId, chapter, title
         {!draftsOnly && lists?.chapters.results.map((item) => {
           const current = item.projectId === projectId;
           return (
-            <DropdownMenuItem
-              key={item.projectId}
-              aria-current={current || undefined}
-              className="gap-2.5 aria-current:bg-muted aria-current:font-semibold"
-              onClick={() => current ? onCurrent?.() : onChoose({ projet: item.projectId })}
-            >
-              <span className="min-w-0 flex-1 wrap-anywhere">
-                <ChapterLabel number={item.chapter} title={shortChapterTitle(current ? title : item.title, series.title, item.chapter)} />
-              </span>
+            <ChapterMenuItem key={item.projectId} number={item.chapter} current={current}
+              title={current ? title : item.title} seriesTitle={series.title}
+              onClick={() => current ? onCurrent?.() : onChoose({ projet: item.projectId })}>
               {item.isPrivate && <LockKeyhole aria-label="Privé" className="size-3.5 text-muted-foreground" />}
-              {current && <Check className="size-4 text-primary" aria-label="Chapitre actif" />}
-            </DropdownMenuItem>
+            </ChapterMenuItem>
           );
         })}
         {scheduled && (
-          <DropdownMenuItem aria-current="true" onClick={onCurrent} className="bg-muted font-semibold">
-            <span className="min-w-0 flex-1 wrap-anywhere">
-              <ChapterLabel number={number} title={shortChapterTitle(title, series.title, number)} />
-            </span>
+          <ChapterMenuItem number={number} title={title} seriesTitle={series.title} current onClick={onCurrent}>
             <span className="text-[11px] text-muted-foreground">Programmé</span>
-            <Check className="size-4 text-primary" aria-label="Chapitre actif" />
-          </DropdownMenuItem>
+          </ChapterMenuItem>
         )}
         {!draftsOnly && lists && (lists.chapters.status === "CanLoadMore" || lists.chapters.status === "LoadingMore") && (
           <DropdownMenuItem closeOnClick={false} disabled={lists.chapters.status === "LoadingMore"} onClick={lists.chapters.loadMore}>
@@ -94,7 +103,7 @@ export function ChapterMenuContent({ children, series, projectId, chapter, title
         onClick={() => onChoose(newChapterSearch(series))}
       >
         <Plus aria-hidden="true" className="text-primary" /> Nouveau chapitre
-        <span aria-hidden="true" className="ml-auto font-medium text-muted-foreground">Ch. {nextChapter}</span>
+        {!lists?.numbers?.size && <span aria-hidden="true" className="ml-auto font-medium text-muted-foreground">Ch. {nextChapter}</span>}
       </DropdownMenuItem>
     </StudioMenu>
   );

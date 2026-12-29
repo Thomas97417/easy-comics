@@ -2,7 +2,9 @@ import { MessageSquareText } from "lucide-react";
 import type { Charge } from "@my-better-t-app/backend/agent/costs";
 import type { PlanningUsage } from "@my-better-t-app/backend/agent/activity";
 import { CompactCount } from "@/components/compact-count";
-import { TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
+import {
+  TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceDescription, TraceIcon, TraceLine, TraceTitle,
+} from "@/components/ui/trace";
 import { chargeLabel } from "@/lib/comic/agent/costs";
 import { traceModel } from "@/lib/comic/agent/activity";
 import type { Turn } from "./types";
@@ -35,7 +37,8 @@ export function ChatUsage({ turn, usage, model }: { turn?: Turn; usage?: Plannin
       {!!tokens && <span><CompactCount count={tokens} /> tokens</span>}
     </div>
   );
-  if (!chat || (turn?.status === "planning" && chat !== "included" && !chat.known && chat.amount === 0)) return counters;
+  const pending = turn?.status === "planning" && chat && chat !== "included" && !chat.known && chat.amount === 0;
+  if (!chat || pending) return <div>{model && <div className="text-[11px]">{traceModel(model)}</div>}{counters}</div>;
   return (
     <div className="w-full! min-w-0 flex-col">
       <TraceLine className="w-full flex-wrap gap-x-1.5 gap-y-0.5">
@@ -52,5 +55,27 @@ export function ChatUsage({ turn, usage, model }: { turn?: Turn; usage?: Plannin
         {counters}
       </div>
     </div>
+  );
+}
+
+export function TraceTechnical({ turn }: { turn: Turn }) {
+  const tools = turn.operations?.filter(op => op.tool !== "illustration" && op.toolCall).length ?? 0;
+  return (
+    <TraceCollapsible className="border-t pt-1.5">
+      <TraceCollapsibleTrigger className="min-h-6 text-xs">Détails techniques</TraceCollapsibleTrigger>
+      <TraceCollapsibleContent className="mt-1 space-y-2 pl-3 text-[11px]">
+        <ChatUsage turn={turn} usage={turn.planningUsage} model={turn.settings.chatModel} />
+        {tools > 0 && <div>{tools} appel{tools > 1 ? "s" : ""} d’outil</div>}
+        {(!!turn.retries?.[0] || turn.direction) && (
+          <div className="border-t pt-2 tabular-nums">
+            <div className="flex items-center justify-between gap-2 font-medium">
+              <span>Total du chat{turn.direction && ", Directeur compris"}</span>
+              {turn.costs && <TraceCost cost={turn.costs.chat} />}
+            </div>
+            {turn.calls} appel{turn.calls === 1 ? "" : "s"} de chat · {turn.tokens ?? 0} tokens
+          </div>
+        )}
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
   );
 }

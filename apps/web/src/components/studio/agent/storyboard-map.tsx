@@ -1,4 +1,4 @@
-import type { StoryboardPage } from "@/lib/comic/agent/storyboard";
+import { casePosition, type StoryboardPage } from "@/lib/comic/agent/storyboard";
 import { cn } from "@/lib/utils";
 import { SavedImage, Thumbnail } from "./thumbnail";
 import type { StepProps } from "./storyboard-steps";
@@ -32,10 +32,7 @@ export function PageMap({ page, active, jump, draftKey, outputs, review, origina
               data-refused={refused || undefined}
               onClick={() => jump(index)}
               className="group absolute grid place-items-center overflow-hidden border border-input bg-muted text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-primary focus-visible:-outline-offset-2 aria-current:border-2 aria-current:border-primary aria-current:bg-accent aria-current:text-accent-foreground data-refused:border-dashed data-refused:opacity-50 data-refused:line-through"
-              style={{
-                left: `${100 * bounds.x / width}%`, top: `${100 * bounds.y / height}%`,
-                width: `${100 * bounds.width / width}%`, height: `${100 * bounds.height / height}%`,
-              }}
+              style={casePosition(bounds, { width, height })}
             >
               {output && <SavedImage draftKey={draftKey} file={output} alt="" className="absolute inset-0 size-full rounded-none border-0" />}
               {!output && original && <Thumbnail source={original} alt="" className="absolute inset-0 size-full rounded-none border-0" />}

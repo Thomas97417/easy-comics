@@ -2,6 +2,7 @@ import { z } from "zod";
 import { cardBodySchema } from "./story-content";
 
 export const threadColors = ["coral", "mint", "iris", "gold", "sky", "rose"] as const;
+export const colorNames = { coral: "Corail", mint: "Menthe", iris: "Violet", gold: "Or", sky: "Bleu", rose: "Rose" };
 export const beatTypes = ["Idée", "Scène", "Indice", "Question", "Tournant", "Révélation", "Résolution"] as const;
 export const relations = ["Puis", "Provoque", "Prépare", "Résout", "En parallèle"] as const;
 export const maxBeats = 200;
@@ -35,6 +36,10 @@ export const plotSchema = z.strictObject({
 });
 
 export type StoryPlan = z.infer<typeof plotSchema>;
+export const emptyPlan: StoryPlan = {
+  threads: [{ id: "main", name: "Fil principal", color: "coral" }],
+  beats: [], links: [], summary: "",
+};
 export type Beat = StoryPlan["beats"][number];
 export type StoryLink = StoryPlan["links"][number];
 export type StoryThread = StoryPlan["threads"][number];

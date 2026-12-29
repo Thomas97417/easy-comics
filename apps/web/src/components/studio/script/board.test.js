@@ -3,6 +3,7 @@ import { fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { getFunctionName } from "convex/server";
 import { defaultOptionsByProvider } from "@my-better-t-app/backend/agent/models";
 import { beatTypes } from "@my-better-t-app/backend/story-plan";
+import { proposeBoard } from "@my-better-t-app/backend/agent/story-edits";
 import { emptyPlan } from "@/lib/comic/story/plan";
 import { currentDraftKey, readDraft } from "@/lib/comic/storage";
 import { parseSeries, readSeries } from "@/lib/comic/story/local-series";
@@ -209,6 +210,49 @@ test("une série partagée est enregistrée avec sa révision dès la fermeture"
   expect(saves[0]).toMatchObject({ seriesId: series._id, revision: 7 });
   expect(JSON.parse(saves[0].data).beats).toHaveLength(4);
   expect(readSeries("creator/dragon")).toBeNull();
+});
+
+test("une carte de série créée dans le chat passe par la sauvegarde et l’historique de Trame", async () => {
+  const saves = [];
+  const query = value => ({ onUpdate: () => () => {}, localQueryResult: () => value });
+  const proposal = await proposeBoard(emptyPlan, {
+    scope: "series", nodes: [{ id: "new:a", title: "L’éveil", chapter: 2 }], links: [], threads: [],
+  }, { pages: [] });
+  const settings = { ...defaultOptionsByProvider.openrouter, direct: true };
+  const turn = {
+    _id: "id", requestId: "id", text: "Crée la carte.", settings, status: "answered", attachments: [],
+    plan: JSON.stringify({ message: "Un indice.", commands: [] }), outputs: [], costKnown: true, spent: 0,
+    storyProposals: [{ proposal, seriesId: series._id }],
+  };
+  const chapter = chapters[0];
+  await mockSeries();
+  const { button, ui } = await mount(chapter, "/atelier?projet=" + chapter._id, chapter.title, {
+    series: { ...series, plotRevision: 7 }, chapters,
+    mutation: async (ref, args) => {
+      if (getFunctionName(ref) === "comicSeries:saveStoryPlan") saves.push(args);
+      return 8;
+    },
+    queries: {
+      "auth:getCurrentUser": query({ _id: "creator" }),
+      "agent/keys:connection": query({ connected: true }),
+      "agent/studio:conversations": query([{ title: "Conversation 1", working: false }]),
+      "agent/studio:get": query({ settings, series: { id: series._id, title: series.title },
+        cards: [], supportsStoryPlan: true, supportsStoryEditing: true }),
+      "agent/studio:messages": query({ page: [turn], isDone: true, continueCursor: "" }),
+    },
+  });
+  fireEvent.click(button("Agent IA"));
+  const area = within(await ui.findByRole("region", { name: "Proposition · Série" }));
+  expect(saves).toHaveLength(0);
+  fireEvent.click(area.getByRole("button", { name: "Appliquer" }));
+  await waitFor(() => expect(saves).toHaveLength(1));
+  expect(saves[0]).toMatchObject({ seriesId: series._id, revision: 7 });
+  expect(JSON.parse(saves[0].data).beats[0]).toMatchObject({ title: "L’éveil", chapter: 2 });
+  const board = await open({ button, ui });
+  board.tab("Série");
+  expect(board.dialog.getByRole("button", { name: "Carte · L’éveil" })).toBeTruthy();
+  board.click("Annuler");
+  expect(board.dialog.queryByRole("button", { name: "Carte · L’éveil" })).toBeNull();
 });
 
 test("depuis une carte, l’agent prépare la demande avec la série et le chapitre et attend l’envoi", async () => {

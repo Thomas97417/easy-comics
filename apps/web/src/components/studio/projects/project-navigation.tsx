@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useEventCallback } from "@/hooks/use-event-callback";
+import type { ProjectGroup } from "@/lib/comic/project-groups";
 import type { useAgentConversations } from "../agent/use-agent-conversations";
 
 type Selection = ReturnType<typeof useAgentConversations>;
@@ -16,6 +17,9 @@ export type ProjectTools = {
   action?: RowAction;
   setAction: (action?: RowAction) => void;
 };
+
+// Réutiliser les projets disponibles dans l’atelier sans relire toutes les planches.
+export const ProjectGroups = createContext<ProjectGroup[] | undefined>(undefined);
 
 export const ProjectNavigation = createContext<{
   tools: ProjectTools | null;

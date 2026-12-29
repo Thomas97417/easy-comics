@@ -8,7 +8,7 @@ import { action } from "../_generated/server";
 import { imageModels } from "../../agent/models";
 import type { Drawing } from "../../agent/validate";
 import {
-  closestRatio, drawingPrompt, imageRatios, PlanFormatError, ProviderError, providerTimeout,
+  closestRatio, drawingPrompt, imageRatios, PlanFormatError, ProviderError, providerTimeout, UnreadablePlanError,
   type DrawingResponse, type Reference,
 } from "./generation";
 import { openRouterError } from "./routerErrors";
@@ -46,19 +46,29 @@ function remainingCredits(credits: unknown, usage: unknown) {
   if (Number.isFinite(remaining)) return remaining;
 }
 
+// A short introductory line is allowed only before one JSON object or fence.
+export function withoutPlanIntro(content: string) {
+  return content.trim().replace(/^[^{}\[\]`\r\n]{1,240}:\s*\n(?=\s*(?:\{|```))/u, "").trim();
+}
+
 // Only parse the final assistant turn. Partial text and tool arguments are never plans.
-export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "content" | "finishReason">): unknown {
+export function readRouterPlan({ content, finishReason }: Pick<FinishInfo, "content" | "finishReason">, summary = false): unknown {
   if (finishReason === "content_filter") throw new ProviderError("Réponse bloquée par le fournisseur.");
   if (finishReason === "length") throw new PlanFormatError("Réponse incomplète. Le modèle a atteint sa limite de longueur.");
   if (finishReason !== "stop") throw new ProviderError("Réponse incomplète. Le modèle s’est arrêté avant de terminer la proposition.");
   try {
     // Allow a short introductory line, never extract one candidate from several
     // objects or repair a truncated answer. The full plan still needs validation.
-    const answer = content.trim().replace(/^[^{}\[\]`\r\n]{1,240}:\s*\n(?=\s*(?:\{|```))/u, "").trim();
+    const answer = withoutPlanIntro(content);
     const fenced = /^```(?:json)?\s*\n([\s\S]*?)\n```$/i.exec(answer);
     return JSON.parse(fenced?.[1] ?? answer);
   } catch {
-    throw new PlanFormatError("Réponse JSON illisible ou incomplète. Réessayez la demande.");
+    // A verified tool batch can stand on its own. Only accept ordinary prose
+    // as its caption, never turn partial JSON, tool arguments or markup into actions.
+    const text = typeof content === "string" ? content.trim() : "";
+    if (summary && text.length <= 4000 && /^\p{L}/u.test(text) && !/[{}\[\]`<>]/u.test(text))
+      return { message: text, commands: [] };
+    throw new UnreadablePlanError("Réponse JSON illisible ou incomplète. Réessayez la demande.");
   }
 }
 

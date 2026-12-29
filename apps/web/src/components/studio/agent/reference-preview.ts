@@ -17,6 +17,7 @@ export type ReferenceSources = {
   onCardChange: (card: Card, enabled: boolean) => void;
   selection?: Blob | string;
   story: Story;
+  wholeChapter?: boolean;
   memory: Memory;
   includeMemory: boolean;
   onMemoryChange: (enabled: boolean) => void;
@@ -55,7 +56,8 @@ export function referenceLists(preview: ReferencePreview) {
   const waiting: ReferenceRow[] = [];
   const once: ReferenceRow[] = [];
 
-  const excerpts = plan.parts.length ? included : !plan.enabled && sharing.available ? available : waiting;
+  const excerpts = sharing.editable ? plan.enabled ? included : available
+    : plan.parts.length ? included : !plan.enabled && sharing.available ? available : waiting;
   excerpts.push({ kind: "plan" });
   const memory = !story.length ? waiting : includeMemory ? included : available;
   memory.push({ kind: "memory" });

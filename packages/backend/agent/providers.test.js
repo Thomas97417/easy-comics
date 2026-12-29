@@ -4,6 +4,7 @@ import * as storage from "../convex/files/storage";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { internal } from "../convex/_generated/api";
 import { seal, unseal } from "../convex/agent/vault";
+import { planRequest } from "../convex/agent/planner";
 import { agent, draftKey, restoreMocks, sendArgs, setup } from "./fixtures";
 import { defaultOptionsByProvider } from "./models";
 
@@ -34,13 +35,91 @@ function eventStream(events) {
 
 for (const provider of ["gemini", "openai"]) {
   function response(body, output) {
-    return provider === "gemini" ? eventStream([
-      { candidates: [{ content: { role: "model", parts: [{ text: output }] }, finishReason: "STOP" }] },
-    ]) : eventStream([
-      { type: "response.output_text.delta", delta: output, item_id: "text" },
+    const chunks = Array.isArray(output) ? output : [output];
+    return provider === "gemini" ? eventStream(chunks.map((text, i) => ({
+      candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason: i === chunks.length - 1 ? "STOP" : undefined }],
+    }))) : eventStream([
+      ...chunks.map(delta => ({ type: "response.output_text.delta", delta, item_id: "text" })),
       { type: "response.completed", response: { id: "result", model: body.model, status: "completed", output: [] } },
     ]);
   }
+
+  function toolResponse(body, name, args) {
+    if (provider === "gemini") return eventStream([{ candidates: [{ content: { role: "model", parts: [{
+      functionCall: { id: "call_1", name, args }, thoughtSignature: "privateSignature",
+    }] }, finishReason: "STOP" }] }]);
+    const call = { type: "function_call", id: "fc_turn", name, call_id: "call_1", arguments: JSON.stringify(args) };
+    const pieces = [call.arguments.slice(0, -6), call.arguments.slice(-6)];
+    return eventStream([
+      { type: "response.output_item.added", output_index: 0, item: { ...call, arguments: "" } },
+      ...pieces.map(delta => ({ type: "response.function_call_arguments.delta", output_index: 0, item_id: call.id, delta })),
+      { type: "response.function_call_arguments.done", output_index: 0, item_id: call.id, arguments: call.arguments },
+      { type: "response.output_item.done", output_index: 0, item: call },
+      { type: "response.completed", response: { id: "result", model: body.model, status: "completed", output: [call] } },
+    ]);
+  }
+
+  test(`${provider} peut corriger une réponse JSON native illisible après une lecture`, async () => {
+    const { alice, queued, state } = await setup();
+    await alice.action(agent.providerKeys.save, { provider, apiKey: "test-" + provider });
+    await alice.mutation(agent.studio.configure, { draftKey, settings: defaultOptionsByProvider[provider] });
+    const requests = [];
+    spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const body = await new Request(input, init).json();
+      requests.push(body);
+      if (requests.length === 1) return toolResponse(body, "readReferences", { kind: "all" });
+      return response(body, requests.length === 2 ? '{"message":"brouillon tronqué'
+        : JSON.stringify({ message: "Vérifié.", commands: [] }));
+    });
+    await alice.mutation(agent.turns.send, { ...sendArgs, workspace: {} });
+    while (queued.length) await queued.shift()();
+    const [turn] = (await state()).turns;
+    expect(turn.status).toBe("answered");
+    expect(requests).toHaveLength(3);
+    expect(JSON.stringify(requests[2])).not.toContain("brouillon tronqué");
+    expect(turn.operations.map(op => op.tool)).toEqual(["readReferences", "repairPlan"]);
+  });
+
+  test(`${provider} rend la fiche en lecture seule pendant l’appel et en attendant la réponse`, async () => {
+    const updates = [];
+    const cards = [{ number: 0, kind: "character", name: "Lou", description: "Navigatrice" }];
+    spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+      toolResponse(await new Request(input, init).json(), "proposeReferences", { cards }));
+    const turn = { _id: "test", settings: defaultOptionsByProvider[provider], costKnown: true, spent: 0, cards: [] };
+    await planRequest("test", turn, "{}", JSON.parse(sendArgs.context), [], async progress => {
+      updates.push(progress);
+      return true;
+    }, false, undefined, { boards: {}, drafts: [] });
+    const groups = updates.flatMap(u => u.planningUsage.writing ?? []);
+    const first = groups[0];
+    expect(first).toMatchObject({ scope: "references", prepared: false,
+      items: [{ title: "Lou", text: provider === "gemini" ? "Navigatrice" : "Navigatri" }] });
+    expect(groups.at(-1)).toMatchObject({ prepared: true, items: [{ title: "Lou", text: "Navigatrice" }] });
+    expect(JSON.stringify(updates)).not.toMatch(/privateSignature|call_1|fc_turn/);
+  });
+
+  test(`${provider} transmet l’intention et le bilan de la composition sans exposer la commande`, async () => {
+    const creativeNote = "Je place la rupture au milieu de la planche.";
+    const layout = { tool: "createLayout", pageId: "p1", layout: "split", frames: [{ id: "gauche" }, { id: "droite" }] };
+    const output = JSON.stringify({ creativeNote, message: "Deux cases", nextStep: "finish", commands: [layout] });
+    const updates = [];
+    const requests = spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const body = await new Request(input, init).json();
+      const offset = output.indexOf('"message"');
+      return response(body, [output.slice(0, offset), output.slice(offset)]);
+    });
+    const turn = { _id: "test", settings: defaultOptionsByProvider[provider], costKnown: true, spent: 0 };
+    const result = await planRequest("test", turn, "{}", JSON.parse(sendArgs.context), [], async progress => {
+      updates.push(progress);
+      return true;
+    });
+    expect(requests).toHaveBeenCalledTimes(1);
+    expect(updates.some(update => update.planningUsage.liveNote === creativeNote && !update.partial && !update.planningUsage.draft)).toBe(true);
+    expect(updates.some(update => update.planningUsage.liveNote === creativeNote && update.partial === "Deux cases" &&
+      update.planningUsage.draft?.kind === "layout")).toBe(true);
+    expect(JSON.stringify(updates)).not.toMatch(/gauche|droite|frames|commands/);
+    expect(result.plan).toEqual({ message: "Deux cases", commands: [layout] });
+  });
 
   test(`l’agent enrichit la mémoire dans la réponse ${provider} sans appel dédié`, async () => {
     const { alice, queued, state } = await setup();
@@ -95,40 +174,34 @@ for (const provider of ["gemini", "openai"]) {
     expect(schemas[1]).not.toContain("generateImage");
   });
 
-  test(`${provider} reçoit les résultats d’outil et leurs identifiants dans la tâche suivante`, async () => {
+  for (const name of ["inspectPage", "readChapter"]) test(`${provider} reçoit le résultat de ${name} dans la tâche suivante`, async () => {
     const { alice, queued, state } = await setup();
     await alice.action(agent.providerKeys.save, { provider, apiKey: "test-" + provider });
     await alice.mutation(agent.studio.configure, { draftKey, settings: defaultOptionsByProvider[provider] });
     const requests = [];
-    const args = { pageId: "p1", offset: 0 };
-    const call = { type: "function_call", id: "fc_turn", name: "inspectPage", call_id: "call_1", arguments: JSON.stringify(args) };
+    const reading = name === "readChapter";
+    const args = reading ? { mode: "continue", page: 0 } : { pageId: "p1", offset: 0 };
     spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const body = await new Request(input, init).json();
       requests.push(body);
       if (requests.length > 1) return response(body, JSON.stringify({ message: "Page lue", commands: [], nextStep: "finish" }));
-      if (provider === "gemini") return eventStream([{ candidates: [{ content: { role: "model", parts: [{
-        functionCall: { id: "call_1", name: "inspectPage", args }, thoughtSignature: "privateSignature",
-      }] }, finishReason: "STOP" }] }]);
-      return eventStream([
-        { type: "response.output_item.added", output_index: 0, item: { ...call, arguments: "" } },
-        { type: "response.function_call_arguments.delta", output_index: 0, item_id: call.id, delta: call.arguments },
-        { type: "response.function_call_arguments.done", output_index: 0, item_id: call.id, arguments: call.arguments },
-        { type: "response.output_item.done", output_index: 0, item: call },
-        { type: "response.completed", response: { id: "result", model: body.model, status: "completed", output: [call] } },
-      ]);
+      return toolResponse(body, name, args);
     });
-    await alice.mutation(agent.turns.send, sendArgs);
+    await alice.mutation(agent.turns.send, reading ? {
+      ...sendArgs, narrative: [{ pageId: "p1", fingerprint: "a".repeat(64), illustrated: false, excerpt: "Le quai." }],
+    } : sendArgs);
     await queued.shift()();
     expect(requests).toHaveLength(1);
     expect(JSON.stringify(await state())).not.toMatch(/privateSignature|call_1/);
     while (queued.length) await queued.shift()();
     const [turn] = (await state()).turns;
-    expect(turn).toMatchObject({ status: "answered", calls: 2, operations: [{ tool: "inspectPage", status: "done" }] });
+    expect(turn).toMatchObject({ status: "answered", calls: 2, operations: [{ tool: name, status: "done" }] });
+    if (reading) expect(turn.operations[0].continueFrom).toBe(1);
     expect(requests).toHaveLength(2);
     if (provider === "gemini") {
       expect(JSON.stringify(requests[1].contents)).toContain("privateSignature");
       expect(JSON.stringify(requests[1].contents)).toContain("functionResponse");
-    } else expect(requests[1].input).toContainEqual(expect.objectContaining({ type: "function_call_output", call_id: call.call_id }));
+    } else expect(requests[1].input).toContainEqual(expect.objectContaining({ type: "function_call_output", call_id: "call_1" }));
   });
 }
 

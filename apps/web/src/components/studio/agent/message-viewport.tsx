@@ -2,9 +2,9 @@ import { ArrowDown } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "../studio-controls";
 
-type Props = { visible: boolean; latest?: string; children: ReactNode };
+type Props = { visible: boolean; latest?: string; children: ReactNode; footer?: ReactNode };
 
-export function MessageViewport({ visible, latest, children }: Props) {
+export function MessageViewport({ visible, latest, children, footer }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [following, setFollowing] = useState(true);
@@ -30,7 +30,7 @@ export function MessageViewport({ visible, latest, children }: Props) {
     return () => observer.disconnect();
   }, [visible, following]);
 
-  return (
+  return <>
     <div className="relative min-h-0 flex-1">
       <div ref={viewport} className="studio-scroll-area h-full overflow-y-auto overscroll-contain [scrollbar-gutter:auto]"
         onScroll={event => {
@@ -46,5 +46,6 @@ export function MessageViewport({ visible, latest, children }: Props) {
         </IconButton>
       )}
     </div>
-  );
+    {footer}
+  </>;
 }

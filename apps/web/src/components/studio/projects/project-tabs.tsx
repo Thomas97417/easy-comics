@@ -20,7 +20,7 @@ import {
   type ScriptRequest, type StudioSearch,
 } from "./project-tab";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { ProjectNavigation, type ActiveAgent, type ProjectTools } from "./project-navigation";
+import { ProjectGroups, ProjectNavigation, type ActiveAgent, type ProjectTools } from "./project-navigation";
 import { ProjectSidebar } from "./project-sidebar";
 import { useProjectLists } from "./use-project-lists";
 
@@ -139,19 +139,21 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
             tabs={tabs} panels={panels} active={active} onOpen={open} onClose={close} openDialog={setDialog}
             onMove={(id, target) => setTabs((previous) => moveById(previous, id, target))}
           />
-          <OpenScenes value={scenes}>
-            <LayerClipboardProvider>
-              {panels.map((tab) => (
-                <ProjectPanel
-                  key={tab.id} id={tab.id} ownerId={ownerId}
-                  correction={tab === active ? correction : undefined} setCorrection={setCorrection} search={tab.search} active={tab === active}
-                  conversation={tab === active ? target.conversation : undefined}
-                  script={tab === active && script?.id === tab.id ? script : undefined}
-                  update={update} openProject={open}
-                />
-              ))}
-            </LayerClipboardProvider>
-          </OpenScenes>
+          <ProjectGroups value={lists?.groups}>
+            <OpenScenes value={scenes}>
+              <LayerClipboardProvider>
+                {panels.map((tab) => (
+                  <ProjectPanel
+                    key={tab.id} id={tab.id} ownerId={ownerId}
+                    correction={tab === active ? correction : undefined} setCorrection={setCorrection} search={tab.search} active={tab === active}
+                    conversation={tab === active ? target.conversation : undefined}
+                    script={tab === active && script?.id === tab.id ? script : undefined}
+                    update={update} openProject={open}
+                  />
+                ))}
+              </LayerClipboardProvider>
+            </OpenScenes>
+          </ProjectGroups>
         </ProjectNavigation>
         {closing?.info && (
           <CloseProject title={closing.info.title} onClose={() => void close(closing, true)} onCancel={() => setClosingId(undefined)} />

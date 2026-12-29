@@ -1,7 +1,7 @@
 "use node";
 import { requestWithAnnotations } from "../../agent/annotations";
 import { drawingCards, visualContinuity } from "../../agent/continuity";
-import { mentionedPages } from "../../agent/narrative";
+import { continuationPage, mentionedPages } from "../../agent/narrative";
 import type { Drawing } from "../../agent/validate";
 import { maxDrawingReferences } from "../../storage/directRequest";
 import { internal } from "../_generated/api";
@@ -62,8 +62,10 @@ export function referenceInputs(
   if (drawing) {
     const mentioned = mentionedPages(requestWithAnnotations(turn.text, turn.annotations));
     const selected = drawing.continuity?.pages;
+    const start = continuationPage(turn.operations);
+    const prior = start ? story.filter(p => p.page <= start) : story;
     pages = drawing.edit ? [] : selected ? story.filter(p => selected.includes(p.page)) :
-      inputs.some(input => input.page) ? [] : story.filter(({ page }, i) => i === story.length - 1 || mentioned.has(page)).slice(-2);
+      inputs.some(input => input.page) ? [] : prior.filter(({ page }, i) => i === prior.length - 1 || mentioned.has(page)).slice(-2);
   }
   for (const { page, preview } of pages) {
     if (!preview || inputs.some(({ fileId }) => fileId === preview)) continue;

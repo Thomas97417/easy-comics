@@ -1,5 +1,4 @@
-import { useContext } from "react";
-import { StoryStudio } from "../script/story-studio";
+import { useStoryReview } from "./use-story-review";
 import { Check, ChevronUp, LoaderCircle, X } from "lucide-react";
 import { isImageCommand, type AgentPlan } from "@my-better-t-app/backend/agent/commands";
 import type { ProviderConnections } from "@my-better-t-app/backend/agent/models";
@@ -9,7 +8,10 @@ import { illustrationTargets } from "@/lib/comic/agent/activity";
 import { organizeStoryboard } from "@/lib/comic/agent/storyboard";
 import type { ComicPage } from "@/lib/comic/model";
 import { GeneratedImages } from "./message-images";
+import { DrawingActivity } from "./drawing-activity";
 import { Storyboard } from "./storyboard";
+import { LiveReply } from "./live-reply";
+import { StoryBatch, StoryProposals } from "./story-proposals";
 import { PlanningActivity } from "./planning-activity";
 import { WorkPlanPanel } from "./work-plan-panel";
 import { TraceNavigation } from "./trace-navigation";
@@ -35,6 +37,8 @@ type Props = {
   loadingEarlier: boolean;
   visible: boolean;
   busy: boolean;
+  archived?: boolean;
+  storyEnabled?: boolean;
   run: (action: () => Promise<unknown>) => void;
   check: (plan: AgentPlan) => void;
   proposal: ReturnType<typeof useProposal>;
@@ -53,6 +57,7 @@ function TurnSummary({ turn }: { turn: Turn }) {
       {completed && (
         <span className="inline-flex items-center gap-1">
           <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+          {!!turn.storyProposals?.length && "Planches · "}
           {turn.status === "applied" ? turn.excluded?.length ? "Appliquée en partie" : "Appliquée au projet" : "Proposition écartée"}
         </span>
       )}
@@ -80,18 +85,23 @@ export function Messages({
   loadingEarlier,
   visible,
   busy,
+  archived,
+  storyEnabled,
   run,
   check,
   proposal,
   connections,
   openConnections,
 }: Props) {
-  const author = useContext(StoryStudio);
+  const review = useStoryReview({ draftKey, archived, storyEnabled, busy, run });
+  const { author } = review;
   const messages = pending ? [...turns, pending] : turns;
-  const latest = messages.at(-1)?.requestId ?? turns.at(-1)?._id;
+  const last = pending ? undefined : turns.at(-1);
+  const latest = messages.at(-1)?.requestId ?? last?._id;
 
   return (
-    <MessageViewport visible={visible} latest={latest}>
+    <MessageViewport visible={visible} latest={latest}
+      footer={last?.storyProposals?.length ? <StoryBatch turn={last} review={review} pinned /> : null}>
       {(loadEarlier || loadingEarlier) && (
         <div className="mx-auto max-w-3xl px-5 py-2">
           <Button
@@ -127,11 +137,11 @@ export function Messages({
                 director={current ? proposal.director : undefined}>
                 <PlanningActivity turn={turn} targets={targets} preview={current ? proposal.director.current : undefined} />
               </TraceNavigation>
-              {current && turn.status === "planning" && turn.partial && (
-                <p className="whitespace-pre-wrap" aria-busy="true">{turn.partial}</p>
-              )}
+              {current && turn.status === "planning" && !plan && <LiveReply turn={turn} />}
               {plan && <p className="whitespace-pre-wrap">{plan.message}</p>}
-              {author && plan && !plan.commands.length && (
+              {plan && turn.storyProposals?.length ? (
+                <StoryProposals turn={turn} review={review} latest={last === turn} />
+              ) : author && plan && !plan.commands.length && (
                 <Button variant="link" className="h-auto cursor-pointer p-0 text-[11px]" onClick={() => author.collect(plan.message)}>
                   + Garder comme idée du chapitre
                 </Button>
@@ -152,6 +162,9 @@ export function Messages({
                   connections={connections}
                   openConnections={openConnections}
                 />
+              )}
+              {current && (turn.status === "drawing" || turn.status === "failed") && count > 0 && (
+                <DrawingActivity turn={turn} sheets={sheets} targets={targets} />
               )}
               <GeneratedImages
                 draftKey={draftKey}

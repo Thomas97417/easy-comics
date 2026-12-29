@@ -1,9 +1,9 @@
 import { fileId } from "../files/model";
-import { ConvexError, v } from "convex/values";
+import { ConvexError, getConvexSize, v } from "convex/values";
 import { reserve, settle } from "../billing/quota";
 import { internalMutation, mutation, type MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
-import { closeOperations, closePlanning, planningOperation, planningUsage } from "../../agent/activity";
+import { clearDraft, closeOperations, closePlanning, planningOperation, planningUsage } from "../../agent/activity";
 import { planDetail } from "../../agent/activity-details";
 import { contextSchema, planSchema } from "../../agent/commands";
 import { attemptCharge, chatCosts, imageTotals } from "../../agent/costs";
@@ -14,7 +14,8 @@ import { activeFor, findThread } from "./access";
 import { invalidateOpenRouterBalance, missingConnection, sealedProviderKey } from "./credentials";
 import { rememberNarrative } from "./memory";
 import { planningHistory } from "./review";
-import { narrativeNote, planningDraft } from "./tables";
+import { narrativeNote, planningDraft, storyProposal } from "./tables";
+import { discardBoards, loadBoards } from "./storyWorkspace";
 import { schedule } from "./turns";
 
 const ticket = { id: v.id("agentTurns"), step: v.number() };
@@ -112,7 +113,8 @@ export const take = internalMutation({
         ],
       }),
     });
-    return { turn, history, sealed, provider, suggestTitle };
+    const boards = turn.workspace && !turn.plan && !turn.checkpoint ? await loadBoards(ctx, turn) : undefined;
+    return { turn, history, sealed, provider, suggestTitle, boards };
   },
 });
 
@@ -145,7 +147,9 @@ export const pause = mutation({
 export const advance = internalMutation({
   args: {
     ...ticket, operations: v.array(planningOperation),
-    next: v.union(v.object({ draft: planningDraft }), v.object({ pendingInput: v.string() })),
+    next: v.union(v.object({ draft: planningDraft }), v.object({
+      pendingInput: v.string(), storyProposals: v.optional(v.array(storyProposal)),
+    })),
   },
   handler: async (ctx, { id, step, operations, next }): Promise<boolean> => {
     const turn = await ctx.db.get(id);
@@ -165,14 +169,22 @@ export const advance = internalMutation({
       };
     }
     if (turn.pauseRequested) {
-      await pausePlanning(ctx, { ...turn, checkpoint, operations });
+      await pausePlanning(ctx, { ...turn, checkpoint, operations, planningUsage: clearDraft(turn.planningUsage) });
       return true;
     }
-    await settle(ctx, turn);
-    await ctx.db.patch(id, {
-      checkpoint, operations, partial: undefined, running: false, step: step + 1,
+    const update = {
+      checkpoint, operations, partial: undefined, planningUsage: clearDraft(turn.planningUsage), running: false, step: step + 1,
       pendingInput: "pendingInput" in next ? next.pendingInput : undefined,
-    });
+      ...("pendingInput" in next && next.storyProposals && { storyProposals: next.storyProposals }),
+    };
+    // Measure the actual handoff (including system fields) before committing
+    // the successor. A storage failure must not look like a provider outage.
+    if (getConvexSize({ ...turn, ...update, reservation: undefined }) > 1024 * 1024) {
+      await failTurn(ctx, turn, "Le contexte de cette préparation est trop volumineux. Réduisez les références ou divisez la demande.");
+      return false;
+    }
+    await settle(ctx, turn);
+    await ctx.db.patch(id, update);
     await schedule(ctx, id, step + 1);
     return true;
   },
@@ -244,9 +256,11 @@ export const complete = internalMutation({
       if (notes?.length) await rememberNarrative(ctx, turn, notes);
       await ctx.db.patch(id, {
         running: false, partial: undefined, checkpoint: undefined, plan, status, imagePrice,
+        workspace: await discardBoards(ctx, turn),
         // A stop may race the final response. Keep it available for manual review.
         ...(turn.pauseRequested && { pauseRequested: undefined, settings: { ...turn.settings, direct: false, director: false } }),
-        planningUsage: closePlanning(turn.planningUsage, planDetail(parsed)),
+        planningUsage: closePlanning(turn.planningUsage, turn.storyProposals?.length && !parsed.commands.length
+          ? "Proposition pour Trame" : planDetail(parsed)),
         // Only final plan validation supersedes an invalid simulation. Layout checks are independent.
         operations: closeOperations(turn.operations, "interrupted")?.map(op =>
           op.tool === "proposeChanges" && op.status === "review" && op.invalidPlan && parsed.commands.length

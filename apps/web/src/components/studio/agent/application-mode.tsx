@@ -87,7 +87,7 @@ export function ApplicationMode({ direct, disabled, onChange, director, setDirec
         </DropdownMenuGroup>
         <DropdownMenuSeparator className="mx-1 my-1" />
         <p className="px-2 py-1 text-[11px] leading-4 text-muted-foreground">
-          Générer des images exige votre accord.
+          Les images et les modifications de Trame et des fiches nécessitent votre accord.
         </p>
       </StudioMenu>
     </DropdownMenu>

@@ -96,13 +96,13 @@ export function DisplayControls({ views }: { views: StudioViews }) {
       </div>
     );
   }
-  const label = views.restore ? "Quitter la vue complète" : "Scinder la vue";
+  const label = views.maximized ? "Quitter la vue complète" : "Scinder la vue";
   return (
     <div className="flex shrink-0 items-center rounded-full bg-foreground/[0.07]">
       <Button variant="ghost" title={label} aria-label={label}
         className="h-8 gap-1.5 rounded-l-full rounded-r-none pr-1 pl-3 text-[13px] font-normal"
-        onClick={() => views.restore ? views.restore() : views.pin("chat")}>
-        {views.restore ? <Minimize className="size-3.5" /> : <PanelRight className="size-3.5" />}
+        onClick={views.split}>
+        {views.maximized ? <Minimize className="size-3.5" /> : <PanelRight className="size-3.5" />}
         <span className="@max-[855px]/studio:hidden">{label}</span>
       </Button>
       <SplitMenu views={views} />

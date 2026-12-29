@@ -34,7 +34,7 @@ export function WorkPlanPanel({ turn, plan, proposal }: { turn: Args[0]; plan?: 
   const done = steps.filter(s => s.state === "done").length;
   const completed = turn.status === "applied" || turn.status === "dismissed";
   const active = steps.find(s => s.state === "running" || s.state === "waiting" || s.state === "error");
-  const expanded = open ?? !completed;
+  const expanded = open ?? (!completed && turn.status !== "planning" && turn.status !== "drawing");
   return (
     <Collapsible open={expanded} onOpenChange={setOpen} className="rounded-lg border bg-muted/25 px-3 py-2.5">
       <CollapsibleTrigger className="group flex w-full cursor-pointer items-center gap-2 rounded-sm text-left text-xs font-semibold focus-visible:outline-ring">

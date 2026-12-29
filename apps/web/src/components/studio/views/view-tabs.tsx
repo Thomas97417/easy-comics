@@ -104,19 +104,19 @@ function ViewTab({ id, editor, selection, views }: ViewTabProps & { id: StudioVi
   );
 }
 
-function ChatChevron({ restore }: { restore?: () => void }) {
-  if (!restore) {
+function ChatChevron({ views }: { views: StudioViews }) {
+  if (!views.canSplit) {
     return (
       <ChevronRight aria-hidden="true"
         className="size-4 shrink-0 text-muted-foreground @min-[455px]/strip:mx-1.5 [&+div]:before:hidden" />
     );
   }
 
-  const label = "Restaurer la vue partagée";
+  const label = views.maximized ? "Restaurer la vue partagée" : "Afficher l’agent avec " + viewInfo[views.chatPartner].label;
   return (
     <Tooltip>
       <TooltipTrigger delay={250} render={
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} onClick={restore}
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} onClick={views.split}
           className="cursor-pointer rounded-full text-muted-foreground hover:text-foreground [&+div]:before:hidden">
           <ChevronRight />
         </Button>
@@ -129,11 +129,11 @@ function ChatChevron({ restore }: { restore?: () => void }) {
 }
 
 export function ViewTabs({ pinned, ...props }: ViewTabProps & { pinned?: boolean }) {
-  const { left, tabs, canSplit, restore } = props.views;
+  const { left, tabs } = props.views;
   return tabs.filter(id => pinned ? id === left : id !== left).map(id => (
     <Fragment key={id}>
       <ViewTab id={id} {...props} />
-      {id === "chat" && !left && <ChatChevron restore={canSplit ? restore : undefined} />}
+      {id === "chat" && !left && <ChatChevron views={props.views} />}
     </Fragment>
   ));
 }

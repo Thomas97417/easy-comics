@@ -11,6 +11,11 @@ export type ActivityStep = {
   correctedCommands?: number[];
   label: string;
   tool?: Operation["tool"];
+  toolCall?: boolean;
+  creativeNote?: string;
+  continueFrom?: number;
+  cardIndex?: number;
+  board?: PlanningOperation["board"];
   status: Operation["status"];
   startedAt?: number;
   durationMs?: number;

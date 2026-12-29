@@ -21,7 +21,8 @@ import { maxVisualCards } from "../../agent/cards";
 import { requireProvider } from "./credentials";
 import { snapshotNarrative } from "./memory";
 import { retouchSources, reviewedPlan } from "./review";
-import { appliedLinks, cardId, cardScope, conversationArgs, currentSettings, narrativeInput, references, settings } from "./tables";
+import { appliedLinks, cardId, cardScope, conversationArgs, currentSettings, narrativeInput, references, settings, storyInput } from "./tables";
+import { discardBoards, storeBoards } from "./storyWorkspace";
 
 const planChanges = v.array(v.object({ index: v.number(), value: v.string() }));
 
@@ -46,6 +47,7 @@ export const send = mutation({
     expectedModels: v.optional(v.object({ chatModel: v.string(), imageModel: v.string(), director: v.optional(v.boolean()) })),
     expectedCardIds: v.optional(v.array(cardId)),
     context: v.string(),
+    workspace: v.optional(storyInput),
     narrative: v.optional(v.array(narrativeInput)),
     revisionOf: v.optional(v.id("agentTurns")),
     annotations: v.optional(v.array(annotation)),
@@ -55,7 +57,7 @@ export const send = mutation({
   handler: async (
     ctx,
     {
-      draftKey, seriesId, conversationKey, requestId, text, context, narrative, attachments, referencePages, sources,
+      draftKey, seriesId, conversationKey, requestId, text, context, workspace, narrative, attachments, referencePages, sources,
       revisionOf, annotations, annotationImages, changes, expectedModels, expectedCardIds, initialSettings, initialDisabledCardIds,
     },
   ): Promise<Id<"agentTurns">> => {
@@ -70,7 +72,7 @@ export const send = mutation({
     if (prior) return prior._id;
     await rateLimiter.limit(ctx, "agentRequest", { key: scope.ownerId, throws: true });
     // The first message and its thread commit together, including any settings chosen in the composer.
-    const { cards: projectCards } = await writableLibrary(ctx, scope, seriesId);
+    const { cards: projectCards, series } = await writableLibrary(ctx, scope, seriesId);
     if (initialDisabledCardIds && (!initialSettings || initialDisabledCardIds.length > projectCards.length ||
         new Set(initialDisabledCardIds).size !== initialDisabledCardIds.length ||
         initialDisabledCardIds.some((id) => !projectCards.some((card) => card._id === id)))) {
@@ -142,6 +144,7 @@ export const send = mutation({
     // Older clients could attach private series notes along with the recap.
     // The conversation switch is now the sole source of this context.
     delete data.seriesNotes;
+    if (!narrative || thread.settings.includeMemory === false) delete data.memoryScope;
     if (thread.settings.includeStoryPlan === false) delete data.storyPlan;
     validateStudioAnnotations(data, studioNotes);
     if (sources.some(({ layerId }) => !isImageSource(data, studioNotes, layerId))) {
@@ -167,11 +170,12 @@ export const send = mutation({
       throw new ConvexError("Les fiches actives ont changé. Vérifiez les références avant de renvoyer.");
     }
     // Future plot points guide the planner only. Never append them to every drawing prompt.
-    const storyGuide = activeCards.find((card) => card.kind === "story")?.description;
-    const cards = activeCards.flatMap(({ kind, name, description, image, draftKey: origin }) =>
-      kind === "story" ? [] : [{
-        kind, name, description, image, imageDraftKey: image && origin !== draftKey ? origin : undefined,
-      }]);
+    const guide = activeCards.find((card) => card.kind === "story");
+    const storyGuide = guide?.description;
+    const visual = activeCards.flatMap(({ _id, kind, name, description, image, draftKey: origin }) =>
+      kind === "story" ? [] : [{ _id, kind, name, description, image,
+        imageDraftKey: image && origin !== draftKey ? origin : undefined }]);
+    const cards = visual.map(({ _id, ...card }) => card);
     if (cards.length > maxVisualCards)
       throw new ConvexError("Choisissez au maximum huit fiches de personnages et de styles dans Références.");
     const request = comicText(text, maxRequestLength, "La demande", !annotations?.length)
@@ -198,6 +202,11 @@ export const send = mutation({
       sources,
       cards,
       storyGuide,
+      workspace: workspace && {
+        seriesId: series?._id,
+        cardIds: [...visual.map(c => c._id), ...(guide ? [guide._id] : [])],
+        ...(thread.settings.includeStoryPlan !== false && await storeBoards(ctx, scope, workspace)),
+      },
       status: "planning",
       outputs: [],
       step: 0,
@@ -283,6 +292,7 @@ export const resume = mutation({
     });
     await ctx.db.patch(id, {
       status: turn.plan ? "drawing" : "planning",
+      storyProposals: turn.plan || turn.checkpoint ? turn.storyProposals : undefined,
       retries, planningUsage: image ? turn.planningUsage : undefined,
       activity: turn.plan ? turn.activity : undefined,
       operations: image ? turn.operations?.filter(op => op.tool !== "illustration" || op.image !== image)
@@ -308,10 +318,12 @@ export const finish = mutation({
       throw new ConvexError("Comparaison indisponible.");
     const checked = applied && (links || excluded?.length) ? reviewedPlan(turn, excluded ?? [], [], links) : undefined;
     const rejected = checked?.excluded.length ? checked.excluded : undefined;
+    if (!turn.plan) await discardBoards(ctx, turn);
     await ctx.db.patch(id, {
       links: applied ? links : undefined,
       status: applied ? "applied" : "dismissed", running: false, partial: undefined, excluded: rejected,
       checkpoint: undefined, pendingInput: undefined, pauseRequested: undefined,
+      ...(!turn.plan && { workspace: undefined, storyProposals: undefined }),
       directorCheckpoint: undefined, directorCalling: undefined,
       ...(turn.direction && applied && {
         plan: after ? turn.direction.plan : turn.plan,

@@ -1,18 +1,17 @@
 "use node";
-import { isDeepStrictEqual } from "node:util";
-import { parsePartialJSON, type ChatMiddleware, type ModelMessage } from "@tanstack/ai";
-import { planningTools, type PlanningOperation, type PlanningUsage } from "../../agent/activity";
-import { checkScope, layoutFocus, toolDetail, toolFocus, toolTarget } from "../../agent/activity-details";
+import { StandardSchemaValidationError, type ChatMiddleware, type ModelMessage } from "@tanstack/ai";
+import { studioToolNames, type PlanningOperation, type PlanningUsage } from "../../agent/activity";
+import { layoutFocus, readingResult, toolDetail, toolFocus, toolTarget } from "../../agent/activity-details";
 import type { AgentContext } from "../../agent/commands";
 import { attemptCharge } from "../../agent/costs";
 import { providerForModel } from "../../agent/models";
 import type { Doc } from "../_generated/dataModel";
 import { ProviderError, type Reference } from "./generation";
+import { planStream } from "./planStream";
+import { toolRounds, type ToolHistory } from "./toolRounds";
+import { writingStream } from "./writingStream";
 
-const maxTools = 8;
-
-type Consultation = { name: PlanningOperation["tool"]; args: unknown; call: number; index: number };
-export type ToolHistory = { messages: ModelMessage[]; consulted: Consultation[]; closed: boolean };
+export type { ToolHistory } from "./toolRounds";
 
 // Only an actual SDK tool round can produce this value, never JSON from the model.
 export class ToolRound {
@@ -45,19 +44,14 @@ export function trackPlanning(...args: Parameters<typeof startPlanning>) {
 
 export function startPlanning(
   turn: Doc<"agentTurns">, publish: Publish,
-  { context, pages, director, history }: {
+  { context, pages, director, history, boards }: {
+    boards?: { chapter?: string; series?: string };
     context?: AgentContext; pages?: Reference[]; director?: boolean; history?: ToolHistory;
   } = {},
 ) {
   const operations = director ? [] : (turn.operations ?? []).filter((op): op is PlanningOperation => op.tool !== "illustration");
-  // Provider IDs, tool inputs and results must stay out of public progress.
-  const pending = new Map<string, number>();
-  const checks = new Map<number, { scope: string; call: number }>();
-  const consulted = history?.consulted ?? [];
-  for (const { index, name, args, call } of consulted) {
-    const scope = checkScope(name, args);
-    if (scope) checks.set(index, { scope, call });
-  }
+  // Only explicitly selected prose may leave the tool stream. Keep raw inputs and results private.
+  const rounds = toolRounds(history, operations, boards, turn.storyProposals);
   let published = Promise.resolve();
   let lastCall: Pick<PlanningOperation, "startedAt" | "cost"> = { startedAt: Date.now() };
   let calls = 0;
@@ -68,17 +62,17 @@ export function startPlanning(
   const startedAt = prior?.startedAt ?? Date.now();
   let tokens = 0;
   let spent = 0;
-  let toolsClosed = history?.closed ?? false;
-  let partial = "";
-  let nextUpdate = 0;
-  let updates = 0;
+  const writing = writingStream(boards, prior?.writing?.filter(group =>
+    turn.storyProposals?.some(proposal => proposal.scope === group.scope)));
+  let stream = planStream(writing);
 
   const included = providerForModel(turn.settings.chatModel) === "trame";
   function send(usageCost?: number) {
+    const { partial, ...preview } = stream.current;
     const update: Progress = {
       operations: operations.map(op => ({ ...op })), partial, calls: (turn.calls ?? 0) + calls,
       planningUsage: {
-        startedAt, calls: (prior?.calls ?? 0) + calls, tokens: (prior?.tokens ?? 0) + tokens,
+        ...preview, startedAt, calls: (prior?.calls ?? 0) + calls, tokens: (prior?.tokens ?? 0) + tokens,
         cost: included ? "included" : { amount: (priorCost?.amount ?? 0) + spent, known: (priorCost?.known ?? true) && priced === calls },
       },
       spent: turn.spent + (included ? 0 : spent), tokens: (turn.tokens ?? 0) + tokens,
@@ -93,86 +87,87 @@ export function startPlanning(
   }
 
   const lastOperation = () => operations[operations.length - 1];
+  // A JSON retry may still produce the missing Trame tool calls. Keep the
+  // normal tool guards and live preview even while its correction is visible.
+  const priorOperation = lastOperation();
+  const retry = history?.retryAfter !== undefined && history.retryAfter === prior?.calls &&
+    priorOperation?.tool === "repairPlan" && priorOperation.status === "running" ? priorOperation : undefined;
   const inStep = () => {
     const op = lastOperation();
-    return director || (op?.status === "running" &&
+    return director || (op !== retry && op?.status === "running" &&
       (op.tool === "repairPlan" || op.tool === "planBatch" || op.tool === "planLettering" || op.tool === "reviewGraphics"));
   };
   const middleware: ChatMiddleware = {
     name: "atelier",
     async onConfig(ctx, config) {
       if (ctx.phase !== "beforeModel") return;
+      const tools = config?.tools.filter(tool => rounds.available(tool.name));
       if (!inStep() && config?.tools.length) {
-        // If a round yielded no new lookup, give the agent one chance to answer
-        // from the existing results. Some providers can ignore toolChoice.
-        if (toolsClosed) throw new ProviderError("L’agent répète ses consultations. Préparation arrêtée pour éviter une boucle.");
-        const previous = (prior?.calls ?? 0) + calls;
-        toolsClosed = consulted.length >= maxTools || (previous > 0 && !consulted.some(item => item.call === previous));
+        // A provider ignoring toolChoice must never start another paid call.
+        if (rounds.closed) throw new ProviderError("L’agent répète ses consultations. Préparation arrêtée pour éviter une boucle.");
+        rounds.checkProgress((prior?.calls ?? 0) + calls, !!tools?.length);
       }
       calls++;
       lastCall = { startedAt: Date.now() };
-      partial = "";
+      stream = planStream(writing);
       // Recheck cancellation and reserve quota before each paid call, including after local tools.
       await send();
-      if (toolsClosed && !inStep()) return { toolChoice: "none" };
+      if (rounds.closed && !inStep()) return {
+        toolChoice: "none",
+        systemPrompts: [
+          "Les consultations sont terminées. Conclus avec les résultats disponibles en JSON. Signale les demandes restées sans proposition validée.",
+          ...config.systemPrompts,
+        ],
+      };
+      if (tools?.length && tools.length !== config.tools.length) return { tools };
     },
     async onBeforeToolCall(_, { toolName, toolCallId, args }) {
-      if (toolsClosed || consulted.length >= maxTools)
-        return { type: "skip", result: { error: "Limite des outils atteinte. Utilise les résultats disponibles." } };
-      const tool = planningTools.find((name) => name === toolName);
+      const tool = studioToolNames.find((name) => name === toolName);
       if (!tool) return;
-      // Only a previous round has returned results the model can reuse.
-      const call = (prior?.calls ?? 0) + calls;
-      if (consulted.some(item => item.call < call && item.name === tool && isDeepStrictEqual(item.args, args))) {
-        return { type: "skip", result: { error: "Consultation déjà effectuée. Réutilise son résultat." } };
+      const skip = rounds.begin(tool, toolCallId, args, (prior?.calls ?? 0) + calls);
+      stream = planStream(writing);
+      if (skip) {
+        writing.finish(toolCallId, false);
+        await send();
+        return { type: "skip", result: { error: skip } };
       }
-      consulted.push({ name: tool, args, call, index: operations.length });
-      const scope = checkScope(tool, args);
-      if (scope) checks.set(operations.length, { scope, call });
-      pending.set(toolCallId, operations.length);
+      writing.executing(toolCallId, tool, args);
       const page = tool === "getPagePreview" && args && typeof args === "object" && "page" in args ? args.page : undefined;
+      const reference = typeof page === "number" && Number.isSafeInteger(page) ? pages?.[page - 1]?.file : undefined;
+      const source = reference && turn.narrative?.find(p => p.preview === reference);
       operations.push({
-        tool, startedAt: Date.now(), status: "running", target: toolTarget(tool, args, context),
-        focus: toolFocus(tool, args, context),
-        reference: typeof page === "number" && Number.isSafeInteger(page) ? pages?.[page - 1]?.file : undefined,
+        tool, toolCall: true, startedAt: Date.now(), status: "running",
+        target: source ? "Page " + source.page : toolTarget(tool, args, context),
+        focus: toolFocus(tool, args, context), reference,
       });
       await send();
     },
-    async onAfterToolCall(_, { toolCallId, ok, result, duration }) {
-      const index = pending.get(toolCallId);
-      if (index === undefined) return;
-      pending.delete(toolCallId);
+    async onAfterToolCall(_, { toolCallId, ok, result, duration, error }) {
+      const item = rounds.take(toolCallId);
+      if (!item) return;
+      const { index } = item;
       const status = !ok || needsReview(result) ? "review" : "done";
       const op = operations[index];
+      const path = error instanceof StandardSchemaValidationError ? error.issues[0]?.path : undefined;
+      const field = path?.filter(key => typeof key === "string").pop();
       const invalid = op.tool === "proposeChanges" && result && typeof result === "object" && "valid" in result && result.valid === false;
       operations[index] = {
-        ...op, status, durationMs: duration, detail: toolDetail(op.tool, result, ok, context),
+        ...op, status, durationMs: duration, detail: toolDetail(op.tool, result, ok, context, field),
         focus: op.tool === "validateLayout" && ok ? layoutFocus(result, context) ?? op.focus : op.focus,
+        ...(status === "done" && readingResult(op.tool, result, turn, boards)),
         invalidPlan: invalid ? true : undefined,
       };
-      const check = checks.get(index);
-      if (check && status === "done") {
-        for (const [i, earlier] of checks) {
-          if (earlier.call < check.call && earlier.scope === check.scope && operations[i].status === "review")
-            operations[i] = { ...operations[i], status: "corrected" };
-        }
-      }
+      writing.finish(toolCallId, status === "done" && !!result && typeof result === "object" &&
+        "pendingApproval" in result && result.pendingApproval === true);
+      rounds.finish(item, result);
       await send();
     },
     async onChunk(ctx, chunk) {
-      // Only display the assistant's public message. Commands, arguments and
-      // reasoning never reach the panel before validation.
-      if (inStep() || chunk.type !== "TEXT_MESSAGE_CONTENT" || Date.now() < nextUpdate || updates >= 30) return;
-      const draft = parsePartialJSON(ctx.accumulatedContent);
-      if (typeof draft?.message !== "string") return;
-      nextUpdate = Date.now() + 450;
-      if (partial === draft.message) return;
-      partial = draft.message.slice(0, 4000);
-      updates++;
-      await send();
+      if (director || (inStep() && lastOperation()?.tool === "repairPlan")) return;
+      if (stream.read(chunk, ctx.accumulatedContent, !inStep())) await send();
     },
     async onUsage(_, usage) {
-      const phase = inStep() ? lastOperation() : undefined;
+      const phase = inStep() ? lastOperation() : retry;
       const cost = typeof usage.cost === "number" && Number.isFinite(usage.cost) ? usage.cost : undefined;
       lastCall.cost = attemptCharge(turn.settings.chatModel, cost);
       if (phase?.status === "running") phase.cost = lastCall.cost;
@@ -185,13 +180,12 @@ export function startPlanning(
     },
   };
   return {
-    middleware, operations,
-    history: (messages: ModelMessage[]): ToolHistory => ({
-      messages: [...(history?.messages ?? []), ...messages], consulted, closed: toolsClosed,
-    }),
+    middleware, operations, retry,
+    retryProposal: () => rounds.retryProposal((prior?.calls ?? 0) + calls),
+    history: rounds.history,
     get lastCall() { return lastCall; },
-    flush() {
-      partial = "";
+    flush(message = "") {
+      stream = planStream(writing, message);
       return send();
     },
   };

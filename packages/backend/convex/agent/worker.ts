@@ -1,4 +1,5 @@
 "use node";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { configured, discard } from "../files/storage";
 import { storeDirectImage, storeRouterImage } from "../files/illustrations";
 import type { FileId } from "../files/model";
@@ -15,8 +16,23 @@ import * as direct from "./direct";
 import { checkPlan, planningInput, ProviderError } from "./generation";
 import * as openrouter from "./openrouter";
 import { planRequest, type PendingInput } from "./planner";
+import type { StoryWriting } from "./storyTools";
 import { references, retouchReferences } from "./references";
 import { seal, unseal } from "./vault";
+
+// A long exploration can outgrow a Convex document. Compress the private
+// handoff before encryption without dropping tool results or splitting calls.
+function pack(input: PendingInput) {
+  const json = JSON.stringify(input);
+  if (!("history" in input) || json.length < 16_384) return json;
+  const compressed = "z:" + deflateRawSync(json).toString("base64");
+  return compressed.length < json.length ? compressed : json;
+}
+
+function unpack(input: string): PendingInput {
+  const json = input.startsWith("z:") ? inflateRawSync(Buffer.from(input.slice(2), "base64")).toString("utf8") : input;
+  return JSON.parse(json);
+}
 
 export const run = internalAction({
   args: { id: v.id("agentTurns"), step: v.number() },
@@ -37,17 +53,24 @@ export const run = internalAction({
         // Tool messages and rejected commands are private to the next worker.
         // Bind the encrypted hand-off to its owner, turn, provider and ticket.
         const scope = (step: number) => JSON.stringify([turn.ownerId, turn._id, step]);
-        const pending: PendingInput | undefined = turn.pendingInput
-          ? JSON.parse(unseal(scope(ticket.step), turn.pendingInput, provider)) : undefined;
+        const pending = turn.pendingInput ? unpack(unseal(scope(ticket.step), turn.pendingInput, provider)) : undefined;
+        const writing: StoryWriting | undefined = job.boards && {
+          boards: job.boards, drafts: [...turn.storyProposals ?? []],
+          lookup: turn.workspace?.chapters?.attach
+            ? input => ctx.runQuery(internal.agent.storySeries.lookup, { id: turn._id, ...input })
+            : undefined,
+        };
         const result = await planRequest(
           key, turn, text, context, inputs,
           (progress) => ctx.runMutation(steps.progress, { ...ticket, ...progress }),
-          job.suggestTitle, pending,
+          job.suggestTitle, pending, writing,
         );
         const { operations, notes, title } = result;
         if ("pending" in result) {
-          const pendingInput = seal(scope(ticket.step + 1), JSON.stringify(result.pending), provider);
-          await ctx.runMutation(steps.advance, { ...ticket, operations, next: { pendingInput } });
+          const pendingInput = seal(scope(ticket.step + 1), pack(result.pending), provider);
+          await ctx.runMutation(steps.advance, { ...ticket, operations, next: {
+            pendingInput, storyProposals: writing?.drafts.length ? writing.drafts : undefined,
+          } });
           return;
         }
         const { plan, drawings } = checkPlan(result.plan, context);

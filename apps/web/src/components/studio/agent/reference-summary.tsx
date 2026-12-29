@@ -20,6 +20,10 @@ export function referenceSummary(preview: ReferencePreview) {
 
   for (const { kind } of included) {
     if (kind === "plan") {
+      if (preview.sharing.editable) {
+        conversation.push({ kind, Icon: Waypoints, label: "Trame", detail: "Trame · Cartes, liens et textes" });
+        continue;
+      }
       const parts = preview.plan.parts;
       const sources = parts.map(part => part.label).join(", ");
       const detail = "Extraits de la trame · " + sources;
@@ -27,7 +31,9 @@ export function referenceSummary(preview: ReferencePreview) {
     }
     if (kind === "memory") {
       const pages = comicPages(preview.story.length);
-      conversation.push({ kind, Icon: BookOpen, label: "Mémoire · " + pages, detail: "Mémoire narrative · " + pages });
+      const end = preview.wholeChapter && preview.story.at(-1)?.number;
+      conversation.push({ kind, Icon: BookOpen, label: "Mémoire · " + pages,
+        detail: "Mémoire narrative · " + pages + (end ? " · Fin du récit p. " + end : "") });
     }
     if (kind === "guide") {
       conversation.push({ kind, Icon: Globe2, label: storyGuideName, detail: storyGuideName + " · Texte entier" });

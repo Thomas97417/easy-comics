@@ -1,30 +1,19 @@
 import { cardText } from "@my-better-t-app/backend/story-content";
-import type { Beat, StoryLink, StoryPlan, StoryThread } from "@my-better-t-app/backend/story-plan";
+import { cardBox, cardHeight, gapX, gapY } from "@my-better-t-app/backend/story-graph";
+import { emptyPlan, type Beat, type StoryLink, type StoryPlan, type StoryThread } from "@my-better-t-app/backend/story-plan";
 import type { Comic } from "../model";
 
 export type { Beat, StoryLink, StoryPlan, StoryThread };
+export { cardBox, cardHeight, cardWidth, connect, nextBeat, patchBeat, removeBeat, stepX, stepY } from "@my-better-t-app/backend/story-graph";
 export type PlanChange = (current: StoryPlan) => StoryPlan;
 export type Scope = "chapter" | "series";
 
-export const emptyPlan: StoryPlan = {
-  threads: [{ id: "main", name: "Fil principal", color: "coral" }],
-  beats: [], links: [], summary: "",
-};
+export { emptyPlan };
 
 export function hasStoryContent(plan?: StoryPlan) {
   const initial = emptyPlan.threads[0];
   return !!plan && (!!plan.summary.trim() || !!plan.beats.length ||
     plan.threads.some(t => t.id !== initial.id || t.name !== initial.name || t.color !== initial.color));
-}
-
-export const cardWidth = 212;
-export const cardHeight = 134;
-const gapX = 104, gapY = 68;
-export const stepX = cardWidth + gapX;
-export const stepY = cardHeight + gapY;
-
-export function cardBox({ x, y, width = cardWidth, height = cardHeight }: Pick<Beat, "x" | "y" | "width" | "height">) {
-  return { x, y, width, height };
 }
 
 export function chapterPlan(comic: Comic): StoryPlan {
@@ -35,34 +24,6 @@ export function changePlan(comic: Comic, scope: Scope, update: PlanChange): Comi
   if (scope === "series") return { ...comic, seriesPlot: update(comic.seriesPlot ?? emptyPlan) };
   const { summary, ...plot } = update(chapterPlan(comic));
   return { ...comic, scenario: summary || undefined, plot };
-}
-
-export function nextBeat(plan: StoryPlan, source?: Beat, patch: Partial<Beat> = {}): Beat {
-  const thread = patch.thread ?? source?.thread ?? plan.threads[0].id;
-  const lane = plan.threads.findIndex(item => item.id === thread);
-  const last = source ?? plan.beats.filter(item => item.thread === thread).sort((a, b) => b.x - a.x)[0];
-  const x = last ? last.x + cardBox(last).width + gapX : 0;
-  let y = last?.y ?? lane * stepY;
-  const occupied = plan.beats.map(cardBox).filter(b => x < b.x + b.width + 20 && x + cardWidth + 20 > b.x);
-  for (const box of occupied.sort((a, b) => a.y - b.y)) {
-    if (y < box.y + box.height + 20 && y + cardHeight + 20 > box.y) y = box.y + box.height + gapY;
-  }
-  return { id: crypto.randomUUID(), title: "", type: "Idée", body: "", character: "", x, y, thread, ...patch };
-}
-
-export function connect(plan: StoryPlan, link: StoryLink) {
-  if (link.from === link.to || !plan.beats.some(b => b.id === link.from) || !plan.beats.some(b => b.id === link.to)) return plan;
-  const previous = plan.links.find(l => l.from === link.from && l.to === link.to);
-  if (previous?.relation === link.relation) return plan;
-  return { ...plan, links: previous ? plan.links.map(l => l === previous ? link : l) : [...plan.links, link] };
-}
-
-export function removeBeat(plan: StoryPlan, id: string): StoryPlan {
-  return { ...plan, beats: plan.beats.filter(b => b.id !== id), links: plan.links.filter(l => l.from !== id && l.to !== id) };
-}
-
-export function patchBeat(plan: StoryPlan, id: string, patch: Partial<Beat>) {
-  return { ...plan, beats: plan.beats.map(b => b.id === id ? { ...b, ...patch } : b) };
 }
 
 // Une ligne par fil. Les causes passent avant les conséquences, les boucles gardent leur ordre d’écriture.
