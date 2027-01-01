@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from "react";
 import { useResizeMeasurement } from "@/hooks/use-resize-measurement";
 import { clamp } from "@/lib/comic/geometry";
+import { moveById } from "@/lib/comic/order";
 import { studioSessionKey } from "@/lib/comic/studio-session";
 import {
   dismissView, initialViews, moveView, visit, type StudioView, type ViewHistory, type ViewLayout,
@@ -87,6 +88,16 @@ export function useStudioViews({ draftKey, ownerId, conversation, initial = "can
   function dismiss(view: StudioView) {
     setHistory(previous => dismissView(previous, view));
   }
+  function reorder(view: StudioView, target: StudioView | -1 | 1) {
+    setHistory(previous => {
+      const movable = left ? previous.tabs.filter(id => id !== left) : previous.tabs;
+      const ordered = moveById(movable, view, target);
+      if (ordered === movable) return previous;
+      // Garder la place du volet épinglé quand on quitte la vue partagée.
+      if (left) ordered.splice(previous.tabs.indexOf(left), 0, left);
+      return { ...previous, tabs: ordered };
+    });
+  }
 
   // Un nouveau lien vers une conversation prime sur la vue mémorisée du projet.
   if (focus !== conversation) {
@@ -96,7 +107,7 @@ export function useStudioViews({ draftKey, ownerId, conversation, initial = "can
 
   return {
     ref, columns, canvasWidth, resize: { min, max, value, onResize: (next: number) => setShare(next / width) },
-    left, main, tabs, showing, canSplit, single, reveal, pin, finishScript, leavePreview, inspectCanvas, dismiss, maximize,
+    left, main, tabs, showing, canSplit, single, reveal, pin, finishScript, leavePreview, inspectCanvas, dismiss, maximize, reorder,
     chatPartner, maximized: !!restore, split: () => restore ? open(restore) : pin("chat"),
     back: index > 0 ? () => move(-1) : undefined,
     forward: index + 1 < entries.length ? () => move(1) : undefined,

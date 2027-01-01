@@ -199,7 +199,7 @@ test("sur un écran étroit, le chevron ne s’affiche que si un onglet suit l�
   const arrow = button("Agent IA").parentElement.nextElementSibling;
   expect(arrow.matches("svg.lucide-chevron-right")).toBe(true);
   expect(arrow.getAttribute("aria-hidden")).toBe("true");
-  expect(arrow.nextElementSibling.contains(button("Trame"))).toBe(true);
+  expect(arrow.parentElement.nextElementSibling.contains(button("Trame"))).toBe(true);
   fireEvent.click(button("Fermer l’onglet Trame"));
   expect(arrow.isConnected).toBe(false);
   expect(button("Agent IA").getAttribute("aria-pressed")).toBe("true");
@@ -282,7 +282,7 @@ test("le bandeau suit la séparation et la vue complète restitue la paire et se
   expect(button("Trame").getAttribute("aria-pressed")).toBe("false");
   const arrow = restore();
   expect(arrow.previousElementSibling.contains(button("Agent IA"))).toBe(true);
-  expect(arrow.nextElementSibling.contains(button("Trame"))).toBe(true);
+  expect(arrow.parentElement.nextElementSibling.contains(button("Trame"))).toBe(true);
   fireEvent.click(arrow);
   expect(restore()).toBeNull();
   expect(separator().getAttribute("aria-valuenow")).toBe(width);

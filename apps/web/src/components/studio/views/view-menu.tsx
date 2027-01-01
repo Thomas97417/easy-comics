@@ -10,7 +10,7 @@ import { IconButton, StudioMenu } from "../studio-controls";
 import type { StudioViews } from "./use-studio-views";
 
 function Planches({ className }: ComponentProps<"img">) {
-  return <img src="/trame.svg" alt="" width={16} height={14} className={cn("shrink-0 object-contain", className)} />;
+  return <img src="/trame.svg" alt="" draggable={false} width={16} height={14} className={cn("shrink-0 object-contain", className)} />;
 }
 
 export const viewInfo = {

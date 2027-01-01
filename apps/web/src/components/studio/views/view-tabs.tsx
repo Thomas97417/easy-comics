@@ -1,5 +1,5 @@
 import { ChevronRight, X } from "lucide-react";
-import { Fragment, type KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
@@ -10,6 +10,7 @@ import { ActivityIcon } from "../agent/conversations/activity";
 import { ConversationPicker } from "../agent/conversations/picker";
 import type { useAgentConversations } from "../agent/use-agent-conversations";
 import { IconButton } from "../studio-controls";
+import { SortableViewTabs } from "./sortable-view-tabs";
 import type { StudioViews } from "./use-studio-views";
 import { viewInfo } from "./view-menu";
 
@@ -20,7 +21,7 @@ export type ViewTabProps = {
 };
 
 export function navigateTabs(event: KeyboardEvent<HTMLDivElement>) {
-  if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+  if (event.shiftKey || (event.key !== "ArrowRight" && event.key !== "ArrowLeft")) return;
   const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-view-tab]"));
   const index = buttons.indexOf(event.target as HTMLButtonElement);
   if (index < 0) return;
@@ -31,7 +32,7 @@ export function navigateTabs(event: KeyboardEvent<HTMLDivElement>) {
   if (next.getAttribute("aria-pressed") !== "true") next.click();
 }
 
-function ViewTab({ id, editor, selection, views }: ViewTabProps & { id: StudioView }) {
+function ViewTab({ id, editor, selection, views, description }: ViewTabProps & { id: StudioView; description?: string }) {
   const { label, Icon } = viewInfo[id];
   const { conversations, current, selected, draftId, select } = selection;
   const chat = id === "chat";
@@ -49,15 +50,14 @@ function ViewTab({ id, editor, selection, views }: ViewTabProps & { id: StudioVi
   return (
     <div className={cn(
       "group/tab relative flex h-[30px] min-w-0 flex-1 items-center rounded-lg",
-      active && !pinned && "@max-[575px]/strip:flex-[1.25]",
-      !pinned && (chat ? "max-w-64" : "max-w-52"),
       active ? "text-foreground" : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
       active && !pinned && "bg-foreground/[0.09]",
-      !active && "before:absolute before:-left-0.5 before:h-3.5 before:w-px before:bg-border first:before:hidden",
+      !active && "before:absolute before:-left-0.5 before:h-3.5 before:w-px before:bg-border group-first/view:before:hidden",
       !active && "@max-[455px]/strip:w-8 @max-[455px]/strip:flex-none @max-[455px]/strip:before:hidden",
     )}>
       <Button type="button" variant="ghost" data-view-tab={id}
-        title={hint} aria-pressed={active} aria-keyshortcuts={closable ? "Delete" : undefined}
+        title={hint} aria-pressed={active} aria-describedby={description}
+        aria-keyshortcuts={description ? "Delete Shift+ArrowLeft Shift+ArrowRight" : closable ? "Delete" : undefined}
         aria-label={notification ? label + " " + notification : label}
         onClick={() => pinned ? views.maximize(id) : views.reveal(id)}
         onAuxClick={event => { if (closable && event.button === 1) views.dismiss(id); }}
@@ -92,7 +92,7 @@ function ViewTab({ id, editor, selection, views }: ViewTabProps & { id: StudioVi
           selected={selected} select={select} composing={composing} />
       )}
       {closable && (
-        <IconButton label={"Fermer l’onglet " + label} onClick={() => views.dismiss(id)}
+        <IconButton data-no-drag="" label={"Fermer l’onglet " + label} onClick={() => views.dismiss(id)}
           className={cn(
             "mr-1 size-6 rounded-md text-muted-foreground hover:bg-foreground/10 hover:text-foreground",
             !active && "opacity-0 group-hover/tab:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 @max-[575px]/strip:hidden",
@@ -109,8 +109,8 @@ function ChatChevron({ views }: { views: StudioViews }) {
   if (!views.canSplit) {
     if (views.tabs.at(-1) === "chat") return null;
     return (
-      <ChevronRight aria-hidden="true"
-        className="size-4 shrink-0 text-muted-foreground @min-[455px]/strip:mx-1.5 [&+div]:before:hidden" />
+      <ChevronRight aria-hidden="true" data-no-drag=""
+        className="size-4 shrink-0 text-muted-foreground @min-[455px]/strip:mx-1.5" />
     );
   }
 
@@ -118,8 +118,8 @@ function ChatChevron({ views }: { views: StudioViews }) {
   return (
     <Tooltip>
       <TooltipTrigger delay={250} render={
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} onClick={views.split}
-          className="cursor-pointer rounded-full text-muted-foreground hover:text-foreground [&+div]:before:hidden">
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} onClick={views.split} data-no-drag=""
+          className="cursor-pointer rounded-full text-muted-foreground hover:text-foreground">
           <ChevronRight />
         </Button>
       } />
@@ -131,11 +131,14 @@ function ChatChevron({ views }: { views: StudioViews }) {
 }
 
 export function ViewTabs({ pinned, ...props }: ViewTabProps & { pinned?: boolean }) {
-  const { left, tabs } = props.views;
-  return tabs.filter(id => pinned ? id === left : id !== left).map(id => (
-    <Fragment key={id}>
-      <ViewTab id={id} {...props} />
-      {id === "chat" && !left && <ChatChevron views={props.views} />}
-    </Fragment>
-  ));
+  const { left } = props.views;
+  if (pinned) return left && <ViewTab id={left} {...props} />;
+  return (
+    <SortableViewTabs views={props.views}>
+      {(id, description) => <>
+        <ViewTab id={id} description={description} {...props} />
+        {id === "chat" && !left && <ChatChevron views={props.views} />}
+      </>}
+    </SortableViewTabs>
+  );
 }

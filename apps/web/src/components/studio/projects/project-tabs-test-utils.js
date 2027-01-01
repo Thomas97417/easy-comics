@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, mock, spyOn } from "bun:test";
+import { afterEach, beforeEach, jest, mock, spyOn } from "bun:test";
 import * as effects from "@base-ui/utils/useIsoLayoutEffect";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react/pure";
@@ -48,6 +48,9 @@ function installDom() {
   return async () => {
     await act(async () => cleanup());
     await new Promise((resolve) => { indexedDB.deleteDatabase("easy-comics").onsuccess = resolve; });
+    // Laisser TanStack Query terminer avant de retirer window, même si le test a simulé l’horloge.
+    jest.useRealTimers();
+    await new Promise(resolve => setTimeout(resolve, 0));
     window.close();
     mock.restore();
     Object.assign(globalThis, previous);

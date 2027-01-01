@@ -7,7 +7,7 @@ export function viewTabs(ui) {
 
 export async function openView(ui, name) {
   const bar = within(ui.getByRole("group", { name: "Vues du projet" }));
-  fireEvent.mouseDown(bar.getByRole("button", { name: "Ouvrir un onglet" }), { button: 0 });
+  fireEvent.click(bar.getByRole("button", { name: "Ouvrir un onglet" }));
   const item = await ui.findByRole("menuitem", { name });
   await act(async () => fireEvent.click(item));
 }

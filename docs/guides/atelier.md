@@ -34,9 +34,11 @@ Un nouveau projet s’ouvre avec un seul onglet. **Écrire dans Trame** affiche 
 
 Utilisez le **+** à côté des onglets pour ouvrir **Planches**, **Trame**, **Aperçu** ou **Agent IA**. Les onglets s’ajoutent dans l’ordre d’ouverture. Sélectionner une vue déjà ouverte la remet au premier plan. Les flèches parcourent les vues déjà consultées dans le projet.
 
+Faites glisser un onglet vers la gauche ou la droite pour le déplacer. Sur écran tactile, maintenez le doigt sur son titre avant de glisser. Au clavier, placez le focus sur l’onglet et utilisez **Maj + ←** ou **Maj + →**. En vue scindée, seuls les onglets du volet droit se déplacent.
+
 Cliquez sur **×** pour fermer un onglet. Le dernier reste ouvert. Fermer l’onglet de l’agent conserve les conversations. Cliquez sur le titre de la conversation active pour changer de fil ou consulter les archives.
 
-Sur ce navigateur, l’atelier retrouve les onglets ouverts et la vue active de chaque projet après un rechargement.
+Sur ce navigateur, l’atelier retrouve les onglets ouverts, leur ordre et la vue active de chaque projet après un rechargement.
 
 ### Afficher deux vues côte à côte
 
