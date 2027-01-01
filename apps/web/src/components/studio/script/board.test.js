@@ -9,6 +9,7 @@ import { currentDraftKey, readDraft } from "@/lib/comic/storage";
 import { parseSeries, readSeries } from "@/lib/comic/story/local-series";
 import { chapters, mockSeries, mount, series, setupProjectTabs } from "../projects/project-tabs-test-utils";
 import { openBoard as open } from "./board-test-utils";
+import { openView } from "../views/view-test-utils";
 
 setupProjectTabs();
 
@@ -241,7 +242,7 @@ test("une carte de série créée dans le chat passe par la sauvegarde et l’hi
       "agent/studio:messages": query({ page: [turn], isDone: true, continueCursor: "" }),
     },
   });
-  fireEvent.click(button("Agent IA"));
+  await openView(ui, "Agent IA");
   const area = within(await ui.findByRole("region", { name: "Proposition · Série" }));
   expect(saves).toHaveLength(0);
   fireEvent.click(area.getByRole("button", { name: "Appliquer" }));

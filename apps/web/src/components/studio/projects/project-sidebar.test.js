@@ -37,8 +37,8 @@ test("les raccourcis de Projets ouvrent le sélecteur et la création même quan
   await waitFor(() => expect(ui.queryByRole("dialog")).toBeNull());
   expect(button("Projets").getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(button("Créer un nouveau projet"));
-  const dialog = await ui.findByRole("dialog", { name: "Nouveau projet" });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Créer le projet" }));
+  const workspace = await ui.findByRole("main", { name: "Nouveau projet" });
+  fireEvent.click(within(workspace).getByRole("button", { name: "Page blanche" }));
   await ui.findByRole("img", { name: "Planche Page 1" });
   fireEvent.click(button("Projets"));
   await selected("Sans titre");

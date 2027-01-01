@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Lightbulb, Sparkles, Unlink, Waypoints } from "lucide-react";
 import { threadColors } from "@my-better-t-app/backend/story-plan";
 import { Button } from "@/components/ui/button";
+import { canStartFromScenario } from "@/lib/comic/story/first-scenes";
 import { beatTitle, hasStoryContent, openQuestions, type StoryThread } from "@/lib/comic/story/plan";
 import { TextField } from "../../inspector-fields";
 import { colorNames, colors } from "./palette";
@@ -50,16 +51,18 @@ export function Overview({ board }: { board: Board }) {
     { name: series ? "Sans chapitre" : "Scènes à placer", Icon: Waypoints, beats: pending },
   ];
   const label = board.overviewLabel;
+  const starting = !series && editor.canReplace && canStartFromScenario(editor.comic);
   return (
     <>
       <div>
         <h3 className="text-sm font-semibold">{label}</h3>
         <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
           {series ? "Résume l’histoire du début à la fin. Place les événements clés sur les cartes." :
+            starting ? "Note ton idée ou colle ton scénario. Laisse une ligne vide entre deux scènes." :
             "Décris les enjeux et le déroulement du chapitre. Les répliques s’écrivent dans Pages et dialogues."}
         </p>
       </div>
-      <TextField multiline commitOnPause label={label} value={plan.summary} maxLength={60000}
+      <TextField multiline commitOnPause label={label} value={plan.summary} maxLength={60000} autoFocus={starting && !plan.summary}
         className="field-sizing-content min-h-40 max-h-80 text-[13px]"
         placeholder={series ? "Iris découvre une lettre, remonte la piste de son frère et retrouve le phare…" : "L’intrigue, les enjeux, le point de bascule…"}
         onCommit={summary => series ? board.change(current => ({ ...current, summary })) : editor.setScenario(summary)} />

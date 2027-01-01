@@ -7,7 +7,7 @@ import { emptyPlan } from "@/lib/comic/story/plan";
 import { patterns, startPattern } from "@/lib/comic/story/templates";
 import { cn } from "@/lib/utils";
 import { colors } from "./palette";
-import { ResumeChapter, StartFromPages } from "./chapter-start";
+import { ResumeChapter, StartScenes } from "./chapter-start";
 import type { Board } from "./use-board";
 
 function Preview({ pattern }: { pattern: typeof patterns[number] }) {
@@ -82,9 +82,9 @@ export function Starter({ board }: { board: Board }) {
           </div>
           {resume ? <Button variant="link" className="cursor-pointer" onClick={() => setTemplates(false)}>
             <ArrowLeft /> Reprendre le chapitre
-          </Button> : !board.series && <div className="flex flex-wrap justify-center gap-4">
+          </Button> : !board.series && !board.panelOpen && <div className="flex flex-wrap justify-center gap-4">
             <Button variant="link" className="h-auto cursor-pointer p-0" onClick={board.showOverview}>Écrire le scénario</Button>
-            <StartFromPages board={board} compact />
+            <StartScenes board={board} compact />
           </div>}
       </div>}
     </div>

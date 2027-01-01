@@ -7,6 +7,7 @@ import { createChapterDraft, readChapterLinks } from "@/lib/comic/story/chapter-
 import { draftStorageKey, readDraft, writeDraft } from "@/lib/comic/storage";
 import { blankComic } from "@/lib/comic/webtoon";
 import { chapters, mockSeries, mount, queryResult, series, setupProjectTabs } from "./project-tabs-test-utils";
+import { openView, viewTabs } from "../views/view-test-utils";
 
 setupProjectTabs();
 
@@ -34,7 +35,7 @@ async function offer(number, action = "auto") {
   };
   const mutation = mock(async () => {});
   const view = await mount(first, "/atelier?projet=" + first._id, first.title, { series, chapters, queries, mutation });
-  fireEvent.click(view.button("Agent IA"));
+  await openView(view.ui, "Agent IA");
   const region = within(await view.ui.findByRole("region", { name: "Proposition · Chapitre " + number }));
   return { ...view, region, destination, mutation };
 }
@@ -59,6 +60,7 @@ test("l’agent crée un brouillon dans la série et ouvre sa trame au bon numé
   fireEvent.click(await region.findByRole("button", { name: "Créer et ouvrir" }));
   await selected("Chapitre 3 · L’éveil");
   const dialog = within(await ui.findByRole("dialog", { name: "Trame" }));
+  expect(viewTabs(ui)).toEqual(["script"]);
   expect(await dialog.findByText("Le refuge")).toBeTruthy();
   const draft = await readDraft(key);
   expect(draft.comic.targetSeries).toBe(series._id);

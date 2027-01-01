@@ -3,6 +3,7 @@ import { act, fireEvent, within } from "@testing-library/react/pure";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
 import { newPage } from "@/lib/comic/model";
 import { draftStorageKey, writeDraft } from "@/lib/comic/storage";
+import { openView, setStudioWidth, viewTabs } from "../views/view-test-utils";
 import { mount, project, setupProjectTabs } from "./project-tabs-test-utils";
 
 setupProjectTabs();
@@ -42,6 +43,10 @@ test("la barre latérale ouvre un fil dans son projet et préserve les brouillon
   fireEvent.focusIn(message);
   fireEvent.change(message, { target: { value: "Dessine la tempête" } });
   fireEvent.keyUp(message, { key: "End" });
+  fireEvent.click(button("Fermer l’onglet Agent IA"));
+  expect(viewTabs(ui)).toEqual(["canvas"]);
+  await open("Le phare");
+  expect((await field()).value).toBe("Dessine la tempête");
   await open("Le départ");
   expect((await field()).value).toBe("");
   await open("Le phare");
@@ -73,7 +78,7 @@ test("les raccourcis d’un autre projet ciblent son menu et sa nouvelle convers
   expect(bar.queryByRole("button", { name: "Projet · L’orage" })).toBeNull();
   expect(sidebar.getByRole("button", { name: "Projet · L’orage" })).toBeTruthy();
   fireEvent.click(button("Nouveau projet"));
-  fireEvent.click(await ui.findByRole("button", { name: "Créer le projet" }));
+  fireEvent.click(await ui.findByRole("button", { name: "Page blanche" }));
   await selected("Sans titre");
 
   fireEvent.click(button("Options du projet · L’orage"));
@@ -95,7 +100,7 @@ test("fermer puis rouvrir un onglet garde l’historique des vues et le projet a
   const { ui, button, selected } = await mount();
   const project = await selected("L’orage");
   expect(button("Vue précédente").disabled).toBe(true);
-  fireEvent.click(button("Trame"));
+  await openView(ui, "Trame");
   fireEvent.click(button("Vue précédente"));
   expect(button("Planches").getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(button("Vue suivante"));
@@ -115,14 +120,8 @@ test("fermer puis rouvrir un onglet garde l’historique des vues et le projet a
   expect(button("Vue suivante").disabled).toBe(true);
 });
 
-function enableSplit(width = 1100) {
-  Object.defineProperty(window.HTMLElement.prototype, "clientWidth", {
-    configurable: true, get() { return this.firstElementChild?.hasAttribute("data-view") ? width : 0; },
-  });
-}
-
 test("les panneaux se replient séparément et retrouvent leur largeur et leurs sections", async () => {
-  enableSplit(1400);
+  setStudioWidth(1400);
   const { ui, button } = await mount();
   const left = () => ui.queryByRole("complementary", { name: "Pages et calques" });
   const right = () => ui.queryByRole("complementary", { name: "Propriétés de la sélection" });
@@ -157,7 +156,7 @@ test("les panneaux se replient séparément et retrouvent leur largeur et leurs 
 });
 
 test("en vue partagée, un tiroir temporaire préserve le panneau déjà ouvert et le réglage de la vue complète", async () => {
-  enableSplit(1450);
+  setStudioWidth(1450);
   const { ui, button } = await mount();
   const expanded = name => button(name).getAttribute("aria-expanded") === "true";
   fireEvent.click(button("Pages et calques"));
@@ -191,23 +190,27 @@ test("en vue partagée, un tiroir temporaire préserve le panneau déjà ouvert 
   expect(expanded("Pages et calques")).toBe(false);
 });
 
-test("sur un écran étroit, le chevron sépare l’agent du premier onglet ouvert", async () => {
-  enableSplit(480);
-  const { button } = await mount();
+test("sur un écran étroit, le chevron ne s’affiche que si un onglet suit l’agent", async () => {
+  setStudioWidth(480);
+  const { ui, button } = await mount();
+  await openView(ui, "Agent IA");
+  expect(viewTabs(ui)).toEqual(["canvas", "chat"]);
+  await openView(ui, "Trame");
   const arrow = button("Agent IA").parentElement.nextElementSibling;
   expect(arrow.matches("svg.lucide-chevron-right")).toBe(true);
   expect(arrow.getAttribute("aria-hidden")).toBe("true");
-  expect(arrow.nextElementSibling.contains(button("Planches"))).toBe(true);
-  fireEvent.click(button("Agent IA"));
-  fireEvent.click(button("Fermer l’onglet Planches"));
-  expect(arrow.nextElementSibling.contains(button("Trame"))).toBe(true);
+  expect(arrow.parentElement.nextElementSibling.contains(button("Trame"))).toBe(true);
+  fireEvent.click(button("Fermer l’onglet Trame"));
+  expect(arrow.isConnected).toBe(false);
+  expect(button("Agent IA").getAttribute("aria-pressed")).toBe("true");
 });
 
 test("le chevron ouvre la conversation à gauche de l’onglet actif sans passer par la vue complète", async () => {
-  enableSplit();
+  setStudioWidth();
   const { ui, button } = await mount();
   const bar = ui.getByRole("group", { name: "Vues du projet" });
-  fireEvent.click(button("Trame"));
+  await openView(ui, "Agent IA");
+  await openView(ui, "Trame");
   const arrow = button("Afficher l’agent avec Trame");
   expect(button("Agent IA").parentElement.nextElementSibling).toBe(arrow);
   fireEvent.click(arrow);
@@ -225,10 +228,11 @@ test("le chevron ouvre la conversation à gauche de l’onglet actif sans passer
 });
 
 test("depuis l’agent, le chevron retrouve le dernier onglet encore ouvert et ignore les onglets fermés", async () => {
-  enableSplit();
+  setStudioWidth();
   const { ui, button } = await mount();
-  fireEvent.click(button("Trame"));
-  fireEvent.click(button("Agent IA"));
+  await openView(ui, "Aperçu");
+  await openView(ui, "Trame");
+  await openView(ui, "Agent IA");
   fireEvent.click(button("Afficher l’agent avec Trame"));
   expect(button("Trame").getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(button("Agrandir la vue de droite"));
@@ -246,19 +250,20 @@ test("depuis l’agent, le chevron retrouve le dernier onglet encore ouvert et i
 });
 
 test("le bandeau suit la séparation et la vue complète restitue la paire et ses dimensions", async () => {
-  enableSplit();
+  setStudioWidth();
   const { ui, button } = await mount();
   const bar = ui.getByRole("group", { name: "Vues du projet" });
   const restore = () => within(bar).queryByRole("button", { name: "Restaurer la vue partagée" });
   expect(restore()).toBeNull();
-  expect(button("Agent IA").parentElement.nextElementSibling).toBe(button("Afficher l’agent avec Planches"));
+  expect(viewTabs(ui)).toEqual(["canvas"]);
   fireEvent.click(button("Scinder la vue"));
+  expect(viewTabs(ui)).toEqual(["chat", "canvas"]);
   expect(within(bar).queryByRole("button", { name: "Afficher l’agent avec Planches" })).toBeNull();
   const separator = () => ui.getByRole("separator", { name: "Redimensionner les vues" });
   fireEvent.keyDown(separator(), { key: "ArrowLeft" });
   const width = separator().getAttribute("aria-valuenow");
   expect(bar.style.gridTemplateColumns).toStartWith(width + "px 1px");
-  fireEvent.click(button("Trame"));
+  await openView(ui, "Trame");
   fireEvent.click(button("Agrandir la vue de droite"));
   expect(bar.style.gridTemplateColumns).toBe("");
   expect(button("Agent IA").getAttribute("aria-pressed")).toBe("false");
@@ -277,7 +282,7 @@ test("le bandeau suit la séparation et la vue complète restitue la paire et se
   expect(button("Trame").getAttribute("aria-pressed")).toBe("false");
   const arrow = restore();
   expect(arrow.previousElementSibling.contains(button("Agent IA"))).toBe(true);
-  expect(arrow.nextElementSibling.contains(button("Planches"))).toBe(true);
+  expect(arrow.parentElement.nextElementSibling.contains(button("Trame"))).toBe(true);
   fireEvent.click(arrow);
   expect(restore()).toBeNull();
   expect(separator().getAttribute("aria-valuenow")).toBe(width);
@@ -286,7 +291,7 @@ test("le bandeau suit la séparation et la vue complète restitue la paire et se
 });
 
 test("la vue partagée garde le volet épinglé, se redimensionne au clavier et se permute", async () => {
-  enableSplit();
+  setStudioWidth();
   const { ui, button } = await mount();
   fireEvent.click(button("Scinder la vue"));
   const separator = ui.getByRole("separator", { name: "Redimensionner les vues" });
@@ -298,13 +303,13 @@ test("la vue partagée garde le volet épinglé, se redimensionne au clavier et 
   expect(width()).toBeGreaterThan(initial);
   fireEvent.keyDown(separator, { key: "End" });
   expect(width()).toBe(Number(separator.getAttribute("aria-valuemax")));
-  fireEvent.click(button("Trame"));
+  await openView(ui, "Trame");
   expect(left()).toBe("chat");
   expect(button("Planches").getAttribute("aria-pressed")).toBe("false");
   fireEvent.mouseDown(button("Options de la vue partagée"), { button: 0 });
   fireEvent.click(await ui.findByRole("menuitem", { name: "Permuter les vues" }));
   expect(left()).toBe("script");
-  fireEvent.click(button("Aperçu"));
+  await openView(ui, "Aperçu");
   expect(button("Trame").getAttribute("aria-pressed")).toBe("true");
   expect(button("Aperçu").getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(button("Quitter la vue partagée"));

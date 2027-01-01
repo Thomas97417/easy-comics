@@ -67,6 +67,16 @@ export async function readDraft(key: string) {
   return "comic" in stored ? stored : { comic: stored, draftKey: crypto.randomUUID() };
 }
 
+// Une première visite ne doit pas créer le brouillon historique ni charger ses planches.
+export async function hasCurrentDraft() {
+  const db = await database();
+  return new Promise<boolean>((resolve, reject) => {
+    const request = db.transaction(storeName).objectStore(storeName).getKey(currentDraftKey);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result !== undefined);
+  });
+}
+
 function draftSummary(key: string, entry: LocalComicDraft | Comic, ownerId?: string, folder?: LocalFolder): DraftSummary | undefined {
   if (!entry || typeof entry !== "object") return;
   const { comic, cloud, draftKey, updatedAt } = "comic" in entry
@@ -79,7 +89,7 @@ function draftSummary(key: string, entry: LocalComicDraft | Comic, ownerId?: str
   const draftId = folder ? draftKey : key.startsWith(draftPrefix) ? key.slice(draftPrefix.length) : undefined;
   return {
     draftId, draftKey, folder, projectId: cloud?.projectId, title: comic.title,
-    // L’atelier enregistre aussi sa démo au premier lancement. Une retouche suffit à en faire une création.
+    // Les anciennes versions enregistraient la démo au premier lancement. Une retouche en fait une création.
     defaultExample: key === currentDraftKey && comic.title === sampleComic.title && deepEqual(comic, sampleComic),
     webtoon: comic.webtoon, targetSeries: comic.targetSeries, pageCount: comic.pages.length,
     updatedAt: updatedAt !== undefined && Number.isFinite(new Date(updatedAt).getTime()) ? updatedAt : undefined,

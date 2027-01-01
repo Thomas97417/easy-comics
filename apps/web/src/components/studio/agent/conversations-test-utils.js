@@ -17,6 +17,7 @@ import { notificationLink } from "@/lib/comic/notifications";
 import { AgentNotifications } from "./agent-notifications";
 import { useAgentConversations } from "./use-agent-conversations";
 import { ProjectTabContext } from "../projects/project-tab";
+import { openView } from "../views/view-test-utils";
 
 function mockConversations(draftKey, implicit, cards, series, supportsStoryPlan, supportsStoryEditing) {
   const listeners = new Set();
@@ -237,7 +238,7 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
   const auth = { isAuthenticated: true, isLoading: false, fetchAccessToken: async () => "test" };
 
   function Sidebar({ conversation }) {
-    const views = useStudioViews(conversation);
+    const views = useStudioViews({ draftKey, conversation });
     const agentConversations = useAgentConversations({
       draftKey, ready: true, visible: views.showing("chat"), focus: conversation,
       onOpen: () => views.reveal("chat"),
@@ -313,6 +314,8 @@ export async function withStudio(run, { implicit = false, cards = [], series, sc
       return within(await ui.findByRole("article", { name: "Réponse de l’agent" }));
     }
 
+    await openView(ui, "Agent IA");
+    fireEvent.click(canvas());
     await run({ agent, agents, canvas, ui, field, picker, menu, choose, openDraft, typeMessage, send, reopen,
       editor, page, notifications, router, draftKey });
   } finally {

@@ -3,11 +3,12 @@ import { fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { newPage, newText } from "@/lib/comic/model";
 import { currentDraftKey, readDraft, writeDraft } from "@/lib/comic/storage";
 import { mount, setupProjectTabs } from "../projects/project-tabs-test-utils";
+import { openView } from "../views/view-test-utils";
 
 setupProjectTabs();
 
-async function openScript({ button, ui }) {
-  fireEvent.click(button("Trame"));
+async function openScript({ ui }) {
+  await openView(ui, "Trame");
   const dialog = within(await ui.findByRole("dialog", { name: "Trame" }));
   fireEvent.click(dialog.getByRole("tab", { name: "Pages et dialogues" }));
   const reminder = dialog.getByRole("button", { name: "Scénario du chapitre", expanded: false });
@@ -113,7 +114,7 @@ test("partir d’une séquence existante conserve le scénario et relie la bonne
   const scenario = "Le bateau cherche un abri.";
   await writeDraft(currentDraftKey, { draftKey: crypto.randomUUID(), comic: { title: "L’orage", pages: [page], scenario, webtoon: true } });
   const studio = await mount();
-  fireEvent.click(studio.button("Trame"));
+  await openView(studio.ui, "Trame");
   const script = within(await studio.ui.findByRole("dialog", { name: "Trame" }));
   const click = name => fireEvent.click(script.getByRole("button", { name }));
   click("Choisir un modèle");

@@ -1,47 +1,45 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useResizeMeasurement } from "@/hooks/use-resize-measurement";
 import { clamp } from "@/lib/comic/geometry";
-
-export const viewOrder = ["chat", "canvas", "script", "preview"] as const;
-export type StudioView = typeof viewOrder[number];
-type Pair = { main: StudioView; left: StudioView };
-type Layout = { main: StudioView; left?: StudioView; restore?: Pair };
-type History = { entries: Layout[]; index: number };
+import { moveById } from "@/lib/comic/order";
+import { studioSessionKey } from "@/lib/comic/studio-session";
+import {
+  dismissView, initialViews, moveView, visit, type StudioView, type ViewHistory, type ViewLayout,
+} from "@/lib/comic/studio-views";
+import { writeLocalValue } from "@/lib/local-storage";
 
 const splitWidth = 720;
 const measureWidth = (element: HTMLDivElement) => element.clientWidth;
 
-function companionForChat(history: History, tabs: StudioView[]) {
-  for (let i = history.index; i >= 0; i--) {
-    const { main, left } = history.entries[i];
-    if (main !== "chat" && tabs.includes(main)) return main;
-    if (left && left !== "chat" && tabs.includes(left)) return left;
+function lastOtherView({ entries, index, tabs }: ViewHistory, view: StudioView) {
+  for (let i = index; i >= 0; i--) {
+    const { main, left } = entries[i];
+    if (main !== view && tabs.includes(main)) return main;
+    if (left && left !== view && tabs.includes(left)) return left;
   }
-  return tabs.find(id => id !== "chat") ?? "canvas";
+  return tabs.find(id => id !== view) ?? "canvas";
 }
 
-function visit(history: History, next: Layout): History {
-  const { entries, index } = history;
-  const current = entries[index];
-  if (current.main === next.main && current.left === next.left && current.restore === next.restore) return history;
-  const recent = entries.slice(Math.max(0, index - 48), index + 1);
-  return { entries: [...recent, next], index: recent.length };
-}
+type Options = {
+  draftKey: string;
+  ownerId?: string;
+  conversation?: string | null;
+  initial?: StudioView;
+};
 
-export function useStudioViews(conversation?: string | null) {
+export function useStudioViews({ draftKey, ownerId, conversation, initial = "canvas" }: Options) {
   const [ref, width] = useResizeMeasurement(measureWidth, 0);
-  const [history, setHistory] = useState<History>({
-    entries: [{ main: conversation === undefined ? "canvas" : "chat" }], index: 0,
-  });
-  const [closed, setClosed] = useState<StudioView[]>([]);
+  const key = `${studioSessionKey(ownerId)}:views:${draftKey}`;
+  const [history, setHistory] = useState(() => initialViews(key, initial, conversation !== undefined));
+  const [focus, setFocus] = useState(conversation);
   const [share, setShare] = useState(0.44);
-  const layout = history.entries[history.index];
+  const { tabs, entries, index } = history;
+  const layout = entries[index];
   const canSplit = width >= splitWidth;
   const { main } = layout;
   const left = canSplit ? layout.left : undefined;
   const showing = (view: StudioView) => main === view || left === view;
-  const tabs = viewOrder.filter(id => !closed.includes(id) || showing(id));
-  const chatPartner = companionForChat(history, tabs);
+  const chatPartner = lastOtherView(history, "chat");
   const restore = layout.restore && tabs.includes(layout.restore.left) && tabs.includes(layout.restore.main)
     ? layout.restore : undefined;
   const min = 344;
@@ -50,17 +48,16 @@ export function useStudioViews(conversation?: string | null) {
   const canvasWidth = left === "canvas" ? value : left && main === "canvas" ? width - value - 1 : width;
   const columns = left ? value + "px 1px minmax(0,1fr)" : undefined;
 
-  // Les raccourcis, l’historique et les liens directs peuvent rouvrir un onglet fermé.
-  function open(next: Layout) {
-    setClosed(previous => previous.filter(id => id !== next.left && id !== next.main));
+  // Conserver la paire même quand l’écran est momentanément trop étroit pour la montrer.
+  useLayoutEffect(() => {
+    writeLocalValue(key, JSON.stringify({ tabs, main, left: layout.left }));
+  }, [key, tabs, main, layout.left]);
+
+  function open(next: ViewLayout) {
     setHistory(previous => visit(previous, next));
   }
   function move(step: -1 | 1) {
-    const index = history.index + step;
-    const next = history.entries[index];
-    if (!next) return;
-    setClosed(previous => previous.filter(id => id !== next.left && id !== next.main));
-    setHistory({ ...history, index });
+    setHistory(previous => moveView(previous, step));
   }
   function single(view: StudioView) {
     open({ main: view });
@@ -81,38 +78,39 @@ export function useStudioViews(conversation?: string | null) {
     if (canSplit && showing("chat")) open({ left: "chat", main: "canvas" });
     else reveal("canvas");
   }
-  function close(view: StudioView) {
-    single(left ? (view === left ? main : left) : "canvas");
+  function finishScript() {
+    const other = left === "script" ? main : left;
+    open({ main: "canvas", left: other === "canvas" ? undefined : other });
+  }
+  function leavePreview() {
+    single(lastOtherView(history, "preview"));
   }
   function dismiss(view: StudioView) {
-    if (view === "chat" || view === left) return;
-    if (view === main) {
-      const available = tabs.filter(id => id !== left);
-      const index = available.indexOf(view);
-      const neighbor = available[index + 1] ?? available[index - 1];
-      if (neighbor) reveal(neighbor);
-      else close(view);
-    }
-    setClosed(previous => [...previous, view]);
+    setHistory(previous => dismissView(previous, view));
+  }
+  function reorder(view: StudioView, target: StudioView | -1 | 1) {
+    setHistory(previous => {
+      const movable = left ? previous.tabs.filter(id => id !== left) : previous.tabs;
+      const ordered = moveById(movable, view, target);
+      if (ordered === movable) return previous;
+      // Garder la place du volet épinglé quand on quitte la vue partagée.
+      if (left) ordered.splice(previous.tabs.indexOf(left), 0, left);
+      return { ...previous, tabs: ordered };
+    });
   }
 
-  useEffect(() => {
-    if (conversation === undefined) return;
-    setHistory(previous => {
-      const current = previous.entries[previous.index];
-      if (current.main === "chat" || (current.left === "chat" && ref.current && measureWidth(ref.current) >= splitWidth)) {
-        return previous;
-      }
-      return visit(previous, current.left === "chat" ? { main: "chat" } : { ...current, main: "chat" });
-    });
-  }, [conversation, ref]);
+  // Un nouveau lien vers une conversation prime sur la vue mémorisée du projet.
+  if (focus !== conversation) {
+    setFocus(conversation);
+    if (conversation !== undefined) reveal("chat");
+  }
 
   return {
     ref, columns, canvasWidth, resize: { min, max, value, onResize: (next: number) => setShare(next / width) },
-    left, main, tabs, showing, canSplit, single, reveal, pin, close, inspectCanvas, dismiss, maximize,
+    left, main, tabs, showing, canSplit, single, reveal, pin, finishScript, leavePreview, inspectCanvas, dismiss, maximize, reorder,
     chatPartner, maximized: !!restore, split: () => restore ? open(restore) : pin("chat"),
-    back: history.index > 0 ? () => move(-1) : undefined,
-    forward: history.index + 1 < history.entries.length ? () => move(1) : undefined,
+    back: index > 0 ? () => move(-1) : undefined,
+    forward: index + 1 < entries.length ? () => move(1) : undefined,
   };
 }
 

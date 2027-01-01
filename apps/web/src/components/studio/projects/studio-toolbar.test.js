@@ -22,7 +22,8 @@ test("un chapitre à jour ouvre la lecture et retrouve l’historique dans son m
   expect(bar.queryByText("Enregistré · En ligne")).toBeNull();
   expect(bar.queryByRole("link", { name: "Voir en ligne" })).toBeNull();
   expect(sidebar.getByRole("link", { name: "Voir en ligne" }).getAttribute("href")).toBe("/publications/" + chapter.publicationId);
-  expect(bar.getByRole("button", { name: "Aperçu" })).toBeTruthy();
+  expect(bar.getByRole("button", { name: "Ouvrir un onglet" })).toBeTruthy();
+  expect(bar.queryByRole("button", { name: "Aperçu" })).toBeNull();
   expect(bar.queryByText(/v3|Brouillon synchronisé|Publication|^Enregistrer$/)).toBeNull();
   expect(bar.queryByRole("button", { name: /Historique|Exporter/ })).toBeNull();
   fireEvent.mouseDown(button(/Chapitre 1 ·/), { button: 0 });

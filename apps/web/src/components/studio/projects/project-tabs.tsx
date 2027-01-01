@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { memo, useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { LayerClipboardProvider } from "@/components/studio/layer-clipboard";
 import { Dialog } from "@/components/ui/dialog";
 import { Tabs } from "@base-ui/react/tabs";
@@ -7,10 +7,10 @@ import { TabsContent } from "@/components/ui/tabs";
 import { useEventCallback } from "@/hooks/use-event-callback";
 import { mainConversation } from "@/lib/comic/agent/notifications";
 import { moveById } from "@/lib/comic/order";
-import { projectKey, readStudioSession, serializeStudioSession, studioSessionKey } from "@/lib/comic/studio-session";
-import { writeLocalValue } from "@/lib/local-storage";
+import { projectKey } from "@/lib/comic/studio-session";
 import { CloseProject } from "./close-project";
 import { NewProject } from "./new-project";
+import { OpenSample } from "./open-sample";
 import { OpenProject } from "./open-project";
 import { OpenScenes, openScenes } from "./open-scenes";
 import { ProjectEditor } from "./project-editor";
@@ -23,6 +23,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { ProjectGroups, ProjectNavigation, type ActiveAgent, type ProjectTools } from "./project-navigation";
 import { ProjectSidebar } from "./project-sidebar";
 import { useProjectLists } from "./use-project-lists";
+import { useProjectSession } from "./use-project-session";
 
 type PanelProps = {
   correction?: Correction;
@@ -66,51 +67,32 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
   const lists = useProjectLists(ownerId, dialog === "open");
   const [script, setScript] = useState<ScriptRequest & { id: string }>();
   const [closingId, setClosingId] = useState<string>();
-  const key = studioSessionKey(ownerId);
-  const [initial] = useState(() => readStudioSession(key));
-  const [tabs, setTabs] = useState<ProjectTab[]>(initial.tabs);
-  const [resume, setResume] = useState(() => {
-    if (Object.values(search).some((value) => value !== undefined)) return;
-    const previous = initial.active?.search;
-    if (previous?.projet || previous?.brouillon) return previous;
-  });
-  if (resume && (search.projet || search.brouillon)) setResume(undefined);
-  useLayoutEffect(() => {
-    if (resume) void navigate({ to: "/atelier", search: resume, replace: true, resetScroll: false });
-  }, [navigate, resume]);
-
-  const target = resume ?? search;
+  const { tabs, setTabs, panels, active, last, target } = useProjectSession(search, ownerId);
   const closing = tabs.find((tab) => tab.id === closingId);
-  // Déplacer les onglets laisse les éditeurs en place et les titres homonymes numérotés par ordre d’ouverture.
-  const panels = useMemo(() => [...tabs].sort((a, b) => a.openingIndex - b.openingIndex), [tabs]);
-  // Les liens directs et les notifications rejoignent les mêmes onglets que le sélecteur.
-  const current = findTab(tabs, target);
-  const active = current ?? { id: projectKey(target), search: target, openingIndex: (panels.at(-1)?.openingIndex ?? -1) + 1 };
-  if (!current) setTabs([...tabs, active]);
   const navigation = useMemo(() => ({
-    account, register, setTools, tools: tools?.id === active.id ? tools : null,
-  }), [account, tools, active.id]);
-
-  const serialized = useMemo(() => serializeStudioSession(tabs, active.id), [tabs, active.id]);
-  useLayoutEffect(() => {
-    writeLocalValue(key, serialized);
-  }, [key, serialized]);
+    account, register, setTools, tools: tools?.id === active?.id ? tools : null,
+  }), [account, tools, active?.id]);
 
   const update = useCallback((id: string, info?: ProjectInfo) => {
     setTabs((previous) => previous.map((tab) => tab.id === id ? { ...tab, info } : tab));
-  }, []);
+  }, [setTabs]);
+
+  function start(replace = false) {
+    if (!active) return;
+    return navigate({ to: "/atelier", search: { nouveau: true, webtoon: active.info?.webtoon || undefined }, replace, resetScroll: false });
+  }
 
   const open = useEventCallback((target: StudioSearch, destination?: ScriptDestination) => {
     setDialog(undefined);
     const opened = findTab(tabs, target);
     setScript(destination ? { id: opened?.id ?? projectKey(target), ...destination, complete: () => setScript(undefined) } : undefined);
-    if (opened === active && !target.conversation) return;
+    if (opened && opened === active && !target.conversation) return;
     const search = opened ? { ...opened.search, conversation: target.conversation } : target;
     return navigate({ to: "/atelier", search, replace: true, resetScroll: false });
   });
 
   async function close(tab: ProjectTab, confirmed = false) {
-    if (tabs.length <= 1 || tab.info?.saveStatus === "saving") return;
+    if (tab.info?.saveStatus === "saving") return;
     if (!confirmed && tab.info?.saveStatus === "failed") {
       setClosingId(tab.id);
       return;
@@ -118,7 +100,9 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
     setClosingId(undefined);
     if (tab === active) {
       const index = tabs.indexOf(tab);
-      await open({ ...(tabs[index + 1] ?? tabs[index - 1]).search, conversation: undefined });
+      const neighbor = tabs[index + 1] ?? tabs[index - 1];
+      if (neighbor) await open({ ...neighbor.search, conversation: undefined });
+      else await start(true);
     }
     setTabs((previous) => previous.filter(({ id }) => id !== tab.id));
   }
@@ -127,7 +111,7 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
     <SidebarProvider>
       <Tabs.Root orientation="vertical"
         data-studio=""
-        value={active.id}
+        value={active?.id ?? null}
         onValueChange={(id) => {
           const tab = tabs.find((item) => item.id === id);
           if (tab) void open({ ...tab.search, conversation: undefined });
@@ -135,7 +119,7 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
         className="flex h-dvh min-w-0 gap-0 overflow-hidden bg-background"
       >
         <ProjectNavigation value={navigation}>
-          <ProjectSidebar lists={lists} account={setAccount} agent={agent}
+          <ProjectSidebar lists={lists} account={setAccount} agent={active ? agent : undefined} onNew={() => void start()}
             tabs={tabs} panels={panels} active={active} onOpen={open} onClose={close} openDialog={setDialog}
             onMove={(id, target) => setTabs((previous) => moveById(previous, id, target))}
           />
@@ -146,11 +130,15 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
                   <ProjectPanel
                     key={tab.id} id={tab.id} ownerId={ownerId}
                     correction={tab === active ? correction : undefined} setCorrection={setCorrection} search={tab.search} active={tab === active}
-                    conversation={tab === active ? target.conversation : undefined}
+                    conversation={tab === active ? target?.conversation : undefined}
                     script={tab === active && script?.id === tab.id ? script : undefined}
                     update={update} openProject={open}
                   />
                 ))}
+                {!target && <p role="status" className="m-auto text-sm text-muted-foreground">Ouverture de l’atelier…</p>}
+                {target?.nouveau && (
+                  <NewProject initialWebtoon={target.webtoon} onOpen={open} previous={last} onBrowse={() => setDialog("open")} />
+                )}
               </LayerClipboardProvider>
             </OpenScenes>
           </ProjectGroups>
@@ -162,9 +150,7 @@ export function ProjectTabs({ search, ownerId }: { search: StudioSearch; ownerId
           {dialog === "open" && lists && (
             <OpenProject {...lists} tabs={tabs} active={active} onOpen={open} onSample={() => setDialog("sample")} />
           )}
-          {dialog && dialog !== "open" && (
-            <NewProject dialog={dialog} initialWebtoon={active.info?.webtoon} onOpen={open} />
-          )}
+          {dialog === "sample" && <OpenSample initialWebtoon={active?.info?.webtoon ?? target?.webtoon} onOpen={open} />}
         </Dialog>
       </Tabs.Root>
     </SidebarProvider>

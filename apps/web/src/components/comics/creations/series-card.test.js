@@ -122,14 +122,13 @@ test("les projets programmés ouvrent la programmation sans leur attribuer un nu
   expect(ui.queryByRole("menuitem", { name: "Voir en ligne" })).toBeNull();
 });
 
-test("créer un projet sans série permet de choisir le format avant de rejoindre l’atelier", async () => {
-  const { ui, button } = await mount([project], [moon]);
+test("créer un projet sans série rejoint l’atelier avant tout choix et sans créer de brouillon", async () => {
+  const { ui, button, router } = await mount([project], [moon]);
   await ui.findByText(project.title);
   fireEvent.mouseDown(button("Créer"), { button: 0 });
   fireEvent.click(await ui.findByRole("menuitem", { name: "Projet sans série" }));
-  const dialog = within(await ui.findByRole("dialog"));
-  expect(dialog.getByText("Webtoon")).toBeTruthy();
-  expect(dialog.getByRole("button", { name: "Créer le projet" })).toBeTruthy();
+  await waitFor(() => expect(router.state.location.href).toBe("/atelier?nouveau=true"));
+  expect(ui.queryByRole("dialog")).toBeNull();
 });
 
 test("renommer un brouillon transmet uniquement le titre et la révision affichée", async () => {
@@ -164,7 +163,7 @@ test("les dossiers séparent projets, archives et corbeille et demandent confirm
   fireEvent.click(button(/^Archives/));
   expect(ui.getByText("Le phare")).toBeTruthy();
   expect(ui.queryByText(project.title)).toBeNull();
-  fireEvent.click(button(/^Corbeille 1/));
+  fireEvent.click(await ui.findByRole("button", { name: "Corbeille 1" }));
   expect(ui.getByText("Les flots")).toBeTruthy();
   expect(button("Supprimer définitivement")).toBeTruthy();
   fireEvent.click(button("Restaurer"));

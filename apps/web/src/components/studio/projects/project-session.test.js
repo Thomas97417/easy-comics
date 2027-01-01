@@ -37,7 +37,7 @@ test("un rechargement puis un retour à l’atelier retrouvent les onglets dans 
   await first.choose(/Le rivage/);
   await first.selected(project.title);
   fireEvent.click(first.button("Nouveau projet"));
-  fireEvent.click(await first.ui.findByRole("button", { name: "Créer le projet" }));
+  fireEvent.click(await first.ui.findByRole("button", { name: "Page blanche" }));
   await first.selected("Sans titre");
   await waitFor(() => expect(first.button("Fermer Sans titre").disabled).toBe(false));
   const draftUrl = first.router.state.location.href;
@@ -110,7 +110,7 @@ test("le stockage des onglets corrompu ou bloqué n’empêche pas d’ouvrir un
   Object.defineProperty(window, "localStorage", { get() { throw new Error("Stockage bloqué"); } });
   const second = await mount();
   fireEvent.click(second.button("Nouveau projet"));
-  fireEvent.click(await second.ui.findByRole("button", { name: "Créer le projet" }));
+  fireEvent.click(await second.ui.findByRole("button", { name: "Page blanche" }));
   await second.selected("Sans titre");
   expect(titles(second.ui)).toEqual(["L’orage", "Sans titre"]);
 });

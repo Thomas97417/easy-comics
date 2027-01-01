@@ -2,6 +2,7 @@ import { expect, mock, test } from "bun:test";
 import { act, fireEvent, within } from "@testing-library/react/pure";
 import { defaultOptionsByProvider } from "@my-better-t-app/backend/agent/models";
 import { delayedPage, mount, project, setupProjectTabs } from "../projects/project-tabs-test-utils";
+import { openView } from "../views/view-test-utils";
 
 setupProjectTabs();
 
@@ -36,7 +37,7 @@ async function setup(active) {
     expect(!!within(account).queryByText("12,35 $")).toBe(router);
   }
   indicators(true, false);
-  fireEvent.click(button("Agent IA"));
+  await openView(ui, "Agent IA");
   return { ui, button, account, indicators, action, messages };
 }
 

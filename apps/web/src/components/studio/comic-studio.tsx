@@ -41,14 +41,16 @@ export function ComicStudio({ conversation, ...options }: Props) {
   const project = useComicProject(options);
   const tab = useProjectTab(project, options.storageKey);
   const id = useId();
-  if (tab?.script && !project.ready) return <StudioMessage><p role="status">Ouverture du brouillon…</p></StudioMessage>;
+  // La clé définitive du brouillon identifie les onglets à restaurer.
+  if (tab && !project.ready) return <StudioMessage><p role="status">Ouverture du brouillon…</p></StudioMessage>;
   // Garder les sauvegardes actives, suspendre les raccourcis et les effets du canevas masqué.
   return (
     <StudioIdContext value={id}>
       <Activity mode={tab && !tab.active ? "hidden" : "visible"}>
         <StudioAgentProvider>
           <NumberPreviewProvider>
-            <StudioEditor project={project} conversation={conversation} ownerId={tab?.ownerId} />
+            <StudioEditor project={project} conversation={conversation} ownerId={tab?.ownerId}
+              initialView={tab?.script ? "script" : "canvas"} />
           </NumberPreviewProvider>
         </StudioAgentProvider>
       </Activity>
@@ -56,11 +58,13 @@ export function ComicStudio({ conversation, ...options }: Props) {
   );
 }
 
-function StudioEditor({ project, conversation, ownerId }: { project: ComicProject; conversation?: string | null; ownerId?: string }) {
+function StudioEditor({ project, conversation, ownerId, initialView }: {
+  project: ComicProject; conversation?: string | null; ownerId?: string; initialView: "script" | "canvas";
+}) {
   const [creation, setCreation] = useState<CreationTool | null>(null);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
-  const views = useStudioViews(conversation);
+  const views = useStudioViews({ draftKey: project.draftKey, ownerId, conversation, initial: initialView });
   const panels = useStudioPanels(views.canvasWidth);
   const closePanel = panels.closeDrawer;
   const [aspectPreference, setAspectPreference] = useState<boolean>();
@@ -237,9 +241,9 @@ function StudioEditor({ project, conversation, ownerId }: { project: ComicProjec
                 registerReview={preview.register} reviewPageId={preview.showing ? preview.page.id : undefined}
                 closePanel={() => { closePanel(); views.inspectCanvas(); }} />}
               script={<ScriptEditor key={editor.draftKey} editor={editor} save={save} onLocate={locate}
-                onClose={() => views.close("script")} onReturnToChat={views.showing("chat") ? undefined : openChat} />}
+                onClose={views.finishScript} onReturnToChat={views.showing("chat") ? undefined : openChat} />}
               preview={<StudioPreview comic={editor.comic} startPageId={editor.page.id}
-                startSpread={editor.spreadMode} onClose={() => views.close("preview")} />}
+                startSpread={editor.spreadMode} onClose={views.leavePreview} />}
               canvas={canvas}
             />
           </TraceCanvasProvider>

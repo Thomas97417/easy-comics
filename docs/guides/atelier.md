@@ -2,23 +2,43 @@
 
 [← Documentation de Trame](../../README.md#documentation)
 
-Dans l’atelier, choisissez **Nouveau projet** pour démarrer sur une page blanche ou **Exemples** pour ouvrir une copie modifiable. Le format **Planches** permet de travailler page par page ou en double page. Pour un défilement vertical, choisissez [Webtoon](#créer-et-publier-un-webtoon).
+## Créer un projet
+
+Depuis l’accueil, **Créer un projet** ouvre la vue **Nouveau projet** dans l’atelier. Depuis **Mes créations**, cliquez sur **Créer** puis, si vous êtes connecté, sur **Projet sans série**. Dans l’atelier, utilisez **Nouveau projet** ou le **+** de la section **Projets**.
+
+Choisissez **Planches** pour travailler page par page ou en double page, ou [Webtoon](#créer-et-publier-un-webtoon) pour un défilement vertical. Chaque point de départ crée un brouillon sur cet appareil, même sans compte. Vous pouvez donner un titre au projet plus tard.
+
+- **Écrire dans Trame** ouvre l’onglet **Chapitre** avec le panneau **Scénario du chapitre** déplié. Notez une idée, collez un scénario ou organisez vos cartes. **Terminer** affiche le canevas.
+- **Page blanche** ou **Webtoon vierge** ouvre directement le canevas. Glissez vos dessins sur la page ou cliquez sur **Importer des images**. En webtoon, **Importer un chapitre** permet aussi de charger une suite d’images.
+- **Créer à partir d’un exemple** ouvre directement la première page de *La Cité d’Apex* dans un nouveau projet. Les illustrations, textes et bulles sont modifiables. En format **Webtoon**, la page entière tient dans une seule séquence.
 
 ## Retoucher une première bulle
 
-Dans **Exemples → Planches**, choisissez **Ouvrir l’exemple** pour retrouver *La Cité d’Apex*. Ouvrez **Pages et calques**, sélectionnez **Dialogue** puis changez le texte et le modèle de la bulle dans **Propriétés**. Passez à **Aperçu** pour voir la page sans les outils.
+Dans **Exemples → Planches**, choisissez **Ouvrir l’exemple** pour retrouver *La Cité d’Apex*. Ouvrez **Pages et calques**, sélectionnez **Dialogue** puis changez le texte et le modèle de la bulle dans **Propriétés**. Choisissez **+ → Aperçu** pour voir la page sans les outils.
 
 ![La Cité d’Apex dans l’atelier avec le calque Dialogue et les modèles de bulles](../images/atelier.png)
 
 ## Naviguer dans l’atelier
 
+**Ouvrir l’atelier** reprend le dernier projet actif. À la première visite ou après fermeture du dernier onglet de projet, l’atelier affiche **Nouveau projet**. **Ouvrir un projet** donne accès aux créations du compte, aux brouillons locaux et à l’import de fichiers. Fermer un onglet conserve le projet dans la liste.
+
 La barre latérale regroupe les conversations de l’agent sous chaque projet ouvert. Cliquez sur un fil pour le reprendre ou sur **Nouvelle conversation** pour écrire dans le projet actif. Faites glisser les projets pour les réordonner. **Ctrl/Cmd + B** affiche ou masque la barre latérale.
 
-Cliquez sur **Projets** ou **Récents** pour replier ou déplier chaque liste séparément. Survolez le titre **Projets** ou accédez-y au clavier pour afficher les deux raccourcis. L’icône des curseurs ouvre **Voir tous les projets** et **+** crée un nouveau projet.
+Cliquez sur **Projets** ou **Récents** pour replier ou déplier chaque liste séparément. Survolez le titre **Projets** ou accédez-y au clavier pour afficher les deux raccourcis. L’icône des curseurs ouvre **Voir tous les projets** et **+** affiche **Nouveau projet**.
 
 L’état d’enregistrement apparaît sous le titre du projet actif. Survolez un projet ou placez le focus sur sa ligne pour afficher **⋯** et **+**. Le menu **⋯** permet de renommer, configurer, enregistrer, publier ou exporter le projet. **+** ouvre une nouvelle conversation dans ce projet. Sur écran tactile, ces commandes sont directement visibles.
 
-En haut, les onglets donnent accès à la conversation de l’agent, aux **Planches**, à la **Trame** et à l’**Aperçu**. Cliquez sur le titre de la conversation active pour changer de fil ou consulter les archives. Les flèches de navigation parcourent les vues déjà consultées dans le projet. **×** ferme un onglet de travail et **+** permet de le rouvrir ou de démarrer une conversation.
+### Ouvrir et fermer les onglets
+
+Un nouveau projet s’ouvre avec un seul onglet. **Écrire dans Trame** affiche **Trame**. Les autres points de départ affichent **Planches**. Quand vous cliquez sur **Terminer** dans Trame, **Planches** s’ouvre et **Trame** reste accessible.
+
+Utilisez le **+** à côté des onglets pour ouvrir **Planches**, **Trame**, **Aperçu** ou **Agent IA**. Les onglets s’ajoutent dans l’ordre d’ouverture. Sélectionner une vue déjà ouverte la remet au premier plan. Les flèches parcourent les vues déjà consultées dans le projet.
+
+Faites glisser un onglet vers la gauche ou la droite pour le déplacer. Sur écran tactile, maintenez le doigt sur son titre avant de glisser. Au clavier, placez le focus sur l’onglet et utilisez **Maj + ←** ou **Maj + →**. En vue scindée, seuls les onglets du volet droit se déplacent.
+
+Cliquez sur **×** pour fermer un onglet. Le dernier reste ouvert. Fermer l’onglet de l’agent conserve les conversations. Cliquez sur le titre de la conversation active pour changer de fil ou consulter les archives.
+
+Sur ce navigateur, l’atelier retrouve les onglets ouverts, leur ordre et la vue active de chaque projet après un rechargement.
 
 ### Afficher deux vues côte à côte
 
@@ -85,7 +105,7 @@ Cliquez sur l’étoile à côté d’une police pour l’ajouter aux **Favoris*
 
 ## Créer et publier un webtoon
 
-Choisissez **Créer un projet → Webtoon** sur l’accueil ou **Nouveau projet → Webtoon** dans l’atelier. Pour partir d’une BD, **Adapter en webtoon** crée un brouillon local distinct. Choisissez le sens de lecture ou conservez les planches entières. Le découpage utilise les espaces entre les calques et préserve les groupes. Les cases déjà fusionnées dans une seule image restent ensemble.
+Dans l’atelier, choisissez **Nouveau projet → Webtoon**. Pour partir d’une BD, **Adapter en webtoon** crée un brouillon local distinct. Choisissez le sens de lecture ou conservez les planches entières. Le découpage utilise les espaces entre les calques et préserve les groupes. Les cases déjà fusionnées dans une seule image restent ensemble.
 
 - **Importer un chapitre** trie les fichiers par ordre naturel de leurs noms. Si le brouillon contient déjà des séquences, choisissez de les remplacer, d’ajouter les nouvelles à la suite ou de créer un chapitre distinct. Les images longues sont découpées en séquences qui partagent le même original. La largeur est fixée à 1 080 px. Un projet contient jusqu’à 100 séquences de 4 000 px de haut au maximum, avec jusqu’à 1 600 px d’espace après chacune.
 - Réglez les espaces dans les propriétés ou avec la poignée au bas de la séquence. Le repère d’écran et **Aperçu** permettent de contrôler le rythme. La couverture 5:7 commence sur la séquence choisie et peut inclure le début des suivantes.

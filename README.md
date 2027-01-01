@@ -54,9 +54,9 @@ bun run dev
 
 Cette commande lance le frontend et le backend Convex. Elle suffit pour les démarrages suivants.
 
-Rendez-vous sur [http://localhost:3001](http://localhost:3001) et cliquez sur **Ouvrir l’atelier**. Si Vite indique [un autre port](docs/technique/developpement.md#vite-utilise-un-autre-port), utilisez l’adresse affichée dans le terminal.
+Rendez-vous sur [http://localhost:3001](http://localhost:3001) et cliquez sur **Créer un projet**. Si Vite indique [un autre port](docs/technique/developpement.md#vite-utilise-un-autre-port), utilisez l’adresse affichée dans le terminal.
 
-**Premier essai sans compte Trame** — Sur la planche *La Cité d’Apex*, sélectionnez la bulle et ouvrez **Propriétés** à droite. Modifiez le texte, puis vérifiez le résultat dans **Aperçu**. Le brouillon reste dans ce navigateur.
+**Premier essai sans compte Trame** — Dans l’atelier, choisissez **Créer à partir d’un exemple** pour ouvrir un nouveau projet avec la première page de *La Cité d’Apex*. Sélectionnez une bulle, modifiez son texte dans **Propriétés** puis choisissez **+ → Aperçu** pour vérifier le résultat. Le brouillon reste dans ce navigateur.
 
 Pour tester l’inscription par e-mail, [configurez Resend](docs/technique/configuration.md#envoi-des-e-mails-avec-resend). Pour enregistrer des projets sur un compte et publier des chapitres, [configurez Cloudflare R2](docs/technique/stockage.md).
 

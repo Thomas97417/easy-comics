@@ -12,6 +12,7 @@ import { emptyPlan } from "@/lib/comic/story/plan";
 import { blankComic } from "@/lib/comic/webtoon";
 import { mockSeries, mount, project, queryResult, setupProjectTabs } from "./project-tabs-test-utils";
 import { openBoard } from "../script/board-test-utils";
+import { openView } from "../views/view-test-utils";
 
 setupProjectTabs();
 
@@ -77,7 +78,7 @@ async function setup({ additional = [], resume = false, target } = {}) {
   fireEvent.click(await dialog.findByRole("button", { name: "Chapitre suivant" }));
   await studio.selected(second.title);
   await waitFor(() => expect(studio.ui.getByRole("button", { name: "Choisir un chapitre" }).textContent).toContain("Ch. 2"));
-  fireEvent.click(studio.button("Agent IA"));
+  await openView(studio.ui, "Agent IA");
   const label = target ? "Rattacher à une série" : "Créer une série";
   const region = within(await studio.ui.findByRole("region", { name: "Proposition · " + label }));
   return { ...drafts, ...studio, region, decide, sent, destination };

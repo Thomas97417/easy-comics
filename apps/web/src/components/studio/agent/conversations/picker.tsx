@@ -8,16 +8,16 @@ import { ConversationList } from "./list";
 
 type Props = Pick<AgentProps, "editor"> & {
   conversations: ConversationSummary[];
-  selected: ConversationKey;
+  current?: ConversationSummary;
+  draftLabel: string;
   select: (key: ConversationKey) => void;
   composing: boolean;
 };
 
-export function ConversationPicker({ editor, conversations, selected, select, composing }: Props) {
+export function ConversationPicker({ editor, conversations, current, draftLabel, select, composing }: Props) {
   const [open, setOpen] = useState(false);
   const currentButton = useRef<HTMLButtonElement>(null);
   const { page, comic, draftKey } = editor;
-  const current = conversations.find((item) => item.conversationKey === selected);
   const title = composing ? "Nouvelle conversation" : current?.title ?? "Conversations archivées";
 
   const pages = new Map(comic.pages.map((item, index) =>
@@ -38,7 +38,8 @@ export function ConversationPicker({ editor, conversations, selected, select, co
       >
         <span className="sr-only">Changer de conversation · </span>
         {current?.working && <><ActivityIcon activity="working" compact /><span className="sr-only">En cours</span></>}
-        <span className="truncate">{title}</span>
+        <span className="truncate">{composing ? draftLabel : title}</span>
+        {composing && <span className="sr-only"> · {title}</span>}
         {scope && <span className="sr-only"> · {scope}</span>}
         <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground group-aria-expanded/button:rotate-180" />
       </PopoverTrigger>
@@ -69,7 +70,7 @@ export function ConversationPicker({ editor, conversations, selected, select, co
           webtoon={!!comic.webtoon}
           choose={(key) => {
             setOpen(false);
-            if (!current || key !== selected) select(key);
+            if (!current || key !== current.conversationKey) select(key);
           }}
         />
       </PopoverContent>

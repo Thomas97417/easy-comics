@@ -76,8 +76,7 @@ export function SortableProjectTab({ tab, title, current, index, agent, onOpen, 
           }}
           onTouchStart={event => listeners?.onTouchStart?.(event)}
           onKeyDown={event => {
-            if (!sortable) return;
-            if (event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey &&
+            if (sortable && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey &&
               (event.key === "ArrowUp" || event.key === "ArrowDown")) {
               event.preventDefault();
               event.stopPropagation();
@@ -103,7 +102,7 @@ export function SortableProjectTab({ tab, title, current, index, agent, onOpen, 
         </IconButton>
         <ProjectRowActions tab={tab} title={title} current={current}
           activate={() => onOpen({ ...tab.search, conversation: undefined })}
-          close={sortable ? () => onClose(false) : undefined} />
+          close={() => onClose(false)} />
       </div>
       {expanded && (
         <ProjectConversations draftKey={info?.draftKey} agent={agent} search={tab.search}

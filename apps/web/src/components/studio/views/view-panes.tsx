@@ -1,7 +1,8 @@
 import { Activity, useId, type ReactNode } from "react";
+import { viewOrder, type StudioView } from "@/lib/comic/studio-views";
 import { cn } from "@/lib/utils";
 import { StudioResizeHandle } from "../studio-resize-handle";
-import { viewOrder, type StudioView, type StudioViews } from "./use-studio-views";
+import type { StudioViews } from "./use-studio-views";
 
 type Props = { views: StudioViews } & Record<StudioView, ReactNode>;
 

@@ -1,7 +1,8 @@
 import { fireEvent, within } from "@testing-library/react/pure";
+import { openView } from "../views/view-test-utils";
 
-export async function openBoard({ button, ui }) {
-  fireEvent.click(button("Trame"));
+export async function openBoard({ ui }) {
+  await openView(ui, "Trame");
   const dialog = within(await ui.findByRole("dialog", { name: "Trame" }));
   return {
     dialog,

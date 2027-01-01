@@ -60,7 +60,7 @@ test("l’atelier retrouve les modifications locales et garde des sélections et
 test("sans compte, la fermeture et la navigation au clavier préservent les brouillons homonymes", async () => {
   const { ui, router, selected, button, choose } = await mount();
   fireEvent.click(button("Nouveau projet"));
-  fireEvent.click(await ui.findByRole("button", { name: "Créer le projet" }));
+  fireEvent.click(await ui.findByRole("button", { name: "Page blanche" }));
   await selected("Sans titre");
   const draftId = router.state.location.search.brouillon;
   const key = draftStorageKey(draftId);
@@ -73,7 +73,7 @@ test("sans compte, la fermeture et la navigation au clavier préservent les brou
   await selected("Sans titre");
   expect(ui.getAllByRole("tab")).toHaveLength(2);
   fireEvent.click(button("Nouveau projet"));
-  fireEvent.click(await ui.findByRole("button", { name: "Créer le projet" }));
+  fireEvent.click(await ui.findByRole("button", { name: "Page blanche" }));
   const second = await selected("Sans titre (2)");
   await waitFor(() => expect(button("Fermer Sans titre (2)").disabled).toBe(false));
   second.focus();

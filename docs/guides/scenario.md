@@ -2,7 +2,7 @@
 
 [← Documentation de Trame](../../README.md#documentation)
 
-Dans la barre du haut de l’atelier, ouvrez **Trame**, à côté d’**Aperçu**. Les onglets **Série**, **Chapitre** et **Pages et dialogues** permettent de passer de l’intrigue générale aux répliques d’une page. Dans **Références IA**, choisissez ce que l’agent reçoit avec vos messages.
+Dans la barre du haut de l’atelier, cliquez sur **Trame**. Si l’onglet est fermé, choisissez **+ → Trame**. Les onglets **Série**, **Chapitre** et **Pages et dialogues** permettent de passer de l’intrigue générale aux répliques d’une page. Dans **Références IA**, choisissez ce que l’agent reçoit avec vos messages.
 
 ## Préparer l’intrigue de la série
 
@@ -11,6 +11,10 @@ Dans **Série**, écrivez les règles du monde, le point de départ et le ton du
 Par exemple, « Dans cette ville, chaque mensonge efface un souvenir » va dans **Histoire et univers**. « Au chapitre 3, Iris ment à son frère » va sur une carte de la série. Écrivez la scène détaillée dans **Chapitre** et les répliques dans **Pages et dialogues**. Une fois la scène dessinée, la **Mémoire narrative** peut reprendre la planche.
 
 Utilisez **Résumé de l’intrigue** dans **Série** ou **Scénario du chapitre** dans **Chapitre** pour déplier le panneau d’écriture à droite sur ordinateur et en bas sur mobile. Le rappel replié dans **Pages et dialogues** modifie le même scénario. Le passage entre les onglets conserve la sélection de chaque trame. Quand une carte est sélectionnée, les repères de la série se replient. Cliquez sur une rubrique pour la rouvrir. Sur mobile, la trame se recentre si le volet masque la carte.
+
+## Découper le scénario en scènes
+
+Si le chapitre contient une seule page vierge et aucune carte, vous pouvez transformer le scénario en scènes. Séparez les paragraphes par une ligne vide. Trame indique le nombre de scènes avant le découpage. Cliquez sur **Créer une scène** ou **Créer … scènes** pour associer chaque paragraphe à une carte et à une page ou séquence. **Annuler** retire le découpage et conserve le scénario. Les notes de scène se déplient au-dessus du canevas et se modifient dans **Trame**.
 
 ## Rattacher un projet à une série
 

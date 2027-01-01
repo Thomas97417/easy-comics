@@ -11,7 +11,7 @@ import { SortableProjectTab } from "./sortable-project-tab";
 export type ProjectTabBarProps = {
   tabs: ProjectTab[];
   panels: ProjectTab[];
-  active: ProjectTab;
+  active?: ProjectTab;
   agent?: ActiveAgent;
   onClose: (tab: ProjectTab) => void;
   onMove: (id: string, target: MoveTarget) => void;
@@ -21,7 +21,7 @@ export type ProjectTabBarProps = {
 export function ProjectTabBar({ tabs, panels, active, agent, onClose, onMove, onOpen }: ProjectTabBarProps) {
   const sensors = useListSensors();
   const focusSelected = useRef(false);
-  const activeIndex = tabs.indexOf(active);
+  const activeIndex = active ? tabs.indexOf(active) : -1;
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const selected = list.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
@@ -30,7 +30,7 @@ export function ProjectTabBar({ tabs, panels, active, agent, onClose, onMove, on
       selected?.focus();
       focusSelected.current = false;
     }
-  }, [active.id, activeIndex, tabs.length]);
+  }, [active?.id, activeIndex, tabs.length]);
 
   const counts = new Map<string, number>();
   const titles = new Map<string, string>();

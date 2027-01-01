@@ -12,7 +12,7 @@ test("un invité retrouve ses brouillons sans charger le compte et peut créer u
   await saveLocal("Mon premier essai", { key: storage.currentDraftKey });
   const id = crypto.randomUUID();
   await saveLocal("La tour", { key: storage.draftStorageKey(id), webtoon: true });
-  const { ui, watch, button } = await mount([], [], {}, { guest: true });
+  const { ui, watch, button, router } = await mount([], [], {}, { guest: true });
   const link = await ui.findByRole("link", { name: /Ouvrir La tour/ });
   expect(link.getAttribute("href")).toBe("/atelier?brouillon=" + id);
   expect(ui.getByRole("link", { name: /Ouvrir Mon premier essai/ }).getAttribute("href")).toBe("/atelier?local=true");
@@ -21,7 +21,8 @@ test("un invité retrouve ses brouillons sans charger le compte et peut créer u
   expect(ui.queryByRole("link", { name: "Tableau de bord" })).toBeNull();
   expect(ui.getByRole("link", { name: "Se connecter" }).getAttribute("href")).toContain("retour=");
   fireEvent.click(button("Créer"));
-  expect(await ui.findByRole("button", { name: "Créer le projet" })).toBeTruthy();
+  await waitFor(() => expect(router.state.location.href).toBe("/atelier?nouveau=true"));
+  expect(ui.queryByRole("dialog")).toBeNull();
   expect(watch).not.toHaveBeenCalled();
 });
 

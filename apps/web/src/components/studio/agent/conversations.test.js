@@ -19,9 +19,13 @@ function memoryControls(ui) {
 
 test("un projet neuf reste sans historique jusqu’au premier envoi réussi", () =>
   withStudio(async ({ agent, agents, ui, field, picker, menu, openDraft, send }) => {
+    expect(agents().textContent).toBe("Agent IA");
     fireEvent.click(agents());
     await ui.findByRole("textbox", { name: "Message à l’agent" });
-    expect(picker().textContent).toContain("Nouvelle conversation");
+    const tab = agents().closest("[data-sortable-view]");
+    expect(tab.classList.contains("max-w-fit")).toBe(true);
+    expect(within(picker()).getByText("Agent IA")).toBeTruthy();
+    expect(picker().title).toBe("Nouvelle conversation · Tout le projet");
     await openDraft();
     const empty = await menu();
     expect(empty.getByText("Conversations récentes · 0")).toBeTruthy();
@@ -44,7 +48,8 @@ test("un projet neuf reste sans historique jusqu’au premier envoi réussi", ()
     }
     await act(async () => fireEvent.click(ui.getByRole("button", { name: "Envoyer" })));
     await waitFor(() => expect(agent.keys()).toHaveLength(1));
-    expect(picker().textContent).toContain("Une première idée");
+    expect(within(picker()).getByText("Une première idée")).toBeTruthy();
+    expect(tab.classList.contains("max-w-fit")).toBe(false);
     expect(enabled()).toBe(false);
     expect((await menu()).getByText("Conversations récentes · 1")).toBeTruthy();
   }, { implicit: true }));
@@ -356,6 +361,7 @@ test("l’atelier garde les conversations actives et signale les réponses reçu
     await archive("Fiche d’Iris");
     expect(picker().textContent).toContain("La jetée");
     await archive("La jetée");
+    expect(within(picker()).getByText("Conversations archivées")).toBeTruthy();
     expect(ui.getByText(/Toutes les conversations sont archivées/)).toBeTruthy();
     expect(ui.queryByRole("textbox", { name: "Message à l’agent" })).toBeNull();
     const archived = grouped.getAllByRole("button", { name: /^Restaurer/ });

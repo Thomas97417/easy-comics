@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { act, fireEvent, within } from "@testing-library/react/pure";
+import { fireEvent, within } from "@testing-library/react/pure";
 import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
 import { mount, project, setupProjectTabs } from "../projects/project-tabs-test-utils";
 import { openBoard } from "./board-test-utils";
+import { openView } from "../views/view-test-utils";
 
 setupProjectTabs();
 
@@ -58,7 +59,7 @@ test("Trame donne accès aux références du brouillon avant d’ouvrir l’agen
   click("Terminer");
   const modes = within(studio.ui.getByRole("group", { name: "Vues du projet" }));
   expect(modes.getByRole("button", { name: "Planches", pressed: true })).toBeTruthy();
-  await act(async () => fireEvent.click(modes.getByRole("button", { name: "Agent IA" })));
+  await openView(studio.ui, "Agent IA");
   const references = studio.button(/Références · Mémoire narrative désactivée/);
   expect(references.textContent).toContain("Extraits de la trame");
   fireEvent.click(references);

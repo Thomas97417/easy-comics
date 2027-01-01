@@ -9,7 +9,7 @@ import { ScriptHeading, ScriptWindow } from "./script/script-window";
 
 export function StudioMessage({ children }: { children: ReactNode }) {
   const script = useContext(ProjectTabContext)?.script;
-  if (script) return (
+  if (script && script.view !== "scenario") return (
     <Dialog open onOpenChange={open => { if (!open) script.complete(); }}>
       <ScriptWindow>
         <header className="border-b px-4 py-3"><ScriptHeading title="Changement de chapitre" /></header>
