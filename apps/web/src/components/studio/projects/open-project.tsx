@@ -13,7 +13,7 @@ import type { ProjectLists } from "./use-project-lists";
 
 type Props = {
   tabs: ProjectTab[];
-  active: ProjectTab;
+  active?: ProjectTab;
   onOpen: (search: StudioSearch) => void;
   onSample: () => void;
 };
@@ -45,7 +45,7 @@ export function OpenProject({ groups, isAuthenticated, localUnavailable, tabs, a
       const title = tab?.info?.title ?? item.project.title;
       const number = item.chapter === undefined ? "" : `chapitre ${item.chapter} ch. ${item.chapter}`;
       if (query && !matchesSeries && ![title, item.project.title, number].some((text) => text.toLowerCase().includes(query))) continue;
-      rows.push({ ...item, title, state: tab === active ? "Actif" : tab ? "Ouvert" : undefined });
+      rows.push({ ...item, title, state: tab ? (tab === active ? "Actif" : "Ouvert") : undefined });
     }
     return { key, series, rows };
   }).filter(({ rows }) => rows.length);

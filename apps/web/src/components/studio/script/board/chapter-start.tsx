@@ -1,6 +1,7 @@
 import { ArrowRight, BookOpen, Check, ChevronRight, FilePenLine, LayoutTemplate, Plus, Waypoints } from "lucide-react";
 import { cardText } from "@my-better-t-app/backend/story-content";
 import { Button } from "@/components/ui/button";
+import { firstScenes } from "@/lib/comic/story/first-scenes";
 import { beatTitle } from "@/lib/comic/story/plan";
 import { fromPages } from "@/lib/comic/story/templates";
 import type { Board } from "./use-board";
@@ -35,27 +36,42 @@ export function PlannedScenes({ board }: { board: Board }) {
   );
 }
 
-export function StartFromPages({ board, compact }: { board: Board; compact?: boolean }) {
+export function StartScenes({ board, compact, scenes }: {
+  board: Board;
+  compact?: boolean;
+  scenes?: ReturnType<typeof firstScenes>;
+}) {
   const { comic } = board.editor;
+  if (scenes?.error) return <p className="text-muted-foreground">{scenes.error}</p>;
+  const unit = comic.webtoon ? "séquence" : "page";
+  const Icon = scenes ? Waypoints : BookOpen;
+  const label = scenes ? (scenes.count === 1 ? "Créer une scène" : `Créer ${scenes.count} scènes`) :
+    comic.pages.length === 1 ? `Partir de ma ${unit}` : `Partir de mes ${unit}s (${comic.pages.length})`;
+  const detail = scenes ? `Une carte et une ${unit} par paragraphe.` : `Créer une carte par ${unit} dans l’ordre de lecture.`;
   function start() {
-    const pages = fromPages(comic, board.thread?.id ?? board.plan.threads[0].id);
+    const thread = board.thread?.id ?? board.plan.threads[0].id;
+    if (scenes?.create) {
+      const chapter = scenes.create(thread);
+      board.editor.replaceDraft(chapter);
+      board.focus(chapter.plot.beats[0].id);
+      return;
+    }
+    const pages = fromPages(comic, thread);
     board.change(current => ({ ...current, ...pages }));
     board.focus(pages.beats[0].id);
   }
-  const unit = comic.webtoon ? "séquence" : "page";
-  const label = comic.pages.length === 1 ? `Partir de ma ${unit}` : `Partir de mes ${unit}s (${comic.pages.length})`;
   if (compact) return (
     <Button variant="link" className="h-auto cursor-pointer p-0 text-muted-foreground" onClick={start}>
-      <BookOpen /> {label}
+      <Icon /> {label}
     </Button>
   );
   return (
-    <button type="button" onClick={start} aria-label={label}
+    <button type="button" onClick={start} aria-label={label} aria-description={detail}
       className="flex w-full cursor-pointer items-center gap-3 rounded-xl border bg-card p-3.5 text-left hover:bg-muted">
-      <BookOpen className="size-4.5 shrink-0 text-primary" />
+      <Icon className="size-4.5 shrink-0 text-primary" />
       <span className="flex-1">
         <span className="block text-[13px] font-semibold">{label}</span>
-        <span className="text-muted-foreground">Créer une carte par {unit} dans l’ordre de lecture.</span>
+        <span className="text-muted-foreground">{detail}</span>
       </span>
       <ChevronRight className="size-4 text-muted-foreground" />
     </button>
@@ -64,10 +80,15 @@ export function StartFromPages({ board, compact }: { board: Board; compact?: boo
 
 export function ResumeChapter({ board, templates }: { board: Board; templates: () => void }) {
   const summary = board.plan.summary.trim();
+  const { editor } = board;
+  const scenes = editor.canReplace ? firstScenes(editor.comic) : undefined;
+  const writing = scenes && board.panelOpen;
   return (
     <div className="m-auto w-full max-w-lg space-y-4 py-4">
-      <h3 className="text-xl font-semibold tracking-tight @min-[640px]/board:text-2xl">Reprendre le chapitre</h3>
-      {summary ? (
+      <h3 className="text-xl font-semibold tracking-tight @min-[640px]/board:text-2xl">
+        {writing ? "Organiser le chapitre" : "Reprendre le chapitre"}
+      </h3>
+      {!writing && (summary ? (
         <button type="button" aria-label="Reprendre le scénario" onClick={board.showOverview}
           className="flex w-full cursor-pointer items-start gap-3 rounded-xl border bg-card p-3.5 text-left hover:bg-muted">
           <FilePenLine className="mt-0.5 size-4.5 shrink-0 text-primary" />
@@ -79,9 +100,9 @@ export function ResumeChapter({ board, templates }: { board: Board; templates: (
         </button>
       ) : <Button variant="outline" className="w-full cursor-pointer rounded-lg" onClick={board.showOverview}>
         <FilePenLine /> Écrire le scénario
-      </Button>}
+      </Button>)}
       {!board.panelOpen && <PlannedScenes board={board} />}
-      <StartFromPages board={board} />
+      <StartScenes board={board} scenes={scenes} />
       <div className="flex flex-wrap items-center justify-center gap-1 text-muted-foreground">
         <Button variant="ghost" className="cursor-pointer rounded-md" onClick={templates}><LayoutTemplate /> Choisir un modèle</Button>
         <Button variant="ghost" className="cursor-pointer rounded-md" onClick={() => board.add()}><Plus /> Idée libre</Button>

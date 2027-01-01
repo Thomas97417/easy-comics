@@ -28,10 +28,10 @@ function visit(history: History, next: Layout): History {
   return { entries: [...recent, next], index: recent.length };
 }
 
-export function useStudioViews(conversation?: string | null) {
+export function useStudioViews(conversation?: string | null, initial: StudioView = "canvas") {
   const [ref, width] = useResizeMeasurement(measureWidth, 0);
   const [history, setHistory] = useState<History>({
-    entries: [{ main: conversation === undefined ? "canvas" : "chat" }], index: 0,
+    entries: [{ main: conversation === undefined ? initial : "chat" }], index: 0,
   });
   const [closed, setClosed] = useState<StudioView[]>([]);
   const [share, setShare] = useState(0.44);

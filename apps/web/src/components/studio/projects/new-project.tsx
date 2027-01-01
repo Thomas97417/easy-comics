@@ -1,49 +1,55 @@
-import { sampleBySlug, webtoonSamples } from "@my-better-t-app/backend/collection/webtoons";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, FolderOpen, House } from "lucide-react";
 import { useState } from "react";
-import { FormatPicker } from "@/components/comics/format-picker";
-import { Button } from "@/components/ui/button";
-import {
-  DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
-import type { StudioSearch } from "./project-tab";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { SidebarTrigger } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
+import type { OpenProjectTab, ProjectTab } from "./project-tab";
+import { ProjectChoices, type StartPath } from "./start/project-choices";
 
-export function NewProject({ dialog, onOpen, initialWebtoon }: {
-  dialog: "new" | "sample"; onOpen: (search: StudioSearch) => void; initialWebtoon?: boolean;
-}) {
-  const blank = dialog === "new";
+type Props = {
+  onOpen: OpenProjectTab;
+  onBrowse: () => void;
+  previous?: ProjectTab;
+  initialWebtoon?: boolean;
+};
+
+const headerAction = "h-9 min-w-0 shrink rounded-lg px-2.5 text-[13px]";
+
+export function NewProject({ onOpen, onBrowse, previous, initialWebtoon }: Props) {
   const [webtoon, setWebtoon] = useState(!!initialWebtoon);
-  function create(exemple?: StudioSearch["exemple"]) {
-    onOpen({ brouillon: crypto.randomUUID(), exemple, webtoon: webtoon || undefined });
+
+  function choose(start: StartPath) {
+    onOpen({
+      brouillon: crypto.randomUUID(),
+      webtoon: webtoon || undefined,
+      exemple: start === "sample" ? "apex" : undefined,
+    }, start === "story" ? { view: "scenario" } : undefined);
   }
+
   return (
-    <DialogContent className="studio-scroll-area max-h-[calc(100svh-2rem)] overflow-y-auto rounded-xl p-5">
-      <DialogHeader>
-        <DialogTitle>{blank ? "Nouveau projet" : "Ouvrir un exemple"}</DialogTitle>
-        <DialogDescription>
-          Le brouillon rejoindra les projets ouverts dans l’atelier.
-        </DialogDescription>
-      </DialogHeader>
-      <FormatPicker webtoon={webtoon} onChange={setWebtoon} />
-      {!blank && webtoon && (
-        <div className="grid gap-2">
-          <p className="text-sm font-medium">Ouvrir une copie dans un nouveau brouillon</p>
-          {webtoonSamples.map((story) => (
-            <Button key={story.slug} type="button" variant="outline" className="justify-between" onClick={() => create(story.slug)}>
-              {story.title}<span className="truncate text-xs text-muted-foreground">
-                {"chapter" in story ? `${sampleBySlug(story.seriesSlug)?.title} · Ch. ${story.chapter}` : story.tags[0]}
-              </span>
-            </Button>
-          ))}
-        </div>
-      )}
-      <DialogFooter>
-        <DialogClose render={<Button variant="outline" className="rounded-lg" />}>
-          Annuler
-        </DialogClose>
-        <Button className="rounded-lg" onClick={() => create(blank ? undefined : true)}>
-          {blank ? "Créer le projet" : "Ouvrir l’exemple"}
+    <div className="@container/studio grid h-full min-w-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)]">
+      <header className="flex h-12 items-center gap-1 border-b bg-background px-2">
+        <SidebarTrigger className="size-8" />
+        {previous ? (
+          <Button type="button" variant="ghost" className={headerAction} onClick={() => onOpen(previous.search)}>
+            <ArrowLeft /> <span className="truncate">Reprendre {previous.info?.title || "le projet"}</span>
+          </Button>
+        ) : (
+          <Link to="/" className={cn(buttonVariants({ variant: "ghost" }), headerAction)}>
+            <House /> Accueil
+          </Link>
+        )}
+        <Button type="button" variant="ghost" aria-label="Ouvrir un projet"
+          className="ml-auto h-9 rounded-lg px-2.5 text-[13px]" onClick={onBrowse}>
+          <FolderOpen /> <span>Ouvrir<span className="hidden @min-[430px]/studio:inline"> un projet</span></span>
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </header>
+      <main aria-label="Nouveau projet" className="studio-scroll-area flex min-h-0 flex-col overflow-y-auto overscroll-contain px-4 py-6 sm:px-7 sm:py-9">
+        <div className="mx-auto my-auto grid w-full max-w-[54rem] shrink-0 grid-cols-1 gap-4 sm:gap-5">
+          <ProjectChoices webtoon={webtoon} onFormat={setWebtoon} onChoose={choose} />
+        </div>
+      </main>
+    </div>
   );
 }

@@ -578,11 +578,24 @@ Dans **Mes créations → Tableau de bord**, le créateur connecté retrouve les
 
 Déployer le schéma et les fonctions Convex avant le nouveau lecteur. Le nettoyage existant `comicViews.clearExpired` supprime les clés de visite après 24 heures et conserve 90 jours de compteurs quotidiens. L’historique quotidien commence à la première vue mesurée. Aucune migration ne peut reconstituer les dates des vues antérieures à partir des anciens totaux.
 
+## Créer un projet
+
+Depuis l’accueil, **Créer un projet** ouvre la vue **Nouveau projet** dans l’atelier. Le raccourci **Créer → Projet sans série** de **Mes créations** mène au même endroit. Dans l’atelier, utilisez **Nouveau projet** ou le **+** de la section **Projets**.
+
+Choisissez **Planches** ou **Webtoon**, puis votre point de départ. Chaque choix ouvre un nouveau brouillon sur cet appareil. Vous pouvez commencer sans compte et donner un titre au projet plus tard.
+
+- **Écrire dans Trame** ouvre l’onglet **Chapitre** avec le panneau **Scénario du chapitre** déplié. Notez une idée, collez un scénario ou organisez vos cartes. **Terminer** affiche le canevas.
+- **Page blanche** ou **Webtoon vierge** ouvre directement le canevas. Glissez vos dessins sur la page ou cliquez sur **Importer des images**. En webtoon, **Importer un chapitre** permet aussi de charger une suite d’images.
+
+**Créer à partir d’un exemple** ouvre directement sur le canevas un nouveau projet avec la première page de *La Cité d’Apex*. Les illustrations, textes et bulles sont modifiables. En format **Webtoon**, la page entière tient dans une seule séquence.
+
 ## Naviguer dans l’atelier
+
+**Ouvrir l’atelier** reprend le dernier projet actif. À la première visite ou après fermeture du dernier onglet de projet, l’atelier affiche **Nouveau projet**. **Ouvrir un projet** donne accès aux créations du compte, aux brouillons locaux et à l’import de fichiers. Fermer un onglet conserve le projet dans la liste.
 
 La barre latérale regroupe les conversations de l’agent sous chaque projet ouvert. Cliquez sur un fil pour le reprendre ou sur **Nouvelle conversation** pour écrire dans le projet actif. Faites glisser les projets pour les réordonner. **Ctrl/Cmd + B** affiche ou masque la barre latérale.
 
-Cliquez sur **Projets** ou **Récents** pour replier ou déplier chaque liste séparément. Survolez le titre **Projets** ou accédez-y au clavier pour afficher les deux raccourcis. L’icône des curseurs ouvre **Voir tous les projets** et **+** crée un nouveau projet.
+Cliquez sur **Projets** ou **Récents** pour replier ou déplier chaque liste séparément. Survolez le titre **Projets** ou accédez-y au clavier pour afficher les deux raccourcis. L’icône des curseurs ouvre **Voir tous les projets** et **+** affiche **Nouveau projet**.
 
 L’état d’enregistrement apparaît sous le titre du projet actif. Survolez un projet ou placez le focus sur sa ligne pour afficher **⋯** et **+**. Le menu **⋯** permet de renommer, configurer, enregistrer, publier ou exporter le projet. **+** ouvre une nouvelle conversation dans ce projet. Sur écran tactile, ces commandes sont directement visibles.
 
@@ -625,6 +638,8 @@ Dans **Série**, écrivez les règles du monde, le point de départ et le ton du
 Par exemple, « Dans cette ville, chaque mensonge efface un souvenir » va dans **Histoire et univers**. « Au chapitre 3, Iris ment à son frère » va sur une carte de la série. Écrivez la scène détaillée dans **Chapitre** et les répliques dans **Pages et dialogues**. Une fois la scène dessinée, la **Mémoire narrative** peut reprendre la planche.
 
 Utilisez **Résumé de l’intrigue** dans **Série** ou **Scénario du chapitre** dans **Chapitre** pour déplier le panneau d’écriture à droite sur ordinateur et en bas sur mobile. Le rappel replié dans **Pages et dialogues** modifie le même scénario. Le passage entre les onglets conserve la sélection de chaque trame. Quand une carte est sélectionnée, les repères de la série se replient. Cliquez sur une rubrique pour la rouvrir. Sur mobile, la trame se recentre si le volet masque la carte.
+
+Si le chapitre contient une seule page vierge et aucune carte, vous pouvez transformer le scénario en scènes. Séparez les paragraphes par une ligne vide. Trame indique le nombre de scènes avant le découpage. Cliquez sur **Créer une scène** ou **Créer … scènes** pour associer chaque paragraphe à une carte et à une page ou séquence. **Annuler** retire le découpage et conserve le scénario. Les notes de scène se déplient au-dessus du canevas et se modifient dans **Trame**.
 
 Le compteur de **Références IA** reprend celui de la conversation pour le prochain message. Dans **Série**, les mentions **Jointe** et **Non jointe** indiquent l’état de chaque fiche dans cette conversation. Choisir un personnage dans une scène ou une bulle ne change pas ce réglage. Le nom peut toujours apparaître dans les extraits du récit. Les **apparitions** sous une fiche regroupent les cartes de la série et du chapitre ainsi que les pages du chapitre où ce nom a été attribué à une réplique. Un nom libre reste possible.
 
@@ -684,7 +699,7 @@ Le presse-papiers de l’atelier reste disponible après la fermeture du projet 
 
 ## Créer et publier un webtoon
 
-Choisir **Créer un webtoon** sur l’accueil ou **Nouveau projet → Webtoon** dans l’atelier. Pour partir d’une BD, **Adapter en webtoon** crée un brouillon local distinct. Choisir le sens de lecture ou conserver les planches entières. Le découpage utilise les espaces entre les calques et préserve les groupes. Les cases déjà fusionnées dans une seule image restent ensemble.
+Dans l’atelier, choisir **Nouveau projet → Webtoon**. Pour partir d’une BD, **Adapter en webtoon** crée un brouillon local distinct. Choisir le sens de lecture ou conserver les planches entières. Le découpage utilise les espaces entre les calques et préserve les groupes. Les cases déjà fusionnées dans une seule image restent ensemble.
 
 - **Importer un chapitre** trie les fichiers par ordre naturel de leurs noms. Si le brouillon contient déjà des séquences, choisir de les remplacer, d’ajouter les nouvelles à la suite ou de créer un chapitre distinct. Les images longues sont découpées en séquences qui partagent le même original. La largeur est fixée à 1 080 px. Un projet contient jusqu’à 100 séquences de 4 000 px de haut au maximum, avec jusqu’à 1 600 px d’espace après chacune.
 - Régler les espaces dans les propriétés ou avec la poignée au bas de la séquence. Le repère d’écran et **Aperçu** permettent de contrôler le rythme. La couverture 5:7 commence sur la séquence choisie et peut inclure le début des suivantes.

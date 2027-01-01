@@ -41,7 +41,8 @@ export function useStoryStudio(editor: ComicEditor, opened: boolean, openScript:
     if ((idea || target) && series.loading) return;
     if (target && !targets.ready) return;
     handled.current = request;
-    show(request.view);
+    if (request.view === "scenario") views.openScenario();
+    else show(request.view);
     if (target) {
       if (target.seriesId !== series.seriesId || target.number !== targets.current ||
           (target.draftKey && target.draftKey !== editor.draftKey)) {

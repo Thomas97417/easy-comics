@@ -8,6 +8,7 @@ export const Route = createFileRoute("/atelier")({
   validateSearch: validateStudioSearch,
   head: ({ match }) => {
     const { projet, brouillon, conversation, exemple } = match.search;
+    if (match.search.nouveau) return { meta: [{ title: "Nouveau projet — Atelier Trame" }] };
     if (projet || brouillon || conversation || exemple || match.search.local) return { meta: [{ title: "Atelier — Trame" }] };
     return publicHead(match, {
       path: "/atelier",

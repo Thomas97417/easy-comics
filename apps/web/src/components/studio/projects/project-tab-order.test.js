@@ -64,7 +64,7 @@ test("sur écran tactile, les onglets homonymes gardent leur numéro après dép
   const { ui, button, selected, router } = await mount();
   for (const title of ["Sans titre", "Sans titre (2)"]) {
     fireEvent.click(button("Nouveau projet"));
-    fireEvent.click(await ui.findByRole("button", { name: "Créer le projet" }));
+    fireEvent.click(await ui.findByRole("button", { name: "Page blanche" }));
     await selected(title);
     await waitFor(() => expect(button(`Fermer ${title}`).disabled).toBe(false));
   }

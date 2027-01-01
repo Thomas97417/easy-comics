@@ -141,10 +141,11 @@ export function setupProjectDom() {
   });
 }
 
-export function setupProjectTabs() {
+export function setupProjectTabs({ withDraft = true } = {}) {
   setupProjectDom();
   beforeEach(async () => {
     ProjectTabs = (await import("./project-tabs")).ProjectTabs;
+    if (!withDraft) return;
     const original = {
       draftKey: crypto.randomUUID(),
       comic: { title: "L’orage", pages: [newPage("Ouverture"), newPage("Interlude")] },
@@ -193,6 +194,7 @@ export async function mount(project, url = "/atelier", expected = "L’orage", c
     fireEvent.click(button("Ouvrir un projet"));
     fireEvent.click(await within(await ui.findByRole("dialog")).findByRole("button", { name }));
   };
-  await selected(expected);
+  if (expected === null) await ui.findByRole("main", { name: "Nouveau projet" });
+  else await selected(expected);
   return { ui, router, selected, button, choose };
 }

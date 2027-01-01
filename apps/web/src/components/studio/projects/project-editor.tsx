@@ -3,6 +3,7 @@ import { AgentProjectStudio } from "@/components/studio/agent-project-studio";
 import { ComicStudio } from "@/components/studio/comic-studio";
 import { SavedComicStudio } from "@/components/studio/saved-comic-studio";
 import { sampleBySlug } from "@my-better-t-app/backend/collection/webtoons";
+import { adaptWebtoon } from "@/lib/comic/adapt-webtoon";
 import { sampleEpisode } from "@/lib/comic/webtoons/stories";
 import { blankComic } from "@/lib/comic/webtoon";
 import { sampleComic, sampleWebtoon } from "@/lib/comic/sample";
@@ -26,6 +27,10 @@ function NewDraft({ conversation, draftKey, search }: {
 }) {
   const [draft] = useState(() => {
     const { exemple, webtoon, serie } = search;
+    if (exemple === "apex") {
+      const firstPage = { title: sampleComic.title, pages: [sampleComic.pages[0]] };
+      return { comic: webtoon ? adaptWebtoon(firstPage, "whole") : firstPage, draftKey };
+    }
     const sample = sampleBySlug(exemple);
     if (sample) return { comic: sampleEpisode(sample), draftKey };
     const comic = exemple ? (webtoon ? sampleWebtoon : sampleComic) : { ...blankComic(webtoon), targetSeries: serie };

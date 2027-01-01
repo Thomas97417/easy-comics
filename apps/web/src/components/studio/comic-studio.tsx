@@ -48,7 +48,8 @@ export function ComicStudio({ conversation, ...options }: Props) {
       <Activity mode={tab && !tab.active ? "hidden" : "visible"}>
         <StudioAgentProvider>
           <NumberPreviewProvider>
-            <StudioEditor project={project} conversation={conversation} ownerId={tab?.ownerId} />
+            <StudioEditor project={project} conversation={conversation} ownerId={tab?.ownerId}
+              initialView={tab?.script?.view === "scenario" ? "script" : "canvas"} />
           </NumberPreviewProvider>
         </StudioAgentProvider>
       </Activity>
@@ -56,11 +57,13 @@ export function ComicStudio({ conversation, ...options }: Props) {
   );
 }
 
-function StudioEditor({ project, conversation, ownerId }: { project: ComicProject; conversation?: string | null; ownerId?: string }) {
+function StudioEditor({ project, conversation, ownerId, initialView }: {
+  project: ComicProject; conversation?: string | null; ownerId?: string; initialView: "script" | "canvas";
+}) {
   const [creation, setCreation] = useState<CreationTool | null>(null);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
-  const views = useStudioViews(conversation);
+  const views = useStudioViews(conversation, initialView);
   const panels = useStudioPanels(views.canvasWidth);
   const closePanel = panels.closeDrawer;
   const [aspectPreference, setAspectPreference] = useState<boolean>();

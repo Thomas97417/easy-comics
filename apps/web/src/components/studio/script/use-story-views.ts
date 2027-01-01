@@ -43,6 +43,10 @@ export function useStoryViews(opened: boolean, openScript: () => void) {
     if (view !== "pages") show("pages", entry?.page.id);
     setSummaries({ entry });
   }
+  function openPage(pageId: string) {
+    show("pages", pageId);
+    if (!opened) openScript();
+  }
   function openReferences(section?: Card["kind"]) {
     setSummaries(undefined);
     setReferences({ section });
@@ -60,6 +64,6 @@ export function useStoryViews(opened: boolean, openScript: () => void) {
     setFocusIds: (ids: ReadonlySet<string>, panel?: boolean) => select(writingView, ids, panel),
     openScenario: () => { show("chapter"); select("chapter", empty.ids, true); },
     openReferences, referenceTarget: references?.section, openSection, seriesSection: compact ? "closed" as const : seriesSection,
-    openSummaries, summaries, closeSummaries: () => setSummaries(undefined),
+    openPage, openSummaries, summaries, closeSummaries: () => setSummaries(undefined),
   };
 }

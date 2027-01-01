@@ -60,7 +60,7 @@ export function fromPages(comic: Comic, thread: string) {
     const first = scriptLines(page, rightToLeft(comic)).find(line => !line.layer.hidden && line.text.trim());
     return {
       id: crypto.randomUUID(), thread, type: "Scène", character: "", pageId: page.id,
-      title: (page.scene?.split("\n")[0] || first?.text || page.name).slice(0, 140),
+      title: (page.scene?.split(/\r?\n/, 1)[0] || first?.text || page.name).slice(0, 140),
       body: "", x: (index % 4) * stepX, y: Math.floor(index / 4) * stepY,
     };
   });

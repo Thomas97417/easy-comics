@@ -58,6 +58,16 @@ export async function readDraft(key: string) {
   return "comic" in stored ? stored : { comic: stored, draftKey: crypto.randomUUID() };
 }
 
+// Une première visite ne doit pas créer le brouillon historique ni charger ses planches.
+export async function hasCurrentDraft() {
+  const db = await database();
+  return new Promise<boolean>((resolve, reject) => {
+    const request = db.transaction(storeName).objectStore(storeName).getKey(currentDraftKey);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result !== undefined);
+  });
+}
+
 function draftSummary(key: string, entry: LocalComicDraft | Comic, ownerId?: string): DraftSummary | undefined {
   const { comic, cloud, draftKey, updatedAt } = "comic" in entry
     ? entry : { comic: entry, cloud: undefined, draftKey: undefined, updatedAt: undefined };

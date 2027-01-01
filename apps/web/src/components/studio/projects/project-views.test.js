@@ -73,7 +73,7 @@ test("les raccourcis d’un autre projet ciblent son menu et sa nouvelle convers
   expect(bar.queryByRole("button", { name: "Projet · L’orage" })).toBeNull();
   expect(sidebar.getByRole("button", { name: "Projet · L’orage" })).toBeTruthy();
   fireEvent.click(button("Nouveau projet"));
-  fireEvent.click(await ui.findByRole("button", { name: "Créer le projet" }));
+  fireEvent.click(await ui.findByRole("button", { name: "Page blanche" }));
   await selected("Sans titre");
 
   fireEvent.click(button("Options du projet · L’orage"));

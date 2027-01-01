@@ -10,6 +10,7 @@ import type { ProposalReview } from "./agent/types";
 import { ComicCanvas } from "./comic-canvas";
 import type { CanvasTool } from "./comic-canvas";
 import { PagePreview } from "./number-preview";
+import { SceneNote } from "./script/scene-note";
 import { StudioToolbar } from "./studio-toolbar";
 import type { ImageAdjustment } from "./use-image-placement";
 import type { TextFieldDraft } from "./use-studio-text-draft";
@@ -147,7 +148,8 @@ export function Workspace({
         imageAdjustment={imageAdjustment}
         onEditImage={onEditImage}
       />
-      {book ? <SpreadControls editor={editor} spread={spread} selectPage={selectPage} /> : <div />}
+      {book ? <SpreadControls editor={editor} spread={spread} selectPage={selectPage} />
+        : !readOnly && !review?.visible && page.scene?.trim() ? <SceneNote pageId={page.id} scene={page.scene} /> : <div />}
       <ComicCanvas
         editor={editor}
         onProperties={() => panels.show("properties")}

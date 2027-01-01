@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpen, ChevronRight, FolderClosed, FolderPlus, LibraryBig, Moon, Plus, Search, SlidersHorizontal, SquarePen, Sun } from "lucide-react";
+import { BookOpen, ChevronRight, FolderClosed, FolderPlus, LibraryBig, LogIn, Moon, Plus, Search, SlidersHorizontal, SquarePen, Sun, UserRound } from "lucide-react";
 import { useState, type Ref } from "react";
 import { BrandLink } from "@/components/brand-link";
 import { useTheme } from "@/components/theme-provider";
@@ -17,6 +17,7 @@ import type { ProjectLists } from "./use-project-lists";
 type Props = ProjectTabBarProps & {
   account: Ref<HTMLDivElement>;
   lists?: ProjectLists;
+  onNew: () => void;
   openDialog: (dialog: ProjectDialog) => void;
 };
 
@@ -47,7 +48,7 @@ function RecentProject({ title, draftKey, search, onOpen }: {
   );
 }
 
-export function ProjectSidebar({ account, lists, openDialog, ...projects }: Props) {
+export function ProjectSidebar({ account, lists, onNew, openDialog, ...projects }: Props) {
   const { setOpenMobile, isMobile } = useSidebar();
   const { resolvedTheme, setTheme } = useTheme();
   const dark = resolvedTheme === "dark";
@@ -60,34 +61,42 @@ export function ProjectSidebar({ account, lists, openDialog, ...projects }: Prop
     setOpenMobile(false);
     openDialog(dialog);
   }
+  function create() {
+    setOpenMobile(false);
+    onNew();
+  }
   return (
     <Sidebar aria-label="Navigation de l’atelier">
       <div className="flex h-12 shrink-0 items-center justify-between pr-3 pl-5 [&_.brand-name]:block">
         <BrandLink compact />
         <div className="flex items-center gap-1">
-          <IconButton label="Ouvrir un projet" title="Rechercher un projet" onClick={() => show("open")}><Search /></IconButton>
+          <IconButton label={projects.active ? "Ouvrir un projet" : "Rechercher un projet"} title="Rechercher un projet"
+            onClick={() => show("open")}><Search /></IconButton>
           {isMobile && <SidebarTrigger />}
         </div>
       </div>
       <div className="space-y-0.5 px-2.5 pt-2">
-        <Button variant="ghost" className={action} disabled={!projects.agent}
+        {projects.active && <Button variant="ghost" className={action} disabled={!projects.agent}
           onClick={() => { projects.agent?.start(); setOpenMobile(false); }}>
           <SquarePen /> Nouvelle conversation
+        </Button>}
+        <Button variant="ghost" className={cn(action, "aria-current:bg-foreground/[0.08] aria-current:text-foreground")}
+          aria-current={projects.active ? undefined : "page"} onClick={create}>
+          <FolderPlus /> Nouveau projet
         </Button>
-        <Button variant="ghost" className={action} onClick={() => show("new")}><FolderPlus /> Nouveau projet</Button>
         <Button variant="ghost" className={action} onClick={() => show("sample")}><BookOpen /> Exemples</Button>
       </div>
       <SidebarContent className="studio-scroll-area px-2.5 pb-4 [scrollbar-gutter:auto]">
-        <ProjectSidebarGroup title="Projets" actions={<>
+        {!!projects.tabs.length && <ProjectSidebarGroup title="Projets" actions={<>
           <IconButton label="Voir tous les projets" className={rowActionClass} onClick={() => show("open")}>
             <SlidersHorizontal className="size-3.5" />
           </IconButton>
-          <IconButton label="Créer un nouveau projet" className={rowActionClass} onClick={() => show("new")}>
+          <IconButton label="Créer un nouveau projet" className={rowActionClass} onClick={create}>
             <Plus className="size-[17px]" />
           </IconButton>
         </>}>
           <ProjectTabBar {...projects} />
-        </ProjectSidebarGroup>
+        </ProjectSidebarGroup>}
         {!!recent?.length && (
           <ProjectSidebarGroup title="Récents">
             {recent.map(({ title, search, draftKey }) => (
@@ -104,6 +113,12 @@ export function ProjectSidebar({ account, lists, openDialog, ...projects }: Prop
         </IconButton>
       </div>
       <div ref={account} />
+      {!projects.active && lists && <div className="border-t p-2.5">
+        {lists.isAuthenticated ? <Link to="/settings" search={{}} className={action}><UserRound className="size-4" /> Mon compte</Link>
+          : <Link to="/sign-in" search={{ retour: "/atelier?nouveau=true" }} className={action}>
+            <LogIn className="size-4" /> Se connecter à Trame
+          </Link>}
+      </div>}
     </Sidebar>
   );
 }

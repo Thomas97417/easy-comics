@@ -7,7 +7,7 @@ import { projectKey, type StoredTab, type StudioSearch } from "@/lib/comic/studi
 import { useReportScenes } from "./open-scenes";
 
 export type { StudioSearch } from "@/lib/comic/studio-session";
-export type ProjectDialog = "open" | "new" | "sample";
+export type ProjectDialog = "open" | "sample";
 
 export type ProjectInfo = NonNullable<StoredTab["info"]> & { saveStatus?: ComicProject["saveStatus"] };
 export type ProjectTab = StoredTab & { info?: ProjectInfo };
@@ -21,7 +21,7 @@ export function findTab(tabs: ProjectTab[], search: StudioSearch) {
 export type Correction = { source: SavedProject; targetId: string };
 
 export type ScriptDestination = {
-  view: "chapter" | "pages";
+  view: "chapter" | "pages" | "scenario";
   idea?: { seriesId: string; chapter: number; id: string };
   chapter?: { seriesId?: string; number: number; draftKey?: string; addition?: StoryPlan };
 };

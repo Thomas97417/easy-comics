@@ -53,7 +53,7 @@ test("une case copiée depuis son cadre reste disponible après fermeture du pro
   fireEvent.keyDown(window, { key: "c", metaKey: true });
   expect(button("Annuler").disabled).toBe(true);
   fireEvent.click(button("Nouveau projet"));
-  fireEvent.click(await ui.findByRole("button", { name: "Créer le projet" }));
+  fireEvent.click(await ui.findByRole("button", { name: "Page blanche" }));
   const tab = await selected("Sans titre");
   const key = draftStorageKey(router.state.location.search.brouillon);
   expect(fireEvent.keyDown(tab, { key: "v", metaKey: true })).toBe(false);
