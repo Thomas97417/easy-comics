@@ -9,6 +9,7 @@ import { viewInfo } from "./view-menu";
 
 type Props = {
   views: StudioViews;
+  compactChat: boolean;
   children: (id: StudioView, description?: string) => ReactNode;
 };
 
@@ -18,7 +19,7 @@ const tabCollision: CollisionDetection = args => {
   return hits.length ? hits : rectIntersection(args);
 };
 
-export function SortableViewTabs({ views, children }: Props) {
+export function SortableViewTabs({ views, compactChat, children }: Props) {
   const id = useId();
   const sensors = useListSensors();
   const items = views.tabs.filter(tab => tab !== views.left);
@@ -47,7 +48,7 @@ export function SortableViewTabs({ views, children }: Props) {
     >
       <SortableContext items={items} strategy={horizontalListSortingStrategy} disabled={items.length < 2}>
         {items.map(tab => (
-          <SortableViewTab key={tab} id={tab} views={views}>{children}</SortableViewTab>
+          <SortableViewTab key={tab} id={tab} views={views} compactChat={compactChat}>{children}</SortableViewTab>
         ))}
       </SortableContext>
     </DndContext>
@@ -58,7 +59,7 @@ function isDragTarget({ currentTarget, target }: SyntheticEvent<HTMLDivElement>)
   return target instanceof Element && currentTarget.contains(target) && !target.closest("[data-no-drag]");
 }
 
-function SortableViewTab({ id, views, children }: Props & { id: StudioView }) {
+function SortableViewTab({ id, views, compactChat, children }: Props & { id: StudioView }) {
   const { attributes, listeners, setNodeRef, isDragging, transform, transition, items, index } = useSortable({ id });
   const sortable = !attributes["aria-disabled"];
   const focus = useRef<HTMLElement | null>(null);
@@ -73,7 +74,7 @@ function SortableViewTab({ id, views, children }: Props & { id: StudioView }) {
       className={cn(
         "group/view relative flex min-w-0 flex-1 items-center gap-1 rounded-lg",
         id === "chat" && !views.left && "[&+div>div]:before:hidden",
-        id === "chat" ? "max-w-72" : "max-w-52",
+        id === "chat" ? (compactChat ? "max-w-fit" : "max-w-72") : "max-w-52",
         views.showing(id) ? "@max-[575px]/strip:flex-[1.25]" : "@max-[455px]/strip:flex-none",
         sortable && "select-none [&_button:not([data-no-drag])]:cursor-grab [&_button:not([data-no-drag])]:active:cursor-grabbing",
         isDragging && "z-10 bg-card shadow-md ring-1 ring-brand/40",

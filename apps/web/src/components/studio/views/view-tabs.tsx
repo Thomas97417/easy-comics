@@ -40,7 +40,8 @@ function ViewTab({ id, editor, selection, views, description }: ViewTabProps & {
   const active = views.showing(id);
   const picker = chat && active && conversations;
   const composing = draftId !== undefined && selected === draftId;
-  const title = chat ? current?.title ?? (composing ? "Nouvelle conversation" : label) : label;
+  const tabLabel = chat && current ? current.title : label;
+  const title = chat && composing ? "Nouvelle conversation" : tabLabel;
   const status = chat && selection.activity;
   const message = status && (status === "working" ? "Génération en cours"
     : status === "paused" ? "Préparation en pause" : agentCompletionMessages[status]);
@@ -50,6 +51,7 @@ function ViewTab({ id, editor, selection, views, description }: ViewTabProps & {
   return (
     <div className={cn(
       "group/tab relative flex h-[30px] min-w-0 flex-1 items-center rounded-lg",
+      pinned && chat && !current && "mr-auto max-w-fit",
       active ? "text-foreground" : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
       active && !pinned && "bg-foreground/[0.09]",
       !active && "before:absolute before:-left-0.5 before:h-3.5 before:w-px before:bg-border group-first/view:before:hidden",
@@ -78,7 +80,7 @@ function ViewTab({ id, editor, selection, views, description }: ViewTabProps & {
           picker && "w-6 flex-none gap-1 pr-0 pl-2",
         )}>
         <Icon aria-hidden="true" className="size-[15px]" />
-        {!picker && <span className={cn("truncate", !active && "@max-[455px]/strip:hidden")}>{title}</span>}
+        {!picker && <span className={cn("truncate", !active && "@max-[455px]/strip:hidden")}>{tabLabel}</span>}
         {status && message && (
           <span title={message} className={cn("shrink-0", picker ? "absolute top-0 left-0" :
             "@max-[455px]/strip:absolute @max-[455px]/strip:top-0.5 @max-[455px]/strip:right-0.5")}>
@@ -89,7 +91,7 @@ function ViewTab({ id, editor, selection, views, description }: ViewTabProps & {
       </Button>
       {picker && (
         <ConversationPicker key={editor.draftKey} editor={editor} conversations={conversations}
-          selected={selected} select={select} composing={composing} />
+          current={current} select={select} composing={composing} draftLabel={label} />
       )}
       {closable && (
         <IconButton data-no-drag="" label={"Fermer l’onglet " + label} onClick={() => views.dismiss(id)}
@@ -134,7 +136,7 @@ export function ViewTabs({ pinned, ...props }: ViewTabProps & { pinned?: boolean
   const { left } = props.views;
   if (pinned) return left && <ViewTab id={left} {...props} />;
   return (
-    <SortableViewTabs views={props.views}>
+    <SortableViewTabs views={props.views} compactChat={!props.selection.current}>
       {(id, description) => <>
         <ViewTab id={id} description={description} {...props} />
         {id === "chat" && !left && <ChatChevron views={props.views} />}
