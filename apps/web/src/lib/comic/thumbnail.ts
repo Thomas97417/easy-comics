@@ -5,17 +5,32 @@ import type { ConvexReactClient } from "convex/react";
 import { loadComicDraft, type SavedProject } from "./cloud";
 import { coverPage } from "@/lib/comic/webtoon";
 import type { ComicPage } from "./model";
+import type { Project } from "./project-groups";
 import { prefetchLifetime } from "./route-lists";
-import { readThumbnail, writeThumbnail } from "./storage";
+import { localDraftKey, readDraft, readThumbnail, writeThumbnail, type DraftSummary } from "./storage";
 
-export function thumbnailQuery(client: ConvexReactClient, project: SavedProject) {
+export function thumbnailQuery(client: ConvexReactClient, project: Project) {
+  const saved = "_id" in project;
   return queryOptions({
-    queryKey: ["project-thumbnail", project.ownerId, project._id, project.archiveRevision ?? project.revision],
-    queryFn: ({ signal }) => loadThumbnail(client, project, signal),
+    queryKey: saved
+      ? ["project-thumbnail", project.ownerId, project._id, project.archiveRevision ?? project.revision]
+      : ["local-thumbnail", localDraftKey(project), project.draftKey, project.updatedAt],
+    queryFn: ({ signal }) => saved ? loadThumbnail(client, project, signal) : localThumbnail(project, signal),
     staleTime: Infinity,
     gcTime: prefetchLifetime,
     retry: false,
   });
+}
+
+async function localThumbnail(item: DraftSummary, signal: AbortSignal) {
+  const draft = await readDraft(localDraftKey(item));
+  signal.throwIfAborted();
+  if (!draft?.comic.pages.length || draft.cloud || (item.draftKey && item.draftKey !== draft.draftKey)) return null;
+  const page = coverPage(draft.comic);
+  if (!page.layers.length) return null;
+  const { pageImage } = await import("./export");
+  signal.throwIfAborted();
+  return pageImage(page, "image/jpeg", { maxSide: 480, quality: 0.85 });
 }
 
 export function prefetchThumbnails(

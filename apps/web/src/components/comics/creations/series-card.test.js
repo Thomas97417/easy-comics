@@ -1,40 +1,11 @@
-import { expect, mock, spyOn, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { getFunctionName } from "convex/server";
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } from "@tanstack/react-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, waitFor, within } from "@testing-library/react/pure";
-import { ConvexProviderWithAuth } from "convex/react";
-import { createElement } from "react";
-import {
-  chapters, delayedPage, mockClient, project, series, setupProjectDom,
-} from "@/components/studio/projects/project-tabs-test-utils";
+import { act, fireEvent, waitFor, within } from "@testing-library/react/pure";
+import { chapters, delayedPage, project, series, setupProjectDom } from "@/components/studio/projects/project-tabs-test-utils";
+import { mount } from "./creation-test-utils";
 
 setupProjectDom();
 const moon = { _id: "lune", title: "Lune", chapterCount: 0, publishedChapterCount: 0, webtoon: true };
-
-async function mount(items, collections, queries = {}) {
-  const { ProjectList } = await import("./project-list");
-  const root = createRootRoute();
-  const paths = ["/mes-creations", "/series/$seriesId", "/atelier", "/publications/$publicationId"];
-  const router = createRouter({
-    routeTree: root.addChildren(paths.map((path) => createRoute({ path, getParentRoute: () => root }))),
-    history: createMemoryHistory({ initialEntries: ["/mes-creations"] }),
-  });
-  await router.load();
-  const auth = { isAuthenticated: true, isLoading: false, fetchAccessToken: async () => "test" };
-  const page = delayedPage();
-  page.resolve(collections);
-  const mutation = mock(async () => project);
-  const client = mockClient(project, { mutation, chapters: items.map(p => ({ updatedAt: 1, ...p })), queries: { "comicSeries:listMine": page, ...queries } });
-  // La liste ne doit télécharger aucune archive hors de la zone visible.
-  const cache = new QueryClient();
-  for (const p of items) cache.setQueryData(["project-thumbnail", p.ownerId, p._id, p.revision], null);
-  const ui = render(createElement(RouterContextProvider, { router },
-    createElement(ConvexProviderWithAuth, { client, useAuth: () => auth },
-      createElement(QueryClientProvider, { client: cache }, createElement(ProjectList)))));
-  const button = name => ui.getByRole("button", { name });
-  return { router, ui, button, mutation };
-}
 
 test("la liste attend toutes les séries et conserve le regroupement et les numéros dans la grille", async () => {
   const first = delayedPage(), last = delayedPage();
@@ -192,7 +163,7 @@ test("les dossiers séparent projets, archives et corbeille et demandent confirm
   fireEvent.click(button(/^Archives/));
   expect(ui.getByText("Le phare")).toBeTruthy();
   expect(ui.queryByText(project.title)).toBeNull();
-  fireEvent.click(button(/^Corbeille 1/));
+  fireEvent.click(await ui.findByRole("button", { name: "Corbeille 1" }));
   expect(ui.getByText("Les flots")).toBeTruthy();
   expect(button("Supprimer définitivement")).toBeTruthy();
   fireEvent.click(button("Restaurer"));

@@ -11,8 +11,18 @@ import { cn } from "@/lib/utils";
 import { collectionCreateButton } from "../comic-layout";
 import { creationMenu } from "./creation-ui";
 
-export function NewCreation({ series, onCreateSeries }: { series?: OwnedSeries[]; onCreateSeries: () => void }) {
+export function NewCreation({ series, onCreateSeries }: { series?: OwnedSeries[]; onCreateSeries?: () => void }) {
   const navigate = useNavigate();
+  const createProject = () => void navigate({ to: "/atelier", search: { nouveau: true } });
+
+  if (!onCreateSeries) {
+    return (
+      <Button variant="brand" className={collectionCreateButton} onClick={createProject}>
+        <Plus aria-hidden="true" strokeWidth={2.5} /> Créer
+      </Button>
+    );
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -22,7 +32,7 @@ export function NewCreation({ series, onCreateSeries }: { series?: OwnedSeries[]
         <Plus aria-hidden="true" strokeWidth={2.5} /> Créer
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={cn("w-52", creationMenu)}>
-        <DropdownMenuItem onClick={() => void navigate({ to: "/atelier", search: { nouveau: true } })}>
+        <DropdownMenuItem onClick={createProject}>
           <FilePlus2 /> Projet sans série
         </DropdownMenuItem>
         <DropdownMenuItem onClick={onCreateSeries}><Layers3 /> Nouvelle série</DropdownMenuItem>

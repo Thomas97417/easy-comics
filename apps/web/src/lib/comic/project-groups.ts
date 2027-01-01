@@ -2,8 +2,20 @@ import type { SavedProject } from "./cloud";
 import type { DraftSummary } from "./storage";
 import { projectKey, type StudioSearch } from "./studio-session";
 
-type Project = SavedProject | DraftSummary;
+export type Project = SavedProject | DraftSummary;
 type Series = { _id: string; title: string };
+
+export function projectSearch(project: Project): StudioSearch {
+  if ("_id" in project) return { projet: project._id };
+  // La clé de stockage peut différer de la clé de synchronisation des anciens brouillons.
+  return project.draftId ? { brouillon: project.draftId } : { local: true };
+}
+
+export function mergeProjects(saved: SavedProject[], local: DraftSummary[]): Project[] {
+  const onAccount = new Set(saved.map(item => item.draftKey));
+  const independent = local.filter(item => !item.projectId && (!item.draftKey || !onAccount.has(item.draftKey)));
+  return [...saved, ...independent].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+}
 
 // Seul le compte confirme qu’un projet enregistré n’a pas déjà été publié ou programmé.
 export function chapterDrafts(results: DraftSummary[], local: DraftSummary[] | null) {
@@ -43,17 +55,15 @@ export function projectSeriesId(project: Project) {
 export function groupProjects(saved: SavedProject[], local: DraftSummary[], series: Series[]) {
   const titles = new Map(series.map((item) => [item._id, item]));
   const groups = new Map<string, ProjectGroup>();
-  const onAccount = new Set(saved.map((item) => item.draftKey));
-  const projects: Project[] = [...saved.filter(item => !item.folder), ...local.filter((item) => !item.draftKey || !onAccount.has(item.draftKey))];
 
   // La première occurrence place la série à la date de son projet le plus récent.
-  projects.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
-  for (const project of projects) {
+  for (const project of mergeProjects(saved, local)) {
+    if (project.folder) continue;
     const cloud = "_id" in project;
     const draft = !cloud || (!project.publicationId && !project.scheduledAt && !!project.targetSeries);
     const seriesId = projectSeriesId(project);
     const collection = seriesId ? titles.get(seriesId) : undefined;
-    const search: StudioSearch = cloud ? { projet: project._id } : { brouillon: project.draftId };
+    const search = projectSearch(project);
     if (!cloud && collection) {
       search.serie = collection._id;
       search.webtoon = project.webtoon;
