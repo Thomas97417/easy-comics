@@ -1,20 +1,34 @@
 import type { OwnedSeries, SavedProject } from "./cloud";
 import { comicChapters } from "./format";
-import { projectSeriesId } from "./project-groups";
+import { mergeProjects, projectSeriesId, type Project } from "./project-groups";
 import { matchesReadingFormat, type FormatFilter } from "./series-sort";
+import type { DraftSummary } from "./storage";
 
 export type CreationFilters = {
   folder?: SavedProject["folder"];
   format?: FormatFilter;
   visibility?: "public" | "private" | "scheduled";
+  source?: "device" | "account";
 };
 
 export type CreationGroup = {
   series?: OwnedSeries;
-  projects: SavedProject[];
+  projects: Project[];
 };
 
-export function creationGroups(projects: SavedProject[], series: OwnedSeries[], filters: CreationFilters = {}) {
+export function creations(saved: SavedProject[], local: DraftSummary[] | null | undefined) {
+  return mergeProjects(saved, local?.filter(item => !item.defaultExample) ?? []);
+}
+
+export function isOnline(project: Project) {
+  return "_id" in project && !!project.publicationId && !project.publicationIsPrivate;
+}
+
+function chapterOrder(project: Project) {
+  return ("_id" in project && project.chapter) || Number.MAX_SAFE_INTEGER;
+}
+
+export function creationGroups(projects: Project[], series: OwnedSeries[], filters: CreationFilters = {}) {
   const groups = new Map<string, CreationGroup>();
   const standalone: CreationGroup = { projects: [] };
   for (const item of series) {
@@ -22,10 +36,11 @@ export function creationGroups(projects: SavedProject[], series: OwnedSeries[], 
   }
   for (const project of projects) {
     if (filters.folder !== project.folder || !matchesReadingFormat(project, filters.format)) continue;
-    const online = !!project.publicationId && !project.publicationIsPrivate;
+    if (filters.source && filters.source !== ("_id" in project ? "account" : "device")) continue;
+    const online = isOnline(project);
     if (filters.visibility === "public" && !online) continue;
     if (filters.visibility === "private" && online) continue;
-    if (filters.visibility === "scheduled" && !project.scheduledAt) continue;
+    if (filters.visibility === "scheduled" && !("_id" in project && project.scheduledAt)) continue;
 
     const id = projectSeriesId(project);
     const group = id && groups.get(id);
@@ -35,10 +50,11 @@ export function creationGroups(projects: SavedProject[], series: OwnedSeries[], 
 
   // Les projets arrivent du plus récent au plus ancien. Classer les séries avant
   // de réordonner les chapitres pour conserver la date de la dernière activité.
-  const result = [...groups.values()].filter(group => (!filters.folder && !filters.visibility) || group.projects.length > 0);
+  const result = [...groups.values()].filter(group =>
+    (!filters.folder && !filters.visibility && !filters.source) || group.projects.length > 0);
   result.sort((a, b) => (b.projects[0]?.updatedAt ?? 0) - (a.projects[0]?.updatedAt ?? 0));
   for (const group of result) {
-    group.projects.sort((a, b) => (b.chapter ?? Number.MAX_SAFE_INTEGER) - (a.chapter ?? Number.MAX_SAFE_INTEGER));
+    group.projects.sort((a, b) => chapterOrder(b) - chapterOrder(a));
   }
   if (standalone.projects.length) result.push(standalone);
   return result;
@@ -55,7 +71,8 @@ export function groupSummary({ series, projects }: CreationGroup) {
   let online = 0, offline = 0, drafts = 0;
   let next = Infinity;
   for (const project of projects) {
-    if (project.scheduledAt) next = Math.min(next, project.scheduledAt);
+    if (!("_id" in project)) drafts++;
+    else if (project.scheduledAt) next = Math.min(next, project.scheduledAt);
     else if (!project.publicationId) drafts++;
     else if (project.publicationIsPrivate) offline++;
     else online++;

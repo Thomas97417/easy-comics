@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { newPage } from "@/lib/comic/model";
 import { sampleComic } from "@/lib/comic/sample";
-import { draftStorageKey, writeDraft } from "@/lib/comic/storage";
+import { currentDraftKey, draftStorageKey, readDraft, writeDraft } from "@/lib/comic/storage";
 import { studioSessionKey } from "@/lib/comic/studio-session";
 import { mount, project, setupProjectTabs } from "./project-tabs-test-utils";
 
@@ -113,4 +113,25 @@ test("le stockage des onglets corrompu ou bloqué n’empêche pas d’ouvrir un
   fireEvent.click(await second.ui.findByRole("button", { name: "Créer le projet" }));
   await second.selected("Sans titre");
   expect(titles(second.ui)).toEqual(["L’orage", "Sans titre"]);
+});
+
+test("Mes créations rouvre le brouillon de l’invité après connexion, même avec la démo dans l’atelier", async () => {
+  const { mount: creations } = await import("@/components/comics/creations/creation-test-utils");
+  await writeDraft(currentDraftKey, { draftKey: crypto.randomUUID(), comic: sampleComic });
+  const draftId = crypto.randomUUID();
+  const url = "/atelier?brouillon=" + draftId;
+  const guest = await mount(undefined, url, "Sans titre");
+  fireEvent.click(guest.button("Ajouter un texte"));
+  await waitFor(async () => expect((await readDraft(draftStorageKey(draftId))).comic.pages[0].layers).toHaveLength(1));
+  guest.ui.unmount();
+
+  const { ui } = await creations();
+  const link = await ui.findByRole("link", { name: /Ouvrir Sans titre/ });
+  expect(link.getAttribute("href")).toBe(url);
+  expect(ui.queryByText(sampleComic.title)).toBeNull();
+  ui.unmount();
+  const reopened = await mount(project, link.getAttribute("href"), "Sans titre");
+  expect(reopened.button("Enregistrer sur mon compte")).toBeTruthy();
+  expect((await readDraft(draftStorageKey(draftId))).comic.pages[0].layers).toHaveLength(1);
+  expect((await readDraft(currentDraftKey)).comic).toEqual(sampleComic);
 });

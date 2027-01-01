@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ContinueReading } from "./continue-reading";
 import { LandingFeatures } from "./landing-features";
 import { ReadingPicks } from "./reading-picks";
+import { RecentCreations } from "./recent-creations";
 import "./landing.css";
 
 const projectFormats = [
@@ -65,6 +66,7 @@ export function LandingPage() {
         </div>
         <div className="hero-art" aria-hidden="true" />
       </section>
+      <RecentCreations />
       <ContinueReading />
       <Suspense fallback={null}><WebtoonShelf className={comicWidth + " py-8 sm:py-11"} /></Suspense>
       <LandingFeatures />

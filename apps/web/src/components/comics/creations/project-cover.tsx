@@ -1,18 +1,32 @@
 import { useQuery } from "@tanstack/react-query";
 import { useConvex } from "convex/react";
-import { ImageOff, Maximize2 } from "lucide-react";
+import { ImageOff, Maximize2, PanelsTopLeft, Smartphone } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useObjectUrl } from "@/hooks/use-object-url";
 import type { SavedProject } from "@/lib/comic/cloud";
+import type { Project } from "@/lib/comic/project-groups";
 import { thumbnailQuery } from "@/lib/comic/thumbnail";
+import { unpublished } from "@/lib/comic/versions";
 import { cn } from "@/lib/utils";
-import { portraitImage, publicationPortraitFrame } from "../publication-portrait";
+import { PortraitCover, portraitImage, publicationPortraitFrame } from "../publication-portrait";
 import { ProjectPreviewDialog } from "./project-preview-dialog";
 
-type CoverProps = { project: SavedProject; className?: string; portrait?: boolean; disabled?: boolean };
+type CoverProps = { className?: string; disabled?: boolean } & (
+  { project: SavedProject; portrait?: false } | { project: Project; portrait: true }
+);
 const coverLayout = "@container/cover relative flex items-center justify-center overflow-hidden";
+
+export function CreationCover({ project, className, lightweight }: { project: Project; className: string; lightweight?: boolean }) {
+  if ("_id" in project && !project.hasThumbnail) {
+    const cover = !unpublished(project) && project.live?.cover;
+    if (cover) return <PortraitCover cover={cover} className={className} />;
+    // L’accueil ne doit jamais télécharger une archive pour fabriquer sa miniature.
+    if (lightweight) return <PortraitCover cover={null} className={className} />;
+  }
+  return <ProjectCover project={project} portrait className={className} />;
+}
 
 export function ProjectCover({ project, className, portrait, disabled }: CoverProps) {
   const client = useConvex();
@@ -41,7 +55,8 @@ export function ProjectCover({ project, className, portrait, disabled }: CoverPr
     ...thumbnailQuery(client, project),
     enabled: visible,
   });
-  const image = useObjectUrl(data);
+  const image = useObjectUrl(data ?? undefined);
+  const Format = project.webtoon ? Smartphone : PanelsTopLeft;
   const thumbnail = image ? (
     <img
       alt="" src={image} draggable={false} decoding="async"
@@ -50,6 +65,8 @@ export function ProjectCover({ project, className, portrait, disabled }: CoverPr
         : "max-h-full max-w-full shadow-md ring-1 ring-foreground/5 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/cover:scale-[1.035]"
       }
     />
+  ) : data === null || (isError && !("_id" in project)) ? (
+    <Format className="size-5 @min-[8rem]/cover:size-8" aria-hidden="true" />
   ) : isError ? (
     <span className="grid justify-items-center gap-2 text-xs font-medium">
       <ImageOff className="size-5" aria-hidden="true" />

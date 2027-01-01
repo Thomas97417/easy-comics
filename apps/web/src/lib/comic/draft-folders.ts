@@ -2,16 +2,12 @@ import { database, storeName } from "./draft-db";
 import type { Comic } from "./model";
 import { copyTitle, storeIndependentDraft } from "./project-import";
 import {
-  currentDraftKey, draftStorageKey, notifyDraft, readDraft,
+  draftStorageKey, localDraftKey, notifyDraft, readDraft,
   type DraftSummary, type LocalComicDraft, type LocalFolder,
 } from "./storage";
 
-function activeKey(item: DraftSummary) {
-  return item.draftId ? draftStorageKey(item.draftId) : currentDraftKey;
-}
-
 export async function duplicateDraft(item: DraftSummary) {
-  const draft = await readDraft(activeKey(item));
+  const draft = await readDraft(localDraftKey(item));
   if (!draft || draft.cloud || (item.draftKey && item.draftKey !== draft.draftKey)) throw new Error("Brouillon indisponible.");
   return storeIndependentDraft({ ...draft.comic, title: copyTitle(draft.comic.title) });
 }
@@ -24,7 +20,7 @@ export async function moveDraft(item: DraftSummary, folder: LocalFolder | undefi
       || (operation === "archive" && folder) || (operation === "trash" && folder === "trash")) {
     throw new Error("Déplacement impossible.");
   }
-  const key = folder ? `shelf:${folder}:${item.draftKey}` : activeKey(item);
+  const key = localDraftKey({ ...item, folder });
   const draftKey = item.draftKey ?? crypto.randomUUID();
   const destination = operation === "restore" ? draftStorageKey(draftKey) : `shelf:${operation}:${draftKey}`;
   const db = await database();
@@ -46,5 +42,5 @@ export async function moveDraft(item: DraftSummary, folder: LocalFolder | undefi
     };
   });
   notifyDraft(key, moved, true);
-  if (operation !== "purge") notifyDraft(destination, moved);
+  if (operation !== "purge") notifyDraft(destination, moved, false, operation === "restore" ? undefined : operation);
 }

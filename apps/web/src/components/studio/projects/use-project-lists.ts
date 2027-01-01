@@ -1,50 +1,13 @@
 import { QueryClientContext } from "@tanstack/react-query";
 import { useConvex, useConvexAuth } from "convex/react";
-import { useContext, useEffect, useEffectEvent, useState } from "react";
+import { useContext, useEffect, useEffectEvent } from "react";
+import { useLocalProjects } from "@/hooks/use-local-projects";
 import { useCompleteRouteList } from "@/hooks/use-route-list";
 import { groupProjects } from "@/lib/comic/project-groups";
 import { studioProjects, studioSeries } from "@/lib/comic/route-lists";
-import { currentDraftKey, draftStorageKey, listLocalDrafts, watchDraftWrites, type DraftSummary } from "@/lib/comic/storage";
 import { prefetchThumbnails } from "@/lib/comic/thumbnail";
 
 const visibleRows = 7;
-
-function useLocalProjects() {
-  const [drafts, setDrafts] = useState<DraftSummary[] | null>();
-  useEffect(() => {
-    let active = true;
-    let ready = false;
-    const entries = new Map<string, DraftSummary | undefined>();
-    const publish = () => setDrafts([...entries.values()].filter((item) => item !== undefined));
-
-    // Conserver les écritures intervenues pendant la lecture initiale, y compris les
-    // passages sur le compte. Une sauvegarde ne doit pas relire toutes les planches.
-    const unsubscribe = watchDraftWrites(({ key, local }) => {
-      if (!ready) {
-        entries.set(key, local);
-      } else if (local) {
-        entries.set(key, local);
-        publish();
-      } else if (entries.delete(key)) {
-        publish();
-      }
-    });
-    void listLocalDrafts().then((items) => {
-      if (!active) return;
-      for (const draft of items) {
-        const key = draft.draftId ? draftStorageKey(draft.draftId) : currentDraftKey;
-        if (!entries.has(key)) entries.set(key, draft);
-      }
-      ready = true;
-      publish();
-    }, () => { if (active) setDrafts(null); });
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, []);
-  return drafts;
-}
 
 export function useProjectLists(ownerId: string | undefined, showThumbnails: boolean) {
   const { isAuthenticated, isLoading } = useConvexAuth();

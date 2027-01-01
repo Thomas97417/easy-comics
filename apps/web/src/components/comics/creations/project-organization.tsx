@@ -8,11 +8,14 @@ import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
 import { loadComicDraft, saveComicDraft, type SavedProject } from "@/lib/comic/cloud";
+import { moveDraft } from "@/lib/comic/draft-folders";
 import { comicActionMessage } from "@/lib/comic/errors";
+import type { Project } from "@/lib/comic/project-groups";
 import { copyTitle } from "@/lib/comic/project-import";
 import { hasLocalChanges, removeProjectCache } from "@/lib/comic/storage";
 import { unpublished } from "@/lib/comic/versions";
 import { ComicDialogContent } from "../comic-dialog";
+import { CreationSource } from "./creation-details";
 
 const organize = api.comicProjects.organizeProject;
 export type Operation = FunctionArgs<typeof organize>["operation"] | "duplicate" | "reading";
@@ -35,6 +38,12 @@ const explanations = {
   purge: "Le projet, ses versions, ses conversations avec l’assistant, le chapitre associé et ses commentaires seront supprimés. Les fiches partagées de la série seront conservées. Cette opération est irréversible.",
   duplicate: "Une copie privée du dernier brouillon enregistré sur votre compte sera créée avec ses calques, sans historique ni publication.",
 };
+const localExplanations = {
+  trash: "Le brouillon pourra être restauré depuis la corbeille de cet appareil.",
+  restore: "Le brouillon rejoindra les projets de cet appareil.",
+  purge: "Le brouillon et ses calques seront définitivement supprimés de cet appareil.",
+};
+type StoredOperation = keyof typeof localExplanations;
 type Props = { project: SavedProject };
 
 export function OrganizationItems({ project, onSelect }: Props & { onSelect: (operation: Operation) => void }) {
@@ -49,17 +58,23 @@ export function OrganizationItems({ project, onSelect }: Props & { onSelect: (op
   </>;
 }
 
-export function OrganizationDialog({ project: initial, operation, onClose }: Props & { operation: Operation; onClose: () => void }) {
+export function OrganizationDialog({ project: initial, operation, onClose }: {
+  project: Project; operation: Operation; onClose: () => void;
+}) {
   const [project] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const move = useMutation(organize);
   const syncReading = useMutation(api.comicProjects.syncReadingSettings);
+  const stored = operation === "trash" || operation === "restore" || operation === "purge";
   async function confirm() {
     if (busy) return;
     setBusy(true);
     try {
-      if (operation === "duplicate" || operation === "reading") {
+      if (!("_id" in project)) {
+        if (!stored || !project.folder) return;
+        await moveDraft(project, project.folder, operation);
+      } else if (operation === "duplicate" || operation === "reading") {
         const comic = await loadComicDraft(project);
         if (operation === "reading") await syncReading({
           projectId: project._id, version: project.publicationVersion ?? 1, revision: project.revision,
@@ -87,7 +102,7 @@ export function OrganizationDialog({ project: initial, operation, onClose }: Pro
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
     <ComicDialogContent title={titles[operation]} description={project.title} busy={busy}>
       <div className="space-y-5 p-5 text-sm leading-relaxed">
-        <p>{explanations[operation]}</p>
+        <p>{!("_id" in project) && stored ? localExplanations[operation] : explanations[operation]}</p>
         {error && <p role="alert" className="text-destructive">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" disabled={busy} onClick={onClose}>Annuler</Button>
@@ -99,13 +114,16 @@ export function OrganizationDialog({ project: initial, operation, onClose }: Pro
   </Dialog>;
 }
 
-export function StoredProjectCard({ project }: Props) {
-  const [operation, setOperation] = useState<Operation>();
+export function StoredProjectCard({ project }: { project: Project }) {
+  const [operation, setOperation] = useState<StoredOperation>();
   const trashed = project.folder === "trash";
   return <li className="flex flex-wrap items-center justify-between gap-3 py-3">
     <div className="min-w-0">
       <h3 className="text-sm font-bold wrap-anywhere">{project.title}</h3>
-      <p className="text-xs text-muted-foreground">{project.publicationId && !project.publicationIsPrivate ? "En ligne" : "Privé"}</p>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <CreationSource project={project} />
+        {"_id" in project && (project.publicationId && !project.publicationIsPrivate ? "En ligne" : "Privé")}
+      </div>
     </div>
     <div className="flex flex-wrap items-center gap-1">
       <Button size="sm" variant="outline" onClick={() => setOperation("restore")}><ArchiveRestore /> Restaurer</Button>

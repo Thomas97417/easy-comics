@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import type { OwnedSeries } from "@/lib/comic/cloud";
 import { groupSummary, type CreationGroup } from "@/lib/comic/creations";
-import { newChapterSearch } from "@/lib/comic/studio-session";
+import { projectSearch } from "@/lib/comic/project-groups";
+import { newChapterSearch, projectKey } from "@/lib/comic/studio-session";
 import { cn } from "@/lib/utils";
 import type { CollectionLayout } from "../layout-toggle";
 import { CreationOptions } from "./creation-ui";
@@ -83,7 +84,7 @@ export function SeriesCard({ group, layout, onEdit, defaultOpen }: Props) {
           <ul className={layout === "grid"
             ? "grid grid-cols-2 gap-x-3 gap-y-6 p-3 @min-[39rem]/projects:grid-cols-3 @min-[39rem]/projects:gap-x-5 @min-[39rem]/projects:p-4 @min-[52rem]/projects:grid-cols-4"
             : "divide-y px-3 @min-[39rem]/projects:px-4"}>
-            {projects.slice(0, limit).map(project => <ProjectCard key={project._id} project={project} layout={layout} />)}
+            {projects.slice(0, limit).map(project => <ProjectCard key={projectKey(projectSearch(project))} project={project} layout={layout} />)}
           </ul>
         ) : <p className="p-5 text-center text-sm text-muted-foreground">Aucun chapitre pour le moment.</p>)}
         {open && projects.length > limit && (
