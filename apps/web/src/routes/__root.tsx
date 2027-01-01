@@ -85,12 +85,15 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
     const unmatchedPath = matches.some((match) => match.globalNotFound);
     const routeId = unmatchedPath ? undefined : matches.at(-1)?.routeId;
     const isSettings = routeId === "/settings";
+    const search = new URLSearchParams(location.searchStr);
     // Les anciens e-mails doivent aussi retrouver le bon onglet après connexion.
-    if (isSettings && new URLSearchParams(location.searchStr).get("section") === "notifications") {
+    if (isSettings && search.get("section") === "notifications") {
       throw redirect({ ...followedSeriesLink, replace: true });
     }
     const isAuthPage = matches.some((match) => match.routeId === "/_auth");
-    const isPrivate = isSettings || routeId === "/bibliotheque" || routeId === "/mes-creations" || routeId === "/notifications";
+    // La liste des brouillons de l’appareil est accessible sans compte.
+    const privateCreation = routeId === "/mes-creations" && (search.has("publier") || search.has("statistiques"));
+    const isPrivate = isSettings || routeId === "/bibliotheque" || privateCreation || routeId === "/notifications";
     let token: string | undefined;
     let isAuthenticated = false;
     if (!unmatchedPath && (isPrivate || isAuthPage)) {

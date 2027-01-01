@@ -4,9 +4,15 @@
 
 L’atelier conserve d’abord le brouillon dans le navigateur. Pour le retrouver sur plusieurs appareils ou le publier, connectez-vous à Trame. Si vous hébergez l’application, configurez le [stockage Cloudflare R2](../technique/stockage.md).
 
+## Retrouver un brouillon
+
+Sur l’accueil, **Mes créations récentes** affiche les trois derniers projets actifs par date de sauvegarde. Sélectionnez une création pour la rouvrir dans l’atelier ou cliquez sur **Tout voir** pour accéder à la liste complète.
+
+**Mes créations** reste accessible sans compte. Les brouillons marqués **Sur cet appareil** restent dans ce navigateur. Après connexion, le filtre **Emplacement** permet de les distinguer des projets **Sur mon compte**.
+
 ## Enregistrer un projet
 
-Choisissez **Enregistrer sur mon compte** pour activer la synchronisation du projet ouvert. Après huit secondes sans modification, l’atelier enregistre vos changements. Le statut sous le titre indique ce qui est enregistré et ce qui est en ligne.
+Ouvrez le brouillon dans l’atelier et choisissez **Enregistrer sur mon compte** pour activer la synchronisation. Après huit secondes sans modification, l’atelier enregistre vos changements. Le statut sous le titre indique ce qui est enregistré et ce qui est en ligne.
 
 ### Transférer un brouillon avec un fichier `.comic`
 
@@ -16,7 +22,7 @@ Dans le menu **⋯** du projet, **Exporter → Projet modifiable (.comic)** enre
 
 - Dans **Mes créations**, ouvrez le menu **⋯** du projet pour dupliquer le dernier brouillon enregistré sur le compte, archiver le projet ou le déplacer vers la corbeille. Une copie démarre en privé. Une archive conserve la visibilité du chapitre. Annulez toute sortie programmée avant l’archivage.
 - La corbeille retire le chapitre du catalogue et annule sa programmation. La restauration conserve le chapitre hors ligne. La suppression définitive retire aussi les versions, les conversations du projet et les commentaires du chapitre. Les fiches partagées de la série restent disponibles. Il n’y a pas de vidage automatique.
-- Pour déplacer un projet local, fermez d’abord l’onglet du brouillon. Allez ensuite dans **Ouvrir un projet → Brouillons → Gérer les brouillons de cet appareil**.
+- Pour dupliquer, archiver ou déplacer un brouillon local, ouvrez **Ouvrir un projet → Brouillons → Gérer les brouillons de cet appareil** dans l’atelier. Fermez l’onglet du brouillon avant de le déplacer. Dans **Mes créations**, les dossiers **Archives** et **Corbeille** permettent aussi de le restaurer sur cet appareil.
 
 ## Préparer la série
 

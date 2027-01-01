@@ -117,3 +117,20 @@ test("une miniature R2 introuvable ne déclenche pas le téléchargement de l’
   expect(render).not.toHaveBeenCalled();
   expect(fetch).not.toHaveBeenCalled();
 });
+
+test("la miniature du brouillon local est dessinée sans envoi et ne lit pas une copie liée à un compte", async () => {
+  const { client, download, render } = setup();
+  const item = { draftId: crypto.randomUUID(), draftKey: crypto.randomUUID(), updatedAt: 12 };
+  const draft = { draftKey: item.draftKey, comic: { pages: [{ layers: [{}] }] } };
+  const read = spyOn(storage, "readDraft").mockResolvedValue(draft);
+  const local = thumbnailQuery(client, item);
+  expect(await local.queryFn({ signal })).toBe(image);
+  expect(read).toHaveBeenCalledWith(storage.draftStorageKey(item.draftId));
+  expect(thumbnailQuery(client, { ...item, updatedAt: 13 }).queryKey).not.toEqual(local.queryKey);
+  read.mockResolvedValue({ ...draft, cloud: ref });
+  expect(await local.queryFn({ signal })).toBeNull();
+  expect(render).toHaveBeenCalledTimes(1);
+  expect(download).not.toHaveBeenCalled();
+  expect(client.action).not.toHaveBeenCalled();
+  expect(transfer.uploadFiles).not.toHaveBeenCalled();
+});

@@ -1,5 +1,7 @@
+import { deepEqual } from "@tanstack/react-router";
 import { database, draftIndex, seriesIndex, storeName } from "./draft-db";
 import type { Comic } from "./model";
+import { sampleComic } from "./sample";
 import type { Id } from "@my-better-t-app/backend/convex/_generated/dataModel";
 
 export type CloudRevision = {
@@ -18,6 +20,8 @@ export type LocalComicDraft = {
 export type DraftSummary = {
   draftId?: string;
   draftKey?: string;
+  folder?: LocalFolder;
+  defaultExample?: boolean;
   targetSeries?: string;
   projectId?: string;
   title: string;
@@ -31,6 +35,11 @@ export const currentDraftKey = "current";
 
 export function draftStorageKey(draftKey: string) {
   return draftPrefix + draftKey;
+}
+
+export function localDraftKey(item: DraftSummary) {
+  if (item.folder) return `shelf:${item.folder}:${item.draftKey}`;
+  return item.draftId ? draftStorageKey(item.draftId) : currentDraftKey;
 }
 
 async function readEntry<T>(key: string) {
@@ -58,17 +67,22 @@ export async function readDraft(key: string) {
   return "comic" in stored ? stored : { comic: stored, draftKey: crypto.randomUUID() };
 }
 
-function draftSummary(key: string, entry: LocalComicDraft | Comic, ownerId?: string): DraftSummary | undefined {
+function draftSummary(key: string, entry: LocalComicDraft | Comic, ownerId?: string, folder?: LocalFolder): DraftSummary | undefined {
+  if (!entry || typeof entry !== "object") return;
   const { comic, cloud, draftKey, updatedAt } = "comic" in entry
     ? entry : { comic: entry, cloud: undefined, draftKey: undefined, updatedAt: undefined };
-  if (!comic.pages.length) return;
+  if (!comic?.pages?.length || typeof comic.title !== "string") return;
   // Seul le menu d’une série a besoin des copies modifiées des projets du compte.
-  if (cloud ? cloud.ownerId !== ownerId || cloud.clean : key !== currentDraftKey && !key.startsWith(draftPrefix)) return;
+  if (cloud && (!ownerId || cloud.ownerId !== ownerId || cloud.clean)) return;
+  if (!cloud && !folder && key !== currentDraftKey && !key.startsWith(draftPrefix)) return;
   // Les anciens brouillons remplacés sur place peuvent avoir changé de draftKey.
-  const draftId = key.startsWith(draftPrefix) ? key.slice(draftPrefix.length) : undefined;
+  const draftId = folder ? draftKey : key.startsWith(draftPrefix) ? key.slice(draftPrefix.length) : undefined;
   return {
-    draftId, draftKey, projectId: cloud?.projectId, title: comic.title,
-    webtoon: comic.webtoon, targetSeries: comic.targetSeries, pageCount: comic.pages.length, updatedAt,
+    draftId, draftKey, folder, projectId: cloud?.projectId, title: comic.title,
+    // L’atelier enregistre aussi sa démo au premier lancement. Une retouche suffit à en faire une création.
+    defaultExample: key === currentDraftKey && comic.title === sampleComic.title && deepEqual(comic, sampleComic),
+    webtoon: comic.webtoon, targetSeries: comic.targetSeries, pageCount: comic.pages.length,
+    updatedAt: updatedAt !== undefined && Number.isFinite(new Date(updatedAt).getTime()) ? updatedAt : undefined,
   };
 }
 
@@ -80,7 +94,9 @@ export async function listLocalDrafts(series?: { seriesId: string; ownerId?: str
   return new Promise<DraftSummary[]>((resolve, reject) => {
     const summaries: DraftSummary[] = [];
     // L’index évite de relire les planches des autres séries à chaque ouverture du menu.
-    const store = db.transaction(storeName).objectStore(storeName);
+    const tx = db.transaction(storeName);
+    tx.onabort = () => reject(tx.error);
+    const store = tx.objectStore(storeName);
     const request = series
       ? store.index(seriesIndex).openCursor(series.seriesId)
       : store.openCursor(prefix
@@ -93,8 +109,7 @@ export async function listLocalDrafts(series?: { seriesId: string; ownerId?: str
         resolve(summaries.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)));
         return;
       }
-      const key = prefix ? draftStorageKey(cursor.value.draftKey) : String(cursor.primaryKey);
-      const summary = draftSummary(key, cursor.value, series?.ownerId);
+      const summary = draftSummary(String(cursor.primaryKey), cursor.value, series?.ownerId, folder);
       if (summary) summaries.push(summary);
       cursor.continue();
     };
@@ -165,8 +180,8 @@ export async function writeDraft(key: string, draft: LocalComicDraft) {
   notifyDraft(key, entry);
 }
 
-export function notifyDraft(key: string, draft: LocalComicDraft, removed = false) {
-  const local = removed ? undefined : draftSummary(key, draft);
+export function notifyDraft(key: string, draft: LocalComicDraft, removed = false, folder?: LocalFolder) {
+  const local = removed ? undefined : draftSummary(key, draft, undefined, folder);
   const change = { key, seriesId: draft.comic.targetSeries, draftKey: draft.draftKey, local };
   draftListeners.forEach((notify) => notify(change));
   draftUpdates()?.postMessage(change);

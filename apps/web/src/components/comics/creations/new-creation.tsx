@@ -14,12 +14,16 @@ import { cn } from "@/lib/utils";
 import { collectionCreateButton } from "../comic-layout";
 import { creationMenu } from "./creation-ui";
 
-export function NewCreation({ series, onCreateSeries }: { series?: OwnedSeries[]; onCreateSeries: () => void }) {
+export function NewCreation({ series, onCreateSeries }: { series?: OwnedSeries[]; onCreateSeries?: () => void }) {
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
   return (
     <>
-      <DropdownMenu>
+      {!onCreateSeries ? (
+        <Button variant="brand" className={collectionCreateButton} onClick={() => setCreating(true)}>
+          <Plus aria-hidden="true" strokeWidth={2.5} /> Créer
+        </Button>
+      ) : <DropdownMenu>
         <DropdownMenuTrigger
           disabled={!series}
           render={<Button variant="brand" className={collectionCreateButton} />}
@@ -41,7 +45,7 @@ export function NewCreation({ series, onCreateSeries }: { series?: OwnedSeries[]
             </DropdownMenuSubContent>
           </DropdownMenuSub>}
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu>}
       {creating && <Dialog open onOpenChange={setCreating}>
         <NewProject dialog="new" onOpen={search => void navigate({ to: "/atelier", search })} />
       </Dialog>}
