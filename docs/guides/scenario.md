@@ -2,7 +2,7 @@
 
 [← Documentation de Trame](../../README.md#documentation)
 
-Dans la barre du haut de l’atelier, ouvrez **Trame**, à côté d’**Aperçu**. Les onglets **Série**, **Chapitre** et **Pages et dialogues** permettent de passer de l’intrigue générale aux répliques d’une page. Dans **Références IA**, choisissez ce que l’agent reçoit avec vos messages.
+Dans la barre du haut de l’atelier, cliquez sur **Trame**. Si l’onglet est fermé, choisissez **+ → Trame**. Les onglets **Série**, **Chapitre** et **Pages et dialogues** permettent de passer de l’intrigue générale aux répliques d’une page. Dans **Références IA**, choisissez ce que l’agent reçoit avec vos messages.
 
 ## Préparer l’intrigue de la série
 

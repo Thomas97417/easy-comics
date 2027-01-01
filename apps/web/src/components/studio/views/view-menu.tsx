@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { viewOrder, type StudioView } from "@/lib/comic/studio-views";
 import { cn } from "@/lib/utils";
 import { IconButton, StudioMenu } from "../studio-controls";
-import { viewOrder, type StudioView, type StudioViews } from "./use-studio-views";
+import type { StudioViews } from "./use-studio-views";
 
 function Planches({ className }: ComponentProps<"img">) {
   return <img src="/trame.svg" alt="" width={16} height={14} className={cn("shrink-0 object-contain", className)} />;
@@ -43,7 +44,7 @@ export function AddView({ views, onStart }: { views: StudioViews; onStart: () =>
           <DropdownMenuLabel>{views.left ? "Afficher à droite" : "Ouvrir une vue"}</DropdownMenuLabel>
           <ViewChoices current={views.main} choose={id => id === views.left ? views.pin(views.main) : views.reveal(id)} />
         </DropdownMenuGroup>
-        {views.main !== "chat" && <>
+        {views.tabs.length > 1 && <>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => views.dismiss(views.main)}>
             <X /> Fermer l’onglet {viewInfo[views.main].label}

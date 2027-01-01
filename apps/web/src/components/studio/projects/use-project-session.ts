@@ -20,7 +20,7 @@ function useStudioEntry(search: StudioSearch, initial: ReturnType<typeof readStu
     if (Object.values(search).some(value => value !== undefined)) return;
     if (initial.empty) return { nouveau: true };
     const previous = initial.active?.search;
-    if (previous?.projet || previous?.brouillon) return previous;
+    if (previous?.projet || previous?.brouillon) return { ...previous, conversation: undefined };
   });
   if (resume && (search.nouveau || search.projet || search.brouillon || search.local)) setResume(undefined);
 

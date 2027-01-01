@@ -4,12 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ComicEditor } from "@/hooks/use-comic-editor";
 import { agentCompletionMessages } from "@/lib/comic/agent/notifications";
+import type { StudioView } from "@/lib/comic/studio-views";
 import { cn } from "@/lib/utils";
 import { ActivityIcon } from "../agent/conversations/activity";
 import { ConversationPicker } from "../agent/conversations/picker";
 import type { useAgentConversations } from "../agent/use-agent-conversations";
 import { IconButton } from "../studio-controls";
-import type { StudioView, StudioViews } from "./use-studio-views";
+import type { StudioViews } from "./use-studio-views";
 import { viewInfo } from "./view-menu";
 
 export type ViewTabProps = {
@@ -44,7 +45,7 @@ function ViewTab({ id, editor, selection, views }: ViewTabProps & { id: StudioVi
     : status === "paused" ? "Préparation en pause" : agentCompletionMessages[status]);
   const notification = status === "answered" ? "Nouveau résultat" : message;
   const hint = pinned ? "Agrandir la vue de gauche" : views.left ? "Afficher à droite · " + title : title;
-  const closable = !pinned && !chat;
+  const closable = views.tabs.length > 1;
   return (
     <div className={cn(
       "group/tab relative flex h-[30px] min-w-0 flex-1 items-center rounded-lg",
@@ -106,6 +107,7 @@ function ViewTab({ id, editor, selection, views }: ViewTabProps & { id: StudioVi
 
 function ChatChevron({ views }: { views: StudioViews }) {
   if (!views.canSplit) {
+    if (views.tabs.at(-1) === "chat") return null;
     return (
       <ChevronRight aria-hidden="true"
         className="size-4 shrink-0 text-muted-foreground @min-[455px]/strip:mx-1.5 [&+div]:before:hidden" />

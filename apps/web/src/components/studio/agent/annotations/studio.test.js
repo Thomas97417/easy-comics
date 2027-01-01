@@ -4,6 +4,7 @@ import { defaultOptions } from "@my-better-t-app/backend/agent/commands";
 import { getFunctionName } from "convex/server";
 import { annotationLabel } from "@/lib/comic/agent/annotations";
 import { mount, project, setupProjectTabs } from "../../projects/project-tabs-test-utils";
+import { openView } from "../../views/view-test-utils";
 
 setupProjectTabs();
 
@@ -28,6 +29,8 @@ test("un clic dans l’atelier annote le calque ou la commande sans les activer 
   const { ui, button } = await mount(project, "/atelier", "L’orage", { queries, mutation });
   const click = async (name) => act(async () => fireEvent.click(button(name)));
   const input = () => ui.getByRole("textbox", { name: "Modification demandée" });
+  await openView(ui, "Aperçu");
+  await click("Planches");
   await click("Ajouter un texte");
   const board = ui.getByRole("img", { name: "Planche Ouverture" }).parentElement;
   const layer = board.querySelector("[data-layer-id]");
@@ -96,6 +99,8 @@ test("les anciennes annotations masquent uniquement les coordonnées du clic", (
 
 test("sans compte, les notes restent locales et Échap ferme la bulle puis quitte le mode", async () => {
   const { ui, button } = await mount();
+  await openView(ui, "Aperçu");
+  fireEvent.click(button("Planches"));
   fireEvent.click(button("Annoter avec l’IA"));
   await ui.findByRole("group", { name: "Outils d’annotation" });
   await act(async () => fireEvent.click(button(/Interlude.*calque/)));

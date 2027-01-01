@@ -3,13 +3,14 @@ import { fireEvent, within } from "@testing-library/react/pure";
 import { newPage } from "@/lib/comic/model";
 import { currentDraftKey, writeDraft } from "@/lib/comic/storage";
 import { mount, setupProjectTabs } from "./projects/project-tabs-test-utils";
+import { openView } from "./views/view-test-utils";
 
 setupProjectTabs();
 
 test("l’aperçu lit le brouillon depuis la page active sans modifier la sélection ni la progression", async () => {
   const { ui, button } = await mount();
   fireEvent.click(button(/Interlude.*calque/));
-  fireEvent.click(button("Aperçu"));
+  await openView(ui, "Aperçu");
   const preview = within(await ui.findByRole("dialog", { name: "Aperçu de L’orage" }));
   const reader = preview.getByRole("region", { name: "Lecteur de bande dessinée" });
   reader.getBoundingClientRect = () => ({ bottom: 800 });
@@ -41,7 +42,7 @@ test("l’aperçu webtoon respecte les espacements des séquences et propose de 
     comic: { title: "L’orage", webtoon: true, pages: [{ ...page, gapAfter: 360 }, newPage("Fin", page)] },
   });
   const { ui, button } = await mount();
-  fireEvent.click(button("Aperçu"));
+  await openView(ui, "Aperçu");
   const preview = within(await ui.findByRole("dialog"));
   const chapter = preview.getByRole("region", { name: "Chapitre" });
   expect(preview.queryByRole("group", { name: "Mode de lecture" })).toBeNull();

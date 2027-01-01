@@ -8,7 +8,7 @@ L’agent peut relire un scénario, proposer des dialogues ou composer des planc
 
 Si vous hébergez Trame, vérifiez la [configuration de l’agent](../technique/agent.md) avant de connecter votre premier compte.
 
-Connectez-vous à Trame. Dans **Atelier → Agent IA**, associez OpenRouter ou choisissez **Google Gemini** ou **OpenAI**. Une fois la conversation ouverte, les clés se gèrent dans **Modèles et réglages → Gérer les connexions IA** ou **Paramètres → Sécurité**. Les modèles de conversation et d’illustration se choisissent dans **Modèles et réglages**.
+Connectez-vous à Trame. Dans l’atelier, choisissez **+ → Agent IA**. Associez OpenRouter ou choisissez **Google Gemini** ou **OpenAI**. Une fois la conversation ouverte, les clés se gèrent dans **Modèles et réglages → Gérer les connexions IA** ou **Paramètres → Sécurité**. Les modèles de conversation et d’illustration se choisissent dans **Modèles et réglages**.
 
 [Clés Gemini dans Google AI Studio](https://aistudio.google.com/apikey) · [Clés OpenAI](https://platform.openai.com/api-keys)
 

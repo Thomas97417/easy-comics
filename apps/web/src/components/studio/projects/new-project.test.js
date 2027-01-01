@@ -4,6 +4,7 @@ import { fireEvent, waitFor, within } from "@testing-library/react/pure";
 import { sampleComic } from "@/lib/comic/sample";
 import { currentDraftKey, draftStorageKey, readDraft } from "@/lib/comic/storage";
 import { mount, project, queryResult, setupProjectTabs } from "./project-tabs-test-utils";
+import { viewTabs } from "../views/view-test-utils";
 
 setupProjectTabs();
 
@@ -28,6 +29,7 @@ test("Écrire dans Trame ouvre le chapitre du nouveau projet et garde l’idée 
   const app = await mount();
   await start(app, "Écrire dans Trame");
   const trame = within(await app.ui.findByRole("dialog", { name: "Trame" }));
+  expect(viewTabs(app.ui)).toEqual(["script"]);
   expect(trame.getByRole("tab", { name: "Chapitre", selected: true })).toBeTruthy();
   expect(app.button("Vue précédente").disabled).toBe(true);
   expect(trame.getByRole("button", { name: "Idée libre" })).toBeTruthy();
@@ -51,11 +53,13 @@ test("Écrire dans Trame ouvre le chapitre du nouveau projet et garde l’idée 
   expect(app.ui.getByRole("textbox", { name: "Scénario du chapitre" }).value).toBe(field.value);
   fireEvent.click(app.button("Terminer"));
   await app.ui.findByRole("main", { name: "Canevas" });
+  expect(viewTabs(app.ui)).toEqual(["script", "canvas"]);
   fireEvent.click(app.button("Vue précédente"));
   expect(app.ui.getByRole("dialog", { name: "Trame" })).toBeTruthy();
   app.ui.unmount();
   const reopened = await mount(undefined, url, "Sans titre");
-  expect(reopened.ui.queryByRole("dialog", { name: "Trame" })).toBeNull();
+  expect(await reopened.ui.findByRole("dialog", { name: "Trame" })).toBeTruthy();
+  expect(viewTabs(reopened.ui)).toEqual(["script", "canvas"]);
   expect((await openedDraft(reopened.router)).comic.scenario).toBe(comic.scenario);
 });
 
@@ -125,7 +129,7 @@ test("l’écriture dans Trame ne lance ni conversation ni génération pour un 
   await start(app, "Écrire dans Trame");
   await app.ui.findByRole("textbox", { name: "Scénario du chapitre" });
   expect(app.button("Trame").getAttribute("aria-pressed")).toBe("true");
-  expect(app.button("Agent IA").getAttribute("aria-pressed")).toBe("false");
+  expect(viewTabs(app.ui)).toEqual(["script"]);
   expect(mutation.mock.calls.map(([ref]) => getFunctionName(ref))).not.toContain("agent/turns:send");
 });
 
@@ -133,6 +137,7 @@ test("Page blanche donne directement accès à l’import des dessins sur le can
   const app = await mount();
   await start(app, "Page blanche");
   await app.selected("Sans titre");
+  expect(viewTabs(app.ui)).toEqual(["canvas"]);
   const canvas = within(await app.ui.findByRole("main", { name: "Canevas" }));
   expect(app.ui.queryByRole("dialog")).toBeNull();
   const picker = spyOn(window.HTMLInputElement.prototype, "click").mockImplementation(() => {});
@@ -146,6 +151,7 @@ test("l’exemple ouvre directement la première page originale sur le canevas d
   const app = await mount();
   await start(app, sample);
   await app.selected(sampleComic.title);
+  expect(viewTabs(app.ui)).toEqual(["canvas"]);
   const canvas = within(app.ui.getByRole("main", { name: "Canevas" }));
   expect(canvas.getByRole("img", { name: "Planche Page 1" })).toBeTruthy();
   expect(app.ui.queryByRole("dialog")).toBeNull();

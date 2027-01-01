@@ -16,7 +16,7 @@ type Options = {
   onOpen: () => void;
 };
 
-function useConversationSelection(draftKey: string, summaries: ConversationSummary[] | undefined, focus?: string | null) {
+function useConversationSelection(draftKey: string, summaries: ConversationSummary[] | undefined, visible: boolean, focus?: string | null) {
   const navigate = useNavigate({ from: "/atelier" });
   const remember = useMutation(api.agent.studio.selectConversation);
   const [selection, setSelection] = useState<{ draftKey: string; key: ConversationKey }>();
@@ -46,6 +46,11 @@ function useConversationSelection(draftKey: string, summaries: ConversationSumma
       resetScroll: false,
     });
   }
+
+  // Une fois le fil quitté, un rechargement doit retrouver la vue choisie.
+  useEffect(() => {
+    if (focus !== undefined && !visible) updateLink();
+  }, [focus, visible]);
 
   function start() {
     const key = draftId ?? crypto.randomUUID();
@@ -104,7 +109,7 @@ function useCompletionRead(draftKey: string, conversation?: ConversationSummary)
 export function useAgentConversations({ draftKey, ready, visible, focus, onOpen }: Options) {
   const { isAuthenticated } = useConvexAuth();
   const summaries = useQuery(api.agent.studio.conversations, isAuthenticated && ready ? { draftKey } : "skip");
-  const { conversations, current, selected, select, draftId, start } = useConversationSelection(draftKey, summaries, focus);
+  const { conversations, current, selected, select, draftId, start } = useConversationSelection(draftKey, summaries, visible, focus);
   const visibleConversation = visible ? current : undefined;
   const onConversationClick = useCompletionRead(draftKey, visibleConversation);
 

@@ -14,7 +14,7 @@ Choisissez **Planches** pour travailler page par page ou en double page, ou [Web
 
 ## Retoucher une première bulle
 
-Dans **Exemples → Planches**, choisissez **Ouvrir l’exemple** pour retrouver *La Cité d’Apex*. Ouvrez **Pages et calques**, sélectionnez **Dialogue** puis changez le texte et le modèle de la bulle dans **Propriétés**. Passez à **Aperçu** pour voir la page sans les outils.
+Dans **Exemples → Planches**, choisissez **Ouvrir l’exemple** pour retrouver *La Cité d’Apex*. Ouvrez **Pages et calques**, sélectionnez **Dialogue** puis changez le texte et le modèle de la bulle dans **Propriétés**. Choisissez **+ → Aperçu** pour voir la page sans les outils.
 
 ![La Cité d’Apex dans l’atelier avec le calque Dialogue et les modèles de bulles](../images/atelier.png)
 
@@ -28,7 +28,15 @@ Cliquez sur **Projets** ou **Récents** pour replier ou déplier chaque liste s�
 
 L’état d’enregistrement apparaît sous le titre du projet actif. Survolez un projet ou placez le focus sur sa ligne pour afficher **⋯** et **+**. Le menu **⋯** permet de renommer, configurer, enregistrer, publier ou exporter le projet. **+** ouvre une nouvelle conversation dans ce projet. Sur écran tactile, ces commandes sont directement visibles.
 
-En haut, les onglets donnent accès à la conversation de l’agent, aux **Planches**, à la **Trame** et à l’**Aperçu**. Cliquez sur le titre de la conversation active pour changer de fil ou consulter les archives. Les flèches de navigation parcourent les vues déjà consultées dans le projet. **×** ferme un onglet de travail et **+** permet de le rouvrir ou de démarrer une conversation.
+### Ouvrir et fermer les onglets
+
+Un nouveau projet s’ouvre avec un seul onglet. **Écrire dans Trame** affiche **Trame**. Les autres points de départ affichent **Planches**. Quand vous cliquez sur **Terminer** dans Trame, **Planches** s’ouvre et **Trame** reste accessible.
+
+Utilisez le **+** à côté des onglets pour ouvrir **Planches**, **Trame**, **Aperçu** ou **Agent IA**. Les onglets s’ajoutent dans l’ordre d’ouverture. Sélectionner une vue déjà ouverte la remet au premier plan. Les flèches parcourent les vues déjà consultées dans le projet.
+
+Cliquez sur **×** pour fermer un onglet. Le dernier reste ouvert. Fermer l’onglet de l’agent conserve les conversations. Cliquez sur le titre de la conversation active pour changer de fil ou consulter les archives.
+
+Sur ce navigateur, l’atelier retrouve les onglets ouverts et la vue active de chaque projet après un rechargement.
 
 ### Afficher deux vues côte à côte
 

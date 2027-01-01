@@ -3,6 +3,7 @@ import { fireEvent, within } from "@testing-library/react/pure";
 import { newPage } from "@/lib/comic/model";
 import { currentDraftKey, writeDraft } from "@/lib/comic/storage";
 import { mount, setupProjectTabs } from "../projects/project-tabs-test-utils";
+import { openView } from "../views/view-test-utils";
 
 setupProjectTabs();
 
@@ -46,7 +47,7 @@ test("le projet manga inverse les paires et la navigation de l’aperçu en pré
   fireEvent.click(button("Double page suivante"));
   const pair = within(ui.getByRole("group", { name: "Double page" }));
   expect(pair.getAllByRole("button", { name: /Activer/ }).map(b => b.textContent)).toEqual(["Retour", "Départ"]);
-  fireEvent.click(button("Aperçu"));
+  await openView(ui, "Aperçu");
   const preview = within(await ui.findByRole("dialog", { name: "Aperçu de L’orage" }));
   preview.getByRole("region", { name: "Lecteur de bande dessinée" }).getBoundingClientRect = () => ({ bottom: 800 });
   const view = preview.getByRole("region", { name: "Planches" });
